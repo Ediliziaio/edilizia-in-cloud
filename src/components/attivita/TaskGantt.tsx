@@ -1,37 +1,17 @@
-import { usePlan } from "./usePlan";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useState } from "react";
-import {
-  addDays,
-  format,
-  parseISO,
-  differenceInCalendarDays,
-  isWeekend,
-} from "date-fns";
-import { it } from "date-fns/locale";
-import {
-  ChevronLeft,
-  ChevronRight,
-  ChevronDown,
-  CalendarDays,
-  Flag,
-  FolderKanban,
-} from "lucide-react";
-import { giornoRoma } from "@/lib/attivita/squadra";
+import { addDays, differenceInCalendarDays, format, isWeekend, parseISO } from "date-fns";
+import { dataBreve } from "@/lib/attivita/dataBreve";
+import { ChevronDown, ChevronLeft, ChevronRight, Flag } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
-import {
-  getTaskStatusDefinition,
-  type TaskStatusDefinition,
-} from "@/lib/taskStatuses";
+import { giornoRoma } from "@/lib/attivita/squadra";
+import { critical } from "@/lib/attivita/taskPlus";
+import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { getTaskStatusDefinition, TASK_STATUS_TONE_CLASSES, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { cn } from "@/lib/utils";
+import { pillola, tendina } from "./taskViewStyles";
+import { usePlan } from "./usePlan";
 
-const colors = {
-  active: "bg-blue-500",
-  review: "bg-violet-500",
-  blocked: "bg-amber-500",
-  done: "bg-emerald-500",
-  todo: "bg-slate-400",
-};
-const short = (day: string) => format(parseISO(day), "d MMM", { locale: it });
 type Props = {
   company: string;
   all: DashboardTask[];
@@ -43,390 +23,146 @@ type Props = {
   statuses: TaskStatusDefinition[];
   projectId: (r: DashboardTask) => string;
 };
-export default function TaskGantt({
-  rows,
-  open,
-  project,
-  person,
-  statuses,
-  projectId,
-  company,
-  all,
-  editable,
-}: Props) {
+const DURATE = [7, 14, 28];
+const inizio = (r: DashboardTask) => (r.planned_start || r.due_date)?.slice(0, 10) ?? "";
+const fine = (r: DashboardTask) => (r.due_date || r.planned_start)?.slice(0, 10) ?? "";
+/** Dove cade un'attività rispetto ai giorni mostrati. */
+type Posto = "dentro" | "prima" | "dopo" | "senza";
+
+export default function TaskGantt({ rows, open, project, person, statuses, projectId, company, all, editable }: Props) {
   const t = useT();
   const today = giornoRoma(new Date());
   const [offset, setOffset] = useState(-2);
   const [span, setSpan] = useState(14);
-  const [collapsed, toggle] = useState<string[]>([]);
-  const days = Array.from({ length: span }, (_, i) =>
-    format(addDays(parseISO(today), offset + i), "yyyy-MM-dd"),
-  );
-  const groups = new Map<string, DashboardTask[]>();
-  for (const r of [...rows].sort(
-    (a, b) =>
-      project(a).localeCompare(project(b)) ||
-      (a.due_date || "z").localeCompare(b.due_date || "z"),
-  )) {
-    const k = projectId(r);
-    if (!groups.has(k)) groups.set(k, []);
-    groups.get(k)!.push(r);
+  const [chiusi, setChiusi] = useState<string[]>([]);
+  const [mostraFuori, setMostraFuori] = useState(false);
+  const [mostraSenza, setMostraSenza] = useState(false);
+  const corto = (day: string) => dataBreve(day, today);
+  const days = Array.from({ length: span }, (_, i) => format(addDays(parseISO(today), offset + i), "yyyy-MM-dd"));
+  const primo = days[0], ultimo = days[span - 1];
+  const posto = (r: DashboardTask): Posto => !inizio(r) ? "senza" : fine(r) < primo ? "prima" : inizio(r) > ultimo ? "dopo" : "dentro";
+  const conta = (dove: Posto[]) => rows.filter(r => dove.includes(posto(r))).length;
+  const fuori = conta(["prima", "dopo"]), senza = conta(["senza"]);
+  const visibili = rows.filter(r => { const dove = posto(r); return dove === "dentro" || (dove === "senza" ? mostraSenza : mostraFuori); });
+  const vicini = [
+    rows.filter(r => posto(r) === "prima").map(fine).sort().at(-1),
+    rows.filter(r => posto(r) === "dopo").map(inizio).sort()[0],
+  ];
+  const vaiA = (day: string) => setOffset(differenceInCalendarDays(parseISO(day), parseISO(today)) - 2);
+
+  const gruppi = new Map<string, DashboardTask[]>();
+  for (const r of [...visibili].sort((a, b) => project(a).localeCompare(project(b), "it", { numeric: true }) || (inizio(a) || "z").localeCompare(inizio(b) || "z"))) {
+    const id = projectId(r);
+    if (!gruppi.has(id)) gruppi.set(id, []);
+    gruppi.get(id)!.push(r);
   }
-  const status = (r: DashboardTask) =>
-    getTaskStatusDefinition(r.status, statuses);
-  const locked = (r: DashboardTask) =>
-    !!r.completed_at || ["done", "blocked"].includes(status(r).stage);
+  const status = (r: DashboardTask) => getTaskStatusDefinition(r.status, statuses);
+  const locked = (r: DashboardTask) => !!r.completed_at || ["done", "blocked"].includes(status(r).stage);
   const plan = usePlan(company, all, editable, locked, rows);
-  const undated = rows.filter(r => !r.planned_start && !r.due_date).length;
-  const inside = rows.filter(r => {
-    const start = (r.planned_start || r.due_date)?.slice(0, 10);
-    const end = (r.due_date || r.planned_start)?.slice(0, 10);
-    return start && end && start <= days[span-1] && end >= days[0];
-  }).length;
-  const style = {
-    gridTemplateColumns:
-      "clamp(164px,24vw,300px) repeat(" + span + ",minmax(42px,1fr))",
-  };
-  const control =
-    "rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground";
-  const dayColor = (d: string) =>
-    d === today
-      ? "bg-blue-50 dark:bg-blue-900/30"
-      : isWeekend(parseISO(d))
-        ? "bg-muted/60"
-        : "";
-  return (
-    <section className="overflow-hidden rounded-2xl border bg-card text-sm shadow-sm">
-      {plan.dialog}
-      <p className="px-4 pt-3 text-muted-foreground" role="status">
-        {t("{dentro} nel periodo · {fuori} fuori periodo · {senza} senza data", {dentro: inside, fuori: rows.length-inside-undated, senza: undated})}
-      </p>
-      {plan.failed && <p role="alert">Dipendenze non disponibili</p>}
-      <div
-        onDragOver={(e) => {
-          if (editable) e.preventDefault();
-        }}
-        onDrop={plan.drop}
-        onDragEnd={plan.reset}
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <div className="flex items-center gap-2">
-            <CalendarDays className="size-5 text-blue-600" />
-            <strong>
-              {short(days[0])} – {short(days[span - 1])}{" "}
-              {days[span - 1].slice(0, 4)}
-            </strong>
+  const active = rows.filter(r => !locked(r));
+  const path = plan.edges?.length ? critical(active, plan.edges) : undefined;
+  const style = { gridTemplateColumns: `clamp(150px,24vw,300px) repeat(${span},minmax(${span > 14 ? 30 : 42}px,1fr))` };
+  const dayColor = (d: string) => d === today ? "bg-primary/5" : isWeekend(parseISO(d)) ? "bg-muted/50" : "";
+
+  return <section aria-label={t("Cronoprogramma")} className="overflow-hidden rounded-xl border bg-card text-sm">
+    {plan.dialog}
+    <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+      <div className="flex items-center rounded-md border">
+        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("Periodo precedente")} title={t("Periodo precedente")} onClick={() => setOffset(offset - span)}><ChevronLeft aria-hidden className="size-4 rtl:rotate-180" /></Button>
+        <Button variant="ghost" size="sm" className="h-8 px-2 text-xs" onClick={() => setOffset(-2)}>{t("Oggi")}</Button>
+        <Button variant="ghost" size="sm" className="size-8 p-0" aria-label={t("Periodo successivo")} title={t("Periodo successivo")} onClick={() => setOffset(offset + span)}><ChevronRight aria-hidden className="size-4 rtl:rotate-180" /></Button>
+      </div>
+      <strong className="text-sm" aria-live="polite">{corto(primo)} – {corto(ultimo)}</strong>
+      <div className="ms-auto flex flex-wrap items-center gap-1.5">
+        {/* Di base si vede solo ciò che cade nel periodo: il resto si aggiunge con un tocco. */}
+        {fuori > 0 && <button type="button" aria-pressed={mostraFuori} className={pillola} onClick={() => setMostraFuori(v => !v)}>{t("Fuori periodo")} <span className="tabular-nums">{fuori}</span></button>}
+        {senza > 0 && <button type="button" aria-pressed={mostraSenza} className={pillola} onClick={() => setMostraSenza(v => !v)}>{t("Senza data")} <span className="tabular-nums">{senza}</span></button>}
+        <select aria-label={t("Durata")} className={tendina + " h-8 rounded-md border bg-background px-2 text-xs"} value={span} onChange={e => setSpan(Number(e.target.value))}>
+          {DURATE.map(n => <option key={n} value={n}>{t("{n} giorni", { n })}</option>)}
+        </select>
+      </div>
+    </div>
+    {path === null && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze circolari. Controlla il piano.")}</p>}
+    {plan.failed && <p role="alert" className="border-t px-3 py-2 text-xs text-destructive">{t("Dipendenze non disponibili")}</p>}
+    {path && active.length > 0 && <details className="border-t px-3 py-2 text-xs">
+      <summary className="cursor-pointer font-medium">{t("Percorso critico: {giorni} giorni, {n} attività senza margine", { giorni: path.days, n: active.filter(r => path.slack.get(r.id) === 0).length })}</summary>
+      <p className="my-2 text-muted-foreground">{t("Quanto può slittare ogni attività senza spostare la fine. Conta giorni di calendario; chi non ha date vale un giorno.")}
+        {path.missing > 0 && " " + t("Legami con attività fuori dall’elenco: {n}.", { n: path.missing })}</p>
+      <div className="max-h-56 overflow-y-auto">{active.slice().sort((a, b) => path.slack.get(a.id)! - path.slack.get(b.id)!).map(r => <button type="button" key={r.id} onClick={() => open(r)}
+        className="flex w-full justify-between gap-3 border-t py-1.5 text-start hover:bg-muted/40"><span className="min-w-0 truncate">{r.title}</span>
+        <span className={cn("shrink-0 tabular-nums", !path.slack.get(r.id) && "font-medium text-destructive")}>{path.slack.get(r.id) ? t("{n} giorni di margine", { n: path.slack.get(r.id)! }) : t("Critica")}</span></button>)}</div>
+    </details>}
+    <div onDragOver={e => { if (editable) e.preventDefault(); }} onDrop={plan.drop} onDragEnd={plan.reset}>
+      <div className="max-h-[65vh] overflow-auto border-y">
+        <div style={{ minWidth: `calc(clamp(150px,24vw,300px) + ${span * (span > 14 ? 30 : 42)}px)` }}>
+          <div className="sticky top-0 z-20 grid border-b bg-card text-center text-xs" style={style}>
+            <div className="sticky start-0 z-10 flex items-center bg-card px-3 font-medium text-muted-foreground">{t("Attività")} · {visibili.length}</div>
+            {days.map(d => <div key={d} className={cn("flex flex-col items-center gap-0.5 border-s py-1.5", dayColor(d))}>
+              <span className="text-[11px] text-muted-foreground">{format(parseISO(d), span > 14 ? "EEEEE" : "EEE", { locale: dateFnsCampo() })}</span>
+              <span aria-current={d === today ? "date" : undefined} className={cn("grid size-6 place-items-center rounded-full font-semibold tabular-nums", d === today && "bg-primary text-primary-foreground")}>{Number(d.slice(-2))}</span>
+            </div>)}
           </div>
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-lg bg-muted p-1">
-              {[7, 14].map((n) => (
-                <button
-                  key={n}
-                  className="rounded-md px-2 py-1 text-xs font-medium aria-pressed:bg-background aria-pressed:shadow-sm"
-                  aria-pressed={span === n}
-                  onClick={() => setSpan(n)}
-                >
-                  {n} giorni
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center rounded-lg border">
-              <button
-                className={control}
-                aria-label="Periodo precedente"
-                onClick={() => setOffset(offset - span)}
-              >
-                <ChevronLeft size={16} />
+          {!visibili.length && <div className="sticky start-0 w-fit max-w-full space-y-2 px-3 py-6 text-muted-foreground">
+            <p>{t("Nessuna attività in questo periodo.")}</p>
+            <p className="flex flex-wrap gap-2">
+              {vicini[0] && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => vaiA(vicini[0]!)}><ChevronLeft aria-hidden className="size-3.5 rtl:rotate-180" />{t("Vai al {data}", { data: corto(vicini[0]) })}</Button>}
+              {vicini[1] && <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => vaiA(vicini[1]!)}>{t("Vai al {data}", { data: corto(vicini[1]) })}<ChevronRight aria-hidden className="size-3.5 rtl:rotate-180" /></Button>}
+            </p>
+          </div>}
+          {Array.from(gruppi, ([id, items]) => {
+            const chiuso = chiusi.includes(id);
+            return <div key={id}>
+              <button type="button" aria-expanded={!chiuso} onClick={() => setChiusi(chiuso ? chiusi.filter(x => x !== id) : [...chiusi, id])}
+                className="flex w-full items-center border-b bg-muted/30 text-start hover:bg-muted/60">
+                <span className="sticky start-0 flex min-w-0 items-center gap-2 px-3 py-1.5 font-semibold">
+                  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-muted-foreground transition-transform", chiuso && "-rotate-90 rtl:rotate-90")} />
+                  <span className="truncate">{project(items[0])}</span><span className="text-xs font-normal tabular-nums text-muted-foreground">{items.length}</span>
+                </span>
               </button>
-              <button
-                className="px-2 py-1 font-medium"
-                onClick={() => setOffset(-2)}
-              >
-                Oggi
-              </button>
-              <button
-                className={control}
-                aria-label="Periodo successivo"
-                onClick={() => setOffset(offset + span)}
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          </div>
-        </div>
-        <div className="max-h-[65vh] overflow-auto border-y">
-          <div
-            style={{
-              minWidth: "calc(clamp(164px,24vw,300px) + " + span * 42 + "px)",
-            }}
-          >
-            <div
-              className="sticky top-0 z-20 grid border-b bg-card text-center text-xs"
-              style={style}
-            >
-              <div className="sticky left-0 z-10 flex items-center bg-card px-4 font-semibold text-muted-foreground">
-                Attività · {rows.length}
-              </div>
-              {days.map((d) => (
-                <div
-                  key={d}
-                  className={
-                    "flex flex-col items-center gap-1 border-l py-2 " +
-                    dayColor(d)
-                  }
-                >
-                  <span className="uppercase text-[10px] tracking-wide text-muted-foreground">
-                    {format(parseISO(d), "EEE", { locale: it })}
-                  </span>
-                  <b
-                    className={
-                      "grid size-7 place-items-center rounded-full " +
-                      (d === today ? "bg-blue-600 text-white" : "")
-                    }
-                  >
-                    {d.slice(-2)}
-                  </b>
-                </div>
-              ))}
-            </div>
-            {Array.from(groups, ([id, items]) => {
-              const done = items.filter(
-                (r) => status(r).stage === "done",
-              ).length;
-              const folded = collapsed.includes(id);
-              return (
-                <div key={id}>
-                  <button
-                    className="flex w-full items-center gap-2 border-b bg-muted/40 px-3 py-2 text-left font-semibold hover:bg-muted"
-                    aria-expanded={!folded}
-                    onClick={() =>
-                      toggle(
-                        folded
-                          ? collapsed.filter((x) => x !== id)
-                          : [...collapsed, id],
-                      )
-                    }
-                  >
-                    <ChevronDown
-                      className={folded ? "-rotate-90" : ""}
-                      size={15}
-                    />
-                    <FolderKanban size={16} className="text-blue-600" />
-                    {project(items[0])}
-                    <span className="ml-2 h-1.5 w-20 overflow-hidden rounded-full bg-slate-200">
-                      <span
-                        className="block h-full bg-emerald-500"
-                        style={{ width: (100 * done) / items.length + "%" }}
-                      />
+              {!chiuso && items.map(r => {
+                const start = r.planned_start?.slice(0, 10), end = r.due_date?.slice(0, 10), dove = posto(r), state = status(r);
+                const late = !!end && end < today && state.stage !== "done" && state.stage !== "blocked";
+                const mobile = editable && !locked(r);
+                const label = [r.title, person(r), t(state.label), start && t("Inizio") + " " + corto(start), end && t("Scadenza") + " " + corto(end)].filter(Boolean).join(" · ");
+                const punto = TASK_STATUS_TONE_CLASSES[state.tone].dot;
+                return <div key={r.id} data-plan-row className="group grid border-b last:border-b-0 hover:bg-muted/20" style={style}>
+                  <button type="button" onClick={() => open(r)} aria-label={label} title={label} className="sticky start-0 z-10 min-w-0 bg-card px-3 py-1.5 text-start hover:text-primary">
+                    <span className="block truncate text-[13px] font-medium">{r.title}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", punto)} />
+                      <span className="truncate">{person(r)}</span>
+                      {late && <Flag aria-hidden className="size-3 shrink-0 text-destructive" />}
                     </span>
-                    <small className="font-normal text-muted-foreground">
-                      {done}/{items.length} completate
-                    </small>
+                    {plan.parents.has(r.id) && <span className="block truncate text-xs text-primary" title={plan.parents.get(r.id)?.join(", ")}>{t("Dopo")} {plan.parents.get(r.id)?.join(", ")}</span>}
+                    {plan.conflict.has(r.id) && <span className="block text-xs text-amber-700 dark:text-amber-400">{t("Periodi sovrapposti")}</span>}
                   </button>
-                  {!folded &&
-                    items.map((r) => {
-                      const end = r.due_date?.slice(0, 10),
-                        start = r.planned_start?.slice(0, 10);
-                      const first = start || end,
-                        last = end || start;
-                      const outside =
-                        first &&
-                        last &&
-                        (first > days[span - 1] || last < days[0]);
-                      const state = status(r),
-                        late =
-                          end &&
-                          end < today &&
-                          state.stage !== "done" &&
-                          state.stage !== "blocked";
-                      const label = [
-                        r.title,
-                        person(r),
-                        state.label,
-                        start && "Inizio " + short(start),
-                        end && "Scadenza " + short(end),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                      const color = colors[state.stage];
-                      return (
-                        <div
-                          key={r.id}
-                          data-plan-row
-                          className="group grid border-b last:border-b-0 hover:bg-muted/20"
-                          style={style}
-                        >
-                          <button
-                            onClick={() => open(r)}
-                            aria-label={label}
-                            title={label}
-                            className="sticky left-0 z-10 min-w-0 bg-card px-3 py-2 text-left hover:text-blue-600"
-                          >
-                            {plan.parents.has(r.id) && (
-                              <span
-                                className="block truncate text-xs text-indigo-600"
-                                title={plan.parents.get(r.id)?.join(", ")}
-                              >
-                                ↳ Dopo {plan.parents.get(r.id)?.join(", ")}
-                              </span>
-                            )}
-                            {plan.conflict.has(r.id) && (
-                              <span className="block text-xs text-amber-700">
-                                Periodi sovrapposti
-                              </span>
-                            )}
-                            <span className="block truncate font-medium">
-                              {r.title}
-                            </span>
-                            <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <span
-                                className={
-                                  "size-2 shrink-0 rounded-full " + color
-                                }
-                              />
-                              <span className="truncate">
-                                {person(r)} · {state.label}
-                              </span>
-                              {late && (
-                                <Flag
-                                  size={12}
-                                  className="shrink-0 text-red-600"
-                                />
-                              )}
-                            </span>
-                          </button>
-                          {!first || !last ? (
-                            <button
-                              onClick={() => open(r)}
-                              className="border-l px-4 text-left text-xs text-muted-foreground hover:underline"
-                              style={{ gridColumn: "2/-1" }}
-                            >
-                              + Pianifica · Senza data
-                            </button>
-                          ) : outside ? (
-                            <button
-                              onClick={() =>
-                                setOffset(
-                                  differenceInCalendarDays(
-                                    parseISO(last),
-                                    parseISO(today),
-                                  ) - 2,
-                                )
-                              }
-                              className="border-l px-4 text-left text-xs text-blue-700 hover:underline"
-                              style={{ gridColumn: "2/-1" }}
-                            >
-                              {first > days[span - 1] ? "→ " : "← "}Vai al{" "}
-                              {short(last)}
-                            </button>
-                          ) : (
-                            <>
-                              {days.map((d, i) => (
-                                <div
-                                  aria-hidden
-                                  key={d}
-                                  className={"border-l " + dayColor(d)}
-                                  data-day
-                                  style={{ gridRow: 1, gridColumn: i + 2 }}
-                                />
-                              ))}
-                              <button
-                                title={label}
-                                draggable={editable && !locked(r)}
-                                onDragStart={plan.start(r, "move")}
-                                aria-label={
-                                  (editable && !locked(r)
-                                    ? "Ripianifica "
-                                    : "Apri ") + label
-                                }
-                                onClick={() =>
-                                  editable && !locked(r)
-                                    ? plan.propose({
-                                        id: r.id,
-                                        delta: 1,
-                                        mode: "move",
-                                      })
-                                    : open(r)
-                                }
-                                className={
-                                  "relative mx-1 flex h-6 items-center justify-center self-center rounded-lg text-xs font-semibold text-white shadow-sm hover:brightness-90 " +
-                                  color
-                                }
-                                style={{
-                                  gridRow: 1,
-                                  gridColumn:
-                                    Math.max(
-                                      0,
-                                      differenceInCalendarDays(
-                                        parseISO(first),
-                                        parseISO(days[0]),
-                                      ),
-                                    ) +
-                                    2 +
-                                    " / " +
-                                    (Math.min(
-                                      span - 1,
-                                      differenceInCalendarDays(
-                                        parseISO(last),
-                                        parseISO(days[0]),
-                                      ),
-                                    ) +
-                                      3),
-                                }}
-                              >
-                                {editable && !locked(r) && (
-                                  <>
-                                    <span
-                                      draggable
-                                      onDragStart={plan.start(r, "start")}
-                                      title="Trascina inizio"
-                                      className="absolute left-0 z-10 w-2 cursor-ew-resize rounded-l-lg bg-black/20 h-full"
-                                    />
-                                    <span
-                                      draggable
-                                      onDragStart={plan.start(r, "end")}
-                                      title="Trascina scadenza"
-                                      className="absolute right-0 z-10 w-2 cursor-ew-resize rounded-r-lg bg-black/20 h-full"
-                                    />
-                                  </>
-                                )}
-                                {end && end <= days[span - 1] && (
-                                  <span
-                                    className={
-                                      "grid size-3 rotate-45 rounded-sm border-2 border-white " +
-                                      (late ? "bg-rose-600" : "bg-slate-800") +
-                                      (start && start !== end
-                                        ? " absolute right-2"
-                                        : "")
-                                    }
-                                  />
-                                )}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-xs text-muted-foreground">
-          {editable && (
-            <span>
-              Trascina il centro per spostare, i bordi per ridimensionare. Tocca
-              la barra per modificare le date.
-            </span>
-          )}
-          <span>◆ Scadenza</span>
-          <span className="text-rose-600">◆ Scaduta</span>
-          <span>
-            Le barre indicano il periodo previsto. Seleziona una riga per
-            modificare l’attività.
-          </span>
+                  {dove === "senza" ? <button type="button" onClick={() => open(r)} className="border-s px-3 text-start text-xs text-muted-foreground hover:text-primary hover:underline" style={{ gridColumn: "2/-1" }}>+ {t("Pianifica")}</button>
+                    : dove !== "dentro" ? <button type="button" onClick={() => vaiA(dove === "prima" ? fine(r) : inizio(r))} className="flex items-center gap-1 border-s px-3 text-start text-xs text-primary hover:underline" style={{ gridColumn: "2/-1" }}>
+                      {dove === "prima" ? <ChevronLeft aria-hidden className="size-3.5 rtl:rotate-180" /> : <ChevronRight aria-hidden className="size-3.5 rtl:rotate-180" />}{t("Vai al {data}", { data: corto(dove === "prima" ? fine(r) : inizio(r)) })}</button>
+                      : <>
+                        {days.map((d, i) => <div aria-hidden key={d} data-day className={cn("border-s", dayColor(d))} style={{ gridRow: 1, gridColumn: i + 2 }} />)}
+                        <button type="button" title={label} aria-label={(mobile ? t("Ripianifica") : t("Apri")) + " " + label} draggable={mobile} onDragStart={plan.start(r, "move")}
+                          onClick={() => mobile ? plan.propose({ id: r.id, delta: 1, mode: "move" }) : open(r)}
+                          className={cn("relative mx-1 flex h-6 items-center justify-center self-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", punto)}
+                          style={{ gridRow: 1, gridColumn: `${Math.max(0, differenceInCalendarDays(parseISO(inizio(r)), parseISO(primo))) + 2} / ${Math.min(span - 1, differenceInCalendarDays(parseISO(fine(r)), parseISO(primo))) + 3}` }}>
+                          {mobile && <>
+                            <span draggable onDragStart={plan.start(r, "start")} title={t("Trascina l’inizio")} className="absolute start-0 z-10 h-full w-2 cursor-ew-resize rounded-s-md bg-black/20" />
+                            <span draggable onDragStart={plan.start(r, "end")} title={t("Trascina la scadenza")} className="absolute end-0 z-10 h-full w-2 cursor-ew-resize rounded-e-md bg-black/20" />
+                          </>}
+                          {end && end <= ultimo && <span className={cn("size-3 rotate-45 rounded-sm border-2 border-white", late ? "bg-destructive" : "bg-slate-800", start && start !== end && "absolute end-2.5")} />}
+                        </button>
+                      </>}
+                </div>;
+              })}
+            </div>;
+          })}
         </div>
       </div>
-    </section>
-  );
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs text-muted-foreground">
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45 bg-slate-800 dark:bg-slate-300" />{t("Scadenza")}</span>
+        <span className="flex items-center gap-1.5"><span aria-hidden className="size-2 rotate-45 bg-destructive" />{t("Scaduta")}</span>
+        {editable && <span className="max-sm:hidden">{t("Trascina la barra per spostarla, i bordi per cambiare inizio o scadenza.")}</span>}
+      </div>
+    </div>
+  </section>;
 }

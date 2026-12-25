@@ -154,10 +154,19 @@ describe("funzioni: cambia solo il pezzo, contato una volta", () => {
   it.each(funzioni)("$nome", ({ nome, sql }) => {
     const c = codice(sql);
     for (const firma of attese[nome.slice(0, 14)]) expect(c).toContain(`('${firma}',`);
-    // ogni pezzo nuovo porta la scadenza
-    const nuovi = [...c.matchAll(/E'((?:[^']|'')*)'\)/g)].map((m) => m[1]);
+    // Ogni pezzo nuovo porta la scadenza. Si contano solo quelli dell'elenco VALUES: dall'11/11/2026
+    // la 20280925010007 ha anche un ripiego nel ciclo (ricostruzione del database da zero).
+    const elenco = c.slice(c.indexOf("SELECT * FROM (VALUES"), c.indexOf(") AS s(funzione, vecchio, nuovo)"));
+    const nuovi = [...elenco.matchAll(/E'((?:[^']|'')*)'\)/g)].map((m) => m[1]);
     expect(nuovi).toHaveLength(attese[nome.slice(0, 14)].length);
     for (const n of nuovi) expect(n).toMatch(/expires_at IS NULL OR (mca\.)?expires_at > now\(\)/);
+    // Anche il ripiego, dove c'è, scrive stato e scadenza.
+    const ripieghi = [...c.matchAll(/EXECUTE replace\(def,\s*E'(?:[^']|'')*',\s*E'((?:[^']|'')*)'\)/g)].map((m) => m[1]);
+    expect(ripieghi).toHaveLength(nome.startsWith("20280925010007") ? 1 : 0);
+    for (const n of ripieghi) {
+      expect(n).toContain("mca.status = ''active''");
+      expect(n).toContain("mca.expires_at IS NULL OR mca.expires_at > now()");
+    }
     expect(c).toContain("pg_get_functiondef(r.funzione::regprocedure)");
     expect(c).toContain("IF strpos(def, r.nuovo) > 0 THEN");
     expect(c).toContain("IF n <> 1 THEN");

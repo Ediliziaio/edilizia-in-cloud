@@ -40,7 +40,7 @@ export function ScadenzeDocumentoConcordate({ documentoId }: { documentoId: stri
   return <details className="shrink-0 border-b bg-slate-50 px-4 py-2" open>
     <summary className="cursor-pointer text-xs font-medium">{t("Scadenze concordate")}</summary>
     <div className="mt-2 max-h-40 space-y-2 overflow-y-auto">
-      {q.data.map(r => <DataRata key={`${companyId}:${r.id}:${r.due_date}`} riga={r} puoModificare={permessi.canViewBilling && !permessi.solaLettura} />)}
+      {q.data.map(r => <DataRata key={`${companyId}:${r.id}:${r.due_date}`} riga={r} puoModificare={permessi.canViewBilling && !permessi.solaLettura && (!permessi.studioDelegato || !!permessi.studioOperativo)} />)}
       <p className="text-[11px] text-muted-foreground">{t("La nuova data aggiorna lo Scadenzario. Il documento fiscale originale resta invariato.")}</p>
     </div>
   </details>;

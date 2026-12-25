@@ -3,6 +3,7 @@ import {useRaccoltaStudio} from "./useRaccoltaStudio";
 import {Star} from "lucide-react";
 import {Dialog,DialogContent,DialogTitle,DialogDescription} from "@/components/ui/dialog";
 import { CombinaInterventi } from "./CombinaInterventi";
+import { miniaturaIntervento } from "@/lib/moduli-vendita/miniature";
 import { settore } from "@/lib/moduli-vendita/settori";
 import { sportPhoto } from "@/lib/moduli-vendita/sportCatalog";
 import { lazy, Suspense, useEffect, useState, type ReactNode } from "react";
@@ -375,7 +376,7 @@ export default function ModuleTemplateLibrary({
       >
         {cover && <div className="relative h-36 overflow-hidden max-sm:h-24">
           <button type="button" className="absolute right-3 top-3 z-10 rounded-full bg-white p-2.5 text-slate-800 shadow-sm hover:bg-amber-50" aria-label={t("Preferito") + " · " + m.title} aria-pressed={preferito} onClick={()=>raccolta.aggiorna("preferiti",key)}><Star size={18} className={preferito?"fill-amber-400 text-amber-600":""}/></button>
-          <img src={a.id==="sport"||cover.startsWith("/module-art/")?coverThumb(cover):cover.startsWith("/pdf-stock/settori/")?`/quote-picker/area-${a.id}.webp`:`/quote-picker/${a.id}-${m.id}.webp`} onError={e=>{if(e.currentTarget.getAttribute("src")!==cover)e.currentTarget.src=cover}} alt={t("Copertina illustrativa — {titolo}", { titolo: m.title })} loading="lazy" className="h-full w-full object-cover object-center" />
+          <img src={cover.startsWith("/module-art/")?coverThumb(cover):miniaturaIntervento(a.id,m.id)} onError={e=>{if(e.currentTarget.getAttribute("src")!==cover)e.currentTarget.src=cover}} alt={t("Copertina illustrativa — {titolo}", { titolo: m.title })} loading="lazy" className="h-full w-full object-cover object-center" />
           <button type="button" className="absolute bottom-3 left-3 rounded-full bg-slate-950/75 px-3 py-2 text-xs font-medium text-white hover:bg-slate-900" onClick={()=>setPreview({a,m,cover})}>{t("Anteprima rapida")}</button>
         </div>}
         <div className="flex items-center gap-3 border-b bg-slate-50/60 px-5 py-4 max-sm:px-3 max-sm:py-2">
@@ -590,7 +591,7 @@ export default function ModuleTemplateLibrary({
       </div>
       <div className="flex flex-wrap gap-2">
         {["Tutti","Preferiti","Recenti","Personalizzati",...(!area?["Consigliati","Contratti","Ricorrenti"]:[])].map(label=><button type="button" key={label} aria-pressed={filtro===label} onClick={()=>setFiltro(label)}
-          className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-slate-900 aria-pressed:bg-slate-900 aria-pressed:text-white">{t(label)}</button>)}
+          className="rounded-full border bg-white px-4 py-2 text-xs font-medium text-slate-700 hover:border-slate-500 aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:font-semibold aria-pressed:text-orange-700">{t(label)}</button>)}
       </div>
       {!area && !query.trim() && filtro==="Tutti" ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -9,6 +9,7 @@ export function useGoogleCalendarSync() {
   const { user, effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const userId = user?.id;
+  const queryClient = useQueryClient();
 
   const { data: connection } = useQuery({
     queryKey: queryKeys.googleCalendar.connection(companyId, userId),
@@ -57,7 +58,7 @@ export function useGoogleCalendarSync() {
   // commerciale, perché a fissarli era il call center. Ora la domanda passa da
   // una RPC SECURITY DEFINER che risponde solo sì/no, senza esporre nulla
   // della connessione altrui.
-  const { data: anyCompanyConnection } = useQuery({
+  const letturaCollegamentoAzienda = {
     queryKey: ["gcal-any-company-connection", companyId],
     queryFn: async () => {
       if (!companyId) return false;
@@ -72,9 +73,9 @@ export function useGoogleCalendarSync() {
       }
       return data === true;
     },
-    enabled: !!companyId,
     staleTime: 2 * 60_000,
-  });
+  };
+  const { data: anyCompanyConnection, isLoading: collegamentoInLettura } = useQuery({ ...letturaCollegamentoAzienda, enabled: !!companyId });
 
   const hasGoogleConnection = connection?.status === "connected";
   const isGoogleConnected = hasGoogleConnection && !!settings?.primary_calendar_id;
@@ -114,18 +115,26 @@ export function useGoogleCalendarSync() {
   // pushare per un posatore che CE L'HA. La edge function risolverà
   // l'utente effettivo via owner_id del marketing_calendar o
   // assigned_to dell'appointment, e userà la sua connessione.
+  // 2026-12-24: chi salva appena aperta la finestra può arrivare prima della risposta.
+  // «Non lo so ancora» non è «no»: si aspetta, altrimenti l'invio a Google si perdeva muto.
+  async function aziendaCollegata(): Promise<boolean> {
+    if (!companyId) return false;
+    if (anyCompanyConnection !== undefined) return anyCompanyConnection;
+    return queryClient.ensureQueryData(letturaCollegamentoAzienda).catch(() => false);
+  }
+
   async function pushEvent(appointmentId: string) {
-    if (!hasAnyCompanyGoogleConnection) return;
+    if (!(await aziendaCollegata())) return;
     return syncToGoogle("push-event", appointmentId);
   }
 
   async function updateEvent(appointmentId: string) {
-    if (!hasAnyCompanyGoogleConnection) return;
+    if (!(await aziendaCollegata())) return;
     return syncToGoogle("update-event", appointmentId);
   }
 
   async function deleteEvent(appointmentId: string) {
-    if (!hasAnyCompanyGoogleConnection) return;
+    if (!(await aziendaCollegata())) return;
     return syncToGoogle("delete-event", appointmentId);
   }
 
@@ -154,6 +163,8 @@ export function useGoogleCalendarSync() {
     isGoogleConnected,
     hasGoogleConnection,
     hasAnyCompanyGoogleConnection,
+    /** La risposta su «qualcuno in azienda è collegato» non è ancora arrivata. */
+    collegamentoInLettura,
     connection,
     settings,
     syncMode,

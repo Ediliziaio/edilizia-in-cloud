@@ -251,10 +251,16 @@ export function valutaSaturazione(
   };
 }
 
-/** Margine di sicurezza = (venduto 12m − break-even annuo) ÷ venduto 12m. */
+/**
+ * Margine di sicurezza = (acquisito medio al mese − punto di pareggio) ÷ acquisito medio.
+ *
+ * 23/12/2026: gli stessi due numeri del riquadro «Punto di pareggio». Prima era il venduto dei
+ * 12 mesi contro il pareggio di un anno: con pochi mesi di commesse usciva un allarme falso
+ * accanto a un riquadro che diceva «sopra il punto di pareggio».
+ */
 export function valutaMargineSicurezza(
-  venduto12m: number,
-  breakEvenAnnuo: number,
+  acquisitoMensile: number,
+  pareggioMensile: number,
   /** Perché il pareggio c'è o non c'è (`useMarginData().statoPareggio`). */
   pareggio?: "calcolabile" | "margine_non_positivo" | "dati_mancanti",
 ): Indicatore {
@@ -269,14 +275,14 @@ export function valutaMargineSicurezza(
     };
   }
   const mancanti: DatoMancante[] = [];
-  if (breakEvenAnnuo <= 0) {
+  if (pareggioMensile <= 0) {
     mancanti.push({
       cosa: "costi fissi e margini reali per calcolare il break-even",
       link: "/azienda/costi",
       azione: "Inserisci i costi fissi (il break-even si accende da solo)",
     });
   }
-  if (venduto12m <= 0) {
+  if (acquisitoMensile <= 0) {
     mancanti.push({
       cosa: "commesse degli ultimi 12 mesi",
       link: "/azienda/ordini",
@@ -285,7 +291,7 @@ export function valutaMargineSicurezza(
   }
   if (mancanti.length > 0) return nd(mancanti);
 
-  const perc = ((venduto12m - breakEvenAnnuo) / venduto12m) * 100;
+  const perc = ((acquisitoMensile - pareggioMensile) / acquisitoMensile) * 100;
   const s = SOGLIE_INDICATORI;
   const stato: StatoIndicatore =
     perc < s.margineSicurezzaAllarme ? "allarme"
@@ -294,24 +300,24 @@ export function valutaMargineSicurezza(
   return {
     valore: Math.round(perc),
     stato,
-    dettaglio: `Venduto ${eur(venduto12m)} in 12 mesi contro un pareggio di ${eur(breakEvenAnnuo)} l'anno.`,
+    dettaglio: `Acquisito in media ${eur(acquisitoMensile)} al mese contro un pareggio di ${eur(pareggioMensile)} al mese.`,
   };
 }
 
-/** Lavoro in portafoglio = venduto ancora da fare ÷ venduto medio mensile (12 mesi). */
+/** Lavoro in portafoglio = venduto ancora da fare ÷ acquisito medio mensile (lo stesso del pareggio). */
 export function valutaPortafoglio(
   portafoglio: number,
   commesseAperte: number,
-  venduto12m: number,
+  acquisitoMensile: number,
 ): Indicatore {
-  if (venduto12m <= 0) {
+  if (acquisitoMensile <= 0) {
     return nd([{
       cosa: "commesse vendute negli ultimi 12 mesi",
       link: "/azienda/ordini",
       azione: "Registra le commesse vendute",
     }]);
   }
-  const mesi = portafoglio / (venduto12m / 12);
+  const mesi = portafoglio / acquisitoMensile;
   const s = SOGLIE_INDICATORI;
   const stato: StatoIndicatore =
     mesi < s.portafoglioMesiAllarme ? "allarme"

@@ -8,6 +8,8 @@ import { ACCONTI_SU_FATTURE_IN_CLOUD } from "@/lib/fatturazione/incassi";
 import { eseguiPerRiga } from "@/lib/operazioniPerRiga";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { MessaggioPerUtente, righeToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { inviaRegistrazioneManuale, ErroreRegistrazioneManuale, type RichiestaRegistrazioneManuale } from "@/lib/primaNota/possibiliDuplicati";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -284,18 +286,20 @@ export function usePrimaNota(
     gcTime: 15 * 60 * 1000,
   });
 
-  /** Tutte le righe filtrate (senza paginazione) per l'export CSV completo. */
+  /**
+   * Tutte le righe filtrate per CSV, stampa ed Excel, lette a pagine: il server non dà più di mille
+   * righe per richiesta, qualunque `limit` si chieda, e il registro usciva tagliato senza dirlo (21/12/2026).
+   */
   const fetchAllForExport = async (): Promise<PrimaNotaEntry[]> => {
     if (access?.read === false) throw new Error(t("Non hai il permesso di consultare questa sezione."));
     if (!companyId) return [];
-    const { data, error } = await applyFilters(
+    return leggiTutteLeRighe<PrimaNotaEntry>((da, a) => applyFilters(
       supabase
         .from("prima_nota_entries")
-        .select(SELECT_PRIMA_NOTA)
+        .select(SELECT_PRIMA_NOTA, { count: "exact" })
         .eq("company_id", companyId)
-    ).order("entry_date", { ascending: false }).order("created_at", { ascending: false }).limit(50000);
-    if (error) throw error;
-    return (data as unknown as PrimaNotaEntry[]) ?? [];
+    ).order("entry_date", { ascending: false }).order("created_at", { ascending: false })
+      .order("id", { ascending: false }).range(da, a));
   };
 
   const createMutation = useMutation({
@@ -358,16 +362,16 @@ export function usePrimaNota(
         .update({ notes })
         .eq("id", id)
         .eq("company_id", companyId)
-        .select("id")
-        .single();
+        .select("id");
       if (error) throw error;
-      if (data?.id !== id) throw new Error(t("Nota non salvata: riprova."));
+      // Le regole di accesso possono lasciar toccare zero righe senza dare errore.
+      if (righeToccate(data) === 0) throw new MessaggioPerUtente(t("Salvataggio non riuscito: controlla i permessi o riprova."));
     },
     onSuccess: () => {
       toast.success("Nota salvata");
       queryClient.invalidateQueries({ queryKey: queryKeys.primaNota.all });
     },
-    onError: (e) => toast.error("Nota non salvata", { description: String(e) }),
+    onError: (e) => toast.error("Nota non salvata", { description: messaggioErrore(e) }),
   });
 
   // Modifica (10/11/2026): la registrazione e l'incasso della sua fattura cambiano insieme

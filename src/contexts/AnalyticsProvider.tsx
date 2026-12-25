@@ -41,7 +41,7 @@ interface AnalyticsConfig {
  * solo `/clienti`, e le sue pagine finivano fra le «più viste» del sito.
  */
 const AREE_APP = [
-  "/azienda", "/admin", "/campo", "/tecnico", "/clienti", "/cliente", "/commercialista",
+  "/azienda", "/admin", "/campo", "/tecnico", "/clienti", "/cliente", "/commercialista", "/agenzia",
   "/partner", "/referral", "/produttore", "/portale", "/appuntamento", "/prenota",
   "/dipendente", "/venditore", "/dev", "/widget",
 ];

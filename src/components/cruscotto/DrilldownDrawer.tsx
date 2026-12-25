@@ -1,15 +1,19 @@
-import { memo } from "react";
+import { memo, useMemo } from "react";
+import { Link } from "react-router-dom";
+import { ChevronRight } from "lucide-react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { haManutenzioniNelleCommesse, senzaManutenzioni } from "@/hooks/useCommesseGenerali";
 import { useAuth } from "@/contexts/AuthContext";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fmtCur } from "@/components/marketing/dashboard/utils";
 import { safeNumber } from "@/hooks/useCruscottoData";
-import { agreedContractValue } from "@/lib/orders/contractValue";
+import type { RigaVenduto } from "@/lib/cruscotto/vendutoCommesse";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { leggiEconomiaCommesse, COLONNE_MARGINI_COMMESSE } from "@/lib/economiaCommesse";
 import type { OrderMarginRow } from "@/lib/orders/listScope";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -29,33 +33,42 @@ interface Props {
   onClose: () => void;
   dateFrom: Date;
   dateTo: Date;
+  /** Per «revenue»: le commesse che fanno il numero aperto, con il loro importo. */
+  acquisito?: readonly RigaVenduto[];
 }
 
-export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, dateFrom, dateTo }: Props) {
+const NESSUNA: readonly RigaVenduto[] = [];
+
+/** Il dettaglio di un numero, in una finestra al centro (23/12/2026: prima era un pannello laterale). */
+export const DrilldownDrawer = memo(function DrilldownDrawer({ type, onClose, dateFrom, dateTo, acquisito = NESSUNA }: Props) {
   const t = useT();
   const focusReturn = useDialogFocusReturn();
   if (!type) return null;
 
   return (
-    <Sheet open={!!type} onOpenChange={() => onClose()}>
-      <SheetContent {...focusReturn} side="right" className="w-full sm:max-w-lg overflow-y-auto">
-        <SheetHeader>
-          <SheetTitle>{t(TITLES[type])}</SheetTitle>
-          <SheetDescription>{t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}</SheetDescription>
-        </SheetHeader>
-        <div className="mt-4">
-          {type === "revenue" && <RevenueDrill dateFrom={dateFrom} dateTo={dateTo} />}
+    <Dialog open={!!type} onOpenChange={() => onClose()}>
+      <DialogContent {...focusReturn} className="flex max-h-[85vh] max-w-3xl flex-col">
+        <DialogHeader>
+          <DialogTitle>{t(TITLES[type])}</DialogTitle>
+          <DialogDescription>
+            {type === "revenue"
+              ? <><span className="font-semibold tabular-nums text-foreground">{t(acquisito.length === 1 ? "{n} commessa" : "{n} commesse", { n: acquisito.length })} · {formatEuroRiquadro(acquisito.reduce((somma, r) => somma + r.lordo, 0))}</span> · {t("Contratto più varianti approvate, IVA inclusa.")}</>
+              : t("Il dettaglio mostra fino a {n} righe: se ce ne sono di più è scritto in fondo all'elenco.", { n: RIGHE_DETTAGLIO })}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {type === "revenue" && <RevenueDrill acquisito={acquisito} />}
           {type === "margin" && <MarginDrill dateFrom={dateFrom} dateTo={dateTo} />}
           {type === "late-orders" && <LateOrdersDrill />}
           {type === "tickets" && <TicketsDrill />}
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 });
 
 const TITLES: Record<string, string> = {
-  revenue: "Dettaglio venduto",
+  revenue: "Dettaglio acquisito",
   margin: "Dettaglio Margini per Ordine",
   "late-orders": "Ordini in Ritardo",
   tickets: "Ticket Aperti",
@@ -69,45 +82,49 @@ function custName(c: unknown): string {
   return `${p.first_name ?? ""} ${p.last_name ?? ""}`.trim() || "—";
 }
 
-function RevenueDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
+/** Le righe del numero «Acquisito»: stessi importi (contratto più varianti, IVA inclusa), qui si leggono solo i nomi. */
+function RevenueDrill({ acquisito }: { acquisito: readonly RigaVenduto[] }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
+  const prime = useMemo(() => [...acquisito].sort((a, b) => b.lordo - a.lordo || b.creataIl.localeCompare(a.creataIl)).slice(0, RIGHE_DETTAGLIO), [acquisito]);
+  const ids = prime.map((r) => r.id);
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["drill-revenue", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
+    queryKey: ["drill-acquisito", effectiveCompany?.id, ids],
+    enabled: !!effectiveCompany?.id && ids.length > 0,
     queryFn: async () => {
-      // Come il KPI: commesse non nel cestino, contratto più varianti approvate (IVA esclusa).
-      const { data, error, count } = await supabase.from("orders")
-        .select("id, order_code, description, total_amount, created_at, customer:profiles!orders_customer_id_fkey(first_name, last_name), variazioni:ordini_variazione(status, impatto_economico)", { count: "exact" })
-        .eq("company_id", effectiveCompany!.id)
-        .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
-        .is("deleted_at", null)
-        .gte("created_at", dateFrom.toISOString())
-        .lte("created_at", dateTo.toISOString())
-        .order("created_at", { ascending: false })
-        .limit(RIGHE_DETTAGLIO);
+      const { data, error } = await supabase.from("orders")
+        .select("id, order_code, description, customer:profiles!orders_customer_id_fkey(first_name, last_name)")
+        .eq("company_id", effectiveCompany!.id).in("id", ids);
       if (error) throw error;
-      return { righe: data ?? [], totale: count ?? null } as Dettaglio<any>;
+      return { righe: data ?? [] };
     },
-    enabled: !!effectiveCompany?.id,
   });
 
   if (isLoading) return <DrillSkeleton />;
   if (isError) return <DrillError onRetry={() => { void refetch(); }} />;
-  if (!data?.righe.length) return <EmptyDrill />;
+  if (!prime.length) return <EmptyDrill />;
+  const nomi = new Map((data?.righe ?? []).map((o) => [o.id, o]));
 
   return (
-    <div className="space-y-2">
-      {data.righe.map((o: any) => (
-        <div key={o.id} className="flex items-center justify-between p-3 rounded-lg border text-sm">
-          <div className="min-w-0">
-            <div className="font-medium truncate">{o.order_code || o.description || t("Ordine")}</div>
-            <div className="text-xs text-muted-foreground">{custName(o.customer)}</div>
-          </div>
-          <div className="font-semibold tabular-nums shrink-0 ml-4">{fmtCur(agreedContractValue(safeNumber(o.total_amount), o.variazioni ?? []))}</div>
-        </div>
-      ))}
-      <ElencoParziale mostrate={data.righe.length} totale={data.totale} ordine={t("le più recenti")} />
-      <p className="text-xs text-muted-foreground">{t("Contratto più varianti approvate, IVA esclusa.")}</p>
+    <div className="space-y-3">
+      <ul className="divide-y divide-border/60">
+        {prime.map((r) => {
+          const o = nomi.get(r.id);
+          return (
+            <li key={r.id}>
+              <Link to={`/azienda/ordini/${r.id}`} className="flex items-center gap-3 rounded-lg px-1.5 py-2 text-sm hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-foreground">{o?.order_code || o?.description || t("Commessa")}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{new Date(r.creataIl).toLocaleDateString(intlCampo())} · {custName(o?.customer)}</span>
+                </span>
+                <span className="shrink-0 font-bold tabular-nums">{formatEuroRiquadro(r.lordo)}</span>
+                <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      <ElencoParziale mostrate={prime.length} totale={acquisito.length} ordine={t("quelle di importo più alto")} />
     </div>
   );
 }
@@ -119,10 +136,12 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
     queryKey: ["drill-margin", effectiveCompany?.id, dateFrom.toISOString(), dateTo.toISOString()],
     queryFn: async ({ signal }) => {
       // Le commesse come nel dettaglio del venduto; gli stessi numeri della scheda commessa.
-      const { data: orders, error, count } = await supabase.from("orders")
+      const manutenzioni = await haManutenzioniNelleCommesse(effectiveCompany!.id);
+      const { data: orders, error, count } = await senzaManutenzioni(supabase.from("orders")
         .select("id, order_code, description", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
-        .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
+        .neq("order_type", "interna")
+        .or("workflow_kind.neq.generale"), manutenzioni) // le commesse generali sono contenitori, non lavori
         .is("deleted_at", null)
         .gte("created_at", dateFrom.toISOString())
         .lte("created_at", dateTo.toISOString())
@@ -174,7 +193,7 @@ function MarginDrill({ dateFrom, dateTo }: { dateFrom: Date; dateTo: Date }) {
             <div className="flex gap-4 text-xs text-muted-foreground">
               <span>{t("Ricavo: {revenue}", { revenue: fmtCur(revenue) })}</span>
               <span>{t("Costo: {cost}", { cost: fmtCur(cost) })}</span>
-              {!senzaCosti && <span>{t("Margine: {margin}", { margin: fmtCur(margin) })}</span>}
+              {!senzaCosti && <span>{t("Contratto − costi: {margin}", { margin: fmtCur(margin) })}</span>}
             </div>
           </div>
         );
@@ -195,6 +214,7 @@ function LateOrdersDrill() {
       const { data, error, count } = await supabase.from("orders")
         .select("id, order_code, description, expected_date, customer:profiles!orders_customer_id_fkey(first_name, last_name)", { count: "exact" })
         .eq("company_id", effectiveCompany!.id)
+        .neq("order_type", "interna")
         .or("workflow_kind.neq.generale") // le commesse generali sono contenitori, non lavori
         .lt("expected_date", todayStr)
         .is("work_end_date", null)

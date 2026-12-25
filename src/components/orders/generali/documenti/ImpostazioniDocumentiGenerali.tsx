@@ -3,6 +3,7 @@
 // l'elenco di partenza di ogni tipo acceso, che l'azienda cambia (dove va, se è obbligatorio,
 // se scade), accorcia (toglie quello che non usa) o allunga (voci sue). Ogni modifica si salva
 // subito. Compare solo se l'azienda ha acceso almeno un tipo di commessa generale.
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useState } from "react";
 import { Loader2, Plus, RotateCcw, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -16,17 +17,18 @@ import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazio
 import { useImpostazioniCommesseGenerali } from "@/hooks/useCommesseGenerali";
 import { messaggioDocumenti, useModificaVoceDocumento, useVociDocumentiAzienda, type ModificaVoce } from "@/hooks/useGeneraleDocumenti";
 import { usePermissions } from "@/hooks/usePermissions";
-import { DEFINIZIONI_MODELLI, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
+import { DEFINIZIONI_MODELLI, modelliAMano, type ModelloGenerale } from "@/lib/orders/commesseGenerali";
 import { etichettaAmbito, vociDelModello, type AmbitoVoce, type VoceDocumento } from "@/lib/orders/generali/documenti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function ImpostazioniDocumentiGenerali() {
-  const { modelli } = useImpostazioniCommesseGenerali();
+export function ImpostazioniDocumentiGenerali({ evidenziata = false }: { evidenziata?: boolean }) {
+  const { modelli: accesi } = useImpostazioniCommesseGenerali();
+  const modelli = modelliAMano(accesi);
   if (modelli.length === 0) return null;
-  return <Elenco modelli={modelli} />;
+  return <Elenco modelli={modelli} evidenziata={evidenziata} />;
 }
 
-function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
+function Elenco({ modelli, evidenziata }: { modelli: ModelloGenerale[]; evidenziata: boolean }) {
   const t = useT();
   const permissions = usePermissions();
   const { righe, isLoading, isError, refetch } = useVociDocumentiAzienda();
@@ -63,6 +65,7 @@ function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
   return (
     <SezioneImpostazione
       id="documenti-generali"
+      evidenziata={evidenziata}
       titolo={t("Documenti richiesti nelle commesse generali")}
       descrizione={t("La checklist della scheda Documenti di ogni commessa generale. Un file caricato nella generale o in una sua commessa spunta la voce giusta.")}
       ambito={<Badge variant="secondary">{t("{n} voci", { n: attive.length })}</Badge>}
@@ -85,7 +88,7 @@ function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
         </div>
       ) : (
         <div className="px-4 py-3">
-          <table className="block w-full text-sm md:table">
+          <TabellaASchede className="block w-full text-sm md:table">
             <caption className="sr-only">{t("Documenti richiesti per {tipo}", { tipo: t(DEFINIZIONI_MODELLI[modello].nome) })}</caption>
             <thead className="hidden md:table-header-group">
               <tr className="border-b text-xs text-muted-foreground">
@@ -139,7 +142,7 @@ function Elenco({ modelli }: { modelli: ModelloGenerale[] }) {
                 <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">{t("Nessun documento richiesto: la scheda Documenti mostra solo l'archivio.")}</td></tr>
               )}
             </tbody>
-          </table>
+          </TabellaASchede>
         </div>
       )}
 

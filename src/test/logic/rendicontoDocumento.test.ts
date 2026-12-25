@@ -5,7 +5,8 @@
  */
 import { expect, it } from "vitest";
 import { documentoDaRendiconto, soloTrasporti } from "@/lib/documentiOperativi/preparaRendicontoGiornaliero";
-import { celleRiga, colonneDocumento, titoloDocumento } from "@/lib/documentiOperativi/modello";
+import { celleRiga, colonneDocumento, haImportiDocumento, quantitaETariffaTrasporto, titoloDocumento } from "@/lib/documentiOperativi/modello";
+import { righeDelPeriodo } from "@/lib/documentiOperativi/preparaRendicontoPeriodo";
 import type { DettaglioRendiconto, RigaRendiconto } from "@/lib/rendiconti/rendicontiGiornalieri";
 
 const riga = (o: Partial<RigaRendiconto> = {}): RigaRendiconto => ({
@@ -68,4 +69,28 @@ it("un trasporto senza viaggio non cambia modello: resta l'economia", () => {
   const senza = riga({ categoria: "trasporto", descrizione: "Trasporto a corpo", unita: "viaggio" });
   expect(soloTrasporti([senza])).toBe(false);
   expect(documentoDaRendiconto(dettaglio([senza]), destinatario, null).tipo).toBe("economia");
+});
+
+it("il periodo si legge come una data italiana, non «2026-12-22»", () => {
+  expect(documentoDaRendiconto(dettaglio([viaggio]), destinatario, null).periodo).toBe("22/12/2026");
+  expect(documentoDaRendiconto(dettaglio([riga()]), destinatario, null).periodo).toBe("22/12/2026");
+});
+
+it("senza prezzo si scrive «Da definire», mai «0,00»; un prezzo a zero voluto resta zero", () => {
+  for (const r of [{ ...viaggio, prezzo_unitario: null }, riga({ prezzo_unitario: null })]) {
+    const d = documentoDaRendiconto(dettaglio([r]), destinatario, null);
+    expect(celleRiga(d, d.righe[0], 0).at(-1)).toBe("Da definire");
+    expect(haImportiDocumento(d)).toBe(false);
+  }
+  const gratis = documentoDaRendiconto(dettaglio([{ ...viaggio, prezzo_unitario: 0 }]), destinatario, null);
+  expect(celleRiga(gratis, gratis.righe[0], 0).at(-1)).toContain("0,00");
+  const [periodo] = righeDelPeriodo([dettaglio([riga({ prezzo_unitario: null })])]);
+  expect(periodo.importo).toBeUndefined();
+});
+
+it("un viaggio maggiorato scrive la percentuale: quantità × tariffa deve dare l'importo", () => {
+  const d = documentoDaRendiconto(dettaglio([{ ...viaggio, unita: "ton", quantita: 27.75, prezzo_unitario: 12, maggiorazione_pct: 25 }]), destinatario, null);
+  expect(quantitaETariffaTrasporto(d.righe[0])).toMatch(/^27,75 ton × 12,00\s€ \+25%$/);
+  expect(d.righe[0].importo).toBe(416.25);
+  expect(quantitaETariffaTrasporto(documentoDaRendiconto(dettaglio([viaggio]), destinatario, null).righe[0])).not.toContain("%");
 });

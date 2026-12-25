@@ -245,7 +245,7 @@ export function periodoDaRigheInAttesa(
 export const STATI_SAL: Record<string, { etichetta: string; spiega: string }> = {
   bozza: { etichetta: "Bozza", spiega: "Si può ancora cambiare: le righe non sono congelate." },
   inviato: { etichetta: "Mandato", spiega: "È dal committente. Le righe sono congelate." },
-  approvato: { etichetta: "Approvato", spiega: "Il committente l'ha accettato. Non torna indietro." },
+  approvato: { etichetta: "Approvato", spiega: "Il committente l'ha accettato." },
   fatturato: { etichetta: "Fatturato", spiega: "È diventato una fattura." },
 };
 

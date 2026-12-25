@@ -1,5 +1,7 @@
+import { canonicalJson } from "./protocol.ts";
+import { contrattoPreventivo } from "../_shared/destinazioneVocePreventivo.ts";
 import { codificaPdf, leggiFirma, scaricaOriginale } from "./originaleFirmato.ts";
-import { modelloSincronizzato } from "./modelliVendita.mjs";
+import { modelloSincronizzato, preparaComputoMcp, percorsoComputoNativo } from "./modelliVendita.mjs";
 import { createFullFvTemplate } from "./modelloFv.mjs";
 import { modelloFotovoltaico } from "../_shared/modelloFotovoltaico.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
@@ -9,7 +11,7 @@ import { assertCommercialServiceSurface } from "../_shared/commercialService.ts"
 // Edilizia in Cloud e si sviluppa un preventivo.» Qui le strade che servono,
 // sempre quelle che l'app usa già (mai una copia della logica):
 // - voci dal listino: ai-genera-preventivo-v2 (chiamata interna, crediti AI dell'azienda);
-// - preventivo: silvio_create_quote_draft (numero vero, totali e IVA dal database);
+// - preventivo: computo_preventivo_salva_progressivo (editor nativo);
 // - PDF: generate-quote-pdf (chiamata interna); firma: send-quote-signature col
 //   token dell'utente (solo collegamenti OAuth: valgono le sue regole sulle righe);
 // - appuntamenti e sopralluoghi: gli esecutori di Silvio;
@@ -20,11 +22,11 @@ import { assertCommercialServiceSurface } from "../_shared/commercialService.ts"
 // prima di arrivare qui.
 
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { type KeyCtx, type ToolDef, ToolError, resolveCompany, PLATFORM_COMPANY_ID, UUID_RE, str, num, intLimit } from "./lib.ts";
+import { type KeyCtx, type ToolDef, ToolError, resolveCompany, PLATFORM_COMPANY_ID, UUID_RE, str, num, intLimit, pagina, cursoreSchema, dataReale } from "./lib.ts";
 import { SILVIO_TOOLS as STRUMENTI_SILVIO } from "../_shared/silvioTools.ts";
 import { planimetriaDaSopralluogo } from "../planimetria-genera/daSopralluogo.ts";
 import { calcolaQuantita } from "../../../shared/planimetrie/quantita.ts";
-import { intestatarioPreventivo } from "./clientiTools.ts";
+
 
 const URL_BASE = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
 // L'app sta sul sottodominio app.: il dominio del sito risponde 404 alle pagine interne.
@@ -182,6 +184,7 @@ async function modelloFvPerBozza(db: SupabaseClient, companyId: string, modelId:
   return modello;
 }
 
+const dimensioneMisura = {type:"number", minimum:0.000001, maximum:1e6};
 const VOCE = {
   type: "object",
   properties: {
@@ -206,6 +209,19 @@ const FILTRI_DOCUMENTI = {
     offset: { type: "integer", minimum: 0 },
   },
 };
+
+async function paginaImportata(admin: SupabaseClient, company: string, id: string, args: Record<string, unknown>) {
+  const pag = pagina(args, intLimit(args.limite, 300, 300));
+  const { data, error, count } = await admin.from("computo_voci_estratte")
+    .select("id, ordine, codice_voce, descrizione_breve, unita_misura, quantita, prezzo_unitario_computo, importo_computo, prezzo_unitario_impresa, matched_name, capitolo_nome", {count:"exact"})
+    .eq("computo_upload_id", id).eq("company_id", company).order("ordine").order("id").range(pag.inizio, pag.fine - 1);
+  if (error || count == null || !data || (!data.length && count > pag.inizio)) {
+    throw new ToolError(`Lettura voci non riuscita. Riprova voci_computo_importato con computo_id ${id}, senza reimportare il file.`);
+  }
+  const dopo = pag.inizio + data.length;
+  return { computo_id:id, totale_voci:count, voci:data, prossimo_cursore:dopo < count ? dopo : null,
+    nota:"Voci estratte da verificare. prezzo_unitario_impresa è il prezzo da listino quando trovato. Continua con voci_computo_importato fino a cursore nullo." };
+}
 
 export const AZIENDA_TOOLS: ToolDef[] = [
   {
@@ -454,25 +470,30 @@ export const AZIENDA_TOOLS: ToolDef[] = [
   },
   {
     name: "crea_preventivo",
-    description: "Solo offerte classiche. Per i modelli specializzati usa catalogo_modelli_vendita e lo strumento indicato. Crea un preventivo in BOZZA dentro Edilizia in Cloud, con numero vero e totali calcolati. Le voci possono essere del listino (famiglia_id) oppure LIBERE, con descrizione e prezzo decisi dall'utente. Il preventivo viene collegato al cliente in anagrafica o al contatto del CRM (cercato per email, telefono o nome; creato se manca): non serve crearlo prima. Mostra prima cliente e voci all'utente. Poi puoi usare pdf_preventivo.",
+    description: "Crea una bozza Preventivo / computo metrico nell’editor aziendale. Mostra prima cliente, voci, sconto e IVA (predefinita 22%). Usa un solo ID esistente per collegare il cliente o il contatto. Senza ID salva solo il nominativo. Per modelli specialistici consulta catalogo_modelli_vendita. Per il PDF usa pdf_preventivo_computo.",
     scope: "quotes:write",
     inputSchema: {
-      type: "object",
+      type: "object", additionalProperties: false,
       properties: {
         company: { type: "string" },
-        modello_id: { type: "string", format: "uuid", description: "ID da modelli_preventivo. Se richiesto non sostituirlo con il predefinito." },
         cliente_nome: { type: "string" }, cliente_email: { type: "string" }, cliente_telefono: { type: "string" },
-        cliente_id: { type: "string", description: "Id del cliente da cerca_clienti (facoltativo)" },
-        contatto_id: { type: "string", description: "Id del contatto CRM da cerca_contatti (facoltativo)" },
-        cliente_indirizzo: { type: "string" }, titolo: { type: "string" }, descrizione: { type: "string" },
+        cliente_id: { type: "string", format: "uuid" }, contatto_id: { type: "string", format: "uuid" },
+        titolo: { type: "string" }, descrizione: { type: "string" },
         tipo_lavoro: { type: "string" }, indirizzo_lavori: { type: "string" },
         validita_giorni: { type: "integer", minimum: 1, maximum: 365 },
-        iva_predefinita: { type: "number" },
-        note_interne: { type: "string" },
-        voci: { type: "array", items: VOCE, minItems: 1, maxItems: 200 },
+        iva_predefinita: { type: "number", minimum: 0, maximum: 100 },
+        sconto_percentuale: { type: "number", minimum: 0, maximum: 100 },
+        voci: { type: "array", minItems: 1, maxItems: 200, items: { ...VOCE, properties: {
+          sicurezza: {type:"boolean",description:"Oneri di sicurezza esclusi dal ribasso"},
+          detrazione: {type:"boolean",description:"Sottrai la voce intera. Indica sempre la quantità positiva."},
+          misure: {type:"array",minItems:1,maxItems:50,description:"La somma delle misure al netto delle aperture deve coincidere con quantita.",
+            items:{type:"object",additionalProperties:false,properties:{descrizione:{type:"string",maxLength:300},parti:dimensioneMisura,
+              lunghezza:dimensioneMisura,larghezza:dimensioneMisura,altezza:dimensioneMisura,sottrai:{type:"boolean"}}}},
+          ...VOCE.properties, capitolo: { type: "string" }, prezzo_unitario: { type: "number", minimum: 0 },
+          iva: { type: "number", minimum: 0, maximum: 100 },
+        } } },
       },
       required: ["cliente_nome", "voci"],
-      additionalProperties: false,
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
@@ -486,45 +507,49 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       if (voci.some(v=>v.famiglia_id) && !ctx.attore?.admin && !ctx.attore?.permessi?.can_view_settings_pricing) {
         throw new ToolError("Non hai accesso al listino.");
       }
-      const p_dati = {
-        p_client_name: str(args.cliente_nome), p_client_email: str(args.cliente_email), p_client_phone: str(args.cliente_telefono),
-        p_client_address: str(args.cliente_indirizzo), p_title: str(args.titolo), p_description: str(args.descrizione),
-        p_tipo_lavoro: str(args.tipo_lavoro), p_indirizzo_lavori: str(args.indirizzo_lavori),
-        p_items: voci.map((v) => ({
-          family_id: str(v.famiglia_id), item_type: str(v.tipo) ?? "other", name: str(v.nome), description: str(v.descrizione),
-          quantity: num(v.quantita), unit_price: num(v.prezzo_unitario), unit_of_measure: str(v.unita) ?? "pz",
-          vat_rate: num(v.iva),
-        })),
-        p_validity_days: intLimit(args.validita_giorni, 30, 365),
-        p_default_vat_rate: num(args.iva_predefinita) ?? 22,
-        p_internal_notes: str(args.note_interne) ?? "Creato dall'assistente AI",
-      };
-      const { data, error } = await admin.rpc("mcp_bozza_con_modello", {
-        p_company_id: az.id, p_user_id: ctx.created_by, p_modello: str(args.modello_id), p_dati,
-      });
-      if (error) throw new ToolError(error.message === "Quote permission denied" ? "Non hai il permesso di creare preventivi." : error.message);
-      const esito = (data ?? {}) as Record<string, unknown>;
-      // Il legame col cliente o col contatto: senza, la commessa che nasce dal
-      // preventivo resta senza intestatario. Un legame mancato non butta via la bozza.
-      let intestatario: string | null = null;
-      if (typeof esito.quote_id === "string") {
-        try {
-          const a = await intestatarioPreventivo(admin, az.id, {
-            cliente_id: str(args.cliente_id), contatto_id: str(args.contatto_id),
-            nome: str(args.cliente_nome) ?? "", email: str(args.cliente_email), telefono: str(args.cliente_telefono),
-          });
-          intestatario = a.nota;
-          if (a.customer_id || a.contact_id) {
-            const { error: errLegame } = await admin.from("quotes")
-              .update({ customer_id: a.customer_id, contact_id: a.contact_id } as never)
-              .eq("id", esito.quote_id).eq("company_id", az.id);
-            if (errLegame) intestatario = "Bozza salvata, ma non collegata al cliente: collegala dalla scheda del preventivo.";
-          }
-        } catch (e) {
-          intestatario = `Bozza salvata, ma non collegata: ${e instanceof ToolError ? e.message : "collegala dalla scheda del preventivo."}`;
+      const db = clienteUtente(ctx);
+      if (args.cliente_id && args.contatto_id) throw new ToolError("Scegli un solo intestatario.");
+      if (args.contatto_id && !ctx.attore?.moduli?.has("crm_modulo")) throw new ToolError("CRM non disponibile.");
+      if (args.cliente_id || args.contatto_id) {
+        const query = args.cliente_id
+          ? db.from("profiles").select("id").eq("id", args.cliente_id).is("deleted_at", null)
+          : db.from("marketing_contacts").select("id").eq("id", args.contatto_id);
+        const { data, error } = await query.eq("company_id", az.id).maybeSingle();
+        if (error || !data) throw new ToolError("Intestatario non disponibile in questa azienda.");
+        if (args.cliente_id) {
+          const ruolo = await db.from("user_roles").select("user_id").eq("user_id", data.id).eq("role", "customer").maybeSingle();
+          if (ruolo.error || !ruolo.data) throw new ToolError("Scegli un cliente dell’anagrafica.");
         }
       }
-      return { azienda: az.name, ...esito, ...(intestatario ? { intestatario } : {}), apri: esito.quote_id ? `${URL_APP}/azienda/marketing/preventivi/${esito.quote_id}` : null };
+      const ids = [...new Set(voci.map(v => str(v.famiglia_id)).filter((id): id is string => !!id))];
+      const listino = ids.length ? await db.from("article_families")
+        .select("id,nome,unit_of_measure,prezzo_base_vendita").eq("company_id", az.id).in("id", ids)
+        : { data: [], error: null };
+      if (listino.error || listino.data?.length !== ids.length) throw new ToolError("Verifica le voci del listino aziendale.");
+      let bozza;
+      try {
+        bozza = preparaComputoMcp(args, listino.data);
+      } catch {
+        throw new ToolError("Verifica intestazione, testi, quantità nette delle misure, prezzi, IVA e sconto. Per le voci a corpo usa quantità 1.");
+      }
+      const { payload, ...importi } = bozza;
+      const id = crypto.randomUUID();
+      const apri = URL_APP + percorsoComputoNativo(id);
+      // Anche dopo una risposta persa, verifica lo stesso ID senza ripetere la scrittura.
+      const salvataggio = await Promise.resolve(db.rpc("computo_preventivo_salva_progressivo", {
+        p_company_id: az.id, p_id: id, p_revision: 0, p_payload: payload, p_total: importi.totale, p_costi: null,
+      })).catch(() => null);
+      const conferma = salvataggio?.data;
+      const lettura = await db.from("computo_preventivo_drafts").select("id,revision,total,payload,updated_at")
+        .eq("company_id", az.id).eq("id", id).maybeSingle();
+      const data = lettura.data;
+      if (lettura.error || !data || data.id !== id || data.revision !== 1 || typeof data.updated_at !== "string"
+        || (conferma && (conferma.id !== id || conferma.revision !== 1))
+        || data.total == null || Number(data.total) !== importi.totale || canonicalJson(data.payload) !== canonicalJson(payload)) {
+        throw new ToolError("Salvataggio non confermato. Controlla la bozza prima di riprovare " + apri);
+      }
+      return { azienda: az.name, tipo: "computo", bozza_id: id, revisione: data.revision, apri, ...importi,
+        collegato: !!(args.cliente_id || args.contatto_id), prossimo: "Verifica con leggi_preventivo_computo e genera la copia con pdf_preventivo_computo." };
     },
   },
   {
@@ -782,13 +807,27 @@ export const AZIENDA_TOOLS: ToolDef[] = [
       }).select("id").single();
       if (error) throw new ToolError(`Computo non registrato: ${error.message}`);
       await funzioneComeUtente(ctx, "computo-ai-extract", { computoUploadId: upload.id });
-      const { data: voci } = await admin.from("computo_voci_estratte")
-        .select("codice_voce, descrizione_breve, unita_misura, quantita, prezzo_unitario_computo, prezzo_unitario_impresa, matched_name, capitolo_nome")
-        .eq("computo_upload_id", upload.id).eq("company_id", az.id).order("ordine").limit(300);
-      return {
-        computo_id: upload.id, voci: voci ?? [],
-        nota: "prezzo_unitario_impresa = prezzo dal listino dell'azienda quando trovato.",
-      };
+      return paginaImportata(admin, az.id, upload.id, {});
+    },
+  },
+  {
+    name: "voci_computo_importato",
+    description: "Rileggi una pagina del tuo file già estratto con importa_computo senza consumare AI. Non è il computo contrattuale della commessa.",
+    scope: "quotes:read",
+    inputSchema: {
+      type:"object", properties:{company:{type:"string"},computo_id:{type:"string",format:"uuid"},
+        cursore:cursoreSchema,limite:{type:"integer",minimum:1,maximum:300}},
+      required:["computo_id"],additionalProperties:false,
+    },
+    handler: async (admin,ctx,args) => {
+      if (ctx.kind !== "oauth" || !ctx.company_id || !ctx.created_by || ctx.ambito !== "azienda") throw new ToolError("Serve il collegamento personale aziendale.");
+      const az = await resolveCompany(admin,ctx,args);
+      const id = str(args.computo_id);
+      if (!id || !UUID_RE.test(id)) throw new ToolError("Indica il computo_id restituito all’importazione.");
+      const {data,error} = await admin.from("computo_uploads").select("id, extraction_status")
+        .eq("company_id",az.id).eq("uploaded_by",ctx.created_by).eq("id",id).maybeSingle();
+      if (error || !data) throw new ToolError("Importazione non disponibile per questo collegamento.");
+      return {stato:data.extraction_status,...await paginaImportata(admin,az.id,id,args)};
     },
   },
 ];
@@ -863,32 +902,46 @@ export const ALTRI_TOOLS: ToolDef[] = [
         cliente: { type: "string", description: "Parte del nome del cliente" },
         tipo: { type: "string", enum: ["fattura", "fattura_pa", "proforma", "nota_credito"] },
         solo_non_pagate: { type: "boolean" },
+        cursore: cursoreSchema,
         limite: { type: "integer", minimum: 1, maximum: 200 },
       },
       additionalProperties: false,
     },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
-      const giorno = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
-      let q = admin.from("documenti_fiscali")
-        .select("numero, tipo, data_emissione, data_scadenza, cliente_snapshot, totale_documento, totale_da_pagare, importo_pagato, pagato_at, stato, sdi_stato")
-        .eq("company_id", az.id).is("deleted_at", null)
-        .in("tipo", str(args.tipo) ? [str(args.tipo)!] : ["fattura", "fattura_pa", "proforma", "nota_credito"])
-        .order("data_emissione", { ascending: false }).limit(intLimit(args.limite, 50, 200));
-      if (giorno(args.dal)) q = q.gte("data_emissione", giorno(args.dal)!);
-      if (giorno(args.al)) q = q.lte("data_emissione", giorno(args.al)!);
-      if (args.solo_non_pagate === true) q = q.is("pagato_at", null);
-      const { data, error } = await q;
-      if (error) throw new ToolError(error.message);
+      const dal = str(args.dal), al = str(args.al);
+      if ((args.dal !== undefined && (!dal || !dataReale(dal))) ||
+          (args.al !== undefined && (!al || !dataReale(al))) || (dal && al && dal > al)) throw new ToolError("Periodo non valido.");
+      const limite = intLimit(args.limite,50,200);
       const cerca = str(args.cliente)?.toLowerCase();
-      const righe = (data ?? []).map((d) => {
-        const c = (d.cliente_snapshot ?? {}) as Record<string, unknown>;
-        const cliente = String(c.denominazione ?? c.ragione_sociale ?? [c.nome, c.cognome].filter(Boolean).join(" ") ?? "");
-        return { numero: d.numero, tipo: d.tipo, data: d.data_emissione, scadenza: d.data_scadenza, cliente,
-          totale: d.totale_documento, da_pagare: d.totale_da_pagare, pagato: d.importo_pagato, pagata_il: d.pagato_at,
-          stato: d.stato, sdi: d.sdi_stato };
-      }).filter((r) => !cerca || r.cliente.toLowerCase().includes(cerca));
-      return { azienda: az.name, fatture: righe };
+      const fatture = [];
+      // La UI compone il nominativo anche da nome + cognome. Scansiona a blocchi
+      // senza interpolare testo utente in filtri PostgREST e limita solo i risultati.
+      let posizione = pagina(args,limite).inizio;
+      for (let blocco = 0; blocco < 10; blocco++) {
+        const ampiezza = cerca ? 250 : limite;
+        let q = admin.from("documenti_fiscali")
+          .select("id, numero, tipo, data_emissione, data_scadenza, cliente_snapshot, totale_documento, totale_da_pagare, importo_pagato, pagato_at, stato, sdi_stato",{count:"exact"})
+          .eq("company_id", az.id).is("deleted_at", null)
+          .in("tipo", str(args.tipo) ? [str(args.tipo)!] : ["fattura", "fattura_pa", "proforma", "nota_credito"]);
+        if (dal) q = q.gte("data_emissione",dal);
+        if (al) q = q.lte("data_emissione",al);
+        if (args.solo_non_pagate === true) q = q.is("pagato_at", null);
+        const {data,error,count} = await q.order("data_emissione",{ascending:false}).order("id").range(posizione,posizione+ampiezza-1);
+        if (error || !data || count == null || (!data.length && posizione < count)) throw new ToolError("Lettura fatture incompleta. Riprova con gli stessi filtri.");
+        for (const d of data) {
+          posizione++;
+          const c = d.cliente_snapshot ?? {};
+          const cliente = str(c.denominazione) ?? str(c.ragione_sociale) ?? [c.nome,c.cognome].filter(Boolean).join(" ");
+          if (cerca && !cliente.toLowerCase().includes(cerca)) continue;
+          fatture.push({ id:d.id, numero:d.numero,tipo:d.tipo,data:d.data_emissione,scadenza:d.data_scadenza,cliente,
+            totale:d.totale_documento,da_pagare:d.totale_da_pagare,pagato:d.importo_pagato,pagata_il:d.pagato_at,stato:d.stato,sdi:d.sdi_stato });
+          if (fatture.length === limite) break;
+        }
+        if (posizione >= count) return {azienda:az.name,fatture,prossimo_cursore:null};
+        if (fatture.length === limite) break;
+      }
+      return {azienda:az.name,fatture,prossimo_cursore:posizione,nota:"Risultato parziale. Continua con gli stessi filtri anche se la pagina è vuota."};
     },
   },
   {
@@ -1048,16 +1101,56 @@ export const COMPLETI_TOOLS: ToolDef[] = [
   },
   {
     name: "trasforma_preventivo_in_commessa",
-    description: "Trasforma un preventivo ACCETTATO in commessa (con le stesse regole del pulsante dell'app). Chiedi conferma prima.",
+    description: "Dopo conferma trasforma il preventivo classico accettato. Se risulta convertito, recupera il collegamento esistente. Indica la versione vista quando disponibile.",
     scope: "orders:write",
     conferma: true,
-    inputSchema: { type: "object", properties: { company: { type: "string" }, preventivo: { type: "string" } }, required: ["preventivo"], additionalProperties: false },
+    inputSchema: { type: "object", properties: {
+      company: { type: "string" }, preventivo: { type: "string", minLength: 1 },
+      versione: { type: "integer", minimum: 0 },
+    }, required: ["preventivo"], additionalProperties: false },
     handler: async (admin, ctx, args) => {
       const az = await resolveCompany(admin, ctx, args);
-      const p = await preventivoDa(admin, az.id, args.preventivo);
-      if (p.status !== "accettata") throw new ToolError(`Il preventivo ${p.quote_number} è «${p.status}»: si trasforma in commessa solo quando è accettato.`);
-      const esito = await funzioneComeUtente(ctx, "converti-preventivo-cantiere", { quote_id: p.id });
-      return { preventivo: p.quote_number, ...esito };
+      const db = clienteUtente(ctx);
+      const numero = str(args.preventivo);
+      if (!numero) throw new ToolError("Usa il numero esatto o l’UUID del preventivo.");
+      const query = db.from("quotes").select("id,quote_number,version,status,source,subtotal,discount_amount,vat_amount,total")
+        .eq("company_id", az.id).is("deleted_at", null);
+      const { data, error } = await (UUID_RE.test(numero) ? query.eq("id",numero) : query.ilike("quote_number",numero.replace(/[\\%_]/g,"\\$&"))).limit(2);
+      if (error || data?.length !== 1) throw new ToolError("Preventivo non univoco o non accessibile. Verifica l’UUID.");
+      const p = data[0];
+      if (p.source?.startsWith("modulo:")) throw new ToolError("Usa la conversione del modulo di origine.");
+      if (!["accettata","convertita"].includes(p.status)) throw new ToolError("Serve un preventivo accettato.");
+      if (!Number.isInteger(p.version) || (args.versione != null && args.versione !== p.version)) {
+        throw new ToolError("Versione cambiata o assente. Ricontrolla il preventivo prima di procedere.");
+      }
+      const atteso = contrattoPreventivo(p);
+      if (p.total == null || !Number.isFinite(atteso.imponibile) || !Number.isFinite(atteso.aliquotaMedia)) {
+        throw new ToolError("Importi del contratto non verificabili.");
+      }
+      let esito: Record<string, unknown> | undefined;
+      if (p.status === "accettata") {
+        try {
+          esito = await funzioneComeUtente(ctx, "converti-preventivo-cantiere", { quote_id: p.id, expected_version: p.version });
+        } catch {
+          // L'operazione può essere stata confermata prima della perdita della risposta.
+        }
+      }
+      const ordine = await db.from("orders_visibili").select("id,order_code,total_amount,vat_rate")
+        .eq("company_id",az.id).eq("quote_id",p.id).is("deleted_at",null).maybeSingle();
+      const conferma = await db.from("quotes").select("status")
+        .eq("company_id",az.id).eq("id",p.id).is("deleted_at",null).maybeSingle();
+      const o = ordine.data;
+      if (ordine.error || conferma.error || conferma.data?.status !== "convertita" || !o?.id ||
+          (esito?.order_id != null && esito.order_id !== o.id) || o.total_amount == null || o.vat_rate == null ||
+          Number(o.total_amount) !== atteso.imponibile || Number(o.vat_rate) !== atteso.aliquotaMedia) {
+        throw new ToolError("Conversione non verificata. Controlla stato, importi e commessa collegata in EIC prima di riprovare.");
+      }
+      const recuperata = esito?.success !== true || esito?.order_id !== o.id;
+      return {
+        preventivo:p.quote_number, success:true, verificata:true, recuperata, order_id:o.id, codice:o.order_code,
+        apri:`${URL_APP}/azienda/ordini/${o.id}`,
+        avviso:recuperata ? "Commessa esistente recuperata. Controlla righe, rate e avvisi nel gestionale." : str(esito?.avviso),
+      };
     },
   },
   {

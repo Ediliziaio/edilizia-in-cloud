@@ -50,7 +50,7 @@ export async function noteFattureScadenze(companyId: string, righe: Scadenza[]):
 /**
  * Per l'esportazione (28/11/2026): numero della fattura ricevuta del costo e nome del cantiere di
  * ogni commessa. Il numero sta in fatture_ricevute per circa 3 costi su 4; documento_riferimento
- * del costo solo per 1 su 14. Due letture a blocchi di 100, mai una per riga.
+ * del costo solo per 1 su 14. Tre letture a blocchi di 100, mai una per riga.
  */
 export async function completaPerEsportazione(companyId: string, righe: Scadenza[]): Promise<Scadenza[]> {
   const costi = [...new Set(righe.map(s => s.cost_id).filter((id): id is string => !!id))];
@@ -62,6 +62,14 @@ export async function completaPerEsportazione(companyId: string, righe: Scadenza
       if (f.company_cost_id && f.numero_fattura) numeri.set(f.company_cost_id, [...new Set([...(numeri.get(f.company_cost_id) ?? []), f.numero_fattura])]);
     }
   }
+  // Le fatture non ancora registrate non hanno un costo: numero e fornitore si leggono dalla fattura stessa (22/12/2026).
+  const fatture = [...new Set(righe.map(s => s.cost_id ? null : s.fattura_ricevuta_id).filter((id): id is string => !!id))];
+  const daFattura = new Map<string, { numero: string | null; fornitore: string | null }>();
+  for (let i = 0; i < fatture.length; i += 100) {
+    const ricevute = await readAllPages((from, to) => supabase.from("fatture_ricevute").select("id, numero_fattura, cedente_ragione_sociale")
+      .eq("company_id", companyId).in("id", fatture.slice(i, i + 100)).order("id").range(from, to));
+    for (const f of ricevute) daFattura.set(f.id, { numero: f.numero_fattura, fornitore: f.cedente_ragione_sociale });
+  }
   const ordini = [...new Set(righe.flatMap(s => s.commesse?.filter(c => c.nome === undefined).map(c => c.id) ?? []))];
   const nomi = new Map<string, string>();
   for (let i = 0; i < ordini.length; i += 100) {
@@ -72,6 +80,7 @@ export async function completaPerEsportazione(companyId: string, righe: Scadenza
   return righe.map(s => ({
     ...s,
     commesse: s.commesse?.map(c => ({ ...c, nome: c.nome ?? nomi.get(c.id) ?? null })),
-    numero_fattura_ricevuta: s.cost_id ? (numeri.get(s.cost_id) ?? []).join(", ") || null : null,
+    numero_fattura_ricevuta: s.cost_id ? (numeri.get(s.cost_id) ?? []).join(", ") || null : daFattura.get(s.fattura_ricevuta_id ?? "")?.numero ?? null,
+    fornitore_fattura: s.cost_id ? null : daFattura.get(s.fattura_ricevuta_id ?? "")?.fornitore ?? null,
   }));
 }

@@ -4,6 +4,7 @@
  * Da una pianta si apre la sua scheda (stanze, 3D, render). Gli ingressi «Disegna»,
  * «Carica PDF o foto» e «Descrivi a parole» stanno in `percorsiPlanimetrie`.
  */
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useMemo, useState } from "react";
 import {
   Link,
@@ -19,6 +20,7 @@ import {
   ImageIcon,
   List,
   Plus,
+  LayoutPanelTop,
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
@@ -142,36 +144,20 @@ export default function RenderPlanimetrieHub() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 pb-12 sm:space-y-6">
-      {/* Testata come Commesse (25/11/2026): titolo 20px, la frase solo per i lettori di schermo,
-          comandi alti 32px. Le pagine interne usano ancora TestataPlanimetrie. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="break-words text-xl font-bold leading-tight text-foreground max-md:text-lg">{t("Planimetrie")}</h1>
-          <p className="sr-only">{t("Disegni 2D, viste 3D e render organizzati per progetto.")}</p>
-        </div>
-        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">
-          <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
-            <Link to="/azienda/render">
-              <ImageIcon />
-              {t("Render AI")}
-            </Link>
-          </Button>
-          <div className="max-md:hidden">
-            <RenderCreditsWidget />
-          </div>
-          {effectiveCompany?.id && puoCreare && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
-          {puoCreare && (
-            <Button asChild size="sm" className={BOTTONE_NUOVO}>
-              <Link to={percorsiPlanimetrie.nuova()}>
-                <Plus />
-                {t("Nuova planimetria")}
-              </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-
+    <PaginaAzienda titolo={t("Planimetrie")} icona={LayoutPanelTop}
+      azioni={<>
+        <div className="max-md:hidden"><RenderCreditsWidget /></div>
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/azienda/render"><ImageIcon />{t("Render AI")}</Link>
+        </Button>
+        {effectiveCompany?.id && puoCreare && <ImportaProgettoPlanimetria key={effectiveCompany.id} companyId={effectiveCompany.id} datiEconomici={!!permessi.canEditPreventivi} />}
+      </>}
+      nuovo={puoCreare && (
+        <Button asChild size="sm" className={BOTTONE_NUOVO}>
+          <Link to={percorsiPlanimetrie.nuova()}><Plus />{t("Nuova planimetria")}</Link>
+        </Button>
+      )}>
+      <p className="sr-only">{t("Disegni 2D, viste 3D e render organizzati per progetto.")}</p>
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -348,6 +334,6 @@ export default function RenderPlanimetrieHub() {
           onChiudi={() => setDaCollegare(null)}
         />
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

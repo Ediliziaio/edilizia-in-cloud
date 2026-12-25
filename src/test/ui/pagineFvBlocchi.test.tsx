@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
@@ -27,8 +27,15 @@ const salvato = () => JSON.parse(screen.getByTestId("salvato").textContent ?? "{
 
 describe("editor Fotovoltaico: le pagine nell'ordine delle pagine", () => {
   it("l'ordine di serie apre con la fiducia, e le pagine che promettono sono accese e chiedono di rileggerle", () => {
-    render(<Editor />);
-    expect(screen.getAllByText(/Promette qualcosa al cliente: rileggila/)).toHaveLength(4);
+    render(<Editor apriSezione={vi.fn()} />);
+    // Dal 15/12/2026 documenti e diario fotografico nascono spenti: li accende l'azienda che li fa davvero.
+    expect(screen.getAllByText(/Promette qualcosa al cliente: rileggila/)).toHaveLength(2);
+    const riga = (nome: string) => screen.getByRole("button", { name: `Modifica ${nome}` }).closest("div.rounded-lg") as HTMLElement;
+    for (const nome of ["Sicurezza sul tetto", "Controlli di qualità"]) {
+      expect(within(riga(nome)).getByText(/Promette qualcosa al cliente/)).toBeInTheDocument();
+      expect(within(riga(nome)).queryByText("Nascosta")).toBeNull();
+    }
+    for (const nome of ["Documenti consegnati", "Diario fotografico"]) expect(within(riga(nome)).getByText("Nascosta")).toBeInTheDocument();
     expect(screen.getAllByText(/^(Chi siamo e garanzie|Investimento)$/).map((e) => e.textContent)).toEqual(["Chi siamo e garanzie", "Investimento"]);
   });
 

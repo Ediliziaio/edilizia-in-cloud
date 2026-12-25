@@ -10,90 +10,101 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { assertNoOverlappingRequest } from "@/hooks/useRichieste";
+import { annullaRichiestaPersonale, assertNoOverlappingRequest } from "@/hooks/useRichieste";
+import { allegaDocumento, useRegoleRichieste } from "@/hooks/useRichiesteEstese";
+import { RispondiProposta } from "@/components/personale/richieste/AltreDate";
+import { DocumentoRichiesta, SceltaDocumento } from "@/components/personale/richieste/DocumentoRichiesta";
+import { RichiesteDaDecidere } from "@/components/personale/richieste/RichiesteDaDecidere";
+import { messaggioErrore } from "@/lib/messaggioErrore";
+import { chiedeDocumento, NOME_TIPO_RICHIESTA, nomeTipoRichiesta, oreAmmesse } from "@/lib/personale/tipiRichiesta";
+import type { RichiestaTipo } from "@/types/hr";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyHrProfilo } from "@/hooks/useTimbratura";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const TIPI_RICHIESTA = [
-  { value: "ferie", label: "Ferie" },
-  { value: "permesso", label: "Permesso" },
-  { value: "malattia", label: "Malattia" },
-  { value: "rol", label: "ROL" },
-  { value: "straordinario", label: "Straordinario" },
-  { value: "smart_working", label: "Smart Working" },
-  { value: "trasferta", label: "Trasferta" },
-  { value: "altro", label: "Altro" },
-];
+// In vista i tre che si chiedono sempre; gli altri dietro «Altri tipi».
+const TIPI_PRINCIPALI: RichiestaTipo[] = ["ferie", "permesso", "malattia"];
+const TIPI_ALTRI: RichiestaTipo[] = ["rol", "infortunio", "legge_104", "maternita", "paternita", "lutto", "congedo_studio", "sciopero", "straordinario", "smart_working", "trasferta", "altro"];
 
 const STATO_CONFIG: Record<string, { label: string; icon: any; color: string; badgeClass: string }> = {
   in_attesa: { label: "In attesa", icon: AlertCircle, color: "text-amber-500", badgeClass: "bg-amber-100 text-amber-700" },
   approvata: { label: "Approvata", icon: CheckCircle, color: "text-green-600", badgeClass: "bg-green-100 text-green-700" },
   rifiutata: { label: "Rifiutata", icon: XCircle, color: "text-red-500", badgeClass: "bg-red-100 text-red-700" },
+  annullata: { label: "Annullata", icon: XCircle, color: "text-muted-foreground", badgeClass: "bg-muted text-muted-foreground" },
+  revocata: { label: "Revocata", icon: XCircle, color: "text-muted-foreground", badgeClass: "bg-muted text-muted-foreground" },
 };
 
 export default function CampoFerie() {
   const tr = useT();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
+  const companyId = useEffectiveCompanyId();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   // Profilo HR: la lista dell'ufficio joina hr_profili via profilo_id — senza,
   // la richiesta compariva in HR senza nome del dipendente.
-  const { data: hrProfilo } = useMyHrProfilo();
+  const { data: hrProfilo, isLoading: caricaProfilo, isError: erroreProfilo, refetch: rileggiProfilo } = useMyHrProfilo();
+  const { disponibile } = useRegoleRichieste(hrProfilo?.company_id);
+  const [documento, setDocumento] = useState<File | null>(null);
+  const [altriTipi, setAltriTipi] = useState(false);
 
   // Form state
-  const [tipo, setTipo] = useState("ferie");
+  const [tipo, setTipo] = useState<RichiestaTipo>("ferie");
   const [dataInizio, setDataInizio] = useState(format(new Date(), "yyyy-MM-dd"));
   const [dataFine, setDataFine] = useState(format(new Date(), "yyyy-MM-dd"));
   const [note, setNote] = useState("");
   // Permesso o ROL a ore (24/11): «2 ore domani mattina» è la richiesta più comune in cantiere.
   const [ore, setOre] = useState<number | null>(null);
-  const aOre = tipo === "permesso" || tipo === "rol";
+  const aOre = tipo !== "ferie" && tipo !== "straordinario" && oreAmmesse(tipo, dataInizio, dataFine);
   const giorno = (spostamento: number) => format(addDays(new Date(), spostamento), "yyyy-MM-dd");
 
   // Le mie richieste
-  const { data: richieste = [], isLoading } = useQuery({
-    queryKey: ["campo-mie-richieste", user?.id],
+  const { data: richieste = [], isLoading, isError, refetch } = useQuery({
+    queryKey: ["campo-mie-richieste", user?.id, companyId, hrProfilo?.id ?? null],
     queryFn: async () => {
-      const { data } = await supabase
-        .from("hr_richieste")
-        .select("*")
-        .eq("user_id", user!.id)
+      // Anche quelle inserite dall'ufficio per questa persona: hanno la scheda ma non l'utente.
+      // Solo dell'azienda aperta: chi lavora per due aziende le vedeva mescolate.
+      const base = supabase.from("hr_richieste").select("*").eq("company_id", companyId!);
+      const { data, error } = await (hrProfilo?.id ? base.or(`user_id.eq.${user!.id},profilo_id.eq.${hrProfilo.id}`) : base.eq("user_id", user!.id))
         .order("created_at", { ascending: false })
         .limit(50);
+      if (error) throw error;
       return data ?? [];
     },
-    enabled: !!user?.id,
+    enabled: !!user?.id && !!companyId && !caricaProfilo,
   });
 
   // Invia nuova richiesta
   const { mutate: inviaRichiesta, isPending: submitting } = useMutation({
     mutationFn: async () => {
+      // Senza la scheda l'ufficio non saprebbe di chi è: se non si è letta, meglio riprovare.
+      if (erroreProfilo) { void rileggiProfilo(); throw new Error(tr("Non riesco a leggere la tua scheda. Riprova tra poco.")); }
       if (!dataInizio || !dataFine) throw new Error(tr("Seleziona le date"));
       if (dataFine < dataInizio) throw new Error(tr("La data fine deve essere dopo la data inizio"));
 
       // Come in ufficio: controllo delle sovrapposizioni all'invio;
       // calendario e saldo effettivi vengono verificati all'approvazione.
-      const companyIdCampo = (profile as any)?.company_id as string | undefined;
-      if (hrProfilo?.id && companyIdCampo) {
+      if (hrProfilo?.id && companyId) {
         // Saldo e calendario effettivi vengono verificati atomicamente all’approvazione.
         await assertNoOverlappingRequest({
-          companyId: companyIdCampo,
+          companyId,
           profiloId: hrProfilo.id,
-          tipo: tipo as any,
+          tipo,
           dataInizio,
           dataFine,
-          stati: ["in_attesa", "approvata"] as any,
+          stati: ["in_attesa", "approvata"],
         });
       }
 
+      const id = crypto.randomUUID();
       const { error } = await supabase.from("hr_richieste").insert({
+        id,
         user_id: user!.id,
-        company_id: (profile as any)?.company_id,
+        company_id: companyId!,
         profilo_id: hrProfilo?.id ?? null,
         tipo,
         data_inizio: dataInizio,
@@ -103,15 +114,32 @@ export default function CampoFerie() {
         stato: "in_attesa",
       });
       if (error) throw error;
+      if (documento && disponibile && hrProfilo?.id && chiedeDocumento(tipo)) {
+        // La richiesta è già partita: se il file non passa si aggiunge dall'elenco.
+        await allegaDocumento({ id, company_id: hrProfilo.company_id, profilo_id: hrProfilo.id }, documento)
+          .catch((e) => toast.warning(tr("Richiesta inviata, ma il documento no: aggiungilo dall'elenco."), { description: tr(messaggioErrore(e, "")) || undefined }));
+      }
     },
     onSuccess: () => {
-      toast.success(tr("Richiesta inviata! L'ufficio ti notifichera."));
+      setDocumento(null);
+      toast.success(tr("Richiesta inviata. Ti avvisiamo quando l'ufficio risponde."));
       queryClient.invalidateQueries({ queryKey: ["campo-mie-richieste"] });
       setShowForm(false);
       setNote("");
       setOre(null);
     },
-    onError: (err: any) => toast.error(err.message ?? tr("Errore nell'invio")),
+    onError: (err: unknown) => toast.error(messaggioErrore(err, tr("Errore nell'invio"))),
+  });
+
+  // Ritirare una richiesta ancora in attesa: prima dal telefono non si poteva.
+  const ritira = useMutation({
+    mutationFn: (r: { id: string; company_id: string }) => annullaRichiestaPersonale(r.id, hrProfilo!.id, r.company_id),
+    onSuccess: (ritirata) => {
+      void queryClient.invalidateQueries({ queryKey: ["campo-mie-richieste"] });
+      if (ritirata) toast.success(tr("Richiesta annullata"));
+      else toast.info(tr("La richiesta è già stata aggiornata. Controlla il nuovo stato."));
+    },
+    onError: (err: unknown) => toast.error(messaggioErrore(err, tr("Impossibile annullare la richiesta"))),
   });
 
   // KPI
@@ -133,6 +161,8 @@ export default function CampoFerie() {
           <span className="sm:hidden">{tr("Nuova")}</span>
         </Button>}
       </div>
+
+      <RichiesteDaDecidere companyId={hrProfilo?.company_id} />
 
       {/* KPI — solo se c'è qualcosa da contare: tre zeri occupavano una riga senza dire niente. */}
       {inAttesa + approvate + rifiutate > 0 && <div className="grid grid-cols-3 gap-3">
@@ -160,20 +190,23 @@ export default function CampoFerie() {
             <div>
               <label className="text-sm text-muted-foreground mb-1.5 block">{tr("Tipo")}</label>
               <div className="flex flex-wrap gap-1.5 md:gap-2">
-                {TIPI_RICHIESTA.map(t => (
+                {[...TIPI_PRINCIPALI, ...(altriTipi ? TIPI_ALTRI : TIPI_ALTRI.filter(x => x === tipo))].map(t => (
                   <button
-                    key={t.value}
-                    onClick={() => setTipo(t.value)}
+                    key={t}
+                    type="button"
+                    aria-pressed={tipo === t}
+                    onClick={() => setTipo(t)}
                     className={cn(
                       "px-3 py-2 rounded-xl text-sm font-medium border transition-all active:scale-95",
-                      tipo === t.value
+                      tipo === t
                         ? "bg-primary text-primary-foreground border-primary shadow-sm"
                         : "bg-muted text-muted-foreground border-border"
                     )}
                   >
-                    {tr(t.label)}
+                    {tr(NOME_TIPO_RICHIESTA[t])}
                   </button>
                 ))}
+                {!altriTipi && <button type="button" onClick={() => setAltriTipi(true)} className="px-3 py-2 text-sm font-medium text-primary">{tr("Altri tipi…")}</button>}
               </div>
             </div>
 
@@ -250,11 +283,13 @@ export default function CampoFerie() {
               />
             </div>
 
+            {disponibile && hrProfilo?.id && chiedeDocumento(tipo) && <SceltaDocumento file={documento} onFile={setDocumento} />}
+
             <div className="flex gap-3">
               <Button variant="outline" onClick={() => setShowForm(false)} className="flex-1">
                 {tr("Annulla")}
               </Button>
-              <Button onClick={() => inviaRichiesta()} disabled={submitting} className="flex-1">
+              <Button onClick={() => inviaRichiesta()} disabled={submitting || caricaProfilo} className="flex-1">
                 {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1" /> : null}
                 {tr("Invia richiesta")}
               </Button>
@@ -273,6 +308,11 @@ export default function CampoFerie() {
             <div className="flex justify-center py-8">
               <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
+          ) : isError ? (
+            <div role="alert" className="py-6 text-center text-sm">
+              <p>{tr("Richieste non caricate")}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => refetch()}>{tr("Riprova")}</Button>
+            </div>
           ) : richieste.length === 0 ? (
             <div className="text-center py-8">
               <CalendarDays className="w-10 h-10 text-muted-foreground mx-auto mb-2" />
@@ -286,12 +326,12 @@ export default function CampoFerie() {
                 return (
                   <div
                     key={r.id}
-                    className="flex items-start gap-3 p-3 bg-muted/50 border border-border rounded-xl"
+                    className="flex flex-wrap items-start gap-3 p-3 bg-muted/50 border border-border rounded-xl"
                   >
                     <Icon className={cn("w-5 h-5 mt-0.5 shrink-0", statoConf.color)} />
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-0.5">
-                        <span className="text-sm font-semibold text-foreground capitalize">{(() => { const etichetta = TIPI_RICHIESTA.find(x => x.value === r.tipo)?.label; return etichetta ? tr(etichetta) : r.tipo; })()}</span>
+                        <span className="text-sm font-semibold text-foreground">{tr(nomeTipoRichiesta(r.tipo))}</span>
                         <Badge className={cn("text-[10px]", statoConf.badgeClass)}>
                           {tr(statoConf.label)}
                         </Badge>
@@ -311,7 +351,12 @@ export default function CampoFerie() {
                           <span className="font-semibold">{tr("Ufficio:")}</span> {r.note_risposta}
                         </p>
                       )}
+                      {disponibile && <DocumentoRichiesta richiesta={r} />}
                     </div>
+                    {r.stato === "in_attesa" && hrProfilo?.id && r.profilo_id === hrProfilo.id && (
+                      <Button variant="ghost" size="sm" className="min-h-11 shrink-0 text-xs text-muted-foreground" disabled={ritira.isPending} onClick={() => ritira.mutate(r)}>{tr("Annulla")}</Button>
+                    )}
+                    {disponibile && <RispondiProposta richiesta={r} />}
                   </div>
                 );
               })}

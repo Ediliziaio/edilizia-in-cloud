@@ -13,7 +13,7 @@ describe('Metriche complete senza falso stato sano',()=>{
   it('mostra il totale server oltre 500 e distingue i blocchi',async()=>{
     rpc.mockResolvedValue({data:metrics,error:null});open();
     expect(await screen.findByText(/7\.?513/)).toBeInTheDocument();
-    expect(screen.getByText('Di cui 248 blocchi per pagamento o credito.')).toBeInTheDocument();
+    expect(screen.getByText('Blocchi per pagamento o credito').parentElement).toHaveTextContent('248');
     expect(rpc).toHaveBeenCalledWith('admin_metriche_funzioni_24h');
   });
   it('un errore è visibile e il nuovo tentativo recupera i dati',async()=>{

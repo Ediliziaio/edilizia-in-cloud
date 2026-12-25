@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import { type MappaFv } from "../../../../supabase/functions/_shared/fvMappa";
 import { creaPianoReale, riferimentiTettoReale, type EdificioReale } from "./tettoReale";
 import { edificioDaFalde, faldaDaOrto } from "./rilievoLocale";
@@ -97,7 +98,7 @@ export function pianoDaMappaFv(
 /** Aggiorna i contorni conservando posa, ostacoli e impostazioni delle falde non modificate. */
 export function aggiornaPianoDaMappaFv(mappa: MappaFv, precedente: DisegnoCommercialeFv | null): DisegnoCommercialeFv {
   const nuovo = pianoDaMappaFv(mappa, precedente?.modulo ?? { corto: 1.134, lungo: 1.762, stimato: true });
-  if (!precedente?.mappa) return precedente?.schema3d ? {...nuovo,schema3d:precedente.schema3d} : nuovo;
+  if (!precedente?.mappa) return conservaDatiCasa(precedente?.schema3d ? {...nuovo,schema3d:precedente.schema3d} : nuovo, precedente);
   // Una traslazione rigida non cambia le coordinate locali del piano di posa.
   const base = precedente.mappa.falde;
   const a = base[0]?.punti[0], b = mappa.falde[0]?.punti[0];

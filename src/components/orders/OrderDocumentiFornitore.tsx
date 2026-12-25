@@ -36,11 +36,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
 import { useAuth } from "@/contexts/AuthContext";
 import { STATI_DDT } from "@/lib/orders/materialProcurement";
+import { arrivoBolla, inAttesaDiArrivo, type ArrivoBolla } from "@/lib/ddt/arrivoBolla";
+import { leggiQuoteRicezioni } from "@/lib/ddt/quoteRicezioni";
 import { formatCurrency } from "@/lib/formatters";
 import { eNotaDiCredito } from "@/lib/fatturazione/noteDiCredito";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContatoriFiltro } from "./ContatoriFiltro";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
+import { CELLA_VUOTA, RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { useCostiCommessa } from "./OrderCostiCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { useDettagliCosti } from "./dettagliCostiCommessa";
@@ -88,23 +91,30 @@ export interface RigaBolla {
   link?: string;
   /** Ordine d'acquisto a cui la bolla appartiene, quando c'è. */
   purchaseOrderId?: string | null;
-  /** Cosa manca: confermare a cosa appartiene, oppure controllare la merce. */
-  daFare?: "conferma" | "controllo" | null;
+  /** Il suo numero, come si legge sull'ordine. */
+  ordine?: string | null;
+  /** Quando è stata registrata: decide l'ordine fra documenti della stessa data. */
+  registrata?: string | null;
+  /** Cosa manca: confermare a cosa appartiene, controllare la merce, oppure dire cosa è arrivato. */
+  daFare?: "conferma" | "controllo" | "arrivo" | null;
   /** Perché, in parole: compare sulla riga. */
   motivo?: string | null;
-  /** Lo stato di verifica: gli stessi stati del documento, detti in due parole. Il DDT al cliente non si verifica. */
-  verifica?: "da_verificare" | "verificata" | "non_conforme" | "attesa" | "rifiutata" | null;
+  /**
+   * Lo stato di verifica: gli stessi stati del documento, detti in due parole. Il DDT al cliente non si
+   * verifica. `null` anche quando non si riesce a leggere quanta merce è già stata confermata.
+   */
+  verifica?: "da_verificare" | "verificata" | "non_conforme" | "attesa" | "in_parte" | "arrivata" | "rifiutata" | null;
   /** Le righe del documento, quando ci sono. */
   materiali?: MaterialeBolla[];
 }
 
 export interface MaterialeBolla { nome: string; quantita: number | null; unita: string | null; valore?: number | null }
 
-export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato: string | null; has_damages?: boolean | null }): RigaBolla["verifica"] {
+export function statoVerificaBolla(origine: "fornitore" | "cantiere", d: { stato: string | null; has_damages?: boolean | null }, arrivo: ArrivoBolla = null): RigaBolla["verifica"] {
   if (d.stato === "non_conforme" || d.stato === "rifiutato" && origine === "fornitore" || d.has_damages) return "non_conforme";
   if (d.stato === "rifiutato") return "rifiutata";
   if (d.stato === "verificato" || d.stato === "registrato") return "verificata";
-  if (d.stato === "atteso" || d.stato === "attesa") return "attesa";
+  if (inAttesaDiArrivo(d.stato)) return arrivo === "non_letto" ? null : arrivo === "tutta" ? "arrivata" : arrivo === "in_parte" ? "in_parte" : "attesa";
   return "da_verificare";
 }
 
@@ -137,6 +147,8 @@ export function materialiDaRighe(righe: unknown): MaterialeBolla[] {
 export function cosaManca(
   origine: "fornitore" | "cantiere",
   d: { stato: string | null; purchase_order_id?: string | null; order_id?: string | null; has_damages?: boolean | null; ai_avvisi?: unknown },
+  /** Quanto è già stato confermato, e se la bolla ha righe da confermare. */
+  merce?: { arrivo: ArrivoBolla; righe: number },
 ): Pick<RigaBolla, "daFare" | "motivo"> {
   const avvisiAI = Array.isArray(d.ai_avvisi) ? d.ai_avvisi.length : 0;
   if (origine === "cantiere") {
@@ -151,6 +163,9 @@ export function cosaManca(
       : { daFare: "conferma", motivo: "Senza ordine d’acquisto: conferma a cosa appartiene" };
     if (avvisiAI > 0) return { daFare: "conferma", motivo: "Letta dall’AI con dei dubbi: controlla l’abbinamento all’ordine" };
     return { daFare: "controllo", motivo: "Arrivata, merce da controllare" };
+  }
+  if (inAttesaDiArrivo(d.stato) && merce?.righe && merce.arrivo !== "tutta" && merce.arrivo !== "non_letto") {
+    return { daFare: "arrivo", motivo: merce.arrivo === "in_parte" ? "Conferma il resto della merce" : "Conferma cosa è arrivato" };
   }
   return { daFare: null, motivo: null };
 }
@@ -167,27 +182,41 @@ export function useBolleCommessa(orderId: string, abilitato = true) {
       const perOda = new Map(oda.map((o) => [o.id, o]));
       const [ddtLotti, ddtDiretti, campo, emessi] = await Promise.all([
         Promise.all(aLotti(oda.map((o) => o.id)).map((ids) => allPaymentRows((da, a) => db.from("ddt_ricezione")
-          .select("id, purchase_order_id, numero_ddt, data_ricezione, stato, has_damages, non_conformita, ai_avvisi")
+          .select("id, purchase_order_id, numero_ddt, data_ricezione, created_at, stato, has_damages, non_conformita, ai_avvisi")
           .eq("company_id", companyId).in("purchase_order_id", ids).order("id").range(da, a)))),
         // Dal 29/10/2026 una bolla può stare sulla commessa senza ordine d'acquisto (caricata dall'ufficio).
         allPaymentRows((da, a) => db.from("ddt_ricezione")
-          .select("id, purchase_order_id, numero_ddt, data_ricezione, stato, has_damages, non_conformita, ai_avvisi, suppliers(name)")
+          .select("id, purchase_order_id, numero_ddt, data_ricezione, created_at, stato, has_damages, non_conformita, ai_avvisi, suppliers(name)")
           .eq("company_id", companyId).eq("order_id", orderId).order("id").range(da, a)),
         // Solo le bolle: scontrini e fatture fotografati in cantiere non sono documenti di trasporto.
         allPaymentRows((da, a) => db.from("campo_acquisti").select("id, fornitore, numero_documento, data_documento, created_at, stato, purchase_order_id, righe")
           .eq("company_id", companyId).eq("order_id", orderId).eq("tipo_documento", "bolla").neq("stato", "annullato").order("id").range(da, a)),
-        allPaymentRows((da, a) => db.from("documenti_fiscali").select("id, numero, data_emissione, stato, cliente_snapshot, righe")
+        allPaymentRows((da, a) => db.from("documenti_fiscali").select("id, numero, data_emissione, created_at, stato, cliente_snapshot, righe")
           .eq("company_id", companyId).eq("ordine_id", orderId).eq("tipo", "ddt").is("deleted_at", null).order("id").range(da, a)),
       ]);
       // Le righe della bolla: scritte (ddt_righe) oppure registrate all'arrivo sugli articoli (goods_receipts).
       const idBolle = [...new Set([...ddtLotti.flat(), ...ddtDiretti].map((d) => (d as { id: string }).id))];
-      // Sono un dettaglio: se non si leggono, l'elenco delle bolle resta.
-      const [righeBolla, arrivi] = await Promise.all([
-        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura, prezzo_unitario, importo")
-          .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
+      // Sono un dettaglio: se non si leggono, l'elenco delle bolle resta. Ma lo stato di arrivo dipende da
+      // righe, consegne e quote: se ne manca una non si dice «Attesa», si dice che non si è letto.
+      let arriviLetti = true;
+      const nonLetti = () => { arriviLetti = false; return [] as unknown[][]; };
+      const [righeBolla, arrivi, consegne] = await Promise.all([
+        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_righe").select("id, ddt_ricezione_id, descrizione, quantita, unita_misura, prezzo_unitario, importo, movimento_id, arrivo_registrato_il")
+          .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(nonLetti),
         Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("goods_receipts").select("id, ddt_ricezione_id, quantity_received, order_items!goods_receipts_order_item_id_fkey(name, unita_misura)")
           .eq("company_id", companyId).in("ddt_ricezione_id", ids).order("id").range(da, a)))).catch(() => [] as unknown[][]),
+        Promise.all(aLotti(idBolle).map((ids) => allPaymentRows((da, a) => db.from("ddt_consegne").select("id, ddt_id, riga_id, tipo, quantita, consegna_origine_id")
+          .eq("company_id", companyId).in("ddt_id", ids).order("id").range(da, a)))).catch(nonLetti),
       ]);
+      const attese = [...ddtLotti.flat(), ...ddtDiretti].some((d) => inAttesaDiArrivo((d as { stato: string | null }).stato));
+      const quote = attese && arriviLetti ? await leggiQuoteRicezioni(companyId!).catch((): null => null) : undefined;
+      type RigaMerce = Parameters<typeof arrivoBolla>[0][number] & { ddt_ricezione_id: string };
+      type ConsegnaMerce = Parameters<typeof arrivoBolla>[1][number] & { ddt_id: string };
+      const merceDi = (id: string) => {
+        const righe = (righeBolla.flat() as RigaMerce[]).filter((r) => r.ddt_ricezione_id === id && Number(r.quantita) > 0);
+        return { righe: righe.length, arrivo: arriviLetti
+          ? arrivoBolla(righe, (consegne.flat() as ConsegnaMerce[]).filter((c) => c.ddt_id === id), quote) : "non_letto" as const };
+      };
       const materialiBolla = new Map<string, MaterialeBolla[]>();
       const aggiungiMateriale = (id: string, m: MaterialeBolla) => materialiBolla.set(id, [...(materialiBolla.get(id) ?? []), m]);
       for (const r of righeBolla.flat() as Array<{ ddt_ricezione_id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null; prezzo_unitario: number | null; importo: number | null }>) {
@@ -208,35 +237,37 @@ export function useBolleCommessa(orderId: string, abilitato = true) {
       const campoUniche = (campo as BollaCantiere[])
         .filter((c) => !(c.purchase_order_id && giaRegistrate.has(`${c.purchase_order_id}|${(c.numero_documento ?? "").trim().toLowerCase()}`)));
       const righe: RigaBolla[] = [
-        ...ddt.map((d: { id: string; purchase_order_id: string | null; numero_ddt: string | null; data_ricezione: string | null; stato: string | null; has_damages: boolean | null; non_conformita: unknown; suppliers?: { name: string } | null }) => ({
+        ...ddt.map((d: { id: string; purchase_order_id: string | null; numero_ddt: string | null; data_ricezione: string | null; created_at?: string | null; stato: string | null; has_damages: boolean | null; non_conformita: unknown; suppliers?: { name: string } | null }) => ({ d, merce: merceDi(d.id) })).map(({ d, merce }) => ({
           id: d.id, origine: "fornitore" as const, numero: d.numero_ddt, data: d.data_ricezione,
-          controparte: (d.purchase_order_id
-            ? [perOda.get(d.purchase_order_id)?.fornitore, perOda.get(d.purchase_order_id)?.oda_number].filter(Boolean).join(" · ")
-            : d.suppliers?.name) || null,
-          stato: STATI_DDT[d.stato ?? ""] ?? (d.stato ?? "—"),
+          controparte: (d.purchase_order_id ? perOda.get(d.purchase_order_id)?.fornitore : d.suppliers?.name) || null,
+          ordine: (d.purchase_order_id && perOda.get(d.purchase_order_id)?.oda_number) || null,
+          registrata: d.created_at,
+          stato: inAttesaDiArrivo(d.stato) && merce.arrivo ? (merce.arrivo === "tutta" ? "Arrivata" : merce.arrivo === "non_letto" ? "Stato non letto" : "Arrivata in parte") : STATI_DDT[d.stato ?? ""] ?? (d.stato ?? "—"),
           attenzione: d.stato === "non_conforme" || !!d.has_damages || d.stato === "ricevuto",
           link: `/azienda/ddt/${d.id}`,
           purchaseOrderId: d.purchase_order_id,
-          ...cosaManca("fornitore", { ...d, order_id: orderId }),
-          verifica: statoVerificaBolla("fornitore", d),
+          ...cosaManca("fornitore", { ...d, order_id: orderId }, merce),
+          verifica: statoVerificaBolla("fornitore", d, merce.arrivo),
           materiali: materialiBolla.get(d.id) ?? [],
         })),
         ...campoUniche.map((c) => ({
           id: c.id, origine: "cantiere" as const, numero: c.numero_documento, data: c.data_documento ?? c.created_at,
           controparte: c.fornitore, stato: STATI_DDT[c.stato] ?? c.stato, attenzione: c.stato === "da_verificare",
-          purchaseOrderId: c.purchase_order_id,
+          purchaseOrderId: c.purchase_order_id, registrata: c.created_at,
           ...cosaManca("cantiere", c),
           verifica: statoVerificaBolla("cantiere", c),
           materiali: materialiDaRighe((c as { righe?: unknown }).righe),
         })),
-        ...emessi.map((e: { id: string; numero: string | null; data_emissione: string | null; stato: string | null; cliente_snapshot: { ragione_sociale?: string; nome?: string; cognome?: string } | null }) => ({
-          id: e.id, origine: "cliente" as const, numero: e.numero, data: e.data_emissione,
+        ...emessi.map((e: { id: string; numero: string | null; data_emissione: string | null; created_at?: string | null; stato: string | null; cliente_snapshot: { ragione_sociale?: string; nome?: string; cognome?: string } | null }) => ({
+          id: e.id, origine: "cliente" as const, numero: e.numero, data: e.data_emissione, registrata: e.created_at,
           controparte: e.cliente_snapshot?.ragione_sociale || [e.cliente_snapshot?.nome, e.cliente_snapshot?.cognome].filter(Boolean).join(" ") || null,
           stato: STATI_DDT[e.stato ?? ""] ?? (e.stato ?? "—"), attenzione: false, link: `/azienda/documenti/${e.id}`,
           verifica: null as RigaBolla["verifica"], materiali: materialiDaRighe((e as { righe?: unknown }).righe),
         })),
       ];
-      return righe.sort((a, b) => String(b.data ?? "").localeCompare(String(a.data ?? "")));
+      // La foto dal cantiere senza data porta anche l'ora: si confrontano i giorni, poi il momento della registrazione.
+      const giorno = (r: RigaBolla) => String(r.data ?? "").slice(0, 10);
+      return righe.sort((a, b) => giorno(b).localeCompare(giorno(a)) || String(b.registrata ?? "").localeCompare(String(a.registrata ?? "")));
     },
   });
 }
@@ -252,10 +283,12 @@ const VERIFICA: Record<NonNullable<RigaBolla["verifica"]>, { testo: string; tono
   verificata: { testo: "Verificata", tono: "verde" },
   non_conforme: { testo: "Non conforme", tono: "rosso" },
   attesa: { testo: "Attesa", tono: "grigio" },
+  in_parte: { testo: "Arrivata in parte", tono: "ambra" },
+  arrivata: { testo: "Arrivata", tono: "verde" },
   rifiutata: { testo: "Rifiutata", tono: "grigio" },
 };
 
-const quantitaMateriale = (m: MaterialeBolla) => (m.quantita == null ? "" : ` · ${m.quantita.toLocaleString(intlCampo())}${m.unita ? ` ${m.unita}` : ""}`);
+const quantitaMateriale = (m: MaterialeBolla) => (m.quantita == null ? "" : ` · ${m.quantita.toLocaleString(intlCampo(), { useGrouping: true })}${m.unita ? `\u00a0${m.unita}` : ""}`);
 
 /** Quanto vale la bolla: la somma delle righe che un valore ce l'hanno, e quante non ce l'hanno. */
 function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
@@ -266,7 +299,7 @@ function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
   return (
     <span className="whitespace-nowrap">
       {formatCurrency(conValore.reduce((s, m) => s + (m.valore ?? 0), 0))}
-      {mancanti > 0 && <span className="block text-xs text-amber-700">{t("{n} righe senza prezzo", { n: mancanti })}</span>}
+      {mancanti > 0 && <span className="block text-xs text-orange-800 dark:text-orange-300">{t(mancanti === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: mancanti })}</span>}
     </span>
   );
 }
@@ -275,9 +308,9 @@ function CellaValore({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
 function CellaMateriali({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
   const t = useT();
   if (materiali.length === 0) return <span className="text-muted-foreground">—</span>;
-  if (materiali.length === 1) return <span>{materiali[0].nome}{quantitaMateriale(materiali[0])}</span>;
+  if (materiali.length === 1) return <span className="commessa-nome-lungo">{materiali[0].nome}{quantitaMateriale(materiali[0])}</span>;
   return (
-    <details>
+    <details className="commessa-nome-lungo">
       <summary className="cursor-pointer">{t("{nome} e altri {n}", { nome: materiali[0].nome, n: materiali.length - 1 })}</summary>
       <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
         {materiali.map((m, i) => <li key={`${m.nome}-${i}`}>{m.nome}{quantitaMateriale(m)}</li>)}
@@ -287,8 +320,9 @@ function CellaMateriali({ materiali = [] }: { materiali?: MaterialeBolla[] }) {
 }
 
 /**
- * Lo stato si cambia da qui, con le stesse scritture della pagina della bolla. «Attesa» no: la merce arrivata si
- * registra sull'ordine. Le bolle dal cantiere si verificano dove si scrive anche l'importo.
+ * Lo stato si cambia da qui, con le stesse scritture della pagina della bolla. «Attesa» e «Arrivata in parte» no:
+ * dicono quanta merce è stata confermata, e si conferma dalla bolla. Le bolle dal cantiere si verificano dove si
+ * scrive anche l'importo.
  */
 function StatoBolla({ riga, orderId, puoCambiare, onCambia }: {
   riga: RigaBolla; orderId: string; puoCambiare: boolean; onCambia: (updates: { stato: DDTStato; has_damages?: boolean }) => void;
@@ -300,7 +334,7 @@ function StatoBolla({ riga, orderId, puoCambiare, onCambia }: {
   if (riga.origine === "cantiere" && riga.verifica === "da_verificare") {
     return <Link to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario`} title={t("Verificala nel Diario")}><StatoPill tono={v.tono}>{testo}{freccia}</StatoPill></Link>;
   }
-  if (riga.origine !== "fornitore" || riga.verifica === "attesa" || !puoCambiare) return <StatoPill tono={v.tono}>{testo}</StatoPill>;
+  if (riga.origine !== "fornitore" || riga.verifica === "attesa" || riga.verifica === "in_parte" || !puoCambiare) return <StatoPill tono={v.tono}>{testo}</StatoPill>;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label={t("Cambia lo stato della bolla {numero}", { numero: riga.numero ?? "" })}><StatoPill tono={v.tono}>{testo}{freccia}</StatoPill></DropdownMenuTrigger>
@@ -313,14 +347,20 @@ function StatoBolla({ riga, orderId, puoCambiare, onCambia }: {
   );
 }
 
-export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orderId: string; puoAprireDocumenti?: boolean }) {
+export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true, vista }: {
+  orderId: string; puoAprireDocumenti?: boolean;
+  /** È il riquadro principale della sotto-scheda (commessa). */
+  vista?: boolean;
+}) {
   const t = useT();
   const aspetto = useAspettoOperativo();
+  const naviga = useNavigaDocumento();
   const { data = [], isLoading, isError, refetch } = useBolleCommessa(orderId);
   const [filtro, setFiltro] = useState<string | null>(null);
   const filtri: Record<string, (r: RigaBolla) => boolean> = {
+    daConfermare: (r) => r.verifica === "attesa" || r.verifica === "in_parte",
     daVerificare: (r) => r.verifica === "da_verificare" || r.verifica === "non_conforme",
-    verificate: (r) => r.verifica === "verificata",
+    aPosto: (r) => r.verifica === "verificata" || r.verifica === "arrivata",
     fornitore: (r) => r.origine === "fornitore",
     cantiere: (r) => r.origine === "cantiere",
     cliente: (r) => r.origine === "cliente",
@@ -343,30 +383,35 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orde
       return link ? <Link to={link} className="font-medium underline-offset-2 hover:underline">{testo}</Link> : <span className="font-medium">{testo}</span>;
     } },
     { titolo: t("Data"), cella: (r) => <span className="whitespace-nowrap">{dataIt(r.data)}</span> },
-    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ?? "—" },
+    { titolo: t("Fornitore o cliente"), cella: (r) => r.controparte ? <span className="commessa-troncato" title={r.controparte}>{r.controparte}</span> : "—" },
+    { titolo: t("Ordine"), soloSePiena: true, cella: (r) => r.ordine ? <span className="whitespace-nowrap">{r.ordine}</span> : CELLA_VUOTA },
     { titolo: t("Provenienza"), cella: (r) => <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${ORIGINE[r.origine].classe}`}>{t(ORIGINE[r.origine].testo)}</span> },
     { titolo: t("Materiali"), cella: (r) => <CellaMateriali materiali={r.materiali} /> },
     // Da quando la bolla nasce col prezzo (09/12/2026), il valore c'è: non mostrarlo
     // voleva dire guardare una consegna da 89 € e non sapere che valesse qualcosa.
-    { titolo: t("Valore"), soloComputer: true, cella: (r) => <CellaValore materiali={r.materiali} /> },
-    { titolo: t("Stato"), cella: (r) => r.verifica ? (
-      <div className="space-y-0.5">
-        <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
-        {r.motivo && <p className="text-xs text-muted-foreground">{t(r.motivo)}</p>}
-      </div>
-    ) : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    // Come nelle uscite di magazzino: è il costo d'acquisto, lo vede chi vede i costi o le fatture.
+    ...(permessi.canViewCosts || permessi.canViewBilling
+      ? [{ titolo: t("Valore"), destra: true, soloComputer: true, cella: (r: RigaBolla) => <CellaValore materiali={r.materiali} /> }] : []),
+    { titolo: t("Stato"), cella: (r) => r.verifica
+      ? <StatoBolla riga={r} orderId={orderId} puoCambiare={puoCaricare} onCambia={(updates) => updateDDT.mutate({ id: r.id, updates })} />
+      : <StatoPill tono="grigio">{t(r.stato)}</StatoPill> },
+    { titolo: t("Da fare"), soloSePiena: true, cella: (r) => !r.verifica || !r.motivo ? CELLA_VUOTA
+      : r.daFare !== "arrivo" ? <span className="text-xs text-muted-foreground">{t(r.motivo)}</span>
+        // Si conferma dalla bolla, riga per riga: il link apre la conferma già proposta.
+        : puoCaricare && r.link ? <Link to={percorsoDocumentoGenerale(`${r.link}?conferma=1`, aspetto?.generaleId)} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t(r.motivo)}</Link> : CELLA_VUOTA },
   ];
   return (
     <>
-    <RiquadroCommessa
-      icona={<Truck className="h-5 w-5 text-primary" aria-hidden="true" />}
+    <RiquadroCommessa vista={vista}
+      icona={<Truck aria-hidden="true" />}
       descrizione={t("Merce ricevuta, provenienza e verifica delle consegne, anche senza ordine d’acquisto.")}
       titolo={t("Bolle e DDT")} conteggio={data.length}
-      azioni={puoCaricare ? <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
+      azioni={puoCaricare ? <div className="contents"><Button size="sm" variant="outline" onClick={() => setCaricaPiu(true)}>{t("Più bolle")}</Button><Button size="sm" onClick={() => setCarica(true)}><Plus className="h-4 w-4" aria-hidden="true" />{t("Carica bolla")}</Button></div> : undefined}
       numeri={data.length > 0 ? (
-        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} attivo={filtro} onScegli={setFiltro} voci={[
+        <ContatoriFiltro etichetta={t("Bolle per stato e provenienza")} tutti={t("Tutte")} totale={data.length} attivo={filtro} onScegli={setFiltro} voci={[
+          { chiave: "daConfermare", etichetta: t("Da confermare"), valore: conta("daConfermare") },
           { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
-          { chiave: "verificate", etichetta: t("Verificate"), valore: conta("verificate") },
+          { chiave: "aPosto", etichetta: t("A posto"), valore: conta("aPosto") },
           { chiave: "fornitore", etichetta: t("Dal fornitore"), valore: conta("fornitore") },
           { chiave: "cantiere", etichetta: t("Dal cantiere"), valore: conta("cantiere") },
           { chiave: "cliente", etichetta: t("DDT al cliente"), valore: conta("cliente") },
@@ -380,7 +425,12 @@ export function OrderBolleDdtCard({ orderId, puoAprireDocumenti = true }: { orde
         ) : data.length === 0 ? (
           <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna bolla su questa commessa. Caricala da «Carica bolla» (foto o PDF, l’AI legge le righe), oppure arriva quando registri la merce sull’ordine d’acquisto.")}</p>
         ) : (
-          <TabellaCommessa etichetta={t("Bolle e DDT della commessa")} colonne={colonne} righe={visibili} chiave={(r) => `${r.origine}-${r.id}`} />
+          <TabellaCommessa etichetta={t("Bolle e DDT della commessa")} colonne={colonne} righe={visibili} chiave={(r) => `${r.origine}-${r.id}`}
+            // Le bolle fotografate in cantiere non hanno una pagina loro: si verificano nel Diario.
+            onRiga={(r) => {
+              const link = linkDi(r) ?? (r.origine === "cantiere" ? `/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario` : null);
+              if (link) naviga(link);
+            }} />
         )}
         {data.some((r) => r.origine === "cantiere" && r.verifica === "da_verificare") && (
           <p className="mt-2 text-xs text-muted-foreground">{t("Le bolle dal cantiere si verificano in Cantiere → Diario, nel riquadro «Da approvare dal cantiere».")}</p>
@@ -673,7 +723,7 @@ function BolleQui({ f }: { f: RigaFattura }) {
   const esito = ripartizioneDalleBolle(f.costoQui, b);
   const mancanti = b.citate - b.caricate;
   const parti = [
-    b.qui > 0 ? <span key="qui" className={esito === "non_torna" ? "font-medium text-amber-700 dark:text-amber-400" : esito === "torna" ? "text-emerald-700 dark:text-emerald-400" : undefined}>
+    b.qui > 0 ? <span key="qui" className={esito === "non_torna" ? "font-medium text-orange-800 dark:text-orange-300" : esito === "torna" ? "text-emerald-700 dark:text-emerald-400" : undefined}>
       {t(b.qui === 1 ? "Bolle qui: {importo} ({n} bolla)" : "Bolle qui: {importo} ({n} bolle)", { importo: formatCurrency(b.valoreQui), n: b.qui })}{esito === "torna" ? " ✓" : ""}
     </span> : null,
     b.senzaPrezzo > 0 ? <span key="prezzo">{t(b.senzaPrezzo === 1 ? "{n} riga senza prezzo" : "{n} righe senza prezzo", { n: b.senzaPrezzo })}</span> : null,
@@ -695,7 +745,9 @@ const PAGAMENTO: Record<StatoPagamento, { testo: string; tono: TonoStato }> = {
   da_pagare: { testo: "Da pagare", tono: "ambra" },
 };
 
-export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti, colonneExtra }: {
+export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFatture = true, puoModificare = false, onApriCosti, colonneExtra, vista }: {
+  /** È il riquadro principale della sotto-scheda (commessa). */
+  vista?: boolean;
   orderId: string; mostraImporti: boolean; puoAprireFatture?: boolean; puoModificare?: boolean; onApriCosti?: () => void;
   /** Colonne in più dopo «Conto di costo» (es. «Voce di cantiere»). */
   colonneExtra?: ColonnaTabella<RigaFattura>[];
@@ -821,7 +873,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         <VerificaFatturaPill id={f.id} numero={f.numero} verificata={f.verificata} avviso={!!f.daControllare} puoCambiare={puoModificare}
           altreAzioni={!f.contabilizzata ? [{ testo: t("Contabilizza"), fai: () => contabilizza(f) }] : undefined} />
         {/* L'avviso resta scritto (lettori di schermo, ricerca) ma su una riga: icona, testo al passaggio del mouse. */}
-        {f.daControllare && <span title={t(f.daControllare)} className="text-amber-700 dark:text-amber-400"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">{t(f.daControllare)}</span></span>}
+        {f.daControllare && <span title={t(f.daControllare)} className="text-orange-800 dark:text-orange-300"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">{t(f.daControllare)}</span></span>}
       </span>
     ) },
     { titolo: t("Pagamento"), chiave: "pagamento", valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
@@ -850,12 +902,12 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
       { titolo: t("Su questa commessa"), chiave: "qui", destra: true, valore: (f: RigaFattura) => f.costoQui, cella: (f: RigaFattura) => f.legame === "suggerita" ? <span className="text-muted-foreground">—</span> : (
         <span className="whitespace-nowrap" title={f.imponibileDocumento == null && f.costoQui != null ? t("IVA inclusa: imponibile non letto") : undefined}>
           <span className="font-medium">{importo(f.costoQui)}</span>
-          {f.imponibileDocumento == null && f.costoQui != null && <span className="ml-1 text-xs text-amber-700" aria-hidden="true">*</span>}
+          {f.imponibileDocumento == null && f.costoQui != null && <span className="ml-1 text-xs text-orange-800 dark:text-orange-300" aria-hidden="true">*</span>}
           <span className={f.quota != null ? "ml-1 text-xs font-medium text-primary" : "sr-only"}>{f.quota == null ? t("tutta la fattura") : t("{pct}% della fattura", { pct: f.quota.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</span>
         </span>
       ) },
       { titolo: t("Pagato"), chiave: "pagato", destra: true, spenta: stretto, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
-      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-amber-700 dark:text-amber-400" : undefined}>{importo(f.residuo)}</span>) },
+      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-orange-800 dark:text-orange-300" : undefined}>{importo(f.residuo)}</span>) },
     ] : []),
     { titolo: t("Bolle"), chiave: "bolle", soloComputer: true, spenta: stretto, cella: (f) => <BolleQui f={f} /> },
     { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (f) => (
@@ -897,11 +949,11 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           };
         })()} />
     )}
-    <RiquadroCommessa
+    <RiquadroCommessa vista={vista}
       icona={<Receipt className="h-5 w-5 text-primary" aria-hidden="true" />}
       descrizione={t("Fatture, quote della commessa, controlli e pagamenti della stessa spesa.")}
       titolo={t("Fatture dei fornitori")} conteggio={collegate.length}
-      azioni={puoModificare ? <Button size="sm" onClick={() => setCollegaRicevuta(true)}><Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />{t("Collega fattura")}</Button> : undefined}
+      azioni={puoModificare ? <Button size="sm" onClick={() => setCollegaRicevuta(true)}><Link2 className="h-4 w-4" aria-hidden="true" />{t("Collega fattura")}</Button> : undefined}
       numeri={mostraImporti && !isLoading && !isError && collegate.length > 0 ? (
         <NumeriCosti etichetta={t("Totali delle fatture dei fornitori")} voci={[
           { titolo: t("Costo sulla commessa"), valore: costoCommessa, nota: t("IVA esclusa") },
@@ -925,19 +977,19 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
             ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.")}</p>
             : <TabellaCommessa nome="fatture_fornitori" ordinamentoIniziale={{ chiave: "data", crescente: false }} etichetta={t("Fatture dei fornitori")} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} righe={visibili} chiave={(f) => f.id}
                 barra={<>
-                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro} onScegli={(c) => {
+                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore").toLowerCase() })} />}
+                  <FiltriPillola etichetta={t("Fatture per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => {
                     if (c === "costi") { onApriCosti?.(); return; }
                     setFiltro(c === "tutte" ? null : c);
                   }} voci={[
+                    { chiave: "tutte", etichetta: t("Tutte"), valore: data.length, sempre: true },
                     { chiave: "daVerificare", etichetta: t("Da verificare"), valore: conta("daVerificare"), avviso: true },
                     { chiave: "verificate", etichetta: t("Verificate"), valore: conta("verificate") },
                     { chiave: "collegare", etichetta: t("Da collegare"), valore: conta("collegare"), avviso: true },
                     { chiave: "pagare", etichetta: t("Da pagare"), valore: conta("pagare") },
                     { chiave: "pagate", etichetta: t("Pagate"), valore: conta("pagate") },
                     { chiave: "costi", etichetta: t("Costi senza fattura"), valore: costiSenzaFattura },
-                    ...(filtro ? [{ chiave: "tutte", etichetta: t("Tutte ({n})", { n: data.length }), sempre: true }] : []),
                   ]} />
-                  {data.length > 0 && <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca {chi} o fattura", { chi: t("Fornitore") })} />}
                 </>}
                 vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{data.length === 0 ? t("Nessuna fattura collegata. Con «Collega fattura» la scegli fra le fatture ricevute, o carichi il file se non c’è.") : t("Nessun risultato")}</p>}
                 onRiga={puoAprireFatture ? (f) => setRiepilogoId(f.id) : undefined} />}

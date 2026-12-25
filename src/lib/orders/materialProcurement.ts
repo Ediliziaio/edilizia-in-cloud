@@ -1,9 +1,11 @@
 import { errorePrecisioneOda } from "./preparazioneForniture";
 import { ODA_STATI_EMESSI } from "@/lib/odaStatus";
 import { valoreAsse } from "@/lib/surveys/misureRilievo";
+import { normalizzaUnitaConfronto } from "@/lib/ddt/unitaConfronto";
+import { copertoSenzaOrdine } from "./copertoSenzaOrdine";
 
 // La selezione dal fabbisogno e la verifica prima del salvataggio devono usare gli stessi dati.
-export const CAMPI_MATERIALE_ODA = "id, name, quantity, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)";
+export const CAMPI_MATERIALE_ODA = "id, name, quantity, quantity_received, purchase_price, prezzo_da_definire, prezzo_fonte, vat_rate, supplier_id, stock_item_id, warehouse_supply_quantity, status, posizioni, unita_misura, origini, product_code, riferimento, specifiche, measure_status, misure_preventivo, misure_da_ordinare, axis_selections, orders!inner(company_id)";
 
 export const STATI_DDT: Record<string, string> = {
   atteso: "Attesa", attesa: "Attesa", parziale: "Arrivata in parte", ricevuto: "Arrivata, da controllare",
@@ -25,6 +27,8 @@ export interface ProcurementItem {
   vat_rate?: number | null;
   stock_item_id?: string | null;
   warehouse_supply_quantity?: number | null;
+  /** Arrivato, scritto sulla riga: con o senza un ordine. */
+  quantity_received?: number | null;
   product_code?: string | null;
   riferimento?: string | null;
   specifiche?: string | null;
@@ -71,10 +75,12 @@ export function ivaAcquistoMateriale(item: ProcurementItem): number {
 export interface ProcurementCoverage {
   id: string;
   order_item_id: string | null;
+  /** L'articolo di magazzino in cui è entrata la merce di questa riga. */
+  stock_item_id?: string | null;
   quantity: number;
   quantity_received: number;
   unit_of_measure?: string | null;
-  purchase_orders: { id: string; oda_number: string; status: string; issue_date?: string | null; expected_delivery_date?: string | null; actual_delivery_date?: string | null };
+  purchase_orders: { id: string; oda_number: string; status: string; supplier_id?: string | null; issue_date?: string | null; expected_delivery_date?: string | null; actual_delivery_date?: string | null };
 }
 
 /** Unità del materiale: quella scritta sulla riga, altrimenti pezzi come prima. */
@@ -95,6 +101,18 @@ function distintaIncoerente(item: ProcurementItem) {
   return item.posizioni?.length && (item.posizioni.some(p => !positive(p.quantita)) || Math.abs(item.posizioni.reduce((n, p) => n + Number(p.quantita), 0) - Number(item.quantity)) > 0.000001);
 }
 
+/**
+ * Chi fornisce la riga, da mostrare. Finché resta da ordinare vale il fornitore scelto sulla riga, perché è a
+ * lui che va il prossimo ordine; a riga tutta ordinata vale quello dell'ordine, che può essere un altro (la
+ * richiesta d'offerta l'ha vinta qualcun altro). Con ordini a più fornitori resta quello della riga.
+ */
+export function fornitoreDellaRiga(supplierId: string | null | undefined, rows: ProcurementCoverage[], residua: number): string | null {
+  const scelto = supplierId ?? null;
+  if (residua > 0) return scelto;
+  const ordini = new Set(rows.flatMap(r => r.purchase_orders.status !== "annullato" && r.purchase_orders.supplier_id ? [r.purchase_orders.supplier_id] : []));
+  return ordini.size === 1 ? [...ordini][0] : scelto;
+}
+
 export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[]) {
   const active = rows.filter(r => r.order_item_id === item.id && r.purchase_orders.status !== "annullato");
   const drafted = roundQty(active.filter(r => r.purchase_orders.status === "bozza").reduce((n, r) => n + Number(r.quantity), 0));
@@ -102,10 +120,11 @@ export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[])
   const received = roundQty(active.filter(r => (ODA_STATI_EMESSI as string[]).includes(r.purchase_orders.status)).reduce((n, r) => n + Number(r.quantity_received), 0));
   const covered = roundQty(active.reduce((n, r) => n + Number(r.quantity), 0));
   const required = Number(item.quantity);
-  const daScorta = item.stock_item_id && positive(item.warehouse_supply_quantity) ? Number(item.warehouse_supply_quantity) : 0;
-  const remaining = positive(required) ? roundQty(Math.max(0, required - covered - daScorta)) : 0;
   const unitaScritta = (item.unita_misura ?? "").trim().toLowerCase();
   const unitaOrdine = active.map(r => (r.unit_of_measure ?? "").trim().toLowerCase()).find(u => u && u !== unitaMateriale(item));
+  const { arrivato: senzaOrdine, daScorta } = copertoSenzaOrdine(item, received, !!unitaOrdine);
+  const remaining = positive(required) ? roundQty(Math.max(0, required - covered - daScorta - senzaOrdine)) : 0;
+  const arrivata = roundQty(received + senzaOrdine + daScorta);
   const ordini = [...new Map(active.map(r => [r.purchase_orders.id, { id: r.purchase_orders.id, oda_number: r.purchase_orders.oda_number }])).values()];
   let review: string | null = null;
   if (!positive(required)) review = "Quantità prevista non valida";
@@ -123,14 +142,16 @@ export function planMaterial(item: ProcurementItem, rows: ProcurementCoverage[])
   }
   else if (distintaIncoerente(item)) {
     review = "La distinta non coincide con la quantità prevista";
-  } else if (item.posizioni?.length && (covered > 0 || daScorta > 0) && remaining > 0) {
+  } else if (item.posizioni?.length && (covered > 0 || daScorta > 0 || senzaOrdine > 0) && remaining > 0) {
     // No position ID in purchase_order_items: never guess which openings remain.
     review = "Distinta parzialmente coperta: verifica le posizioni nell’OdA";
   } else if ((!item.stock_item_id || daScorta > 0) && remaining > 0 && item.status && item.status !== "da_ordinare" && covered === 0) {
     review = "Stato avanzato senza OdA collegato: verifica prima di riordinare";
   }
   return { item, drafted, issued, received, covered, daScorta, remaining, review, ordini,
-    ricevuto: positive(required) && received >= required,
+    /** Arrivato senza un ordine, e in tutto quanto ce n'è (ordini, bolle senza ordine, scorta). */
+    senzaOrdine, arrivata,
+    ricevuto: positive(required) && arrivata >= required,
     overOrdered: positive(required) && roundQty(covered + daScorta) > roundQty(required),
     canOrder: !!item.id && (!item.stock_item_id || daScorta > 0) && remaining > 0 && !review,
   };
@@ -149,6 +170,22 @@ export function avanzamentoOrdine(
     aperto,
     inRitardo: aperto && !!ordine.expected_delivery_date && ordine.expected_delivery_date.slice(0, 10) < oggi,
   };
+}
+
+/**
+ * Quanto è arrivato di un ordine, in una frase sola. Con la stessa unità su tutte le righe si dice la merce
+ * («40 di 62,5 mq»); con unità diverse una somma non vorrebbe dire niente e si contano le righe complete.
+ * Di ogni riga conta al massimo l'ordinato: i pezzi in più di un articolo non coprono quello che manca.
+ */
+export function arrivatoOrdine(righe: Array<{ quantity: number; quantity_received: number | null; unit_of_measure?: string | null }> | null | undefined) {
+  const valide = (righe ?? []).filter(r => positive(r.quantity));
+  if (!valide.length) return null;
+  const unita = new Set(valide.map(r => normalizzaUnitaConfronto(r.unit_of_measure)));
+  const somma = (di: (r: (typeof valide)[number]) => number) => Math.round(valide.reduce((s, r) => s + di(r), 0) * 1e6) / 1e6;
+  if (unita.size === 1 && [...unita][0]) {
+    return { modo: "quantita" as const, arrivato: somma(r => Math.min(Number(r.quantity_received ?? 0), Number(r.quantity))), ordinato: somma(r => Number(r.quantity)), unita: valide[0].unit_of_measure ?? "" };
+  }
+  return { modo: "righe" as const, arrivato: valide.filter(r => Number(r.quantity_received ?? 0) >= Number(r.quantity)).length, ordinato: valide.length, unita: "" };
 }
 
 export function coperturaPerArticolo(rows: ProcurementCoverage[]) {

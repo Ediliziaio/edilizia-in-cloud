@@ -15,10 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { allPaymentRows } from "@/hooks/useSupplierPayments";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
@@ -32,6 +30,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Package, TrendingUp, TrendingDown } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Card, CardContent, StrisciaNumeri, ToggleGroup, ToggleGroupItem } from "@/components/controllo-gestione/ui/stile";
 
 interface Props {
   anno: number;
@@ -151,7 +150,7 @@ export function TabProdotti({ anno }: Props) {
     return { aggregati: agg, totali: totaliProdotti(rows), fonteMix: fonteCount, peggiore };
   }, [q.data, dim, vista]);
 
-  if (q.isLoading) return <Skeleton className="h-96 w-full rounded-2xl" />;
+  if (q.isLoading) return <Skeleton className="h-96 w-full rounded-xl" />;
   if (q.isError) return <ErrorBlock onRetry={() => q.refetch()} />;
   if (!q.data || q.data.length === 0) {
     return (
@@ -186,7 +185,7 @@ export function TabProdotti({ anno }: Props) {
 
       {vista === "marginalita" && (
         <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
             <KPI label={t("Venduto (dai preventivi)")} value={formatCurrency(totali.ricavo)} sub={t("Prezzo di vendita delle righe, sconti tolti")} />
             <KPI label={t("Costo materiali")} value={formatCurrency(totali.costo_con_ricavo)} sub={t("Delle stesse righe")} />
             <KPI
@@ -199,11 +198,11 @@ export function TabProdotti({ anno }: Props) {
               label={dim === "prodotto" ? t("Prodotto con meno margine") : t("Gruppo con meno margine")}
               value={peggiore ? peggiore.label : "—"}
               title={peggiore?.label}
-              valueClass="truncate text-lg"
+              valueClass="truncate"
               sub={peggiore?.margine_perc != null ? `${percIt(peggiore.margine_perc)} di margine` : undefined}
               alert={!!peggiore && (peggiore.margine_perc ?? 0) < 15}
             />
-          </div>
+          </StrisciaNumeri>
 
           <p className="text-xs text-muted-foreground">
             {t("Margine sui soli materiali (vendita − acquisto): manodopera e spese di cantiere sono nella scheda Commesse.")}
@@ -214,7 +213,7 @@ export function TabProdotti({ anno }: Props) {
       )}
 
       {vista === "costi" && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StrisciaNumeri className="grid-cols-2 lg:grid-cols-4">
           <KPI label={t("Costo reale")} value={formatCurrency(totali.costo_reale)} sub={t("Tutte le righe")} />
           <KPI label={t("Costo di listino")} value={formatCurrency(totali.costo_standard)} sub={t("Sulle {n} righe che lo hanno", { n: totali.con_baseline })} />
           <KPI
@@ -227,7 +226,7 @@ export function TabProdotti({ anno }: Props) {
               : t("Nessuna riga con costo di listino")}
           />
           <KPI label={t("Righe con costo di listino")} value={`${baselinePerc}%`} sub={t("{n} su {totale} righe", { n: totali.con_baseline, totale: totali.righe })} />
-        </div>
+        </StrisciaNumeri>
       )}
 
       {vista === "costi" && baselinePerc < 50 && (
@@ -312,19 +311,19 @@ export function TabProdotti({ anno }: Props) {
             <caption className="sr-only">{vista === "marginalita" ? t("Margine sui materiali per {colonna}", { colonna: t(colonna).toLowerCase() }) : t("Costo di listino e costo reale per {colonna}", { colonna: t(colonna).toLowerCase() })}</caption>
             <thead>
               <tr className="border-b text-left text-xs text-muted-foreground">
-                <th scope="col" className="p-3 font-medium">{t(colonna)}</th>
-                <th scope="col" className="p-3 text-right font-medium">{t("Righe")}</th>
+                <th scope="col" className="px-3 py-2 font-medium">{t(colonna)}</th>
+                <th scope="col" className="px-3 py-2 text-right font-medium">{t("Righe")}</th>
                 {vista === "marginalita" ? (
                   <>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Venduto")}</th>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Costo materiali")}</th>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Margine")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Venduto")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Costo materiali")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Margine")}</th>
                   </>
                 ) : (
                   <>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Costo di listino")}</th>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Costo reale")}</th>
-                    <th scope="col" className="p-3 text-right font-medium">{t("Differenza")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Costo di listino")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Costo reale")}</th>
+                    <th scope="col" className="px-3 py-2 text-right font-medium">{t("Differenza")}</th>
                   </>
                 )}
               </tr>
@@ -338,7 +337,7 @@ export function TabProdotti({ anno }: Props) {
                 const margColor = mp == null ? "text-muted-foreground" : mp < 15 ? "font-semibold text-amber-700" : "";
                 return (
                   <tr key={a.key} className="border-b last:border-0 hover:bg-muted/30">
-                    <td className="p-3">
+                    <td className="px-3 py-2">
                       <div className="max-w-[280px] truncate font-medium" title={a.label}>{t(a.label)}</div>
                       {vista === "costi" && a.con_baseline < a.n_righe && (
                         <div className="text-[10px] text-muted-foreground">
@@ -351,12 +350,12 @@ export function TabProdotti({ anno }: Props) {
                         </div>
                       )}
                     </td>
-                    <td className="p-3 text-right tabular-nums text-muted-foreground">{a.n_righe}</td>
+                    <td className="px-3 py-2 text-right tabular-nums text-muted-foreground">{a.n_righe}</td>
                     {vista === "marginalita" ? (
                       <>
-                        <td className="whitespace-nowrap p-3 text-right tabular-nums">{a.ricavo > 0 ? formatCurrency(a.ricavo) : "—"}</td>
-                        <td className="whitespace-nowrap p-3 text-right tabular-nums">{a.ricavo > 0 ? formatCurrency(a.costo_con_ricavo) : "—"}</td>
-                        <td className="whitespace-nowrap p-3 text-right tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{a.ricavo > 0 ? formatCurrency(a.ricavo) : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{a.ricavo > 0 ? formatCurrency(a.costo_con_ricavo) : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                           {a.ricavo > 0 ? (
                             <>
                               <span className={cn("font-medium", margColor)}>{formatCurrency(a.margine)}</span>
@@ -369,9 +368,9 @@ export function TabProdotti({ anno }: Props) {
                       </>
                     ) : (
                       <>
-                        <td className="whitespace-nowrap p-3 text-right tabular-nums">{a.costo_standard > 0 ? formatCurrency(a.costo_standard) : "—"}</td>
-                        <td className="whitespace-nowrap p-3 text-right font-medium tabular-nums">{formatCurrency(a.costo_reale)}</td>
-                        <td className="whitespace-nowrap p-3 text-right tabular-nums">
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{a.costo_standard > 0 ? formatCurrency(a.costo_standard) : "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">{formatCurrency(a.costo_reale)}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
                           {a.scostamento_perc == null ? (
                             <span className="text-muted-foreground">—</span>
                           ) : (
@@ -404,15 +403,13 @@ function KPI({ label, value, sub, valueClass, title, alert = false, icon }: {
   icon?: ReactNode;
 }) {
   return (
-    <Card className={cn("min-w-0", alert && "border-amber-200")}>
-      <CardHeader className="pb-2"><CardTitle className="text-xs font-medium text-muted-foreground">{label}</CardTitle></CardHeader>
-      <CardContent>
-        <p className={cn("flex items-center gap-1 break-words text-xl font-bold leading-tight tabular-nums", valueClass)} title={title}>
-          {icon}{value}
-        </p>
-        {sub && <p className={cn("mt-0.5 text-[11px]", alert ? "font-medium text-amber-700" : "text-muted-foreground")}>{sub}</p>}
-      </CardContent>
-    </Card>
+    <div className="px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-1 flex items-center gap-1 break-words text-lg font-semibold leading-tight tabular-nums", valueClass)} title={title}>
+        {icon}{value}
+      </p>
+      {sub && <p className={cn("mt-0.5 text-[11px]", alert ? "font-medium text-amber-700" : "text-muted-foreground")}>{sub}</p>}
+    </div>
   );
 }
 

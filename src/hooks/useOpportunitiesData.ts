@@ -1055,16 +1055,18 @@ export function useOpportunityNotes(opportunityId: string | null, contactId?: st
       if (error) throw error;
       return data;
     },
-    enabled: !!opportunityId && !!companyId,
+    // Il popup del preventivo legge anche con il solo contatto, senza opportunità.
+    enabled: !!(opportunityId || contactId) && !!companyId,
   });
 }
 
-export function useAddOpportunityNote() {
+/** `erroreSulPosto`: chi salva mostra l'errore accanto al campo, quindi niente avvisi a comparsa. */
+export function useAddOpportunityNote(opzioni?: { erroreSulPosto?: boolean }) {
   const queryClient = useQueryClient();
   const { effectiveCompany, user } = useAuth();
 
   return useMutation({
-    mutationFn: async ({ opportunityId, contactId, content }: { opportunityId: string; contactId: string; content: string }) => {
+    mutationFn: async ({ opportunityId, contactId, content }: { opportunityId: string | null; contactId: string; content: string }) => {
       const { error } = await supabase.from("marketing_contact_notes").insert({
         contact_id: contactId,
         opportunity_id: opportunityId,
@@ -1082,7 +1084,8 @@ export function useAddOpportunityNote() {
       queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all });
       toast.success("Nota aggiunta");
     },
-    onError: (e: any) => toast.error(e.message),
+    meta: opzioni?.erroreSulPosto ? { silent: true } : undefined,
+    onError: (e: any) => { if (!opzioni?.erroreSulPosto) toast.error(e.message); },
   });
 }
 

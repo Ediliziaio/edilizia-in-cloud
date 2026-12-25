@@ -13,6 +13,8 @@
  * - riga già legata (ordine, articolo della commessa o di magazzino): non si tocca;
  * - trasporto, nolo, pompaggio, manodopera…: «servizio», niente giacenza né articolo;
  * - bancali e vuoti a rendere: «servizio», non sono merce (S14);
+ * - la stessa parola su una riga di un ordine («Detergente pulizia gres», «Trasporto»): niente proposta,
+ *   decide la persona. Come servizio la merce non entrerebbe e l'ordine resterebbe da ricevere (23/12/2026);
  * - articolo esistente con lo stesso codice, o stesso nome esatto e unico, e la stessa unità:
  *   quello. Se la riga ha un codice e l'articolo trovato per nome ne ha un altro, non è lui;
  * - nessun articolo uguale ma uno dal nome quasi uguale e con la stessa unità (articoloSimile):
@@ -73,7 +75,7 @@ export interface ArticoloProponibile {
   warehouse_id?: string | null;
 }
 
-export type MotivoProposta = "servizio" | "bancale" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto" | "simile";
+export type MotivoProposta = "servizio" | "bancale" | "da_ordine" | "articolo_altrove" | "articolo" | "nuovo" | "unita_diversa" | "unita_articolo" | "nuovo_ripetuto" | "simile";
 
 export interface Proposta {
   articolo?: string;
@@ -132,6 +134,10 @@ const pulito = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().
 
 export function propostaConferma(p: {
   righe: ReadonlyArray<RigaDaProporre>;
+  /** La riga appartiene a un ordine d'acquisto: è merce comprata finché qualcuno non dice il contrario. */
+  diOrdine?: (rigaId: string) => boolean;
+  /** Per questa riga un articolo nuovo non si può creare. */
+  senzaNuovo?: (rigaId: string) => boolean;
   /** Dove va la riga, come la vede la schermata (scelta della riga, poi la bolla). */
   destinazione: (rigaId: string) => "cantiere" | "magazzino";
   /** La commessa della riga (cantiere) o il magazzino (magazzino). */
@@ -144,7 +150,8 @@ export function propostaConferma(p: {
   for (const r of p.righe) {
     if (r.purchase_order_item_id || r.order_item_id || r.stock_item_id) continue;
     const nonMerce = rigaNonMerce(r.descrizione);
-    if (nonMerce) { out[r.id] = { tipo: "servizio", motivo: nonMerce }; continue; }
+    const daOrdine = !!p.diOrdine?.(r.id);
+    if (nonMerce && !daOrdine) { out[r.id] = { tipo: "servizio", motivo: nonMerce }; continue; }
     const dest = p.destinazione(r.id);
     const luogo = p.luogo(r.id);
     const candidati = (dest === "cantiere" ? p.articoliCommessa : p.articoliStock).filter((a) =>
@@ -161,6 +168,8 @@ export function propostaConferma(p: {
       if (simile) { out[r.id] = { motivo: "simile", simile: simile.id }; continue; }
     }
     if (!articolo || !stessoCodice) {
+      if (p.senzaNuovo?.(r.id)) { out[r.id] = { motivo: "articolo_altrove" }; continue; }
+      if (nonMerce) { out[r.id] = { motivo: "da_ordine" }; continue; }
       const chiave = [dest, luogo ?? "", pulito(r.descrizione), codice, unitaConfronto(r.unita_misura)].join("|");
       out[r.id] = nuovi.has(chiave) ? { motivo: "nuovo_ripetuto" } : { articolo: "__nuovo__", motivo: "nuovo" };
       nuovi.add(chiave);

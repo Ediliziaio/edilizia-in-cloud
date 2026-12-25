@@ -86,7 +86,7 @@ export async function preparaPdfIntervento(
             id,
           ).order("ordine").order("id").limit(101),
       db.from("companies").select(
-        "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,phone,email,vat_number,website,logo_url,brand_primary_color,brand_logo_dark_url",
+        "name,business_name,legal_address,legal_city,legal_postal_code,legal_province,phone,email,vat_number,website,logo_url,brand_primary_color,brand_secondary_color,brand_logo_dark_url",
       ).eq("id", cid).maybeSingle(),
       caricaArchivioDelDocumento(db, cid, {
         associatoId: s.template.condizioni_modello_id,
@@ -130,7 +130,9 @@ export async function preparaPdfIntervento(
         website: a.website,
         logo_url: a.logo_url,
         colore_marca: a.brand_primary_color,
+        colore_secondario: a.brand_secondary_color,
         brand_primary_color: a.brand_primary_color,
+        brand_secondary_color: a.brand_secondary_color,
         brand_logo_dark_url: a.brand_logo_dark_url,
         logo_chiaro_url: a.brand_logo_dark_url,
       },
@@ -242,6 +244,13 @@ export async function generaPdfChat(
       blob: incorpora ? codificaPdf(bytes) : undefined,
     };
   }
+  return {
+    ...await copiaPdfTemporanea(admin, cid, id, bytes, incorpora),
+    modello: i.nome, chiave: i.chiave, progetto_id: id,
+  };
+}
+
+export async function copiaPdfTemporanea(admin: DB, cid: string, id: string, bytes: Uint8Array, incorpora: boolean) {
   const path = cid + "/" + id + "/" + crypto.randomUUID() + ".pdf";
   const bucket = admin.storage.from("mcp-pdf-chat");
   const { error } = await bucket.upload(path, bytes, {
@@ -264,15 +273,7 @@ export async function generaPdfChat(
       console.warn("Pulizia copie PDF da riprovare")
     ),
   );
-  const blob = incorpora ? codificaPdf(bytes) : undefined;
-  return {
-    link_pdf: data.signedUrl,
-    valido_per: "15 minuti",
-    modello: i.nome,
-    chiave: i.chiave,
-    progetto_id: id,
-    blob,
-  };
+  return { link_pdf: data.signedUrl, valido_per: "15 minuti", blob: incorpora ? codificaPdf(bytes) : undefined };
 }
 
 export function rispostaPdf(result: Record<string, unknown>) {

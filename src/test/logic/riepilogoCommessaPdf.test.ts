@@ -24,11 +24,11 @@ function dbFinto(tabelle: Record<string, unknown[]>, rotte: string[] = []) {
   const lette: string[] = [];
   return {
     lette,
-    rpc: async (nome: string): Promise<Risposta> => { lette.push(nome); return rotte.includes(nome) ? { data: null, error: new Error("rotta") } : { data: { native: [], importate: [], attribuzioni: [], incassi: [] }, error: null }; },
+    rpc: (nome: string, args:{p_company:string}) => ({async setHeader(header:string,azienda:string): Promise<Risposta> { expect(header).toBe("x-azienda-scheda"); expect(azienda).toBe(args.p_company); lette.push(nome); return rotte.includes(nome) ? { data: null, error: new Error("rotta") } : { data: { native: [], importate: [], attribuzioni: [], incassi: [] }, error: null }; }}),
     from: (t: string) => {
       lette.push(t);
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "is", "in", "order", "limit"]) q[m] = () => q;
+      for (const m of ["select", "eq", "neq", "is", "in", "order", "limit", "range"]) q[m] = () => q;
       q.then = (ok: (r: Risposta) => unknown) =>
         Promise.resolve<Risposta>(rotte.includes(t) ? { data: null, error: { message: "rotta" } } : { data: tabelle[t] ?? [], error: null }).then(ok);
       return q;
@@ -143,6 +143,22 @@ describe("Riepilogo commessa: lettura", () => {
     const d = await caricaDatiRiepilogo(db, "o", tutti, { companyId: "c" });
     expect(d.fasi).toHaveLength(1);
     expect(d.nonLette).toEqual(["Attività"]);
+  });
+
+  it("stato e fornitore degli articoli sono quelli degli ordini, non quelli scritti sulla riga", async () => {
+    const ordine = (order_item_id: string, status: string, ricevuta: number) => ({
+      id: `poi-${order_item_id}`, order_item_id, quantity: 10, quantity_received: ricevuta, unit_of_measure: "pz",
+      purchase_orders: { id: "po", oda_number: "ODA-1", status, supplier_id: "f2", suppliers: { name: "Chi ha vinto l'offerta" } },
+    });
+    const articolo = (id: string) => ({ id, name: id, quantity: 10, status: "da_ordinare", unita_misura: "pz", supplier_id: "f1", supplier: { name: "Primo fornitore" } });
+    const tabelle = { order_items: ["arrivato", "ordinato", "libero"].map(articolo), purchase_order_items: [ordine("arrivato", "ricevuto", 10), ordine("ordinato", "inviato", 0)] };
+    const d = await caricaDatiRiepilogo(dbFinto(tabelle), "o", tutti, { companyId: "c" });
+    expect(d.statiArticoli).toEqual({ arrivato: "Consegnato", ordinato: "Ordinato", libero: "Da ordinare" });
+    expect(d.fornitoriArticoli).toEqual({ arrivato: "Chi ha vinto l'offerta", ordinato: "Chi ha vinto l'offerta", libero: "Primo fornitore" });
+    // Ordini non letti: il documento lo dice e non inventa «Da ordinare».
+    const rotto = await caricaDatiRiepilogo(dbFinto(tabelle, ["purchase_order_items"]), "o", tutti, { companyId: "c" });
+    expect(rotto.statiArticoli).toEqual({});
+    expect(rotto.nonLette).toContain("Stato degli articoli");
   });
 
   it("senza permesso la tabella non viene nemmeno letta", async () => {

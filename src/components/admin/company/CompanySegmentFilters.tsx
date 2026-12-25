@@ -48,7 +48,7 @@ const DIMENSIONI: Array<{ value: "micro" | "piccola" | "media" | "grande"; label
 const STATI: Array<{ value: string; label: string }> = [
   { value: "free", label: "Scopri" },
   { value: "active", label: "Attivo" },
-  { value: "trial", label: "Trial" },
+  { value: "trial", label: "In prova" },
   { value: "suspended", label: "Sospeso" },
   { value: "churned", label: "Churned" },
 ];

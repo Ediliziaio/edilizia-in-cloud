@@ -459,10 +459,10 @@ describe("agganci dei moduli economici e operativi", () => {
     expect(CHIAVI_SENZA_ETICHETTA).toEqual([]);
   });
 
-  it("finché le bozze del database non sono applicate, i segnali economici non si offrono nell'editor", () => {
-    expect(SEGNALI_ECONOMIA_ACCESI).toBe(false);
+  it("con le migrazioni applicate (22/12/2026), i segnali economici si offrono nell'editor", () => {
+    expect(SEGNALI_ECONOMIA_ACCESI).toBe(true);
     const offerti = Object.values(TRIGGERS_BY_CATEGORY).flat().map((t) => t.id);
-    for (const id of Object.keys(tutti)) expect(offerti, id).not.toContain(id);
+    for (const id of Object.keys(tutti)) expect(offerti, id).toContain(id);
     expect(offerti).toContain("fattura_scaduta");
   });
 

@@ -19,8 +19,10 @@ import {
 import {
   Plus, Search, FolderPlus, Sparkles,
   Users, Megaphone, ClipboardList, Coins, Package, HardHat,
-  Headphones, Warehouse, UserCog, CheckSquare, Bell, Settings, Zap, MoreHorizontal,
+  Headphones, Warehouse, UserCog, CheckSquare, Bell, Settings, Zap, MoreHorizontal, Workflow, LayoutTemplate,
 } from "lucide-react";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { AutomationFlowsList } from "@/components/marketing/automations/AutomationFlowsList";
 import { AutomationOverviewStats } from "@/components/marketing/automations/AutomationOverviewStats";
 import { AutomazioniTemplateGallery } from "@/components/automazioni/AutomazioniTemplateGallery";
@@ -29,7 +31,7 @@ import { CreaAutomazioneAIDialog } from "@/components/automazioni/CreaAutomazion
 import { CalendarClock } from "lucide-react";
 import type { ReactNode } from "react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 
 type CategoriaFiltro = "tutte" | "crm" | "marketing" | "cantieri" | "task" | "generale" | "notifiche" | "preventivi" | "fatturazione" | "assistenza" | "ordini" | "magazzino" | "hr";
 
@@ -95,37 +97,32 @@ function HostedAutomazioniUnified() {
   });
 
   return (
-    <div className="space-y-4">
+    <div className="eic-workspace space-y-3">
       {/* 09/09/2026 — L'intestazione occupava mezzo schermo: un badge, un
           titolo grande, due righe di descrizione, due chip decorativi e
           QUATTRO bottoni affiancati che andavano a capo. Chi apre questa
           pagina vuole vedere i suoi flussi. Restano il titolo, una riga di
           spiegazione e il tasto che serve davvero; le altre tre azioni stanno
           in un menu, dove non rubano spazio e non vanno mai a capo. */}
-      {/* Da tablet i bottoni restano in riga col titolo: la riga dei numeri,
-          lunga, li mandava a capo sotto il titolo a 768 e a 1024. */}
-      <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
-        <div className="min-w-0 sm:flex-1">
-          <h1 className="text-xl font-semibold tracking-tight max-md:text-lg">{t("Flussi di lavoro")}</h1>
-          {/* 19/09/2026 — Sotto il titolo i numeri del motore, al posto della
-              fascia di sei riquadri. Solo desktop: su mobile le cinque query di
-              conteggio non valgono lo spazio, resta la descrizione. */}
-          {/* 25/09/2026 — Telefono: le automazioni si guardano, non si creano né si
-              modificano (regola dell'utente). Al posto della descrizione, dove si fanno. */}
-          {/* 25/11/2026 — Testata come Commesse: da computer niente frase sotto il titolo
-              (resta per i lettori di schermo). */}
-          {effectiveCompany?.id && !isMobile ? (
-            // I numeri e l'avviso di allarme restano in vista: sono informazioni, non una descrizione.
-            <AutomationOverviewStats companyId={effectiveCompany.id} />
-          ) : isMobile ? (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">{t("si creano e si modificano da computer o tablet")}</p>
-          ) : (
+      {/* 25/09/2026 — Telefono: le automazioni si guardano, non si creano né si
+          modificano (regola dell'utente). Al posto della descrizione, dove si fanno. */}
+      {isMobile ? (
+        <TestataScheda titolo={t("Flussi di lavoro")} icona={Workflow}
+          filtri={<p className="text-xs text-muted-foreground">{t("si creano e si modificano da computer o tablet")}</p>} />
+      ) : (
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina"><Workflow aria-hidden="true" className="size-5" /></span>
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{t("Flussi di lavoro")}</h1>
+            {/* 25/11/2026 — Testata come Commesse: da computer niente frase sotto il titolo
+                (resta per i lettori di schermo). */}
             <p className="sr-only">
               {t("Automazioni per CRM, cantieri, preventivi e notifiche.")}
             </p>
-          )}
+          </div>
         </div>
-        <div className={cn("flex shrink-0 items-center gap-1.5", isMobile && "hidden")}>
+        <div className="flex shrink-0 items-center gap-1.5">
           <Button size="sm" className={BOTTONE_NUOVO} onClick={() => navigate(`${routePrefix}/automazioni/nuova`)}>
             <Plus />
             {t("Crea flusso")}
@@ -152,17 +149,23 @@ function HostedAutomazioniUnified() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </header>
+      )}
 
+      <Tabs value={vistaTemplates ? "modelli" : "flussi"} onValueChange={(v) => setVistaTemplates(v === "modelli")} className="space-y-3">
       {!isMobile && (
-        <div role="tablist" aria-label={t("Automazioni")} className="flex items-center gap-1 border-b">
-          {[{ id: false, label: t("Le mie automazioni") }, { id: true, label: t("Modelli pronti") }].map(tab => (
-            <button key={String(tab.id)} type="button" role="tab" aria-selected={vistaTemplates === tab.id} onClick={() => setVistaTemplates(tab.id)}
-              className={cn("-mb-px border-b-2 px-3 py-2 text-sm transition-colors", vistaTemplates === tab.id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
-              {tab.label}
-            </button>
-          ))}
+        <div className="eic-barra-fissa">
+          <WorkspaceTabs label={t("Automazioni")} selected={vistaTemplates ? "modelli" : "flussi"} items={[
+            { id: "flussi", label: t("Le mie automazioni"), icon: Workflow },
+            { id: "modelli", label: t("Modelli pronti"), icon: LayoutTemplate },
+          ]} />
         </div>
+      )}
+
+      {/* I numeri del motore, coi riquadri di Centralino e Agenti AI. Solo da tablet: sul telefono
+          le query di conteggio non valgono lo spazio. */}
+      {effectiveCompany?.id && !isMobile && !vistaTemplates && (
+        <AutomationOverviewStats companyId={effectiveCompany.id} />
       )}
 
       {/* Filters row — vale anche per i template: ricerca, categoria e livello
@@ -222,19 +225,21 @@ function HostedAutomazioniUnified() {
       </div>
 
       {/* Content — i modelli servono a creare: sul telefono resta l'elenco */}
-      {vistaTemplates && !isMobile ? (
+      <TabsContent value="modelli" className="mt-0">
         <AutomazioniTemplateGallery
           categoriaFiltro={categoriaAttiva === "tutte" ? null : categoriaAttiva}
           cerca={cercaTemplate}
           livello={livelloTemplate === "tutti" ? null : livelloTemplate}
         />
-      ) : (
+      </TabsContent>
+      <TabsContent value="flussi" className="mt-0">
         <AutomationFlowsList
           searchQuery={searchQuery}
           categoryFilter={categoriaAttiva === "tutte" ? null : categoriaAttiva}
           onResetFilters={() => { setCategoriaAttiva("tutte"); setSearchQuery(""); }}
         />
-      )}
+      </TabsContent>
+      </Tabs>
 
       <CreateFolderDialog
         open={folderDialogOpen}

@@ -77,3 +77,56 @@ it("il dettaglio di un operaio senza accesso amministrativo esclude il modulo ce
   expect(screen.getByRole("dialog")).toHaveTextContent("Andrea");
   expect(screen.getByRole("dialog")).not.toHaveTextContent(/Fornitore|Cedolini/);
 });
+
+it("distingue otto ore senza valorizzazione da uno scarto sul piano", () => {
+  const fonti = {
+    phases: [],
+    allAssignments: [{ id: "x", source: "employee", employee_id: "e", executor_label: "Operaio demo",
+      cost_consuntivo: 0, cost_preventivo: 0, hours: 8, planned_hours: null, phase_id: null }],
+  } as unknown as Parameters<typeof OperaiConto>[0]["fonti"];
+  render(<OperaiConto fonti={fonti} totale={0} personale={0} mostraCedolini={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Operaio demo" }));
+  expect(screen.getByRole("dialog")).toHaveTextContent("Ore pianificate assenti");
+  expect(screen.getByRole("alert")).toHaveTextContent("Il totale non comprende il costo di queste ore");
+});
+
+it("mostra l'unica spesa una volta e apre le singole componenti quando sono più di una", () => {
+  const quadro = (righe: [string, { nome: string; quota: number }][]) =>
+    <ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+      riparto={new Map([["Sede", 10]])} spese={new Map([["Sede", new Map(righe)]])}/>;
+  const vista = render(quadro([["1", { nome:"Sede · Affitto", quota:10 }]]));
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2); // spesa e totale
+  expect(screen.getByText("Sede · Affitto")).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }], ["2", { nome:"Utenze", quota:.45 }]]));
+  expect(screen.getByText("Utenze")).toBeTruthy();
+  expect(screen.getByText(/0,45/)).toBeTruthy();
+  vista.rerender(quadro([["1", { nome:"Affitto", quota:9.55 }]]));
+  expect(screen.getByText("Dettaglio spese da verificare.")).toBeTruthy();
+  expect(screen.queryByText("Affitto")).toBeNull();
+});
+
+it("separa le spese fuori periodo dalla quota senza aggiungere costi", () => {
+  render(<ComposizioneConto tipo="struttura" periodo="consuntivo" p={p} apri={vi.fn()}
+    riparto={new Map([["Ufficio",10]])}
+    intervallo={{dal:"2025-10-02",al:"2025-12-03",elenco:[
+      {nome:"Affitto",dal:"2026-01-01",importo:500},
+      {nome:"Telefono",al:"2025-10-01",importo:15},
+      {nome:"Ufficio",dal:"2025-12-03",importo:310},
+    ]}}/>);
+  expect(screen.getByText(/Affitto · attiva dal 01\/01\/2026/)).toBeTruthy();
+  expect(screen.getByText(/Telefono · terminata il 01\/10\/2025/)).toBeTruthy();
+  expect(screen.queryByText(/Ufficio · attiva/)).toBeNull();
+  expect(screen.getAllByText(/10,00/)).toHaveLength(2);
+});
+
+it("con una stima mancante il margine finale resta un massimo, non un dato da verificare", () => {
+  const aperta = previsioneAFinire({
+    ricavi: { budget: 100, maturati: 50, finali: 100 },
+    struttura: { budget: 5, maturata: 3, futura: 2 },
+    voci: [{ key: "manodopera", label: "Manodopera", budget: 130, maturato: 130, coperto: 0, libero: null }],
+  });
+  const { container } = render(<ComposizioneConto tipo="margineDopo" periodo="finale" p={aperta} apri={vi.fn()} />);
+  expect(container.textContent).toMatch(/Costi diretti≥ 130,00/);
+  expect(container.textContent).toMatch(/Margine diretto≤ .?30,00/);
+  expect(container.textContent).toMatch(/Margine dopo struttura≤ .?35,00/);
+});

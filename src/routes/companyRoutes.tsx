@@ -149,6 +149,14 @@ function withCompanyPermissionOrCommercialista(
   );
 }
 
+/** Chi vede almeno una delle quattro può aprire e fare le sue: dentro trova solo i dati che già vede. */
+const vedeUnaDashboard = (p: Permissions) => p.canViewCruscotto || p.canViewDashboard || p.canViewMarketingDashboard || p.canViewCallcenterDashboard;
+
+function VecchiaDashboard({ modifica }: { modifica?: boolean }) {
+  const { id } = useParams();
+  return <Navigate to={id ? `/azienda/cruscotto?d=${id}${modifica ? "&modifica=1" : ""}` : "/azienda/cruscotto"} replace />;
+}
+
 function CommercialistaOrderEditGuard({ children }: { children: ReactNode }) {
   const { id } = useParams();
   const location = useLocation();
@@ -180,16 +188,13 @@ import { SilvioInternoGate } from "@/components/silvio/SilvioInternoGate";
 // Company pages
 const SettingsLayout = lazy(() => import("@/components/layouts/SettingsLayout"));
 const GareAppalti = lazy(() => import("@/pages/azienda/GareAppalti"));
+const CorniceCruscotti = lazy(() => import("@/components/dashboard/CorniceCruscotti"));
 const CompanyDashboard = lazy(() => import("@/pages/azienda/CompanyDashboard"));
 const UpgradePage = lazy(() => import("@/pages/azienda/UpgradePage"));
 const DemoPreviewShowcase = lazy(() => import("@/pages/azienda/DemoPreviewShowcase"));
 const SettingsIndexRoute = lazy(() => import("@/pages/azienda/settings/SettingsIndexRoute"));
 const CruscottoAziendale = lazy(() => import("@/pages/azienda/CruscottoAziendale"));
-const CruscottoHub = lazy(() => import("@/pages/azienda/CruscottoHub"));
-const CruscottoDashboardPage = lazy(() => import("@/pages/azienda/CruscottoDashboardPage"));
-const DashboardsList = lazy(() => import("@/pages/azienda/dashboards/DashboardsList"));
-const DashboardView = lazy(() => import("@/pages/azienda/dashboards/DashboardView"));
-const DashboardBuilder = lazy(() => import("@/pages/azienda/dashboards/DashboardBuilder"));
+const DashboardCreata = lazy(() => import("@/pages/azienda/DashboardCreata"));
 const SettingsProfile = lazy(() => import("@/pages/azienda/settings/SettingsProfile"));
 const SettingsCatalog = lazy(() => import("@/pages/azienda/settings/SettingsCatalog"));
 const SettingsCatalogoRender = lazy(() => import("@/pages/azienda/settings/SettingsCatalogoRender"));
@@ -316,6 +321,7 @@ const ManodoperaPage = lazy(() => import("@/pages/azienda/manodopera/ManodoperaP
 const OperaioDetail = lazy(() => import("@/pages/azienda/manodopera/OperaioDetail"));
 const MezzoDetail = lazy(() => import("@/pages/azienda/MezzoDetail"));
 const MezziInventario = lazy(() => import("@/pages/azienda/MezziInventario"));
+const MezziPedaggi = lazy(() => import("@/pages/azienda/MezziPedaggi"));
 const CompanyCosts = lazy(() => import("@/pages/azienda/CompanyCosts"));
 const AnalisiAcquisti = lazy(() => import("@/pages/azienda/AnalisiAcquisti"));
 const FabbisognoMateriali = lazy(() => import("@/pages/azienda/FabbisognoMateriali"));
@@ -336,7 +342,7 @@ function AttivitaRouter() {
   const { role, isImpersonating, effectiveCompany } = useAuth();
   const [params] = useSearchParams();
   const STAFF_ROLES = ["company_admin", "company_staff", "salesperson", "call_center", "employee", "subcontractor"] as const;
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return <Navigate to={centralinoCallbackHref(params.get("richiamo") ?? undefined)} replace />;
   }
   if (role === "super_admin" && isImpersonating && effectiveCompany?.id) return <AttivitaStaff />;
@@ -352,7 +358,7 @@ const Centralino = lazy(() => import("@/pages/azienda/Centralino"));
 
 function CentralinoRouter() {
   const [params] = useSearchParams();
-  if (params.get("tab") === "richiami") {
+  if (params.get("tab") === "richiami" || (!params.get("tab") && params.has("richiamo"))) {
     return withCompanyPermission("canViewOrders", <Centralino />, permissions => permissions.isAdmin || permissions.canViewOrders);
   }
   return withCompanyPermission("canViewMarketingAiAgent", <FeatureRoute featureKey="ai_agents"><Centralino /></FeatureRoute>);
@@ -430,7 +436,6 @@ const FirmaCliente = lazy(() => import("@/pages/azienda/sopralluoghi/FirmaClient
 const SettingsSopralluoghi = lazy(() => import("@/pages/azienda/impostazioni/SettingsSopralluoghi"));
 // 🆕 GAP 7b: callback OAuth Gmail/Outlook
 const EmailOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/EmailOAuthCallbackPage"));
-const CalendarOAuthCallbackPage = lazy(() => import("@/pages/azienda/settings/CalendarOAuthCallbackPage"));
 // 2026-05-27: pagine callback per OAuth GBP e Google Ads — necessarie perché
 // il gateway Supabase forza CSP sandbox su edge functions verify_jwt=false
 // (script postMessage bloccato). Stesso pattern di calendar-callback.
@@ -471,7 +476,7 @@ const ReportFatturazione = lazy(() => import("@/pages/azienda/fatturazione/Repor
 const PrimaNota = lazy(() => import("@/pages/azienda/PrimaNota"));
 const ContabilitaGeneralePagina = lazy(() => import("@/pages/azienda/ContabilitaGeneralePagina"));
 const PersonalePage = lazy(() => import("@/pages/azienda/personale/PersonalePage"));
-const PortalePage = lazy(() => import("@/pages/azienda/personale/PortalePage"));
+const CreaCorsiPage = lazy(() => import("@/pages/azienda/formazione/CreaCorsiPage"));
 const FormazioneDipendente = lazy(() => import("@/pages/azienda/formazione/FormazioneDipendente"));
 const TimbraturaKiosk = lazy(() => import("@/pages/azienda/personale/TimbraturaKiosk"));
 // PurchaseOrdersList now rendered as tab inside OrdersList — lazy import removed
@@ -682,11 +687,18 @@ export default function CompanyRoutesContainer() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<AziendaIndex />} />
+        {/* Le quattro dashboard sotto una cornice sola (titolo, schede, periodo): passando dall'una
+            all'altra si ricarica solo il contenuto. */}
+        <Route element={<CorniceCruscotti />}>
+          <Route index element={<AziendaIndex />} />
+          <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
+          <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
+          <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
+          {/* Le dashboard create: ognuno ci vede solo i dati delle aree che ha già. */}
+          <Route path="cruscotto" element={withCompanyPermission("canViewCruscotto", <DashboardCreata />, vedeUnaDashboard)} />
+        </Route>
         <Route path="onboarding/vertical" element={<ErrorBoundary title="Errore nel caricamento onboarding settore"><OnboardingVertical /></ErrorBoundary>} />
-        <Route path="cruscotto" element={withCompanyPermission("canViewCruscotto", <CruscottoDashboardPage />)} />
-        <Route path="cruscotto/gestisci" element={withCompanyPermission("canViewCruscotto", <CruscottoHub />)} />
-        <Route path="cruscotto/aziendale" element={withCompanyPermission("canViewCruscotto", <CruscottoAziendale />)} />
+        <Route path="cruscotto/gestisci" element={<Navigate to="/azienda/cruscotto" replace />} />
 
         {/* Modulo Controllo di Gestione (MP-CG, add-on opzionale).
             Una sola route che accetta sub-path facoltativo: la pagina legge
@@ -707,14 +719,11 @@ export default function CompanyRoutesContainer() {
         <Route path="upgrade" element={isIOSNativePlatform ? <IosBillingBlocked /> : <UpgradePage />} />
         {/* v8.6.63 — Showcase Feature Preview Mode (per QA / demo commerciale) */}
         <Route path="preview-demo" element={<DemoPreviewShowcase />} />
-        {/* Dashboard Builder v1 — custom dashboards (gated: dashboard_builder_v1).
-            Sono il Cruscotto: stesso permesso di /cruscotto/gestisci. Prima
-            bastava il flag, acceso di serie, e chiunque metteva in un widget
-            cassa, fatturato e crediti scaduti (25/09/2026). */}
-        <Route path="dashboards" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore dashboards"><DashboardsList /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/nuova" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore builder"><DashboardBuilder /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/:id" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore dashboard"><DashboardView /></ErrorBoundary></FeatureRoute>)} />
-        <Route path="dashboards/:id/modifica" element={withCompanyPermission("canViewCruscotto", <FeatureRoute featureKey="dashboard_builder_v1"><ErrorBoundary title="Errore builder"><DashboardBuilder /></ErrorBoundary></FeatureRoute>)} />
+        {/* Gli indirizzi di prima (23/12/2026): le dashboard create si aprono nel Cruscotto. */}
+        <Route path="dashboards" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard />, vedeUnaDashboard)} />
+        <Route path="dashboards/nuova" element={withCompanyPermission("canViewCruscotto", <Navigate to="/azienda/cruscotto" replace />, vedeUnaDashboard)} />
+        <Route path="dashboards/:id" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard />, vedeUnaDashboard)} />
+        <Route path="dashboards/:id/modifica" element={withCompanyPermission("canViewCruscotto", <VecchiaDashboard modifica />, vedeUnaDashboard)} />
         <Route path="gare/*" element={<ErrorBoundary title="Errore Gare e appalti"><GareAppalti /></ErrorBoundary>} />
         <Route path="commesse" element={<Navigate to="/azienda/ordini" replace />} />
         <Route path="commesse/:id" element={<LegacyCommessaRedirect />} />
@@ -738,6 +747,7 @@ export default function CompanyRoutesContainer() {
         {/* Inventario con lo scanner (05/10): rotte fisse prima di «mezzi/:id». */}
         <Route path="mezzi/inventario" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
         <Route path="mezzi/inventario/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nell'inventario"><MezziInventario /></ErrorBoundary>)} />
+        <Route path="mezzi/pedaggi" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nei pedaggi"><MezziPedaggi /></ErrorBoundary>)} />
         <Route path="mezzi/:id" element={withCompanyPermission("canViewMezzi", <ErrorBoundary title="Errore nella scheda del mezzo"><MezzoDetail /></ErrorBoundary>)} />
         <Route path="calendario" element={withCompanyPermission("canViewCalendar", <CalendarioUnico />, (p) => p.canViewCalendar || p.canViewMarketingAppointments)} />
         <Route path="clienti" element={withCompanyPermission("canViewCustomers", <ErrorBoundary title="Errore nel caricamento clienti"><CustomersList /></ErrorBoundary>)} />
@@ -750,7 +760,7 @@ export default function CompanyRoutesContainer() {
         <Route path="committenti/numeri" element={withCompanyPermission("canViewOrderAmounts", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nei numeri dell'appalto"><NumeriAppalto /></ErrorBoundary></FeatureRoute>)} />
         <Route path="committenti/:id/contratto/:contrattoId" element={withCompanyPermission("canEditCustomers", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nel contratto"><ContrattoCommittentePagina /></ErrorBoundary></FeatureRoute>)} />
         <Route path="committenti/:id" element={withCompanyPermission("canViewCustomers", <FeatureRoute featureKey="appaltatore_module"><ErrorBoundary title="Errore nella scheda committente"><CommittenteDetail /></ErrorBoundary></FeatureRoute>)} />
-        
+
         {/* "Assistenza & Lavori" era una seconda pagina di assistenza che
             nessuna voce di menu raggiungeva: mostrava le stesse lavorazioni di
             /azienda/assistenza, che ora ha elenco e pipeline insieme. Resta il
@@ -775,7 +785,7 @@ export default function CompanyRoutesContainer() {
         <Route path="previsionale" element={withCompanyPermission("canViewForecast", <CashFlowForecast />)} />
         <Route path="costi" element={withCompanyPermission("canViewCosts", <ErrorBoundary title="Errore nel caricamento costi"><CompanyCosts /></ErrorBoundary>)} />
         <Route path="analisi-acquisti" element={withCompanyPermission("canViewCosts", <ErrorBoundary title="Errore nell'analisi acquisti"><AnalisiAcquisti /></ErrorBoundary>)} />
-        
+
         <Route path="attivita" element={<AttivitaRouter />} />
         {/* Le pagine timbrature-personali, ferie-personali, cedolini-personali
             sono ora tab dentro AttivitaStaff — redirect per backward compat */}
@@ -823,11 +833,7 @@ export default function CompanyRoutesContainer() {
         <Route path="impostazioni/serramenti" element={<Navigate to="/azienda/impostazioni/template-preventivi?tab=moduli-vendita&modulo=serramenti" replace />} />
         {/* 🆕 GAP 7b: callback OAuth Gmail/Outlook */}
         <Route path="impostazioni/integrazioni/email-callback" element={<EmailOAuthCallbackPage />} />
-        {/* 2026-05-26: callback OAuth Google Calendar — sostituisce HTML inline
-            dell'edge function che era bloccato dal CSP del gateway Supabase. */}
-        <Route path="impostazioni/integrazioni/calendar-callback" element={<CalendarOAuthCallbackPage />} />
-        {/* 2026-05-27: callback OAuth GBP + Google Ads — stesso motivo di
-            calendar-callback (CSP sandbox sul gateway edge function). */}
+        {/* 2026-05-27: callback OAuth GBP + Google Ads — il ritorno di Google Calendar è in App.tsx (CSP sandbox sul gateway edge function). */}
         <Route path="impostazioni/integrazioni/gbp-callback" element={<GbpOAuthCallbackPage />} />
         <Route path="impostazioni/integrazioni/google-ads-callback" element={<GoogleAdsOAuthCallbackPage />} />
         {/* Callback OAuth Fatture in Cloud (fatturazione esterna). */}
@@ -838,17 +844,11 @@ export default function CompanyRoutesContainer() {
         <Route path="profilo" element={<Navigate to="/azienda/impostazioni/mio-profilo" replace />} />
         {/* HR & Personale — gated: hr_personale (addon pro/enterprise) */}
         <Route path="personale" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><PersonalePage /></FeatureRoute>, canEnterHrSites)} />
-        {/* key distinta per route: PortalePage è lo stesso componente in due
-            modalità; senza key React riuserebbe l'istanza e activeTab
-            sopravvivrebbe al cambio route (tab non valido → area vuota). */}
-        <Route path="personale/portale" element={withCompanyPermission("canManagePortal", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-library" mode="library" /></FeatureRoute>)} />
-        {/* Crea corsi — builder/authoring. Gated dal permesso azienda dedicato
-            canCreateCourses (separato dalla gestione Portale). Stesso componente
-            PortalePage in modalità "builder" (solo Corsi + Builder + Anteprima). */}
-        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><PortalePage key="portale-builder" mode="builder" /></FeatureRoute>)} />
-        {/* Formazione lato DIPENDENTE — gated canViewFormazione (default ON per tutti
-            gli staff, ma revocabile dall'admin): corsi pubblicati + avanzamento reale
-            salvato su portal_course_enrollments. */}
+        {/* Il vecchio «Portale» mostrava gli stessi corsi di «La mia formazione»: un posto solo, i collegamenti salvati ci arrivano. */}
+        <Route path="personale/portale" element={<Navigate to="/azienda/formazione" replace />} />
+        {/* Crea corsi: l'elenco dei corsi dell'azienda, ognuno con la sua finestra. */}
+        <Route path="corsi" element={withCompanyPermission("canCreateCourses", <FeatureRoute featureKey="hr_personale"><CreaCorsiPage /></FeatureRoute>)} />
+        {/* I corsi da seguire, per tutti: canViewFormazione è acceso per lo staff e lo toglie l'amministratore. */}
         <Route path="formazione" element={withCompanyPermission("canViewFormazione", <FormazioneDipendente />)} />
         <Route path="personale/timbratura" element={withCompanyPermission("canViewPersone", <FeatureRoute featureKey="hr_personale"><TimbraturaKiosk /></FeatureRoute>)} />
         {/* Tesoreria — gated: tesoreria (core, default abilitato su tutti i piani) */}
@@ -1019,10 +1019,7 @@ export default function CompanyRoutesContainer() {
         <Route path="render/porte-interne/gallery" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGallery moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
         <Route path="render/porte-interne/gallery/:id" element={withCompanyPermission("canViewRenderAi", <FeatureRoute featureKey="render_ai"><RenderAiAzione azione="read"><RenderTechnicalModuleGalleryDetail moduleId="porte-interne" /></RenderAiAzione></FeatureRoute>)} />
 
-        <Route path="call-center" element={withCompanyPermission("canViewCallcenterDashboard", <CallCenterDashboard />)} />
-
         {/* Marketing Routes */}
-        <Route path="marketing" element={withCompanyPermission("canViewMarketingDashboard", <MarketingDashboard />)} />
         <Route path="marketing/contatti" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContacts /></FeatureRoute>)} />
         <Route path="marketing/contatti/:id" element={withCompanyPermission("canViewMarketingContacts", <FeatureRoute featureKey="crm_modulo"><MarketingContactDetail /></FeatureRoute>)} />
         <Route path="marketing/opportunita" element={withCompanyPermission("canViewMarketingOpportunities", <FeatureRoute featureKey="crm_modulo"><MarketingOpportunities /></FeatureRoute>)} />
@@ -1030,7 +1027,7 @@ export default function CompanyRoutesContainer() {
         {/* Calendario commerciale con indirizzo proprio (25/11/2026): prima rimandava a /azienda/calendario?tipo=commerciali,
             e il menu accendeva «Calendario» di Cantieri & Lavori. */}
         <Route path="marketing/calendario" element={withCompanyPermission("canViewMarketingAppointments", <CalendarioUnico fisso="commerciali" />)} />
-        
+
         {/* Backward-compatible redirects for old marketing automation/agent routes */}
         <Route path="marketing/automazioni" element={<Navigate to="/azienda/automazioni" replace />} />
         <Route path="marketing/agente-ai/*" element={<Navigate to="/azienda/agenti-ai" replace />} />
@@ -1327,7 +1324,7 @@ export default function CompanyRoutesContainer() {
         {/* Sprint B — Varianti Costo Manodopera: vista admin-only gated da can_view_margins */}
         {/* Margini del preventivo: margini oppure costi, come il link nel preventivo. */}
         <Route path="marketing/preventivi/:id/margini" element={withCompanyPermission("canViewCosts", <FeatureRoute featureKey="preventivi_crm"><QuoteMargini /></FeatureRoute>, (p) => p.isAdmin || p.canViewMargins || p.canViewCosts)} />
-        
+
         <Route path="impostazioni" element={<SettingsLayout />}>
           {/* v8.6.70 — Mobile: hub griglia icone; Desktop: redirect a mio-profilo */}
           <Route index element={<SettingsIndexRoute />} />

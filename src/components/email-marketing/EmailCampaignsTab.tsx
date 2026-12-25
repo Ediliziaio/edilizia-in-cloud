@@ -49,10 +49,10 @@ const STATUS_BADGE: Record<string, { label: string; variant: "default" | "second
   draft: { label: "Bozza", variant: "outline", className: "text-muted-foreground" },
   scheduled: { label: "Pianificata", variant: "outline", className: "border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-300" },
   sending: { label: "In invio", variant: "default", className: "bg-amber-500 hover:bg-amber-600 text-white border-0 animate-pulse" },
-  sent: { label: "Inviata", variant: "default", className: "bg-green-600 hover:bg-green-700 text-white border-0" },
+  sent: { label: "Inviata", variant: "default", className: "bg-green-700 hover:bg-green-700 text-white border-0" },
   failed: { label: "Fallita", variant: "destructive" },
   paused: { label: "In pausa", variant: "outline", className: "border-amber-400 text-amber-600" },
-  completed: { label: "Completata", variant: "default", className: "bg-green-600 hover:bg-green-700 text-white border-0" },
+  completed: { label: "Completata", variant: "default", className: "bg-green-700 hover:bg-green-700 text-white border-0" },
 };
 
 /** Chip di stato: «Inviate» comprende anche le completate (per l'utente è lo stesso). */
@@ -369,7 +369,7 @@ export function EmailCampaignsTab() {
               onClick={() => { setStatusFilter(v); setPage(0); }}
               className={`tap-compact rounded-full border px-3 py-1 text-xs transition-colors max-md:shrink-0 max-md:py-1.5 ${
                 statusFilter === v
-                  ? "border-primary bg-primary/10 font-medium text-primary"
+                  ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]"
                   : "text-muted-foreground hover:bg-muted/50"
               }`}
             >
@@ -431,7 +431,7 @@ export function EmailCampaignsTab() {
       ) : campaigns.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-            <Send className="h-9 w-9 text-muted-foreground" />
+            <Send aria-hidden="true" className="eic-icona-vuoto" />
             {filtriAttivi ? (
               <>
                 <p className="font-medium text-foreground">{t("Nessuna campagna con questi filtri")}</p>
@@ -441,7 +441,7 @@ export function EmailCampaignsTab() {
               <p className="font-medium text-foreground">{t("Questa cartella è vuota")}</p>
             ) : (
               <>
-                <p className="font-medium text-foreground">{t("Ancora nessuna campagna")}</p>
+                <p className="text-lg font-bold text-[color:var(--blu)] max-md:text-sm">{t("Ancora nessuna campagna")}</p>
                 {isMobile ? (
                   <p className="text-[11px] text-muted-foreground">{t("si crea da computer o tablet")}</p>
                 ) : (
@@ -449,7 +449,7 @@ export function EmailCampaignsTab() {
                     <p className="max-w-md text-sm text-muted-foreground">
                       {t("Scegli a chi scrivere, prepara il messaggio e mandalo subito o pianificalo: la trovi qui con i risultati.")}
                     </p>
-                    <CampaignCreateDropdown />
+                    <CampaignCreateDropdown variant="outline" />
                   </>
                 )}
               </>
@@ -460,16 +460,16 @@ export function EmailCampaignsTab() {
         <>
           {/* Da tablet righe più basse: titolo su una riga (intero nel tooltip)
               e meno margine verticale; erano alte 93px per due righe di titolo. */}
-          <Table className="md:[&_td]:py-3">
+          <Table wrapperClassName="rounded-xl border bg-card" className="md:[&_td]:py-3">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Titolo")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
-                <TableHead className="hidden md:table-cell">{t("Invio")}</TableHead>
+                <TableHead>{t("Invio")}</TableHead>
                 {/* Date su una riga (a 1024 andavano a capo in tre: «31 lug / 2026 /
                     07:36») e «Ultima modifica» solo da 1280, per lasciare spazio al titolo. */}
-                <TableHead className="hidden whitespace-nowrap sm:table-cell">{t("Data di invio")}</TableHead>
-                <TableHead className="hidden whitespace-nowrap xl:table-cell">{t("Ultima modifica")}</TableHead>
+                <TableHead className="whitespace-nowrap">{t("Data di invio")}</TableHead>
+                <TableHead className="whitespace-nowrap md:max-xl:hidden">{t("Ultima modifica")}</TableHead>
                 <TableHead className="w-10 max-md:hidden" />
               </TableRow>
             </TableHeader>
@@ -506,14 +506,14 @@ export function EmailCampaignsTab() {
                             <span className="text-xs font-normal text-muted-foreground line-clamp-1">{c.subject}</span>
                           )}
                         {isIncomplete && (
-                          <span className="text-xs font-normal text-amber-600">{t("Da completare prima dell'invio")}</span>
+                          <span className="text-xs font-normal text-amber-700 dark:text-amber-400">{t("Da completare prima dell'invio")}</span>
                         )}
                       </div>
                     </TableCell>
                     <TableCell>
                       <Badge variant={badge.variant} className={badge.className}>{t(badge.label)}</Badge>
                     </TableCell>
-                    <TableCell className="hidden text-sm text-muted-foreground md:table-cell">
+                    <TableCell className="text-sm text-muted-foreground">
                       {c.status === "scheduled" && !isMobile ? (
                         <Button size="sm" variant="outline" onClick={event => {
                           event.stopPropagation();
@@ -527,10 +527,10 @@ export function EmailCampaignsTab() {
                         </Link>
                       ) : esitoInvio(c, t)}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
+                    <TableCell className="whitespace-nowrap text-muted-foreground">
                       {dataInvio ? format(new Date(dataInvio), "dd MMM yyyy HH:mm", { locale: dateFnsCampo() }) : "—"}
                     </TableCell>
-                    <TableCell className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                    <TableCell className="whitespace-nowrap text-muted-foreground md:max-xl:hidden">
                       {format(new Date(c.updated_at), "dd MMM yyyy", { locale: dateFnsCampo() })}
                     </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()} className="max-md:hidden">

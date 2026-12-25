@@ -98,14 +98,14 @@ function Barra({ etichetta, valore, percento, tono, nota, href, hrefNota, soloVa
       <div className="spesa-lavori-testa">
         <span className="generale-progress-label">{etichetta}</span>
         <span className="tabular-nums">
-          <span className="font-medium">{href ? <Link to={href} aria-label={etichetta} className="underline underline-offset-4">{valore}</Link> : valore}</span>
+          <span className="font-medium">{href ? <Link to={href} aria-label={etichetta} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{valore}</Link> : valore}</span>
           {!soloValore && <span className="generale-progress-percent"> {pct(percento)}</span>}
         </span>
       </div>
       <div className="generale-progress-track h-2 overflow-hidden rounded-full" aria-hidden="true">
         <div className={cn("h-full rounded-full transition-[width]", tono)} style={{ width: `${larghezza}%` }} />
       </div>
-      {nota && <p className="spesa-lavori-nota">{hrefNota ? <Link to={hrefNota} className="underline underline-offset-4">{nota}</Link> : nota}</p>}
+      {nota && <p className="spesa-lavori-nota">{hrefNota ? <Link to={hrefNota} className="rounded hover:underline underline-offset-4 focus-visible:outline focus-visible:outline-2">{nota}</Link> : nota}</p>}
     </div>
   );
 }

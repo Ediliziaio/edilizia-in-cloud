@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
 import { useWhatIfMutation, type PianoResult } from "@/hooks/controlloGestione/usePianoIndustriale";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent, CardHeader, CardTitle, ToggleGroup, ToggleGroupItem } from "@/components/controllo-gestione/ui/stile";
 
 interface AssumptionEditorProps {
   scenarioId: string | null;
@@ -81,10 +79,10 @@ export function AssumptionEditor({ scenarioId, onResult, onReset, disabled = fal
   };
 
   return (
-    <Card className={`rounded-2xl ${disabled ? "opacity-50 pointer-events-none select-none" : ""}`}>
-      <CardHeader className="pb-3">
+    <Card className={`rounded-xl ${disabled ? "opacity-50 pointer-events-none select-none" : ""}`}>
+      <CardHeader>
         <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">{t("Assunzioni piano")}</CardTitle>
+          <CardTitle>{t("Assunzioni piano")}</CardTitle>
           {touched && !disabled && (
             <Button variant="ghost" size="sm" className="h-7 gap-1.5 text-xs" onClick={handleReset}>
               <RotateCcw className="h-3.5 w-3.5" />

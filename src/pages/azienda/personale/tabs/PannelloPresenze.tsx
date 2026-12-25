@@ -1,150 +1,113 @@
-import { useMemo, useState } from "react";
-import { Clock } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useMemo, useState, type ReactNode } from "react";
+import { Clock, Phone, Users } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { HrPager } from "@/components/hr/HrPager";
-import type { LiveStatusProfilo } from "@/hooks/useTimbratura";
-import { ETICHETTA_STATO, statoPresenza, valoriDistinti, type StatoPresenza } from "@/lib/personale/timbrature";
+import { ETICHETTA_GRUPPO, GRUPPI_OGGI, type GruppoOggi, type PersonaOggi } from "@/lib/personale/attesiOggi";
+import { valoriDistinti } from "@/lib/personale/timbrature";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-type Gruppo = StatoPresenza | "assente_giustificato";
-
-const ETICHETTA: Record<Gruppo, string> = { ...ETICHETTA_STATO, assente_giustificato: "Ferie / permessi" };
-const COLORE: Record<Gruppo, { punto: string; testo: string }> = {
-  in_azienda: { punto: "bg-emerald-500", testo: "text-emerald-700" },
-  in_pausa: { punto: "bg-amber-500", testo: "text-amber-700" },
-  uscito: { punto: "bg-slate-400", testo: "text-slate-600" },
-  non_timbrato: { punto: "bg-slate-400", testo: "text-slate-600" },
-  assente_giustificato: { punto: "bg-sky-500", testo: "text-sky-700" },
-};
-const ORDINE: Gruppo[] = ["in_azienda", "in_pausa", "uscito", "non_timbrato", "assente_giustificato"];
 const TUTTI = "__tutti__";
+/** Due righe da tre: la pagina serve anche a guardare il registro qui sotto. */
+const PER_PAGINA = 6;
 
 /**
- * «Chi è in azienda oggi», come colpo d'occhio (01/10/2026). Prima erano 23 riquadri
- * tutti uguali («Non timbrato»): ora i numeri per stato in alto, e sotto solo le persone
- * dello stato scelto, con filtro per reparto. Chi ha ferie o un permesso approvato oggi
- * non risulta più «assente senza motivo».
+ * «Chi è atteso oggi»: per primi quelli che mancano, col telefono e la registrazione a portata di mano.
+ * Fino al 22/12/2026 diceva solo chi aveva timbrato: chi era di riposo, in ferie o non timbra mai finiva in «Non ha timbrato».
  */
-export function PannelloPresenze({
-  persone,
-  assentiGiustificati,
-}: {
-  persone: LiveStatusProfilo[];
-  /** profilo_id → «In ferie», «In permesso»… per chi ha una richiesta approvata che copre oggi. */
-  assentiGiustificati: Record<string, string>;
-}) {
+export function PannelloPresenze({ persone, onRegistra, onRegistraPiu, azioni }: { /** Più persone insieme, solo per chi può modificare. */ onRegistraPiu?: (persone: PersonaOggi[]) => void; persone: PersonaOggi[]; /** Accanto al titolo. */ azioni?: ReactNode; /** Solo per chi può modificare. */ onRegistra?: (profiloId: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile(640);
   const [reparto, setReparto] = useState(TUTTI);
-  const [scelto, setScelto] = useState<Gruppo | null>(null);
+  const [scelto, setScelto] = useState<GruppoOggi | null>(null);
   const [paging, setPaging] = useState({ key: "", page: 0 });
 
   const reparti = useMemo(() => valoriDistinti(persone, "reparto"), [persone]);
-  const visibili = useMemo(
-    () => persone.filter((p) => reparto === TUTTI || ((p.reparto ?? "").trim() || "(non indicato)") === reparto),
-    [persone, reparto],
-  );
+  const visibili = useMemo(() => persone.filter((p) => reparto === TUTTI || ((p.reparto ?? "").trim() || "(non indicato)") === reparto), [persone, reparto]);
+  const perGruppo = useMemo(() => {
+    const m = new Map<GruppoOggi, PersonaOggi[]>();
+    for (const p of visibili) m.set(p.gruppo, [...(m.get(p.gruppo) ?? []), p]);
+    return m;
+  }, [visibili]);
 
-  const gruppoDi = (p: LiveStatusProfilo): Gruppo => {
-    const stato = statoPresenza(p.last_tipo);
-    if (stato === "non_timbrato" && assentiGiustificati[p.id]) return "assente_giustificato";
-    return stato;
+  const gruppi = GRUPPI_OGGI.filter((g) => perGruppo.has(g));
+  const attivo = scelto && perGruppo.has(scelto) ? scelto : gruppi[0];
+  const elenco = attivo ? perGruppo.get(attivo)! : [];
+  // Chi risulta già registrato (ha una nota) non si registra due volte.
+  const insieme = attivo === "manca" || attivo === "non_timbra" ? elenco.filter((p) => !p.nota) : [];
+  const dentro = (perGruppo.get("in_azienda")?.length ?? 0) + (perGruppo.get("in_pausa")?.length ?? 0);
+  const key = `${reparto}:${attivo}`;
+  const page = Math.min(paging.key === key ? paging.page : 0, Math.max(0, Math.ceil(elenco.length / PER_PAGINA) - 1));
+
+  const dettaglio = (p: PersonaOggi) => {
+    if (p.nota) return t(p.nota);
+    if (!p.ora) return t(ETICHETTA_GRUPPO[p.gruppo]);
+    if (p.gruppo === "manca") return t("Doveva entrare alle {ora}", { ora: p.ora });
+    if (p.gruppo === "piu_tardi" || p.gruppo === "non_timbra") return t("Inizia alle {ora}", { ora: p.ora });
+    return t("dalle {ora}", { ora: p.ora });
   };
 
-  const perGruppo = useMemo(() => {
-    const m = new Map<Gruppo, LiveStatusProfilo[]>(ORDINE.map((g): [Gruppo, LiveStatusProfilo[]] => [g, []]));
-    for (const p of visibili) m.get(gruppoDi(p))!.push(p);
-    return m;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visibili, assentiGiustificati]);
-
-  const inAzienda = (perGruppo.get("in_azienda")?.length ?? 0) + (perGruppo.get("in_pausa")?.length ?? 0);
-  // Di serie: chi è in azienda; se non c'è nessuno, chi non ha timbrato.
-  const attivo: Gruppo = scelto ?? ((perGruppo.get("in_azienda")?.length ?? 0) > 0 ? "in_azienda" : "non_timbrato");
-  const elenco = perGruppo.get(attivo) ?? [];
-  const key = `${reparto}:${attivo}`;
-  const page = Math.min(paging.key === key ? paging.page : 0, Math.max(0, Math.ceil(elenco.length / 12) - 1));
+  const inAzienda = <span className="text-xs text-muted-foreground tabular-nums">{t("{n} in azienda ora", { n: dentro })}</span>;
+  const sceltaReparto = reparti.length > 1 && (
+    <Select value={reparto} onValueChange={setReparto}>
+      <SelectTrigger className="h-8 w-auto max-w-[180px] gap-1 text-xs" aria-label={t("Reparto")}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        <SelectItem value={TUTTI}>{t("Tutti i reparti")}</SelectItem>
+        {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-4 w-4" />
-            {t("Chi è in azienda oggi")}
-            <span className="text-sm font-normal text-muted-foreground tabular-nums">{t("{inAzienda} su {n}", { inAzienda: String(inAzienda ?? ""), n: visibili.length })}</span>
-          </CardTitle>
-          {reparti.length > 1 && (
-            <Select value={reparto} onValueChange={setReparto}>
-              <SelectTrigger className="h-8 w-[180px] text-xs" aria-label={t("Reparto")}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value={TUTTI}>{t("Tutti i reparti")}</SelectItem>
-                {reparti.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          )}
+    <div className="space-y-3">
+      {telefono ? <>
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <h2 className="text-sm font-semibold">{t("Chi è atteso oggi")} {inAzienda}</h2>
+          {azioni}
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {persone.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("Nessun profilo HR attivo")}</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-2" role="tablist" aria-label={t("Stato delle persone")}>
-              {ORDINE.map((g) => {
-                const n = perGruppo.get(g)?.length ?? 0;
-                if (n === 0 && g !== "in_azienda" && g !== "non_timbrato") return null;
-                return (
-                  <button
-                    key={g}
-                    type="button"
-                    role="tab"
-                    aria-selected={attivo === g}
-                    onClick={() => setScelto(g)}
-                    className={cn(
-                      "flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left transition-colors hover:bg-muted/50",
-                      attivo === g && "border-primary bg-primary/5",
-                    )}
-                  >
-                    <span className={cn("h-2.5 w-2.5 rounded-full", COLORE[g].punto)} aria-hidden="true" />
-                    <span className="text-lg font-semibold leading-none tabular-nums">{n}</span>
-                    <span className="text-xs text-muted-foreground">{ETICHETTA[g]}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {elenco.length === 0 ? (
-              <p className="py-2 text-sm text-muted-foreground">{reparto !== TUTTI ? t("Nessuno in questo stato nel reparto {reparto}.", { reparto: String(reparto ?? "") }) : t("Nessuno in questo stato.")}</p>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-4">
-                {elenco.slice(page * 12, (page + 1) * 12).map((p) => (
-                  <div key={p.id} className="flex items-center gap-2 rounded-lg border p-2">
-                    <div
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                      style={{ backgroundColor: p.colore_avatar || "#0EA5E9" }}
-                    >
-                      {p.nome?.[0]}{p.cognome?.[0]}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{p.nome} {p.cognome}</p>
-                      <p className={cn("truncate text-xs", COLORE[attivo].testo)}>
-                        {attivo === "assente_giustificato"
-                          ? assentiGiustificati[p.id]
-                          : p.last_ora ? `${ETICHETTA[attivo]} · ${p.last_ora}` : ETICHETTA[attivo]}
-                        {p.mansione ? <span className="text-muted-foreground"> · {p.mansione}</span> : null}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-        <HrPager total={elenco.length} pageSize={12} page={page} onPage={(value) => setPaging({ key, page: value })} />
-        <p className="text-xs text-muted-foreground">{t("Nessuna timbratura non equivale a un’assenza ingiustificata. Verifica calendario e richieste.")}</p>
-      </CardContent>
-    </Card>
+        <KpiMobili voci={gruppi.map((g) => ({
+          label: t(ETICHETTA_GRUPPO[g]), valore: perGruppo.get(g)!.length, attivo: attivo === g, onClick: () => setScelto(g),
+          tono: g === "manca" ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      </> : (
+        <OperationalSummary compatto fascia label={t("Stato delle persone")} title={t("Chi è atteso oggi")} icon={Clock} destra={<>{inAzienda}{azioni}{sceltaReparto}</>}>
+          {gruppi.map((g) => <OperationalSummaryMetric key={g} tone={g === "manca" ? "orange" : "blue"} label={t(ETICHETTA_GRUPPO[g])} value={perGruppo.get(g)!.length}
+            active={attivo === g} onClick={() => setScelto(g)} />)}
+        </OperationalSummary>
+      )}
+      <div className="space-y-2 rounded-xl border bg-card p-2.5 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+        {!attivo ? <p className="text-sm text-muted-foreground">{t("Nessun profilo HR attivo")}</p> : <>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {elenco.slice(page * PER_PAGINA, (page + 1) * PER_PAGINA).map((p) => (
+              <li key={p.id} className="flex items-center gap-2 rounded-lg border p-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white" style={{ backgroundColor: p.colore || "#0EA5E9" }} aria-hidden="true">
+                  {p.nome?.[0]}{p.cognome?.[0]}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">{p.nome} {p.cognome}</p>
+                  <p className="text-xs sm:truncate text-muted-foreground">{dettaglio(p)}{p.gruppo !== "manca" && p.mansione ? ` · ${p.mansione}` : ""}</p>
+                </div>
+                {p.gruppo === "manca" && <>
+                  {p.telefono && <Button asChild size="icon" variant="outline" className="h-10 w-10 shrink-0">
+                    <a href={`tel:${p.telefono.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome: `${p.nome} ${p.cognome}` })}><Phone className="h-4 w-4" aria-hidden="true" /></a>
+                  </Button>}
+                  {onRegistra && <Button size="sm" variant="outline" className="h-10 shrink-0" aria-label={`${t("Registra")}: ${p.nome} ${p.cognome}`} onClick={() => onRegistra(p.id)}>{t("Registra")}</Button>}
+                </>}
+              </li>
+            ))}
+          </ul>
+        </>}
+        <div className="flex flex-wrap items-center gap-2 [&>*:first-child]:mr-auto empty:hidden">
+        <HrPager total={elenco.length} pageSize={PER_PAGINA} page={page} onPage={(value) => setPaging({ key, page: value })} />
+        {onRegistraPiu && insieme.length > 1 && <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => onRegistraPiu(insieme)}><Users className="h-3.5 w-3.5" aria-hidden="true" />{t("Registra più persone")}</Button>}
+        </div>
+        {attivo === "manca" && <p className="text-xs text-muted-foreground">{t("Di solito timbrano, l'orario è iniziato da almeno un quarto d'ora e non risulta un'assenza.")}</p>}
+        {attivo === "non_timbra" && <p className="text-xs text-muted-foreground">{t("Secondo l'orario oggi lavorano, ma nell'ultimo mese non hanno timbrato con regolarità.")}</p>}
+        {attivo === "senza_orario" && <p className="text-xs text-muted-foreground">{t("Con giorni e orario nella scheda si può dire se manca qualcuno.")}</p>}
+      </div>
+    </div>
   );
 }

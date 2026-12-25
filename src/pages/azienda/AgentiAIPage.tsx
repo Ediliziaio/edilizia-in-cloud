@@ -34,7 +34,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 
 type MainTab = "agenti" | "knowledge" | "telefonia" | "conversazioni" | "chat" | "simulazioni" | "campagne" | "statistiche" | "crediti";
 
@@ -108,14 +108,17 @@ export default function AgentiAIPage() {
   }
 
   return (
-    <div className="eic-workspace space-y-4">
+    <div className="eic-workspace space-y-3">
       {searchParams.get("crea")==="assistenza" && <FishOnboardingWizard open initialFlowId="support_appointment" onClose={closeAssistance} onSuccess={id=>navigate(`/azienda/agenti-ai/${id}`)}/>}
-      <header className="eic-workspace-header eic-motion-enter flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4">
+      {isMobile ? (
+        <TestataScheda titolo={tr("Agenti AI")} icona={Bot}
+          altre={isAdminContext ? undefined : [{ etichetta: tr("Chiamate nel Centralino"), icona: History, href: centralinoHistoryHref() }]} />
+      ) : (
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="eic-workspace-icon"><Bot aria-hidden="true" className="size-5" /></span>
+          <span className="eic-workspace-icon eic-icona-pagina"><Bot aria-hidden="true" className="size-5" /></span>
           <div>
-            <h1 className="text-xl font-semibold tracking-tight">{tr("Agenti AI")}</h1>
-            <p className="text-xs text-muted-foreground md:hidden">{tr("Configurazione da computer o tablet")}</p>
+            <h1 className="text-xl font-bold leading-tight tracking-tight">{tr("Agenti AI")}</h1>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -135,15 +138,16 @@ export default function AgentiAIPage() {
           )}
         </div>
       </header>
-
+      )}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
-        <div className="min-w-0 overflow-x-auto px-1 pb-3 pt-1">
-          <WorkspaceTabs label={tr("Sezioni di Agenti AI")} selected={activeTab} compactIcons className="max-md:w-full"
+        <div className="eic-barra-fissa eic-barra-fitta mb-3">
+          <WorkspaceTabs label={tr("Sezioni di Agenti AI")} selected={activeTab}
             items={TABS.filter(({ key }) => !isMobile || TAB_TELEFONO.includes(key))
-              .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} />
+              .map(({ key, label, labelBreve, icon }) => ({ id: key, label: tr(label), shortLabel: labelBreve ? tr(labelBreve) : undefined, icon }))} onCambia={handleTabChange} />
         </div>
+        {isMobile && <p className="mb-3 text-xs text-muted-foreground">{tr("Configurazione da computer o tablet")}</p>}
 
-        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
+        {isMobile && rawTab && TABS.some(x=>x.key===rawTab) && !TAB_TELEFONO.includes(rawTab) && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr("Questa sezione si configura da computer o tablet. Qui puoi consultare agenti, chat, statistiche e crediti.")}</p>}
         {/* Stats bar — only on Agenti tab */}
         {activeTab === "agenti" && (
           statsError ? <div role="alert" className="mb-3 rounded-lg border border-amber-200 p-3 text-sm">

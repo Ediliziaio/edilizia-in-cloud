@@ -26,6 +26,7 @@ export function CantiereViewNav({
   const views = CANTIERE_VIEWS.filter((v) => !nascoste?.has(v.value) && !(isMobile && VISTE_SOLO_SCHERMO_GRANDE.has(v.value)));
   return (
     <OrderWorkspaceNav
+      senzaDescrizione
       label={t("Viste del cantiere")}
       views={views}
       value={value}

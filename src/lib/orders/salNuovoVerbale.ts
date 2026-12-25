@@ -8,9 +8,13 @@
  * Modulo puro: niente React, niente Supabase.
  */
 import type { Installment } from "@/lib/orderUtils";
-import { certificatoProposto, nettoCertificato, type OpzioniCertificato, type SalCertificato } from "./salCertificato";
+import { certificatoProposto, lordoCertificato, nettoCertificato, type OpzioniCertificato, type SalCertificato } from "./salCertificato";
 import { rateSalDaEmettere, type SalPerRata } from "./salRate";
 import type { PercentualiPrecedenti, VoceSalDraft } from "./salDaFasi";
+import { salNumber } from "./salDraft";
+
+/** Le detrazioni del periodo stanno nel modulo comune: le usa anche il verbale stampato. */
+export { detrazioniDelPeriodo, type DetrazionePeriodo } from "../../../supabase/functions/_shared/salDetrazioni";
 
 /** La rata proposta: la prima che il piano aspetta da un SAL e che nessun verbale certifica ancora. */
 export function rataProposta(rate: ReadonlyArray<Installment>, salList: ReadonlyArray<SalPerRata>): string {
@@ -50,8 +54,8 @@ export function vociCheCambiano(voci: ReadonlyArray<VoceSalDraft>, prec: Percent
     if (prima === undefined) return true;
     if (pct(v.percentuale_avanzamento) !== prima) return true;
     // Importo da scrivere (fase senza venduto) o cambiato da una variante: la voce si deve vedere.
-    const importo = Number(String(v.importo_contrattuale ?? "").trim().replace(",", "."));
-    if (!String(v.importo_contrattuale ?? "").trim() || !Number.isFinite(importo)) return true;
+    const importo = salNumber(String(v.importo_contrattuale ?? ""));
+    if (importo === null) return true;
     const importoPrima = v.fase_id ? prec.importoPerFase?.get(v.fase_id) : undefined;
     if (importoPrima !== undefined && Math.round(importoPrima * 100) !== Math.round(importo * 100)) return true;
     return (v.sottofasi ?? []).some((d) => {
@@ -63,22 +67,11 @@ export function vociCheCambiano(voci: ReadonlyArray<VoceSalDraft>, prec: Percent
 
 const tondo = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-/** Passa dal certificato cumulativo alle detrazioni del solo periodo, senza ricalcolare il netto. */
-export function detrazioniDelPeriodo(nuoviLavori: number, corrente: SalCertificato, precedente: SalCertificato | null, haSalPrecedente: boolean) {
-  const righe: { label: string; amount: number }[] = [];
-  if (precedente || !haSalPrecedente) {
-    righe.push(
-      { label: `Ritenuta ${corrente.ritenuta_pct}% del periodo`, amount: tondo((precedente?.ritenuta ?? 0) - corrente.ritenuta) },
-      { label: "Recupero anticipo del periodo", amount: tondo((precedente?.recupero_anticipazione ?? 0) - corrente.recupero_anticipazione) },
-      { label: "Altre detrazioni del periodo", amount: tondo((precedente?.altre_detrazioni ?? 0) - corrente.altre_detrazioni) },
-    );
-  }
-  if (precedente?.rinviato) righe.push({ label: "Rinviato dal SAL precedente", amount: precedente.rinviato });
-  if (corrente.rinviato) righe.push({ label: "Rinviato al prossimo SAL", amount: -corrente.rinviato });
-  const differenza = tondo(corrente.netto - nuoviLavori - righe.reduce((somma, voce) => somma + voce.amount, 0));
-  if (differenza) righe.push({ label: "Conguaglio rispetto ai SAL precedenti", amount: differenza });
-  return righe.filter(voce => voce.amount !== 0);
-}
+/** Le frasi di `detrazioniDelPeriodo`, scritte per esteso: così il controllo delle lingue le vede. */
+export const FRASI_DETRAZIONI = [
+  "Ritenuta {pct}% del periodo", "Recupero anticipo del periodo", "Altre detrazioni del periodo",
+  "Rinviato dal SAL precedente", "Rinviato al prossimo SAL", "Conguaglio rispetto ai SAL precedenti",
+] as const;
 
 export type Arrotondamento = 0 | 10 | 100;
 
@@ -87,6 +80,32 @@ export function arrotondamentoAbituale(precedente: SalCertificato | null): Arrot
   if (!precedente || !(Number(precedente.rinviato) > 0)) return 0;
   const cent = Math.round(Number(precedente.netto) * 100);
   return cent % 10000 === 0 ? 100 : cent % 1000 === 0 ? 10 : 0;
+}
+
+/**
+ * Il certificato salvato con la bozza, nei campi del modulo che la riapre (22/12/2026). Quello che coincide col
+ * calcolo torna vuoto e continua a seguire i lavori: prima il recupero dell'acconto restava fermo al valore salvato,
+ * e cambiando le percentuali il netto usciva sbagliato (anche negativo). Quello scritto a mano torna scritto, zero
+ * compreso, e l'arrotondamento è quello scelto nella bozza, non quello del certificato prima.
+ * Il confronto si fa sui lavori scritti nel certificato: se le voci sono cambiate dopo, il calcolo di allora è quello.
+ */
+export function campiDelCertificatoSalvato(
+  salvato: SalCertificato,
+  p: { precedente: SalCertificato | null; giaMaturato: number } & OpzioniCertificato,
+): { altreDetrazioni: number | null; recupero: number | null; varianti: number | null; arrotonda: Arrotondamento } {
+  const calcolato = certificatoProposto(lordoCertificato(salvato), p.precedente, p.giaMaturato, p);
+  const aMano = (scritto: unknown, proposto: unknown) => {
+    const n = Number(scritto) || 0;
+    return Math.abs(n - (Number(proposto) || 0)) > 0.005 ? n : null;
+  };
+  const abituale = arrotondamentoAbituale(p.precedente);
+  return {
+    altreDetrazioni: aMano(salvato.altre_detrazioni, calcolato.altre_detrazioni),
+    recupero: aMano(salvato.recupero_anticipazione, calcolato.recupero_anticipazione),
+    varianti: aMano(salvato.varianti, calcolato.varianti),
+    arrotonda: Number(salvato.rinviato) > 0 ? arrotondamentoAbituale(salvato)
+      : abituale > 0 && Math.round(Number(salvato.netto) * 100) % (abituale * 100) === 0 ? abituale : 0,
+  };
 }
 
 /**
@@ -104,6 +123,8 @@ export function certificatoNelModulo(p: {
   altreDetrazioni?: number | null;
   /** Recupero dell'anticipazione a tutto oggi scritto a mano; senza, quello proposto. */
   recupero?: number | null;
+  /** Quanto dei lavori è variante, se nel certificato della bozza è stato diviso a mano. */
+  varianti?: number | null;
   nota?: string | null;
   arrotonda?: Arrotondamento;
 } & OpzioniCertificato): SalCertificato {
@@ -112,8 +133,11 @@ export function certificatoNelModulo(p: {
   });
   const ritenutaPct = p.ritenutaPct != null && Number.isFinite(p.ritenutaPct) ? p.ritenutaPct : base.ritenuta_pct;
   const altre = p.altreDetrazioni != null && Number.isFinite(p.altreDetrazioni) ? p.altreDetrazioni : base.altre_detrazioni;
+  const varianti = p.varianti != null && Number.isFinite(p.varianti) ? tondo(Math.min(p.varianti, p.cumulativo)) : base.varianti;
   const c: SalCertificato = {
     ...base,
+    varianti,
+    lavori_contrattuali: tondo(lordoCertificato(base) - varianti),
     ritenuta_pct: ritenutaPct,
     ritenuta: tondo((p.cumulativo * ritenutaPct) / 100),
     altre_detrazioni: tondo(altre),

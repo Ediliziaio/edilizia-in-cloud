@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { ArrowLeft, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -43,7 +45,7 @@ const ACCENT_DOT: Record<NonNullable<RenderWizardHeaderProps["accent"]>, string>
  * Unified hero header for all "render AI" wizards: dark gradient banner with
  * back link, badge, title, description, and step indicator.
  *
- * Telefono: una riga (titolo e «Passo · 2/6») e la barra sottile; niente
+ * Telefono: la testata di tutte le pagine, con «Passo · 2/6» sotto il titolo, e la barra sottile; niente
  * riquadro scuro, «Indietro» (c'è la freccia in alto), badge, occhiello,
  * descrizione né etichette dei passi che si accavallavano.
  */
@@ -59,6 +61,7 @@ export function RenderWizardHeader({
   accent = "orange",
 }: RenderWizardHeaderProps) {
   const t = useT();
+  const telefono = useIsMobile();
   const dotClass = ACCENT_DOT[accent];
   const totalSteps = Math.max(stepLabels.length, 1);
   const safeCurrentStep = Math.min(Math.max(currentStep, 1), totalSteps);
@@ -67,14 +70,22 @@ export function RenderWizardHeader({
     ? ((safeCurrentStep - 1) / (visibleStepLabels.length - 1)) * 100
     : 0;
 
+  if (telefono) return (
+    <div className="mb-3">
+      <TestataScheda titolo={mobileTitle ?? badgeLabel.replace(/^Render AI\s*—\s*/, "Render ")} indietro={onBack && { etichetta: t("Indietro"), onClick: onBack }}
+        sotto={<span>{visibleStepLabels[safeCurrentStep - 1]} · {safeCurrentStep}/{totalSteps}</span>} />
+      <Progress value={progressValue} className="mt-1.5 h-1 bg-slate-200 dark:bg-white/15" />
+    </div>
+  );
+
   return (
-    <div className="mb-6 overflow-hidden rounded-b-2xl bg-gradient-to-br from-slate-800 to-slate-700 px-4 py-5 text-white sm:px-5 max-md:mb-3 max-md:rounded-none max-md:bg-none max-md:bg-transparent max-md:p-0 max-md:text-foreground">
+    <div className="eic-riepilogo mb-6 px-4 py-5 sm:px-5 max-md:mb-3 max-md:rounded-none max-md:border-0 max-md:bg-transparent max-md:p-0">
       <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
         {onBack ? (
           <button
             type="button"
             onClick={onBack}
-            className="flex min-h-9 items-center gap-1 rounded-md px-1 text-xs opacity-70 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+            className="flex min-h-9 items-center gap-1 rounded-md px-1 text-xs opacity-70 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t("Indietro")}
@@ -82,7 +93,7 @@ export function RenderWizardHeader({
         ) : (
           <span />
         )}
-        <Badge variant="secondary" className="max-w-full gap-1 bg-white/15 text-white hover:bg-white/20">
+        <Badge variant="secondary" className="max-w-full gap-1 bg-orange-50 text-orange-700 hover:bg-orange-100 dark:bg-orange-500/15 dark:text-orange-300">
           <Zap className="h-3 w-3" />
           <span className="truncate">{badgeLabel}</span>
         </Badge>
@@ -98,10 +109,10 @@ export function RenderWizardHeader({
             <span className="md:hidden">{mobileTitle ?? badgeLabel.replace(/^Render AI\s*—\s*/, "Render ")}</span>
           </div>
           {description && (
-            <div className="mt-1 max-w-2xl text-sm text-white/70 max-md:hidden">{description}</div>
+            <div className="mt-1 max-w-2xl text-sm text-muted-foreground max-md:hidden">{description}</div>
           )}
         </div>
-        <div className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80 shrink-0 max-md:rounded-full max-md:bg-muted max-md:px-2.5 max-md:py-1 max-md:text-[11px] max-md:font-medium max-md:text-muted-foreground">
+        <div className="rounded-xl bg-muted px-3 py-2 text-xs text-muted-foreground shrink-0 max-md:rounded-full max-md:bg-muted max-md:px-2.5 max-md:py-1 max-md:text-[11px] max-md:font-medium max-md:text-muted-foreground">
           <span className="max-md:hidden">{t("Step {safeCurrentStep} / {totalSteps}", { safeCurrentStep: String(safeCurrentStep ?? ""), totalSteps: String(totalSteps ?? "") })}</span>
           <span className="md:hidden">
             {visibleStepLabels[safeCurrentStep - 1]} · {safeCurrentStep}/{totalSteps}
@@ -110,7 +121,7 @@ export function RenderWizardHeader({
       </div>
 
       <div className="mt-4 max-md:mt-2">
-        <Progress value={progressValue} className="h-1.5 bg-white/20 max-md:h-1 max-md:bg-slate-200" />
+        <Progress value={progressValue} className="h-1.5 bg-slate-200 dark:bg-white/15 max-md:h-1" />
         <div
           className="mt-2 grid gap-2 max-md:hidden"
           style={{ gridTemplateColumns: `repeat(${visibleStepLabels.length}, minmax(0, 1fr))` }}
@@ -120,13 +131,13 @@ export function RenderWizardHeader({
               <div
                 className={cn(
                   "mx-auto mb-1 h-2 w-2 rounded-full transition-colors",
-                  safeCurrentStep >= index + 1 ? dotClass : "bg-white/30",
+                  safeCurrentStep >= index + 1 ? dotClass : "bg-slate-300 dark:bg-white/30",
                 )}
               />
               <div
                 className={cn(
                   "truncate text-[10px] font-semibold leading-tight",
-                  safeCurrentStep >= index + 1 ? "text-white" : "text-white/40",
+                  safeCurrentStep >= index + 1 ? "text-foreground" : "text-muted-foreground",
                 )}
               >
                 {label}

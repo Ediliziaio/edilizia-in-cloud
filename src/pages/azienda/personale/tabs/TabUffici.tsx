@@ -7,13 +7,14 @@
  * ciò che tiene in piedi il flusso quando le persone cambiano.
  */
 
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { useUffici, useSalvaUfficio, useEliminaUfficio, type Ufficio } from "@/hooks/useUffici";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -28,12 +29,19 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Building2, Plus, Pencil, Trash2, UserRound, Users } from "lucide-react";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Building2, MoreHorizontal, Plus } from "lucide-react";
+import { FuoriDagliUffici } from "@/components/personale/FuoriDagliUffici";
+import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const NESSUN_RESPONSABILE = "__nessuno__";
+
+const COLONNE = "md:grid md:grid-cols-[minmax(0,1.2fr)_11rem_minmax(0,1.6fr)_2.25rem]";
 
 /** Suggerimenti al primo avvio: sono i reparti che ricorrono in ogni impresa. */
 const UFFICI_TIPICI = ["Amministrazione", "Ufficio tecnico", "Commerciale", "Cantiere", "Acquisti"];
@@ -43,9 +51,9 @@ export function TabUffici() {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
 
-  const { data: uffici = [], isLoading, isError, refetch } = useUffici(companyId);
+  const { data: uffici = [], isLoading, isError, isFetching, refetch } = useUffici(companyId);
   const staffQuery = useCompanyStaffUsers(companyId);
-  const staff = staffQuery.data || [];
+  const staff = useMemo(() => staffQuery.data || [], [staffQuery.data]);
   const permissions = usePermissions();
   const canEdit = !permissions.isLoading && !permissions.solaLettura && permissions.isAdmin;
   const salva = useSalvaUfficio(companyId);
@@ -54,60 +62,32 @@ export function TabUffici() {
   const [inModifica, setInModifica] = useState<Ufficio | null>(null);
   const [nuovoAperto, setNuovoAperto] = useState(false);
   const [daEliminare, setDaEliminare] = useState<Ufficio | null>(null);
+  const [fuoriAperto, setFuoriAperto] = useState(false);
 
   const nomePersona = useMemo(() => {
     const m = new Map<string, string>();
-    staff.forEach((p) => m.set(p.id, `${p.first_name || ""} ${p.last_name || ""}`.trim() || "Utente"));
+    staff.forEach((p) => m.set(p.id, `${p.first_name || ""} ${p.last_name || ""}`.trim() || t("Utente")));
     return m;
-  }, [staff]);
+  }, [staff, t]);
 
   const personeInUnUfficio = useMemo(
     () => new Set(uffici.flatMap((u) => u.membri)),
     [uffici],
   );
-  const senzaUfficio = staff.filter((p) => !personeInUnUfficio.has(p.id));
+  const senzaUfficio = staff.filter((p) => !personeInUnUfficio.has(p.id)).map((p) => ({ id: p.id, nome: nomePersona.get(p.id) ?? t("Utente") }));
+  const puoCambiare = canEdit && !staffQuery.isLoading && !staffQuery.isError;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {staffQuery.isError && <HrQueryError label={t("Membri aziendali non disponibili")} onRetry={staffQuery.refetch} />}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-muted"><Building2 className="h-5 w-5 text-muted-foreground" /></div>
-            <div>
-              <p className="text-2xl font-bold">{uffici.length}</p>
-              <p className="text-xs text-muted-foreground">{t("Uffici")}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-muted"><Users className="h-5 w-5 text-muted-foreground" /></div>
-            <div>
-              <p className="text-2xl font-bold">{personeInUnUfficio.size}</p>
-              <p className="text-xs text-muted-foreground">{t("Persone assegnate")}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className={senzaUfficio.length > 0 ? "border-amber-200" : undefined}>
-          <CardContent className="p-4 flex items-center gap-3">
-            <div className="p-2 rounded-lg bg-muted"><UserRound className="h-5 w-5 text-muted-foreground" /></div>
-            <div>
-              <p className="text-2xl font-bold">{senzaUfficio.length}</p>
-              <p className="text-xs text-muted-foreground">{t("Fuori da ogni ufficio")}</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground">
-          {t("Un passo del flusso commessa può essere assegnato a un ufficio invece che a una persona.")}
-        </p>
-        <Button disabled={!canEdit || staffQuery.isError || staffQuery.isLoading} size="sm" onClick={() => setNuovoAperto(true)}>
-          <Plus className="h-4 w-4 mr-1" /> {t("Nuovo ufficio")}
-        </Button>
-      </div>
+      <ComandiPagina nuovo={canEdit ? { etichetta: t("Nuovo ufficio"), breve: t("Nuovo"), onClick: () => setNuovoAperto(true), disabled: !puoCambiare } : undefined} />
+      <OperationalSummary compatto fascia label={t("Uffici")} title={t("Riepilogo")} icon={Building2}
+        note={t("Un passo del flusso commessa può essere assegnato a un ufficio invece che a una persona.")}>
+        <OperationalSummaryMetric tone="blue" label={t("Uffici")} value={uffici.length} isLoading={isLoading} />
+        {uffici.length > 0 && senzaUfficio.length > 0 && (
+          <OperationalSummaryMetric tone="orange" label={t("Fuori da ogni ufficio")} value={senzaUfficio.length} onClick={() => setFuoriAperto(true)} />
+        )}
+      </OperationalSummary>
 
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">{t("Caricamento…")}</div>
@@ -133,63 +113,63 @@ export function TabUffici() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">
-          {uffici.map((u) => (
-            <Card key={u.id} className={u.attivo ? undefined : "opacity-60"}>
-              <CardContent className="p-4">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <Building2 className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <span className="font-semibold truncate">{u.nome}</span>
-                      {!u.attivo && <Badge variant="secondary" className="text-[10px]">{t("Disattivato")}</Badge>}
-                    </div>
-                    {u.descrizione && (
-                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{u.descrizione}</p>
+        <div className="overflow-hidden rounded-xl border bg-card">
+          <div className={cn(COLONNE, "hidden items-center gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground")}>
+            <span>{t("Ufficio")}</span><span>{t("Responsabile")}</span><span>{t("Membri")}</span><span />
+          </div>
+          <ul className="divide-y">
+            {uffici.map((u) => {
+              const nomi = u.membri.map((id) => nomePersona.get(id) ?? t("Utente"));
+              return (
+                <li key={u.id} className={cn(COLONNE, "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm", !u.attivo && "text-muted-foreground")}>
+                  <div className="min-w-0 flex-1 basis-3/4">
+                    <button type="button" className="max-w-full truncate text-left font-medium enabled:hover:underline" disabled={!puoCambiare} onClick={() => setInModifica(u)}>{u.nome}</button>
+                    {(u.descrizione || !u.attivo) && (
+                      <p className="truncate text-xs text-muted-foreground" title={u.descrizione ?? undefined}>{[!u.attivo && t("Disattivato"), u.descrizione].filter(Boolean).join(" · ")}</p>
                     )}
                   </div>
-                  <div className="flex shrink-0">
-                    <Button disabled={!canEdit || staffQuery.isLoading || staffQuery.isError} variant="ghost" size="icon" className="h-8 w-8" onClick={() => setInModifica(u)} aria-label={t("Modifica ufficio")}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button disabled={!canEdit} variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={() => setDaEliminare(u)} aria-label={t("Elimina ufficio")}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-3 space-y-1.5 text-xs">
-                  <p className="text-muted-foreground">
-                    {t("Responsabile:")}{" "}
-                    <span className="text-foreground font-medium">
-                      {u.responsabile_id ? nomePersona.get(u.responsabile_id) ?? "—" : t("nessuno")}
-                    </span>
-                  </p>
-                  {u.membri.length === 0 ? (
-                    // Un ufficio vuoto non e' un dettaglio estetico: le attivita'
-                    // che gli arrivano non le vedrebbe nessuno.
-                    <p className="text-amber-600">{t("Nessun membro: le attività assegnate qui non le vedrebbe nessuno.")}</p>
-                  ) : (
-                    <div className="flex flex-wrap gap-1">
-                      {u.membri.map((id) => (
-                        <Badge key={id} variant="secondary" className="text-[10px] font-normal">
-                          {nomePersona.get(id) ?? t("Utente")}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  <span className="truncate max-md:order-2 max-md:basis-full max-md:text-xs">
+                    {u.responsabile_id ? nomePersona.get(u.responsabile_id) ?? "—" : <span className="text-muted-foreground">{t("nessuno")}</span>}
+                  </span>
+                  {/* Un ufficio vuoto non è un dettaglio: le attività che gli arrivano non le vedrebbe nessuno. */}
+                  {nomi.length === 0
+                    ? <span className="text-orange-700 dark:text-orange-300 max-md:order-3 max-md:basis-full max-md:text-xs" title={t("Nessun membro: le attività assegnate qui non le vedrebbe nessuno.")}>{t("Nessuno: le attività non le vede nessuno")}</span>
+                    : <span className="line-clamp-2 max-md:order-3 max-md:basis-full max-md:text-xs" title={nomi.join(", ")}>{nomi.join(", ")}</span>}
+                  {canEdit ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8 max-md:order-1" aria-label={t("Altro su «{title}»", { title: u.nome })}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem disabled={!puoCambiare} onSelect={() => setInModifica(u)}>{t("Modifica")}</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDaEliminare(u)}>{t("Elimina")}</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : <span />}
+                </li>
+              );
+            })}
+          </ul>
         </div>
+      )}
+
+      {fuoriAperto && senzaUfficio.length > 0 && (
+        <FuoriDagliUffici
+          persone={senzaUfficio}
+          uffici={uffici.filter((u) => u.attivo)}
+          puoModificare={puoCambiare}
+          inCorso={salva.isPending || isFetching}
+          onAggiungi={(ufficioId, persone) => {
+            const u = uffici.find((x) => x.id === ufficioId);
+            if (u) salva.mutate({ ...u, membri: [...u.membri, ...persone] }, { onSuccess: () => setFuoriAperto(false) });
+          }}
+          onClose={() => setFuoriAperto(false)}
+        />
       )}
 
       {(nuovoAperto || inModifica) && (
         <UfficioDialog
           key={inModifica?.id ?? "nuovo"}
           ufficio={inModifica}
-          staff={staff.map((p) => ({ id: p.id, nome: nomePersona.get(p.id) ?? "Utente" }))}
+          staff={staff.map((p) => ({ id: p.id, nome: nomePersona.get(p.id) ?? t("Utente") }))}
           salvataggioInCorso={salva.isPending}
           onSalva={(dati) => salva.mutate(dati, {
             onSuccess: () => { setInModifica(null); setNuovoAperto(false); },
@@ -303,7 +283,7 @@ function UfficioDialog({ ufficio, staff, salvataggioInCorso, onSalva, onClose }:
                   />
                   <span>{p.nome}</span>
                   {p.id === responsabile && (
-                    <Badge variant="secondary" className="ml-auto text-[10px]">{t("responsabile")}</Badge>
+                    <span className="ml-auto text-xs text-muted-foreground">{t("responsabile")}</span>
                   )}
                 </label>
               ))}

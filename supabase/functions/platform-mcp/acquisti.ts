@@ -1,3 +1,4 @@
+import { arrotondaDecimale } from "./modelliVendita.mjs";
 import { clienteUtente } from "./aziendaTools.ts";
 import { type KeyCtx, sha256Hex, type ToolDef, ToolError } from "./lib.ts";
 import { canonicalJson } from "./protocol.ts";
@@ -106,6 +107,9 @@ async function pianoAcquisti(ctx: KeyCtx, commessa: string) {
       origini: Array.isArray(item.origini) ? item.origini : [],
     });
     const motivo = piano.review ||
+      (piano.received > piano.issued
+        ? "Ricezioni superiori agli ordini emessi"
+        : null) ||
       (!nome
         ? "Verifica il fornitore"
         : ambiguo
@@ -125,7 +129,7 @@ async function pianoAcquisti(ctx: KeyCtx, commessa: string) {
         da_scorta: piano.daScorta,
         in_bozza: piano.drafted,
         emessi: piano.issued,
-        ricevuti: piano.received,
+        ricevuti: piano.received + piano.senzaOrdine,
         residuo: piano.remaining,
         ordinabile: piano.canOrder && !motivo &&
           !prezzoAcquistoDaDefinire(item) && item.purchase_price != null,
@@ -141,6 +145,68 @@ async function pianoAcquisti(ctx: KeyCtx, commessa: string) {
       },
     };
   });
+}
+
+function riepilogoAcquisti(piano: Awaited<ReturnType<typeof pianoAcquisti>>) {
+  const gruppi = new Map<
+    string,
+    {
+      fornitore_id: string;
+      fornitore: string;
+      materiali: string[];
+      imponibile_centesimi: number;
+    }
+  >();
+  const da_verificare: string[] = [], in_attesa = [], bozze: string[] = [];
+  let totale = 0;
+  for (const { info: r } of piano) {
+    if (
+      r.ricevuti > r.emessi || r.avviso?.startsWith("Unità di misura diversa")
+    ) {
+      da_verificare.push(r.materiale_id);
+      continue;
+    }
+    if (r.emessi > r.ricevuti) {
+      in_attesa.push({
+        materiale_id: r.materiale_id,
+        quantita: Number((r.emessi - r.ricevuti).toFixed(6)),
+        unita: r.unita,
+      });
+    }
+    if (r.in_bozza > 0) bozze.push(r.materiale_id);
+    if (r.residuo <= 0 && !r.avviso) continue;
+    const importo = Math.round(
+      arrotondaDecimale(Number(r.costo_unitario) * r.residuo) * 100,
+    );
+    if (
+      !r.ordinabile || !r.fornitore_id || !r.fornitore ||
+      r.costo_unitario == null || !Number.isSafeInteger(importo) ||
+      importo < 0 || !Number.isSafeInteger(totale + importo)
+    ) {
+      da_verificare.push(r.materiale_id);
+      continue;
+    }
+    const gruppo = gruppi.get(r.fornitore_id) ??
+      {
+        fornitore_id: r.fornitore_id,
+        fornitore: r.fornitore,
+        materiali: [] as string[],
+        imponibile_centesimi: 0,
+      };
+    gruppo.materiali.push(r.materiale_id);
+    gruppo.imponibile_centesimi += importo;
+    totale += importo;
+    gruppi.set(r.fornitore_id, gruppo);
+  }
+  return {
+    da_ordinare: [...gruppi.values()],
+    imponibile_ordinabile_centesimi: gruppi.size ? totale : null,
+    da_verificare,
+    in_attesa,
+    bozze,
+    limite:
+      "Solo fasi validate. Stima netta dei residui ordinabili. Verificare prezzi, bozze e consegne prima di pianificare la posa.",
+  };
 }
 
 export const ACQUISTI_MCP: ToolDef[] = [
@@ -190,13 +256,14 @@ export const ACQUISTI_MCP: ToolDef[] = [
     name: "fabbisogno_acquisti_commessa",
     scope: "orders:read",
     description:
-      "Materiali delle fasi validate dal tecnico. Distingue scorte destinate, bozze, ordini emessi, ricevuti e residui. Usa la revisione per una bozza per singolo fornitore. Nessun prezzo di vendita.",
+      "Materiali delle fasi validate dal tecnico. Distingue scorte destinate, bozze, ordini emessi, ricevuti e residui. Raggruppa i residui per fornitore e distingue le consegne attese. Usa la revisione per una bozza per singolo fornitore. Nessun prezzo di vendita.",
     inputSchema: schemaAcq({ commessa_id: idAcq }),
     handler: async (_, ctx, a) => {
       const piano = await pianoAcquisti(ctx, String(a.commessa_id));
       return {
         commessa_id: a.commessa_id,
         revisione: await firmaAcq(ctx, [a.commessa_id, piano]),
+        riepilogo: riepilogoAcquisti(piano),
         materiali: piano.map((r) => r.info),
       };
     },

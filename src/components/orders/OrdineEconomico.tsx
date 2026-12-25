@@ -1,7 +1,8 @@
 import type {PianoSalAperto} from "@/lib/orders/pianoSalAperto";
 import type { QuoteIvaMista } from "@/lib/orders/ivaMista";
 import { FattureIncassiElenco, type FattureIncassiDati } from "./FattureIncassiElenco";
-import { Button } from "@/components/ui/button";
+import { Split } from "lucide-react";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { lazy, Suspense, useState } from "react";
 import { type ModalitaCostoFinanziaria } from "@/lib/finanziamenti/costoFinanziaria";
 import { FinancialSummaryReadOnly, type PaymentType } from "./FinancialSummary";
@@ -73,6 +74,8 @@ export function OrdineEconomico({
   const t = useT();
   const [quoteTarget, setQuoteTarget] = useState<{id?:string}|null>(null);
   const [invoiceTarget, setInvoiceTarget] = useState<{ installment: Installment; amount: number } | null>(null);
+  const ripartisci = permissions.canViewBilling && !permissions.solaLettura
+    ? <DropdownMenuItem onSelect={() => setQuoteTarget({})}><Split className="mr-2 h-3.5 w-3.5" aria-hidden />{t("Ripartisci fattura su più rate")}</DropdownMenuItem> : null;
   return (
     <div className="space-y-4 max-sm:space-y-3">
       {/* Come si paga: il piano da un modello, e il saldo salvato che non torna col totale. */}
@@ -92,7 +95,7 @@ export function OrdineEconomico({
         salPayment={salPayment}
         totalAmount={totalAmount}
         totaliIncassi={totaliIncassi}
-        elencoUnificato={fatture ? piano => <FattureIncassiElenco {...fatture} actions={<>{fatture.actions}{permissions.canViewBilling && !permissions.solaLettura && <Button variant="outline" size="sm" onClick={()=>setQuoteTarget({})}><span className="max-sm:hidden">{t("Ripartisci fattura su più rate")}</span><span className="sm:hidden">{t("Ripartisci")}</span></Button>}</>} piano={piano} /> : undefined}
+        elencoUnificato={fatture ? piano => <FattureIncassiElenco {...fatture} actions={typeof fatture.actions === "function" ? fatture.actions(ripartisci) : fatture.actions} piano={piano} /> : undefined}
         vatRate={vatRate}
         paymentType={paymentType}
         installments={installments}

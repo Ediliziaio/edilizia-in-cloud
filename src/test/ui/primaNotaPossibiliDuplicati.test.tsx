@@ -77,7 +77,7 @@ function setup(extra: Partial<React.ComponentProps<typeof NewEntryDialog>> = {})
 }
 function fill() {
   fireEvent.change(screen.getByLabelText("Descrizione"), { target: { value: "Pagamento di prova" } });
-  fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "40" } });
+  fireEvent.change(screen.getByRole("textbox", { name: "Importo" }), { target: { value: "40" } });
   fireEvent.change(screen.getByLabelText("Data"), { target: { value: "2026-12-01" } });
 }
 async function save() {

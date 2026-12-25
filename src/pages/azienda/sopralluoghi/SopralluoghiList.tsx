@@ -2,7 +2,8 @@ import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
 import { OperationalExtraFilters } from "@/components/orders/OperationalExtraFilters";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { PipelineCardHeading } from "@/components/orders/PipelineDrag";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import {
@@ -15,9 +16,7 @@ import { OperationalTable } from "@/components/orders/OperationalTable";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useSlotAzioniSezione } from "@/hooks/useSlotAzioniSezione";
 import { Link, useSearchParams, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { listaSopralluoghiBacheca } from "@/lib/api/surveysBoard";
@@ -38,9 +37,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
+import { Map as IconaScheda,
   ClipboardList,
-  Plus,
   MapPin,
   Search,
   Calendar,
@@ -117,7 +115,7 @@ const COLORI: Record<
 };
 const TONO = {
   normale: "text-slate-500",
-  oggi: "font-medium text-orange-700",
+  oggi: "font-medium text-amber-700",
   ritardo: "font-medium text-red-600",
   nessuna: "text-slate-500",
 };
@@ -291,7 +289,6 @@ export default function SopralluoghiList() {
   const filtri = useMemo(() => leggiFiltriBacheca(params), [params]);
   // Telefono: sempre l'elenco a righe (la bacheca a colonne è da tablet in su).
   const telefono = useIsMobile(640);
-  const slotAzioni = useSlotAzioniSezione(640);
   const vista = !telefono && params.get("sop_vista") === "pipeline" ? "pipeline" : "elenco";
   const [pagina, setPagina] = useState(1);
   const [daPianificare, setDaPianificare] = useState<SopralluogoBacheca | null>(
@@ -357,6 +354,7 @@ export default function SopralluoghiList() {
   // resta quello della bacheca.
   const colonneSop = useTabellaAScelta<(typeof elenco)[number]>("sopralluoghi", [
     { chiave: "codice", titolo: t("Codice"), prima: true, valore: (s) => s.code },
+    { chiave: "tipo", titolo: t("Tipo"), valore: (s) => (s.tipo === "commerciale" ? 0 : 1) },
     { chiave: "cliente", titolo: t("Cliente"), valore: (s) => s.cliente_nome ?? null },
     { chiave: "fase", titolo: t("Fase"), valore: (s) => FASI.findIndex((f) => f.fase === fasePratica(s)) },
     { chiave: "data", titolo: t("Data e ora"), valore: (s) => s.scheduled_at ?? null },
@@ -398,16 +396,10 @@ export default function SopralluoghiList() {
 
   return (
     <div className="min-w-0 space-y-3">
-      {/* Telefono: «+» tondo sulla riga delle sezioni di Commesse, niente titolo (lo dice la pillola). */}
-      {slotAzioni && puoCreare && createPortal(
-        <Button asChild size="icon" className="h-9 w-9 rounded-full bg-orange-600 hover:bg-orange-700">
-          <Link to="/azienda/sopralluoghi/nuovo" aria-label={t("Nuovo sopralluogo")}><Plus className="h-4 w-4" /></Link>
-        </Button>, slotAzioni)}
       {/* Testata comune delle schede di Commesse (25/11/2026): niente frase sotto il titolo,
           «Modelli e impostazioni» nel «⋯», «Nuovo» arancio sfumato come «Nuova Commessa». */}
       <TestataScheda
-        className={cn(slotAzioni && "hidden")}
-        titolo={t("Sopralluoghi")}
+        icona={IconaScheda} titolo={t("Sopralluoghi")}
         altre={permessi.isAdmin || permessi.canViewSettingsCustomization ? [{ etichetta: t("Modelli e impostazioni"), icona: Settings, onSelect: () => vaiA("/azienda/impostazioni/sopralluoghi") }] : undefined}
         nuovo={puoCreare ? { etichetta: t("Nuovo sopralluogo"), onClick: () => vaiA("/azienda/sopralluoghi/nuovo") } : undefined}
       />
@@ -464,23 +456,10 @@ export default function SopralluoghiList() {
           )}
         </OperationalSummary>
       )}
-      <section aria-label={t("Filtri sopralluoghi")} className="rounded-xl border bg-white p-2.5 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto max-sm:overflow-visible"><div className={RICERCA_BARRA}>
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
-              placeholder={t("Cliente, indirizzo, codice o telefono…")}
-              className="h-8 pl-8 text-xs max-sm:h-9 max-sm:text-sm"
-              value={filtri.testo}
-              onChange={(e) => imposta({ testo: e.target.value })}
-            />
-          </div><Select value={filtri.fase} onValueChange={value => imposta({fase:value as FasePratica | "tutte"})}>
-          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm")}><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="tutte">{t("Tutte le fasi")}</SelectItem>{FASI.map(f => <SelectItem key={f.fase} value={f.fase}>{t(f.etichetta)}</SelectItem>)}</SelectContent>
-        </Select><Select value={filtri.ambito ?? "tutti"} onValueChange={value => imposta({ambito:value as FiltriBacheca["ambito"]})}>
-          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[150px] max-w-full text-xs max-sm:h-9 max-sm:w-[8.5rem] max-sm:text-sm"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value="tutti">{t("Commerciali e tecnici")}</SelectItem><SelectItem value="commerciali">{t("Commerciali")}</SelectItem><SelectItem value="tecnici">{t("Tecnici")}</SelectItem></SelectContent>
-        </Select>{!telefono && <OperationalViewSwitch
+      <BarraElenco label={t("Filtri sopralluoghi")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {!telefono && vista === "elenco" && <SceltaColonne colonne={colonneSop.scelta} compatto />}
+          {!telefono && <OperationalViewSwitch
             value={vista}
             label={t("Vista sopralluoghi")}
             onChange={(v) =>
@@ -494,7 +473,24 @@ export default function SopralluoghiList() {
                 { replace: true },
               )
             }
-          />}<OperationalExtraFilters count={Number(filtri.periodo !== "tutti") + Number(filtri.tecnico !== "tutti") + Number(!!filtri.soloSenzaPreventivo) + Number(!!filtri.soloBozzeFerme) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          />}
+        </>}>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+            <Input
+              aria-label={t("Cerca per cliente, telefono, indirizzo o codice")}
+              placeholder={t("Cliente, indirizzo, codice o telefono…")}
+              className="h-8 pl-8 text-xs max-sm:h-9 max-sm:text-sm"
+              value={filtri.testo}
+              onChange={(e) => imposta({ testo: e.target.value })}
+            />
+          </div><Select value={filtri.fase} onValueChange={value => imposta({fase:value as FasePratica | "tutte"})}>
+          <SelectTrigger aria-label={t("Fase dei sopralluoghi")} className={cn(TENDINA_STATO_BARRA, "max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm")}><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="tutte">{t("Tutte le fasi")}</SelectItem>{FASI.map(f => <SelectItem key={f.fase} value={f.fase}>{t(f.etichetta)}</SelectItem>)}</SelectContent>
+        </Select><Select value={filtri.ambito ?? "tutti"} onValueChange={value => imposta({ambito:value as FiltriBacheca["ambito"]})}>
+          <SelectTrigger aria-label={t("Tipo di sopralluogo")} className="h-8 w-[172px] max-w-full text-xs max-sm:h-9 max-sm:min-w-0 max-sm:flex-1 max-sm:text-sm"><SelectValue /></SelectTrigger>
+          <SelectContent><SelectItem value="tutti">{t("Commerciali e tecnici")}</SelectItem><SelectItem value="commerciali">{t("Commerciali")}</SelectItem><SelectItem value="tecnici">{t("Tecnici")}</SelectItem></SelectContent>
+        </Select><OperationalExtraFilters count={Number(filtri.periodo !== "tutti") + Number(filtri.tecnico !== "tutti") + Number(!!filtri.soloSenzaPreventivo) + Number(!!filtri.soloBozzeFerme) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
@@ -595,8 +591,8 @@ export default function SopralluoghiList() {
             )}
           </div>
         </div>
-      </div></OperationalExtraFilters></div>
-      </section>
+      </div></OperationalExtraFilters>
+      </BarraElenco>
       {isLoading ? (
         <div className="grid gap-3 md:grid-cols-3">
           {[0, 1, 2].map((i) => (
@@ -669,7 +665,6 @@ export default function SopralluoghiList() {
           )}
           {!telefono && selection.toolbar}
           {!telefono && selection.confirmation}
-          {!telefono && <div className="flex justify-end"><SceltaColonne colonne={colonneSop.scelta} compatto /></div>}
           {!telefono && <OperationalTable label={t("Elenco sopralluoghi")}>
             <thead>
               <tr>
@@ -704,9 +699,9 @@ export default function SopralluoghiList() {
                         >
                           {s.code}
                         </Link>
-                        <TipoSopralluogoBadge tipo={s.tipo} soloCommerciale />
                       </td>
                         ),
+                        tipo: <td><TipoSopralluogoBadge tipo={s.tipo} /></td>,
                         cliente: (
                       <td>
                         <Link

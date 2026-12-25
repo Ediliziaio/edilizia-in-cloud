@@ -1,3 +1,10 @@
+import { contrattoPreventivo } from "../../../supabase/functions/_shared/destinazioneVocePreventivo";
+// @ts-expect-error Motore EIC generato da build-mcp-commessa.mjs
+import * as motoreCommessa from "../../../supabase/functions/_shared/calcoloCommessa.mjs";
+import { fatturatoPeriodo } from "@/lib/fatturazione/statisticheVendite";
+import { normalizzaRegistroVendite } from "@/lib/fatturazione/normalizzaRegistroVendite";
+import { calcolaTotaliPreventivo } from "@/hooks/usePreventivoCosti";
+import { calcolaIvaContratto } from "@/lib/orders/ivaMista";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -6,21 +13,22 @@ import { createHash, webcrypto } from "node:crypto";
 import { TextEncoder, TextDecoder } from "node:util";
 import { createRequire } from "node:module";
 import { argumentError, canonicalJson, domainError, validOAuthClaims, validRpcMessage } from "../../../supabase/functions/platform-mcp/protocol";
-import { assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
+import { ALL_SCOPE_IDS } from "@/types/apiKeys";
+import { scopePerLivello, assistenteDelClient, statoCollegamentoAi } from "@/lib/aiConnector";
 import { destinazioneNegata, REGOLE_STRUMENTI, SOLO_AMMINISTRATORI, motivoNegato } from "../../../supabase/functions/platform-mcp/permessiStrumenti";
 import { assertCommercialServiceSurface } from "../../../supabase/functions/_shared/commercialService";
 
 // @ts-expect-error Bundle JavaScript per Deno, generato dai sorgenti del wizard
 import {catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato} from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
 // @ts-expect-error Bundle JavaScript per Deno generato dal computo
-import { nomiComputi, righeComputo } from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
+import { dettaglioComputoMcp, revisioneComputoMcp, preparaComputoMcp, percorsoComputoNativo, nomiComputi, righeComputo, calcolaVoce, arrotondaDecimale } from "../../../supabase/functions/platform-mcp/modelliVendita.mjs";
 // @ts-expect-error Regole del gestionale compilate per Deno da build-mcp-acquisti.mjs
 import * as regoleAcquisti from "../../../supabase/functions/platform-mcp/regoleAcquisti.mjs";
 const COMPANY = "10000000-0000-4000-8000-000000000001";
 const ACTOR = "20000000-0000-4000-8000-000000000002";
 const ENTITY = "30000000-0000-4000-8000-000000000003";
 const REQUEST = "40000000-0000-4000-8000-000000000004";
-const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "clientiTools.ts", "aziendaTools.ts", "renderTools.ts", "preventivoTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "revisioniCantiere.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
+const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts", "clientiTools.ts", "aziendaTools.ts", "renderTools.ts", "preventivoTools.ts", "acquisti.ts", "logistica.ts", "matricole.ts", "turni.ts", "revisioniCantiere.ts", "commessaDiretta.ts", "operazioniTools.ts", "revisionePreventivo.ts", "originaleFirmato.ts", "lavori.ts", "pdfChat.ts", "commessaComputo.ts", "computoNativo.ts", "emailPreventivo.ts", "commessaIntervento.ts", "modelliTools.ts", "platformTools.ts", "assistenzaTools.ts", "automazioniTools.ts", "crmAvanzatoTools.ts", "marketingVenditaTools.ts", "index.ts"].map(file =>
   readFileSync(resolve("supabase/functions/platform-mcp", file), "utf8")
     .replace(/^import\s[\s\S]*?from\s+["'][^"']+["'];\s*/gm, "")
     .replace(/\bexport\s+/g, "")
@@ -28,7 +36,7 @@ const source = ["protocol.ts", "permessiStrumenti.ts", "lib.ts", "silvioTools.ts
 const ts = createRequire(import.meta.url)("typescript");
 const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 
-function server(options: { staff?: Record<string,boolean>; livello?: string; companyId?: string | null; superAdmin?: boolean; emailAmmessa?: boolean; authorized?: boolean; scopes?: string[]; rpcFailure?: boolean; recipient?: string; documentEmail?: string; completeFailure?: boolean; reserveFailure?: boolean } = {}) {
+function server(options: { letturaOrdineFallita?:boolean; client?:string; staff?: Record<string,boolean>; livello?: string; companyId?: string | null; superAdmin?: boolean; emailAmmessa?: boolean; authorized?: boolean; scopes?: string[]; rpcFailure?: boolean; recipient?: string; documentEmail?: string; completeFailure?: boolean; reserveFailure?: boolean } = {}) {
   const calls: { name: string; args: Record<string, any> }[] = [];
   const queries: { table: string; filters: Record<string, unknown> }[] = [];
   const logs: any[] = [];
@@ -40,7 +48,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
     quotes: [{ id: ENTITY, company_id: COMPANY, ai_close_probability_pct: 60, client_email: options.documentEmail ?? "cliente@example.test", status: "sent" }],
     employees: [], orders: [],
     staff_permissions: [{ user_id:ACTOR,company_id:COMPANY,...options.staff }],
-    mcp_oauth_grants: [{ id:ENTITY,client_id:"Claude", user_id:ACTOR,company_id:COMPANY, ambito:"azienda", livello:options.livello ?? "operativo",invii:false }],
+    mcp_oauth_grants: [{ id:ENTITY,client_id:options.client ?? "Claude", user_id:ACTOR,company_id:COMPANY, ambito:"azienda", livello:options.livello ?? "operativo",invii:false }],
     user_roles: options.staff ? [{user_id:ACTOR,role:"salesperson"}] : options.superAdmin ? [{ user_id: ACTOR, role: "super_admin" }] : [],
     silvio_outbound_messages: [{ id: ENTITY, company_id: COMPANY, status: "queued", canale: "email" }],
   };
@@ -60,7 +68,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       let inserted: any = null, patch: any = null;
       const query: any = {
         eq(k: string, v: unknown) { filters[k] = v; return query; },
-        is() { return query; }, ilike() { return query; }, or() { return query; }, gte() { return query; }, lt() { return query; },
+        neq() { return query; }, is() { return query; }, ilike() { return query; }, or() { return query; }, gte() { return query; }, lt() { return query; },
         range() { return query; }, in() { return query; }, order() { return query; }, limit() { return query; },
         select() { return query; }, gt() { return query; }, update(v:any) { if(table==="social_posts") patch=v; return query; },
         insert(v: any) { inserted = v; if(table==="tasks")(rows.tasks??=[]).push(v); if(table==="email_outbox")(rows.email_outbox??=[]).push(v); if (table === "api_usage_log") logs.push(v); return query; },
@@ -70,22 +78,32 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       function result(single: boolean): { data: any; error: null; count: number } {
         const selected = (rows[table] ?? []).filter(row => Object.entries(filters).every(([k, v]) => k === "key_hash" || row[k] === v));
         if(patch) for(const row of selected) Object.assign(row,patch);
+        if(table==="computo_preventivo_drafts")return {data:structuredClone(single?selected[0]??null:selected),error:null,count:selected.length};
         return { data: inserted ?? (single ? selected[0] ?? null : selected), error: null, count: selected.length };
       }
       return query;
     },
     rpc(name:string,args:Record<string,any>) {
       if(name.startsWith("programmazione_"))return {setHeader:(k:string,v:string)=>admin.risultatoRpc(name,{...args,[k]:v})};
+      if(name==="economia_commesse")return admin.from("economia").eq("id",args.p_ids[0]);
       if(name==="acquisti_materiali_da_ordinare") return admin.from("validati").eq("company_id",args.p_company);
       if(name==="resolve_company_feature") return {maybeSingle:async()=>({data:{access_level:"enabled"},error:null as null})};
       return admin.risultatoRpc(name,args);
     },
     async risultatoRpc(name: string, args: Record<string, any>): Promise<{ data: any; error: { message: string } | null }> {
       calls.push({ name, args });
+      if (name === "mcp_commesse_visibili") return {data:rows.visibili,error:options.rpcFailure?{message:"negata"}:null};
+      if (name === "fattura_registro_vendite_snapshot") return {data:rows.vendite,error:options.rpcFailure?{message:"collisione"}:null};
+      if (name === "prossimo_numero_commessa") return {data:"C-240",error:null};
+      if (name === "mcp_commessa_completa") return {data:{id:ENTITY,verificata:true},error:null};
+      if (name === "create_order_atomic") {
+        if (!options.letturaOrdineFallita) rows.orders.push({...args.p_order_data,id:ENTITY,created_by:args.p_user_id});
+        return {data:{id:ENTITY},error:null};
+      }
       if (name === "puo_approvare_post_social") return {data:!!rows.approvatori?.length,error:null};
       if(["programmazione_leggi","programmazione_lettura_operativa"].includes(name))return {data:rows.turni[0],error:null};
       if(name==="programmazione_verifica_giorni")return {data:{versioni:{[args.p_giornate[0].giorno]:rows.turni[0].versione},problemi:rows.problemi??[]},error:null};
-      if(name==="programmazione_salva_giorni")return {data:{versioni:{[args.p_giornate[0].giorno]:rows.turni[0].versione+1}},error:null};
+      if(name==="programmazione_salva_giorni")return {data:{versioni:Object.fromEntries(args.p_giornate.map((g:{giorno:string})=>[g.giorno,rows.turni[0].versione+1]))},error:null};
       if(name==="programmazione_pubblica_operativa")return {data:{accessi:1,avvisati:1,senza_app:0},error:null};
       if(name==="programmazione_calendario")return {data:rows.programmazione??[],error:null};
       if(name==="fattura_ddt_riepilogo")return {data:{manuale:true,costo:{privato:true}},error:null};
@@ -116,13 +134,33 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       }
       if(name==="commessa_avvia")return rows.avvioFallito?{data:null,error:{message:"errore"}}:{data:{fasi:1,rate:2},error:null};
       if (name === "mcp_collega_opportunita") return {data:args.p_progetto,error:null};
+      if (name === "crea_commessa_preventivo_atomic") {
+        rows.quotes[0].status="convertita";
+        rows.orders_visibili=[{...args.p_order_data,id:ACTOR,quote_id:args.p_quote_id}];
+        rows.order_installments_visibili=args.p_installments.map((r:any)=>({...r,order_id:ACTOR}));
+        rows.order_work_phases_visibili=[{company_id:COMPANY,order_id:ACTOR,name:"Opere"}];
+        return {data:rows.rispostaPersa?null:{id:ACTOR},error:null};
+      }
+      if (name === "mcp_revisione_computo") {
+        const d=rows.computo_preventivo_drafts[0];
+        if (d.revision!==args.p_revision) return {data:null,error:{message:"conflict"}};
+        Object.assign(d,{payload:args.p_payload,total:args.p_total,revision:d.revision+1});
+        return {data:{id:d.id,revision:d.revision},error:null};
+      }
+      if (name === "computo_preventivo_salva_progressivo") {
+        const data={id:args.p_id,revision:1,updated_at:new Date().toISOString()};
+        rows.computo_preventivo_drafts=[{...data,company_id:args.p_company_id,payload:args.p_payload,total:rows.totaleErrato?0:args.p_total}];
+        if(rows.rispostaPersa) return {data:null,error:{message:"timeout"}};
+        return {data:rows.confermaErrata?{...data,revision:2}:data,error:null};
+      }
       if (name === "mcp_bozza_intervento") return {data:{progetto_id:REQUEST},error:null};
+      if (name === "mcp_proposte_personali") return {data:rows.proposte,error:null};
       if (name === "mcp_stato_proposta") return {data:rows.proposte[0],error:null};
       if (name === "gare_pilot_role") return {data:"editor",error:null};
       if (name === "gare_blockers") return {data:["Firma"],error:null};
       if (["mcp_preavviso_ddt","gare_start_participation"].includes(name)) return {data:ENTITY,error:null};
       if (name === "mcp_e_admin_azienda") return {data:!options.staff || !!rows.adminAzienda?.length,error:null};
-      if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","preventivi_analisi_costi","modulo_fotovoltaico_attivo",...(rows.moduliExtra??[]).map(r=>r.feature),...(rows.senzaBagni?[]:["modulo_bagni_attivo"])].map(feature_key=>({feature_key,is_enabled:true})),error:null};
+      if (name === "resolve_company_features") return {data:["preventivi_crm","crm_modulo","preventivi_analisi_costi",...(rows.senzaFV?[]:["modulo_fotovoltaico_attivo"]),...(rows.moduliExtra??[]).map(r=>r.feature),...(rows.senzaBagni?[]:["modulo_bagni_attivo"])].map(feature_key=>({feature_key,is_enabled:true})),error:null};
       if (name === "mcp_authorize_principal") return { data: options.authorized !== false, error: null };
       if (name === "mcp_passi_lavoro") return {data:rows.passi,error:null};
       if (name === "mcp_reserve_tool_call" || name === "mcp_prenota_passo") {
@@ -151,7 +189,7 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
   let handler: (request: Request) => Promise<Response>;
   runInNewContext(compiled, {
     Deno: { env: { get: (key: string) => key === "SUPABASE_URL" ? "https://example.test" : "offline-only" }, serve: (h: typeof handler) => { handler = h; } },
-    ...regoleAcquisti,nomiComputi,righeComputo,catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato,
+    contrattoPreventivo,fatturatoPeriodo,normalizzaRegistroVendite,...motoreCommessa,...regoleAcquisti,dettaglioComputoMcp,revisioneComputoMcp,preparaComputoMcp,percorsoComputoNativo,nomiComputi,righeComputo,calcolaVoce,arrotondaDecimale,catalogoInterventi,preparaIntervento,chiaveModello,modelloSincronizzato,
     createClient: () => admin, getCorsHeaders: () => ({}),
     sendEmailUnified: () => { throw new Error("Real sending is forbidden in this test"); },
     changeCompanyPlan: () => { throw new Error("Plan changes are forbidden in this test"); },
@@ -174,13 +212,25 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
       if(url instanceof URL && url.href==="https://example.test/storage/v1/object/sign/quote-pdfs/demo.pdf?token=test")
         return new Response("%PDF-demo",{headers:{"content-length":"9"}});
       if(typeof url!=="string") throw new Error("URL inatteso");
+      if(url.endsWith("/computo-whatsapp")){
+        const body=JSON.parse(String(opts.body));
+        calls.push({name:"renderComputo",args:body});
+        if(rows.cambia)rows.computo_preventivo_drafts[0].revision++;
+        return new Response("%PDF-demo",{headers:{"content-type":"application/pdf","x-computo-revision":String(body.revisione)}});
+      }
+      if(url.endsWith("/converti-preventivo-cantiere")){
+        calls.push({name:"converti-preventivo-cantiere",args:JSON.parse(String(opts.body))});
+        rows.quotes[0].status="convertita";
+        if(rows.interruzione)throw new Error("Risposta persa");
+        return Response.json({success:true,order_id:REQUEST,avviso:"Controlla il committente"});
+      }
       if(url.endsWith("/generate-quote-pdf"))return Response.json({signed_url:"https://example.test/storage/v1/object/sign/quote-pdfs/demo.pdf?token=test"});
       if(url.endsWith("/fv-genera-pdf")&&JSON.parse(String(opts.body)).solo_anteprima===true)return Response.json({html:"<p>Test</p>",documento_verificato:JSON.parse(String(opts.body)).verifica_documento===true&&!rows.simulazione});
       throw new Error("Network calls are forbidden in this test"); },
     crypto: webcrypto, TextEncoder, TextDecoder, Request, Response, Headers, URL, atob,
     console: { error() {} },
   });
-  const claims = {sub:ACTOR,iss:"https://example.test/auth/v1",aud:"offline-only",exp:Date.now()/1000+120,client_id:"Claude"};
+  const claims = {sub:ACTOR,iss:"https://example.test/auth/v1",aud:"offline-only",exp:Date.now()/1000+120,client_id:options.client ?? "Claude"};
   const token = "eyJhbGciOiJIUzI1NiJ9."+Buffer.from(JSON.stringify(claims)).toString("base64url")+".test";
   const post = async (body: unknown, authenticated = true) => {
     const response = await handler!(new Request("https://example.test/functions/v1/platform-mcp", {
@@ -194,6 +244,30 @@ function server(options: { staff?: Record<string,boolean>; livello?: string; com
 
 describe("Assistenti personali e modelli", () => {
   const elenco=async (s: ReturnType<typeof server>) => (await s.post({jsonrpc:"2.0",id:1,method:"tools/list"})).body.result.tools.map((t:{name:string})=>t.name);
+  it("accetta le chiavi manuali senza simulare la coda OAuth", () => {
+    for (const livello of ["consulente", "operativo"] as const) {
+      for (const invii of [false, true]) {
+        const scopes = scopePerLivello(livello, invii);
+        expect(scopes.filter(scope => !ALL_SCOPE_IDS.includes(scope))).toEqual([]);
+        expect(scopes.includes("quotes:write")).toBe(livello === "operativo");
+        for (const scope of ["actions:sensitive", "email:send"]) {
+          expect(scopes.includes(scope)).toBe(livello === "operativo" && invii);
+        }
+      }
+    }
+    expect(() => scopePerLivello("proponi", true)).toThrow(/OAuth/);
+  });
+  it("impedisce di avviare flussi senza il consenso agli invii", async () => {
+    const allowed = await elenco(server({ scopes: scopePerLivello("operativo", true) }));
+    for (const name of ["attiva_automazione", "iscrivi_contatto"]) {
+      if (name === "attiva_automazione") expect(allowed).toContain(name);
+      for (const s of [server({ scopes: scopePerLivello("operativo") }), server({ scopes: ["actions:sensitive"] }), server({ staff: { can_view_automazioni: true } })]) {
+        expect(await elenco(s)).not.toContain(name);
+        expect((await s.call(name, { confirmed: true, request_id: REQUEST })).body.result.isError).toBe(true);
+        expect(s.calls.some(c => c.name === "mcp_reserve_tool_call")).toBe(false);
+      }
+    }
+  });
   const input={cliente_nome:"Demo",voci:[{nome:"Modulo",quantita:2,prezzo_unitario:100}],request_id:REQUEST};
   it("ricontrolla la pagina prima della chiamata diretta e del replay",async()=>{
     const s=server({staff:{can_edit_preventivi:true,can_view_preventivi:true}});
@@ -202,7 +276,7 @@ describe("Assistenti personali e modelli", () => {
     s.rows.staff_permissions[0].can_view_preventivi=false;
     expect(await elenco(s)).not.toContain("crea_preventivo");
     expect((await s.call("crea_preventivo",input)).body.result.isError).toBe(true);
-    expect(s.calls.filter(c=>c.name==="mcp_bozza_con_modello")).toHaveLength(1);
+    expect(s.calls.filter(c=>c.name==="computo_preventivo_salva_progressivo")).toHaveLength(1);
   });
   it("distingue sola lettura, posta, listino e moduli esclusi",async()=>{
     const s=server({staff:{can_view_preventivi:true,can_view_marketing_whatsapp:true}});
@@ -235,14 +309,17 @@ describe("Assistenti personali e modelli", () => {
     expect(await verifica()).toMatchObject({quantita_bolla_meno_ingressi:null,movimenti:null});
   });
   it("lo stato della proposta non restituisce argomenti ed esiti e verifica il permesso originale",async()=>{
-    const s=server({staff:{can_view_preventivi:true,can_edit_preventivi:true},livello:"proponi"});
-    s.rows.proposte=[{strumento:"crea_preventivo",stato:"approvata",destinazione:{},esito:"privato"}];
+    const s=server({staff:{can_view_marketing_contacts:true,can_edit_marketing_contacts:true},livello:"proponi"});
+    s.rows.proposte=[{strumento:"crea_contatto",stato:"approvata",destinazione:{},esito:"privato"}];
     const stato=async()=> (await s.call("stato_proposta",{proposta_id:ENTITY})).body.result;
+    const elenco=async()=>JSON.parse((await s.call("le_mie_proposte")).body.result.content[0].text).proposte;
+    expect(await elenco()).toEqual([{strumento:"crea_contatto",stato:"approvata",eseguita:false}]);
     const esito=await stato();
     expect(esito.content[0].text).not.toContain("privato");
     expect(JSON.parse(esito.content[0].text)).toMatchObject({stato:"approvata",eseguita:false});
-    s.rows.staff_permissions[0].can_view_preventivi=false;
+    s.rows.staff_permissions[0].can_view_marketing_contacts=false;
     expect((await stato()).isError).toBe(true);
+    expect(await elenco()).toEqual([]);
   });
   it("ritrova il progetto FV con link interno senza esporre lo storage",async()=>{
     const s=server({staff:{can_view_preventivi:true,can_view_marketing_opportunities:true}});
@@ -377,6 +454,32 @@ describe("Assistenti personali e modelli", () => {
   });
   const permessiConversione={...permessiEdili,can_view_orders:true,can_edit_orders:true};
   const leggiConversione="anteprima_commessa_intervento", salvaConversione="converti_commessa_intervento";
+  it.each(["Claude","ChatGPT"])("T07 %s, contratto classico, perdita di risposta e recupero limitato alla stessa azienda",async client=>{
+    const tool="trasforma_preventivo_in_commessa";
+    for(const modo of ["ok","interruzione","altra","importo","assente"]){
+      const s=server({client,staff:permessiConversione});
+      s.rows.quotes=[{id:ENTITY,quote_number:"T07",company_id:COMPANY,status:"bozza",version:4,subtotal:5200,discount_amount:260,vat_amount:1086.80,total:6026.80}];
+      s.rows.orders_visibili=modo==="assente"?[]:[{id:REQUEST,quote_id:ENTITY,company_id:modo==="altra"?ACTOR:COMPANY,total_amount:modo==="importo"?5200:4940,vat_rate:22,order_code:"O-0001"}];
+      if(modo==="interruzione") s.rows.interruzione=[{}];
+      const args={preventivo:ENTITY,confirmed:true,request_id:ACTOR};
+      expect((await s.call(tool,args)).body.result.isError).toBe(true);
+      expect(s.calls.some(c=>c.name==="converti-preventivo-cantiere")).toBe(false);
+      s.rows.quotes[0].status="accettata";
+      expect((await s.call(tool,{...args,versione:3,request_id:COMPANY})).body.result.isError).toBe(true);
+      expect(s.calls.some(c=>c.name==="converti-preventivo-cantiere")).toBe(false);
+      const r=(await s.call(tool,{...args,request_id:REQUEST})).body.result;
+      if(["altra","importo","assente"].includes(modo)){
+        expect(r.isError).toBe(true);
+        expect(r.content[0].text).not.toContain(REQUEST);
+      }else{
+        expect(JSON.parse(r.content[0].text)).toMatchObject({order_id:REQUEST,verificata:true,recuperata:modo==="interruzione"});
+        if(modo==="ok") expect(r.content[0].text).toContain("Controlla il committente");
+        const recupero=(await s.call(tool,{...args,request_id:ENTITY})).body.result;
+        expect(JSON.parse(recupero.content[0].text)).toMatchObject({order_id:REQUEST,recuperata:true});
+      }
+      expect(s.calls.filter(c=>c.name==="converti-preventivo-cantiere").map(c=>c.args)).toEqual([{quote_id:ENTITY,expected_version:4}]);
+    }
+  });
   function preparaConversione(){
     const s=server({staff:permessiConversione});
     s.rows.fv_progetti=[progettoPdf()];
@@ -453,11 +556,82 @@ describe("Assistenti personali e modelli", () => {
       expect(nomi).not.toContain(salvaConversione);
     }
   });
+  it.each(["Claude","ChatGPT"])("T22 %s, nasconde il salvataggio appena cambiano i permessi",async(client)=>{
+    const staff={can_view_orders:true,can_edit_orders:true,can_view_order_amounts:true};
+    const s=server({client,staff});
+    const preview="anteprima_commessa_diretta",save="salva_commessa_completa";
+    expect(await elenco(s)).toEqual(expect.arrayContaining([preview,save]));
+    s.rows.staff_permissions[0].can_edit_orders=false;
+    const solaLettura=await elenco(s);
+    expect(solaLettura).toContain(preview);
+    expect(solaLettura).not.toContain(save);
+    for(const blocco of [{only_my_warehouse:true},{only_assigned:true},{can_view_order_amounts:false}]){
+      s.rows.staff_permissions[0]={user_id:ACTOR,company_id:COMPANY,...staff,...blocco};
+      const visibili=await elenco(s);
+      expect(visibili).not.toContain(preview);
+      expect(visibili).not.toContain(save);
+    }
+  });
+  it.each(["Claude","ChatGPT"])("T30 %s, il ruolo sparito dopo l’autorizzazione non diventa staff",async client=>{
+    const s=server({client,staff:{can_view_orders:true,can_edit_orders:true,can_view_order_amounts:true}});
+    expect(await elenco(s)).toContain("crea_commessa");
+    s.rows.user_roles=[];
+    const esito=await s.call("crea_commessa",{descrizione:"Dopo revoca",request_id:ENTITY});
+    expect(esito.status).toBe(503);
+    expect(s.calls.some(c=>["mcp_reserve_tool_call","create_order_atomic"].includes(c.name))).toBe(false);
+  });
+  it.each(["Claude","ChatGPT"])("T30 %s, cerca solo con sessione personale, mai con privilegi server",async(client)=>{
+    const staff={can_view_orders:true,only_assigned:true,can_view_order_amounts:false};
+    const s=server({client,staff});
+    s.rows.orders=[{company_id:COMPANY,id:REQUEST,description:"fuori perimetro"}];
+    s.rows.visibili=[{id:ENTITY,description:"Assegnata",total_amount:100},{id:ACTOR}];
+    expect(await elenco(s)).toContain("cerca_commesse");
+    const leggi=async()=>JSON.parse((await s.call("cerca_commesse",{limit:1})).body.result.content[0].text);
+    expect(await leggi()).toMatchObject({commesse:[{id:ENTITY,description:"Assegnata"}],prossimo_cursore:1});
+    s.rows.visibili.pop();
+    const dopo=await leggi();
+    expect(dopo.prossimo_cursore).toBeNull();
+    expect(dopo.commesse[0]).not.toHaveProperty("total_amount");
+    expect(s.queries.some(q=>q.table==="orders")).toBe(false);
+    expect(s.calls.filter(c=>c.name==="mcp_commesse_visibili")).toHaveLength(2);
+    s.rows.staff_permissions[0].can_view_orders=false;
+    expect(await elenco(s)).not.toContain("cerca_commesse");
+    expect((await s.call("cerca_commesse")).body.result.isError).toBe(true);
+    const errore=server({client,staff,rpcFailure:true});
+    expect((await errore.call("cerca_commesse")).body.result.isError).toBe(true);
+    expect(errore.queries.some(q=>q.table==="orders")).toBe(false);
+  });
+  it("A03 registro vendite completo, importate, note credito, scarti e indisponibilità",async()=>{
+    const s=server({staff:{}});
+    s.rows.adminAzienda=[{}];
+    const data_emissione=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Rome"}).format(new Date());
+    const d={id:"base",tipo:"fattura",stato:"emessa",data_emissione,imponibile_totale:10,iva_totale:2.2,totale_documento:12.2,importo_pagato:0};
+    s.rows.vendite=[...Array.from({length:1001},(_,id)=>({origine:"nativa",dati:{...d,id:"n"+id}})),
+      {origine:"nativa",dati:{...d,id:"n",tipo:"nota_credito"}},
+      {origine:"nativa",dati:{...d,id:"p",tipo:"proforma"}},
+      {origine:"nativa",dati:{...d,id:"a",stato:"annullata"}},
+      {origine:"nativa",dati:{...d,id:"s",sdi_stato:"NS"}},
+      {origine:"importata",dati:{id:"i",document_type:"TD01",status:"paid",issue_date:data_emissione,subtotal:1.75,tax_amount:0.39,total:2.14,paid_amount:2.14}}];
+    const kpi=async(db:ReturnType<typeof server>)=>JSON.parse((await db.call("statistiche_azienda")).body.result.content[0].text);
+    expect((await kpi(s)).fatturato_imponibile_anno).toBe(10001.75);
+    expect(s.calls.find(c=>c.name==="fattura_registro_vendite_snapshot")?.args.p_company).toBe(COMPANY);
+    expect((await kpi(server())).fatturato_imponibile_anno).toBeNull();
+    const errore=server({staff:{},rpcFailure:true});
+    errore.rows.adminAzienda=[{}];
+    expect((await kpi(errore)).fatturato_imponibile_anno).toBeNull();
+  });
+  it("T03 il calcolatore EIC riconcilia la prova PostgreSQL",()=>{
+    const righe=[[6,600],[1,900],[7,100]].map(([quantity,unit_price])=>({quantity,unit_price,discount_percent:0,vat_rate:22}));
+    expect(calcolaTotaliPreventivo(righe,0,5)).toMatchObject({subtotale:5200,subtotale_netto:4940,totale:6026.8});
+  });
   it("distingue ricarico e margine sul ricavo e arrotonda il prezzo minimo verso l'alto",async()=>{
     const staff={...permessiEdili,can_view_costs:true,can_view_margins:true};
     const s=server({staff});
     const nome="simula_margine_preventivo";
     const simula=async(costo:number,prezzo?:number)=>(await s.call(nome,{costo_netto_eur:costo,margine_obiettivo_pct:30,...(prezzo?{vendita_netta_eur:prezzo}:{})})).body.result;
+    expect(JSON.parse((await simula(3458,4940)).content[0].text)).toMatchObject({utile_lordo_eur:1482,margine_pct:30});
+    expect(JSON.parse((await simula(3458+8*30,4940)).content[0].text)).toMatchObject({utile_lordo_eur:1242,margine_pct:25.14});
+    expect(JSON.parse((await simula(7000,10000)).content[0].text)).toMatchObject({prezzo_minimo_eur:10000,ricarico_pct:42.86});
     expect(JSON.parse((await simula(56000,80000)).content[0].text)).toMatchObject({prezzo_minimo_eur:80000,margine_pct:30,ricarico_pct:42.86,obiettivo_raggiunto:true});
     expect(JSON.parse((await simula(100,142.85)).content[0].text)).toMatchObject({prezzo_minimo_eur:142.86,obiettivo_raggiunto:false,aumento_necessario_eur:0.01});
     expect(JSON.parse((await simula(70,102)).content[0].text)).toMatchObject({sconto_ulteriore_massimo_eur:2});
@@ -873,13 +1047,65 @@ describe("Assistenti personali e modelli", () => {
     expect((await run(args)).isError).toBe(true);
   });
   const permessiTurni={can_view_calendar:true,can_view_all_team_calendar:true,can_view_operai:true,can_view_orders:true,can_edit_orders:true};
-  function turniServer(){
-    const s=server({staff:permessiTurni});
+  function turniServer(client?:string){
+    const s=server({staff:permessiTurni,client});
     s.rows.orders=[{company_id:COMPANY,id:ENTITY,order_code:"O1"}];
     s.rows.hr_profili=[{company_id:COMPANY,id:ACTOR,nome:"Ada",cognome:"Prova",attivo:true,email:"privato"}];
     s.rows.turni=[{esiste:true,stato:"bozza",letturaVerificata:true,versione:1,completa:true,interventi:[{id:REQUEST,orderId:ENTITY,tipo:"commessa",titolo:"Posa",inizio:"09:00",fine:"10:00",persone:[ACTOR],note:"privato",mezzi:[],esterni:[]}]}];
     return s;
   }
+  it.each(["Claude","ChatGPT"])("%s controlla conflitti, assenze orarie e disponibilità comune senza motivazioni personali",async client=>{
+    const s=turniServer(client);
+    s.rows.turni[0].interventi[0].orderId=REQUEST;
+    s.rows.hr_profili.push({...s.rows.hr_profili[0],id:ENTITY,nome:"Bea"});
+    const base={giorni:["2098-01-03","2098-01-04"],inizio:"09:00",fine:"12:00",commessa_id:ENTITY,profili:[ACTOR,ENTITY]};
+    const leggi=async(inizio:string)=>JSON.parse((await s.call("disponibilita_squadra",{...base,inizio})).body.result.content[0].text);
+    expect((await leggi("09:00")).senza_conflitti_su_tutte_le_date).toEqual([ENTITY]);
+    expect((await leggi("10:00")).senza_conflitti_su_tutte_le_date).toEqual([ACTOR,ENTITY]);
+    s.rows.problemi=[{tipo:"assenza_oraria",personaId:ENTITY,motivo:"privato"}];
+    const r=await leggi("09:00");
+    expect(r.senza_conflitti_su_tutte_le_date).toEqual([]);
+    expect(JSON.stringify(r)).not.toContain("privato");
+    expect(s.calls.some(x=>x.name==="programmazione_salva_giorni")).toBe(false);
+  });
+  it.each(["Claude","ChatGPT"])("%s salva una sola volta due giorni, rifiuta date duplicate, conflitti, revisione scaduta e revoca",async client=>{
+    const s=turniServer(client);
+    s.rows.turni[0].interventi=[];
+    const base={giorni:["2098-01-03","2098-01-04"],inizio:"08:00",fine:"12:00",commessa_id:ENTITY,profili:[ACTOR],capo_id:ACTOR};
+    const nome="anteprima_piano_squadra", salva="salva_piano_squadra";
+    expect((await s.call(nome,{...base,giorni:[base.giorni[0],base.giorni[0]]})).body.result.isError).toBe(true);
+    const ante=JSON.parse((await s.call(nome,base)).body.result.content[0].text);
+    const args={...base,...scrittura,revisione:ante.revisione};
+    const prova=async()=>(await s.call(salva,{...args,request_id:webcrypto.randomUUID()})).body.result;
+    s.rows.problemi=[{tipo:"assenza",personaId:ACTOR}];
+    expect((await prova()).isError).toBe(true);
+    s.rows.problemi=[];
+    s.rows.turni[0].versione=2;
+    expect((await prova()).isError).toBe(true);
+    s.rows.turni[0].versione=1;
+    const ok=(await s.call(salva,args)).body.result;
+    expect(JSON.parse(ok.content[0].text).giornate).toHaveLength(2);
+    expect((await s.call(salva,args)).body.result).toEqual(ok);
+    s.rows.staff_permissions[0].can_edit_orders=false;
+    expect(await elenco(s)).not.toContain(salva);
+    expect(s.calls.filter(x=>x.name==="programmazione_salva_giorni").map(x=>x.args.p_versioni)).toEqual([{"2098-01-03":1,"2098-01-04":1}]);
+    expect(s.calls.some(x=>x.name==="programmazione_pubblica_operativa")).toBe(false);
+  });
+  it.each(["Claude","ChatGPT"])("%s simula un margine negativo, rispetta azienda e revoca costi",async client=>{
+    const s=server({client,staff:{can_view_orders:true,can_view_costs:true,can_view_margins:true,can_view_order_amounts:true}});
+    s.rows.economia=[{id:ENTITY,company_id:COMPANY,preventivo_totale:"1000",consuntivo:900,margine:"100.01",movimenti_magazzino_senza_costo:1,numero_rimborsi_km_da_approvare:0,cliente_nome:"privato"}];
+    const nome="conto_economico_commessa";
+    const leggi=async()=>(await s.call(nome,{commessa_id:ENTITY,extra_materiali_centesimi:9002,extra_manodopera_centesimi:1000})).body.result;
+    const r=JSON.parse((await leggi()).content[0].text);
+    expect(r.simulazione).toMatchObject({margine_centesimi:-1,in_perdita:true,provvisoria:true});
+    expect(JSON.stringify(r)).not.toContain("privato");
+    s.rows.economia[0].margine=null;
+    expect(JSON.parse((await leggi()).content[0].text).simulazione).toBeNull();
+    s.rows.economia[0].company_id=REQUEST;
+    expect((await leggi()).isError).toBe(true);
+    s.rows.staff_permissions[0].can_view_costs=false;
+    expect(await elenco(s)).not.toContain(nome);
+  });
   it("crea una bozza con gli addetti selezionati senza pubblicazione automatica",async()=>{
     const s=turniServer();
     s.rows.turni=[{esiste:false,stato:"bozza",versione:0,completa:true,interventi:[]}];
@@ -993,6 +1219,24 @@ describe("Assistenti personali e modelli", () => {
     expect(await salva()).toEqual(ok);
     expect(s.calls.filter(c=>c.name==="mcp_voce_computo"&&c.args.p_versione)).toHaveLength(1);
   });
+  it.each(["Claude","ChatGPT"])("T06 %s, calcola due pareti e una porta, confronta i prezzi senza salvare",async(client)=>{
+    const s=server({client,staff:{can_view_orders:true,can_view_costs:true,can_view_order_amounts:true}});
+    const misure=[
+      {descrizione:"Pareti",segno:"aggiungi",parti:2,lunghezza_m:5,altezza_m:2.7},
+      {descrizione:"Porta",segno:"sottrai",parti:1,lunghezza_m:0.9,altezza_m:2.1},
+    ];
+    const args={descrizione:"Tinteggiatura",misure,prezzo_mq:25,alternativa_mq:27};
+    const tool="simula_superficie_computo";
+    const risultato=await s.call(tool,args);
+    expect(risultato.body.result.isError,risultato.body.result.content[0].text).not.toBe(true);
+    expect(JSON.parse(risultato.body.result.content[0].text)).toMatchObject({parziali_mq:[27,-1.89],quantita_mq:25.11,importo:627.75,alternativa:{importo:677.97,differenza:50.22},salvata:false});
+    for(const delta of [{misure:[]},{misure:[misure[1]]},{misure:[{...misure[0],parti:0}]},{misure:[{...misure[0],segno:undefined}]},{prezzo_mq:-1}]){
+      expect((await s.call(tool,{...args,...delta})).body.result.isError).toBe(true);
+    }
+    expect(s.calls.some(c=>["mcp_voce_computo","computo_crea_variante"].includes(c.name))).toBe(false);
+    s.rows.staff_permissions[0].can_view_order_amounts=false;
+    expect((await s.call(tool,args)).body.result.isError).toBe(true);
+  });
   it("crea una sola variante da un contrattuale della commessa selezionata",async()=>{
     const s=cantiereQA();
     const a={commessa_id:ENTITY,computo_id:ACTOR,titolo:"Variante terrazza",motivo:"Nuovi materiali"};
@@ -1009,6 +1253,18 @@ describe("Assistenti personali e modelli", () => {
     expect((await leggi()).isError).toBe(true);
     expect(s.calls.filter(c=>c.name==="computo_crea_variante")).toHaveLength(1);
   });
+  it.each(["Claude","ChatGPT"])("%s separa fornitori e prezzi mancanti senza sommare metri e pezzi",async client=>{
+    const s=server({staff:accessoAcquisti,client});
+    const leggi=async()=>JSON.parse((await s.call("fabbisogno_acquisti_commessa",{commessa_id:ENTITY})).body.result.content[0].text).riepilogo;
+    expect((await leggi()).imponibile_ordinabile_centesimi).toBeNull();
+    s.rows.validati=[ACTOR,REQUEST,ENTITY].map(id=>({id,company_id:COMPANY,order_id:ENTITY}));
+    s.rows.suppliers=[ACTOR,REQUEST].map(id=>({id,company_id:COMPANY,name:"Omonimo"}));
+    s.rows.order_items=s.rows.validati.map(({id},i)=>({id,"orders.company_id":COMPANY,order_id:ENTITY,name:"Materiale",supplier_id:i?REQUEST:ACTOR,quantity:1,purchase_price:[1.005,2,null][i],vat_rate:22,unita_misura:i?"m":"pz"}));
+    const r=await leggi();
+    expect(r.imponibile_ordinabile_centesimi).toBe(301);
+    expect(r.da_ordinare).toMatchObject([{fornitore_id:ACTOR,imponibile_centesimi:101},{fornitore_id:REQUEST,imponibile_centesimi:200}]);
+    expect(r.da_verificare).toEqual([ENTITY]);
+  });
   it("sottrae le coperture e salva una sola bozza per il fornitore verificato",async()=>{
     const s=server({staff:accessoAcquisti});
     s.rows.validati=[{id:ACTOR,company_id:COMPANY,order_id:ENTITY}];
@@ -1017,6 +1273,7 @@ describe("Assistenti personali e modelli", () => {
     s.rows.purchase_order_items=["bozza","inviato","annullato"].map(status=>({company_id:COMPANY,"purchase_orders.company_id":COMPANY,order_item_id:ACTOR,quantity:3,quantity_received:status==="inviato"?1:0,unit_of_measure:"m",purchase_orders:{status,id:status}}));
     const leggi=async()=>JSON.parse((await s.call("fabbisogno_acquisti_commessa",{commessa_id:ENTITY})).body.result.content[0].text);
     const piano=await leggi();
+    expect(piano.riepilogo).toMatchObject({imponibile_ordinabile_centesimi:1600,da_ordinare:[{fornitore_id:REQUEST,materiali:[ACTOR]}],in_attesa:[{materiale_id:ACTOR,quantita:2}],bozze:[ACTOR]});
     expect(piano.materiali[0]).toMatchObject({residuo:4,da_scorta:2,in_bozza:3,emessi:3,ricevuti:1,ordinabile:true});
     const r={materiale_id:ACTOR,quantita:2.5};
     const args={commessa_id:ENTITY,fornitore_id:REQUEST,revisione:piano.revisione,righe:[r],...scrittura};
@@ -1183,14 +1440,178 @@ describe("Assistenti personali e modelli", () => {
   it("non accoda operazioni che richiedono un token personale",async()=>{
     const s=server({livello:"proponi",staff:{can_view_preventivi:true,can_edit_preventivi:true,can_view_marketing_opportunities:true,can_edit_marketing_opportunities:true}});
     const nomi=await elenco(s);
-    expect(nomi).toContain("crea_preventivo");
+    expect(nomi).not.toContain("crea_preventivo");
     expect(nomi).not.toContain("documento_fotovoltaico");
     expect(nomi).not.toContain("modifica_voci_preventivo");
   });
-  it("passa gli ID del modello e del listino nella stessa RPC", async()=>{
-    const s=server();
-    await s.call("crea_preventivo",{...input,modello_id:ENTITY,voci:[{...input.voci[0],famiglia_id:ACTOR}]});
-    expect(s.calls.find(c=>c.name==="mcp_bozza_con_modello")?.args).toMatchObject({p_modello:ENTITY,p_company_id:COMPANY,p_dati:{p_items:[{family_id:ACTOR}]}});
+  const operatore = {can_view_preventivi:true,can_edit_preventivi:true,can_view_customers:true,can_view_settings_pricing:true};
+  it.each(["Claude","ChatGPT"])("%s crea e riapre solo la bozza nativa anche dopo replay",async client=>{
+    const s=server({staff:operatore,client});
+    s.rows.profiles=[{company_id:COMPANY,id:ENTITY}];
+    s.rows.user_roles.push({user_id:ENTITY,role:"customer"});
+    s.rows.article_families=[{company_id:COMPANY,id:ACTOR,nome:"Modulo",unit_of_measure:"pz",prezzo_base_vendita:110}];
+    const args={...input,cliente_id:ENTITY,sconto_percentuale:5,voci:[{...input.voci[0],famiglia_id:ACTOR,iva:10},{nome:"Posa",quantita:1,prezzo_unitario:100}]};
+    const run=async()=> (await s.call("crea_preventivo",args)).body.result;
+    const esito=await run();
+    expect(esito.isError,esito.content[0].text).not.toBe(true);
+    expect(await run()).toEqual(esito);
+    const scritture=s.calls.filter(c=>c.name==="computo_preventivo_salva_progressivo");
+    expect(scritture).toHaveLength(1);
+    const a=scritture[0].args;
+    expect(a).toMatchObject({p_revision:0,p_company_id:COMPANY,p_costi:null,p_total:324.9,p_payload:{clienteAnagraficaId:ENTITY}});
+    expect(a.p_payload.voci[0].provenienza_prezzo).toMatchObject({reference:{id:ACTOR},manualOverride:true});
+    expect(JSON.parse(esito.content[0].text)).toMatchObject({bozza_id:a.p_id,apri:expect.stringContaining("/computo?bozza="+a.p_id+"&esistente=1"),totale:324.9});
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
+  });
+  it.each(["Claude","ChatGPT"])("%s riprende la bozza dell’altro client e conferma solo la revisione mostrata",async client=>{
+    const primo=server({staff:operatore,client:client==="Claude"?"ChatGPT":"Claude"});
+    await primo.call("crea_preventivo",input);
+    const s=server({staff:operatore,client});
+    s.rows.computo_preventivo_drafts=primo.rows.computo_preventivo_drafts;
+    const d=s.rows.computo_preventivo_drafts[0];
+    d.payload.clienteCodiceFiscale="DATO-PRIVATO";
+    const leggi=async(nome:string,args:object)=>{
+      const r=(await s.call(nome,args)).body.result;
+      expect(r.isError,r.content[0].text).not.toBe(true);
+      expect(r.content[0].text).not.toContain("DATO-PRIVATO");
+      return JSON.parse(r.content[0].text);
+    };
+    const bozza=(await leggi("cerca_preventivi_computo",{})).righe[0];
+    const ref={bozza_id:bozza.bozza_id,revisione:bozza.revisione};
+    const voce=(await leggi("leggi_preventivo_computo",ref)).voci[0];
+    const modifica={...ref,modifiche:[{voce_id:voce.voce_id,descrizione:"Finestra Golden Oak",quantita:3,prezzo_unitario:120,iva:10}],sconto_percentuale:5,
+      aggiungi:[{nome:"Smontaggio",quantita:1,unita:"pz",prezzo_unitario:100,capitolo:"Installazione",iva:10}]};
+    const proposta=await leggi("anteprima_revisione_preventivo_computo",modifica);
+    expect(proposta).toMatchObject({prima:{totale:244},dopo:{totale:480.7},delta:236.7,salvata:false});
+    expect(d.revision).toBe(1);
+    const nome="salva_revisione_preventivo_computo";
+    const args={...modifica,codice:proposta.codice,request_id:ENTITY};
+    expect((await s.call(nome,args)).body.result.isError).toBe(true);
+    expect((await s.call(nome,{...args,request_id:ACTOR,confirmed:true,sconto_percentuale:7})).body.result.isError).toBe(true);
+    expect(d.revision).toBe(1);
+    const conferma={...args,confirmed:true};
+    expect(await leggi(nome,conferma)).toMatchObject({revisione:2,totale:480.7});
+    await leggi(nome,conferma);
+    expect((await s.call(nome,{...conferma,request_id:REQUEST})).body.result.isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="mcp_revisione_computo")).toHaveLength(1);
+    expect(d.payload.revisioni[0].voci[0].quantita).toBe(2);
+    expect(d.payload.voci.map((v:any)=>v.descrizione)).toEqual(["Finestra Golden Oak","Smontaggio"]);
+    expect(d.payload.clienteCodiceFiscale).toBe("DATO-PRIVATO");
+    s.rows.staff_permissions[0].can_edit_preventivi=false;
+    expect((await s.call(nome,conferma)).body.result.isError).toBe(true);
+  });
+  it.each(["Claude","ChatGPT"])("T07-N %s usa il contratto nativo, conserva il piano e recupera la commessa",async client=>{
+    const s=server({staff:{...operatore,can_view_orders:true,can_edit_orders:true},client});
+    s.rows.computo_preventivo_drafts=[{id:REQUEST,revision:3,company_id:COMPANY}];
+    const q=s.rows.quotes[0];
+    Object.assign(q,{source:"modulo:computo:"+REQUEST,version:4,status:"accettata",title:"Opere",customer_id:ENTITY,
+      subtotal:4940,vat_amount:1086.8,total:6026.8,payment_phases:[
+        {label:"Acconto",type:"deposit",evento:"inizio_lavori",amount:1808.04,percent:30},
+        {label:"Saldo",type:"balance",evento:"fine_lavori",amount:4218.76,percent:70}]});
+    s.rows.profiles=[{id:ENTITY,company_id:COMPANY}];
+    s.rows.order_statuses=[{id:ACTOR,name:"Inizio",company_id:COMPANY}];
+    const anteprima=async()=> (await s.call("anteprima_commessa_preventivo_computo",{bozza_id:REQUEST})).body.result;
+    expect((await anteprima()).isError).toBe(true);
+    q.signed_at="2026-12-10T12:00:00Z";
+    expect((await anteprima()).isError).toBe(true);
+    s.rows.signature_requests=[{id:REQUEST,company_id:COMPANY,tipo_documento:"quote",quote_id:ENTITY,status:"signed",signed_at:q.signed_at,
+      signed_pdf_path:COMPANY+"/firmati/"+REQUEST+".pdf",signed_pdf_hash:"0".repeat(64),firmatari_richiesti:1}];
+    expect((await anteprima()).isError).toBe(true);
+    s.rows.signature_requests[0].signed_pdf_hash=createHash("sha256").update("%PDF-firma").digest("hex");
+    const originale=(await s.call("pdf_preventivo_computo",{bozza_id:REQUEST,revisione:3,solo_firmato:true})).body.result;
+    expect(JSON.parse(originale.content[0].text)).toMatchObject({firmato:true,contratto_id:ENTITY,copia:false});
+    expect(s.calls.some(c=>c.name==="renderComputo")).toBe(false);
+    expect(JSON.parse((await anteprima()).content[0].text).richiede_app).toBe(true);
+    s.rows.quote_items=[{id:ACTOR,company_id:COMPANY,quote_id:ENTITY,name:"Lavoro",quantity:1,vat_rate:22,line_total:4940,item_category:"posa",custom_field_values:{computo:{capitolo:"Opere"}}}];
+    const a=await anteprima();
+    expect(a.isError,a.content[0].text).not.toBe(true);
+    const dati=JSON.parse(a.content[0].text);
+    expect(dati).toMatchObject({imponibile:4940,totale:6026.8,numero_voci:1});
+    const salva=async(request_id:string)=> (await s.call("converti_preventivo_computo",{bozza_id:REQUEST,codice:dati.codice,confirmed:true,request_id})).body.result;
+    q.version=5;
+    expect((await salva(ENTITY)).isError).toBe(true);
+    q.version=4;
+    s.rows.rispostaPersa=[];
+    const risultato=await salva(ACTOR);
+    expect(risultato.isError,risultato.content[0].text).not.toBe(true);
+    expect(JSON.parse(risultato.content[0].text)).toMatchObject({order_id:ACTOR,verificata:true});
+    expect(JSON.parse((await salva(REQUEST)).content[0].text)).toMatchObject({gia_convertita:true,order_id:ACTOR});
+    const chiamate=s.calls.filter(c=>c.name==="crea_commessa_preventivo_atomic");
+    expect(chiamate).toHaveLength(1);
+    expect(chiamate[0].args.p_installments[1].trigger_evento).toBe("fine_lavori");
+    expect(s.calls.some(c=>c.name==="converti-preventivo-cantiere")).toBe(false);
+  });
+  it("T04 simula il margine sulla versione letta con otto ore aggiuntive, senza salvare",async()=>{
+    const s=server({staff:{...operatore,can_view_costs:true,can_view_margins:true}});
+    await s.call("crea_preventivo",{...input,voci:[{nome:"Opere",quantita:1,prezzo_unitario:5200}],sconto_percentuale:5});
+    const d=s.rows.computo_preventivo_drafts[0];
+    const prima=JSON.stringify(d);
+    const run=async(delta:object)=> (await s.call("simula_margine_preventivo",{bozza_id:d.id,revisione:1,costo_netto_eur:3458,margine_obiettivo_pct:30,...delta})).body.result;
+    expect(JSON.parse((await run({})).content[0].text)).toMatchObject({vendita_netta_eur:4940,utile_lordo_eur:1482,margine_pct:30});
+    expect(JSON.parse((await run({ore_extra:8,costo_orario_eur:30})).content[0].text)).toMatchObject({costo_extra_eur:240,utile_lordo_eur:1242,margine_pct:25.14,obiettivo_raggiunto:false});
+    for(const delta of [{ore_extra:8},{vendita_netta_eur:5200},{revisione:2}])expect((await run(delta)).isError).toBe(true);
+    s.rows.staff_permissions[0].can_view_margins=false;
+    expect((await run({})).isError).toBe(true);
+    expect(JSON.stringify(d)).toBe(prima);
+  });
+  it("misure con apertura, sicurezza esclusa dal ribasso e rettifica tracciata",async()=>{
+    const s=server({staff:operatore});
+    const voci=[{nome:"Pareti",unita:"mq",quantita:25.11,prezzo_unitario:25,misure:[
+      {descrizione:"Due pareti",parti:2,lunghezza:5,altezza:2.7},
+      {descrizione:"Porta",lunghezza:0.9,altezza:2.1,sottrai:true}]},
+      {nome:"Protezioni",quantita:1,prezzo_unitario:100,sicurezza:true}];
+    const args={...input,voci,sconto_percentuale:10};
+    const r=(await s.call("crea_preventivo",args)).body.result;
+    expect(r.isError,r.content[0].text).not.toBe(true);
+    expect(JSON.parse(r.content[0].text)).toMatchObject({lavori:727.75,sconto:62.78,totale:811.26});
+    const d=s.rows.computo_preventivo_drafts[0];
+    const mod=revisioneComputoMcp(d.payload,{modifiche:[{voce_id:d.payload.voci[0].id,quantita:26}]});
+    expect(mod.payload.voci[0].misure.slice(0,2)).toEqual(d.payload.voci[0].misure);
+    expect(mod.payload.voci[0].misure[2].formula).toBe("0,89");
+    expect((await s.call("crea_preventivo",{...args,request_id:ENTITY,voci:[{...voci[0],quantita:27}]})).body.result.isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="computo_preventivo_salva_progressivo")).toHaveLength(1);
+  });
+  it("PDF della sola versione richiesta, nessun invio, nessuna copia superata o collegata",async()=>{
+    const s=server({staff:operatore});
+    await s.call("crea_preventivo",input);
+    const d=s.rows.computo_preventivo_drafts[0];
+    const pdf=async(revisione=1)=> (await s.call("pdf_preventivo_computo",{bozza_id:d.id,revisione,incorpora:true})).body.result;
+    expect((await pdf(2)).isError).toBe(true);
+    const r=await pdf();
+    expect(r.isError,r.content[0].text).not.toBe(true);
+    expect(r.content[2].resource.mimeType).toBe("application/pdf");
+    expect(s.calls.find(c=>c.name==="renderComputo")?.args).toMatchObject({azione:"pdf_mcp",company_id:COMPANY,per_utente:ACTOR,revisione:1});
+    s.rows.cambia=[];
+    expect((await pdf()).isError).toBe(true);
+    s.rows.quotes[0].source="modulo:computo:"+d.id;
+    expect((await pdf(2)).isError).toBe(true);
+    expect(s.calls.filter(c=>c.name==="upload")).toHaveLength(1);
+    expect(s.calls.filter(c=>c.name==="renderComputo")).toHaveLength(2);
+    expect((await s.call("anteprima_revisione_preventivo_computo",{bozza_id:d.id,revisione:2,sconto_percentuale:5})).body.result.isError).toBe(true);
+    d.company_id=ENTITY;
+    expect((await s.call("leggi_preventivo_computo",{bozza_id:d.id})).body.result.isError).toBe(true);
+  });
+  it("recupera la risposta persa solo con rilettura identica e rifiuta profili interni",async()=>{
+    const s=server({staff:operatore});
+    s.rows.profiles=[{company_id:COMPANY,id:ACTOR}];
+    expect((await s.call("crea_preventivo",{...input,cliente_id:ACTOR})).body.result.isError).toBe(true);
+    s.rows.rispostaPersa=[];
+    const run=async()=> (await s.call("crea_preventivo",{...input,request_id:webcrypto.randomUUID()})).body.result;
+    expect((await run()).isError).not.toBe(true);
+    expect(s.calls.filter(c=>c.name==="computo_preventivo_salva_progressivo")).toHaveLength(1);
+    s.rows.totaleErrato=[];
+    expect((await run()).isError).toBe(true);
+  });
+  it("blocca modelli storici, note riservate, cliente esterno, listino assente, voci errate e conferme incoerenti",async()=>{
+    const s=server({staff:operatore});
+    s.rows.profiles=[{company_id:REQUEST,id:ENTITY}];
+    for(const delta of [{modello_id:ENTITY},{note_interne:"riservato"},{cliente_id:ENTITY},{voci:[{...input.voci[0],famiglia_id:ACTOR}]},{voci:[{...input.voci[0],quantita:0}]},{iva_predefinita:101}])
+      expect((await s.call("crea_preventivo",{...input,...delta,request_id:webcrypto.randomUUID()})).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="computo_preventivo_salva_progressivo")).toBe(false);
+    s.rows.confermaErrata=[];
+    expect((await s.call("crea_preventivo",input)).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
+    expect(await elenco(server())).not.toContain("crea_preventivo");
   });
   it("non crea un classico quando è richiesto il fotovoltaico",async()=>{
     // Chi ha il modulo Fotovoltaico (collegamento personale) viene mandato allo strumento giusto.
@@ -1199,10 +1620,11 @@ describe("Assistenti personali e modelli", () => {
     expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
   });
   it("senza lo strumento fotovoltaico il preventivo FV si fa a voci libere",async()=>{
-    // Una chiave API non può usare crea_preventivo_fotovoltaico: il rimando era un vicolo cieco.
-    const s=server();
+    const s=server({staff:operatore});
+    s.rows.senzaFV=[];
     await s.call("crea_preventivo",{...input,titolo:"Impianto fotovoltaico"});
-    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(true);
+    expect(s.calls.some(c=>c.name==="computo_preventivo_salva_progressivo")).toBe(true);
+    expect(s.calls.some(c=>c.name==="mcp_bozza_con_modello")).toBe(false);
   });
 });
 
@@ -1220,12 +1642,143 @@ describe("Clienti e render dall'assistente (18/12/2026)", () => {
     expect(testo(r)).toContain(A);
     expect(testo(r)).not.toContain(B);
   });
+  it.each(["Claude","ChatGPT"])("%s OAuth simulato, verifica impresa prima di proporre o scrivere, rilettura e retry",async(client)=>{
+    const args={confirmed:true,descrizione:"Prova MCP 240",cliente_id:A,importo:1000,iva:22,request_id:REQUEST};
+    for(const livello of ["operativo","proponi","consulente"]){
+      const s=server({client,staff:{},livello});
+      s.rows.adminAzienda=[{}];
+      s.rows.profiles=[mario(A)];
+      s.rows.user_roles=[{user_id:A,role:"customer"}];
+      s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+      const fuori=await s.call("crea_commessa",{...args,company:B});
+      expect(fuori.body.result.isError).toBe(true);
+      expect(s.calls.some(c=>["mcp_reserve_tool_call","agente_azione_coda","create_order_atomic","upload"].includes(c.name))).toBe(false);
+      expect(s.queries.some(q=>q.table==="profiles")).toBe(false);
+      if(livello!=="operativo") continue;
+      const prima=await s.call("crea_commessa",args);
+      expect(prima.body.result.isError,testo(prima)).not.toBe(true);
+      expect(testo(prima)).toContain("C-240");
+      await s.call("crea_commessa",args);
+      expect(s.rows.orders).toHaveLength(1);
+      expect(s.rows.orders[0]).toMatchObject({company_id:COMPANY,total_amount:1000,vat_rate:22,balance_amount:1220,customer_id:A});
+      expect(calcolaIvaContratto(s.rows.orders[0].total_amount,s.rows.orders[0].vat_rate).gross).toBe(1220);
+      expect(testo(await s.call("cerca_commesse",{query:"Prova MCP 240"}))).toContain("C-240");
+    }
+  });
+  it.each(["Claude","ChatGPT"])("A13 %s, saldo ivato al centesimo e importi oscurati",async(client)=>{
+    const staff={can_view_orders:true,can_edit_orders:true,can_view_order_amounts:true};
+    const s=server({client,staff});
+    s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const args={confirmed:true,cliente_id:A,descrizione:"Test saldo",importo:211764.71,iva:10,request_id:REQUEST};
+    const esito=await s.call("crea_commessa",args);
+    expect(esito.body.result.isError,testo(esito)).not.toBe(true);
+    expect(JSON.parse(testo(esito)).commessa.balance_amount).toBe(232941.18);
+    s.rows.staff_permissions[0].can_view_order_amounts=false;
+    expect((await s.call("crea_commessa",args)).body.result.isError).toBe(true);
+    expect(s.rows.orders).toHaveLength(1);
+    const senza=server({client,staff:{...staff,can_view_order_amounts:false}});
+    senza.rows.order_statuses=s.rows.order_statuses;
+    senza.rows.profiles=[mario(A)];
+    senza.rows.user_roles.push({user_id:A,role:"customer"});
+    const r=await senza.call("crea_commessa",{confirmed:true,cliente_id:A,descrizione:"Senza importi",request_id:REQUEST});
+    expect(r.body.result.isError,testo(r)).not.toBe(true);
+    for(const campo of ["balance_amount","vat_rate","total_amount"]) expect(JSON.parse(testo(r)).commessa).not.toHaveProperty(campo);
+  });
+  it.each(["Claude","ChatGPT"])("T22 %s, anteprima, conferma vincolata e un solo salvataggio",async(client)=>{
+    const s=server({client,staff:{}});
+    s.rows.adminAzienda=[{}];
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles=[{user_id:A,role:"customer"}];
+    s.rows.order_statuses=[{id:ENTITY,name:"In preparazione",company_id:COMPANY,is_default:true}];
+    const args={cliente_id:A,descrizione:"Prova T22",importo:12000,iva:22,assegna_a_me:true,
+      righe:["Finestre","Porte","Posa"].map(nome=>({nome,quantita:2,unita:"pz",prezzo_netto:2000})),
+      rate:[30,40,30].map((percentuale,i)=>({nome:"Rata "+i,percentuale})),
+      fasi:["Rilievo","Ordine","Consegna","Posa"].map(nome=>({nome}))};
+    const anteprima="anteprima_commessa_diretta",salva="salva_commessa_completa";
+    const preview=await s.call(anteprima,args);
+    expect(preview.body.result.isError,testo(preview)).not.toBe(true);
+    const piano=JSON.parse(testo(preview));
+    expect(piano.totale_ivato).toBe(14640);
+    expect(piano.rate.map((r:{amount:number})=>r.amount)).toEqual([4392,5856,4392]);
+    const netto=JSON.parse(testo(await s.call(anteprima,{...args,iva:0})));
+    expect(netto.rate.map((r:{amount:number})=>r.amount)).toEqual([3600,4800,3600]);
+    for(const patch of [{importo:11000},{fasi:[{nome:"Posa"},{nome:"POSA"}]},{rate:[args.rate[0]]},
+      {fasi:[{nome:"Posa",data_inizio:"2026-02-29"}]},{descrizione:"x".repeat(501)}]){
+      expect((await s.call(anteprima,{...args,...patch})).body.result.isError).toBe(true);
+    }
+    const input={...args,revisione:piano.revisione,request_id:REQUEST,confirmed:true};
+    expect((await s.call(salva,{...input,confirmed:false})).body.result.isError).toBe(true);
+    expect((await s.call(salva,{...input,descrizione:"Variata",request_id:ENTITY})).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="mcp_commessa_completa")).toBe(false);
+    for(let i=0;i<2;i++){
+      const saved=await s.call(salva,input);
+      expect(saved.body.result.isError,testo(saved)).not.toBe(true);
+    }
+    const writes=s.calls.filter(c=>c.name==="mcp_commessa_completa");
+    expect(writes[0].args.p_request).toBe(REQUEST);
+    expect(writes).toHaveLength(1);
+    expect(writes[0].args.p_fasi).toHaveLength(4);
+    expect(writes[0].args.p_ordine).toMatchObject({assigned_to:ACTOR,balance_amount:4392,deposit_amount:4392,deposit_2_amount:5856});
+    s.rows.mcp_oauth_grants[0].livello="proponi";
+    expect((await s.call(salva,input)).body.result.isError).toBe(true);
+    expect(s.calls.some(c=>c.name==="agente_azione_coda")).toBe(false);
+  });
+  it("se la RPC restituisce un ID ma la rilettura manca, non dichiara successo e il retry non ricrea",async()=>{
+    const s=server({letturaOrdineFallita:true});
+    s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const args={confirmed:true,cliente_id:A,descrizione:"Prova di recupero",request_id:REQUEST};
+    for (let tentativo=0;tentativo<2;tentativo++){
+      const r=await s.call("crea_commessa",args);
+      expect(r.body.result.isError).toBe(true);
+      expect(testo(r)).toContain("Non ricrearla");
+    }
+    expect(s.calls.filter(c=>c.name==="create_order_atomic")).toHaveLength(1);
+  });
+  it("consensi concorrenti sullo stesso client bloccano la scrittura",async()=>{
+    const s=server({staff:{}});
+    s.rows.mcp_oauth_grants.push({...s.rows.mcp_oauth_grants[0],company_id:B,id:B});
+    expect((await s.call("crea_commessa",{descrizione:"Prova",request_id:REQUEST})).status).toBe(401);
+    expect(s.rows.orders).toHaveLength(0);
+  });
+  it.each(["Claude","ChatGPT"])("%s non crea né propone commesse senza cliente o conferma",async client=>{
+    for(const livello of ["operativo","proponi"]){
+      const s=server({client,livello});
+      const base={descrizione:"Commessa da verificare",request_id:REQUEST};
+      for(const dati of [{cliente_id:A},{cliente_id:A,confirmed:false},{confirmed:true},{cliente:"  ",confirmed:true},{cliente_id:A,cliente_nuovo:true,confirmed:true}]){
+        const r=await s.call("crea_commessa",{...base,...dati});
+        expect(r.body.result.isError).toBe(true);
+      }
+      expect(s.calls.some(c=>["mcp_reserve_tool_call","agente_azione_coda","create_order_atomic","prossimo_numero_commessa"].includes(c.name))).toBe(false);
+      expect(s.rows.orders).toHaveLength(0);
+    }
+  });
+  it.each(["Claude","ChatGPT"])("%s verifica cliente e dati di cantiere prima di dichiarare la creazione",async client=>{
+    const s=server({client});
+    s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
+    const args={descrizione:"Cantiere",confirmed:true,cliente:"Mario",request_id:REQUEST};
+    expect((await s.call("crea_commessa",args)).body.result.isError).toBe(true);
+    expect(s.rows.orders).toHaveLength(0);
+    s.rows.profiles=[mario(A)];
+    s.rows.user_roles.push({user_id:A,role:"customer"});
+    const parziale=await s.call("crea_commessa",{...args,request_id:webcrypto.randomUUID()});
+    expect(testo(parziale)).toContain("cliente_id");
+    const discordante=await s.call("crea_commessa",{...args,cliente_id:A,cliente:"Altra Persona",request_id:webcrypto.randomUUID()});
+    expect(testo(discordante)).toContain("non coincidono");
+    expect(s.rows.orders).toHaveLength(0);
+    const ok=await s.call("crea_commessa",{...args,cliente:"Mario Rossi",request_id:webcrypto.randomUUID(),indirizzo_cantiere:"Via Demo 1",data_inizio:"2098-01-03",data_fine:"2098-01-04"});
+    expect(JSON.parse(testo(ok))).toMatchObject({commessa:{customer_id:A,work_address:"Via Demo 1"},da_completare:["fasi","squadra"]});
+    expect(s.rows.orders).toHaveLength(1);
+  });
   it("con due clienti omonimi la commessa non parte: chiede quale",async()=>{
     const s=server();
     s.rows.profiles=[mario(A),mario(B)];
     s.rows.user_roles=[{user_id:A,role:"customer"},{user_id:B,role:"customer"}];
     s.rows.order_statuses=[{id:ENTITY,company_id:COMPANY,is_default:true}];
-    const r=await s.call("crea_commessa",{descrizione:"Rifacimento bagno",cliente:"Mario Rossi",request_id:REQUEST});
+    const r=await s.call("crea_commessa",{confirmed:true,descrizione:"Rifacimento bagno",cliente:"Mario Rossi",request_id:REQUEST});
     expect(r.body.result.isError).toBe(true);
     expect(testo(r)).toContain(A);
     expect(testo(r)).toContain(B);
@@ -1292,7 +1845,8 @@ describe("MCP handler offline integration", () => {
     expect(avvio.status).toBe(401);
     expect(avvio.www).toContain('resource_metadata="https://example.test/functions/v1/platform-mcp/.well-known/oauth-protected-resource"');
     const listing = await s.post({ jsonrpc: "2.0", id: 2, method: "tools/list" }, false);
-    expect(listing.body.result.tools).toHaveLength(221); // +2 clienti, +2 render, +3 preventivo (18/12/2026); +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
+    expect(listing.body.result.tools.map((t:{name:string})=>t.name)).toContain("voci_computo_importato");
+    expect(listing.body.result.tools).toHaveLength(237); // +2 clienti, +2 render, +3 preventivo (18/12/2026); +6 chat di assistenza + +4 ticket (P1-A), +10 automazioni (P1-B), +9 CRM avanzato (P1-C), +11 marketing e vendita (P1-D) — 11/12/2026
     for (const tool of listing.body.result.tools) expect(tool.securitySchemes).toEqual([{ type: "oauth2", scopes: [] }]);
     const unauth = await s.post({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "kpi_azienda" } }, false);
     expect(unauth.status).toBe(401);
@@ -1437,7 +1991,8 @@ describe("MCP permessi dell'utente che collega", () => {
     expect(motivoNegato(operaio, "cerca_commesse", false)).toMatch(/assegnato/);
     expect(motivoNegato(operaio, "commesse_generali", false)).toBeNull(); // filtra già per utente
     expect(motivoNegato(dipendente({ can_edit_orders: true, sola_lettura: true }), "crea_commessa", true)).toMatch(/sola lettura/);
-    expect(motivoNegato(dipendente({ can_view_orders: true, only_assigned: true }), "cerca_commesse", false)).toMatch(/assegnato/);
+    expect(motivoNegato(dipendente({ can_view_orders: true, only_assigned: true }), "cerca_commesse", false)).toBeNull();
+    expect(motivoNegato(dipendente({ can_view_orders: true, only_my_warehouse: true }), "riepilogo_commesse", false)).toMatch(/magazzino/);
   });
   it("clienti, worker e strumenti non elencati restano chiusi", () => {
     expect(motivoNegato(dipendente({ can_view_orders: true }, "customer"), "commesse_generali", false)).toMatch(/ruolo/);
@@ -1476,6 +2031,8 @@ describe("connector connection labels", () => {
     expect(assistenteDelClient("Unknown MCP")).toBeNull();
     expect(assistenteDelClient("Anthropic Claude")).toBe("claude");
     expect(assistenteDelClient("ChatGPT")).toBe("chatgpt");
+    expect(assistenteDelClient("Google Gemini")).toBe("gemini");
+    expect(assistenteDelClient("Agoogle tool")).toBeNull();
     expect(statoCollegamentoAi("claude", [], [{ name: "ERP export", is_active: true, expires_at: null }]).status).toBe("disconnected");
   });
   it("shows configuration as unverified until a successful OAuth tool call", () => {

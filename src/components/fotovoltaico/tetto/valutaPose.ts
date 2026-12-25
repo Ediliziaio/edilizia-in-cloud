@@ -5,7 +5,7 @@ export type StimaPosa = {
   produzione?: number | null;
   consumo?: number | null;
   costo?: number | null;
-  ombra?: number | null;
+  ombraManuale?: boolean; ombra?: number | null;
 };
 export type ObiettivoPosa = "energia" | "risparmio" | "rendimento" | "moduli";
 export function valutaPosa(stima: StimaPosa, quota: number) {

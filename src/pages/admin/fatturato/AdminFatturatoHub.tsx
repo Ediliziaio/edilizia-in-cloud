@@ -1,60 +1,26 @@
 /**
  * AdminFatturatoHub — pagina hub per tutta l'area Fatturato (Superadmin)
  *
- * Sostituisce 5 voci separate nella sidebar (Revenue, Piani, Fatture, Promo,
- * Dunning) con un'unica pagina che ha:
- *   1. Hero header in stile "Commesse" (icona arancio + titolo + actions)
- *   2. Tab di navigazione sotto (Revenue · Piani · Fatture · Promo · Dunning)
- *   3. Riepilogo dark blue + chart (visibile solo nel tab "Revenue" — KPI top)
- *   4. Status cards quick-filter
- *   5. Contenuto del tab attivo
- *
- * Coerenza UX: stesso pattern di /azienda/ordini (Commesse).
+ * Una pagina sola al posto delle cinque voci di menu di prima (Revenue, Piani, Fatture, Promo, Dunning),
+ * con la cornice dell'area azienda: titolo e comandi, schede, numeri per canale, contenuto della scheda.
  */
 import { monthlyMrrSeries, formatMrrAxis, type MrrSnapshot } from "@/lib/adminRevenueHistory";
 import { lazy, Suspense } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  Wallet,
-  LineChart as LineChartIcon,
-  Package as PackageIcon,
-  CreditCard,
-  FileText,
-  Ticket,
-  Settings2,
-  Users,
-  TrendingUp,
-  Euro,
-  AlertCircle,
-  RefreshCw,
-  Sparkles,
-} from "lucide-react";
-import {
-  ResponsiveContainer,
-  ComposedChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  Bar,
-  Line,
-  Tooltip as RechartsTooltip,
-} from "recharts";
+import { Wallet, LineChart as LineChartIcon, Package as PackageIcon, CreditCard, FileText, Ticket, Settings2, AlertCircle, Sparkles } from "lucide-react";
+import { ResponsiveContainer, ComposedChart, CartesianGrid, XAxis, YAxis, Bar, Line, Tooltip as RechartsTooltip } from "recharts";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminSummaryPanel } from "@/components/admin/AdminSummaryPanel";
-import { AdminHubTabs, type AdminHubTab } from "@/components/admin/AdminHubTabs";
-import { RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
-import {
-  getAdminRevenueBreakdown,
-  isRevenueEligibleCompany,
-  applyPlanPriceOverride,
-  ADMIN_REVENUE_COMPANY_SELECT,
-  type AdminRevenueCompanyLike,
-} from "@/lib/adminRevenue";
+import { TabsContent } from "@/components/ui/tabs";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { incassatoNelMese, type Pagamento } from "@/components/admin/settings/contiServizi";
+import { getAdminRevenueBreakdown, isRevenueEligibleCompany, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 
 // Tutte le pagine sono lazy-loaded — solo il tab attivo paga il bundle cost.
 const AdminRevenueDashboard = lazy(() => import("@/pages/admin/AdminRevenueDashboard"));
@@ -105,9 +71,10 @@ function useFatturatoSnapshot() {
         // Canale «Servizi»: incassato del mese dai clienti-servizio.
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase as any)
-          .from("aedix_service_billings")
-          .select("importo_incassato,periodo")
-          .gte("periodo", `${meseCorrente}-01`)
+          .from("aedix_service_payments")
+          .select("importo,data")
+          // Conta quando i soldi sono entrati, anche se il mese di competenza è un altro.
+          .gte("data", `${meseCorrente}-01`)
           .limit(5000),
         // Canali «Add-on» (SMS, WhatsApp, email) e «Render e AI»: ricavo del mese.
         supabase.rpc("get_extra_services_economics" as never, {
@@ -132,12 +99,10 @@ function useFatturatoSnapshot() {
       const chart = monthlyMrrSeries((snapshotsRes.data ?? []) as MrrSnapshot[]);
 
       // I canali secondari non fermano la pagina: se una fonte non risponde la
-      // card dice «non disponibile» invece di mostrare 0 € come fosse vero.
+      // voce dice «n.d.» invece di mostrare 0 € come fosse vero.
       const serviziMese = serviziRes.error
         ? null
-        : ((serviziRes.data ?? []) as { importo_incassato: number | null; periodo: string | null }[])
-            .filter((b) => (b.periodo ?? "").slice(0, 7) === meseCorrente)
-            .reduce((t, b) => t + (Number(b.importo_incassato) || 0), 0);
+        : incassatoNelMese((serviziRes.data ?? []) as Pagamento[], meseCorrente);
       const extra = extraRes.error
         ? null
         : ((extraRes.data as unknown as { servizi?: { key: string; revenue: number | null }[] } | null)?.servizi ?? []);
@@ -242,131 +207,47 @@ export default function AdminFatturatoHub() {
     );
   };
 
+  const canale = (nome: string, icona: typeof CreditCard, valore: number | null | undefined, spiega: string) => ({
+    nome, icona, valore: valore == null ? "n.d." : fmtCurrency(valore),
+    spiega: valore == null && !isLoading ? "Dati non disponibili" : spiega,
+  });
+
   return (
-    <div className="space-y-4 pb-20 sm:space-y-6 sm:pb-0">
-      {/* ─── Hero header in stile Commesse ──────────────────────────────── */}
-      <AdminHeroHeader
-        icon={Wallet}
-        title="Fatturato"
-        subtitle="Quanto entra, da quale canale, e chi deve ancora pagare."
-        actions={
-          <>
-            {/* bottone, non link: l'intestazione scura colora solo i bottoni (col link
-                restava un rettangolo bianco vuoto) */}
-            <Button variant="outline" size="sm" className="gap-2" aria-label="Insoluti" onClick={() => navigate("/admin/insoluti")}>
-              <AlertCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Insoluti</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={aggiorna}
-              disabled={isFetching}
-              className="gap-2"
-              aria-label="Aggiorna"
-            >
-              <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Aggiorna</span>
-            </Button>
-          </>
-        }
-      />
+    <PaginaAzienda titolo="Fatturato" icona={Wallet}
+      azioni={<>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/insoluti")}><AlertCircle />Insoluti</Button>
+        <BottoneAggiorna inCorso={isFetching} onClick={aggiorna} />
+      </>}
+      schede={{ label: "Sezioni fatturato", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as FatturatoTab) }}>
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
+        {/* Ricavi per canale: sempre in vista, un numero per fonte di incasso. Ognuno porta alla sezione che lo spiega. */}
+        <NumeriPagina titolo="Ricavi per canale" inAttesa={isLoading} numeri={[
+          { ...canale("Abbonamenti", CreditCard, snapshot?.mrr, `Al mese · ${snapshot?.payingCount ?? 0} aziende paganti`), onClick: activeTab === "revenue" ? undefined : () => handleTabChange("revenue") },
+          { ...canale("Servizi", PackageIcon, snapshot?.serviziMese, "Incassato questo mese"), onClick: tabs.some((t) => t.id === "servizi") && activeTab !== "servizi" ? () => handleTabChange("servizi") : undefined },
+          { ...canale("Add-on", Ticket, snapshot?.addonMese, "SMS, WhatsApp ed email, questo mese"), to: "/admin/fatturato?vista=servizi-extra" },
+          { ...canale("Render e AI", Sparkles, snapshot?.renderAiMese, "Consumi pagati questo mese"), to: "/admin/fatturato?vista=servizi-extra" },
+        ]} />
 
-      {/* ─── Tab navigation in alto ─────────────────────────────────────── */}
-      <AdminHubTabs<FatturatoTab>
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Sezioni fatturato"
-        tabs={tabs as AdminHubTab<FatturatoTab>[]}
-      />
-
-      {/* ─── Ricavi per canale: sempre visibili, una card per fonte di
-         incasso. Ogni card porta alla sezione che la spiega. ───────────── */}
-      <RigaRiepilogo
-        voci={[
-          {
-            etichetta: "Abbonamenti",
-            icona: CreditCard,
-            valore: isLoading ? "…" : fmtCurrency(snapshot?.mrr ?? 0),
-            dettaglio: isLoading ? undefined : `al mese · ${snapshot?.payingCount ?? 0} paganti`,
-            tono: "buono",
-            onClick: activeTab === "revenue" ? undefined : () => handleTabChange("revenue"),
-          },
-          {
-            etichetta: "Servizi",
-            icona: PackageIcon,
-            valore: isLoading ? "…" : snapshot?.serviziMese == null ? "n.d." : fmtCurrency(snapshot.serviziMese),
-            dettaglio: snapshot?.serviziMese == null && !isLoading ? "dati non disponibili" : "incassato questo mese",
-            tono: snapshot?.serviziMese == null ? "spento" : "neutro",
-            onClick: tabs.some((t) => t.id === "servizi") && activeTab !== "servizi" ? () => handleTabChange("servizi") : undefined,
-          },
-          {
-            etichetta: "Add-on",
-            icona: Ticket,
-            valore: isLoading ? "…" : snapshot?.addonMese == null ? "n.d." : fmtCurrency(snapshot.addonMese),
-            dettaglio: snapshot?.addonMese == null && !isLoading ? "dati non disponibili" : "SMS, WhatsApp, email · mese",
-            tono: snapshot?.addonMese == null ? "spento" : "neutro",
-            to: "/admin/fatturato?vista=servizi-extra",
-          },
-          {
-            etichetta: "Render e AI",
-            icona: Sparkles,
-            valore: isLoading ? "…" : snapshot?.renderAiMese == null ? "n.d." : fmtCurrency(snapshot.renderAiMese),
-            dettaglio: snapshot?.renderAiMese == null && !isLoading ? "dati non disponibili" : "consumi pagati · mese",
-            tono: snapshot?.renderAiMese == null ? "spento" : "neutro",
-            to: "/admin/fatturato?vista=servizi-extra",
-          },
-        ]}
-      />
-
-      {/* ─── Riepilogo top-level: visibile SOLO sul tab Revenue (default) ─
-         Sugli altri tab il dashboard interno della pagina mostra già metriche
-         specifiche, evitiamo rumore visivo. */}
-      {activeTab === "revenue" && (
-        <>
-          <AdminSummaryPanel
-            icon={Wallet}
-            eyebrow="Riepilogo fatturato"
-            title="Vista economica piattaforma"
-            subtitle="L'MRR pagante è nella prima card in alto: qui quello che ne deriva."
-            kpis={[
-              {
-                label: "ARR proiettato",
-                value: isLoading ? <Skeleton className="h-6 w-24 bg-white/20" /> : fmtCurrency(snapshot?.arr ?? 0),
-                caption: "MRR × 12 mesi",
-                icon: TrendingUp,
-                tone: "blue",
-              },
-              {
-                label: "Ricavo medio",
-                value: isLoading ? <Skeleton className="h-6 w-16 bg-white/20" /> : fmtCurrency(snapshot?.arpu ?? 0),
-                caption: "al mese per azienda pagante",
-                icon: Euro,
-                tone: "orange",
-              },
-              {
-                label: "Aziende",
-                value: isLoading ? <Skeleton className="h-6 w-16 bg-white/20" /> : `${snapshot?.accessActiveCompanies ?? 0} / ${snapshot?.totalCompanies ?? 0}`,
-                caption: `con accesso / registrate · ${Math.max(0, (snapshot?.accessActiveCompanies ?? 0) - (snapshot?.payingCount ?? 0))} non pagano`,
-                icon: Users,
-                tone: "blue",
-              },
-              {
-                label: "MRR escluso",
-                value: isLoading ? <Skeleton className="h-6 w-16 bg-white/20" /> : fmtCurrency(snapshot?.excludedMrr ?? 0),
-                caption: "listino delle aziende che non pagano",
-                icon: TrendingUp,
-                tone: "orange",
-              },
-            ]}
-            chartEyebrow="Storico mensile disponibile · fino a 12 mesi"
-            chartTitle="MRR per mese: Stripe e interno"
-            chartLegend={[
-              { label: "MRR Stripe", color: "blue" },
-              { label: "MRR interno", color: "orange" },
-              { label: "Aziende", color: "slate" },
-            ]}
-          >
+        {/* Solo in Ricavi: le altre sezioni hanno i loro numeri. */}
+        {activeTab === "revenue" && (
+          <section aria-label="Andamento dei ricavi ricorrenti" className="rounded-xl border bg-card p-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+              <h2 className="text-sm font-semibold text-foreground" title="Storico mensile disponibile, fino a 12 mesi">MRR per mese</h2>
+              {[["#3b82f6", "Stripe"], ["#f97316", "Interno"], ["#64748b", "Aziende"]].map(([colore, nome]) => (
+                <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full dark:ring-1 dark:ring-white/40" style={{ background: colore }} />{nome}</span>
+              ))}
+              <dl className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">
+                {[
+                  { nome: "ARR", valore: fmtCurrency(snapshot?.arr ?? 0), spiega: "MRR × 12 mesi" },
+                  { nome: "Ricavo medio", valore: fmtCurrency(snapshot?.arpu ?? 0), spiega: "Al mese per azienda pagante" },
+                  { nome: "Aziende con accesso", valore: `${snapshot?.accessActiveCompanies ?? 0} / ${snapshot?.totalCompanies ?? 0}`, spiega: `Con accesso / registrate · ${Math.max(0, (snapshot?.accessActiveCompanies ?? 0) - (snapshot?.payingCount ?? 0))} non pagano` },
+                  { nome: "MRR escluso", valore: fmtCurrency(snapshot?.excludedMrr ?? 0), spiega: "Listino delle aziende che non pagano" },
+                ].map(({ nome, valore, spiega }) => (
+                  <div key={nome} title={spiega} className="flex items-baseline gap-1.5"><dt>{nome}</dt><dd className="font-semibold tabular-nums text-foreground">{isLoading ? "…" : valore}</dd></div>
+                ))}
+              </dl>
+            </div>
+            <div className="mt-2 h-56">
             {isLoading ? (
               <div className="flex h-full items-end gap-2 px-2 pb-4">
                 {[60, 92, 48, 130, 78, 155, 105, 184].map((height, index) => (
@@ -376,9 +257,9 @@ export default function AdminFatturatoHub() {
             ) : snapshot?.chartError ? (
               <div className="grid h-full place-items-center text-center">
                 <div>
-                  <p className="text-sm font-medium text-slate-700">Storico MRR non caricato</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Errore nel leggere <code className="rounded bg-slate-100 px-1 text-[10px]">mrr_snapshots</code>.
+                  <p className="text-sm font-medium text-foreground">Storico MRR non caricato</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Errore nel leggere <code className="rounded bg-muted px-1 text-[10px]">mrr_snapshots</code>.
                   </p>
                   <button
                     type="button"
@@ -392,9 +273,9 @@ export default function AdminFatturatoHub() {
             ) : (snapshot?.chart.length ?? 0) === 0 ? (
               <div className="grid h-full place-items-center text-center">
                 <div>
-                  <p className="text-sm font-medium text-slate-700">Nessun snapshot MRR disponibile</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Il cron giornaliero popolerà <code className="rounded bg-slate-100 px-1 text-[10px]">mrr_snapshots</code> entro 24h.
+                  <p className="text-sm font-medium text-foreground">Nessun snapshot MRR disponibile</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Il cron giornaliero popolerà <code className="rounded bg-muted px-1 text-[10px]">mrr_snapshots</code> entro 24h.
                   </p>
                 </div>
               </div>
@@ -437,39 +318,31 @@ export default function AdminFatturatoHub() {
                   />
                   <Bar yAxisId="money" dataKey="mrrStripe" fill="#3b82f6" radius={[4, 4, 0, 0]} barSize={14} />
                   <Bar yAxisId="money" dataKey="mrrInterno" fill="#f97316" radius={[4, 4, 0, 0]} barSize={14} />
-                  <Line yAxisId="count" type="monotone" dataKey="aziende" stroke="#0f172a" strokeWidth={2} dot={{ r: 3 }} />
+                  <Line yAxisId="count" type="monotone" dataKey="aziende" stroke="#64748b" strokeWidth={2} dot={{ r: 3 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             )}
-          </AdminSummaryPanel>
+            </div>
+          </section>
+        )}
 
-          {/* La riga «Paganti / Totale aziende / Non paganti / MRR escluso» ripeteva
-              numeri già sopra: è confluita nel riquadro. */}
-        </>
-      )}
-
-      {/* ─── Tab content ────────────────────────────────────────────────── */}
-      <Suspense fallback={<HubTabSkeleton />}>
-        {activeTab === "revenue" && <AdminRevenueDashboard />}
-        {activeTab === "servizi" && <ServiziFatturatoTab />}
-        {activeTab === "piani" && <SubscriptionPlans />}
-        {activeTab === "fatture" && <AdminInvoiceHistory />}
-        {activeTab === "promo" && <PromoCodes />}
-        {activeTab === "dunning" && <AdminDunningConfig />}
-      </Suspense>
-    </div>
+        <Suspense fallback={<HubTabSkeleton />}>
+          {activeTab === "revenue" && <AdminRevenueDashboard />}
+          {activeTab === "servizi" && <ServiziFatturatoTab />}
+          {activeTab === "piani" && <SubscriptionPlans />}
+          {activeTab === "fatture" && <AdminInvoiceHistory />}
+          {activeTab === "promo" && <PromoCodes />}
+          {activeTab === "dunning" && <AdminDunningConfig />}
+        </Suspense>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
 function HubTabSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <Skeleton className="h-[50px] w-full rounded-xl" />
       <Skeleton className="h-72 w-full" />
       <Skeleton className="h-48 w-full" />
     </div>

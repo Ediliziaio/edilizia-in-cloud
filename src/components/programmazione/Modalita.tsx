@@ -72,7 +72,7 @@ function Scelte({
                 key={nome}
                 aria-pressed={attivo}
                 onClick={() => set({ ...cfg, origine, vista })}
-                className="rounded-lg border p-3 text-left hover:bg-muted aria-pressed:border-primary aria-pressed:bg-primary/5"
+                className="rounded-lg border p-3 text-left hover:bg-muted aria-pressed:border-orange-200 dark:aria-pressed:border-orange-500/40 aria-pressed:bg-primary/5"
               >
                 <strong className="block">{nome}</strong>
                 <span className="text-xs text-muted-foreground">

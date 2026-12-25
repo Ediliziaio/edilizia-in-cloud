@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contrasto, coloreDominante, garantisciContrasto, paletteDaColore, testoLeggibileSu, tintaChiara,
+  contrasto, coloreDominante, coloriDominanti, coloriSiConfondono, garantisciContrasto, paletteDaColore, testoLeggibileSu, tintaChiara,
 } from "../../lib/brandPalette";
 import { coloriApplicati } from "../../lib/brandTheme";
 
@@ -127,5 +127,32 @@ describe("l'arancione e il blu scuro non si scrivono più come colori fissi nell
     expect(cfg).toContain('marchio("brand-accent", "249 115 22")');
     expect(cfg).toContain('marchio("brand-orange-500", "249 115 22")');
     expect(cfg).toContain('marchio("brand-navy-deep", "23 59 103")');
+  });
+});
+
+describe("due colori del marchio", () => {
+  const pixel = (hex: string, n: number): number[] => {
+    const h = hex.slice(1);
+    const rgb = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+    return Array.from({ length: n }, () => [...rgb, 255]).flat();
+  };
+
+  it("coloriDominanti: dal logo blu e arancione ricava il blu come marchio e l'arancione per i bottoni", () => {
+    const { principale, secondario } = coloriDominanti([...pixel("#1E3A8A", 60), ...pixel("#EA580C", 25), ...pixel("#FFFFFF", 200)]);
+    expect(principale).toBe("#1E3A8A");
+    expect(secondario).toBe("#EA580C");
+  });
+
+  it("coloriDominanti: un logo di un colore solo (o con due toni della stessa tinta) non inventa il secondo", () => {
+    expect(coloriDominanti([...pixel("#15803D", 80), ...pixel("#16A34A", 30)]).secondario).toBeNull();
+    // un puntino di un'altra tinta è un dettaglio, non un colore del marchio
+    expect(coloriDominanti([...pixel("#15803D", 100), ...pixel("#DC2626", 3)]).secondario).toBeNull();
+    expect(coloreDominante([...pixel("#15803D", 100), ...pixel("#DC2626", 3)])).toBe("#15803D");
+  });
+
+  it("coloriSiConfondono: blu e arancione no, due blu vicini sì", () => {
+    expect(coloriSiConfondono("#1E3A8A", "#EA580C")).toBe(false);
+    expect(coloriSiConfondono("#1E40AF", "#1D4ED8")).toBe(true);
+    expect(coloriSiConfondono("#1E40AF", "")).toBe(false);
   });
 });

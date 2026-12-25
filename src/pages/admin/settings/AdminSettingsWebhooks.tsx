@@ -7,7 +7,7 @@
  * quasi tutti i server rispondono con un blocco CORS, e l'esito sembrava un guasto che non c'era.
  * Si può: creare, attivare/disattivare, eliminare (con conferma). Il segreto si scrive coperto.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
@@ -19,15 +19,18 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
 } from '@/components/ui/dialog';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { AvvisoArancio } from '@/components/admin/settings/AvvisoArancio';
+import { BOTTONE_SECONDARIO } from '@/components/orders/TestataScheda';
+import { PaginaAzienda } from '@/components/shared/PaginaAzienda';
 import { toast } from 'sonner';
 import {
-  Plus, Zap, Loader2, AlertTriangle, CheckCircle2, ExternalLink, Trash2, Eye, EyeOff, Info,
+  Zap, Loader2, AlertTriangle, CheckCircle2, ExternalLink, Trash2, Eye, EyeOff, Info,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useSuperAdminPermissions } from '@/hooks/useSuperAdminPermissions';
@@ -91,12 +94,11 @@ export default function AdminSettingsWebhooks() {
   const [daEliminare, setDaEliminare] = useState<Webhook | null>(null);
 
   // Il modulo riparte vuoto a ogni apertura (prima restava pieno se una creazione era fallita).
-  useEffect(() => {
-    if (open) {
-      setForm(emptyForm);
-      setMostraSegreto(false);
-    }
-  }, [open]);
+  const apriNuovo = () => {
+    setForm(emptyForm);
+    setMostraSegreto(false);
+    setOpen(true);
+  };
 
   const { data: webhooks = [], isLoading, isError, refetch } = useQuery<Webhook[]>({
     queryKey: ['platform-webhooks'],
@@ -173,35 +175,19 @@ export default function AdminSettingsWebhooks() {
   const etichettaEvento = (id: string) => AVAILABLE_EVENTS.find((e) => e.id === id)?.label ?? id;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Webhook in uscita</h1>
-          <p className="text-muted-foreground max-sm:hidden">
-            Indirizzi esterni da avvisare sugli eventi della piattaforma
-          </p>
-        </div>
-        <div className="flex items-center gap-2 max-sm:w-full">
-          <Button asChild variant="ghost" size="sm" className="max-sm:hidden">
-            <Link to="/admin/impostazioni/webhook-logs">
-              Registro webhook in entrata
-              <ExternalLink className="h-3 w-3 ml-1" />
-            </Link>
-          </Button>
-          <Button onClick={() => setOpen(true)} className="max-sm:flex-1">
-            <Plus className="h-4 w-4 mr-2" /> Nuovo webhook
-          </Button>
-        </div>
-      </div>
-
-      <Alert className="border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-        <Info className="h-4 w-4" />
-        <AlertTitle>Gli invii automatici non sono ancora attivi</AlertTitle>
-        <AlertDescription>
-          Puoi preparare gli indirizzi e gli eventi, ma oggi la piattaforma non spedisce niente: nessun evento parte verso
-          questi webhook, anche se sono attivi.
-        </AlertDescription>
-      </Alert>
+    <PaginaAzienda titolo="Webhook in uscita" icona={Zap}
+      azioni={
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/admin/impostazioni/webhook-logs" aria-label="Registro webhook in entrata">
+            <span className="max-sm:hidden">Registro webhook in entrata</span><ExternalLink aria-hidden="true" />
+          </Link>
+        </Button>
+      }
+      nuovo={{ etichetta: 'Nuovo webhook', onClick: apriNuovo }}>
+      <AvvisoArancio icona={Info} titolo="Gli invii automatici non sono ancora attivi">
+        Puoi preparare gli indirizzi e gli eventi, ma oggi la piattaforma non spedisce niente: nessun evento parte verso
+        questi webhook, anche se sono attivi.
+      </AvvisoArancio>
 
       {isLoading ? (
         <div className="flex justify-center py-8">
@@ -223,44 +209,46 @@ export default function AdminSettingsWebhooks() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-          {webhooks.map((w) => (
-            <Card key={w.id}>
-              <CardContent className="flex items-start gap-3 p-4">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{w.name}</span>
-                    {!w.is_active && (
-                      <Badge variant="outline" className="text-xs">Disattivato</Badge>
-                    )}
-                  </div>
-                  <p className="truncate font-mono text-xs text-muted-foreground">{w.url}</p>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {w.events.map((e) => (
-                      <Badge key={e} variant="outline" className="text-xs font-normal">{etichettaEvento(e)}</Badge>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Switch
-                    checked={w.is_active}
-                    disabled={attivaMutation.isPending}
-                    onCheckedChange={(attivo) => attivaMutation.mutate({ id: w.id, attivo })}
-                    aria-label={w.is_active ? `Disattiva ${w.name}` : `Attiva ${w.name}`}
-                  />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`Elimina ${w.name}`}
-                    onClick={() => setDaEliminare(w)}
-                  >
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <Card className="overflow-hidden">
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Nome</TableHead>
+                  <TableHead>Attivo</TableHead>
+                  <TableHead>Indirizzo</TableHead>
+                  <TableHead>Eventi</TableHead>
+                  <TableHead><span className="sr-only">Elimina</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {webhooks.map((w) => {
+                  const eventi = w.events.map(etichettaEvento).join(', ');
+                  return (
+                    <TableRow key={w.id} className="whitespace-nowrap">
+                      <TableCell className={cn('font-medium', !w.is_active && 'text-muted-foreground')}>{w.name}</TableCell>
+                      <TableCell>
+                        <Switch
+                          checked={w.is_active}
+                          disabled={attivaMutation.isPending}
+                          onCheckedChange={(attivo) => attivaMutation.mutate({ id: w.id, attivo })}
+                          aria-label={w.is_active ? `Disattiva ${w.name}` : `Attiva ${w.name}`}
+                        />
+                      </TableCell>
+                      <TableCell className="max-w-80 truncate font-mono text-xs" title={w.url}>{w.url}</TableCell>
+                      <TableCell className="max-w-96 truncate" title={eventi}>{eventi || '—'}</TableCell>
+                      <TableCell className="py-1 text-right">
+                        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Elimina ${w.name}`} onClick={() => setDaEliminare(w)}>
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
 
       <AlertDialog open={!!daEliminare} onOpenChange={(o) => !o && setDaEliminare(null)}>
@@ -319,7 +307,7 @@ export default function AdminSettingsWebhooks() {
                 </p>
               )}
               {form.url && urlValidation.ok && (
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1 flex items-center gap-1">
+                <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                   <CheckCircle2 className="h-3 w-3" /> Indirizzo valido
                 </p>
               )}
@@ -397,6 +385,6 @@ export default function AdminSettingsWebhooks() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PaginaAzienda>
   );
 }

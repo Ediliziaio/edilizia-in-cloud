@@ -61,16 +61,20 @@ afterEach(() => {
 describe("Commercialisti", () => {
   it("conta una sola volta l'azienda delegata da più studi e combina ricerca e inviti", async () => {
     apri();
-    const kpi = (await screen.findByText("Aziende delegate")).parentElement?.parentElement;
-    expect(kpi?.textContent).toBe("Aziende delegate1Con delega attiva");
-    fireEvent.change(screen.getByRole("searchbox", { name: "Cerca studi e aziende" }), { target: { value: "Impresa Alfa" } });
-    expect(screen.getAllByRole("button", { name: /Apri dettaglio Studio/ })).toHaveLength(2);
+    const kpi = (await screen.findByText("Aziende delegate")).parentElement;
+    expect(kpi?.textContent).toMatch(/^Aziende delegate 1Con delega attiva/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Cerca studi e aziende" }), { target: { value: "Impresa Alfa" } });
+    // Le righe compatte del telefono sono nella pagina insieme alla tabella: qui si guarda la tabella.
+    const elenco = within(screen.getByRole("table", { name: "Elenco studi" }));
+    expect(elenco.getAllByRole("button", { name: "Apri: dettagli" })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Inviti in attesa 1" }));
-    expect(screen.queryByRole("button", { name: "Apri dettaglio Studio Verdi" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Apri dettaglio Studio Bianchi" }));
-    const deleghe = within(screen.getByRole("region", { name: "Deleghe aziendali" }));
-    expect(deleghe.getByRole("link", { name: /Impresa Alfa.*Stato azienda Sospeso.*Attiva/ }).getAttribute("href")).toBe("/admin/aziende/a1");
-    expect(deleghe.getByRole("link", { name: /Impresa Beta.*Invito in attesa/ }).getAttribute("href")).toBe("/admin/aziende/a2");
+    expect(elenco.queryByText("Studio Verdi")).toBeNull();
+    fireEvent.click(within(elenco.getByRole("row", { name: /Studio Bianchi/ })).getByRole("button", { name: "Apri: dettagli" }));
+    const deleghe = within(elenco.getByRole("table", { name: "Deleghe aziendali" }));
+    const alfa = deleghe.getByRole("row", { name: /Impresa Alfa.*Sospeso.*Attiva/ });
+    expect(within(alfa).getByRole("link").getAttribute("href")).toBe("/admin/aziende/a1");
+    const beta = deleghe.getByRole("row", { name: /Impresa Beta.*Invito in attesa/ });
+    expect(within(beta).getByRole("link").getAttribute("href")).toBe("/admin/aziende/a2");
   });
 
   it("segnala la lettura fallita delle deleghe senza mostrare conteggi parziali", async () => {

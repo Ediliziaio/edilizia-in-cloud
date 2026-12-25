@@ -1,3 +1,6 @@
+// Data, Ora, Persona, Modulo, Operazione, Oggetto, Commessa, Campi: larghezza nel foglio e nel PDF.
+const LARGHEZZE: [number, number | "*"][] = [[13, 52], [8, 30], [24, 82], [18, 72], [28, 100], [48, "*"], [32, 110], [34, 92]];
+
 export async function fileRegistro(
   format: "xlsx" | "pdf",
   title: string,
@@ -12,7 +15,7 @@ export async function fileRegistro(
     const sheet = book.addWorksheet("Registro", {
       views: [{ state: "frozen", ySplit: 3 }],
     });
-    sheet.columns = [15, 11, 26, 22, 32, 55, 34].map((width) => ({ width }));
+    sheet.columns = LARGHEZZE.slice(0, columns.length).map(([width]) => ({ width }));
     for (const line of [title, subtitle]) {
       const row = sheet.addRow([line]);
       sheet.mergeCells(row.number, 1, row.number, columns.length);
@@ -76,7 +79,7 @@ export async function fileRegistro(
           layout: "noBorders",
           table: {
             headerRows: 1,
-            widths: [56, 34, 94, 83, 115, "*", 100],
+            widths: LARGHEZZE.slice(0, columns.length).map(([, width]) => width),
             body: [
               columns.map((text) => ({
                 text,
@@ -101,6 +104,12 @@ export async function fileRegistro(
   return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
 }
 
+export const MASSIMO_RIGHE = 5000;
+export class RegistroTroppoLungo extends Error {
+  constructor(public totale: number) {
+    super("Registro troppo lungo");
+  }
+}
 // Non produrre file parziali se l'ordine cambia durante il download.
 export async function interoRegistro<T extends { id: string; user_id: string }>(
   person: string,
@@ -112,10 +121,11 @@ export async function interoRegistro<T extends { id: string; user_id: string }>(
   do {
     const page = await load(rows.length);
     total ??= page.totale;
+    if (total > MASSIMO_RIGHE) throw new RegistroTroppoLungo(total);
     if (total !== page.totale || (!page.eventi.length && rows.length < total))
       throw Error("Registro cambiato");
     for (const e of page.eventi) {
-      if (e.user_id !== person || ids.has(e.id))
+      if ((person && e.user_id !== person) || ids.has(e.id))
         throw Error("Registro cambiato");
       ids.add(e.id);
       rows.push(e);

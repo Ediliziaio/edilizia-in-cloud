@@ -33,6 +33,9 @@ vi.mock("@/hooks/useDettagliPrioritaOperazione", () => ({
   useReferentiPriorita: (): { data: Record<string, string | null> } => ({ data: { f1: "Giulia Rossi", g: null } }),
   useFasiConsegna: () => ({ data: [{ id: "fase-a", order_id: "f1", name: "Fondazioni e struttura" }] }),
 }));
+vi.mock("@/hooks/useStatoConfermaBolle", () => ({
+  useArrivoBolle: () => ({ arrivoDi: (id: string) => (id === "d2" ? "tutta" : null) }),
+}));
 vi.mock("@/hooks/useMaterialiOperazione", () => ({
   useConsegneFasiOperazione: () => ({ isPending: true }),
 }));
@@ -160,6 +163,19 @@ describe("tutta l'operazione nel cantiere", () => {
     expect(screen.getByRole("cell", { name: "Cantiere" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Trasporti Demo" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "Antonio Verdi" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Da verificare" })).toBeInTheDocument();
+  });
+
+  it("la bolla con la merce confermata tutta dice «Arrivato», anche se in testata resta «atteso»", () => {
+    const dati = m.dati as Record<string, unknown>;
+    m.dati = { ...dati, ddt: [{ id: "d2", order_id: "g", numero_ddt: "56", data_ricezione: "2026-11-06", stato: "atteso", supplier_id: null, purchase_order_id: null, destinazione: "magazzino", corriere: null, ricevuto_da_nome: null }] };
+    try {
+      disegna("ddt");
+      expect(screen.getByRole("cell", { name: "Arrivato" })).toBeInTheDocument();
+      expect(screen.queryByText("Atteso")).toBeNull();
+    } finally {
+      m.dati = dati;
+    }
   });
 
   it("costi: totale, non pagati, e il pagamento ignoto (9999) non diventa né una data né una scadenza", () => {

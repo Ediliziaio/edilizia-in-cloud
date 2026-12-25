@@ -33,11 +33,13 @@ export function controlliPubblicazione(
           : nome(a.personaId);
       esiti.push({
         id: a.interventi[0],
-        blocco: true,
+        // Se manca un'ora di fine la durata è presunta: si dice, ma non ferma la pubblicazione.
+        blocco: !a.presunto,
         testo:
           risorsa +
-          " · sovrapposizione tra " +
-          a.interventi.map((id) => titoli.get(id)).join(" e "),
+          (a.presunto ? " · possibile sovrapposizione tra " : " · sovrapposizione tra ") +
+          a.interventi.map((id) => titoli.get(id)).join(" e ") +
+          (a.presunto ? ": manca un’ora di fine" : ""),
       });
       continue;
     }
@@ -54,19 +56,35 @@ export function controlliPubblicazione(
                 ? "Abilitazione da verificare · " + a.manca
                 : a.tipo === "da_completare"
                   ? "Profilo incompleto · " + nome(a.personaId)
-                  : "Caposquadra da scegliere";
+                  : a.tipo === "orario"
+                    ? a.errore === "fine_prima"
+                      ? "La fine viene prima dell’inizio"
+                      : "Manca l’ora di inizio"
+                    : "Caposquadra da scegliere";
     esiti.push({
       id: a.interventoId,
-      blocco: a.tipo === "assente",
+      blocco: a.tipo === "assente" || a.tipo === "orario",
       testo: titoli.get(a.interventoId) + " · " + testo,
     });
   }
+  const orariSbagliati = new Set(
+    avvisi.filter((a) => a.tipo === "orario").map((a) => a.interventoId),
+  );
   const agenda = new Map<string, Intervento[]>();
   for (const i of g.interventi) {
     const avvisa = (testo: string, blocco = false) =>
       esiti.push({ id: i.id, blocco, testo: i.titolo + " · " + testo });
     if (i.tipo === "commessa" && i.persone.length >= 2 && !i.capoId)
       avvisa("Caposquadra da scegliere");
+    // Chi non è più negli elenchi arriva col suo nome e il motivo: va tolto prima di pubblicare, quindi si dice chi è.
+    for (const id of i.persone) {
+      const motivo = persone.get(id)?.fuoriElenco;
+      if (motivo) avvisa(nome(id) + " (" + motivo + ")", true);
+    }
+    for (const id of i.mezzi) {
+      const mezzo = mezzi.get(id);
+      if (mezzo?.fuoriElenco) avvisa(mezzo.nome + " (" + mezzo.fuoriElenco + ")", true);
+    }
     if (i.persone.some((id) => !persone.has(id)))
       avvisa("Persona non disponibile", true);
     if (i.mezzi.some((id) => !mezzi.has(id)))
@@ -79,7 +97,15 @@ export function controlliPubblicazione(
     if (i.orderId && (!stato || !stato.completa))
       avvisa("Verifiche di cantiere incomplete");
     for (const motivo of stato?.motivi ?? [])
-      if (motivo.livello !== "info" && motivo.fonte !== "programma")
+      if (
+        motivo.livello !== "info" &&
+        motivo.fonte !== "programma" &&
+        // Già detto qui sopra, con che cosa non va.
+        !(
+          motivo.codice === "preflight_orario_non_valido" &&
+          orariSbagliati.has(i.id)
+        )
+      )
         avvisa(motivo.testo, motivo.livello === "blocco");
     if (i.inizio && i.fine)
       for (const id of i.persone) {

@@ -30,11 +30,11 @@ beforeEach(()=>{
   api.local.mockImplementation(async action=>action==="context_messages"?{messages:[],next_cursor:null}:{ok:true});
 });
 afterEach(cleanup);
-describe("Contatta with company WhatsApp Locale",()=>{
+describe("Contatta with company WhatsApp QR Code",()=>{
   it("offers Local inside the shared dialog without sending on open or channel selection",async()=>{
     mount();
     expect(screen.getByText("Editor Business API")).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp Locale"}),{button:0,ctrlKey:false});
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp QR Code"}),{button:0,ctrlKey:false});
     expect(await screen.findByLabelText("Messaggio")).toBeInTheDocument();
     expect(screen.getByRole("combobox",{name:"Numero mittente"})).toHaveTextContent("+390000000001");
     expect(api.local.mock.calls.filter(([action])=>action.startsWith("send_"))).toHaveLength(0);
@@ -42,9 +42,9 @@ describe("Contatta with company WhatsApp Locale",()=>{
   });
   it("uses the native customer ID, refreshes the company chat cache and retains the composer after a confirmed send",async()=>{
     const client=mount();client.setQueryData(["company-openwa-threads","demo-company"],{pages:[]});
-    fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp Locale"}),{button:0,ctrlKey:false});
+    fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp QR Code"}),{button:0,ctrlKey:false});
     fireEvent.change(await screen.findByLabelText("Messaggio"),{target:{value:"Conferma sopralluogo"}});
-    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"}));
     await waitFor(()=>expect(api.sent).toHaveBeenCalledOnce());
     expect(api.local).toHaveBeenCalledWith("send_context","demo-company",expect.objectContaining({context:{type:"customer",id:"saved-customer"},session_id:"sender",text:"Conferma sopralluogo"}));
     const payload=api.local.mock.calls.find(([a])=>a==="send_context")![2];expect(payload).not.toHaveProperty("to");
@@ -52,11 +52,11 @@ describe("Contatta with company WhatsApp Locale",()=>{
     expect(screen.getByLabelText("Messaggio")).toHaveValue("");
   });
   it("does not infer a native customer from an unrelated marketing contact ID",()=>{
-    mount(false);expect(screen.queryByRole("tab",{name:"WhatsApp Locale"})).toBeNull();
+    mount(false);expect(screen.queryByRole("tab",{name:"WhatsApp QR Code"})).toBeNull();
   });
   it("hides Local when unavailable or read-only while keeping the existing channel accessible",()=>{
-    api.status.enabled=false;api.status.history_allowed=false;mount();expect(screen.queryByRole("tab",{name:"WhatsApp Locale"})).toBeNull();expect(screen.getByRole("tab",{name:"WhatsApp"})).toBeInTheDocument();
-    cleanup();api.allowed=false;api.status.enabled=true;mount();expect(screen.queryByRole("tab",{name:"WhatsApp Locale"})).toBeNull();
+    api.status.enabled=false;api.status.history_allowed=false;mount();expect(screen.queryByRole("tab",{name:"WhatsApp QR Code"})).toBeNull();expect(screen.getByRole("tab",{name:"WhatsApp"})).toBeInTheDocument();
+    cleanup();api.allowed=false;api.status.enabled=true;mount();expect(screen.queryByRole("tab",{name:"WhatsApp QR Code"})).toBeNull();
   });
   it("never exposes a native record contact action under another active company",()=>{
     api.company="other-company";
@@ -69,9 +69,9 @@ it("refreshes the original company after the contact dialog closes during a conf
   let finish!:(value:unknown)=>void;
   api.local.mockImplementation(async action=>action==="send_context"?new Promise(resolve=>{finish=resolve;}):{messages:[],next_cursor:null});
   const client=mount();client.setQueryData(["company-openwa-threads","demo-company"],{pages:[]});client.setQueryData(["company-openwa-threads","other-company"],{pages:[]});
-  fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp Locale"}),{button:0,ctrlKey:false});
+  fireEvent.mouseDown(screen.getByRole("tab",{name:"WhatsApp QR Code"}),{button:0,ctrlKey:false});
   fireEvent.change(await screen.findByLabelText("Messaggio"),{target:{value:"Conferma da completare"}});
-  fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp Locale"}));
+  fireEvent.click(screen.getByRole("button",{name:"Invia con WhatsApp QR Code"}));
   await waitFor(()=>expect(finish).toBeTypeOf("function"));
   cleanup();finish({ok:true});
   await waitFor(()=>expect(client.getQueryState(["company-openwa-threads","demo-company"])?.isInvalidated).toBe(true));

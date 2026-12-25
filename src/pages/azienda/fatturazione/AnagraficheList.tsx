@@ -1,6 +1,10 @@
-import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useMemo } from "react";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { useNavigate } from "react-router-dom";
 import { useAnagraficheNative } from "@/hooks/useAnagraficheNative";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -11,7 +15,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -23,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Search, Truck, Link2, ArrowRightLeft, Users } from "lucide-react";
+import { BookUser, Search, Truck, Link2, Users } from "lucide-react";
 import type { AnagraficaNative } from "@/types/fatturazione";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { ClientiFiscaliImportatiTable } from "@/components/fatturazione/HubEsterno";
@@ -38,8 +41,7 @@ const TIPO_COLORS: Record<string, string> = {
   Estero: "bg-amber-100 text-amber-700",
 };
 
-const TIPO_TAB_VALUES = ["tutti", "cliente", "fornitore"] as const;
-type TipoTab = (typeof TIPO_TAB_VALUES)[number];
+type TipoTab = "tutti" | "cliente" | "fornitore";
 
 function getInitials(name?: string | null): string {
   if (!name) return "?";
@@ -69,80 +71,46 @@ export default function AnagraficheList({
   // Chi fattura con un altro programma: i clienti vengono dalle fatture importate.
   const esterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
 
-  return (
-    <div className={cn("space-y-6", !embedded && "p-6")}>
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <Users className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">
-                {t("Clienti fiscali")}
-              </h1>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {t("Clienti e fornitori fiscali per fatturazione, SDI e riconciliazione.")}
-              </p>
-            </div>
-          </div>
-          <div className="flex gap-2">
-            {(permissions.isAdmin || permissions.canViewCustomers) && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={BOTTONE_SECONDARIO}
-                onClick={() => navigate("/azienda/clienti")}
-              >
-                <Users />
-                {t("Clienti dei cantieri")}
-              </Button>
-            )}
-            {(permissions.isAdmin ||
-              permissions.canViewSettingsSuppliers ||
-              permissions.canEditSettingsSuppliers) && (
-              <Button
-                variant="outline"
-                size="sm"
-                className={BOTTONE_SECONDARIO}
-                onClick={() => navigate("/azienda/impostazioni/fornitori")}
-              >
-                <Truck />
-                {t("Fornitori operativi")}
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <Tabs
-        value={mainTab}
-        onValueChange={(v) => setMainTab(v as typeof mainTab)}
-      >
-        <TabsList>
-          <TabsTrigger value="anagrafiche">{t("Anagrafiche")}</TabsTrigger>
-          <TabsTrigger value="riconciliazione" className="gap-1.5">
-            <ArrowRightLeft className="h-3.5 w-3.5" />
-            {t("Riconciliazione clienti e fornitori")}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="anagrafiche" className="space-y-4">
-          {!esterna && <PaDaConfermare />}
-          {esterna ? <ClientiFiscaliImportatiTable /> : <AnagraficheTable />}
-        </TabsContent>
-
-        <TabsContent value="riconciliazione">
-          <PartnerReconciliationPanel companyId={companyId} />
-        </TabsContent>
-      </Tabs>
-    </div>
+  const contenuto = (
+    <>
+      <AccantoPagina>
+        <VisteElenco
+          label={t("Clienti fiscali")}
+          valore={mainTab}
+          onCambia={setMainTab}
+          comeSchede
+          viste={[
+            { id: "anagrafiche", nome: t("Anagrafiche") },
+            { id: "riconciliazione", nome: t("Riconciliazione clienti e fornitori") },
+          ]}
+        />
+      </AccantoPagina>
+      <ComandiPagina azioni={<>
+        {(permissions.isAdmin || permissions.canViewCustomers) && (
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => navigate("/azienda/clienti")}>
+            <Users />
+            {t("Clienti dei cantieri")}
+          </Button>
+        )}
+        {(permissions.isAdmin || permissions.canViewSettingsSuppliers || permissions.canEditSettingsSuppliers) && (
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => navigate("/azienda/impostazioni/fornitori")}>
+            <Truck />
+            {t("Fornitori operativi")}
+          </Button>
+        )}
+      </>} />
+      {mainTab === "anagrafiche"
+        ? (esterna ? <ClientiFiscaliImportatiTable /> : <AnagraficheTable />)
+        : <PartnerReconciliationPanel companyId={companyId} />}
+    </>
   );
+  return embedded ? contenuto : <PaginaAzienda titolo={t("Clienti fiscali")} icona={BookUser}>{contenuto}</PaginaAzienda>;
 }
 
 // ─── Anagrafiche Table (existing) ──────────────────────────────
 
 function AnagraficheTable() {
+  const telefono = useIsMobile();
   const t = useT();
   const navigate = useNavigate();
   const [tipoTab, setTipoTab] = useState<TipoTab>("tutti");
@@ -198,23 +166,20 @@ function AnagraficheTable() {
   );
 
   return (
-    <div className="space-y-4 mt-4">
-      <Tabs
-        value={tipoTab}
-        onValueChange={(v) => {
-          if (TIPO_TAB_VALUES.includes(v as TipoTab)) setTipoTab(v as TipoTab);
-        }}
+    <>
+      <BarraElenco
+        label={t("Clienti fiscali")}
+        destra={<>
+          <PaDaConfermare />
+          <VisteElenco
+            label={t("Tipo")}
+            valore={tipoTab}
+            onCambia={setTipoTab}
+            viste={[{ id: "tutti", nome: t("Tutti") }, { id: "cliente", nome: t("Clienti") }, { id: "fornitore", nome: t("Fornitori") }]}
+          />
+        </>}
       >
-        <TabsList>
-          <TabsTrigger value="tutti">{t("Tutti")}</TabsTrigger>
-          <TabsTrigger value="cliente">{t("Clienti")}</TabsTrigger>
-          <TabsTrigger value="fornitore">{t("Fornitori")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {/* Filters */}
-      <div className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
-        <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+        <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("Cerca per nome, P.IVA, email...")}
@@ -224,7 +189,7 @@ function AnagraficheTable() {
           />
         </div>
         <Select value={tipoCliente} onValueChange={setTipoCliente}>
-          <SelectTrigger className={TENDINA_STATO_BARRA}>
+          <SelectTrigger aria-label={t("Tipo")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs">
             <SelectValue placeholder={t("Tipo")} />
           </SelectTrigger>
           <SelectContent>
@@ -235,17 +200,11 @@ function AnagraficheTable() {
             <SelectItem value="Estero">{t("Estero")}</SelectItem>
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-2">
-          <Switch
-            id="attivi"
-            checked={soloAttivi}
-            onCheckedChange={setSoloAttivi}
-          />
-          <Label htmlFor="attivi" className="text-sm">
-            {t("Solo attivi")}
-          </Label>
+        <div className="flex shrink-0 items-center gap-2 max-sm:hidden">
+          <Switch id="attivi" checked={soloAttivi} onCheckedChange={setSoloAttivi} />
+          <Label htmlFor="attivi" className="text-xs">{t("Solo attivi")}</Label>
         </div>
-      </div>
+      </BarraElenco>
 
       {isLoading ? (
         <Card>
@@ -271,6 +230,16 @@ function AnagraficheTable() {
         <div className="text-center py-12 text-muted-foreground">
           {t("Nessuna anagrafica trovata")}
         </div>
+      ) : telefono ? (
+        <ElencoTelefono etichetta={t("Clienti fiscali")}>
+          {filtered.slice(currentPage * 30, currentPage * 30 + 30).map((a) => (
+            <RigaElenco key={a.id} href={`/azienda/documenti/anagrafiche/${a.id}`} spenta={!a.attivo}
+              titolo={a.ragione_sociale ?? `${a.nome ?? ""} ${a.cognome ?? ""}`.trim()}
+              nota={note(a.partita_iva, etichettaTipoCliente(a.tipo_cliente), a.ultima_fattura_at && `${t("Ultima fattura")} ${formatDateShort(a.ultima_fattura_at.substring(0, 10))}`)}
+              valore={formatCurrency(a.fatturato_totale ?? 0)}
+              stato={a.attivo ? t("{n} fatture", { n: a.numero_fatture ?? 0 }) : <StatoRiga>{t("Inattivo")}</StatoRiga>} />
+          ))}
+        </ElencoTelefono>
       ) : (
         <Card>
           <CardContent className="p-0 overflow-x-auto">
@@ -370,6 +339,6 @@ function AnagraficheTable() {
           </Button>
         </div>
       )}
-    </div>
+    </>
   );
 }

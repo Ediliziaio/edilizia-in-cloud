@@ -106,9 +106,9 @@ const SILVIO_ADMIN_SENDER_ID = "00000000-0000-0000-0000-000000000003";
 
 // Avatar color palette for consistent user colors
 const AVATAR_COLORS = [
-  "bg-blue-500", "bg-green-500", "bg-orange-500", "bg-purple-500",
-  "bg-pink-500", "bg-teal-500", "bg-indigo-500", "bg-rose-500",
-  "bg-amber-500", "bg-cyan-500", "bg-emerald-500", "bg-violet-500",
+  "bg-tinta-blue-500", "bg-green-500", "bg-orange-500", "bg-tinta-purple-500",
+  "bg-pink-500", "bg-teal-500", "bg-tinta-indigo-500", "bg-rose-500",
+  "bg-amber-500", "bg-cyan-500", "bg-emerald-500", "bg-tinta-violet-500",
 ];
 
 function userColor(userId: string): string {
@@ -828,7 +828,7 @@ const ChatListItem = React.memo(function ChatListItem({
             </AvatarFallback>
           </Avatar>
         ) : (
-          <div className="h-12 w-12 rounded-full bg-[#00a884] flex items-center justify-center">
+          <div className="h-12 w-12 rounded-full bg-primary text-primary-foreground flex items-center justify-center">
             <UsersRound className="h-6 w-6 text-white" />
           </div>
         )}
@@ -848,7 +848,7 @@ const ChatListItem = React.memo(function ChatListItem({
             )}
             <span className="truncate">{displayName}</span>
           </span>
-          <span className={cn("text-xs shrink-0", unread > 0 ? "text-[#00a884] font-medium" : "text-muted-foreground")}>
+          <span className={cn("text-xs shrink-0", unread > 0 ? "text-orange-700 dark:text-orange-300 font-medium" : "text-muted-foreground")}>
             {lastMsg ? t(formatChatListTime(lastMsg.created_at)) : ""}
           </span>
         </div>
@@ -2409,7 +2409,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
               className={cn(
                 "px-3.5 min-h-9 inline-flex items-center rounded-full text-[13px] font-medium transition-colors",
                 chatFilter === f
-                  ? "bg-[#00a884]/10 text-[#00a884] dark:bg-[#00a884]/20"
+                  ? "border border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-[#54656f] dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/5 active:bg-gray-200 dark:active:bg-white/10",
               )}
             >
@@ -2553,7 +2553,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
                     </AvatarFallback>
                   </Avatar>
                 ) : (
-                  <div className="h-10 w-10 rounded-full bg-[#00a884] flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                     <UsersRound className="h-5 w-5 text-white" />
                   </div>
                 )}
@@ -3067,7 +3067,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <UsersRound className="h-5 w-5 text-[#00a884]" /> {t("Nuovo Gruppo")}
+              <UsersRound className="h-5 w-5 text-orange-600" /> {t("Nuovo Gruppo")}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
@@ -3122,7 +3122,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
                 ))}
               </ScrollArea>
               {selectedMembers.length > 0 && (
-                <p className="text-xs text-[#00a884] mt-1 font-medium">
+                <p className="text-xs text-orange-700 dark:text-orange-300 mt-1 font-medium">
                   {t("{n} selezionati", { n: selectedMembers.length })}
                 </p>
               )}
@@ -3137,8 +3137,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
             <Button
               disabled={!channelName.trim() || createChannelMutation.isPending}
               onClick={() => createChannelMutation.mutate()}
-              className="bg-[#00a884] hover:bg-[#008f72]"
-            >
+                          >
               <UsersRound className="h-4 w-4 mr-2" /> {t("Crea Gruppo")}
             </Button>
           </DialogFooter>
@@ -3153,7 +3152,7 @@ Vuoi che la salvi nelle fatture ricevute? Rispondi "salva fattura" e procedo.`;
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <MessageCircle className="h-5 w-5 text-[#00a884]" /> {t("Nuovo messaggio interno")}
+              <MessageCircle className="h-5 w-5 text-orange-600" /> {t("Nuovo messaggio interno")}
             </DialogTitle>
           </DialogHeader>
           <div>

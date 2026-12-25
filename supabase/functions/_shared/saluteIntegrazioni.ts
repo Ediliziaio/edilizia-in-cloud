@@ -101,8 +101,8 @@ export function esitoCloudflare(args: {
 
 /** Cosa è successo davvero agli invii del canale, letto da email_delivery_log. */
 export interface ProveInvii {
-  /** Email uscite dal canale di riserva nelle ultime 24 ore perché questo non consegnava. */
-  ripieghi24h: number;
+  /** Email che il provider ha rifiutato nelle ultime 24 ore (non quelle fermate da noi: crediti, soppressioni). */
+  rifiutate24h: number;
   /** Email consegnate da questo canale nelle ultime 24 ore. */
   riuscite24h: number;
   /** Ultimo invio riuscito del canale (ISO), se c'è mai stato. */
@@ -133,39 +133,20 @@ export function erroreProviderLeggibile(grezzo: string | null, max = 140): strin
   return testo.length > max ? `${testo.slice(0, max - 1)}…` : testo;
 }
 
-/** Una risposta del provider, e quando è arrivata. */
-export interface ErroreProvider { testo: string | null; il: string | null }
-
-/**
- * Fra due risposte del provider vale la più recente. Le fonti sono due: gli
- * invii falliti e il motivo scritto accanto alle email uscite dalla riserva.
- * Il 20/09 la prima era ferma al 29/08 («From email address not allowed»),
- * mentre il provider quel giorno rispondeva «Your plan expired».
- */
-export function erroreProviderPiuFresco(a: ErroreProvider, b: ErroreProvider): ErroreProvider {
-  const candidati = [a, b].filter((c) => !!c.testo);
-  if (candidati.length === 0) return { testo: null, il: null };
-  const tempo = (c: ErroreProvider) => {
-    const t = c.il ? new Date(c.il).getTime() : NaN;
-    return Number.isNaN(t) ? -Infinity : t;
-  };
-  return candidati.reduce((meglio, c) => (tempo(c) > tempo(meglio) ? c : meglio));
-}
-
 /**
  * Corregge l'esito della sonda con le prove degli invii veri.
  *
  * La sonda resta la prima parola: se dice che la chiave è rifiutata, è così.
  * Ma un «sano» della sonda non vale contro le prove: se nelle ultime 24 ore
- * le email sono uscite dal canale di riserva e da questo nemmeno una, il
+ * il provider ha rifiutato delle email e non ne ha accettata nemmeno una, il
  * canale non consegna, qualunque cosa risponda a un corpo vuoto.
  */
 export function esitoEmailConProve(sonda: EsitoSalute, prove: ProveInvii | null): EsitoSalute {
   if (sonda.status !== "healthy" || !prove) return sonda;
-  if (prove.ripieghi24h <= 0 || prove.riuscite24h > 0) return sonda;
+  if (prove.rifiutate24h <= 0 || prove.riuscite24h > 0) return sonda;
 
   const pezzi = [
-    `Il provider non consegna: nelle ultime 24 ore ${prove.ripieghi24h} email sono uscite dal canale di riserva e nessuna da questo.`,
+    `Il provider non consegna: nelle ultime 24 ore ha rifiutato ${prove.rifiutate24h} email e non ne ha accettata nessuna.`,
   ];
   const errore = erroreProviderLeggibile(prove.ultimoErrore);
   if (errore) {

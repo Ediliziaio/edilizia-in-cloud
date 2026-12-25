@@ -51,7 +51,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
         <span className="text-xs text-muted-foreground">{tr(gruppi.length === 1 ? "{pagine} pagine · {n} bolla" : "{pagine} pagine · {n} bolle", { pagine: pdf.miniature.length, n: gruppi.length })}</span>
       </div>
       {proposta.senzaTesto > 0 && (
-        <p className="flex items-start gap-1.5 text-xs text-amber-800 dark:text-amber-300">
+        <p className="flex items-start gap-1.5 text-xs text-orange-800 dark:text-orange-300">
           <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
           {proposta.senzaTesto === pdf.miniature.length ? tr("È una scansione senza testo: ho tagliato a ogni pagina. Togli i tagli fra le pagine della stessa bolla.") : tr("Alcune pagine sono scansioni senza testo: ho tagliato a ogni pagina. Togli i tagli fra le pagine della stessa bolla.")}
         </p>
@@ -67,7 +67,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
                   aria-pressed={taglio}
                   aria-label={taglio ? tr("Togli il taglio prima di pagina {n}", { n: i + 1 }) : tr("Taglia prima di pagina {n}", { n: i + 1 })}
                   title={taglio ? tr("Togli il taglio") : tr("Taglia qui")}
-                  className={`mx-1 flex h-10 w-7 items-center justify-center rounded border ${taglio ? "border-primary bg-primary text-primary-foreground" : "border-dashed text-muted-foreground hover:bg-muted"}`}
+                  className={`mx-1 flex h-10 w-7 items-center justify-center rounded border ${taglio ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "border-dashed text-muted-foreground hover:bg-muted"}`}
                   onClick={() => cambia(i)}
                 >
                   <Scissors aria-hidden="true" className="h-3.5 w-3.5" />
@@ -85,7 +85,7 @@ export function DividiPdfPannello({ pdf, onDiviso, onTogli }: {
         <Button type="button" variant="outline" size="sm" disabled={lavoro} onClick={onTogli}>{tr("Togli questo PDF")}</Button>
         <Button type="button" variant="outline" size="sm" disabled={lavoro} onClick={() => void dividi(false)}>{tr("Dividi e scarica senza lettura AI")}</Button>
         <Button type="button" size="sm" disabled={lavoro} onClick={() => void dividi()}>
-          {lavoro && <Loader2 aria-hidden="true" className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+          {lavoro && <Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />}
           {gruppi.length === 1 ? tr("È una bolla sola: leggila") : tr("Dividi e leggi {n} bolle", { n: gruppi.length })}
         </Button>
       </div>

@@ -1,12 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
+import { SOTTODOMINI_RISERVATI } from "@/lib/marchio/indirizzi";
 
 export interface DomainBranding {
   id: string;
   company_id: string;
   platform_name: string | null;
   primary_color: string | null;
+  /** «Colore dei bottoni e delle evidenze». Vuoto = come il marchio. */
+  secondary_color: string | null;
+  accent_color: string | null;
   login_bg_color: string | null;
   login_logo_url: string | null;
   login_title: string | null;
@@ -24,7 +28,6 @@ export interface DomainBranding {
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "::1"]);
 const PLATFORM_ROOT_DOMAINS = ["ediliziaincloud.com", "ediliziaincloud.it"];
-const RESERVED_PLATFORM_SUBDOMAINS = new Set(["www", "app", "admin", "clienti", "lavori", "commercialista", "referral"]);
 const BLOCKED_CUSTOM_DOMAIN_ROOTS = ["ediliziaincloud.com", "ediliziaincloud.it", "supabase.co", "supabase.com"];
 const DOMAIN_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -44,7 +47,7 @@ function getPlatformSubdomain(hostname: string): string | null {
   const root = getPlatformRoot(hostname);
   if (!root || hostname === root) return null;
   const sub = hostname.slice(0, -(root.length + 1)).split(".")[0]?.toLowerCase();
-  if (!sub || RESERVED_PLATFORM_SUBDOMAINS.has(sub)) return null;
+  if (!sub || SOTTODOMINI_RISERVATI.has(sub)) return null;
   return sub;
 }
 
@@ -96,7 +99,7 @@ export function useBrandingByDomain() {
       // Try custom_domain match first
       const { data: byDomain } = await supabase
         .from("company_branding" as never)
-        .select("id, company_id, platform_name, primary_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
+        .select("id, company_id, platform_name, primary_color, secondary_color, accent_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
         .eq("custom_domain", hostname)
         .eq("custom_domain_verified", true)
         .eq("is_active", true)
@@ -109,7 +112,7 @@ export function useBrandingByDomain() {
       if (sub) {
         const { data: bySub } = await supabase
           .from("company_branding" as never)
-          .select("id, company_id, platform_name, primary_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
+          .select("id, company_id, platform_name, primary_color, secondary_color, accent_color, login_bg_color, login_logo_url, login_title, login_subtitle, logo_url, favicon_url, custom_domain, custom_domain_verified, custom_domain_cname, custom_domain_verified_at, subdomain, is_active, hide_platform_branding")
           .eq("subdomain", sub)
           .eq("is_active", true)
           .maybeSingle();

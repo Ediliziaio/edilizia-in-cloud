@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import VerticalWizardAiDialog from "@/components/quotes/VerticalWizardAiDialog";
+import { luogoENoteAi } from "@/lib/preventivi/schedaLavoroAi";
 import { PdfBlobLivePreviewPanel } from "@/components/shared/PdfBlobLivePreviewPanel";
 import { useFamilies } from "@/hooks/useFamilies";
 import { useSupplierProductLines } from "@/features/serramenti-listini/hooks/useSupplierProductLines";
@@ -118,6 +119,13 @@ export default function SerramentiConversationalAiDialog({
         base.servizi.length === 1 ? tr("1 servizio") : base.servizi.length ? tr("{n} servizi", { n: base.servizi.length }) : null,
       ].filter(Boolean).join(" · ") || tr("ancora niente: parti da zero")}
       companyId={base.progetto.company_id}
+      datiLavoro={luogoENoteAi({
+        // Senza un indirizzo del cantiere i lavori sono a casa del cliente, come nel PDF.
+        ...(base.progetto.cantiere_indirizzo || base.progetto.cantiere_citta
+          ? { via: base.progetto.cantiere_indirizzo, cap: base.progetto.cantiere_cap, citta: base.progetto.cantiere_citta, provincia: base.progetto.cantiere_provincia }
+          : { via: base.progetto.cliente_indirizzo, cap: base.progetto.cliente_cap, citta: base.progetto.cliente_citta, provincia: base.progetto.cliente_provincia }),
+        note: base.progetto.note_cliente,
+      })}
       current={base}
       onClose={onClose}
       fingerprint={wizardDraftFingerprint(detail)}
@@ -183,13 +191,13 @@ export default function SerramentiConversationalAiDialog({
           });
       }}
       preview={(draft) => (
-        <section className="rounded-2xl border bg-white p-3">
+        <section className="flex flex-col rounded-2xl border bg-white p-3 lg:h-full">
           <h2 className="font-semibold">{tr("Anteprima del modello Serramenti")}</h2>
           <p className="my-2 text-xs text-slate-500">
             {tr("Stesso PDF del wizard, incluse foto, disegni e schede del modello scelto.")}
           </p>
           {ready && !failed ? (
-            <div className="h-[65dvh]">
+            <div className="h-[65dvh] lg:h-auto lg:min-h-0 lg:flex-1">
               <PdfBlobLivePreviewPanel
                 depsKey={JSON.stringify([draft, template.data, company.data])}
                 debounceMs={1000}

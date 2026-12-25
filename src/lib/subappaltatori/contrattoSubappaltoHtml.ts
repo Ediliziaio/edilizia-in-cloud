@@ -13,6 +13,7 @@
  * idoneità tecnico-professionale, POS), art. 27 D.Lgs. 81/2008 (patente a crediti),
  * DURC, art. 17 c. 6 lett. a-ter DPR 633/1972 (reverse charge in edilizia).
  */
+import { RIGA_DA_COMPILARE, leggiValoriContratto, riempiAMano, riempiAutomatici } from "@/lib/condizioni/campi";
 import { testoPiano } from "../../../supabase/functions/_shared/condizioniArchivio";
 import { conPunto } from "../../../supabase/functions/_shared/punteggiatura";
 import { normaAllaData } from "../../../shared/fiscale/riferimentiNormativiIva";
@@ -59,7 +60,7 @@ export interface DatiContrattoSubappalto {
   /** Aliquota IVA della ditta: 0 = reverse charge (il caso normale nel subappalto edile). */
   ivaPct?: number;
   /** Logo dell'impresa affidataria (Impostazioni → Profilo aziendale), già letto come data URL. */
-  veste?: { logoUrl: string | null; companyId?: string | null; colore?: string | null };
+  veste?: { logoUrl: string | null; companyId?: string | null; colore?: string | null; coloreSecondario?: string | null };
   commessa: { codice: string; descrizione: string; indirizzoCantiere: string; cliente: string };
   descrizioneLavori: string;
   importo: number;
@@ -84,6 +85,10 @@ export interface DatiContrattoSubappalto {
   articoliPersonalizzati?: Record<string, string>;
   /** Le clausole di «Contratti e condizioni» per i subappalti (09/11/2026). */
   clausoleArchivio?: ClausolaDelContratto[];
+  /** Lascia i {{campi}} come sono: serve a chi riscrive gli articoli. */
+  campiGrezzi?: boolean;
+  /** I valori dei campi {{contratto.…}} per questo contratto (22/12/2026). */
+  valoriCampi?: Record<string, string>;
   /** I dati societari dell'impresa, per il piè di pagina. */
   societarie?: string[];
 }
@@ -92,6 +97,27 @@ export interface ClausolaDelContratto { titolo: string; testo: string; vessatori
 
 /** Dove resta scritto, sul contratto, il testo delle clausole mandato in firma. */
 export const CHIAVE_CLAUSOLE_FISSATE = "__clausole_archivio";
+
+/** Dove stanno, sul contratto, i valori dei campi {{contratto.…}}: penali, date, percentuali di quel cantiere. */
+export const CHIAVE_VALORI_CAMPI = "__valori_campi";
+export function valoriCampiDelContratto(c: { articoli_personalizzati?: unknown }): Record<string, string> {
+  const v = (c.articoli_personalizzati as Record<string, unknown> | null | undefined)?.[CHIAVE_VALORI_CAMPI];
+  try { return typeof v === "string" ? leggiValoriContratto(JSON.parse(v)) : {}; } catch { return {}; }
+}
+/** Tutto il testo che può contenere campi: gli articoli riscritti e le clausole dell'archivio. */
+export const testoConCampiSubappalto = (d: Pick<DatiContrattoSubappalto, "articoliPersonalizzati" | "clausoleArchivio">): string =>
+  [...Object.entries(d.articoliPersonalizzati ?? {}).filter(([k]) => !k.startsWith("__")).map(([, v]) => v), ...(d.clausoleArchivio ?? []).map((c) => c.testo)].join("\n");
+const riempiCampi = (testo: string, d: DatiContrattoSubappalto): string => {
+  if (d.campiGrezzi || !testo.includes("{{")) return testo;
+  const automatici = riempiAutomatici(testo, {
+    company: { name: d.committente.ragioneSociale, vat_number: d.committente.partitaIva, address: d.committente.indirizzo, email: d.committente.email, phone: d.committente.telefono },
+    quote: { quote_number: d.numero, client_name: d.commessa.cliente, created_at: d.dataStipula, total: d.importo },
+    cantiere: { indirizzo: d.commessa.indirizzoCantiere },
+  });
+  const valori = Object.fromEntries(Object.entries(d.valoriCampi ?? {}).map(([k, v]) => [`contratto.${k}`, v]));
+  // Quello che manca esce come riga da riempire: mai «{{…}}» davanti alla ditta.
+  return riempiAMano(automatici, valori).replace(/\{\{[^{}]*\}\}/g, RIGA_DA_COMPILARE);
+};
 
 /** Le clausole del modello in testo semplice: quello che si stampa e che si fissa. */
 export function clausoleDelModelloSubappalto(modello: { clausole?: Array<{ titolo?: string | null; testo?: string | null; vessatoria?: boolean | null }> | null } | null | undefined): ClausolaDelContratto[] {
@@ -363,6 +389,7 @@ export function articoliContratto(d: DatiContrattoSubappalto): ArticoloContratto
   art.push({ titolo: "Allegati", paragrafi: [
     `Sono allegati al contratto: ${d.elencoLavori?.length ? "" : "elenco dei lavori e "}modalità di pagamento; visura camerale, DURC e certificato assicurativo del Subappaltatore; cronoprogramma; disegni tecnici di cantiere; schede tecniche di materiali e componenti.`,
   ] });
+  for (const a of art) a.paragrafi = a.paragrafi.map((p) => riempiCampi(p, d));
   return art;
 }
 
@@ -523,5 +550,5 @@ export function articoliConDatiDelContratto(): Set<string> {
 /** I dati da cui si calcolano i testi base degli articoli: senza le aggiunte del singolo contratto (obblighi
  * specifici, garanzie, note), che restano in coda da sole e non devono finire nei testi personalizzati. */
 export function datiPerTestiBase(d: DatiContrattoSubappalto): DatiContrattoSubappalto {
-  return { ...d, obblighi: null, garanzie: null, note: null };
+  return { ...d, obblighi: null, garanzie: null, note: null, campiGrezzi: true };
 }

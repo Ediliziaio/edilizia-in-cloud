@@ -35,7 +35,7 @@ export const ODA_STATUS_COLORS: Record<string, string> = {
   bozza: "bg-muted text-muted-foreground",
   inviato: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
   confermato: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-  parziale: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
+  parziale: "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-300",
   ricevuto: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
   annullato: "bg-destructive/10 text-destructive",
 };
@@ -45,7 +45,7 @@ export const ODA_STATUS_CHIP_VARIANT: Record<string, "default" | "green" | "oran
   bozza: "default",
   inviato: "blue",
   confermato: "green",
-  parziale: "yellow",
+  parziale: "orange",
   ricevuto: "green",
   annullato: "red",
 };

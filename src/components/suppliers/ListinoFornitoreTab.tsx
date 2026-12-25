@@ -22,6 +22,8 @@
  * l'editor interno (con key) si inizializza dai props. Niente setState
  * negli effect.
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
+import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -92,6 +94,8 @@ export function ListinoFornitoreTab({ supplierId }: { supplierId: string }) {
   // Le voci modificate e non salvate vivono dentro l'editor: cambiando listino
   // l'editor si rimonta e le perderebbe in silenzio, quindi prima si chiede.
   const [sporco, setSporco] = useState(false);
+  // Cambiando scheda, fornitore o pagina: stessa domanda delle altre impostazioni.
+  useSettingsDraftGuard(sporco);
   const [listinoBozza, setListinoBozza] = useState<TestataListino | null>(null);
   const [daConfermare, setDaConfermare] = useState<string | null>(null);
   const permessi = usePermissions();
@@ -241,6 +245,7 @@ export function ListinoFornitoreTab({ supplierId }: { supplierId: string }) {
           key={`${companyId}:${supplierId}:${corrente?.id ?? "nuovo"}:${ricaricaEditor}`}
           supplierId={supplierId}
           inVigore={!corrente || !fuoriVigore}
+          modificato={sporco}
           onModificato={() => {
             if (!sporco) setListinoBozza(corrente ?? null);
             setSporco(true);
@@ -416,12 +421,12 @@ function ValiditaListino({
     valore: string,
     scrivi: (v: string) => void,
   ) => (
-    <div className="flex items-center gap-1.5">
+    <div className="flex min-w-0 items-center gap-1.5 max-sm:flex-col max-sm:items-start max-sm:gap-1">
       <Label htmlFor={`${quale}-${listino.id}`} className="text-xs text-muted-foreground">{etichettaCampo}</Label>
       <Input
         id={`${quale}-${listino.id}`}
         type="date"
-        className="h-8 w-[9.5rem] text-sm"
+        className="h-8 w-[9.5rem] text-sm max-sm:w-full dark:[color-scheme:dark]"
         value={valore}
         disabled={!puoModificare}
         aria-invalid={rovesciato || undefined}
@@ -433,7 +438,7 @@ function ValiditaListino({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-3"
+      className="flex flex-wrap items-center gap-3 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2"
       // Passare da una data all'altra non e' «aver finito»: si salva solo quando
       // il fuoco esce dal gruppo.
       onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) chiudi(); }}
@@ -452,6 +457,7 @@ function ListinoEditor({
   supplierId,
   esistente,
   inVigore,
+  modificato,
   onModificato,
   onSalvato,
   onRicarica,
@@ -460,6 +466,8 @@ function ListinoEditor({
   esistente: ListinoEsistente;
   /** Falso quando il listino aperto e' scaduto o non ancora in vigore: il toast non deve promettere suggerimenti. */
   inVigore: boolean;
+  /** «Salva» compare solo quando c'è qualcosa da salvare. */
+  modificato: boolean;
   /** Si chiama alla prima modifica: il guscio deve sapere che c'e' del lavoro da salvare. */
   onModificato: () => void;
   onSalvato: () => void;
@@ -594,17 +602,23 @@ function ListinoEditor({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          placeholder={t("Cerca per codice o descrizione…")}
+      <div className="flex items-center gap-2 sm:flex-wrap">
+        {voci.length > 0 && <Input
+          aria-label={t("Cerca per codice o descrizione…")}
+          placeholder="Cerca voce…"
           value={filtro}
           onChange={(e) => setFiltro(e.target.value)}
-          className="h-9 max-w-xs"
-        />
-        <div className="flex-1" />
+          className="h-9 min-w-0 max-sm:flex-1 sm:max-w-xs"
+        />}
+        <div className={voci.length > 0 ? "flex-1 max-sm:hidden" : "flex-1"} />
         {puoModificare && (
           <>
-            <Button variant="outline" size="sm" disabled={primaCreazioneInCorso} onClick={() => setIncollaAperto(true)}>
+            {/* Sta prima degli altri: quando compare, gli altri pulsanti non si spostano. */}
+            {modificato && <Button size="sm" disabled={salvaMutation.isPending || conflitto} onClick={() => salvaMutation.mutate({ righe: voci, versioneBozza: modifiche.current })}>
+              {salvaMutation.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              {t("Salva listino")}
+            </Button>}
+            <Button variant="outline" size="sm" className="max-sm:hidden" disabled={primaCreazioneInCorso} onClick={() => setIncollaAperto(true)}>
               <ClipboardPaste className="h-4 w-4 mr-1" />{t("Incolla da Excel")}
             </Button>
             <Button
@@ -621,10 +635,6 @@ function ListinoEditor({
             >
               <Plus className="h-4 w-4 mr-1" />{t("Voce")}
             </Button>
-            <Button size="sm" disabled={salvaMutation.isPending || conflitto} onClick={() => salvaMutation.mutate({ righe: voci, versioneBozza: modifiche.current })}>
-              {salvaMutation.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
-              {t("Salva listino")}
-            </Button>
           </>
         )}
       </div>
@@ -639,16 +649,21 @@ function ListinoEditor({
       )}
 
       {voci.length === 0 ? (
-        <p className="text-sm text-muted-foreground py-6 text-center">
+        <p className="rounded-xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
           {puoModificare
-            ? t("Nessuna voce. Incolla il listino dal foglio Excel del fornitore, o aggiungi le voci una per una. Codice e descrizione contano: sono la chiave con cui il prezzo viene suggerito sugli ordini.")
+            ? (
+                <>
+                  Nessuna voce. Aggiungi le voci<span className="max-sm:hidden"> o incolla il listino da Excel</span>: i prezzi verranno proposti negli ordini.
+                  <span className="sm:hidden"> Da computer puoi incollarlo da Excel.</span>
+                </>
+              )
             : t("Nessuna voce in questo listino.")}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-md border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/50 text-muted-foreground">
+        <div className="overflow-x-auto rounded-xl border bg-card">
+          <TabellaASchede className="w-full text-sm max-sm:block">
+            <thead className="max-sm:hidden">
+              <tr className="border-b text-xs text-muted-foreground">
                 <th className="text-left p-2 font-medium w-28">{t("Codice")}</th>
                 <th className="text-left p-2 font-medium">{t("Descrizione")}</th>
                 <th className="text-left p-2 font-medium w-16">{t("U.m.")}</th>
@@ -658,13 +673,14 @@ function ListinoEditor({
                 <th className="w-10 p-2"></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block">
               {visibili.map((v) => (
-                <tr key={v.id} className="border-b last:border-0">
-                  <td className="p-1">
+                <tr key={v.id} className="border-b align-top last:border-0 max-sm:grid max-sm:grid-cols-[1fr_1fr_1fr_2.5rem] max-sm:gap-x-1 max-sm:p-2">
+                  <td className="p-1 max-sm:order-2">
+                    <span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">{t("Codice")}</span>
                     <Input aria-label={t("Codice voce {voce}", { voce: v.codice || v.descrizione || v.id })} value={v.codice} onChange={(e) => aggiorna(v.id, { codice: e.target.value })} readOnly={!puoModificare || primaCreazioneInCorso} className="h-8 text-sm" />
                   </td>
-                  <td className="p-1">
+                  <td className="p-1 max-sm:order-1 max-sm:col-span-4">
                     <div className="flex items-center gap-2">
                       {v.immagine_url && (
                         <img
@@ -684,10 +700,12 @@ function ListinoEditor({
                       <p className="px-1 pt-1 text-xs text-muted-foreground">{v.configurazione_serramento.serie}</p>
                     ) : null}
                   </td>
-                  <td className="p-1">
+                  <td className="p-1 max-sm:order-3">
+                    <span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">{t("U.m.")}</span>
                     <Input aria-label={t("Unità di misura voce {voce}", { voce: v.codice || v.descrizione || v.id })} value={v.unita} onChange={(e) => aggiorna(v.id, { unita: e.target.value })} readOnly={!puoModificare || primaCreazioneInCorso} className="h-8 text-sm" />
                   </td>
-                  <td className="p-1">
+                  <td className="p-1 max-sm:order-4">
+                    <span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">{t("Prezzo")}</span>
                     <Input
                       aria-label={t("Prezzo voce {voce}", { voce: v.codice || v.descrizione || v.id })}
                       type="number" min={0} step="0.01"
@@ -697,7 +715,8 @@ function ListinoEditor({
                       className="h-8 text-sm text-right"
                     />
                   </td>
-                  <td className="p-1">
+                  <td className="p-1 max-sm:order-6">
+                    <span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">{t("Sconto %")}</span>
                     <Input
                       aria-label={t("Sconto percentuale voce {voce}", { voce: v.codice || v.descrizione || v.id })}
                       type="number" min={0} max={100} step="0.5"
@@ -707,10 +726,11 @@ function ListinoEditor({
                       className="h-8 text-sm text-right"
                     />
                   </td>
-                  <td className="p-2 text-right font-medium tabular-nums">
+                  <td className="p-2 pt-2.5 text-right font-medium tabular-nums max-sm:order-7 max-sm:col-span-2 max-sm:self-end max-sm:text-left">
+                    <span className="mr-1 text-xs font-normal text-muted-foreground sm:hidden" aria-hidden="true">{t("Netto")}</span>
                     {Number.isFinite(v.prezzo) ? formatCurrency(prezzoNetto(v.prezzo, v.sconto_pct)) : "—"}
                   </td>
-                  <td className="p-1 text-center">
+                  <td className="p-1 text-center max-sm:order-5 max-sm:self-end">
                     {puoModificare && (
                       <Button
                         variant="ghost" size="icon" className="h-8 w-8"
@@ -724,7 +744,7 @@ function ListinoEditor({
                 </tr>
               ))}
             </tbody>
-          </table>
+          </TabellaASchede>
         </div>
       )}
 

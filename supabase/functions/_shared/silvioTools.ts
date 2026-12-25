@@ -25,6 +25,7 @@ type SupabaseClient = any;
 import { chargeDirectAiCall, estimateEmbeddingUsage } from "./directAiLedger.ts";
 import { normalizzaStatoPreventivo } from "./statoPreventivo.ts";
 import { buildDdtCarico } from "./ddtCarico.ts";
+import { istanteItaliano } from "./oraItaliana.ts";
 import { silvioOrderReport } from "./silvioOrderReport.ts";
 import { silvioCalcolaPiano, silvioApplicaPiano, silvioPrevediRitardi } from "./silvioPianoCantiere.ts";
 import { compattaCarico } from "./allocazioneOperai.ts";
@@ -450,7 +451,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         .slice(0, 15);
       return { kpi: normalized.kpi, meta: normalized.meta, n_commesse: righe.length, commesse_a_margine_piu_basso: critiche,
         commesse_dati_da_completare: righe.filter(row => !row.dati_economici_completi).slice(0, 15),
-        nota: "Margini sui costi registrati, non utili finali. Commesse senza costi escluse dai KPI di margine. " +
+        nota: "Margine = contratto e varianti meno costi registrati finora: a lavori in corso non è il guadagno, dillo. Commesse senza costi escluse dai KPI di margine. " +
           "La proiezione è lineare e disponibile solo dal 20% di avanzamento: non è una previsione certa. " +
           "Per completezza dei dati e dettaglio costi usa report_commessa." };
     },
@@ -4820,8 +4821,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       const quando = String(args?.data_ora ?? "").trim();
       if (quando) {
         const m = quando.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?$/);
-        if (!m) return { error: "data_ora non valida: usa YYYY-MM-DD oppure YYYY-MM-DD HH:MM." };
-        scheduledAt = new Date(`${m[1]}T${m[2] ?? "09:00"}:00`).toISOString();
+        scheduledAt = m ? istanteItaliano(m[1], m[2] ?? "09:00") : null;
+        if (!scheduledAt) return { error: "data_ora non valida: usa YYYY-MM-DD oppure YYYY-MM-DD HH:MM." };
       }
 
       // Cliente e tecnico: stessa logica degli altri tool (clienti = role customer,
@@ -6072,6 +6073,8 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       if (dataPrev && !/^\d{4}-\d{2}-\d{2}$/.test(dataPrev)) return { error: "Data prevista non valida: usa YYYY-MM-DD." };
       const oraPrev = String(args?.ora_prevista ?? "").trim();
       if (oraPrev && !/^([01]\d|2[0-3]):[0-5]\d$/.test(oraPrev)) return { error: "Ora prevista non valida: usa HH:MM." };
+      const previsto = dataPrev ? istanteItaliano(dataPrev, oraPrev || "09:00") : null;
+      if (dataPrev && !previsto) return { error: "Data prevista non valida: usa YYYY-MM-DD." };
 
       const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
@@ -6145,7 +6148,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
           fonte: ctx.channel === "whatsapp" ? "campo" : "api",
           assigned_to: assignedTo,
           indirizzo_intervento: String(args?.indirizzo ?? "").trim().slice(0, 300) || null,
-          data_intervento_prevista: dataPrev ? new Date(`${dataPrev}T${oraPrev || "09:00"}:00`).toISOString() : null,
+          data_intervento_prevista: previsto,
         })
         .select("id")
         .single();
@@ -7180,7 +7183,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
         return null;
       };
       const dataIso = toIso(args?.data);
-      const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toISOString().slice(0, 10);
+      const scadenzaIso = toIso(args?.scadenza) ?? dataIso ?? new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
       const ibanRaw = args?.iban ? args.iban.toString().trim() : null;
       // Match fornitore (suppliers per ragione sociale).
       let fornitoreMatchId: string | null = null;
@@ -7801,7 +7804,7 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
       type: "function",
       function: {
         name: "registra_assenza",
-        description: "Registra assenza dipendente (ferie/malattia/infortunio/permesso/legge 104/maternità/sciopero). Status iniziale 'pending', richiede approvazione admin.",
+        description: "Registra assenza dipendente (ferie/malattia/infortunio/permesso/legge 104/maternità/sciopero). Crea una richiesta in attesa in Personale > Richieste: vale solo dopo l'approvazione. Per poche ore usa un solo giorno e ore_giorno.",
         parameters: {
           type: "object",
           properties: {
@@ -8186,22 +8189,22 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   // ═════════════════════════════════════════════════════════════════════════
 
   genera_lipe_trimestrale: {
-    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Genera Liquidazione Periodica IVA trimestrale (LIPE).", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
+    schema: { type: "function", function: { name: "genera_lipe_trimestrale", description: "Stato della LIPE di un trimestre: periodi confermati, mancanti, scadenza, protocollo. Non la genera né la trasmette (l'XML si scarica dall'app). Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, quarter: { type: "integer", minimum: 1, maximum: 4 } }, required: ["year", "quarter"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_lipe_trimestrale", { p_company_id: ctx.companyId, p_year: args?.year, p_quarter: args?.quarter }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "yellow", domain: "fattura",
-    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026): su
-    // WhatsApp un «Sì» al telefono li avrebbe generati senza rileggerli.
+    // Dal 22/12/2026 legge: prima creava una riga vuota e la chiamava «LIPE generata».
+    allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "safe", domain: "fattura",
+    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026).
     allowedChannels: ["internal_chat", "web_persona", "mobile"],
   },
 
   genera_f24_mese: {
-    schema: { type: "function", function: { name: "genera_f24_mese", description: "Genera F24 mensile (ritenute + INPS + IVA).", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
+    schema: { type: "function", function: { name: "genera_f24_mese", description: "F24 a registro per un mese: da pagare, arretrati e pagati. Non ne crea. Riporta user_message.", parameters: { type: "object", properties: { year: { type: "integer" }, month: { type: "integer", minimum: 1, maximum: 12 } }, required: ["year", "month"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_genera_f24_mese", { p_company_id: ctx.companyId, p_year: args?.year, p_month: args?.month }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista", "controller", "amministrazione"], riskLevel: "yellow", domain: "fattura",
-    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026): su
-    // WhatsApp un «Sì» al telefono li avrebbe generati senza rileggerli.
+    // Dal 22/12/2026 legge il registro: la composizione automatica era già stata tolta e questo strumento dava solo errore.
+    allowedPersonas: ["silvio", "commercialista", "controller", "amministrazione"], riskLevel: "safe", domain: "fattura",
+    // Adempimenti fiscali solo dall'app, con la pagina davanti (18/10/2026).
     allowedChannels: ["internal_chat", "web_persona", "mobile"],
   },
 
@@ -8216,18 +8219,14 @@ export const SILVIO_TOOLS: Record<string, SilvioTool> = {
   },
 
   verifica_quadrature_contabili: {
-    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Verifica quadrature contabili per periodo (IVA esigibile/detraibile, ritenute).", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
+    schema: { type: "function", function: { name: "verifica_quadrature_contabili", description: "Controlla le scritture di un periodo (max un anno): Dare/Avere, documenti fuori dal giornale, IVA non registrata, banca diversa dai conti. Riporta user_message e warnings.", parameters: { type: "object", properties: { period_start: { type: "string", format: "date" }, period_end: { type: "string", format: "date" } }, required: ["period_start", "period_end"] } } },
     executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_verifica_quadrature_contabili", { p_company_id: ctx.companyId, p_period_start: args?.period_start, p_period_end: args?.period_end }),
     allowedRoles: ["super_admin", "company_admin", "accountant"],
     allowedPersonas: ["silvio", "commercialista", "controller", "cfo", "*"], riskLevel: "safe", domain: "fattura",
   },
 
-  invia_lipe_ade: {
-    schema: { type: "function", function: { name: "invia_lipe_ade", description: "Invia LIPE all'Agenzia Entrate (action red, richiede HITL).", parameters: { type: "object", properties: { report_id: { type: "string" } }, required: ["report_id"] } } },
-    executor: async (args, ctx) => callRpc(ctx.supabase, "silvio_tool_invia_lipe_ade", { p_company_id: ctx.companyId, p_report_id: args?.report_id }),
-    allowedRoles: ["super_admin", "company_admin", "accountant"],
-    allowedPersonas: ["silvio", "commercialista"], riskLevel: "red", domain: "fattura",
-  },
+  // `invia_lipe_ade` è uscito dal catalogo il 22/12/2026: non trasmetteva niente e scriveva «inviata» sul periodo, che poi
+  // non si riapriva più. Che da qui la LIPE non parte lo dice genera_lipe_trimestrale.
 
   // ═════════════════════════════════════════════════════════════════════════
   // MP-HR-03 — tolti il 2/11/2026: leggevano employee_skills, sempre vuota, o rimandavano a una funzione mai scritta. Il carico vero è get_employees_workload.

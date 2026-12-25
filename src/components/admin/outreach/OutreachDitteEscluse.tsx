@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { Building2, Plus, Trash2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Conferma } from "./ConfermaAzione";
@@ -102,16 +104,11 @@ export function OutreachDitteEscluse({ companyId }: { companyId: string }) {
   const nDomini = righe.filter((r) => r.scope === "domain").length;
 
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <div className="flex flex-wrap items-baseline gap-x-2 border-b border-border bg-muted/30 px-3 py-2">
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground"><Building2 className="h-4 w-4 text-muted-foreground" /> Ditte escluse · {righe.length}</span>
-        <span className="text-xs text-muted-foreground">
-          Chi ha risposto «no» esclude tutta la sua impresa, da ogni brand{nDomini ? `; ${nDomini} ${nDomini === 1 ? "dominio escluso" : "domini esclusi"} a mano` : ""}.
-        </span>
-      </div>
+    <Riquadro titolo={<>Ditte escluse <span className="tabular-nums text-muted-foreground">({righe.length})</span></>} icona={Building2} tabella
+      nota={<>Chi ha risposto «no» esclude tutta la sua impresa, da ogni brand{nDomini ? `; ${nDomini} ${nDomini === 1 ? "dominio escluso" : "domini esclusi"} a mano` : ""}.</>}>
       {/* Escludere un dominio intero: una riga, come l'aggiunta di indirizzi. */}
       <form
-        className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2"
+        className="flex flex-wrap items-center gap-2 border-b px-3 py-2"
         onSubmit={(e) => { e.preventDefault(); if (dominio.trim()) escludi.mutate(); }}
       >
         <Input value={dominio} onChange={(e) => setDominio(e.target.value)} placeholder="impresa.it, o un indirizzo o un link"
@@ -123,47 +120,40 @@ export function OutreachDitteEscluse({ companyId }: { companyId: string }) {
         </Button>
       </form>
       {righe.length === 0 ? (
-        <p className="px-3 py-4 text-xs text-muted-foreground">Nessuna ditta esclusa.</p>
+        <p className="px-3 py-4 text-sm text-muted-foreground">Nessuna ditta esclusa.</p>
       ) : (
-        <div className="max-h-[280px] overflow-auto">
-          <table className="w-full table-fixed text-xs sm:table-auto">
-            <thead className="sticky top-0 bg-card">
-              <tr className="border-b border-border text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                <th className="px-3 py-1.5">Ditta</th>
-                <th className="px-2 py-1.5 max-sm:hidden">Zona</th>
-                <th className="px-2 py-1.5 max-sm:hidden">Perché</th>
-                <th className="px-2 py-1.5 max-sm:hidden">Brand che scriveva</th>
-                <th className="w-20 px-2 py-1.5 text-right">Dal</th>
-                <th className="w-9 px-1 py-1.5"><span className="sr-only">Azioni</span></th>
-              </tr>
-            </thead>
-            <tbody>
-              {righe.map((r) => {
-                const d = r.scope === "company" ? q.data?.ditte.get(r.value) : undefined;
-                return (
-                  <tr key={r.id} className="border-b border-border/60 last:border-0">
-                    <td className="max-w-[260px] truncate px-3 py-1.5 text-foreground" title={d?.ragione_sociale ?? r.value}>
-                      {r.scope === "domain" ? <span className="font-mono">@{r.value}</span> : d?.ragione_sociale ?? <span className="text-muted-foreground">ditta non più in archivio</span>}
-                    </td>
-                    <td className="px-2 py-1.5 text-muted-foreground max-sm:hidden">{[d?.citta, d?.provincia].filter(Boolean).join(" · ") || "—"}</td>
-                    <td className="px-2 py-1.5 text-muted-foreground max-sm:hidden" title={r.note ?? undefined}>{r.motivo === "manuale" && r.note ? r.note : MOTIVO[r.motivo] ?? r.motivo}</td>
-                    <td className="px-2 py-1.5 text-muted-foreground max-sm:hidden">{r.brand_origine ? q.data?.brand.get(r.brand_origine) ?? "—" : "—"}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-muted-foreground">{format(new Date(r.created_at), "dd/MM/yy")}</td>
-                    <td className="px-1 py-1 text-right">
-                      {r.scope === "domain" && (
-                        <Button size="sm" variant="ghost" className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
-                          onClick={() => setDaTogliere(r)} disabled={togli.isPending}
-                          title="Togli l'esclusione" aria-label={`Togli l'esclusione di ${r.value}`}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <Table wrapperClassName="max-h-72">
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow>
+              <TableHead>Ditta</TableHead><TableHead className="max-sm:hidden">Zona</TableHead><TableHead className="max-sm:hidden">Perché</TableHead><TableHead className="max-sm:hidden">Brand che scriveva</TableHead><TableHead>Dal</TableHead><TableHead><span className="sr-only">Azioni</span></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {righe.map((r) => {
+              const d = r.scope === "company" ? q.data?.ditte.get(r.value) : undefined;
+              const perche = r.motivo === "manuale" && r.note ? r.note : MOTIVO[r.motivo] ?? r.motivo;
+              return (
+                <TableRow key={r.id}>
+                  <TableCell className="max-w-44 truncate font-medium sm:max-w-80" title={d?.ragione_sociale ?? r.value}>
+                    {r.scope === "domain" ? `@${r.value}` : d?.ragione_sociale ?? <span className="font-normal text-muted-foreground">ditta non più in archivio</span>}
+                  </TableCell>
+                  <TableCell className="max-sm:hidden">{[d?.citta, d?.provincia].filter(Boolean).join(" · ") || "—"}</TableCell>
+                  <TableCell className="max-w-80 truncate max-sm:hidden" title={r.note ?? perche}>{perche}</TableCell>
+                  <TableCell className="max-sm:hidden">{r.brand_origine ? q.data?.brand.get(r.brand_origine) ?? "—" : "—"}</TableCell>
+                  <TableCell className="tabular-nums">{format(new Date(r.created_at), "dd/MM/yy")}</TableCell>
+                  <TableCell className="!py-1 text-right">
+                    {r.scope === "domain" && (
+                      <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                        onClick={() => setDaTogliere(r)} disabled={togli.isPending} title="Togli l'esclusione" aria-label={`Togli l'esclusione di ${r.value}`}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
+          </TableBody>
+        </Table>
       )}
       <Conferma
         aperta={!!daTogliere}
@@ -173,6 +163,6 @@ export function OutreachDitteEscluse({ companyId }: { companyId: string }) {
         conferma="Togli l'esclusione"
         onConferma={() => { if (daTogliere) togli.mutate(daTogliere); }}
       />
-    </div>
+    </Riquadro>
   );
 }

@@ -310,7 +310,7 @@ export default function OnboardingVertical() {
                     <div
                       className={cn(
                         "inline-flex h-10 w-10 items-center justify-center rounded-lg transition-colors",
-                        isSelected ? "bg-primary text-primary-foreground" : !color && "bg-muted text-foreground",
+                        isSelected ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : !color && "bg-muted text-foreground",
                       )}
                       style={!isSelected && color ? { backgroundColor: `${color}1a`, color } : undefined}
                     >

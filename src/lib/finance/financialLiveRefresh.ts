@@ -3,7 +3,8 @@ export function createFinancialLiveRefresh(options: {
   busy: () => boolean;
   active: () => boolean;
   fingerprint: () => Promise<string>;
-  refresh: () => Promise<unknown>;
+  /** `primaVolta`: non c'è ancora un'impronta con cui confrontare quella appena letta. */
+  refresh: (primaVolta: boolean) => Promise<unknown>;
   visible: () => boolean;
   online: () => boolean;
 }) {
@@ -30,7 +31,7 @@ export function createFinancialLiveRefresh(options: {
       const current = await options.fingerprint();
       if (disposed) return;
       if (options.busy() || !options.visible() || !options.online()) { pending = true; return; }
-      if (current !== previous) await options.refresh();
+      if (current !== previous) await options.refresh(previous === undefined);
       if (!disposed) previous = current;
       failures = 0;
     } catch {

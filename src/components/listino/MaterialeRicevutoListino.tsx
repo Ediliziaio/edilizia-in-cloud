@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface Fonte {
@@ -67,8 +68,8 @@ function PropostaListino({ companyId, tipo, documento, fonte, riga, dopo }: Font
     }
   }
 
-  return <div className="w-full space-y-1 text-xs">
-    {!proposta && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void verifica()}>
+  return <div className={cn("space-y-1 text-xs", (proposta || esito || errore) && "w-full")}>
+    {!proposta && <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={busy} onClick={() => void verifica()}>
       {t("Verifica nel listino")}
     </Button>}
     {esito && <p role="status">{esito}</p>}

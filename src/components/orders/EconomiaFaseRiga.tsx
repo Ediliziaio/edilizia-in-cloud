@@ -77,7 +77,8 @@ export function CampoVenduto({
 }: {
   economia: EconomiaFase;
   nomeFase: string;
-  onSalva: (importo: number | null) => void;
+  /** `false`: non è stato scritto (superamento non confermato), il campo torna com'era. */
+  onSalva: (importo: number | null) => void | Promise<boolean>;
   /** In una tabella il campo sembra testo finché non ci si passa sopra o lo si usa. */
   inTabella?: boolean;
 }) {
@@ -110,7 +111,9 @@ export function CampoVenduto({
     }
     setErrore(false);
     setTesto(testoDi(valore));
-    if (valore !== scritto) onSalva(valore);
+    if (valore !== scritto) void Promise.resolve(onSalva(valore)).then((salvato) => {
+      if (salvato === false && !inScrittura.current) setTesto(testoDi(scritto));
+    });
   };
 
   return (
@@ -149,7 +152,7 @@ export function CampoVenduto({
 function Cifra({ titolo, children, nota, className }: { titolo: string; children: ReactNode; nota?: ReactNode; className?: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[11px] text-muted-foreground">{titolo}</dt>
+      <dt className="text-xs text-muted-foreground">{titolo}</dt>
       <dd className={cn("flex h-8 items-center gap-2 text-sm font-semibold tabular-nums text-foreground", className)}>{children}</dd>
       {nota && <dd className="text-[11px] leading-tight text-muted-foreground">{nota}</dd>}
     </div>
@@ -179,7 +182,7 @@ export function EconomiaFaseRiga({
   vedeCosti: boolean;
   vedeMargini: boolean;
   /** Chi può scrivere il venduto della fase. */
-  onSalvaVenduto?: (importo: number | null) => void;
+  onSalvaVenduto?: (importo: number | null) => void | Promise<boolean>;
 }) {
   const tr = useT();
   if (!vedeVenduto && !vedeCosti) return null;
@@ -195,9 +198,9 @@ export function EconomiaFaseRiga({
         : null;
 
   return (
-    <div className="flex flex-wrap items-start gap-2">
-      <span className="w-24 shrink-0 pt-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:w-full">{tr("Economia")}</span>
-      <dl className="grid min-w-0 flex-1 grid-cols-2 gap-x-8 gap-y-3 lg:grid-cols-4">
+    <section aria-label={tr("Economia")} className="space-y-1.5 rounded-xl border px-3 py-2">
+      <h4 className="text-[13px] font-semibold">{tr("Economia")}</h4>
+      <dl className="grid min-w-0 grid-cols-2 gap-x-8 gap-y-3 lg:grid-cols-4">
         {vedeVenduto && (
           <Cifra titolo={tr("Venduto")} nota={notaVenduto}>
             {onSalvaVenduto
@@ -226,6 +229,6 @@ export function EconomiaFaseRiga({
           </Cifra>
         )}
       </dl>
-    </div>
+    </section>
   );
 }

@@ -1,5 +1,8 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
+import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -8,7 +11,7 @@ import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import MargineVociDetail from "@/components/marginalita/MargineVociDetail";
 import { supabase } from "@/integrations/supabase/client";
-import { loadArchivedOrderIds, excludeArchivedOrders } from "@/lib/orders/archivedOrderScope";
+import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { formatCurrency } from "@/lib/formatters";
@@ -39,7 +42,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import {
+import { PieChart,
   Search,
   BarChart3,
   ArrowUpRight,
@@ -285,7 +288,7 @@ function MarginHealthBadge({ perc, target }: { perc: number; target: number }) {
     return <Badge className="border border-red-200 bg-red-100 text-red-800">{t("In perdita")}</Badge>;
   }
   if (fascia === "sotto_target") {
-    return <Badge className="border border-orange-200 bg-orange-100 text-orange-800">{t("Sotto target")}</Badge>;
+    return <Badge className="border border-allerta-200 bg-allerta-100 text-allerta-800">{t("Sotto target")}</Badge>;
   }
   if (fascia === "da_monitorare") {
     return <Badge className="border border-amber-200 bg-amber-100 text-amber-800">{t("Da monitorare")}</Badge>;
@@ -314,60 +317,25 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     direction: "asc",
   });
 
-  const { data: marginalitaData, isLoading, isFetching, error, refetch } = useQuery({
+  const { data: righeLette, isLoading, isFetching, error, refetch } = useQuery({
     queryKey: ["marginalita-cantieri", "without-exact-count", companyId],
     queryFn: async () => {
-      // La vista applica permessi e calcoli economici: count=exact la riesegue per
-      // contare tutte le righe e può mandare in timeout anche una lettura limitata.
-      // Leggiamo solo i dati; quando si raggiunge il limite lo dichiariamo nella UI.
-      const archivedIds = await loadArchivedOrderIds(companyId!);
-      const rich = await excludeArchivedOrders(supabase
-        .from("v_ordine_marginalita")
-        .select("id, company_id, order_code, description, preventivo_contratto, variazioni_approvate, preventivo_totale, costo_acquisti, costo_materiali_magazzino, movimenti_magazzino_senza_costo, costo_manodopera, costo_provvigioni, costo_diretto, costo_rimborsi_km, costo_errori, consuntivo, margine, margine_perc, cliente_nome, work_start_date, work_end_date, percentuale_avanzamento, created_at")
-        .eq("company_id", companyId!)
-        .order("created_at", { ascending: false })
-        .limit(MARGINALITA_FETCH_LIMIT), archivedIds);
-
-      if (rich.error) {
-        const isOldView = /schema cache|column|costo_materiali_magazzino|movimenti_magazzino_senza_costo|percentuale_avanzamento/i
-          .test(rich.error.message || "");
-        if (!isOldView) throw rich.error;
-
-        const fallback = await excludeArchivedOrders(supabase
-          .from("v_ordine_marginalita")
-          .select("id, company_id, order_code, description, preventivo_contratto, variazioni_approvate, preventivo_totale, costo_acquisti, costo_errori, consuntivo, margine, margine_perc, cliente_nome, work_start_date, work_end_date, created_at")
-          .eq("company_id", companyId!)
-          .order("created_at", { ascending: false })
-          .limit(MARGINALITA_FETCH_LIMIT), archivedIds);
-        if (fallback.error) throw fallback.error;
-        return {
-          rows: await completaNomiClienti(companyId!, (fallback.data || []).map((row) => ({
-            ...row,
-            costo_materiali_magazzino: 0,
-            movimenti_magazzino_senza_costo: 0,
-            costo_manodopera: 0,
-            costo_provvigioni: 0,
-            costo_diretto: 0,
-            costo_rimborsi_km: 0,
-            percentuale_avanzamento: null as number | null,
-          })) as MarginalitaRow[]),
-          totalCount: fallback.count ?? (fallback.data?.length ?? 0),
-        };
-      }
-
-      return {
-        rows: await completaNomiClienti(companyId!, (rich.data || []) as unknown as MarginalitaRow[]),
-        totalCount: rich.count ?? (rich.data?.length ?? 0),
-      };
+      // Senza conteggio: rifarebbe permessi e conti una seconda volta. Quando si raggiunge il limite lo dichiariamo nella UI.
+      // Fuori anche le commesse interne: hanno costi e nessun ricavo, sembrerebbero cantieri in perdita.
+      const righe = await leggiEconomiaAzienda<MarginalitaRow>(companyId!, {
+        interne: false,
+        ultime: MARGINALITA_FETCH_LIMIT,
+        colonne: "id, company_id, order_code, description, preventivo_contratto, variazioni_approvate, preventivo_totale, costo_acquisti, costo_materiali_magazzino, movimenti_magazzino_senza_costo, costo_manodopera, costo_provvigioni, costo_diretto, costo_rimborsi_km, costo_errori, consuntivo, margine, margine_perc, cliente_nome, work_start_date, work_end_date, percentuale_avanzamento, created_at",
+      });
+      return completaNomiClienti(companyId!, righe);
     },
     enabled: !!companyId,
     staleTime: 2 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
 
-  const rows = useMemo(() => marginalitaData?.rows ?? [], [marginalitaData]);
-  const totalRows = marginalitaData?.totalCount ?? rows.length;
-  const hasMoreRows = totalRows > rows.length || rows.length >= MARGINALITA_FETCH_LIMIT;
+  const rows = useMemo(() => righeLette ?? [], [righeLette]);
+  const hasMoreRows = rows.length >= MARGINALITA_FETCH_LIMIT;
 
   const {
     data: vehicleEstimates = [],
@@ -395,8 +363,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   // Senza il permesso sui mezzi la vista risponde 0: non è un costo zero, è un dato non visibile.
   const vehicleDataHidden = vehicleEstimates.some((row) => row.dati_mezzi_visibili === false);
   // La quota interna dei mezzi nostri: accanto al margine diretto, mai dopo la struttura, che le rate le contiene già.
-  const quotaMezzi = (orderId: string): number =>
-    vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? 0 : safeNumber(vehicleEstimateByOrder.get(orderId)?.costo_mezzi_stimato);
+  const quotaMezzi = useCallback((orderId: string): number =>
+    vehicleDataHidden || vehicleEstimatesError || isLoadingVehicleEstimates ? 0 : safeNumber(vehicleEstimateByOrder.get(orderId)?.costo_mezzi_stimato),
+    [vehicleDataHidden, vehicleEstimatesError, isLoadingVehicleEstimates, vehicleEstimateByOrder]);
 
   const { data: marginSettings, error: marginSettingsError, refetch: refetchMarginSettings } = useQuery({
     queryKey: ["preventivo-impostazioni-margin", companyId],
@@ -424,7 +393,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     ?? clampPercentage(Number(configuredTargetMarginPct ?? 10));
   // Le letture economiche complete non competono per il medesimo caricamento.
   // Prima arrivano le righe; poi la struttura e infine le note del CdG.
-  const puoLeggereApprofondimenti = !!companyId && !!marginalitaData && !isFetching && !refreshing;
+  const puoLeggereApprofondimenti = !!companyId && !!righeLette && !isFetching && !refreshing;
   const structure = useCompanyStructure(puoLeggereApprofondimenti);
 
   // Avanzamento e proiezione del Controllo di gestione. Se il modulo non è attivo non si mostra
@@ -733,14 +702,20 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   // Materiali ed errori restano dietro «Dettagli costi», come prima.
   const colonneMarginalita = useColonneTabella("marginalita_commesse", [
     { chiave: "ordine", etichetta: t("Ordine"), fissa: true, ancorata: "inizio" },
+    { chiave: "descrizione", etichetta: t("Descrizione") },
     { chiave: "cliente", etichetta: t("Cliente") },
     { chiave: "stato", etichetta: t("Stato") },
     { chiave: "ricavi", etichetta: t("Ricavi") },
     { chiave: "costi", etichetta: t("Costi diretti") },
-    { chiave: "margine", etichetta: t("Margine diretto €") },
-    { chiave: "marginePerc", etichetta: t("Margine diretto %") },
+    { chiave: "margine", etichetta: t("Contratto − costi €") },
+    { chiave: "marginePerc", etichetta: t("Contratto − costi %") },
+    { chiave: "avanzamento", etichetta: t("Avanzamento") },
+    { chiave: "fineLavori", etichetta: t("Margine a fine lavori") },
+    { chiave: "maturato", etichetta: t("Maturato − costi") },
+    { chiave: "mezzi", etichetta: t("Con i mezzi") },
     { chiave: "struttura", etichetta: t("Struttura stimata") },
     { chiave: "dopoStruttura", etichetta: t("Dopo struttura") },
+    { chiave: "dopoStrutturaPerc", etichetta: t("Dopo struttura %") },
     ...(showCostColumns ? [{ chiave: "materiali", etichetta: t("Materiali") }, { chiave: "errori", etichetta: t("Errori") }] : []),
   ]);
   const inOrdineMarginalita = (celle: Record<string, ReactNode>) =>
@@ -759,8 +734,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       "Cliente",
       "Preventivo",
       "Consuntivo",
-      "Margine diretto",
-      "Margine diretto %",
+      "Contratto − costi registrati",
+      "Contratto − costi registrati %",
       "Metodo struttura",
       "Quota struttura euro",
       "Quota struttura %",
@@ -832,7 +807,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const totMargine = reliableRows.reduce((s, r) => s + safeNumber(r.margine), 0);
     const avgMarginePerc = reliableRevenue > 0 ? (totMargine / reliableRevenue) * 100 : 0;
     // «Dopo struttura» somma solo le commesse che una quota di struttura ce l'hanno davvero.
-    const structuredRows = reliableRows.filter((row) => getAdjustedMargin(row).source !== "none");
+    const structuredRows = reliableRows.filter((row) => getAdjustedMargin(row).source === "automatic");
+    const simulatedRows = reliableRows.filter((row) => getAdjustedMargin(row).source === "fallback");
     const structuredRevenue = structuredRows.reduce((s, r) => s + safeNumber(r.preventivo_totale), 0);
     const adjustedMarginTotal = structuredRows.reduce((sum, row) => sum + getAdjustedMargin(row).adjustedMargin, 0);
     const allocatedStructureTotal = structuredRows.reduce((sum, row) => sum + getAdjustedMargin(row).structureAmount, 0);
@@ -871,6 +847,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       allocatedStructureTotal,
       reliableCount: reliableRows.length,
       structuredCount: structuredRows.length,
+      simulatedCount: simulatedRows.length,
+      simulatedMargin: simulatedRows.reduce((s,r)=>s+getAdjustedMargin(r).adjustedMargin,0),
       incompleteCount,
       riskCount,
       errorCost,
@@ -883,7 +861,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       openAnomalyCost,
       openAnomalyCount,
     };
-  }, [filtered, vehicleEstimateByOrder, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary]);
+  }, [filtered, vehicleEstimateByOrder, quotaMezzi, getAdjustedMargin, getMarginDecision, getOrderAnomalySummary]);
 
   const marginControl = useMemo(() => {
     const riskRows = filtered
@@ -949,7 +927,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Esporta vista» nel «⋯»; «Aggiorna dati»
           resta in vista perché gli avvisi di errore dicono di premerlo. */}
       <TestataScheda
-        titolo={t("Marginalità Cantieri")}
+        icona={PieChart} titolo={t("Marginalità Cantieri")}
         azioni={
           <Button
             variant="outline"
@@ -995,25 +973,27 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       )}
 
       {/* Riepilogo basso (25/11/2026): da 1600px titolo e target a sinistra, quattro riquadri compatti a destra (era 121px, ora ~62). */}
-      <section aria-label={t("Riepilogo marginalità")} className="rounded-2xl border border-slate-200 bg-eic-navy-deep px-3 py-2 text-white shadow-sm xl:flex xl:items-center xl:gap-3">
+      <section aria-label={t("Riepilogo marginalità")} className="eic-riepilogo dark:bg-card px-3 py-2 xl:flex xl:items-center xl:gap-3">
         <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 xl:mb-0 xl:shrink-0 xl:flex-col xl:items-start xl:gap-1">
           <div className="flex min-w-0 items-baseline gap-2">
             <h2 className="shrink-0 text-base font-semibold" title={t("Importi imponibili · percentuali ponderate sui ricavi")}>{t("Marginalità della vista")}</h2>
-            <p className="min-w-0 truncate text-xs text-blue-100/70 max-xl:hidden xl:sr-only">· {t("Importi imponibili · percentuali ponderate sui ricavi")}</p>
+            <p className="min-w-0 truncate text-xs text-muted-foreground max-xl:hidden xl:sr-only">· {t("Importi imponibili · percentuali ponderate sui ricavi")}</p>
           </div>
-          <Badge className="border border-white/20 bg-white/10 text-white hover:bg-white/10">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</Badge>
+          <Badge className="border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-white/10 text-foreground hover:bg-orange-50 dark:hover:bg-white/10">{t("Target dopo struttura {percento}%", { percento: targetMarginPct.toLocaleString(intlCampo(), {maximumFractionDigits:1}) })}</Badge>
         </div>
-        {error && <p role="alert" className="mb-3 rounded-lg bg-red-400/10 px-3 py-2 text-sm text-red-100">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
-        {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-100">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
-        <div className="grid gap-1.5 min-[420px]:grid-cols-2 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
-          <OrdersSummaryCard compatto id="margine-diretto" title={t("Margine diretto")} icon={BarChart3}
+        {error && <p role="alert" className="mb-3 rounded-lg bg-red-50 dark:bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">{t("Dati non caricati: premi Aggiorna dati per riprovare.")}</p>}
+        {anomaliesError && <p role="alert" className="mb-2 text-xs text-amber-700 dark:text-amber-300">{t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}</p>}
+        <div className="grid grid-cols-2 gap-1.5 max-sm:gap-y-0 xl:min-w-0 xl:flex-1 xl:grid-cols-4 [&_[data-riquadro]]:flex [&_[data-riquadro]]:flex-wrap [&_[data-riquadro]]:items-center [&_[data-riquadro]]:gap-x-2 [&_[data-riquadro]]:border-0 [&_[data-riquadro]]:bg-transparent [&_[data-riquadro]]:px-1 [&_[data-riquadro]_h3]:text-[13px] [&_[data-riquadro]_h3]:font-normal [&_[data-riquadro]_h3]:normal-case [&_[data-riquadro]_h3]:tracking-normal [&_[data-riquadro]_button]:text-base">
+          <OrdersSummaryCard compatto id="margine-diretto" title={t("Contratto − costi")} icon={BarChart3}
             value={error || kpi.reliableCount === 0 ? "—" : formatCurrency(kpi.totMargine)} loading={isLoading}
             note={t("{n} commesse calcolabili", { n: String(kpi.reliableCount ?? "") })}
-            ring={!error && kpi.reliableCount > 0 ? {value:kpi.avgMarginePerc,label:t("Margine diretto ponderato"),color:kpi.avgMarginePerc < 0 ? "amber" : "green"} : undefined}
+            ring={!error && kpi.reliableCount > 0 ? {value:kpi.avgMarginePerc,label:t("Contratto − costi"),color:kpi.avgMarginePerc < 0 ? "amber" : "green"} : undefined}
             info={t("Ricavi contrattuali meno costi diretti registrati, senza IVA. La percentuale è ponderata sui ricavi. Le commesse senza costi completi sono escluse; sulle commesse aperte il dato è provvisorio.")} />
           <OrdersSummaryCard compatto id="margine-struttura" title={t("Dopo struttura")} icon={HardHat}
             value={error || kpi.structuredCount === 0 ? "—" : formatCurrency(kpi.adjustedMarginTotal)} loading={isLoading}
-            note={kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
+            note={kpi.simulatedCount > 0
+              ? t("Storico {n} · Stime escluse {s} ({valore} dopo struttura)", {n:String(kpi.structuredCount),s:String(kpi.simulatedCount),valore:formatCurrency(kpi.simulatedMargin)})
+              : kpi.structuredCount === 0 ? (kpi.reliableCount === 0 ? t("margine non calcolabile") : t("struttura non disponibile")) : t("{n} commesse con quota di struttura", { n: String(kpi.structuredCount ?? "") })}
             ring={!error && kpi.structuredCount > 0 ? {value:kpi.avgMargineNettoPerc,label:t("Margine dopo struttura ponderato"),color:kpi.avgMargineNettoPerc < 0 ? "amber" : "green"} : undefined}
             info={t("Margine diretto meno quota di struttura stimata. Si usano soltanto le commesse con una quota calcolabile. La struttura e i mezzi stimati restano separati dal consuntivo contabile.")} />
           <OrdersSummaryCard compatto id="gap-target" title={t("Gap dal target")} icon={Target}
@@ -1026,6 +1006,44 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             info={error ? t("Dati non caricati: premi Aggiorna dati per riprovare.") : `${marginControl.insight}${isFetchingAnomalies ? ` ${t("Aggiornamento anomalie in corso.")}` : ""}${anomaliesError ? ` ${t("Anomalie non caricate: premi Aggiorna dati per riprovare.")}` : ""}`} />
         </div>
       </section>
+
+      {/* Barra comune delle schede (23/12/2026): filtri a sinistra, dettagli costi e colonne a destra. Le due
+          percentuali non filtrano l'elenco: stanno con le ipotesi di calcolo, qui sotto. */}
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={!isMobile && <>
+          <Button type="button" variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "rounded-lg shadow-none", showCostColumns && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")} aria-pressed={showCostColumns} onClick={() => setShowCostColumns(value => !value)}>{showCostColumns ? t("Nascondi dettagli costi") : t("Dettagli costi")}</Button>
+          <SceltaColonne colonne={colonneMarginalita} compatto />
+        </>}>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            placeholder={t("Cerca ordine, cliente...")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="h-8 border-slate-200 pl-8 text-xs shadow-none"
+          />
+        </div>
+        {/* Lo stato del margine sta in una tendina, come nelle altre pagine: niente pillole sopra la tabella (24/12/2026). */}
+        <Select value={healthFilter} onValueChange={(v) => setHealthFilter(v as typeof healthFilter)}>
+          <SelectTrigger aria-label={t("Stato del margine")} className={cn("h-8 w-auto shrink-0 gap-1 text-xs max-sm:flex-1", healthFilter !== "tutti" && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {[
+              { key: "tutti", label: t("Tutti gli stati") },
+              { key: "perdita", label: t("In perdita") },
+              { key: "sotto_target", label: t("Sotto target") },
+              { key: "da_monitorare", label: t("Da monitorare") },
+              { key: "sano", label: t("Sani") },
+              { key: "incompleto", label: t("Dati incompleti") },
+            ].map((item) => <SelectItem key={item.key} value={item.key}>{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={annoFilter} onValueChange={setAnnoFilter}>
+          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-auto shrink-0 gap-1 text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {anniDisponibili.map((anno) => <SelectItem key={anno} value={anno}>{anno === "tutti" ? t("Tutti gli anni") : anno}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {/* Azioni e dettagli chiusi affiancati (25/11/2026): una riga invece di due; chi si apre prende tutta la larghezza. */}
       <div className="grid items-start gap-3 lg:grid-cols-2">
@@ -1061,7 +1079,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         </p>
                         <p className="mt-1 text-xs text-slate-600">{decision.detail}</p>
                       </div>
-                      <Badge className="shrink-0 border border-orange-200 bg-orange-50 text-orange-700">
+                      <Badge className="shrink-0 border border-allerta-200 bg-allerta-50 text-allerta-700">
                         {!hasReliableMargin(row) ? t("Da completare") : decision.recoveryAmount > 0 ? formatCurrency(decision.recoveryAmount) : decision.label}
                       </Badge>
                     </div>
@@ -1076,7 +1094,52 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <span className="text-xs font-normal text-muted-foreground group-open:hidden">{t("Mostra")}</span>
             <span className="hidden text-xs font-normal text-muted-foreground group-open:inline">{t("Nascondi")}</span>
           </summary>
-          <div className="grid gap-4 border-t border-slate-100 p-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-slate-100 px-4 pt-3">
+        <div className="flex items-center gap-2">
+          <label htmlFor="marginalita-overhead" className="text-xs text-muted-foreground whitespace-nowrap">{t("Struttura % se mancano dati")}</label>
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            id="marginalita-overhead"
+            value={overheadPct ?? ""}
+            placeholder="—"
+            onChange={(e) => setOverheadPct(e.target.value === "" ? null : clampPercentage(Number(e.target.value)))}
+            className="w-14 h-8 text-xs"
+          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label={t("Informazioni sulla quota di struttura")} className="shrink-0 text-muted-foreground"><Info className="h-3.5 w-3.5" /></button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <p className="text-xs max-w-[240px]">{t("Usato solo quando la ripartizione automatica non può essere calcolata, per esempio se manca la data di inizio commessa.")}</p>
+            </PopoverContent>
+          </Popover>
+        </div>
+        <div className="flex items-center gap-2">
+          <label htmlFor="marginalita-target" className="text-xs text-muted-foreground whitespace-nowrap">{t("Target dopo struttura %")}</label>
+          <Input
+            type="number"
+            min={0}
+            max={100}
+            step={1}
+            id="marginalita-target"
+            value={targetMarginPct}
+            onChange={(e) => setTargetMarginPct(clampPercentage(Number(e.target.value)))}
+            className="w-14 h-8 text-xs"
+          />
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" aria-label={t("Informazioni sul target di margine")} className="shrink-0 text-muted-foreground"><Target className="h-3.5 w-3.5" /></button>
+            </PopoverTrigger>
+            <PopoverContent>
+              <p className="text-xs max-w-[220px]">{t("Soglia minima dopo l'incidenza stimata della struttura, usata per calcolare il gap e ordinare le priorità operative.")}</p>
+            </PopoverContent>
+          </Popover>
+        </div>
+          </div>
+          <div className="grid gap-4 p-4 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div>
               <p className="text-xs font-semibold uppercase text-muted-foreground">{t("Ricavi e consuntivo")}</p>
               <p className="mt-1 font-semibold">{formatCurrency(kpi.totPreventivo)} · {formatCurrency(kpi.totConsuntivo)}</p>
@@ -1153,98 +1216,9 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
 
       {hasMoreRows && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          {totalRows > rows.length
-            ? t("Vista limitata alle prime {n} commesse su {totale}. Ricerca, filtri e CSV riguardano solo queste commesse caricate.", { n: rows.length.toLocaleString(intlCampo()), totale: totalRows.toLocaleString(intlCampo()) })
-            : t("Vista limitata alle prime {n} commesse: potrebbero esserci altre commesse. Ricerca, filtri e CSV riguardano solo queste commesse caricate.", { n: rows.length.toLocaleString(intlCampo()) })}
+          {t("Vista limitata alle prime {n} commesse: potrebbero esserci altre commesse. Ricerca, filtri e CSV riguardano solo queste commesse caricate.", { n: rows.length.toLocaleString(intlCampo()) })}
         </div>
       )}
-
-      {/* ── Filtri (25/11/2026): tutto alto 32px, testo 12px; l'anno in una tendina (erano N chip).
-          Su una riga a 1600: niente riquadro attorno, campi % stretti, anno 120px. ── */}
-      <div className="flex flex-col flex-wrap gap-2 sm:flex-row sm:items-center">
-        <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder={t("Cerca ordine, cliente...")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 border-slate-200 pl-8 text-xs shadow-none"
-          />
-        </div>
-        {/* Stato del margine: un gruppo compatto, alto come gli altri comandi (erano sei chip sciolti). */}
-        <div className="flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto rounded-lg border border-slate-200 p-0.5" role="group" aria-label={t("Stato del margine")}>
-          {[
-            { key: "tutti", label: t("Tutti") },
-            { key: "perdita", label: t("In perdita") },
-            { key: "sotto_target", label: t("Sotto target") },
-            { key: "da_monitorare", label: t("Da monitorare") },
-            { key: "sano", label: t("Sani") },
-            { key: "incompleto", label: t("Dati incompleti") },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={healthFilter === item.key}
-              onClick={() => setHealthFilter(item.key as typeof healthFilter)}
-              className={cn(
-                "h-7 shrink-0 whitespace-nowrap rounded-md px-1.5 text-xs transition-colors",
-                healthFilter === item.key ? "bg-orange-50 font-semibold text-slate-950 ring-1 ring-orange-100" : "text-muted-foreground hover:bg-slate-50 hover:text-slate-900",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        <Select value={annoFilter} onValueChange={setAnnoFilter}>
-          <SelectTrigger aria-label={t("Anno di creazione")} className="h-8 w-full text-xs sm:w-[120px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {anniDisponibili.map((anno) => <SelectItem key={anno} value={anno}>{anno === "tutti" ? t("Tutti gli anni") : anno}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <div className="flex items-center gap-2">
-          <label htmlFor="marginalita-overhead" className="text-xs text-muted-foreground whitespace-nowrap">{t("Struttura % se mancano dati")}</label>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            id="marginalita-overhead"
-            value={overheadPct ?? ""}
-            placeholder="—"
-            onChange={(e) => setOverheadPct(e.target.value === "" ? null : clampPercentage(Number(e.target.value)))}
-            className="w-14 h-8 text-xs"
-          />
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label={t("Informazioni sulla quota di struttura")} className="shrink-0 text-muted-foreground"><Info className="h-3.5 w-3.5" /></button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <p className="text-xs max-w-[240px]">{t("Usato solo quando la ripartizione automatica non può essere calcolata, per esempio se manca la data di inizio commessa.")}</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-        <div className="flex items-center gap-2">
-          <label htmlFor="marginalita-target" className="text-xs text-muted-foreground whitespace-nowrap">{t("Target dopo struttura %")}</label>
-          <Input
-            type="number"
-            min={0}
-            max={100}
-            step={1}
-            id="marginalita-target"
-            value={targetMarginPct}
-            onChange={(e) => setTargetMarginPct(clampPercentage(Number(e.target.value)))}
-            className="w-14 h-8 text-xs"
-          />
-          <Popover>
-            <PopoverTrigger asChild>
-              <button type="button" aria-label={t("Informazioni sul target di margine")} className="shrink-0 text-muted-foreground"><Target className="h-3.5 w-3.5" /></button>
-            </PopoverTrigger>
-            <PopoverContent>
-              <p className="text-xs max-w-[220px]">{t("Soglia minima dopo l'incidenza stimata della struttura, usata per calcolare il gap e ordinare le priorità operative.")}</p>
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
 
       {isMobile && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p role="status">{t(filtered.length === 1 ? "{n} commessa visualizzata su {totale} caricate" : "{n} commesse visualizzate su {totale} caricate", { n: filtered.length, totale: rows.length })}</p>
@@ -1279,8 +1253,6 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
           <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-sky-200" />{t("Diretto: ricavi − costi")}</span>
             <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded bg-amber-200" />{t("Dopo struttura: diretto − quota stimata")}</span>
-            <Button type="button" variant="outline" size="sm" className="h-7 px-2 text-xs" aria-pressed={showCostColumns} onClick={() => setShowCostColumns(value => !value)}>{showCostColumns ? t("Nascondi dettagli costi") : t("Dettagli costi")}</Button>
-            <SceltaColonne colonne={colonneMarginalita} compatto />
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -1319,14 +1291,20 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                 <TableRow>
                   {inOrdineMarginalita({
                     ordine: <SortableTableHead active={sort.key === "order"} direction={sort.direction} onClick={() => handleSort("order")}>{t("Ordine")}</SortableTableHead>,
+                    descrizione: <TableHead>{t("Descrizione")}</TableHead>,
+                    avanzamento: <TableHead className="text-right">{t("Avanzamento")}</TableHead>,
+                    fineLavori: <TableHead className="text-right">{t("Margine a fine lavori")}</TableHead>,
+                    maturato: <TableHead className="text-right">{t("Maturato − costi")}</TableHead>,
+                    mezzi: <TableHead className="text-right">{t("Con i mezzi")}</TableHead>,
+                    dopoStrutturaPerc: <TableHead className="text-right">{t("Dopo struttura %")}</TableHead>,
                     cliente: <SortableTableHead active={sort.key === "cliente"} direction={sort.direction} onClick={() => handleSort("cliente")}>{t("Cliente")}</SortableTableHead>,
                     stato: <SortableTableHead active={sort.key === "stato"} direction={sort.direction} onClick={() => handleSort("stato")}>{t("Stato")}</SortableTableHead>,
                     ricavi: <SortableTableHead className="text-right" align="right" active={sort.key === "preventivo"} direction={sort.direction} onClick={() => handleSort("preventivo")}>{t("Ricavi")}</SortableTableHead>,
                     costi: <SortableTableHead className="text-right" align="right" active={sort.key === "consuntivo"} direction={sort.direction} onClick={() => handleSort("consuntivo")}>{t("Costi diretti")}</SortableTableHead>,
-                    margine: <SortableTableHead className="border-l border-sky-100 bg-sky-50 text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Margine diretto €")}</SortableTableHead>,
-                    marginePerc: <SortableTableHead className="w-20 bg-sky-50 text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Margine diretto %")}</SortableTableHead>,
-                    struttura: <SortableTableHead className="border-l border-amber-100 bg-amber-50 text-right" align="right" active={sort.key === "overhead"} direction={sort.direction} onClick={() => handleSort("overhead")}>{t("Struttura stimata")}</SortableTableHead>,
-                    dopoStruttura: <SortableTableHead className="bg-amber-50 text-right" align="right" active={sort.key === "margineNetto"} direction={sort.direction} onClick={() => handleSort("margineNetto")}>{t("Dopo struttura")}</SortableTableHead>,
+                    margine: <SortableTableHead className="text-right" align="right" active={sort.key === "margine"} direction={sort.direction} onClick={() => handleSort("margine")}>{t("Contratto − costi €")}</SortableTableHead>,
+                    marginePerc: <SortableTableHead className="text-center" align="center" active={sort.key === "marginePerc"} direction={sort.direction} onClick={() => handleSort("marginePerc")}>{t("Contratto − costi %")}</SortableTableHead>,
+                    struttura: <SortableTableHead className="text-right" align="right" active={sort.key === "overhead"} direction={sort.direction} onClick={() => handleSort("overhead")}>{t("Struttura stimata")}</SortableTableHead>,
+                    dopoStruttura: <SortableTableHead className="text-right" align="right" active={sort.key === "margineNetto"} direction={sort.direction} onClick={() => handleSort("margineNetto")}>{t("Dopo struttura")}</SortableTableHead>,
                     materiali: <SortableTableHead className="text-right" align="right" active={sort.key === "acquisti"} direction={sort.direction} onClick={() => handleSort("acquisti")}>{t("Materiali")}</SortableTableHead>,
                     errori: <SortableTableHead className="text-right" align="right" active={sort.key === "errori"} direction={sort.direction} onClick={() => handleSort("errori")}>{t("Errori")}</SortableTableHead>,
                   })}
@@ -1348,6 +1326,11 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                   const decision = getMarginDecision(row, t);
                   const anomaly = getOrderAnomalySummary(row.id);
                   const reliable = hasReliableMargin(row);
+                  const cdg = avanzamentoPerCommessa.get(row.id);
+                  // Su un lavoro chiuso la percentuale delle fasi non dice niente: si mostra solo sugli aperti.
+                  const aperta = cdg && (!cdg.work_state || cdg.work_state === "open") ? cdg : null;
+                  const sulFatto = reliable && (!cdg?.work_state || cdg.work_state === "open")
+                    ? maturatoMenoCosti({ contratto: preventivoTotale, costi: consuntivo, avanzamentoPct: cdg == null ? null : cdg.pct_avanzamento * 100 }) : null;
                   return (
                     <TableRow
                       key={row.id}
@@ -1356,25 +1339,32 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                     >
                       {inOrdineMarginalita({
                         ordine: (
-                      <TableCell className="min-w-[155px]">
+                      <TableCell>
                         <div className="flex items-center gap-1 font-medium text-primary">
                           <button type="button" className="text-left hover:underline focus-visible:underline" aria-label={t("Dettaglio margine {commessa}", { commessa: String(row.order_code ?? row.description ?? "") })} onClick={(event) => { event.stopPropagation(); setDrillRow(row); }}>{row.order_code ? `#${row.order_code}` : "–"}</button>
                           <ArrowUpRight className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
                         </div>
-                        <p title={row.description} className="max-w-[160px] truncate text-[11px] text-muted-foreground">{row.description}</p>
                       </TableCell>
                         ),
+                        descrizione: (
+                      <TableCell><span title={row.description || undefined} className="block max-w-[260px] truncate text-slate-600">{row.description || "–"}</span></TableCell>
+                        ),
+                        avanzamento: (
+                      <TableCell className="text-right tabular-nums text-muted-foreground" title={notaAvanzamento(cdg) ?? undefined}>{!aperta ? "—" : `${Math.round(aperta.pct_avanzamento * 100)}%`}</TableCell>
+                        ),
+                        fineLavori: (
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{aperta && notaAvanzamento(aperta) && aperta.margine_atteso_perc !== null ? `${aperta.margine_atteso_perc.toLocaleString(intlCampo(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%` : "—"}</TableCell>
+                        ),
                         cliente: (
-                      <TableCell><span title={row.cliente_nome || undefined} className="block max-w-[115px] truncate text-slate-600">{row.cliente_nome || "–"}</span></TableCell>
+                      <TableCell><span title={row.cliente_nome || undefined} className="block max-w-[200px] truncate text-slate-600">{row.cliente_nome || "–"}</span></TableCell>
                         ),
                         stato: (
                       <TableCell>
-                        <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="space-y-1 [&_.inline-flex]:text-[10px]">
+                        <div title={[decision.detail, notaAvanzamento(avanzamentoPerCommessa.get(row.id))].filter(Boolean).join(" · ")} className="flex items-center gap-1.5 [&_.inline-flex]:text-[10px]">
                           {reliable
                             ? <MarginHealthBadge perc={margineNetto} target={targetMarginPct} />
-                            : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
-                          {anomaly?.openCount ? <p className="text-[10px] text-amber-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</p> : null}
-                          {reliable && notaAvanzamento(avanzamentoPerCommessa.get(row.id)) && <p className="max-w-[150px] truncate text-[10px] text-muted-foreground" title={notaAvanzamento(avanzamentoPerCommessa.get(row.id)) ?? undefined}>{notaAvanzamento(avanzamentoPerCommessa.get(row.id))}</p>}
+                            : <Badge variant="outline" className="border-allerta-200 bg-allerta-50 text-allerta-700">{t("Dati incompleti")}</Badge>}
+                          {anomaly?.openCount ? <span className="text-[11px] text-amber-700">{t("{n} anomalie aperte", { n: String(anomaly.openCount ?? "") })}</span> : null}
                         </div>
                       </TableCell>
                         ),
@@ -1385,23 +1375,28 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       <TableCell className="whitespace-nowrap text-right tabular-nums">{formatCurrency(consuntivo)}</TableCell>
                         ),
                         margine: (
-                      <TableCell className={cn("border-l border-sky-100 bg-sky-50/50 text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(marginePerc))}>
+                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(marginePerc))}>
                         {reliable ? formatCurrency(margine) : "—"}
-                        {reliable && quotaMezzi(row.id) > 0 && (
-                          <div className="whitespace-nowrap text-xs font-normal text-muted-foreground">{t("con i mezzi {importo}", { importo: formatCurrency(margine - quotaMezzi(row.id)) })}</div>
-                        )}
+                      </TableCell>
+                        ),
+                        maturato: (
+                      <TableCell className={cn("text-right tabular-nums", sulFatto != null && sulFatto < 0 ? "text-red-700" : "text-muted-foreground")}
+                        title={sulFatto != null ? t("Stima: contratto × avanzamento ({n}%) meno i costi registrati. Con i SAL vale la scheda della commessa.", { n: String(Math.round((cdg?.pct_avanzamento ?? 0) * 100)) }) : undefined}>
+                        {sulFatto != null ? formatCurrency(sulFatto) : "—"}
+                      </TableCell>
+                        ),
+                        mezzi: (
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
+                        {reliable && quotaMezzi(row.id) > 0 ? formatCurrency(margine - quotaMezzi(row.id)) : "—"}
                       </TableCell>
                         ),
                         marginePerc: (
-                      <TableCell className="bg-sky-50/50 text-center">
-                        {reliable ? <div className="flex flex-col items-center gap-1">
-                          <MargineBadge perc={marginePerc} />
-
-                        </div> : <span className="text-muted-foreground">—</span>}
+                      <TableCell className="text-center">
+                        {reliable ? <MargineBadge perc={marginePerc} /> : <span className="text-muted-foreground">—</span>}
                       </TableCell>
                         ),
                         struttura: (
-                      <TableCell className="border-l border-amber-100 bg-amber-50/40 text-right text-[11px] tabular-nums text-muted-foreground">
+                      <TableCell className="text-right tabular-nums text-muted-foreground">
                         {adjusted.source === "none" ? (
                           <span title={t("Mancano le date della commessa o i costi di struttura")}>—</span>
                         ) : (
@@ -1411,7 +1406,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                               : t("Percentuale aziendale del {percento}% sul ricavo", { percento: adjusted.structurePct.toFixed(1) })}>
                               {formatCurrency(overheadAllocato)}
                             </span>
-                            <span className="mt-0.5 block text-[9px] uppercase text-slate-500">
+                            <span className="ml-1.5 text-[10px] text-slate-500">
                               {adjusted.source === "automatic" ? t("auto") : t("% azienda")}
                             </span>
                           </>
@@ -1419,9 +1414,13 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                       </TableCell>
                         ),
                         dopoStruttura: (
-                      <TableCell className={cn("bg-amber-50/40 text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(margineNetto))}>
-                        {reliable && adjusted.source !== "none" ? <>{formatCurrency(margineNettoAbs)}
-                        <span className="mt-0.5 block text-[11px] font-medium">{margineNetto.toLocaleString(intlCampo(), {maximumFractionDigits:1})}%</span></> : "—"}
+                      <TableCell className={cn("text-right font-semibold tabular-nums whitespace-nowrap", MargineColorClass(margineNetto))}>
+                        {reliable && adjusted.source !== "none" ? formatCurrency(margineNettoAbs) : "—"}
+                      </TableCell>
+                        ),
+                        dopoStrutturaPerc: (
+                      <TableCell className={cn("text-right tabular-nums", MargineColorClass(margineNetto))}>
+                        {reliable && adjusted.source !== "none" ? `${margineNetto.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—"}
                       </TableCell>
                         ),
                         materiali: (
@@ -1471,51 +1470,23 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             </p>
           </div>
         ) : (
-          filtered.map((row) => {
-            const margine = safeNumber(row.margine);
-            const marginePerc = safeNumber(row.margine_perc);
-            const adjusted = getAdjustedMargin(row);
-            const reliable = hasReliableMargin(row);
-            return (
-            // Da telefono la scheda è stretta: si tocca e si apre il dettaglio dei costi.
-            <Card key={row.id} role="button" tabIndex={0} onClick={() => setDrillRow(row)}
-              onKeyDown={(e) => { if (e.key === "Enter") setDrillRow(row); }} aria-label={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}>
-              <CardContent className="space-y-1.5 px-3 py-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <Link
-                      to={`/azienda/ordini/${row.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      className="tap-compact font-medium text-sm hover:text-primary flex items-center gap-1"
-                    >
-                      {row.order_code ? `#${row.order_code}` : "–"}
-                      <ArrowUpRight className="h-3 w-3" />
-                    </Link>
-                    <p className="text-xs text-muted-foreground truncate">{row.description}</p>
-                  </div>
-                  {reliable
-                    ? <MargineBadge perc={marginePerc} />
-                    : <Badge variant="outline" className="border-orange-200 bg-orange-50 text-orange-700">{t("Dati incompleti")}</Badge>}
-                </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div>
-                    <p className="text-muted-foreground">{t("Margine diretto")}</p>
-                    <p className={cn("font-semibold", MargineColorClass(marginePerc))}>
-                      {reliable ? formatCurrency(margine) : "—"}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-muted-foreground">{t("Dopo struttura stimata")}</p>
-                    <p className={cn("font-semibold", MargineColorClass(adjusted.adjustedMarginPct))}>
-                      {reliable && adjusted.source !== "none" ? formatCurrency(adjusted.adjustedMargin) : "—"}
-                    </p>
-                  </div>
-                </div>
-
-              </CardContent>
-            </Card>
-            );
-          })
+          // Da telefono la riga è quella di tutti gli elenchi: si tocca e si apre il dettaglio dei costi, col collegamento alla commessa.
+          <ElencoTelefono etichetta={t("Commesse")}>
+            {filtered.map((row) => {
+              const marginePerc = safeNumber(row.margine_perc);
+              const adjusted = getAdjustedMargin(row);
+              const reliable = hasReliableMargin(row);
+              const conStruttura = reliable && adjusted.source !== "none";
+              return (
+                <RigaElenco key={row.id} onApri={() => setDrillRow(row)} etichetta={t("Dettaglio costi {commessa}", { commessa: String(row.order_code ?? "") })}
+                  titolo={row.description || (row.order_code ? `#${row.order_code}` : "–")}
+                  nota={note(row.order_code && `#${row.order_code}`, `${t("Contratto − costi")} ${reliable ? formatCurrency(safeNumber(row.margine)) : "—"}`)}
+                  altraNota={<>{t("Dopo struttura stimata")} <span className={conStruttura ? MargineColorClass(adjusted.adjustedMarginPct) : undefined}>{conStruttura ? formatCurrency(adjusted.adjustedMargin) : "—"}</span></>}
+                  valore={reliable ? <MargineBadge perc={marginePerc} /> : undefined}
+                  stato={reliable ? undefined : <StatoRiga tono="arancio">{t("Dati incompleti")}</StatoRiga>} />
+              );
+            })}
+          </ElencoTelefono>
         )}
       </div>
 

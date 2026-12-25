@@ -1140,7 +1140,7 @@ function ConfigField({
                 <Button
                   key={u.id}
                   type="button"
-                  variant={checked ? "default" : "outline"}
+                  variant={checked ? "scelta" : "outline"}
                   size="sm"
                   className="h-7 text-xs"
                   onClick={() => onChange(checked ? ids.filter((x) => x !== u.id) : [...ids, u.id])}

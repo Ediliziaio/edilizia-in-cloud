@@ -16,7 +16,10 @@ import {
 import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 /**
  * Da dove viene la data di ricezione degli acquisti del periodo, e la
@@ -33,7 +36,7 @@ export function RicezioneAcquisti({
   const t = useT();
   const qc = useQueryClient();
   const permessi = usePermissions();
-  const puo = permessi.isAdmin && !permessi.solaLettura && !permessi.isLoading;
+  const puo = useContabilitaPuoScrivere(useEffectiveCompanyId()) && !permessi.solaLettura && !permessi.isLoading;
   const conti = useMemo(() => {
     const c = { sdi: 0, dichiarata: 0, presunta: 0, da_verificare: 0 };
     for (const d of acquisti) if (d.ricezione_origine) c[d.ricezione_origine]++;
@@ -81,6 +84,7 @@ export function RicezioneAcquisti({
       setAperto(false);
       await qc.invalidateQueries({ queryKey: ["fiscal-purchases"] });
       await qc.invalidateQueries({ queryKey: ["fiscal-liquidazione"] });
+      await aggiornaIva(qc, company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       toast.error(

@@ -1,6 +1,7 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 import { Link, useSearchParams } from "react-router-dom";
-import { Activity, Bot, CalendarClock, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
+import { Activity, Bot, CalendarClock, ExternalLink, Loader2, MessageCircle, Smartphone, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -11,7 +12,10 @@ import { CompanyWhatsappLocaleQueue } from "@/components/whatsapp-locale/Company
 import OperationalControlPage from "./OperationalControlPage";
 import AutomazioniBotPage from "./AutomazioniBotPage";
 import AttivitaAiWhatsApp from "@/components/whatsapp/AttivitaAiWhatsApp";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { WhatsAppSegno } from "@/components/integrations/brand-logos";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 
@@ -19,7 +23,7 @@ export default function CompanyWhatsappLocalePage() {
   const { effectiveCompany } = useAuth();
   if (!effectiveCompany?.id) {
     return (
-      <p role="status">Seleziona un’azienda per aprire WhatsApp Locale.</p>
+      <p role="status">Seleziona un’azienda per aprire WhatsApp QR Code.</p>
     );
   }
   return (
@@ -35,6 +39,7 @@ function CompanyWhatsappLocaleWorkspace(
 ) {
   const p = usePermissions();
   const access = useWhatsAppAccess();
+  const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const state = useCompanyWhatsappLocale(companyId, !p.isLoading);
   const restricted = state.data?.record_only === true;
@@ -89,39 +94,45 @@ function CompanyWhatsappLocaleWorkspace(
       : "Da collegare")
     : "Non abilitato";
   return (
-    <div className="min-w-0 space-y-3">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+    <div className="eic-workspace min-w-0 space-y-3">
+      {isMobile ? (
+        <TestataScheda titolo="WhatsApp QR Code" icona={WhatsAppSegno} classeIcona="eic-icona-whatsapp"
+          altre={[{ etichetta: "WhatsApp Business API", icona: ExternalLink, href: "/azienda/whatsapp" }]} />
+      ) : (
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina eic-icona-whatsapp"><WhatsAppSegno /></span>
+          <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-bold tracking-tight">
-              WhatsApp Locale
+            <h1 className="text-xl font-bold leading-tight tracking-tight">
+              WhatsApp QR Code
             </h1>
             {!p.isLoading && !state.isLoading &&
               (state.data || state.isError) && (
               <Badge variant="outline" className={label === "Connesso" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : ""}>{label}</Badge>
             )}
+            <p className="truncate text-xs text-muted-foreground max-md:hidden">{companyName}</p>
           </div>
-          <p className="text-xs text-muted-foreground">{companyName}</p>
+          </div>
         </div>
-        <Button asChild variant="outline" size="sm">
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
           <Link to="/azienda/whatsapp">WhatsApp Business API</Link>
         </Button>
       </header>
+      )}
       {tabs.length > 0 && (
         <Tabs
+          className="eic-barra-fissa eic-barra-fitta"
           value={tab ?? "numeri"}
           onValueChange={(value) =>
             setParams({ tab: value }, { replace: true })}
         >
-          <TabsList className="h-auto w-full justify-start overflow-x-auto rounded-none border-b bg-transparent p-0">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <TabsTrigger key={id} value={id} className="shrink-0 gap-1.5 rounded-none border-b-2 border-transparent py-2.5 data-[state=active]:border-primary data-[state=active]:text-primary data-[state=active]:shadow-none">
-                <Icon className="h-4 w-4" />
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+          <WorkspaceTabs label="WhatsApp QR Code" selected={tab ?? "numeri"} items={tabs}
+            onCambia={(value) => setParams({ tab: value }, { replace: true })} />
         </Tabs>
+      )}
+      {isMobile && !p.isLoading && !state.isLoading && (state.data || state.isError) && (
+        <Badge variant="outline" className={label === "Connesso" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : ""}>{label}</Badge>
       )}
       {access.loading || state.isLoading
         ? (
@@ -141,9 +152,9 @@ function CompanyWhatsappLocaleWorkspace(
         )
         : state.isError
         ? (
-          <div role="alert" className="space-y-3 rounded-lg border p-5">
-            <h2 className="font-semibold">
-              WhatsApp Locale non è al momento disponibile
+          <div role="alert" className="space-y-3 rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-bold tracking-tight text-[color:var(--blu)]">
+              WhatsApp QR Code non è al momento disponibile
             </h2>
             <p className="text-sm text-muted-foreground">
               Non è stato possibile verificare lo stato del servizio per questa
@@ -160,9 +171,9 @@ function CompanyWhatsappLocaleWorkspace(
         )
         : !usable
         ? (
-          <div className="space-y-2 rounded-lg border bg-muted/30 p-5">
-            <h2 className="font-semibold">
-              WhatsApp Locale non abilitato per questa azienda
+          <div className="space-y-2 rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-bold tracking-tight text-[color:var(--blu)]">
+              WhatsApp QR Code non abilitato per questa azienda
             </h2>
             <p className="text-sm text-muted-foreground">
               L’amministratore della piattaforma può abilitare il collegamento
@@ -173,8 +184,8 @@ function CompanyWhatsappLocaleWorkspace(
         )
         : restricted
         ? (
-          <div className="rounded-lg border p-5 text-sm">
-            Il tuo profilo può usare WhatsApp Locale dalle schede dei clienti e
+          <div className="rounded-xl border bg-card p-5 text-sm">
+            Il tuo profilo può usare WhatsApp QR Code dalle schede dei clienti e
             dei documenti a cui hai accesso.
           </div>
         )
@@ -202,15 +213,15 @@ function CompanyWhatsappLocaleWorkspace(
               ? <OperationalControlPage canale="openwa" />
               : <AutomazioniBotPage canale="openwa" />)
             : (
-              <div className="space-y-3 rounded-xl border border-dashed p-6">
-                <h2 className="font-semibold">Prima collega il numero dei cantieri</h2>
+              <div className="space-y-3 rounded-xl border bg-card p-6">
+                <h2 className="text-lg font-bold tracking-tight text-[color:var(--blu)]">Prima collega il numero dei cantieri</h2>
                 <p className="max-w-2xl text-sm text-muted-foreground">
                   {tab === "regia"
                     ? "Qui vedi cosa fa Silvio sul numero Operativo / Cantieri: bolle lette, rapportini, segnalazioni e domande degli operai."
                     : "Qui imposti cosa fa Silvio da solo sul numero Operativo / Cantieri: il riepilogo del mattino, le cose del giorno agli operai, avvisi e promemoria."}
                 </p>
                 {numbersAllowed && (
-                  <Button variant="outline" onClick={() => setParams({ tab: "numeri" }, { replace: true })}>
+                  <Button onClick={() => setParams({ tab: "numeri" }, { replace: true })}>
                     Collega un numero
                   </Button>
                 )}
@@ -220,9 +231,9 @@ function CompanyWhatsappLocaleWorkspace(
         : tab === "invii"
         ? (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
               <p className="max-w-2xl text-sm text-muted-foreground">
-                Crea un flusso con l’azione «WhatsApp Locale aziendale», scegli
+                Crea un flusso con l’azione «WhatsApp QR Code aziendale», scegli
                 la sessione e programma testo, foto o PDF. Gli invii
                 compariranno qui.
               </p>
@@ -251,7 +262,7 @@ function CompanyWhatsappLocaleWorkspace(
           /></>
         )
         : (
-          <p className="rounded-lg border p-5 text-sm">
+          <p className="rounded-xl border bg-card p-5 text-sm">
             {state.data?.suspended
               ? "Il servizio è sospeso. Contatta l’amministratore della piattaforma per riattivarlo."
               : "Il collegamento è disabilitato. Lo storico resta disponibile agli utenti autorizzati."}

@@ -8,7 +8,10 @@
 // manager → mutation esistenti (con Prima Nota automatica).
 // ============================================================================
 
-import { useMemo, useState } from "react";
+import { SimulaAbbinamenti } from "./SimulaAbbinamenti";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { resolveCostOrigin } from "@/lib/forecastTypes";
+import { readAllPages } from "@/lib/personale/readAllPages";
 import { useQuery } from "@tanstack/react-query";
 import { format, parseISO, subMonths } from "date-fns";
 import { ArrowRight, CheckCircle2, Landmark, Loader2 } from "lucide-react";
@@ -26,16 +29,20 @@ import type { UnifiedCost } from "@/lib/costsUtils";
 import { matchCostsToBankTransactions, type BankTxLite, type CostBankMatch } from "@/lib/costiBankMatch";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
+const Movimento = lazy(() => import("@/components/tesoreria/BankMovementDetail").then(m=>({default:m.BankMovementDetail})));
+
 export function CostiBankReconcileDialog({
   open,
   onOpenChange,
   companyId,
+  puoAprireTesoreria,
   unpaidCosts,
   onPayCost,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   companyId: string | undefined;
+  puoAprireTesoreria: boolean;
   unpaidCosts: UnifiedCost[];
   /** Segna pagato il costo alla data del movimento (dispatch per origine nel
    *  manager) e marca il movimento bancario come riconciliato al costo. */
@@ -46,42 +53,84 @@ export function CostiBankReconcileDialog({
   const [bulkRunning, setBulkRunning] = useState(false);
   const [done, setDone] = useState<Set<string>>(new Set());
 
-  const { data: transactions = [], isLoading } = useQuery({
+  const [simula, setSimula] = useState(false);
+  const [aperto,apri] = useState<string|null>(null);
+  const [errore, segnala] = useState("");
+  const { data: transactions = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["costi-bank-debits", companyId],
     enabled: open && !!companyId,
-    staleTime: 60_000,
+    staleTime: 0,
     queryFn: async (): Promise<BankTxLite[]> => {
       const since = format(subMonths(new Date(), 12), "yyyy-MM-dd");
       // Solo addebiti LIBERI: un movimento già abbinato a una scadenza, a una
       // fattura o a un altro costo non può essere riproposto (prima lo stesso
       // bonifico veniva offerto per costi diversi, all'infinito).
-      const { data, error } = await (supabase as any)
+      return readAllPages<BankTxLite>((da,a) => supabase
         .from("bank_transactions")
         .select("id, booking_date, amount, description, creditor_name")
         .eq("company_id", companyId!)
         .lt("amount", 0)
+        .eq("transaction_type", "debit")
+        .or("currency.is.null,currency.eq.EUR")
+        .or("status.is.null,status.eq.booked")
+        .or("reconciliation_status.is.null,reconciliation_status.not.in.(reconciled,ignored)")
+        .is("linked_installment_id", null)
         .is("linked_scadenza_id", null)
         .is("linked_cost_id", null)
         .is("linked_invoice_id", null)
         .gte("booking_date", since)
         .order("booking_date", { ascending: false })
-        .limit(2000);
-      if (error) throw error;
-      return (data ?? []) as BankTxLite[];
+        .order("id").range(da,a));
     },
   });
 
-  const matches = useMemo(
-    () => matchCostsToBankTransactions(unpaidCosts, transactions).filter((m) => !done.has(m.cost.id)),
-    [unpaidCosts, transactions, done],
-  );
-  const strong = matches.filter((m) => m.strength === "forte");
+  const ids = useMemo(() => unpaidCosts.filter(c => !c.is_paid && c.due_date && c.due_date !== "9999-12-31"
+    && resolveCostOrigin(c.id,c.realOrderItemId).type === "manual"
+    && transactions.some(tx => {
+      const giorni = (Date.parse(tx.booking_date)-Date.parse(c.due_date))/86400000;
+      return giorni >= -45 && giorni <= 120;
+    })).map(c=>c.id).sort(),[unpaidCosts,transactions]);
+  const saldi = useQuery({
+    queryKey:["costi-bank-saldi", companyId, ids], enabled:open && !!companyId && !!ids.length,
+    staleTime:30000, retry:false,
+    queryFn:async({signal})=>{
+      const saldi = new Map<string,number>();
+      let nonVerificati=0;
+      for(let i=0;i<ids.length;i+=5){
+        if(signal.aborted) throw new Error("Verifica interrotta");
+        await Promise.all(ids.slice(i,i+5).map(async id=>{
+          const {data,error}=await supabase.rpc("uscita_saldo" as never,{p_id:id} as never).abortSignal(signal);
+          if(error) throw error;
+          const saldo=data as unknown as {residuo:number|null;verifica:boolean}|null;
+          if(saldo?.residuo==null || saldo.verifica || !Number.isFinite(Number(saldo.residuo))) nonVerificati++;
+          else saldi.set(id,Math.round(Number(saldo.residuo)*100));
+        }));
+      }
+      return {saldi,nonVerificati};
+    },
+  });
+  const matches = useMemo(()=>{
+    const verificati=new Map(saldi.data?.saldi);
+    for(const c of unpaidCosts){
+      const tipo=resolveCostOrigin(c.id,c.realOrderItemId).type;
+      if(tipo==="manual" || tipo==="employee-salary")continue;
+      if(c.vat_rate!=null || tipo==="commission") verificati.set(c.id,Math.round(Number(c.amount)*(100+Number(c.vat_rate??0))));
+    }
+    const disponibili=transactions.filter(tx=>!done.has(tx.id));
+    return matchCostsToBankTransactions(unpaidCosts.filter(c=>!done.has(c.id)), disponibili,verificati);
+  },[unpaidCosts,transactions,done,saldi.data]);
+  const strong = matches.filter((m) => m.strength === "forte" && saldi.data?.saldi.has(m.cost.id));
 
   async function confirmOne(m: CostBankMatch) {
     setConfirming(m.cost.id);
     try {
       await onPayCost(m.cost, m.tx.booking_date, m.tx.id);
-      setDone((prev) => new Set(prev).add(m.cost.id));
+      setDone((prev) => new Set(prev).add(m.cost.id).add(m.tx.id));
+      return true;
+    } catch (e) {
+      segnala(e instanceof Error ? e.message : t("Abbinamento non confermato"));
+      void refetch();
+      return false;
     } finally {
       setConfirming(null);
     }
@@ -93,7 +142,7 @@ export function CostiBankReconcileDialog({
       // Sequenziale: ogni conferma scrive anche Prima Nota; niente raffiche parallele
       for (const m of strong) {
          
-        await confirmOne(m);
+        if (!(await confirmOne(m))) break;
       }
     } finally {
       setBulkRunning(false);
@@ -101,20 +150,27 @@ export function CostiBankReconcileDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open} onOpenChange={v=>{setSimula(false);segnala("");onOpenChange(v)}}>
       <DialogContent className="sm:max-w-[760px] max-h-[85vh] !flex !flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Landmark className="h-5 w-5 text-orange-500" />
             {t("Riconcilia con banca")}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className={simula ? "sr-only" : ""}>
             {t("Confronto tra i costi non pagati e gli addebiti bancari degli ultimi 12 mesi. Confermando, il costo viene segnato pagato alla data del movimento (con registrazione in Prima Nota).")}
           </DialogDescription>
         </DialogHeader>
+        <div className="flex gap-2">
+          <Button size="sm" variant={simula?"outline":"default"} aria-pressed={!simula} onClick={()=>setSimula(false)}>Abbinamenti</Button>
+          <Button size="sm" variant={simula?"default":"outline"} aria-pressed={simula} disabled={bulkRunning || confirming!==null} onClick={()=>setSimula(true)}>Simula senza salvare</Button>
+        </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
-          {isLoading ? (
+          {!simula && errore && <p role="alert">{errore}</p>}
+          {!!saldi.data?.nonVerificati && <p>{t("Saldi da verificare esclusi dalle proposte")} · {saldi.data.nonVerificati}</p>}
+          {isError || saldi.isError ? <Button onClick={()=>{void refetch(); if(ids.length)void saldi.refetch()}}>{t("Verifica non riuscita · Riprova")}</Button> : isLoading || saldi.isLoading ? (
             <div className="space-y-2 py-2">
               {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
             </div>
@@ -123,10 +179,12 @@ export function CostiBankReconcileDialog({
               {t("Nessun movimento bancario disponibile.")}
               <br />{t("Collega o sincronizza il conto in")} <span className="font-medium">{t("Finanza → Tesoreria")}</span>.
             </div>
+          ) : simula ? (
+            <SimulaAbbinamenti key={companyId} costs={unpaidCosts.filter(c=>!done.has(c.id))} debits={transactions.filter(t=>!done.has(t.id))} matches={matches} balances={saldi.data?.saldi ?? new Map()}/>
           ) : matches.length === 0 ? (
             <div className="py-10 text-center text-sm text-muted-foreground">
               {done.size > 0
-                ? (done.size === 1 ? t("Tutto riconciliato: {n} costo chiuso.", { n: done.size }) : t("Tutto riconciliato: {n} costi chiusi.", { n: done.size }))
+                ? (t("Abbinamenti completati · {n}", { n: done.size / 2 }))
                 : t("Nessun match plausibile tra costi aperti e addebiti bancari.")}
             </div>
           ) : (
@@ -143,7 +201,7 @@ export function CostiBankReconcileDialog({
                       {[
                         m.cost.supplierName,
                         t("scad. {data}", { data: format(parseISO(m.cost.due_date), "d MMM yyyy", { locale: dateFnsCampo() }) }),
-                        formatCurrency(Number(m.cost.amount)),
+                        t("Saldo") + " " + formatCurrency(Math.abs(Number(m.tx.amount))),
                       ].filter(Boolean).join(" · ")}
                     </p>
                   </div>
@@ -157,7 +215,7 @@ export function CostiBankReconcileDialog({
                       {" "}({m.amountKind})
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     <Badge
                       variant="outline"
                       className={cn(
@@ -169,6 +227,7 @@ export function CostiBankReconcileDialog({
                     >
                       {m.strength === "forte" ? t("Match forte") : t("Possibile")}
                     </Badge>
+                    {puoAprireTesoreria&&<Button size="sm" variant="outline" disabled={confirming!==null||bulkRunning} onClick={()=>apri(m.tx.id)}>{t("Apri in Tesoreria")}</Button>}
                     <Button
                       size="sm"
                       className="h-8"
@@ -190,7 +249,7 @@ export function CostiBankReconcileDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 border-t pt-3 sm:justify-between">
+        {simula ? <DialogFooter><Button variant="outline" onClick={()=>setSimula(false)}>Esci dalla simulazione</Button></DialogFooter> : <DialogFooter className="gap-2 border-t pt-3 sm:justify-between">
           <p className="text-xs text-muted-foreground self-center">
             {(strong.length === 1 ? t("{n} proposte · {forti} match forte", { n: matches.length, forti: strong.length }) : t("{n} proposte · {forti} match forti", { n: matches.length, forti: strong.length }))}
             {done.size > 0 ? ` · ${(done.size === 1 ? t("{n} già chiuso", { n: done.size }) : t("{n} già chiusi", { n: done.size }))}` : ""}
@@ -198,7 +257,7 @@ export function CostiBankReconcileDialog({
           <div className="flex gap-2">
             <Button variant="outline" onClick={() => onOpenChange(false)}>{t("Chiudi")}</Button>
             <Button
-              disabled={strong.length === 0 || bulkRunning || confirming !== null}
+              disabled={isError || saldi.isError || saldi.isLoading || strong.length === 0 || bulkRunning || confirming !== null}
               onClick={confirmAllStrong}
               className="bg-emerald-600 text-white hover:bg-emerald-700"
             >
@@ -206,8 +265,10 @@ export function CostiBankReconcileDialog({
               {(strong.length === 1 ? t("Conferma {n} match forte", { n: strong.length }) : t("Conferma {n} match forti", { n: strong.length }))}
             </Button>
           </div>
-        </DialogFooter>
+        </DialogFooter>}
       </DialogContent>
     </Dialog>
+    {open&&companyId&&puoAprireTesoreria&&aperto&&<Suspense fallback={null}><Movimento company={companyId} id={aperto} onClose={()=>{apri(null);segnala("");void refetch();if(ids.length)void saldi.refetch()}}/></Suspense>}
+    </>
   );
 }

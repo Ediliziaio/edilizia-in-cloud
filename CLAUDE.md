@@ -111,23 +111,36 @@ più piccola.
   interessata (anche solo un commento) oppure lanciato a mano il workflow con
   l'elenco delle funzioni. Il 05/10/2026 è successo con 44 foto nuove:
   `generate-*-render` ripubblicate toccando il commento che precede il collector.
+- **I file di codice cambiano nome solo se cambia il loro contenuto** (dal 24/12/2026). Dopo la
+  compilazione `scripts/pezzi-stabili.mjs` toglie da ogni file i nomi degli altri e li mette in una
+  import map (`mappa-*.js`), usata solo da `dist/index.html`. Prima, una riga cambiata rinominava
+  2.100 file su 3.300 e chi apriva una commessa dopo un aggiornamento ne riscaricava 325; ora 2.
+  - In `index.html` non aggiungere altri `<script type="module">` né `modulepreload`: caricati prima
+    della mappa la fanno ignorare. La build si ferma se ne trova uno.
+  - Un file che contiene un valore diverso a ogni compilazione (una data, un numero a caso) si
+    riscarica ogni volta: oggi è solo `CampoLayout`.
+  - Non togliere `minifyInternalExports: false`: senza, un'icona in più rinomina 800 file.
+  - I file di `/assets-cb3/` restano nel browser **un anno** (`public/_headers`), perché a parità di nome il
+    contenuto è identico. Regge solo insieme a `public/assets-cb3/404.html`: senza quella pagina un file che
+    manca risponde 200 con la pagina dell'app, e chi l'ha chiesto se la tiene un anno. Se la cartella cambia
+    nome vanno spostate tutte e due; la build si ferma se la pagina manca.
+  - Mai un `404.html` nella cartella principale di `public/`: Cloudflare Pages smetterebbe di rispondere
+    con l'app a tutte le sue pagine.
 - Le pagine admin sono lazy-loaded: dopo un deploy, l'hash del bundle principale
   può non cambiare anche se le pagine sono cambiate. Per verificare che una
   modifica sia online, guardare il chunk giusto (es. `adminRoutes-*.js`), non
   `index-*.js`.
-- Il PDF del bagno che il bot manda su WhatsApp (`bgn-genera-pdf`) non usa il
-  codice del documento edile direttamente: usa un pacchetto precompilato,
-  `supabase/functions/bgn-genera-pdf/_render.mjs`, che non si aggiorna da solo.
-  Toccare `DocumentoEdilePDF`, `adattatoreEdile`, i testi di `condizioniStandard`,
-  `blocchiPreventivo` o altro che il documento importa vuol dire rigenerarlo
-  (`node scripts/bgn-render/build.mjs`, pochi secondi) e committarlo insieme.
-  Il 07/10/2026 era fermo al 28/09 e mandava ancora «Firma del contratto» e la
-  testata di allora, senza che nessun controllo lo dicesse.
-- Stessa cosa per il **computo metrico** che il bot WhatsApp crea e stampa
-  (`computo-whatsapp`, dal 07/12/2026): usa `supabase/functions/computo-whatsapp/_render.mjs`,
-  costruito da `node scripts/computo-render/build.mjs`. Toccare il documento del computo
-  (`src/lib/computo/esportaComputo.ts`, `preventivoComputoPdf.ts`, `documentoComputo.ts`,
-  `modelloComputo.ts`, `editorNativo.ts`…) vuol dire rigenerarlo e committarlo insieme.
+- **Dieci file delle funzioni sono codice di `src/` già compilato, e non si aggiornano da
+  soli**: i documenti e i calcoli che il server condivide con l'app (preventivi, bagno e
+  computo del bot WhatsApp, lavori extra, connettore MCP). Se cambia il sorgente e il
+  pacchetto no, l'app è a posto e il server resta alla versione di prima, senza errori.
+  Un comando solo li rigenera tutti in pochi secondi, e i file cambiati vanno nello
+  stesso commit: `node scripts/pacchetti-generati.mjs`. In CI «Critical tests» li
+  ricostruisce e li confronta (`--controlla`): se uno è vecchio si ferma e dice quale.
+  Un pacchetto nuovo va aggiunto a `PACCHETTI` in quello script.
+  È già successo due volte: il PDF del bagno, scoperto il 07/10/2026, era fermo al 28/09
+  e mandava ancora la testata di allora; i lavori extra, scoperti il 23/12/2026, erano
+  fermi al 10/11 e il server buttava via il costo delle voci a ogni salvataggio.
 
 ## Segreti
 
@@ -375,6 +388,27 @@ GET e gli embed (`lib/orders/protectedPhaseRequests.ts`). Le scritture restano s
   blocchi di `20290327110000` (viste) e `20290327110100` (permessi per colonna).
 - Niente regola restrittiva sulle righe per proteggerle: il 12/11 una restrittiva su `orders`
   ha svuotato 61 regole di altre tabelle.
+
+## Lo stato di un materiale non è `order_items.status`
+
+`order_items.status` è quello scritto a mano: l'ordine d'acquisto e la bolla non lo aggiornano. Merce ordinata e arrivata
+resta «da_ordinare», e con lei le lavorazioni, che non si comprano. Fino al 23/12/2026 lo leggevano Magazzino, «Da
+comprare», pipeline, calendario, avvisi della commessa e PDF di riepilogo: ognuno diceva di ordinare merce già arrivata.
+- **Dentro una commessa:** `statoMateriale(riga, copertura)`, con la copertura di `useMaterialProcurement`.
+- **Per tutta l'azienda:** `righeMagazzino(companyId, colonne)`, cioè la funzione SQL `magazzino_righe`: si filtra e si
+  impagina come una tabella, e `status` è già quello vero.
+- Finché gli ordini non sono letti non si scrive «da ordinare»; se la lettura fallisce si dice che non è stata letta.
+- `magazzino_righe` è una funzione, non una tabella: si filtrano solo le sue colonne (non `order.company_id`: PostgREST 14
+  risponde errore), si ordina solo per colonne chieste nel select, e il prezzo d'acquisto lo toglie lei a chi non ha
+  «Costi», perché la regola `costi_solo_con_permesso` si apre per ogni lettura che passa da una rpc.
+- Nel database l'arrivo si riconosce da `purchase_order_items.quantity_received` e da `ddt_consegne` (`tipo = 'ingresso'`).
+- **La merce può arrivare senza ordine, o venire dalla scorta:** allora il ricevuto sta solo su `order_items.quantity_received`
+  e su `warehouse_supply_quantity`. Quando l'ordine c'è, la stessa consegna scrive la riga **e** l'ordine: si conta solo
+  quello in più, mai due volte. La regola è `copertoSenzaOrdine` (app) e `_materiali_riconciliazione_righe` (database):
+  si cambiano insieme, `magazzinoStatoMerceSql.test.ts` le confronta su tutte le combinazioni. Chi legge le righe per
+  calcolare lo stato chiede anche `quantity_received`, `stock_item_id` e `warehouse_supply_quantity`: senza, la merce
+  arrivata torna «da ordinare» e nessuno dà errore. Chi ha solo «Ufficio acquisti» non legge `order_items`: gliele dà
+  `acquisti_materiali_arrivati`.
 
 ## Backup e ripristino delle aziende
 

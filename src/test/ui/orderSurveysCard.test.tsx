@@ -33,7 +33,7 @@ describe("Sopralluoghi dentro la commessa",()=>{
   expect(m.filters).toEqual(expect.arrayContaining([["company_id","c1"],["order_id","o1"]]));expect(m.update).not.toHaveBeenCalled();
  });
  it("cerca e recupera dai risultati vuoti senza cambiare dati",async()=>{
-  draw();await screen.findByRole("button",{name:"SOP-1"});fireEvent.change(screen.getByRole("textbox",{name:"Cerca sopralluoghi della commessa"}),{target:{value:"inesistente"}});
+  draw();await screen.findByRole("button",{name:"SOP-1"});fireEvent.change(screen.getByRole("searchbox",{name:"Cerca sopralluoghi della commessa"}),{target:{value:"inesistente"}});
   expect(screen.getByText("Nessun sopralluogo con questi filtri")).toBeInTheDocument();fireEvent.click(screen.getByRole("button",{name:"Azzera filtri"}));expect(screen.getByRole("button",{name:"SOP-1"})).toBeInTheDocument();expect(m.update).not.toHaveBeenCalled();
  });
  it("fissa una visita in popup con la commessa già selezionata",async()=>{

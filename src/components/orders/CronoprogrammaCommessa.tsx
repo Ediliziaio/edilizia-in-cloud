@@ -5,9 +5,12 @@ import type { Vincolo } from "@/lib/orders/scenarioCantiere";
 import { ScenarioCantiere } from "./ScenarioCantiere";
 import { previsioneFase } from "@/lib/orders/previsioneFase";
 import { PianoDalPreventivo } from "./PianoDalPreventivo";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { EmptyRow } from "./EmptyRow";
+import { BarraSezione, FiltriSezione, NumeriSezione } from "./SezioneCommessa";
+import { RiquadroCommessa } from "./TabellaCommessa";
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { format, parseISO } from "date-fns";
-import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronRight, Download, FileSignature, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronRight, Download, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatCurrency } from "@/lib/formatters";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -288,14 +291,15 @@ const COLONNA_PX = 224;
 /**
  * Dove mettere l'etichetta di ogni traguardo: centrata sul rombo, ma tutta
  * dentro il grafico vicino ai bordi, e su una seconda riga se il traguardo
- * prima è troppo vicino (contratto e inizio lavori a pochi giorni).
+ * prima è troppo vicino (contratto e inizio lavori a pochi giorni): `vicini`, in
+ * percento del grafico, è quanto occupa un'etichetta.
  */
-function posizioniTraguardi(traguardi: ReadonlyArray<Traguardo>, asse: Asse) {
+function posizioniTraguardi(traguardi: ReadonlyArray<Traguardo>, asse: Asse, vicini: number) {
   let precedente: { centro: number; riga: 0 | 1 } | null = null;
   return traguardi.map((t) => {
     const pos = barra(t.data, t.data, asse);
     const centro = pos.left + pos.width / 2;
-    const riga: 0 | 1 = precedente && precedente.riga === 0 && centro - precedente.centro < 12 ? 1 : 0;
+    const riga: 0 | 1 = precedente && precedente.riga === 0 && centro - precedente.centro < vicini ? 1 : 0;
     precedente = { centro, riga };
     const lato = centro < 10 ? "sinistra" : centro > 90 ? "destra" : "centro";
     return { t, centro, riga, lato } as const;
@@ -341,6 +345,7 @@ export function CronoprogrammaCommessa({
     !(standard.chiusure?.has(iso)??false),[settimana,standard.chiusure]);
   const calendario = {...standard,lavorativo};
   const isMobile = useIsMobile();
+  const stretto = useIsMobile(1024);
   const [periodoScelto, setPeriodo] = useState<"previsto" | "confronto" | null>(null);
   const [scala, setScala] = useState<"adatta" | "mesi" | "settimane">("adatta");
   const [vista, setVista] = useState<"grafico" | "tabella">("grafico");
@@ -360,7 +365,7 @@ export function CronoprogrammaCommessa({
 
   const oggi = giornoLocale(new Date().toISOString());
   const economia = useMemo(
-    () => economiaFasi({ fasi: phases, righe: materials, assegnazioni: allAssignments, acquisti: costiMateriali?.acquisti, movimenti: costiMateriali?.movimenti, posaPerFase, vociPreviste, costiDiretti: quoteCosti }),
+    () => economiaFasi({ fasi: phases, righe: materials, assegnazioni: allAssignments, acquisti: costiMateriali?.acquisti, registrazioniOda: costiMateriali?.registrazioniOda, movimenti: costiMateriali?.movimenti, posaPerFase, vociPreviste, costiDiretti: quoteCosti }),
     [phases, materials, allAssignments, costiMateriali, posaPerFase, vociPreviste, quoteCosti],
   );
   const fasi = useMemo(
@@ -435,7 +440,7 @@ export function CronoprogrammaCommessa({
     return tutti.filter((_, index) => index % passo === 0);
   }, [asse, scala, isMobile]);
   // Nel grafico niente «Consegna»: ripeterebbe la fine lavori (resta nell'elenco dei traguardi).
-  const etichetteTraguardi = posizioniTraguardi(traguardi.filter(t => t.tipo !== "consegna" && t.data >= asse.da && t.data <= asse.a), asse);
+  const etichetteTraguardi = posizioniTraguardi(traguardi.filter(t => t.tipo !== "consegna" && t.data >= asse.da && t.data <= asse.a), asse, stretto ? 32 : 22);
   const avanzamento = avanzamentoDellaCommessa(avanzamentoComplessivo(fasi));
   const riepilogo = riepilogoCronoprogramma(fasi);
   const sullaFine = riepilogo.aperteInRitardo.map(ritardoFase).filter((r) => r?.su === "fine");
@@ -464,81 +469,50 @@ export function CronoprogrammaCommessa({
   }).sort((a,b) => (b.scarto ?? 0) - (a.scarto ?? 0)), [fasi,oggi,lavorativo]);
   const piano = canEditOrders && !solaLettura
     ? <PianoDalPreventivo key={orderId} orderId={orderId} fasi={phases} calendario={calendario} /> : null;
+  // La testata è quella di tutte le schede della commessa, anche mentre carica o quando è vuoto.
+  const cornice = (contenuto: ReactNode, testata?: { riassunto?: ReactNode; avvisi?: ReactNode; azioni?: ReactNode; numeri?: ReactNode }) => (
+    <section aria-label={tr("Cronoprogramma della commessa")}>
+      <RiquadroCommessa vista icona={<CalendarRange />} titolo={tr("Cronoprogramma")} {...testata}>{contenuto}</RiquadroCommessa>
+    </section>
+  );
   if (isLoading || crono.isLoading) {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-lg border bg-white py-12 text-muted-foreground">
+    return cornice(
+      <p role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
         <Loader2 className="h-5 w-5 animate-spin" />{tr("Preparo il cronoprogramma…")}
-      </div>
+      </p>
     );
   }
   if (isError || crono.isError) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed border-rose-200 bg-rose-50/40 py-10 text-center">
-        <p className="text-sm text-rose-700">{tr("Il cronoprogramma non si è caricato. Controlla la connessione e riprova.")}</p>
-        <Button variant="outline" size="sm" onClick={() => { void refetch(); void crono.refetch(); }}>{tr("Riprova")}</Button>
-      </div>
+    return cornice(
+      <div role="alert"><EmptyRow icon={AlertTriangle} action={<Button variant="outline" size="sm" onClick={() => { void refetch(); void crono.refetch(); }}>{tr("Riprova")}</Button>}>
+        {tr("Il cronoprogramma non si è caricato. Controlla la connessione e riprova.")}
+      </EmptyRow></div>
     );
   }
   if (fasi.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 rounded-lg border border-dashed py-10 text-center">
+    return cornice(
+      <div className="space-y-3">
+        <EmptyRow icon={CalendarRange} action={onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Vai alle lavorazioni")}</Button>}>
+          {tr("Per vedere il cronoprogramma servono le fasi di lavoro con le loro date.")}
+        </EmptyRow>
         {piano}
-        <p className="max-w-md text-sm text-muted-foreground">{tr("Per vedere il cronoprogramma servono le fasi di lavoro con le loro date.")}</p>
-        {onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Vai alle lavorazioni")}</Button>}
       </div>
     );
   }
 
-  return (
-    <section aria-label={tr("Cronoprogramma della commessa")} className="space-y-2 rounded-lg border bg-white p-2 sm:p-3">
-      {/* Riepilogo in una riga: contratto, lavori previsti, avanzamento, ritardi */}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        {contratto && !isMobile && <span className="inline-flex items-center gap-1.5">
-          <FileSignature className="h-4 w-4 text-blue-800" aria-hidden="true" />
-          <span className="text-muted-foreground">{tr(contratto.etichetta)}</span>
-          <b className="font-semibold tabular-nums">{lunga(contratto.data)}</b>
-        </span>}
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarRange className="h-4 w-4 text-slate-500" aria-hidden="true" />
-          <span className="text-muted-foreground">{tr("Lavori previsti")}</span>
-          <b className="font-semibold tabular-nums">{lavoriDa && lavoriA ? `${lunga(lavoriDa)} → ${lunga(lavoriA)}` : tr("Da pianificare")}</b>
-        </span>
-        <span className="inline-flex min-w-[14rem] flex-1 items-center gap-2">
-          <span className="text-muted-foreground">{tr("Avanzamento")}</span>
-          <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100" aria-hidden="true">
-            <span className={cn("block h-full rounded-full", riepilogo.aperteInRitardo.length ? "bg-rose-500" : "bg-emerald-500")} style={{ width: `${avanzamento}%` }} />
-          </span>
-          <b className="font-semibold tabular-nums" aria-label={tr("Avanzamento {perc}%", { perc: avanzamento })}>{avanzamento}%</b>
-        </span>
-        {sullaFine.length > 0 && (
-          <span className="inline-flex items-center gap-1.5 font-medium text-rose-700">
-            <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-            {tr(sullaFine.length === 1 ? "{n} fase in ritardo, fino a {durata}" : "{n} fasi in ritardo, fino a {durata}", { n: sullaFine.length, durata: giorni(ritardoMassimo) })}
-          </span>
-        )}
-        {sullInizio.length > 0 && (
-          <span className="font-medium text-amber-700">
-            {tr(sullInizio.length === 1 ? "{n} fase con l'inizio in ritardo" : "{n} fasi con l'inizio in ritardo", { n: sullInizio.length })}
-          </span>
-        )}
-        {riepilogo.tutteChiuse && <span className="font-medium text-emerald-700">{tr("Lavori completati · {fatte}/{totale} fasi", { fatte: riepilogo.completate, totale: fasi.length })}</span>}
-        {!riepilogo.tutteChiuse && sullaFine.length === 0 && sullInizio.length === 0 && (
-          <span className="font-medium text-emerald-700">{tr("Nessun ritardo aperto rilevato")}</span>
-        )}
-      </div>
+  return cornice(
+    <div className="space-y-3">
       {/* Da telefono solo il Gantt: PDF, scale e filtri sono da scrivania. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-md:hidden">
-        {!isMobile && <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label={tr("Periodo del grafico")} className="flex rounded-md border p-0.5">
-            <Button size="sm" variant={periodo === "previsto" ? "secondary" : "ghost"} aria-pressed={periodo === "previsto"} onClick={() => setPeriodo("previsto")}>{tr("Periodo previsto")}</Button>
-            <Button size="sm" variant={periodo === "confronto" ? "secondary" : "ghost"} aria-pressed={periodo === "confronto"} onClick={() => setPeriodo("confronto")}>{tr("Previsto e reale")}</Button>
-          </div>
+      <div className="max-md:hidden">
+        {!isMobile && <BarraSezione>
+          <FiltriSezione modi etichetta={tr("Periodo del grafico")} scelto={periodo} onScegli={setPeriodo}
+            voci={[{ valore: "previsto", nome: tr("Periodo previsto") }, { valore: "confronto", nome: tr("Previsto e reale") }]} />
           {vista === "grafico" && <label className="flex items-center gap-2 text-xs text-muted-foreground">{tr("Scala")}
             <OfficeSelect
               label={tr("Scala del cronoprogramma")}
               value={scala}
               onValueChange={v => setScala(v as typeof scala)}
-              className="inline-flex h-9 w-auto min-w-[11rem]"
+              className="inline-flex h-8 w-auto min-w-[10rem] text-xs"
               options={[
                 { value: "adatta", label: tr("Adatta al riquadro") },
                 { value: "mesi", label: tr("Mesi") },
@@ -547,18 +521,19 @@ export function CronoprogrammaCommessa({
             />
           </label>}
           <Button size="sm" variant="outline" onClick={() => setVista(vista === "tabella" ? "grafico" : "tabella")}>{vista === "tabella" ? tr("Grafico") : tr("Tabella")}</Button>
-        </div>}
-        <div className="flex flex-wrap gap-2">
-          {!isMobile && vista === "grafico" && !riepilogo.tutteChiuse && oggi >= asse.da && oggi <= asse.a && <Button size="sm" variant="ghost" onClick={() => {
+          {vista === "grafico" && !riepilogo.tutteChiuse && oggi >= asse.da && oggi <= asse.a && <Button size="sm" variant="outline" onClick={() => {
             const el = grafico.current;
             if (el) el.scrollLeft = Math.max(0, (giorniTra(asse.da, oggi) / asse.giorni) * (el.scrollWidth - COLONNA_PX) - (el.clientWidth - COLONNA_PX) / 2);
           }}>{tr("Vai a oggi")}</Button>}
-        </div>
+          {vista === "grafico" && (() => {
+            const testo = tr("Periodo visualizzato: {da} → {a} · giorni di calendario", { da: lunga(asse.da), a: lunga(asse.a) });
+            return <span className="min-w-40 flex-1 truncate text-right text-xs text-muted-foreground" title={testo}>{testo}</span>;
+          })()}
+        </BarraSezione>}
       </div>
 
       {vista === "grafico" && <>
-      <p className="text-xs text-muted-foreground max-md:hidden">{tr("Periodo visualizzato: {da} → {a} · giorni di calendario", { da: lunga(asse.da), a: lunga(asse.a) })}</p>
-      {fuoriPeriodo.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-blue-50 px-3 py-2 text-xs text-blue-900">
+      {fuoriPeriodo.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs text-muted-foreground">
         <span>{tr("{n} fasi hanno date reali fuori dal periodo visualizzato. Le date restano disponibili nei dettagli.", { n: fuoriPeriodo.length })}</span>
         <Button size="sm" variant="outline" onClick={() => setPeriodo("confronto")}>{tr("Mostra tutto il confronto")}</Button>
       </div>}
@@ -598,7 +573,7 @@ export function CronoprogrammaCommessa({
                   }}
                 >
                   <span aria-hidden="true" className={cn("h-2.5 w-2.5 rotate-45", t.tipo === "contratto" || t.tipo === "apertura" ? "bg-blue-800" : "bg-slate-500")} />
-                  <span className={cn("whitespace-nowrap text-[10px] text-slate-600", riga === 1 ? "mt-3" : "mt-0.5")}>{tr(TRAGUARDO_BREVE[t.tipo])} {breve(t.data)}</span>
+                  <span className={cn("whitespace-nowrap text-[10px] leading-3 text-slate-600", riga === 1 ? "mt-[0.9375rem]" : "mt-0.5")}>{tr(TRAGUARDO_BREVE[t.tipo])} {breve(t.data)}</span>
                 </span>
               ))}
             </div>
@@ -761,20 +736,9 @@ export function CronoprogrammaCommessa({
           setTimeout(() => URL.revokeObjectURL(url), 1000);
         }} />}
 
-      <div className="flex flex-wrap items-center gap-2 border-t pt-2 max-md:hidden">
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground" title={tr("Responsabile, capocantiere, chi lavora in ogni fase e le ditte esterne")}>
-            <input type="checkbox" checked={conPersone} onChange={(e) => setConPersone(e.target.checked)} className="h-4 w-4 accent-orange-600" />{tr("con chi lavora")}
-          </label>
-          <Button size="sm" variant="outline" disabled={stampa === "in_corso"} onClick={scaricaPdf}
-            title={periodo === "previsto" ? tr("Il piano da dare al cliente: un colore per fase, senza stati né ritardi") : tr("Lo stato dei lavori: fatte, in corso, da fare e ritardi")}>
-            {stampa === "in_corso" ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Download className="mr-1 h-4 w-4" />}{periodo === "previsto" ? tr("PDF previsionale") : tr("PDF avanzamento")}
-          </Button>
-          {onOpenDate && <Button size="sm" variant="outline" onClick={onOpenDate}><CalendarRange className="mr-1.5 h-4 w-4" aria-hidden="true" />{tr("Date della commessa")}</Button>}
-          {onOpenLavorazioni && <Button size="sm" variant="outline" onClick={onOpenLavorazioni}>{tr("Gestisci fasi e date")}</Button>}
-      </div>
       {piano}
       {canEditOrders && !solaLettura && <div className="space-y-2">
-        <details className="rounded-lg border px-3 py-2 text-sm">
+        <details className="rounded-xl border px-3 py-2 text-sm">
           <summary className="cursor-pointer font-medium">Giorni di lavoro · {settimana.length} su 7</summary>
           <fieldset className="mt-2">
           <legend className="sr-only">Giorni lavorativi</legend>
@@ -782,7 +746,7 @@ export function CronoprogrammaCommessa({
             {["Lunedì","Martedì","Mercoledì","Giovedì","Venerdì","Sabato","Domenica"].map((nome,i)=>{
               const d=(i+1)%7, attivo=settimana.includes(d);
               return <button key={nome} type="button" aria-pressed={attivo} disabled={occupato || (attivo&&settimana.length===1)}
-                className={cn("rounded-lg border px-3 py-1.5",attivo?"bg-primary text-primary-foreground":"text-muted-foreground")}
+                className={cn("rounded-lg border px-3 py-1.5",attivo?"border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40":"text-muted-foreground")}
                 onClick={()=>{
                   const giorni=attivo?settimana.filter(x=>x!==d):[...settimana,d];
                   modificaPiano.mutate({giorni});
@@ -796,7 +760,7 @@ export function CronoprogrammaCommessa({
         <ScenarioCantiere dopo={condiviso?.data?.dopo} occupato={occupato} collega={(fase,dopo)=>modificaPiano.mutate({fase,dopo})} suVincoli={setVincoli} key={orderId} orderId={orderId} fasi={fasi} assegnazioni={allAssignments} materiali={materials} oggi={oggi} lav={lavorativo} mezzi={!!canViewMezzi}/>
       </div>}
       {periodo !== "previsto" && proiezioni.length > 0 && (
-        <details className="rounded-lg border bg-slate-50 p-2 text-sm">
+        <details className="rounded-xl border px-3 py-2 text-sm">
           <summary className="cursor-pointer font-semibold">{tr("Fine stimata al ritmo attuale")} · {proiezioni.length}</summary>
           <p className="my-2 text-xs text-muted-foreground">{tr("Proiezione lineare dalle giornate lavorative trascorse e dalla percentuale dichiarata. Servono almeno due giornate e il 5% di avanzamento. Le date del piano restano invariate.")}</p>
           {proiezioni.map(({fase, fine, restanti, scarto, trascorsi})=><div key={fase.id} className="flex flex-wrap items-center gap-3 border-t py-2">
@@ -810,6 +774,41 @@ export function CronoprogrammaCommessa({
       )}
       <details className="rounded-md border px-3 py-2 text-xs max-md:hidden"><summary className="cursor-pointer text-muted-foreground">{tr("Traguardi della commessa ({n})", { n: traguardi.length })}</summary><dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2">{traguardi.map(t => <div key={`${t.tipo}-${t.data}`} className="contents"><dt>{tr(t.etichetta)}</dt><dd className="tabular-nums">{lunga(t.data)}</dd></div>)}</dl></details>
 
-    </section>
+    </div>,
+    {
+      riassunto: riepilogo.tutteChiuse ? tr("Lavori completati · {fatte}/{totale} fasi", { fatte: riepilogo.completate, totale: fasi.length })
+        : sullaFine.length === 0 && sullInizio.length === 0 ? tr("Nessun ritardo aperto rilevato") : undefined,
+      avvisi: (sullaFine.length > 0 || sullInizio.length > 0) && <>
+        {sullaFine.length > 0 && <span className="text-xs font-semibold text-red-700 dark:text-red-300">
+          {tr(sullaFine.length === 1 ? "{n} fase in ritardo, fino a {durata}" : "{n} fasi in ritardo, fino a {durata}", { n: sullaFine.length, durata: giorni(ritardoMassimo) })}
+        </span>}
+        {sullInizio.length > 0 && <span className="text-xs font-semibold text-orange-800 dark:text-orange-300">
+          {tr(sullInizio.length === 1 ? "{n} fase con l'inizio in ritardo" : "{n} fasi con l'inizio in ritardo", { n: sullInizio.length })}
+        </span>}
+      </>,
+      azioni: <>
+        <label className="flex items-center gap-1.5 text-xs text-muted-foreground max-md:hidden" title={tr("Responsabile, capocantiere, chi lavora in ogni fase e le ditte esterne")}>
+          <input type="checkbox" checked={conPersone} onChange={(e) => setConPersone(e.target.checked)} className="h-4 w-4 accent-orange-600" />{tr("con chi lavora")}
+        </label>
+        <Button size="sm" variant="outline" className="max-md:hidden" disabled={stampa === "in_corso"} onClick={scaricaPdf}
+          title={periodo === "previsto" ? tr("Il piano da dare al cliente: un colore per fase, senza stati né ritardi") : tr("Lo stato dei lavori: fatte, in corso, da fare e ritardi")}>
+          {stampa === "in_corso" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{periodo === "previsto" ? tr("PDF previsionale") : tr("PDF avanzamento")}
+        </Button>
+        {onOpenDate && <Button size="sm" variant="outline" className="max-md:hidden" onClick={onOpenDate}><CalendarRange className="h-4 w-4" aria-hidden="true" />{tr("Date della commessa")}</Button>}
+        {onOpenLavorazioni && <Button size="sm" className="max-md:hidden" onClick={onOpenLavorazioni}>{tr("Gestisci fasi e date")}</Button>}
+      </>,
+      numeri: <NumeriSezione etichetta={tr("Riepilogo")}
+        prima={<span className="inline-flex min-w-[min(100%,15rem)] flex-1 items-center gap-2 text-sm lg:max-w-[21rem]">
+          <span className="text-xs text-muted-foreground">{tr("Avanzamento")}</span>
+          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <span className="block h-full rounded-full bg-primary" style={{ width: `${avanzamento}%` }} />
+          </span>
+          <b className="font-semibold tabular-nums text-primary" aria-label={tr("Avanzamento {perc}%", { perc: avanzamento })}>{avanzamento}%</b>
+        </span>}
+        voci={[
+          ...(contratto && !isMobile ? [{ nome: tr(contratto.etichetta), valore: lunga(contratto.data) }] : []),
+          { nome: tr("Lavori previsti"), valore: lavoriDa && lavoriA ? `${lunga(lavoriDa)} → ${lunga(lavoriA)}` : tr("Da pianificare"), daFare: !lavoriDa || !lavoriA },
+        ]} />,
+    },
   );
 }

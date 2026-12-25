@@ -56,6 +56,7 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrder
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}), useQuery: () => ({ data: {} }) }));
+vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: () => false }));
 vi.mock("@/components/orders/generali/CollegaCommesseDialog", () => ({ CollegaCommesseDialog: (): null => null }));
 vi.mock("@/components/orders/generali/ModificaGeneraleDialog", () => ({ ModificaGeneraleDialog: (): null => null }));
 vi.mock("react-router-dom", async (importOriginal) => ({
@@ -86,7 +87,7 @@ vi.mock("@/hooks/useCommesseGenerali", () => ({
   useRiepilogoGenerale: () => ({ data: m.riepilogo, isLoading: false, isError: false, refetch: vi.fn() }),
   useScollegaCommessa: () => ({ mutate: vi.fn(), isPending: false }),
   messaggioGenerale: (_e: unknown, cosa: string) => `errore ${cosa}`,
-  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
+  useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: true, isLoading: false, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: m.salvaCliente, isPending: false } }),
   // Usato da PerLavorare: senza questo export il mock fa fallire l'intero file.
   usePrerequisitiGenerale: () => ({ data: undefined as unknown, isLoading: false, isError: false }),
   // La superficie si scrive dal quadro previsionale (SuperficieAMano, 16/11/2026).
@@ -290,10 +291,10 @@ describe("la pagina della commessa generale", () => {
   });
 });
 
-describe("Impostazioni → Commesse generali", () => {
+describe("Impostazioni → Tipi di commessa", () => {
   it("un interruttore per tipo; accenderne uno salva l'elenco nell'ordine giusto", () => {
     m.modelli = ["compravendita"];
-    render(<CommesseGeneraliConfig puoModificare />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
     const appalto = screen.getByRole("switch", { name: "Appalto a contratto" });
     expect(appalto).not.toBeChecked();
     expect(screen.getByRole("switch", { name: "Compra, ristruttura, vendi" })).toBeChecked();
@@ -302,7 +303,7 @@ describe("Impostazioni → Commesse generali", () => {
   });
 
   it("senza il permesso gli interruttori si vedono ma non si toccano", () => {
-    render(<CommesseGeneraliConfig puoModificare={false} />);
+    render(<MemoryRouter><CommesseGeneraliConfig puoModificare={false} /></MemoryRouter>);
     for (const s of screen.getAllByRole("switch")) expect(s).toBeDisabled();
   });
 });
@@ -397,6 +398,29 @@ describe("le schede dei moduli", () => {
       expect(confronto!.closest("a")).toHaveAttribute("href", "/azienda/ordini/g?scheda=piano&vista-piano=voci");
       expect(confronto!.closest("a")).toHaveTextContent("Stima aggiornata");
     }
+  });
+
+  it("la sintesi conserva quadro, confronto e pulsante per tornare alla vista completa", () => {
+    const base = riepilogo();
+    m.riepilogo = { ...base, generale: { ...base.generale, modello: "sviluppo" } };
+    m.piano = calcolaPianoEconomico({
+      oggi: "2026-01-01", generaleId: "g", voci: vociPiano(ipotesiDiPartenza("sviluppo", "2026-01")),
+      righe: [], incassi: [], immobiliare: true, figlie: [], unita: null,
+    });
+    disegna();
+    const quadro = within(screen.getByRole("region", { name: "La commessa in numeri" }));
+    const tabella = quadro.getByRole("table", { name: "Previsionale e reale" });
+    const cambio = quadro.getByRole("button", { name: "Vista sintetica" });
+    cambio.focus();
+    fireEvent.click(cambio);
+    expect(quadro.getByRole("button", { name: "Vista completa" })).toBe(cambio);
+    expect(cambio).toHaveFocus();
+    expect(tabella).toBeVisible();
+    expect(quadro.queryByText(/Costi registrati/)).toBeNull();
+    fireEvent.click(cambio);
+    expect(cambio).toHaveAccessibleName("Vista sintetica");
+    expect(tabella).toBeVisible();
+    expect(quadro.getByText(/Costi registrati/)).toBeVisible();
   });
 
   it("mostra come provvisoria la stima a finire separandola dal budget originario",()=>{

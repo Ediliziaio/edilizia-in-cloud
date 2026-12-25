@@ -44,7 +44,7 @@ export const CATALOGO_RIQUADRI: readonly VoceCatalogo[] = [
   { id: "ticket_medio", nome: "Valore medio commessa", spiegazione: "Totale acquisito diviso per il numero di commesse.", permesso: "importi", gruppo: "commesse" },
   { id: "fatturato", nome: "Fatturato dell'anno", spiegazione: "Registro vendite dell'anno, imponibile, tutta l'azienda.", permesso: "fatturazione", gruppo: "commesse" },
   { id: "costi", nome: "Costi delle commesse", spiegazione: "Costi registrati sulle commesse del periodo; non include i costi fissi aziendali non attribuiti alle commesse.", permesso: "costi", gruppo: "commesse" },
-  { id: "margine", nome: "Margine", spiegazione: "Margine sulle commesse che hanno costi registrati.", permesso: "margini", gruppo: "commesse" },
+  { id: "margine", nome: "Contratto − costi", spiegazione: "Contratto meno costi registrati finora, sulle commesse con contratto e costi.", permesso: "margini", gruppo: "commesse" },
   { id: "appalti_valore", nome: "Valore appalti in corso", spiegazione: "Contratti con atti e varianti, appalti in corso.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_eseguire", nome: "Lavori da eseguire", spiegazione: "Valore degli appalti meno l'eseguito.", permesso: "importi", gruppo: "appalti" },
   { id: "appalti_da_incassare", nome: "Da incassare sugli appalti", spiegazione: "Fatturato agli appalti non ancora incassato.", permesso: "importi", gruppo: "appalti" },
@@ -68,10 +68,11 @@ export const RIQUADRI_PREDEFINITI: RiquadroRiepilogo[] = ["venduto", "fatturato"
 const RIQUADRI_DI_RISERVA: RiquadroRiepilogo[] = ["commesse", "aperte", "in_ritardo", "assistenza", "completate"];
 
 export type SerieGrafico = "venduto" | "incassato" | "da_incassare";
+/** I colori sono quelli del marchio (`--serie-*`, styles/cornice-azienda.css); dopo la virgola il valore di serie. */
 export const CATALOGO_SERIE: readonly { id: SerieGrafico; nome: string; colore: string }[] = [
-  { id: "venduto", nome: "Acquisito", colore: "#2563eb" },
-  { id: "incassato", nome: "Incassato", colore: "#f97316" },
-  { id: "da_incassare", nome: "Da incassare", colore: "#64748b" },
+  { id: "venduto", nome: "Acquisito", colore: "var(--serie-acquisito, #1b3f6b)" },
+  { id: "incassato", nome: "Incassato", colore: "var(--serie-incassato, #f97316)" },
+  { id: "da_incassare", nome: "Da incassare", colore: "var(--serie-residuo, #a3b5cd)" },
 ];
 
 export interface SceltaRiepilogo {
@@ -83,9 +84,10 @@ export interface SceltaRiepilogo {
 
 export const SCELTA_PREDEFINITA: SceltaRiepilogo = {
   riquadri: RIQUADRI_PREDEFINITI,
-  graficoSerie: ["venduto", "incassato"],
+  // Barre affiancate e tutte e tre le serie (24/12/2026): chi ha già scelto per la sua azienda tiene la sua scelta.
+  graficoSerie: ["venduto", "incassato", "da_incassare"],
   graficoVista: "importi",
-  graficoForma: "linee",
+  graficoForma: "barre",
 };
 
 const idRiquadri = new Set<string>(CATALOGO_RIQUADRI.map((v) => v.id));

@@ -1283,7 +1283,7 @@ function EmailPredictivePanel({ prediction }: { prediction: PredictiveEmailResul
             className={cn(
               "rounded-full px-2 py-0.5 text-[10px] font-semibold",
               prediction.priority === "alta"
-                ? "bg-orange-100 text-orange-700"
+                ? "bg-allerta-100 text-allerta-700"
                 : "bg-blue-100 text-blue-800",
             )}
           >

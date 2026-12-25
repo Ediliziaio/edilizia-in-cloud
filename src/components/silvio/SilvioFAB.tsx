@@ -422,6 +422,9 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
               aria-expanded={open}
 	            className={cn(
                 "fixed bottom-4 right-4 z-40 hidden h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-orange-500 via-orange-500 to-eic-amber text-white shadow-xl shadow-orange-300/40 transition-all hover:scale-105 hover:shadow-2xl md:bottom-6 md:right-6 md:flex",
+                // Tablet (24/12/2026): il tondo copriva gli importi a destra delle prime righe. Diventa una linguetta
+                // larga 28px attaccata al bordo, che sta nel margine della pagina e non sopra i numeri.
+                "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
                 senzaTondo && "md:hidden",
               )}
               style={{
@@ -438,7 +441,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
             {/* Glow pulsante quando chiuso */}
             {!open && (
               <motion.span
-                className="absolute inset-0 rounded-full bg-orange-400"
+                className="absolute inset-0 rounded-full bg-orange-400 md:max-lg:hidden"
                 animate={{ scale: [1, 1.4], opacity: [0.5, 0] }}
                 transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
               />
@@ -462,7 +465,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   exit={{ scale: 0.5, opacity: 0 }}
                   className="relative z-10 flex items-center justify-center"
                 >
-                  <SilvioAvatar size={30} bg="orange" />
+                  <span className="md:max-lg:scale-[0.7]"><SilvioAvatar size={30} bg="orange" /></span>
                 </motion.span>
 	              )}
             </AnimatePresence>

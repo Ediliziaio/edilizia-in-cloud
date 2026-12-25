@@ -3,7 +3,11 @@ import { Suspense, type ReactNode } from "react";
 // il nuovo tentativo la sezione finiva su «Errore nel caricamento fiscale».
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { useSearchParams, useLocation, Navigate, Link } from "react-router-dom";
-import { ReceiptText, Calculator, ShieldCheck, Archive } from "lucide-react";
+import { Calculator } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import { RequireCompanyPermission } from "@/components/auth/RequireCompanyPermission";
 import { FeatureRoute } from "@/components/auth/FeatureRoute";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
@@ -26,10 +30,10 @@ const ArchivioFiscale = lazy(
   () => import("@/pages/azienda/ArchivioSostitutivo"),
 );
 const sections = [
-  ["iva", "Registro IVA", ReceiptText],
-  ["contabilita", "Liquidazione IVA e F24", Calculator],
-  ["ritenute", "Ritenute di garanzia", ShieldCheck],
-  ["archivio", "Archivio fiscale", Archive],
+  ["iva", "Registro IVA"],
+  ["contabilita", "Liquidazione IVA e F24"],
+  ["ritenute", "Ritenute di garanzia"],
+  ["archivio", "Archivio fiscale"],
 ] as const;
 function Access({
   section,
@@ -116,7 +120,8 @@ export function FiscalStandaloneWorkspace({
 }
 export default function FiscalWorkspace({
   defaultSection = "iva",
-}: { defaultSection?: FiscalSection } = {}) {
+  embedded,
+}: { defaultSection?: FiscalSection; /** Dentro «Fatturazione»: titolo e schede li disegna quella pagina. */ embedded?: boolean } = {}) {
   const t = useT();
   const { params, set, anno, mese, tipo, trimestre } = useFiscalPeriod();
   const { attiva: generaleAttiva } = useContabilitaGeneraleAttiva();
@@ -150,16 +155,12 @@ export default function FiscalWorkspace({
   // La liquidazione elenca da sola i periodi dell'anno: mese e trimestre lì confonderebbero.
   const vista = params.get("vista");
   const conPeriodo = section === "iva" || (section === "contabilita" && (vista === "f24" || vista === "ritenute_bancarie"));
-  return (
-    <section className="space-y-4" aria-label={t("Area fiscale")}>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3 max-md:gap-2 max-md:p-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-950 max-md:hidden">{t("Fiscalità")}</h1>
-          {/* La frase resta per i lettori di schermo, come nelle altre testate (25/11/2026). */}
-          <p className="sr-only">
-            {t("Documenti, prospetti e verifiche della tua azienda. Nessun versamento automatico.")}
-          </p>
-        </div>
+  const contenuto = (
+    <section className="space-y-3" aria-label={t("Area fiscale")}>
+      <p className="sr-only">
+        {t("Documenti, prospetti e verifiche della tua azienda. Nessun versamento automatico.")}
+      </p>
+      <ComandiPagina filtri={
         <FiscalPeriodFilters
           anno={anno}
           mese={mese}
@@ -168,13 +169,20 @@ export default function FiscalWorkspace({
           showPeriod={conPeriodo}
           onChange={set}
         />
-      </div>
+      } azioni={<>
+        {generaleAttiva && (
+          <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+            <Link to="/azienda/contabilita-generale?vista=iva"><Calculator />{t("IVA, liquidazioni e F24 → Contabilità generale")}</Link>
+          </Button>
+        )}
+      </>} />
+      <AccantoPagina>
       <div
         role="tablist"
         aria-label={t("Sezioni fiscali")}
-        className="flex gap-1 overflow-x-auto rounded-xl border bg-white p-1.5"
+        className="inline-flex max-w-full flex-wrap gap-0.5 rounded-lg bg-muted/50 p-0.5"
       >
-        {sezioniVisibili.map(([key, label, Icon]) => (
+        {sezioniVisibili.map(([key, label]) => (
           <button
             key={key}
             role="tab"
@@ -204,18 +212,18 @@ export default function FiscalWorkspace({
                 );
               tabs?.[next]?.focus();
             }}
-            className={`flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${section === key ? "bg-blue-50 text-blue-800 ring-1 ring-inset ring-blue-200" : "text-slate-600 hover:bg-slate-50"}`}
+            className={cn(
+              "inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-md px-2.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              section === key
+                ? "bg-orange-50 font-semibold text-[color:var(--blu)] ring-1 ring-inset ring-orange-100 dark:text-white"
+                : "font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100",
+            )}
           >
-            <Icon className="h-4 w-4" />
             {t(label)}
           </button>
         ))}
-        {generaleAttiva ? (
-          <Link to="/azienda/contabilita-generale?vista=iva" className="ml-auto flex shrink-0 items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium text-blue-700 hover:bg-blue-50">
-            <Calculator className="h-4 w-4" />{t("IVA, liquidazioni e F24 → Contabilità generale")}
-          </Link>
-        ) : null}
       </div>
+      </AccantoPagina>
       <div
         role="tabpanel"
         id={`fiscal-panel-${section}`}
@@ -245,4 +253,5 @@ export default function FiscalWorkspace({
       </div>
     </section>
   );
+  return embedded ? contenuto : <PaginaAzienda titolo={t("Fiscalità")} icona={Calculator}>{contenuto}</PaginaAzienda>;
 }

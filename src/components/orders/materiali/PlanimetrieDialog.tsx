@@ -273,8 +273,8 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
         {dati.isError && <p role="alert" className="text-sm text-destructive">{tr("Non riesco a caricare tavole e conteggi.")} <Button variant="link" onClick={() => void dati.refetch()}>{tr("Riprova")}</Button></p>}
 
         <div className="flex flex-wrap gap-1 text-sm" role="tablist" aria-label={tr("Tipo di tavola")}>
-          <Button size="sm" role="tab" aria-selected={vista === "pdf"} variant={vista === "pdf" ? "default" : "outline"} className="h-8" onClick={() => setVista("pdf")}>{tr("Tavole PDF")}</Button>
-          <Button size="sm" role="tab" aria-selected={vista === "cad"} variant={vista === "cad" ? "default" : "outline"} className="h-8" onClick={() => setVista("cad")}>{tr("Disegno CAD (DWG / DXF)")}</Button>
+          <Button size="sm" role="tab" aria-selected={vista === "pdf"} variant={vista === "pdf" ? "scelta" : "outline"} className="h-8" onClick={() => setVista("pdf")}>{tr("Tavole PDF")}</Button>
+          <Button size="sm" role="tab" aria-selected={vista === "cad"} variant={vista === "cad" ? "scelta" : "outline"} className="h-8" onClick={() => setVista("cad")}>{tr("Disegno CAD (DWG / DXF)")}</Button>
         </div>
 
         {canEditOrders && <label className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{tr("Nuovi disegni visibili a")}<select aria-label={tr("Visibilità dei nuovi disegni")} className="h-8 rounded-md border bg-background px-2" value={scopeDocumento} onChange={e => setScopeDocumento(e.target.value as "operativo" | "riservato")}><option value="operativo">{tr("Uffici con accesso alla commessa")}</option><option value="riservato">{tr("Solo amministratori")}</option></select><span>{tr("I documenti già caricati conservano la loro riservatezza.")}</span></label>}
@@ -294,12 +294,12 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
             <>
               <input ref={inputFile} type="file" accept=".pdf,application/pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) carica.mutate(f); e.target.value = ""; }} />
               <Button size="sm" variant="outline" className="h-8" disabled={carica.isPending} onClick={() => inputFile.current?.click()}>
-                <FileUp className="mr-1.5 h-3.5 w-3.5" /> {carica.isPending ? tr("Carico…") : tr("Carica tavola PDF")}
+                <FileUp className="h-3.5 w-3.5" /> {carica.isPending ? tr("Carico…") : tr("Carica tavola PDF")}
               </Button>
               <Button size="sm" className="h-8" disabled={!tavola || !!lavoro} onClick={leggi}>
-                <Hash className="mr-1.5 h-3.5 w-3.5" /> {tr("Conta le sigle")}
+                <Hash className="h-3.5 w-3.5" /> {tr("Conta le sigle")}
               </Button>
-              <Button size="sm" variant="outline" className="h-8" disabled={!tavola || !!lavoro} onClick={() => void rilevaLegenda()}><ScanSearch className="mr-1.5 h-3.5 w-3.5" /> {tr("Leggi legenda con AI")}</Button>
+              <Button size="sm" variant="outline" className="h-8" disabled={!tavola || !!lavoro} onClick={() => void rilevaLegenda()}><ScanSearch className="h-3.5 w-3.5" /> {tr("Leggi legenda con AI")}</Button>
             </>
           )}
           {pagine > 1 && <label className="text-xs">{tr("Pagina")}<select aria-label={tr("Pagina della tavola")} className="ml-2 h-8 rounded border bg-background px-2" value={pagina} disabled={!!lavoro} onChange={e => { interrompi(); setPagina(Number(e.target.value)); setLettura(null); }}>{Array.from({length:pagine},(_,i) => <option key={i} value={i+1}>{i+1}</option>)}</select></label>}
@@ -358,7 +358,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
               </Select>
               <Button size="sm" className="h-8" disabled={!sceltaSigle.size || !!lavoro} onClick={salvaSigle}>{tr("Salva le sigle scelte")}</Button>
               <Button size="sm" variant="outline" className="h-8" disabled={!sceltaSimboli.size || !!lavoro} onClick={contaSimboli}>
-                <ScanSearch className="mr-1.5 h-3.5 w-3.5" /> {tr("Conta i simboli scelti con l'AI")}
+                <ScanSearch className="h-3.5 w-3.5" /> {tr("Conta i simboli scelti con l'AI")}
               </Button>
             </div>
           </div>
@@ -379,7 +379,7 @@ function TavoleCommessa({ orderId, open, onOpenChange, onGenera }: PropsTavole) 
                 </thead>
                 <tbody className="divide-y">
                   {conteggiTavola.map((c) => (
-                    <tr key={c.id} className={c.confermato ? "" : "bg-amber-50/40"}>
+                    <tr key={c.id} className={c.confermato ? "" : ""}>
                       <td className="px-2 py-1"><strong>{c.simbolo}</strong>{c.descrizione_legenda && c.descrizione_legenda !== c.simbolo ? <span className="text-slate-500"> · {c.descrizione_legenda}</span> : null}{vista === "cad" && c.documento_nome ? <span className="block text-[10px] text-slate-400">{c.documento_nome}</span> : null}</td>
                       <td className="px-2 py-1">{c.locale ?? "—"}</td>
                       <td className="px-2 py-1 text-right">

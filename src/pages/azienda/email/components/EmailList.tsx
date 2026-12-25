@@ -596,8 +596,9 @@ function ThreadRowItem({
           {avatarInitial(thread.last_from_name, thread.last_from_email)}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 leading-tight">
-            <p className={cn("truncate text-sm text-slate-950", unread ? "font-bold" : "font-semibold")}>
+          {/* Da telefono su una riga sola: si accorcia il mittente, la data non va a capo. */}
+          <div className="flex flex-wrap items-center gap-1.5 leading-tight max-sm:flex-nowrap max-sm:[&>*:not(p)]:shrink-0">
+            <p className={cn("truncate text-sm text-slate-950 max-sm:min-w-0", unread ? "font-bold" : "font-semibold")}>
               {senderLabel}
             </p>
             {category && (
@@ -608,7 +609,7 @@ function ThreadRowItem({
                   : t("Categoria predittiva senza AI ({n}%): {motivi}", { n: Math.round(prediction.confidence * 100), motivi: prediction.reasons.join(", ") || t("pattern contenuto") })}
                 className={cn(
                   "h-5 rounded-full border-blue-100 bg-blue-50 px-2 text-[10px] font-semibold text-blue-700",
-                  highPriority && "border-orange-100 bg-orange-50 text-orange-700",
+                  highPriority && "border-allerta-100 bg-allerta-50 text-allerta-700",
                 )}
               >
                 {thread.ai_category ? t(category) : <><span className="max-sm:hidden">{t("Regole ·")} </span>{t(category)}</>}

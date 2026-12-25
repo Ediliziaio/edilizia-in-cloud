@@ -15,9 +15,33 @@ describe('allegati leggibili e audio riproducibili',()=>{
  it('mostra nome, dimensione e apertura del PDF',async()=>{mount([{id:'pdf',nome:'Conferma ordine.pdf',mime:'application/pdf',dimensione:20480,url:'https://files.demo.invalid/documento.pdf'}]);expect(await screen.findByRole('link',{name:'Apri o scarica Conferma ordine.pdf'})).toHaveAttribute('href','https://files.demo.invalid/documento.pdf');expect(screen.getByText('PDF · 20 KB')).toBeVisible();});
  it('spiega i file mancanti e non disegna un player inutilizzabile',()=>{mount([{id:'missing',nome:'Vecchio audio',mime:'audio/ogg'}]);expect(screen.getByText('File non disponibile o collegamento scaduto.')).toBeVisible();expect(screen.queryByRole('button',{name:/Riproduci/})).toBeNull();});
  it('rinnova il collegamento quando il file privato non è disponibile',async()=>{m.signed.mockResolvedValueOnce({data:null,error:new Error('expired')});mount([{id:'pdf',nome:'Ordine.pdf',path:'company/doc.pdf',bucket:'email-attachments'}]);expect(await screen.findByText('File non disponibile o collegamento scaduto.')).toBeVisible();fireEvent.click(screen.getByRole('button',{name:'Riprova'}));expect(await screen.findByRole('link',{name:'Apri o scarica Ordine.pdf'})).toBeVisible();expect(m.signed).toHaveBeenCalledTimes(2);});
- it('gli allegati WhatsApp Locale passano dall’azione autorizzata del messaggio',async()=>{mount([{id:'wa',nome:'Foto.jpg',mime:'image/jpeg',companyWaMessageId:'message-id'}]);await screen.findByRole('img',{name:'Foto.jpg'});expect(m.company).toHaveBeenCalledWith('media','company',{message_id:'message-id'});});
+ it('gli allegati WhatsApp QR Code passano dall’azione autorizzata del messaggio',async()=>{mount([{id:'wa',nome:'Foto.jpg',mime:'image/jpeg',companyWaMessageId:'message-id'}]);await screen.findByRole('img',{name:'Foto.jpg'});expect(m.company).toHaveBeenCalledWith('media','company',{message_id:'message-id'});});
 });
 describe('metadati e collegamenti sicuri',()=>{
  it('rifiuta schemi eseguibili e credenziali inserite negli URL',()=>{for(const u of ['javascript:alert(1)','data:text/html,test','file:///tmp/test','https://user:password@example.com/a'])expect(urlMediaSicuro(u)).toBeUndefined();expect(urlMediaSicuro('https://files.demo.invalid/doc.pdf')).toBeTruthy();});
  it('riconosce file, audio e immagini anche con URL firmati',()=>{const files=leggiAllegati([{filename:'Voce.ogg',mime:'audio/ogg',size:1024,storage_path:'company/audio.ogg'}]);expect(tipoAllegato(files[0])).toBe('audio');expect(tipoAllegato({id:'i',nome:'Immagine',url:'https://files.demo.invalid/img.webp?signature=synthetic'})).toBe('image');expect(allegatoMedia(null,'[Audio]')?.nome).toBe('Messaggio vocale');expect(allegatoMedia(null,'Solo testo','id','text')).toBeUndefined();expect(allegatoMedia(null,'Sì','id','interactive')).toBeUndefined();expect(allegatoMedia(null,'Ciao','id','template')).toBeUndefined();});
+});
+
+describe('anteprima PDF multicanale',()=>{
+ it('riconosce file social e URL firmati senza esporre la firma nel nome',()=>{
+   const files=leggiAllegati([{payload:{url:'https://files.demo.invalid/document.pdf?key=private'}},'https://files.demo.invalid/doc.pdf']);
+   expect(files.map(tipoAllegato)).toEqual(['pdf','pdf']);
+   expect(files[0].nome).toBe('document.pdf');
+ });
+ it('rifiuta una pagina HTML con estensione pdf e mantiene il download',async()=>{
+   const mock=vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response('<html>Expired</html>'));
+   mount([{id:'pdf',nome:'Prova.pdf',url:'https://files.demo.invalid/test.pdf'}]);
+   fireEvent.click(await screen.findByRole('button',{name:'Anteprima PDF'}));
+   const dialog=await screen.findByRole('dialog');
+   expect(await within(dialog).findByText('Anteprima non disponibile')).toBeVisible();
+   expect(within(dialog).getByRole('link')).toBeVisible();
+   expect(mock).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({credentials:'omit',referrerPolicy:'no-referrer'}));
+ });
+ it('legge i byte originali anche quando arrivano come file binario',async()=>{
+   const {leggiPdf}=await import('@/components/conversazioni/PdfMessaggio');
+   vi.spyOn(globalThis,'fetch').mockResolvedValue(new Response('%PDF-1.7\n%%EOF'));
+   const file=await leggiPdf('https://files.demo.invalid/test.pdf','Prova.pdf',new AbortController().signal);
+   expect(file.type).toBe('application/pdf');
+   expect(file.name).toBe('Prova.pdf');
+ });
 });

@@ -94,7 +94,7 @@ export function VenditoriTrend({ trend, agentId }: { trend: VendorTrend[]; agent
             onClick={() => setMetrica(m.value)}
             className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors ${
               metrica === m.value
-                ? "bg-primary text-primary-foreground"
+                ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                 : "bg-muted text-muted-foreground hover:bg-accent"
             }`}
           >
@@ -113,7 +113,7 @@ export function VenditoriTrend({ trend, agentId }: { trend: VendorTrend[]; agent
         </CardHeader>
         <CardContent>
           {statMesi && (
-            <div className="mb-3 grid grid-cols-3 gap-3 rounded-xl border bg-muted/30 px-3 py-2">
+            <div className="mb-3 grid grid-cols-3 gap-3 max-[379px]:grid-cols-2 rounded-xl border bg-muted/30 px-3 py-2">
               <StatGrafico etichetta={tr("Mese migliore")} valore={formatCurrencyCompact(Number(statMesi.migliore.fatturato) || 0)} nota={statMesi.migliore.mese_label} />
               <StatGrafico etichetta={tr("Media al mese")} valore={formatCurrencyCompact(statMesi.media)} nota={tr("mesi con fatturato")} />
               <StatGrafico

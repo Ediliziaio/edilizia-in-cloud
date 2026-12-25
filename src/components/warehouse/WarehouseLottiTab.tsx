@@ -16,7 +16,7 @@
  *  - Data scadenza
  *  - Note
  */
-import { useState, useMemo, useRef, type ChangeEvent } from "react";
+import { useState, useMemo, useRef, type ChangeEvent, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -40,12 +40,14 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2, Package, Loader2, AlertTriangle, Clock, ListPlus, Eye, ScanLine, Camera } from "lucide-react";
+import { Plus, Search, Trash2, Package, Loader2, AlertTriangle, Clock, ListPlus, Eye, ScanLine, Camera } from "lucide-react";
 import { differenceInDays, parseISO, format } from "date-fns";
 import { StockUnitsDrilldownSheet } from "@/components/warehouse/StockUnitsDrilldownSheet";
 import { AssignSerialsToLottoDialog } from "@/components/warehouse/AssignSerialsToLottoDialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 
 interface Lotto {
   id: string;
@@ -123,14 +125,19 @@ function ScadenzaBadge({ data }: { data: string | null }) {
 
 interface WarehouseLottiTabProps {
   readOnly?: boolean;
+  /** Pulsanti della pagina, in testata. */
+  comandi?: ReactNode;
+  /** Inventario | Lotti | Valore, a destra nella barra. */
+  sottoViste?: ReactNode;
 }
 
-export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTabProps) {
+export default function WarehouseLottiTab({ readOnly = false, comandi, sottoViste }: WarehouseLottiTabProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
+  const [cerca, setCerca] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Lotto | null>(null);
   const [form, setForm] = useState<LottoForm>(emptyForm);
@@ -381,21 +388,21 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
       differenceInDays(parseISO(l.data_scadenza), today) <= 30,
   );
 
+  const testo = cerca.trim().toLowerCase();
+  const visibili = testo ? lotti.filter((l) => `${l.codice_lotto} ${l.articolo ?? ""}`.toLowerCase().includes(testo)) : lotti;
+
   return (
     <>
-      {/* 26/11/2026: titolo a 14px come le altre sezioni del magazzino e «Nuovo lotto» arancio (era blu). */}
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1.5">
-          <Package className="h-4 w-4 text-muted-foreground" />
-          <h2 className="text-sm font-semibold">{t("Lotti")}</h2>
-          <Badge variant="outline" className="h-5 px-1.5 text-[11px]">{lotti.length}</Badge>
+      <ComandiPagina
+        azioni={comandi}
+        nuovo={!readOnly && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setDialogOpen(true)}><Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("Nuovo lotto")}</Button>}
+      />
+      <BarraElenco label={t("Lotti")} className="mb-3" destra={sottoViste}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={cerca} onChange={(e) => setCerca(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
         </div>
-        {!readOnly && (
-          <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setDialogOpen(true)}>
-            <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("Nuovo lotto")}
-          </Button>
-        )}
-      </div>
+      </BarraElenco>
 
       {/* Expiry alerts */}
       {expiredLotti.length > 0 && (
@@ -414,11 +421,11 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
         </Card>
       )}
       {expiringLotti.length > 0 && (
-        <Card className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20 mb-4">
+        <Card className="border-orange-500/50 bg-orange-50 dark:bg-orange-950/50 mb-4">
           <CardContent className="py-3 flex items-start gap-2">
-            <Clock className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+            <Clock className="h-5 w-5 text-orange-500 shrink-0 mt-0.5" />
             <div>
-              <p className="text-sm font-medium text-amber-800 dark:text-amber-200">
+              <p className="text-sm font-medium text-orange-800 dark:text-orange-300">
                 {expiringLotti.length === 1 ? t("{n} lotto in scadenza entro 30 giorni", { n: 1 }) : t("{n} lotti in scadenza entro 30 giorni", { n: expiringLotti.length })}
               </p>
             </div>
@@ -438,7 +445,7 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
             </div>
             {!readOnly && (
               <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
-                <Plus className="h-3.5 w-3.5 mr-1" aria-hidden="true" /> {t("Crea primo lotto")}
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> {t("Crea primo lotto")}
               </Button>
             )}
           </CardContent>
@@ -447,7 +454,7 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
         <Card>
           <div className="overflow-auto">
             <Table>
-              <TableHeader>
+              <TableHeader className="[&_th]:h-9 [&_th]:text-xs">
                 <TableRow>
                   <TableHead>{t("N° Lotto")}</TableHead>
                   <TableHead>{t("Articolo")}</TableHead>
@@ -458,7 +465,7 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {lotti.map((lotto) => (
+                {visibili.map((lotto) => (
                   <TableRow key={lotto.id}>
                     <TableCell className="font-mono text-sm font-medium">
                       <div className="flex items-center gap-2">
@@ -616,7 +623,7 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
                     />
                   )}
                   {selectedStockItem?.tracking_mode === "serialized" && (
-                    <p className="text-[11px] text-amber-700 bg-amber-50 dark:bg-amber-950/30 px-2 py-1 rounded">
+                    <p className="text-[11px] text-orange-800 font-medium">
                       {t("Articolo serializzato: dopo aver creato il lotto potrai assegnare i singoli seriali via \"Gestisci seriali\" nell'inventario o nella commessa.")}
                     </p>
                   )}
@@ -792,8 +799,8 @@ export default function WarehouseLottiTab({ readOnly = false }: WarehouseLottiTa
               {t("Annulla")}
             </Button>
             <Button onClick={handleCreate} disabled={isSaving}>
-              {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              <ListPlus className="h-4 w-4 mr-1" />
+              {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+              <ListPlus className="h-4 w-4" />
               {isSaving ? t("Salvataggio...") : t("Crea lotto")}
             </Button>
           </DialogFooter>

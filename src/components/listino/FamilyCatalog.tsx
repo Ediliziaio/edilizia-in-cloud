@@ -58,6 +58,7 @@ import {
 import { useCategorieMutations, useListinoCategorie } from "@/hooks/useListinoCategorie";
 import { useSchedeLinea } from "@/hooks/useSchedeLinea";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
@@ -89,23 +90,13 @@ import {
 } from "@/lib/listino/organizzaListino";
 import { CODICE_ASSE, VALORE_COLORE, VALORE_VETRO } from "@/lib/listino/standardSerramenti";
 import { messaggioErroreListino, translateListinoError } from "@/lib/listinoErrors";
-import { parseDecimalField } from "@/lib/listino/numeriEditor";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 
 /** Valore dei select per «nessuna tipologia» e «nessuna linea». */
 const NESSUNA = "__nessuna__";
 const LS_VISTA = "listino:view";
-
-/**
- * Un prezzo scritto a mano: «550,50», «1.200,50», «550.50» o «1.200» (il punto
- * con tre cifre dopo è delle migliaia). NaN se non è un numero.
- */
-export function leggiPrezzoScritto(testo: string): number {
-  const s = testo.trim().replace(/[\s€]/g, "");
-  if (/^\d{1,3}(\.\d{3})+$/.test(s)) return Number(s.replace(/\./g, ""));
-  return parseDecimalField(s, Number.NaN);
-}
 
 // Gli errori si leggono in italiano: nome già in uso, permessi, rete. Il testo del database non si mostra.
 const messaggioErrore = messaggioErroreListino;
@@ -366,8 +357,8 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
     if (!toDuplicate || !dupName.trim()) return;
     // "450,50", "1.200,50", "450.50" e "1.200" (migliaia all'italiana). Prima
     // si toglieva ogni punto e «550.50» diventava 55.050 € (05/10/2026).
-    const prezzoParsed = dupPrezzo.trim() === "" ? undefined : leggiPrezzoScritto(dupPrezzo);
-    if (prezzoParsed != null && (!Number.isFinite(prezzoParsed) || prezzoParsed < 0)) {
+    const prezzoParsed = numeroScritto(dupPrezzo) ?? undefined;
+    if (Number.isNaN(prezzoParsed)) {
       toast.error(tr("Prezzo non valido"), { description: tr("Scrivi un numero, per esempio 800 o 550,50") });
       return;
     }
@@ -1017,11 +1008,10 @@ export function FamilyCatalog({ onGestisciTipologie, guida }: FamilyCatalogProps
               <Label htmlFor="dup-prezzo">
                 {tr("Prezzo base della copia")} <span className="font-normal text-muted-foreground">{tr("(facoltativo)")}</span>
               </Label>
-              <Input
+              <CampoNumeroIT
                 id="dup-prezzo"
-                inputMode="decimal"
-                value={dupPrezzo}
-                onChange={(e) => setDupPrezzo(e.target.value)}
+                testo={dupPrezzo}
+                onTesto={setDupPrezzo}
                 placeholder={
                   toDuplicate && Number(toDuplicate.prezzo_base_vendita) > 0
                     ? tr("Vuoto = {prezzo} € (come l'originale)", { prezzo: Number(toDuplicate.prezzo_base_vendita).toLocaleString(intlCampo()) })

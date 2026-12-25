@@ -45,14 +45,14 @@ function BarcodeScannerSession({ open, onOpenChange, onScan }: BarcodeScannerPro
   const submit = (event: FormEvent) => { event.preventDefault(); acceptCode(manualCode); };
 
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1 [&>button]:text-white">
-      <SheetHeader className="bg-[#193b64] text-white pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
-        <SheetTitle className="text-white flex items-center gap-2 text-base"><ScanLine className="h-5 w-5 text-amber-400" />{t("Scansiona codice")}</SheetTitle>
-        <SheetDescription className="text-blue-100 text-xs">{t("Inquadra un codice a barre o QR. Puoi anche digitarlo.")}</SheetDescription>
+    <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1">
+      <SheetHeader className="border-b bg-background pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 text-left shrink-0">
+        <SheetTitle className="flex items-center gap-2 text-base"><ScanLine className="h-5 w-5 text-orange-600 dark:text-orange-300" />{t("Scansiona codice")}</SheetTitle>
+        <SheetDescription className="text-xs">{t("Inquadra un codice a barre o QR. Puoi anche digitarlo.")}</SheetDescription>
       </SheetHeader>
       {manualMode ? <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <form onSubmit={submit} className="space-y-4" aria-label={t("Inserimento codice scanner")}>
-          {cameraError && <Alert className="border-amber-200 bg-amber-50 text-amber-900"><AlertCircle className="h-4 w-4" /><AlertDescription>{t("{cameraError} Puoi riprovare o digitare il codice.", { cameraError: String(cameraError ?? "") })}</AlertDescription></Alert>}
+          {cameraError && <Alert className="border-orange-200 bg-card"><AlertCircle className="h-4 w-4" /><AlertDescription>{t("{cameraError} Puoi riprovare o digitare il codice.", { cameraError: String(cameraError ?? "") })}</AlertDescription></Alert>}
           <div className="space-y-2"><Label htmlFor="barcode-manual">{t("Codice manuale")}</Label><Input ref={manualInputRef} id="barcode-manual" value={manualCode} onChange={event => setManualCode(event.target.value)} placeholder={t("Digita o incolla QR/barcode...")} autoComplete="off" autoCapitalize="off" spellCheck={false} enterKeyHint="search" className="h-12 text-base font-mono" /></div>
           <Button type="submit" disabled={!manualCode.trim()} className="h-12 w-full gap-2"><ScanLine className="h-4 w-4" />{t("Cerca codice")}</Button>
           <Button type="button" variant="outline" onClick={() => {setPaused(false);setManualMode(false);}} className="h-12 w-full gap-2"><Camera className="h-4 w-4" />{cameraError ? t("Riprova fotocamera") : t("Torna alla fotocamera")}</Button>
@@ -61,7 +61,7 @@ function BarcodeScannerSession({ open, onOpenChange, onScan }: BarcodeScannerPro
         <div className="flex-1 min-h-0 relative bg-slate-950 overflow-hidden">
           <video ref={videoRef} className="absolute inset-0 w-full h-full object-cover cursor-pointer" autoPlay muted playsInline onClick={handleTapFocus} aria-label={t("Anteprima fotocamera scanner")} />
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none"><div className="relative w-[80%] max-w-sm h-[45%] rounded-2xl border-2 border-emerald-400 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" /></div>
-          {(isStarting || paused || !cameraReady) && <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center gap-3 px-4 text-white text-center" role="status">{isStarting ? <Loader2 className="h-8 w-8 animate-spin" /> : <ScanLine className="h-8 w-8 text-amber-400" />}<p>{paused ? t("Scansione in pausa") : t("Avvio fotocamera…")}</p></div>}
+          {(isStarting || paused || !cameraReady) && <div className="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center gap-3 px-4 text-white text-center" role="status">{isStarting ? <Loader2 className="h-8 w-8 animate-spin" /> : <ScanLine className="h-8 w-8 text-orange-400" />}<p>{paused ? t("Scansione in pausa") : t("Avvio fotocamera…")}</p></div>}
           <p className="absolute bottom-4 inset-x-4 text-center text-xs text-white bg-black/60 rounded-xl p-2 pointer-events-none">{t("Inquadra un codice alla volta. Tocca l’immagine per mettere a fuoco.")}</p>
         </div>
         <div className="grid grid-cols-3 gap-2 p-3 border-t shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]" aria-label={t("Comandi scanner")}>

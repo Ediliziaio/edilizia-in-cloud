@@ -4,14 +4,84 @@
  * Il mastrino di un conto: i suoi movimenti in ordine di data col saldo progressivo.
  * Il partitario: lo stesso conto (clienti, fornitori) diviso per soggetto, perché
  * «Crediti verso clienti» è un conto solo e lo studio chiede «quanto ci deve Rossi».
- * La chiave documentale prevale sulla descrizione della riga. I movimenti
- * senza anagrafica restano distinti dai soggetti identificati.
+ * Di chi è ogni riga lo dice il database (`contabilita_partite_soggetti`, dalla partita IVA, dal codice
+ * fiscale o dalla scheda del documento), mai la descrizione. I movimenti senza anagrafica restano
+ * distinti dai soggetti identificati: due nomi simili non si compensano da soli.
  */
 import { htmlDocumentoContabile, type AziendaIntestazione } from "./documentoContabile";
 import { periodoInLettere } from "./registroPrimaNota";
-import { numeriGiornale, PIEDE_LIBRO, type ContoContabile, type Scrittura } from "./libroGiornale";
+import { numeriGiornale, PIEDE_LIBRO, type ContoContabile, type RigaScrittura, type Scrittura } from "./libroGiornale";
 
 const cent = (n: number) => Math.round((Number(n) || 0) * 100);
+
+/** Quello che risponde `contabilita_partite_soggetti` per un esercizio. */
+export interface EsitoPartite {
+  /** Scrittura → partita: «id:…» identità certa, «nome:…» solo il nome scritto sul documento. */
+  scritture: Record<string, string>;
+  /** Partita → nome in anagrafica. */
+  soggetti: Record<string, string>;
+  /** Crediti e debiti portati dagli anni prima, uno per soggetto (dare positivo). Vuoto senza una chiusura. */
+  riporto: Array<{ conto_id: string; chiave: string; nome: string | null; saldo: number }>;
+}
+
+/** La partita di una riga di cui non si conosce il soggetto: resta per conto suo. */
+function chiavePropria(s: Scrittura, riga: number): string {
+  if (s.origine_id && s.origine !== "apertura") return "origine:" + s.origine + ":" + s.origine_id;
+  return "riga:" + s.id + ":" + riga;
+}
+
+const chiavePartita = (s: Scrittura, r: RigaScrittura): string =>
+  r.partita ?? (s.soggetto_id ? "id:" + s.soggetto_id : chiavePropria(s, r.riga));
+
+/**
+ * Le scritture con il soggetto su ogni riga. In più, l'apertura nata dalla chiusura scrive clienti e fornitori
+ * in una riga sola per conto, e il secondo anno non si sapeva più chi deve quanto: qui quella riga diventa una
+ * riga per soggetto. Il totale del conto non cambia mai: se i conti non tornano, la differenza resta visibile.
+ * Serve ai partitari; giornale, mastrino generale e bilancio usano le scritture come sono.
+ */
+export function conSoggetti(scritture: readonly Scrittura[], esito: EsitoPartite | null | undefined): Scrittura[] {
+  if (!esito) return [...scritture];
+  const perId = new Map(scritture.map((s) => [s.id, s]));
+  const stornate = new Set(scritture.flatMap((s) => (s.storno_di ? [s.storno_di] : [])));
+  const riporto = new Map<string, EsitoPartite["riporto"]>();
+  for (const x of esito.riporto ?? []) riporto.set(x.conto_id, [...(riporto.get(x.conto_id) ?? []), x]);
+  return scritture.map((s) => {
+    const righe = s.contabilita_righe ?? [];
+    if (riporto.size > 0 && s.origine === "apertura" && !s.storno_di && !s.stornata && !stornate.has(s.id)) {
+      return { ...s, contabilita_righe: aperturaPerSoggetto(s, righe, riporto, esito.soggetti ?? {}) };
+    }
+    const chiave = esito.scritture?.[s.id] ?? (s.storno_di ? esito.scritture?.[s.storno_di] : undefined);
+    if (chiave) {
+      const nome = esito.soggetti?.[chiave] ?? null;
+      return { ...s, contabilita_righe: righe.map((r) => ({ ...r, partita: chiave, partita_nome: nome })) };
+    }
+    // Uno storno chiude la partita di quello che storna, anche quando non si sa di chi è.
+    const originale = s.storno_di ? perId.get(s.storno_di) : undefined;
+    if (!originale) return s;
+    return { ...s, contabilita_righe: righe.map((r) => ({ ...r, partita: chiavePartita(originale, { ...r, partita: null }) })) };
+  });
+}
+
+function aperturaPerSoggetto(
+  s: Scrittura, righe: readonly RigaScrittura[], riporto: ReadonlyMap<string, EsitoPartite["riporto"]>, soggetti: Record<string, string>,
+): RigaScrittura[] {
+  let n = righe.reduce((m, r) => Math.max(m, r.riga), 0);
+  const nuove: RigaScrittura[] = righe.filter((r) => !riporto.has(r.conto_id));
+  const riga = (conto_id: string, saldo: number, descrizione: string | null, partita: string, nome: string | null): RigaScrittura => ({
+    riga: ++n, conto_id, dare: Math.max(saldo, 0) / 100, avere: Math.max(-saldo, 0) / 100, descrizione, partita, partita_nome: nome,
+  });
+  for (const [conto_id, voci] of riporto) {
+    const scritte = righe.filter((r) => r.conto_id === conto_id);
+    let resto = scritte.reduce((t, r) => t + cent(r.dare) - cent(r.avere), 0);
+    for (const v of voci) {
+      const nome = soggetti[v.chiave] ?? v.nome;
+      resto -= cent(v.saldo);
+      nuove.push(riga(conto_id, cent(v.saldo), nome, v.chiave, nome));
+    }
+    if (resto !== 0) nuove.push(riga(conto_id, resto, scritte[0]?.descrizione ?? s.descrizione, "riga:" + s.id + ":" + (scritte[0]?.riga ?? 0), null));
+  }
+  return nuove;
+}
 
 export interface MovimentoMastrino {
   scritturaId: string;
@@ -40,7 +110,7 @@ export function mastrino(scritture: readonly Scrittura[], contoId: string, sogge
     for (const r of [...(s.contabilita_righe ?? [])].sort((a, b) => a.riga - b.riga)) {
       if (r.conto_id !== contoId) continue;
       const descrizione = r.descrizione ?? s.descrizione ?? "";
-      if (soggetto !== undefined && chiavePartita(s, r.riga) !== soggetto) continue;
+      if (soggetto !== undefined && chiavePartita(s, r) !== soggetto) continue;
       dare += cent(r.dare);
       avere += cent(r.avere);
       movimenti.push({
@@ -70,18 +140,16 @@ export function chiaveSoggetto(descrizione: string | null | undefined): string {
   for (let i = 0; i < 6 && PREFISSI.test(t); i++) t = t.replace(PREFISSI, "");
   // Il riferimento al documento in coda («… ft. n. 13 del …», «sal 1», «acc.») non fa parte del nome.
   t = t.replace(/\s+(ft|fatt|fattura|sal|acc|acconto|saldo|rif)\b.*$/i, "");
-  // «S.R.L.», «s r l», «srl» sono la stessa ditta.
-  const FORME: [RegExp, string][] = [[/\bs\.?\s?r\.?\s?l\.?(?=\s|$)/gi, "SRL"], [/\bs\.?\s?p\.?\s?a\.?(?=\s|$)/gi, "SPA"], [/\bs\.?\s?n\.?\s?c\.?(?=\s|$)/gi, "SNC"], [/\bs\.?\s?a\.?\s?s\.?(?=\s|$)/gi, "SAS"]];
-  for (const [re, forma] of FORME) t = t.replace(re, forma);
-  const pulita = t.replace(/[.,;:]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase();
-  return pulita || "SENZA NOME";
+  return nomeSoggetto(t);
 }
 
-function chiavePartita(s: Scrittura, riga: number) {
-  if (s.soggetto_id) return "id:" + s.soggetto_id;
-  // Se il documento non è visibile non dedurre l'identità dal nome.
-  if (s.origine_id) return "origine:" + s.origine + ":" + s.origine_id;
-  return "riga:" + s.id + ":" + riga;
+/** Un nome preso dall'anagrafica: solo forma societaria e maiuscole. «Credito Emiliano» non è una dicitura da togliere. */
+function nomeSoggetto(nome: string): string {
+  // «S.R.L.», «s r l», «srl» sono la stessa ditta.
+  const FORME: [RegExp, string][] = [[/\bs\.?\s?r\.?\s?l\.?(?=\s|$)/gi, "SRL"], [/\bs\.?\s?p\.?\s?a\.?(?=\s|$)/gi, "SPA"], [/\bs\.?\s?n\.?\s?c\.?(?=\s|$)/gi, "SNC"], [/\bs\.?\s?a\.?\s?s\.?(?=\s|$)/gi, "SAS"]];
+  let t = nome.replace(/\s+/g, " ").trim();
+  for (const [re, forma] of FORME) t = t.replace(re, forma);
+  return t.replace(/[.,;:]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase() || "SENZA NOME";
 }
 
 export interface Partita {
@@ -101,9 +169,10 @@ export function partitario(scritture: readonly Scrittura[], contoId: string): Pa
   for (const s of scritture) {
     for (const r of s.contabilita_righe ?? []) {
       if (r.conto_id !== contoId) continue;
-      const testo = r.descrizione ?? s.descrizione ?? "";
-      const k = chiavePartita(s, r.riga);
-      const p = perSoggetto.get(k) ?? { nome: chiaveSoggetto(testo), identificata: !!s.soggetto_id, dare: 0, avere: 0, movimenti: 0, ultimo: "" };
+      const k = chiavePartita(s, r);
+      // Il nome dell'anagrafica quando c'è. Senza, quello che si legge nella riga («testo:…» compreso).
+      const nome = r.partita_nome && !k.startsWith("testo:") ? nomeSoggetto(r.partita_nome) : chiaveSoggetto(r.partita_nome ?? r.descrizione ?? s.descrizione);
+      const p = perSoggetto.get(k) ?? { nome, identificata: k.startsWith("id:"), dare: 0, avere: 0, movimenti: 0, ultimo: "" };
       p.dare += cent(r.dare);
       p.avere += cent(r.avere);
       p.movimenti += 1;

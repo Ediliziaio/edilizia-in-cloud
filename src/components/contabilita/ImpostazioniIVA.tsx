@@ -57,9 +57,16 @@ function iniziali(s: ReturnType<typeof useImpostazioniIVA>, cfAzienda: string | 
   if (!s.impostazioni) {
     const prima = s.impostazioniAnnoPrima;
     if (!prima) return { ...VUOTE, cf_contribuente: cfAzienda };
-    // Stesse scelte dell'anno prima; il credito di partenza è di ogni anno.
+    // Stesse scelte dell'anno prima; il credito di partenza è di ogni anno. Il pro-rata provvisorio di
+    // un anno è quello definitivo dell'anno prima (art. 19 c. 5); il definitivo si saprà con la dichiarazione.
     const { aggiornato_il: _x, ...resto } = prima;
-    return { ...resto, credito_anno_precedente: 0, note: null };
+    return {
+      ...resto,
+      pro_rata_percentuale: prima.pro_rata_definitivo_percentuale ?? prima.pro_rata_percentuale,
+      pro_rata_definitivo_percentuale: null,
+      credito_anno_precedente: 0,
+      note: null,
+    };
   }
   const { aggiornato_il: _ignora, ...resto } = s.impostazioni;
   return { ...resto, credito_anno_precedente: Number(resto.credito_anno_precedente) || 0 };
@@ -204,7 +211,7 @@ function Modulo({ anno, s, cfAzienda, onSalvate }: { anno: number; s: ReturnType
       </fieldset>
 
       <div className="flex items-center justify-end gap-3">
-        {!s.puoModificare && <p className="text-sm text-muted-foreground">{t("Solo l'amministrazione può modificarle.")}</p>}
+        {!s.puoModificare && <p className="text-sm text-muted-foreground">{t("Le modifica l'amministrazione o lo studio con delega operativa.")}</p>}
         <Button type="submit" disabled={off || !periodicitaScelta}>
           {s.isSalvando ? t("Salvataggio…") : nuova ? t("Salva impostazioni") : t("Aggiorna impostazioni")}
         </Button>

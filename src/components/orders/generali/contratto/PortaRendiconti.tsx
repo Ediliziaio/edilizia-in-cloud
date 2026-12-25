@@ -57,7 +57,7 @@ function Modulo({ generaleId, chiudi }: { generaleId: string; chiudi: () => void
       <DialogHeader>
         <DialogTitle>{t("Porta i rendiconti delle località")}</DialogTitle>
         <DialogDescription>
-          {t("Le righe confermate dei rendiconti diventano misure: ore e mezzi sulla voce dell'elenco con lo stesso codice, materiali e attrezzature senza voce in analisi prezzi, al costo. Le misure già in un SAL non si toccano.")}
+          {t("Le righe confermate diventano misure secondo le regole del contratto. Verifica le tariffe mancanti prima del trasferimento. Le misure già in un SAL restano invariate.")}
         </DialogDescription>
       </DialogHeader>
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); guarda(); }}>
@@ -81,6 +81,22 @@ function Modulo({ generaleId, chiudi }: { generaleId: string; chiudi: () => void
             {t("Valore delle righe non ancora in un SAL: {importo}", { importo: euro(anteprima.importoNetto) })}
             <span className="text-muted-foreground"> · {t("coefficiente {c}, ribasso {r}, analisi prezzi × {a}", { c: numeroIt(anteprima.coefficiente, 4), r: percentoIt(anteprima.ribassoPct), a: numeroIt(anteprima.prezzoAnalisi, 4) })}</span>
           </p>
+          {!!anteprima.localita?.length && (
+            <details>
+              <summary className="cursor-pointer font-medium">{t("Contabilità per località prima del SAL")}</summary>
+              <div className="max-h-56 overflow-auto">
+                <table className="w-full text-right text-xs tabular-nums">
+                  <thead><tr><th className="text-left">{t("Località")}</th><th>{t("Righe")}</th><th>{t("Prima del ribasso")}</th><th>{t("Dopo il ribasso")}</th></tr></thead>
+                  <tbody>{anteprima.localita.map((x) => (
+                    <tr className="border-t" key={x.id}>
+                      <td className="py-1 text-left">{x.nome}</td><td>{x.righe}</td><td>{numeroIt(x.base, 4)} €</td><td>{euro(x.ribassato)}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              <p className="text-xs text-muted-foreground">{t("Il SAL ripartisce i centesimi sul totale progressivo. Le singole località possono differire di un centesimo.")}</p>
+            </details>
+          )}
           {anteprima.senzaVoce.length > 0 && (
             <div className="rounded-md border border-amber-300 bg-amber-50/50 p-3">
               <p className="font-medium">{t("{n} righe restano fuori", { n: anteprima.senzaVoce.length })}</p>
@@ -109,7 +125,7 @@ function Modulo({ generaleId, chiudi }: { generaleId: string; chiudi: () => void
 
       <DialogFooter className="gap-2 sm:gap-0">
         <Button type="button" variant="ghost" onClick={chiudi}>{t("Annulla")}</Button>
-        <Button type="button" disabled={!anteprima || daFare === 0 || porta.isPending} onClick={conferma}>
+        <Button type="button" disabled={!anteprima || daFare === 0 || porta.isPending || (!!anteprima.accordoUnitario && anteprima.senzaVoce.length > 0)} onClick={conferma}>
           {porta.isPending && anteprima && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
           {anteprima && daFare === 0 ? t("Niente da portare") : t("Porta nelle misure")}
         </Button>

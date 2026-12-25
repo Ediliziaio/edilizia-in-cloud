@@ -17,7 +17,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -28,6 +28,7 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TrendingUp, Users, Coins, Zap, Bot, Sparkles, Award, Activity } from "lucide-react";
+import { nomeCompito } from "@/lib/crediti/nomiCompiti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface LedgerRow {
@@ -55,27 +56,15 @@ interface ProfileMini {
   email: string | null;
 }
 
-const fmtEur = (n: number, decimals = 4) =>
-  `€ ${Number(n).toLocaleString(intlCampo(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
-
-const TASK_LABELS: Record<string, string> = {
-  persona_silvio: "Silvio (chat universale)",
-  persona_cfo: "Silvio: CFO",
-  persona_pm_cantiere: "Silvio: PM Cantiere",
-  persona_sales: "Silvio: Sales",
-  listino_extract: "Estrazione listino",
-  customers_extract: "Estrazione anagrafiche",
-  bank_categorize: "Categorizzazione banca",
-  preventivo_genera: "Generazione preventivo",
-  email_compose: "Generazione email",
-  preventivo_analisi: "Analisi preventivo",
-  rapportino_parse: "Parsing rapportino",
-  computo_extract: "Estrazione computo",
-  vision_cantiere: "Analisi foto cantiere",
-  fattura_classifica: "Classificazione fatture ricevute",
+/** Due decimali come nel resto della pagina; quattro solo per gli importi sotto il centesimo. */
+const fmtEur = (n: number) => {
+  const decimals = n !== 0 && Math.abs(n) < 0.01 ? 4 : 2;
+  return `${Number(n).toLocaleString(intlCampo(), { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} €`;
 };
-
-
+const fmtToken = (n: number) => new Intl.NumberFormat(intlCampo(), { notation: "compact", maximumFractionDigits: 1 }).format(n);
+const fmtPct = (n: number) => `${n.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`;
+/** Il massimo di righe che il server restituisce in una lettura. */
+const LIMITE = 1000;
 
 function userInitials(p: ProfileMini | undefined): string {
   if (!p) return "?";
@@ -84,10 +73,12 @@ function userInitials(p: ProfileMini | undefined): string {
   return (fn + ln) || p.email?.[0]?.toUpperCase() || "?";
 }
 
-function userName(p: ProfileMini | undefined): string {
-  if (!p) return "Utente sconosciuto";
+/** Senza utente è un lavoro partito da solo; con un utente fuori dall'azienda, l'assistenza o chi non c'è più. */
+function userName(p: ProfileMini | undefined, userId: string | null, tr: (s: string) => string): string {
+  if (!userId) return tr("Lavori automatici");
+  if (!p) return tr("Utente non più in azienda o assistenza");
   const full = [p.first_name, p.last_name].filter(Boolean).join(" ");
-  return full || p.email || "Utente";
+  return full || p.email || tr("Utente");
 }
 
 export default function TeamAIUsage() {
@@ -103,7 +94,7 @@ export default function TeamAIUsage() {
   }, [days]);
 
   // ─── Ledger entries ───────────────────────────────────────────────────
-  const { data: ledger, isLoading } = useQuery({
+  const { data: ledger, isLoading, isError, refetch } = useQuery({
     queryKey: ["team_ai_usage_ledger", companyId, days],
     queryFn: async () => {
       if (!companyId) return [];
@@ -113,7 +104,7 @@ export default function TeamAIUsage() {
         .eq("company_id", companyId)
         .gte("created_at", sinceDate)
         .order("created_at", { ascending: false })
-        .limit(2000);
+        .limit(LIMITE);
       if (error) throw error;
       return (data ?? []).map((r) => ({
         id: r.id ?? "",
@@ -211,7 +202,7 @@ export default function TeamAIUsage() {
     return {
       totalCost, totalCalls, avgCost, totalTokensIn, totalTokensOut,
       topUsers: Array.from(byUser.entries())
-        .map(([k, v]) => ({ userId: v.userId, ...v }))
+        .map(([, v]) => v)
         .sort((a, b) => b.cost - a.cost),
       topTasks: Array.from(byTask.entries())
         .map(([k, v]) => ({ task: k, ...v }))
@@ -221,12 +212,22 @@ export default function TeamAIUsage() {
         .sort((a, b) => b.cost - a.cost),
     };
   }, [ledger]);
+  const persone = stats.topUsers.filter((u) => u.userId);
 
   if (isLoading) {
     return <div className="space-y-3"><Skeleton className="h-24" /><Skeleton className="h-64" /></div>;
   }
 
-  if (!ledger || ledger.length === 0) {
+  if (isError) {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
+        {tr("Non riusciamo a leggere i consumi.")}
+        <Button size="sm" variant="outline" onClick={() => void refetch()}>{tr("Riprova")}</Button>
+      </div>
+    );
+  }
+
+  if (!ledger || (ledger.length === 0 && days === 30)) {
     return (
       <Alert>
         <Bot className="h-4 w-4" />
@@ -240,7 +241,7 @@ export default function TeamAIUsage() {
       {/* Header con period selector */}
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-semibold">{tr("Consumo AI del team")}</h3>
+          <h3 className="text-sm font-semibold">{tr("Consumo AI del team")}</h3>
           <p className="text-sm text-muted-foreground">{tr("Chi sta usando l'AI, per cosa e quanto sta spendendo.")} {tr("Ultimi {days} giorni", { days })}.</p>
         </div>
         <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
@@ -253,8 +254,12 @@ export default function TeamAIUsage() {
         </Select>
       </div>
 
+      {ledger.length >= LIMITE && (
+        <p className="text-xs text-muted-foreground">{tr("Nel periodo ci sono più di {n} usi: qui si contano i più recenti. Scegli un periodo più breve per il totale esatto.", { n: LIMITE.toLocaleString(intlCampo()) })}</p>
+      )}
+
       {/* KPI cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-1.5 text-xs">
@@ -262,7 +267,7 @@ export default function TeamAIUsage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{fmtEur(stats.totalCost, 4)}</div>
+            <div className="text-lg font-semibold tabular-nums">{fmtEur(stats.totalCost)}</div>
             <p className="text-xs text-muted-foreground mt-1">{tr("{totalCalls} chiamate", { totalCalls: stats.totalCalls.toLocaleString(intlCampo()) })}</p>
           </CardContent>
         </Card>
@@ -273,7 +278,7 @@ export default function TeamAIUsage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{fmtEur(stats.avgCost, 4)}</div>
+            <div className="text-lg font-semibold tabular-nums">{fmtEur(stats.avgCost)}</div>
             <p className="text-xs text-muted-foreground mt-1">{tr("per chiamata")}</p>
           </CardContent>
         </Card>
@@ -284,10 +289,12 @@ export default function TeamAIUsage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.topUsers.length}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {tr("top: {nome}", { nome: userName(profileMap.get(stats.topUsers[0]?.userId ?? "")).split(" ")[0] ?? "—" })}
-            </p>
+            <div className="text-lg font-semibold tabular-nums">{persone.length}</div>
+            {persone[0] && (
+              <p className="text-xs text-muted-foreground mt-1">
+                {tr("di più: {nome}", { nome: userName(profileMap.get(persone[0].userId ?? ""), persone[0].userId, tr) })}
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -297,10 +304,10 @@ export default function TeamAIUsage() {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
-              {((stats.totalTokensIn + stats.totalTokensOut) / 1000).toFixed(1)}k
+            <div className="text-lg font-semibold tabular-nums">
+              {fmtToken(stats.totalTokensIn + stats.totalTokensOut)}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">{tr("{valore}k in / {valore2}k out", { valore: (stats.totalTokensIn / 1000).toFixed(1), valore2: (stats.totalTokensOut / 1000).toFixed(1) })}</p>
+            <p className="text-xs text-muted-foreground mt-1">{tr("{letti} letti, {scritti} scritti", { letti: fmtToken(stats.totalTokensIn), scritti: fmtToken(stats.totalTokensOut) })}</p>
           </CardContent>
         </Card>
       </div>
@@ -330,7 +337,7 @@ export default function TeamAIUsage() {
               <TableBody>
                 {(metriche.flussi ?? []).map((f) => (
                   <TableRow key={f.flusso}>
-                    <TableCell>{TASK_LABELS[f.flusso] ? tr(TASK_LABELS[f.flusso]) : f.flusso}</TableCell>
+                    <TableCell>{nomeCompito(f.flusso, tr)}</TableCell>
                     <TableCell className="text-right">{f.totali}</TableCell>
                     <TableCell className="text-right">{f.pct_senza_ai ?? 0}%</TableCell>
                     <TableCell className="text-right">{f.chiamate_ai}</TableCell>
@@ -347,7 +354,7 @@ export default function TeamAIUsage() {
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
             <Award className="h-4 w-4 text-amber-600" />
-            {tr("Top consumatori del team")}
+            {tr("Chi usa di più")}
           </CardTitle>
           <CardDescription>{tr("Chi ha speso di più in AI nel periodo")}</CardDescription>
         </CardHeader>
@@ -357,7 +364,7 @@ export default function TeamAIUsage() {
               <TableRow>
                 <TableHead>#</TableHead>
                 <TableHead>{tr("Utente")}</TableHead>
-                <TableHead className="text-right">{tr("Calls")}</TableHead>
+                <TableHead className="text-right">{tr("Chiamate")}</TableHead>
                 <TableHead className="text-right">{tr("Token")}</TableHead>
                 <TableHead className="text-right">{tr("Spesa")}</TableHead>
                 <TableHead className="text-right">{tr("% del totale")}</TableHead>
@@ -376,11 +383,11 @@ export default function TeamAIUsage() {
                       <div className="flex items-center gap-2">
                         <Avatar className="h-7 w-7">
                           <AvatarFallback className="text-[10px] bg-violet-100 text-violet-700">
-                            {userInitials(profile)}
+                            {u.userId ? userInitials(profile) : <Bot className="h-3.5 w-3.5" />}
                           </AvatarFallback>
                         </Avatar>
                         <div className="min-w-0">
-                          <div className="text-sm font-medium truncate">{userName(profile)}</div>
+                          <div className="text-sm font-medium truncate">{userName(profile, u.userId, tr)}</div>
                           {profile?.email && (
                             <div className="text-xs text-muted-foreground truncate">{profile.email}</div>
                           )}
@@ -389,15 +396,13 @@ export default function TeamAIUsage() {
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{u.calls.toLocaleString(intlCampo())}</TableCell>
                     <TableCell className="text-right tabular-nums text-xs text-muted-foreground">
-                      {(u.tokens / 1000).toFixed(1)}k
+                      {fmtToken(u.tokens)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums font-semibold">
-                      {fmtEur(u.cost, 4)}
+                      {fmtEur(u.cost)}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Badge variant="secondary" className="font-mono">
-                        {pct.toFixed(1)}%
-                      </Badge>
+                      <span className="text-xs tabular-nums text-muted-foreground">{fmtPct(pct)}</span>
                     </TableCell>
                   </TableRow>
                 );
@@ -413,7 +418,7 @@ export default function TeamAIUsage() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <TrendingUp className="h-4 w-4 text-emerald-600" />
-              {tr("Top funzionalità AI")}
+              {tr("Per cosa si usa")}
             </CardTitle>
             <CardDescription>{tr("Per quali strumenti spendi di più")}</CardDescription>
           </CardHeader>
@@ -421,8 +426,8 @@ export default function TeamAIUsage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{tr("Task")}</TableHead>
-                  <TableHead className="text-right">{tr("Calls")}</TableHead>
+                  <TableHead>{tr("Attività")}</TableHead>
+                  <TableHead className="text-right">{tr("Chiamate")}</TableHead>
                   <TableHead className="text-right">{tr("Spesa")}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -430,12 +435,11 @@ export default function TeamAIUsage() {
                 {stats.topTasks.slice(0, 8).map((t) => (
                   <TableRow key={t.task}>
                     <TableCell>
-                      <div className="text-sm font-medium">{TASK_LABELS[t.task] ? tr(TASK_LABELS[t.task]) : t.task}</div>
-                      <div className="text-[10px] text-muted-foreground font-mono">{t.task}</div>
+                      <div className="text-sm font-medium">{nomeCompito(t.task, tr)}</div>
                     </TableCell>
                     <TableCell className="text-right text-xs tabular-nums">{t.calls}</TableCell>
                     <TableCell className="text-right tabular-nums font-semibold text-sm">
-                      {fmtEur(t.cost, 4)}
+                      {fmtEur(t.cost)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -449,21 +453,21 @@ export default function TeamAIUsage() {
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-violet-600" />
-              {tr("Top personas AI")}
+              {tr("Assistenti più usati")}
             </CardTitle>
             <CardDescription>{tr("Quali esperti AI il team interpella")}</CardDescription>
           </CardHeader>
           <CardContent className="p-0">
             {stats.topPersonas.length === 0 ? (
               <div className="p-6 text-center text-sm text-muted-foreground">
-                {tr("Nessun uso di personas nel periodo")}
+                {tr("Nessun assistente usato nel periodo")}
               </div>
             ) : (
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>{tr("Persona")}</TableHead>
-                    <TableHead className="text-right">{tr("Calls")}</TableHead>
+                    <TableHead>{tr("Assistente")}</TableHead>
+                    <TableHead className="text-right">{tr("Chiamate")}</TableHead>
                     <TableHead className="text-right">{tr("Spesa")}</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -478,7 +482,7 @@ export default function TeamAIUsage() {
                       </TableCell>
                       <TableCell className="text-right text-xs tabular-nums">{p.calls}</TableCell>
                       <TableCell className="text-right tabular-nums font-semibold text-sm">
-                        {fmtEur(p.cost, 4)}
+                        {fmtEur(p.cost)}
                       </TableCell>
                     </TableRow>
                   ))}

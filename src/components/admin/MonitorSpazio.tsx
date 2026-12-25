@@ -1,348 +1,201 @@
-import { andamento } from "./andamentoSpazio";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
-import { Database, HardDrive, Copy, Archive, RefreshCw } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { andamento } from "./andamentoSpazio";
+import { chiaveSpazio, conta, momento, peso, tornaAllaRicerca } from "./consumi/dati";
+import { Cerca, ElencoSalute, Filtro, FineElenco, Vuoto } from "./platform-health/HealthLists";
+import { Dettagli, Tabella, Voce } from "./platform-health/Tabella";
 
 const numero = z.number().nonnegative();
-const modulo = z.object({
-  nome: z.string(),
-  byte: numero,
-  numero,
-  simili: numero,
-});
+const modulo = z.object({ nome: z.string(), byte: numero, numero, simili: numero });
 const azienda = z.object({
-  azienda: z.string(),
-  id: z.string().nullable(),
-  quota: z.number().nullable(),
-  spazio: numero,
-  backup: numero,
-  simili: numero,
-  moduli: z.array(modulo),
+  azienda: z.string(), id: z.string().nullable(), quota: z.number().nullable(),
+  spazio: numero, backup: numero, simili: numero, moduli: z.array(modulo),
 });
 const punto = z.object({ giorno: z.string(), db: numero, file: numero });
 const schema = z.object({
   rilevato: z.string(),
   serie: z.array(punto).nonempty(),
   aziende: z.array(azienda),
-  tabelle: z.array(
-    z.object({
-      nome: z.string(),
-      byte: numero,
-      indici: numero,
-      obsolete: numero,
-    }),
-  ),
+  tabelle: z.array(z.object({ nome: z.string(), byte: numero, indici: numero, obsolete: numero })),
   mancanti: z.array(z.object({ azienda: z.string() })),
   senza_peso: numero,
   json_grandi: numero,
-  lente: z
-    .array(
-      z.object({
-        impronta: z.string(),
-        chiamate: numero,
-        media_ms: numero,
-        secondi: numero,
-      }),
-    )
-    .nullable(),
+  lente: z.array(z.object({ impronta: z.string(), chiamate: numero, media_ms: numero, secondi: numero })).nullable(),
 });
-const fmt = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 });
-const peso = (n: number | null) => {
-  if (n === null) return "—";
-  const i = Math.min(4, Math.floor(Math.log10(Math.max(1, Math.abs(n))) / 3));
-  return fmt.format(n / 1000 ** i) + " " + ["B", "KB", "MB", "GB", "TB"][i];
-};
-const stile =
-  "overflow-x-auto rounded-xl border bg-card [&_table]:w-full [&_table]:text-sm [&_td]:p-3 [&_th]:p-3 [&_th]:text-left [&_tr]:border-b [&_thead]:bg-muted/50 [&_td]:tabular-nums [&_td]:whitespace-nowrap";
-export function MonitorSpazio() {
-  const [filtro, setFiltro] = useState("");
-  const [allarme, setAllarme] = useState(false);
-  const [categoria, setCategoria] = useState("");
+
+const pagina = 30;
+const decimali = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 1 });
+const percento = (a: z.infer<typeof azienda>) => (a.quota && a.quota > 0 ? (100 * a.spazio) / a.quota : null);
+const quasiPiena = (a: z.infer<typeof azienda>) => (percento(a) ?? 0) >= 80;
+const variazione = (v: number | null) => (v !== null && v > 0 ? "+" : "") + peso(v);
+
+export function MonitorSpazio({ cerca, modulo: scelto, quasiPiene, scrivi }: {
+  cerca: string;
+  modulo: string;
+  quasiPiene: boolean;
+  scrivi: (valori: Record<string, string>) => void;
+}) {
+  const [visibili, mostra] = useState(pagina);
   const q = useQuery({
-    queryKey: ["admin-monitoraggio-spazio"],
-    retry: false,
-    staleTime: 300000,
-    gcTime: 0,
+    queryKey: chiaveSpazio, retry: false, staleTime: 300_000, gcTime: 0,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase
-        .rpc("admin_monitoraggio_spazio" as never)
-        .abortSignal(signal);
+      const { data, error } = await supabase.rpc("admin_monitoraggio_spazio" as never).abortSignal(signal);
       if (error) throw error;
       return schema.nullable().parse(data);
     },
   });
   const d = q.data;
-  if (q.isError || !d)
-    return (
-      <div
-        className="rounded-xl border p-5"
-        role={q.isError ? "alert" : "status"}
-      >
-        {q.isError
-          ? "Monitoraggio non disponibile."
-          : q.isPending
-            ? "Caricamento delle misure…"
-            : "Prima rilevazione in attesa."}
-        {!q.isPending && (
-          <Button variant="outline" onClick={() => void q.refetch()}>
-            Riprova
-          </Button>
-        )}
-      </div>
-    );
-  const oggi = d.serie.at(-1)!;
-  const perc = (a: z.infer<typeof azienda>) =>
-    a.quota && a.quota > 0 ? (100 * a.spazio) / a.quota : null;
-  const allerta = (a: z.infer<typeof azienda>) => (perc(a) ?? 0) >= 80;
-  const avvisi = d.aziende.filter(allerta);
-  const categorie = [
-    ...new Set(d.aziende.flatMap((a) => a.moduli.map((m) => m.nome))),
-  ].sort();
-  const aziende = d.aziende.filter(
-    (a) =>
-      a.azienda.toLowerCase().includes(filtro.trim().toLowerCase()) &&
-      (!allarme || allerta(a)) &&
-      (!categoria || a.moduli.some((m) => m.nome === categoria)),
+  const riprova = <Button type="button" variant="outline" size="sm" onClick={() => void q.refetch()}>Riprova</Button>;
+  const avviso = q.isError && (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
+      <span>{d ? "Aggiornamento non riuscito. Sono visibili gli ultimi dati letti." : "Impossibile leggere spazio e backup."}</span>
+      {riprova}
+    </div>
   );
-  const somma = (k: "backup" | "simili") =>
-    d.aziende.reduce((tot, a) => tot + a[k], 0);
-  const cards = [
-    { label: "PostgreSQL", value: oggi.db, icon: Database },
-    { label: "File inclusi i backup", value: oggi.file, icon: HardDrive },
-    { label: "Di cui backup", value: somma("backup"), icon: Archive },
-    { label: "Possibili duplicati", value: somma("simili"), icon: Copy },
-  ];
+  if (!d) {
+    if (q.isError) return avviso;
+    if (q.isPending) return <div role="status" aria-label="Caricamento delle misure" className="space-y-3"><Skeleton className="h-16 w-full" /><Skeleton className="h-32 w-full" /></div>;
+    return <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-4 text-sm">Prima rilevazione in attesa. {riprova}</div>;
+  }
+
+  const oggi = d.serie.at(-1)!;
+  const piene = d.aziende.filter(quasiPiena);
+  const vecchia = q.dataUpdatedAt - Date.parse(d.rilevato) > 36 * 3_600_000;
+  const moduli = [...new Set(d.aziende.flatMap((a) => a.moduli.map((m) => m.nome)))].sort();
+  // Con un modulo scelto la colonna conta solo quello, altrimenti il numero sembrerebbe suo.
+  const file = (a: z.infer<typeof azienda>) => (scelto ? a.moduli.find((m) => m.nome === scelto)?.byte ?? 0 : a.spazio);
+  const trovate = d.aziende.filter((a) =>
+    a.azienda.toLocaleLowerCase("it").includes(cerca.trim().toLocaleLowerCase("it")) &&
+    (!quasiPiene || quasiPiena(a)) &&
+    (!scelto || a.moduli.some((m) => m.nome === scelto)))
+    .sort((a, b) => file(b) - file(a));
+  const somma = (k: "backup" | "simili") => d.aziende.reduce((totale, a) => totale + a[k], 0);
+  const cambia = (valori: Record<string, string>) => { mostra(pagina); scrivi(valori); };
+
   return (
-    <section aria-label="Monitoraggio spazio" className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span>
-          Rilevazione giornaliera del{" "}
-          {new Date(d.rilevato).toLocaleString("it-IT", {
-            timeZone: "Europe/Rome",
-          })}{" "}
-          · Ora italiana
-        </span>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={q.isFetching}
-          onClick={() => void q.refetch()}
-        >
-          <RefreshCw className="mr-2 size-4" />
-          Rileggi dati
-        </Button>
-      </div>
-      {q.dataUpdatedAt - Date.parse(d.rilevato) > 36 * 3600000 && (
-        <p role="alert">
-          Ultima rilevazione oltre 36 ore fa. Controlla la pianificazione.
-        </p>
+    <div className="min-w-0 space-y-3">
+      {avviso}
+      <NumeriPagina titolo="Spazio" destra={<span className="text-xs text-muted-foreground">Rilevazione del {momento(d.rilevato)}, ora italiana</span>} numeri={[
+        { nome: "Database", valore: peso(oggi.db) },
+        { nome: "File, backup compresi", valore: peso(oggi.file) },
+        { nome: "Di cui backup", valore: peso(somma("backup")) },
+        { nome: "Possibili doppioni", valore: peso(somma("simili")) },
+      ]} />
+
+      {(piene.length > 0 || d.mancanti.length > 0 || vecchia) && (
+        <div role="alert" className="space-y-1 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
+          {piene.length > 0 && <p><strong>Spazio usato all’80% o oltre:</strong> {piene.map((a) => a.azienda).join(", ")}</p>}
+          {d.mancanti.length > 0 && <p><strong>Senza backup completo nelle ultime 48 ore:</strong> {d.mancanti.map((a) => a.azienda).join(", ")}</p>}
+          {vecchia && <p>L’ultima rilevazione ha più di 36 ore: controlla il lavoro automatico che la esegue.</p>}
+        </div>
       )}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {cards.map((c) => (
-          <div key={c.label} className="rounded-xl border bg-card p-4">
-            <c.icon className="mb-3 size-5 text-primary" />
-            <div className="text-sm text-muted-foreground">{c.label}</div>
-            <strong className="text-xl tabular-nums">{peso(c.value)}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="space-y-1 rounded-xl border bg-muted/30 p-4 text-sm">
-        <strong>Controlli giornalieri</strong>
-        <p>
-          {avvisi.length} aziende all’80% della quota o oltre.{" "}
-          {d.mancanti.length} senza copia completa recente (48 ore).
-        </p>
-        {!!d.mancanti.length && (
-          <p className="text-destructive">
-            {d.mancanti.map((a) => a.azienda).join(" · ")}
-          </p>
-        )}
-        <p>
-          Backup JSON oltre 30 MiB da verificare · {peso(d.json_grandi)}. File
-          senza dimensione nota · {d.senza_peso}.
-        </p>
-      </div>
-      <h2 className="font-semibold">Crescita netta e proiezioni</h2>
-      <div className={stile}>
-        <table>
-          <thead>
-            <tr>
-              {[
-                "Misura",
-                "Δ 1 giorno",
-                "Δ 30 giorni",
-                "Tra 6 mesi",
-                "Tra 12 mesi",
-              ].map((h) => (
-                <th key={h}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {(["db", "file"] as const).map((k) => (
-              <tr key={k}>
-                <th>{k === "db" ? "Database" : "File"}</th>
-                {andamento(d.serie, k).map((v, i) => (
-                  <td key={i}>
-                    {v !== null && i < 2 && v > 0 ? "+" : ""}
-                    {peso(v)}
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Il trattino indica dati insufficienti. Stime lineari dopo almeno 8
-        rilevazioni negli ultimi 30 giorni. Le scadenze dei backup possono
-        cambiare la tendenza.
-      </p>
-      <h2 className="font-semibold">File per azienda e modulo</h2>
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <Input
-          className="max-w-xs"
-          aria-label="Cerca azienda"
-          placeholder="Cerca azienda"
-          value={filtro}
-          onChange={(e) => setFiltro(e.target.value)}
+
+      <ElencoSalute title="Crescita" description="Quanto occupiamo oggi, quanto è cambiato e dove si arriva con questo ritmo.">
+        <Tabella
+          titolo="Crescita"
+          colonne={[
+            { titolo: "Cosa" }, { titolo: "Oggi", largo: 100, numero: true }, { titolo: "In 1 giorno", largo: 105, da: 420, numero: true },
+            { titolo: "In 30 giorni", largo: 105, da: 530, numero: true }, { titolo: "Tra 6 mesi", largo: 105, da: 640, numero: true }, { titolo: "Tra 12 mesi", largo: 105, da: 750, numero: true },
+          ]}
+          righe={([["db", "Database"], ["file", "File"]] as const).map(([campo, nome]) => {
+            const [giorno, mese, sei, dodici] = andamento(d.serie, campo);
+            return { chiave: campo, nome, celle: [nome, peso(oggi[campo]), variazione(giorno), variazione(mese), peso(sei), peso(dodici)] };
+          })}
         />
-        <select
-          aria-label="Modulo"
-          className="max-w-full rounded-md border bg-background p-2"
-          value={categoria}
-          onChange={(e) => setCategoria(e.target.value)}
-        >
-          <option value="">Tutti i moduli</option>
-          {categorie.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <label>
-          <input
-            type="checkbox"
-            checked={allarme}
-            onChange={(e) => setAllarme(e.target.checked)}
-          />{" "}
-          Solo quote in allerta
-        </label>
-      </div>
-      <div className={stile}>
-        <table>
-          <thead>
-            <tr>
-              {[
-                "Azienda e dettaglio",
-                "File esclusi backup",
-                "Quota",
-                "Utilizzo",
-                "Backup",
-                "Possibili duplicati",
-              ].map((x) => (
-                <th key={x}>{x}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {aziende.map((a) => (
-              <tr key={a.id ?? "senza"} className="align-top">
-                <th>
-                  <details open={!!categoria}>
-                    <summary className="cursor-pointer">{a.azienda}</summary>
-                    {a.moduli
-                      .filter((m) => !categoria || m.nome === categoria)
-                      .map((m) => (
-                        <p className="mt-2 text-xs font-normal" key={m.nome}>
-                          {m.nome} · {m.numero} file · {peso(m.byte)} ·
-                          Possibili copie {peso(m.simili)}
-                        </p>
-                      ))}
-                  </details>
-                </th>
-                <td>{peso(a.spazio)}</td>
-                <td>{peso(a.quota && a.quota > 0 ? a.quota : null)}</td>
-                <td className={allerta(a) ? "font-bold text-destructive" : ""}>
-                  {perc(a) === null ? "—" : fmt.format(perc(a)!) + "%"}
-                  {allerta(a) ? " · Allerta" : ""}
-                </td>
-                <td>{peso(a.backup)}</td>
-                <td>{peso(a.simili)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!aziende.length && (
-          <p className="p-4">Nessuna azienda per i filtri selezionati.</p>
-        )}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Il filtro apre la categoria e mantiene i totali aziendali. Possibili
-        copie con stessa dimensione ed ETag nello stesso archivio aziendale,
-        esclusi i backup. Verificare contenuto e collegamenti prima di rimuovere
-        file.
-      </p>
-      <details className={stile}>
-        <summary className="cursor-pointer p-4 font-semibold">
-          Tabelle più grandi
-        </summary>
-        <table>
-          <thead>
-            <tr>
-              <th>Tabella</th>
-              <th>Totale</th>
-              <th>Di cui indici</th>
-              <th>Righe obsolete stimate</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.tabelle.map((t) => (
-              <tr key={t.nome}>
-                <th>{t.nome}</th>
-                <td>{peso(t.byte)}</td>
-                <td>{peso(t.indici)}</td>
-                <td>{t.obsolete}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </details>
-      <details className={stile}>
-        <summary className="cursor-pointer p-4 font-semibold">
-          Query lente · almeno 500 ms di media su 3 o più chiamate
-        </summary>
-        {!d.lente?.length ? (
-          <p className="p-4">
-            {d.lente
-              ? "Nessuna query oltre soglia."
-              : "Statistiche non disponibili."}
-          </p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Impronta</th>
-                <th>Chiamate</th>
-                <th>Media (ms)</th>
-                <th>Totale cumulativo (s)</th>
-              </tr>
-            </thead>
-            <tbody>
-              {d.lente.map((l) => (
-                <tr key={l.impronta}>
-                  <th>{l.impronta}</th>
-                  <td>{l.chiamate}</td>
-                  <td>{l.media_ms}</td>
-                  <td>{l.secondi}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </details>
-    </section>
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">Il trattino indica dati insufficienti: le previsioni servono almeno 8 rilevazioni negli ultimi 30 giorni.</p>
+      </ElencoSalute>
+
+      <ElencoSalute
+        title="File per azienda"
+        description="Spazio occupato senza contare i backup. Apri una riga per vedere da quali parti del gestionale arriva."
+        toolbar={<>
+          <Cerca label="Cerca azienda" value={cerca} onChange={(v) => cambia({ cerca: v })} />
+          <Filtro label="Modulo" value={scelto} onChange={(v) => cambia({ modulo: v })}>
+            <option value="">Tutti i moduli</option>
+            {moduli.map((m) => <option key={m}>{m}</option>)}
+          </Filtro>
+          <Filtro label="Spazio usato" value={quasiPiene ? "piene" : ""} onChange={(v) => cambia({ mostra: v })}>
+            <option value="">Tutte</option>
+            <option value="piene">Quasi piene</option>
+          </Filtro>
+        </>}
+      >
+        {trovate.length ? <Tabella
+          titolo="File per azienda"
+          colonne={[
+            { titolo: "Azienda" }, { titolo: scelto || "File", largo: 96, numero: true }, { titolo: "Limite", largo: 100, da: 540, numero: true },
+            { titolo: "Usato %", largo: 74, numero: true }, ...(scelto === "Backup" ? [] : [{ titolo: "Backup", largo: 96, da: 640, numero: true }]), { titolo: "Possibili doppioni", largo: 140, da: 780, numero: true },
+          ]}
+          righe={trovate.slice(0, visibili).map((a) => {
+            const usato = percento(a);
+            return {
+              chiave: a.id ?? "senza",
+              nome: a.azienda,
+              celle: [
+                a.azienda, peso(file(a)), peso(a.quota && a.quota > 0 ? a.quota : null),
+                usato === null ? "—" : <span key="u" className={quasiPiena(a) ? "font-semibold text-destructive" : undefined}>{decimali.format(usato)}%</span>,
+                ...(scelto === "Backup" ? [] : [peso(a.backup)]), peso(a.simili),
+              ],
+              dettaglio: (a.id || a.moduli.length > 0) && <>
+                {a.id && <Link to={"/admin/aziende/" + a.id} className="rounded text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Apri {a.azienda}</Link>}
+                <Dettagli>
+                {a.moduli.filter((m) => !scelto || m.nome === scelto).map((m) => (
+                  <Voce key={m.nome} nome={m.nome}>{peso(m.byte)} · {conta(m.numero)} file · doppioni {peso(m.simili)}</Voce>
+                ))}
+                </Dettagli>
+              </>,
+            };
+          })}
+        /> : <Vuoto>
+          {d.aziende.length ? "Nessuna azienda corrisponde ai filtri." : "Nessun file registrato."}
+          {d.aziende.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-2" onClick={() => { cambia({ cerca: "", modulo: "", mostra: "" }); tornaAllaRicerca(); }}>Azzera</Button>}
+        </Vuoto>}
+        <FineElenco mostrati={visibili} totale={trovate.length} onMore={() => mostra(visibili + pagina)} />
+        <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">
+          Doppioni: file con stesse dimensioni e stessa impronta nella stessa azienda. Controlla prima di cancellare.
+          {d.senza_peso > 0 && " File di dimensione sconosciuta: " + conta(d.senza_peso) + "."}
+          {d.json_grandi > 0 && " Copie dati oltre 30 MiB da verificare: " + peso(d.json_grandi) + "."}
+        </p>
+      </ElencoSalute>
+
+      {d.tabelle.length > 0 && <Chiuso titolo="Tabelle più grandi" spiega="Le parti del database che occupano di più. Gli indici servono a cercare in fretta; le righe da ripulire sono vecchie versioni non ancora rimosse.">
+        <Tabella
+          titolo="Tabelle più grandi"
+          colonne={[
+            { titolo: "Tabella" }, { titolo: "Totale", largo: 96, numero: true }, { titolo: "Di cui indici", largo: 105, da: 460, numero: true }, { titolo: "Da ripulire", largo: 100, da: 560, numero: true },
+          ]}
+          righe={d.tabelle.map((t) => ({ chiave: t.nome, nome: t.nome, celle: [t.nome, peso(t.byte), peso(t.indici), conta(t.obsolete)] }))}
+        />
+      </Chiuso>}
+
+      <Chiuso titolo="Richieste lente al database" spiega="Richieste ripetute almeno 3 volte che in media impiegano mezzo secondo o più. La sigla identifica la richiesta per chi fa assistenza.">
+        {d.lente?.length ? <Tabella
+          titolo="Richieste lente al database"
+          colonne={[
+            { titolo: "Sigla" }, { titolo: "Volte", largo: 80, da: 420, numero: true }, { titolo: "Media", largo: 100, numero: true }, { titolo: "In tutto", largo: 100, da: 520, numero: true },
+          ]}
+          righe={d.lente.map((l) => ({
+            chiave: l.impronta, nome: l.impronta,
+            celle: [l.impronta, conta(l.chiamate), decimali.format(l.media_ms / 1000) + " s", decimali.format(l.secondi) + " s"],
+          }))}
+        /> : <Vuoto>{d.lente ? "Nessuna richiesta lenta." : "Misure non disponibili."}</Vuoto>}
+      </Chiuso>
+    </div>
+  );
+}
+
+function Chiuso({ titolo, spiega, children }: { titolo: string; spiega: string; children: ReactNode }) {
+  return (
+    <details className="min-w-0 overflow-hidden rounded-xl border bg-card">
+      <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4">{titolo}</summary>
+      <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">{spiega}</p>
+      {children}
+    </details>
   );
 }

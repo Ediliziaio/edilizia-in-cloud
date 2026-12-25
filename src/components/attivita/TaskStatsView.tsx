@@ -1,258 +1,86 @@
+import { useState, type ReactNode } from "react";
+import { addDays, format, parseISO } from "date-fns";
 import type { TaskReport } from "@/lib/attivita/serverPage";
-import { useMemo } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { format, subDays, startOfDay, isSameDay, differenceInHours } from "date-fns";
-import {
-  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
-  Cell, PieChart, Pie,
-} from "recharts";
-import { CheckCircle2, Clock, TrendingUp, ListTodo } from "lucide-react";
-import { useAuth } from "@/contexts/AuthContext";
-import { useTaskStatuses } from "@/hooks/useTaskStatuses";
-import { TASK_STATUS_TONE_CLASSES, isTaskDoneStatus } from "@/lib/taskStatuses";
-import { TASK_CATEGORY_LABELS as CATEGORY_LABELS } from "@/lib/taskCategories";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
-const PRIORITY_COLORS: Record<string, string> = {
-  bassa:   "#94a3b8",
-  normale: "#3b82f6",
-  alta:    "#f97316",
-  urgente: "#ef4444",
-};
+import { taskToday } from "@/lib/attivita/workspace";
+import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TASK_CATEGORY_LABELS } from "@/lib/taskCategories";
+import { PRIORITY_CONFIG, PRIORITY_ORDER } from "@/lib/taskPriorities";
+import { TASK_STATUS_TONE_CLASSES, type TaskStatusDefinition } from "@/lib/taskStatuses";
+import { cn } from "@/lib/utils";
+import { PRIORITY_DOT } from "./CampoRapido";
 
-interface StatsTask {
-  id: string;
-  status: string;
-  priority: string;
-  category?: string;
-  created_at?: string;
-  completed_at?: string;
+type Campo = "stato" | "priorita" | "categoria";
+type Voce = { valore: string; nome: string; numero: number; colore: string };
+
+function Numero({ valore, etichetta, nota, allarme }: { valore: ReactNode; etichetta: string; nota?: string; allarme?: boolean }) {
+  return <div className="min-w-0 rounded-lg border bg-slate-50/70 px-3 py-2 dark:bg-white/5">
+    <dt className="truncate text-xs text-muted-foreground">{etichetta}</dt>
+    <dd className="flex flex-wrap items-baseline gap-x-2"><strong className={cn("text-xl font-semibold tabular-nums", allarme ? "text-destructive" : "text-[color:var(--blu)]")}>{valore}</strong>
+      {nota && <span className="text-xs text-muted-foreground">{nota}</span>}</dd>
+  </div>;
 }
 
-interface TaskStatsViewProps {
-  tasks: StatsTask[];
-  report?: TaskReport | null;
+/** Una riga per voce, la barra dice la quota: un clic apre quelle attività nell'elenco. */
+function Barre({ titolo, voci, totale, scegli }: { titolo: string; voci: Voce[]; totale: number; scegli: (valore: string) => void }) {
+  const t = useT();
+  return <section aria-label={titolo} className="min-w-0 rounded-xl border bg-card p-3">
+    <h4 className="px-1.5 pb-1 text-xs font-semibold text-muted-foreground">{titolo}</h4>
+    {voci.map(({ valore, nome, numero, colore }) => {
+      const quota = totale ? Math.round(100 * numero / totale) : 0;
+      return <button key={valore} type="button" disabled={!numero} onClick={() => scegli(valore)} title={numero ? t("Apri nell’elenco") : undefined}
+        className="grid w-full grid-cols-[minmax(0,8rem)_minmax(0,1fr)_2.5rem_2.25rem] items-center gap-2 rounded-md px-1.5 py-1.5 text-start text-[13px] enabled:hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:text-muted-foreground">
+        <span className="truncate" title={nome}>{nome}</span>
+        <span aria-hidden className="h-2 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full", colore)} style={{ width: numero ? `max(4px, ${quota}%)` : 0 }} /></span>
+        <span className="text-end font-medium tabular-nums">{numero}</span>
+        <span className="text-end text-xs tabular-nums text-muted-foreground">{numero > 0 && quota + "%"}</span>
+      </button>;
+    })}
+    {!voci.length && <p className="px-1.5 py-1 text-sm text-muted-foreground">{t("Nessuna attività")}</p>}
+  </section>;
 }
 
-function StatCard({ icon: Icon, label, value, sub }: {
-  icon: React.ElementType;
-  label: string;
-  value: string | number;
-  sub?: string;
+/** Com'è messo il lavoro del team: tre numeri, le chiusure di due settimane e dove si concentrano le attività. */
+export function TaskStatsView({ report, scadute, statuses, filtra }: {
+  report: TaskReport; scadute: number; statuses: TaskStatusDefinition[]; filtra: (campo: Campo, valore: string) => void;
 }) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-4 p-4">
-        <div className="rounded-lg p-2 bg-muted text-primary">
-          <Icon className="h-5 w-5" />
-        </div>
-        <div>
-          <p className="text-2xl font-bold">{value}</p>
-          <p className="text-xs text-muted-foreground">{label}</p>
-          {sub && <p className="text-[10px] text-muted-foreground/60">{sub}</p>}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function HorizontalBar({ label, count, total, color }: {
-  label: string;
-  count: number;
-  total: number;
-  color: string;
-}) {
-  const pct = total > 0 ? Math.round((count / total) * 100) : 0;
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-medium">{count} <span className="text-muted-foreground">({pct}%)</span></span>
-      </div>
-      <div className="h-2 rounded-full bg-muted overflow-hidden">
-        <div
-          className="h-full rounded-full transition-all duration-500"
-          style={{ width: `${pct}%`, backgroundColor: color }}
-        />
-      </div>
+  const t = useT();
+  const [attivo, setAttivo] = useState("");
+  const oggi = parseISO(taskToday()), locale = dateFnsCampo();
+  const giorni = Array.from({ length: 14 }, (_, i) => format(addDays(oggi, i - 13), "yyyy-MM-dd"));
+  const chiuse = (giorno: string) => report.days[giorno] ?? 0;
+  const picco = Math.max(1, ...giorni.map(chiuse)), nelPeriodo = giorni.reduce((n, giorno) => n + chiuse(giorno), 0);
+  const leggi = (giorno: string) => `${format(parseISO(giorno), "EEEE d MMMM", { locale })} · ${t("{n} completate", { n: chiuse(giorno) })}`;
+  const ore = report.avgHours;
+  const tempo = ore == null ? "—" : ore < 1 ? t("meno di un’ora") : ore < 24 ? t(ore === 1 ? "{n} ora" : "{n} ore", { n: ore }) : t(Math.round(ore / 24) === 1 ? "{n} giorno" : "{n} giorni", { n: Math.round(ore / 24) });
+  return <section aria-label={t("Analisi")} className="space-y-3">
+    <dl className="eic-riepilogo grid grid-cols-2 gap-2 p-3 lg:grid-cols-4">
+      <Numero valore={report.total} etichetta={t("Totale attività")} />
+      <Numero valore={report.completed} etichetta={t("Completate")} nota={report.total ? t("{n}% del totale", { n: Math.round(100 * report.completed / report.total) }) : undefined} />
+      <Numero valore={scadute} etichetta={t("Scadute")} allarme={scadute > 0} />
+      <Numero valore={tempo} etichetta={t("Tempo medio di chiusura")} nota={ore == null ? undefined : t("su {n} attività", { n: report.sample })} />
+    </dl>
+    <div className="grid gap-3 lg:grid-cols-2">
+      <section aria-label={t("Completate negli ultimi 14 giorni")} className="min-w-0 rounded-xl border bg-card p-3">
+        <h4 className="flex min-w-0 items-baseline justify-between gap-2 px-1.5 text-xs font-semibold text-muted-foreground">
+          <span className="truncate">{t("Completate negli ultimi 14 giorni")}</span>
+          <span aria-hidden className="shrink-0 font-normal first-letter:uppercase">{attivo ? leggi(attivo) : nelPeriodo}</span>
+        </h4>
+        <ul className="mt-2 flex h-32 gap-1 px-1.5" onMouseLeave={() => setAttivo("")}>
+          {giorni.map((giorno, i) => <li key={giorno} title={leggi(giorno)} onMouseEnter={() => setAttivo(giorno)} className="flex min-w-0 flex-1 flex-col rounded-md hover:bg-muted">
+            <span className="sr-only">{leggi(giorno)}</span>
+            <span aria-hidden className="flex w-full flex-1 items-end justify-center border-b">
+              <span className="w-full max-w-7 rounded-t bg-[hsl(var(--chart-1))]" style={{ height: chiuse(giorno) ? `max(4px, ${100 * chiuse(giorno) / picco}%)` : 0 }} /></span>
+            <span aria-hidden className="h-4 whitespace-nowrap text-center text-[10px] leading-4 text-muted-foreground">{i % 2 ? format(parseISO(giorno), "d MMM", { locale }) : ""}</span>
+          </li>)}
+        </ul>
+      </section>
+      <Barre titolo={t("Per stato")} totale={report.total} scegli={valore => filtra("stato", valore)}
+        voci={statuses.filter(s => report.statuses[s.value]).map(s => ({ valore: s.value, nome: t(s.label), numero: report.statuses[s.value], colore: TASK_STATUS_TONE_CLASSES[s.tone].dot }))} />
+      <Barre titolo={t("Per priorità")} totale={report.total} scegli={valore => filtra("priorita", valore)}
+        voci={[...PRIORITY_ORDER].reverse().map(p => ({ valore: p, nome: t(PRIORITY_CONFIG[p].label), numero: report.priorities[p] ?? 0, colore: PRIORITY_DOT[p] }))} />
+      <Barre titolo={t("Per categoria")} totale={report.total} scegli={valore => filtra("categoria", valore)}
+        voci={Object.entries(report.categories).sort(([, a], [, b]) => b - a).map(([valore, numero]) => ({ valore, nome: TASK_CATEGORY_LABELS[valore] ? t(TASK_CATEGORY_LABELS[valore]) : valore, numero, colore: "bg-[hsl(var(--chart-1))]" }))} />
     </div>
-  );
-}
-
-export function TaskStatsView({ tasks, report }: TaskStatsViewProps) {
-  const tr = useT();
-  const { effectiveCompany } = useAuth();
-  const observedStatuses = useMemo(() => report ? Object.keys(report.statuses) : Array.from(new Set(tasks.map((task) => task.status).filter(Boolean))), [tasks, report]);
-  const { statuses: statusOptions } = useTaskStatuses(effectiveCompany?.id, observedStatuses);
-
-  const stats = useMemo(() => {
-    const total = report?.total ?? tasks.length;
-    const completed = report?.completed ?? tasks.filter((t) => isTaskDoneStatus(t.status, statusOptions)).length;
-    const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
-
-    // Avg hours to complete (only completed tasks with both created_at and completed_at)
-    const completionTimes = tasks
-      .filter((t) => isTaskDoneStatus(t.status, statusOptions) && t.created_at && t.completed_at)
-      .map((t) => differenceInHours(new Date(t.completed_at!), new Date(t.created_at!)));
-    const avgHours = report ? report.avgHours : completionTimes.length > 0
-      ? Math.round(completionTimes.reduce((s, h) => s + h, 0) / completionTimes.length)
-      : null;
-
-    // Last 14 days completions
-    const last14 = Array.from({ length: 14 }, (_, i) => {
-      const day = subDays(startOfDay(new Date()), 13 - i);
-      const count = report ? report.days[format(day, "yyyy-MM-dd")] ?? 0 : tasks.filter(
-        (t) => isTaskDoneStatus(t.status, statusOptions) && t.completed_at && isSameDay(new Date(t.completed_at), day)
-      ).length;
-      return { day: format(day, "dd/MM"), count };
-    });
-
-    // By status
-    const byStatus = statusOptions.map((status) => ({
-      name: tr(status.label),
-      value: report ? report.statuses[status.value] ?? 0 : tasks.filter((t) => t.status === status.value).length,
-      color: TASK_STATUS_TONE_CLASSES[status.tone]?.chart || "#64748b",
-    })).filter((e) => e.value > 0);
-
-    // By priority
-    const byPriority = Object.entries(PRIORITY_COLORS).map(([p, color]) => ({
-      key: p,
-      label: tr(p.charAt(0).toUpperCase() + p.slice(1)),
-      count: report ? report.priorities[p] ?? 0 : tasks.filter((t) => t.priority === p).length,
-      color,
-    }));
-
-    // By category (top 6)
-    const catMap = new Map<string, number>(Object.entries(report?.categories ?? {}));
-    for (const t of report ? [] : tasks) {
-      const cat = t.category ?? "generale";
-      catMap.set(cat, (catMap.get(cat) ?? 0) + 1);
-    }
-    const byCategory = Array.from(catMap.entries())
-      .sort(([, a], [, b]) => b - a)
-      .slice(0, 6)
-      .map(([cat, count]) => ({ label: CATEGORY_LABELS[cat] ? tr(CATEGORY_LABELS[cat]) : cat, count }));
-
-    return { total, completed, completionRate, avgHours, last14, byStatus, byPriority, byCategory };
-  }, [tasks, statusOptions, tr, report]);
-
-  return (
-    <div className="space-y-6">
-      {report && <p className="text-sm text-muted-foreground">{tr("Tutti gli stati · Intero risultato dei filtri e della ricerca. Il tasso indica le completate sul totale.")}</p>}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard icon={ListTodo}      label={tr("Totale attività")}       value={stats.total} />
-        <StatCard icon={CheckCircle2}  label={tr("Completate")}            value={stats.completed} sub={stats.total ? tr("{n}% del totale", { n: stats.completionRate }) : tr("nessun dato")} />
-        <StatCard icon={TrendingUp}    label={tr("Tasso completamento")}   value={stats.total ? `${stats.completionRate}%` : "—"} />
-        <StatCard
-          icon={Clock}
-          label={tr("Tempo medio chiusura")}
-          value={stats.avgHours != null
-            ? stats.avgHours < 24
-              ? `${stats.avgHours}h`
-              : tr("{n}g", { n: Math.round(stats.avgHours / 24) })
-            : "—"}
-          sub={stats.avgHours != null ? report ? tr("dalla creazione · {n} attività", { n: report.sample }) : tr("dalla creazione") : tr("nessun dato")}
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Completions trend */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">{tr("Completamenti — ultimi 14 giorni")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={stats.last14} margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                <XAxis dataKey="day" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                <Tooltip
-                  contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid hsl(var(--border))" }}
-                  formatter={(v: number) => [v, tr("Completate")]}
-                />
-                <Bar dataKey="count" fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* Status pie */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">{tr("Distribuzione per stato")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {stats.total === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">{tr("Nessuna attività")}</p>
-            ) : (
-              <div className="flex items-center gap-4">
-                <ResponsiveContainer width={140} height={140}>
-                  <PieChart>
-                    <Pie
-                      data={stats.byStatus}
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={42}
-                      outerRadius={65}
-                      dataKey="value"
-                      strokeWidth={2}
-                    >
-                      {stats.byStatus.map((e, i) => (
-                        <Cell key={i} fill={e.color} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{ fontSize: 12, borderRadius: 6, border: "1px solid hsl(var(--border))" }}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="flex-1 space-y-2">
-                  {stats.byStatus.map((e) => (
-                    <div key={e.name} className="flex items-center gap-2 text-xs">
-                      <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: e.color }} />
-                      <span className="flex-1 text-muted-foreground">{e.name}</span>
-                      <span className="font-medium">{e.value}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* By priority */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">{tr("Distribuzione per priorità")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {stats.byPriority.map((p) => (
-              <HorizontalBar key={p.key} label={p.label} count={p.count} total={stats.total} color={p.color} />
-            ))}
-          </CardContent>
-        </Card>
-
-        {/* By category */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold">{tr("Distribuzione per categoria")}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {stats.byCategory.length === 0
-              ? <p className="text-sm text-muted-foreground">{tr("Nessun dato")}</p>
-              : stats.byCategory.map((c) => (
-                  <HorizontalBar
-                    key={c.label}
-                    label={c.label}
-                    count={c.count}
-                    total={stats.total}
-                    color="hsl(var(--primary))"
-                  />
-                ))
-            }
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
+    <p className="px-1 text-xs text-muted-foreground">{t("Conta tutti gli stati, con i filtri e la ricerca scelti qui sopra.")}</p>
+  </section>;
 }

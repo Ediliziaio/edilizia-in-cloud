@@ -30,7 +30,7 @@ import { haTesto } from "../_shared/condizioniDelPreventivo.ts";
 import { caricaArchivioDelDocumento, condizioniDelPdf, documentoPartito } from "../_shared/condizioniArchivio.ts";
 import { leggiBozzaDelPreventivo, unisciBozza } from "../_shared/bozzaDelPreventivo.ts";
 import { scaricaScheda, schedeDaAllegare } from "../_shared/schedeProdotto.ts";
-import { campiContratto, erroriCampiContratto, leggiValoriContratto } from '../_shared/campiContratto.ts';
+import { campiContratto, erroriCampiContratto, valoriConNoti, valoriPerIlDocumento } from '../_shared/campiContratto.ts';
 import { leggiPdfVincolato } from "./pdfVincolato.ts";
 
 const DEFAULT_T = {
@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
         supabaseAdmin.from("preventivo_impostazioni").select("pdf_mostra_sconti, pdf_mostra_solo_totale").eq("company_id", quote.company_id).maybeSingle(),
         supabaseAdmin
           .from("companies")
-          .select("name, business_name, email, phone, legal_address, legal_city, legal_province, legal_postal_code, logo_url, brand_logo_dark_url, vat_number, brand_primary_color")
+          .select("name, business_name, email, phone, legal_address, legal_city, legal_province, legal_postal_code, logo_url, brand_logo_dark_url, vat_number, brand_primary_color, brand_secondary_color")
           .eq("id", quote.company_id)
           .single(),
         quote.contact_id
@@ -452,10 +452,12 @@ Deno.serve(async (req) => {
       try {
         // Contact già prefetchato nel batch parallelo
         const customFields = opzione('pdf_mostra_condizioni') ? campiContratto(t.contractual_terms_text, t.legal_terms_text) : [];
-        const customErrors = erroriCampiContratto(customFields, leggiValoriContratto(quote?.custom_field_values?._template_values));
-        // In bozza si sta ancora scrivendo: un campo vuoto non ferma l'anteprima, esce vuoto come uscirebbe.
-        if (customErrors.length && !bozza) return errorResponse(`Completa i dati contrattuali: ${customErrors.join('; ')}`, 400, corsH);
+        const valoriContratto = valoriConNoti(quote?.custom_field_values?._template_values, { cantiere_indirizzo: quote?.indirizzo_lavori });
+        // Nessun campo è obbligatorio: vuoto, esce come riga da riempire. Si ferma solo una data o un numero impossibile.
+        const customErrors = erroriCampiContratto(customFields, valoriContratto);
+        if (customErrors.length && !bozza) return errorResponse(`Nel contratto c'è un dato scritto male: ${customErrors.join('; ')}`, 400, corsH);
         const mergeCtx = buildMergeContext({ quote, company, contact: prefetchedContact, template: t });
+        mergeCtx.contratto = valoriPerIlDocumento(`${t.contractual_terms_text ?? ""}\n${t.legal_terms_text ?? ""}`, valoriContratto);
         t = applyMergeTagsToTemplate(t as ComposedTemplate, mergeCtx);
       } catch (e) {
         console.warn("[generate-quote-pdf] merge tag substitution fallita (non bloccante):", e instanceof Error ? e.message : e);

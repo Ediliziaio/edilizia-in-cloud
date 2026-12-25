@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { HrTask, TaskPriorita, TaskStato } from "@/types/hr";
 import { toast } from "sonner";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 
 /** Task/obiettivi di un singolo dipendente. */
 export function useHrTask(profiloId: string | null | undefined) {
@@ -56,7 +57,7 @@ export function useHrTaskMutations(profiloId: string, companyId: string) {
       invalidate();
       toast.success("Task aggiunto");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore creazione task"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore creazione task")),
   });
 
   const setStato = useMutation({
@@ -72,7 +73,7 @@ export function useHrTaskMutations(profiloId: string, companyId: string) {
       if (error) throw error;
     },
     onSuccess: () => invalidate(),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore aggiornamento stato"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore aggiornamento stato")),
   });
 
   const remove = useMutation({
@@ -84,7 +85,7 @@ export function useHrTaskMutations(profiloId: string, companyId: string) {
       invalidate();
       toast.success("Task eliminato");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Errore eliminazione task"),
+    onError: (e) => toast.error(messaggioErrore(e, "Errore eliminazione task")),
   });
 
   return { create, setStato, remove };

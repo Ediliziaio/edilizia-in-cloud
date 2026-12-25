@@ -233,16 +233,16 @@ type AttivitaFlusso = {
 
 // --- Status filter chips config ---
 type StatusChip = "all" | "draft" | "published" | "archived" | "needs_review";
-const STATUS_CHIPS: { key: StatusChip; label: string; icon: ReactNode; colorClass: string; activeBg: string }[] = [
-  { key: "all", label: "Tutti", icon: <Zap className="h-3.5 w-3.5" />, colorClass: "text-muted-foreground", activeBg: "bg-muted" },
-  { key: "draft", label: "Bozza", icon: <Clock className="h-3.5 w-3.5" />, colorClass: "text-yellow-700", activeBg: "bg-yellow-100" },
-  { key: "published", label: "Pubblicato", icon: <Play className="h-3.5 w-3.5" />, colorClass: "text-green-700", activeBg: "bg-green-100" },
-  { key: "archived", label: "Archiviato", icon: <Archive className="h-3.5 w-3.5" />, colorClass: "text-muted-foreground", activeBg: "bg-muted" },
-  { key: "needs_review", label: "Necessita revisione", icon: <AlertTriangle className="h-3.5 w-3.5" />, colorClass: "text-orange-700", activeBg: "bg-orange-100" },
+const STATUS_CHIPS: { key: StatusChip; label: string; icon: ReactNode }[] = [
+  { key: "all", label: "Tutti", icon: <Zap className="h-3.5 w-3.5" /> },
+  { key: "draft", label: "Bozza", icon: <Clock className="h-3.5 w-3.5" /> },
+  { key: "published", label: "Pubblicato", icon: <Play className="h-3.5 w-3.5" /> },
+  { key: "archived", label: "Archiviato", icon: <Archive className="h-3.5 w-3.5" /> },
+  { key: "needs_review", label: "Necessita revisione", icon: <AlertTriangle className="h-3.5 w-3.5" /> },
 ];
 
 const STATUS_BADGE: Record<string, { label: string; className: string }> = {
-  draft: { label: "Bozza", className: "bg-muted text-muted-foreground border-border" },
+  draft: { label: "Bozza", className: "bg-muted text-foreground/75 border-border" },
   published: { label: "Pubblicata", className: "bg-green-100 text-green-700 border-green-200 hover:bg-green-100" },
   // Its own background: without it the Badge kept the primary blue with grey text (unreadable).
   archived: { label: "Archiviata", className: "bg-slate-100 text-slate-700 border-slate-200 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700" },
@@ -824,15 +824,15 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
   }
 
   if (!hasContent) {
-    if (categoryFilter) return <div className="py-12 text-center space-y-3">
+    if (categoryFilter) return <div className="space-y-3 rounded-xl border bg-card py-12 text-center">
       <h3 className="text-sm font-medium">{t("Nessuna automazione in questa categoria")}</h3>
       <p className="text-sm text-muted-foreground">{t("Rimuovi il filtro per vedere gli altri flussi.")}</p>
       {onResetFilters && <Button variant="outline" onClick={onResetFilters}>{t("Azzera filtri")}</Button>}
     </div>;
     return (
-      <div className="text-center py-16">
-        <Zap className="h-12 w-12 mx-auto text-muted-foreground/40 mb-4" />
-        <h3 className="text-lg font-medium mb-1 max-md:text-sm">{t("Nessuna automazione")}</h3>
+      <div className="rounded-xl border bg-card px-4 py-14 text-center">
+        <Zap aria-hidden="true" className="eic-icona-vuoto mx-auto mb-4" />
+        <h3 className="mb-1 text-lg font-bold text-[color:var(--blu)] max-md:text-sm">{t("Nessuna automazione")}</h3>
         <p className="text-sm text-muted-foreground mb-4 max-md:hidden">{t("Crea la tua prima automazione visuale.")}</p>
         {isMobile && <p className="text-[11px] text-muted-foreground">{t("si crea da computer o tablet")}</p>}
         <div className="flex items-center justify-center gap-2 max-md:hidden">
@@ -869,47 +869,47 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
           <Checkbox checked={selectedIds.has(flow.id)} onCheckedChange={() => toggleOne(flow.id)} />
         </TableCell>
         <TableCell className="py-2">
-          <div className={cn("flex min-w-0 items-start gap-2", indented && "pl-6")}>
-            <Zap className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <div className="min-w-0">
-              <p className="truncate font-medium" title={flow.name}>{flow.name}</p>
-              {dettaglio && (
-                <p
-                  className={cn(
-                    "flex items-center gap-1 truncate text-xs",
-                    dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
-                  )}
-                  title={dettaglio.testo}
-                >
-                  {dettaglio.problema && <AlertTriangle className="h-3 w-3 shrink-0" />}
-                  <span className="truncate">{dettaglio.testo}</span>
-                </p>
-              )}
-            </div>
+          <div className={cn("flex min-w-0 items-center gap-2", indented && "pl-6")}>
+            <Zap className="h-4 w-4 shrink-0 text-primary" />
+            <p className="max-w-[24rem] truncate font-medium" title={flow.name}>{flow.name}</p>
           </div>
+        </TableCell>
+        <TableCell className="py-2">
+          {dettaglio ? (
+            <p
+              className={cn(
+                "flex max-w-[26rem] items-center gap-1 text-xs",
+                dettaglio.problema ? "text-amber-700" : "text-muted-foreground",
+              )}
+              title={dettaglio.testo}
+            >
+              {dettaglio.problema && <AlertTriangle className="h-3 w-3 shrink-0" />}
+              <span className="truncate">{dettaglio.testo}</span>
+            </p>
+          ) : <span className="text-muted-foreground">—</span>}
         </TableCell>
         <TableCell className="py-2">
           <Badge className={cn("text-xs", badge.className)}>{t(badge.label)}</Badge>
         </TableCell>
         <TableCell className="whitespace-nowrap py-2 text-right tabular-nums">
-          {counts.total > 0 ? counts.total.toLocaleString(intlCampo()) : <span className="text-muted-foreground/60">0</span>}
+          {counts.total > 0 ? counts.total.toLocaleString(intlCampo()) : <span className="text-muted-foreground">0</span>}
           {counts.active > 0 && (
             <span className="ml-1 text-xs text-muted-foreground">{`· ${t("{n} attivi", { n: counts.active.toLocaleString(intlCampo()) })}`}</span>
           )}
         </TableCell>
         <TableCell className="whitespace-nowrap py-2 text-sm">
           {esecuzione && (
-            <>
-              <span className={cn(esecuzione.mai && "text-muted-foreground")} title={esecuzione.titolo}>
-                {esecuzione.testo}
-              </span>
-              {esecuzione.errori > 0 && (
-                <p className="text-xs text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
-                  {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
-                </p>
-              )}
-            </>
+            <span className={cn(esecuzione.mai && "text-muted-foreground")} title={esecuzione.titolo}>
+              {esecuzione.testo}
+            </span>
           )}
+        </TableCell>
+        <TableCell className="whitespace-nowrap py-2 text-xs">
+          {esecuzione && esecuzione.errori > 0 ? (
+            <span className="text-destructive" title={esecuzione.ultimoErrore ?? undefined}>
+              {t(esecuzione.errori === 1 ? "{n} errore in 7 giorni" : "{n} errori in 7 giorni", { n: esecuzione.errori })}
+            </span>
+          ) : <span className="text-muted-foreground">—</span>}
         </TableCell>
         <TableCell
           className="hidden whitespace-nowrap py-2 text-sm text-muted-foreground xl:table-cell"
@@ -964,8 +964,8 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         key={flow.id}
         onClick={isMobile ? undefined : () => navigate(`${routePrefix}/automazioni/${flow.id}`)}
         className={cn(
-          "rounded-lg border bg-card p-3 transition-all",
-          !isMobile && "cursor-pointer hover:border-primary/30 hover:shadow-md",
+          "rounded-xl border bg-card p-3",
+          !isMobile && "cursor-pointer",
         )}
       >
         <div className="mb-1.5 flex items-start justify-between gap-2">
@@ -1019,7 +1019,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
       )}
       {/* Filter chips toolbar */}
       <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap max-md:w-full max-md:flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0">
           {/* Una pastiglia a zero non filtra niente: compare quando serve (resta
               visibile quella scelta, e sempre «Tutti»). */}
           {STATUS_CHIPS.filter(chip => chip.key === "all" || chip.key === internalStatusFilter || (statusCounts[chip.key] ?? 0) > 0).map(chip => {
@@ -1032,7 +1032,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
                   isActive
-                    ? `${chip.activeBg} ${chip.colorClass} border-current/20`
+                    ? "border-[color:var(--scelta-bordo)] bg-[color:var(--scelta-fondo)] font-semibold text-[color:var(--scelta-testo)]"
                     : "text-muted-foreground border-transparent hover:bg-muted"
                 )}
               >
@@ -1040,7 +1040,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                 {t(chip.label)}
                 {/* Il numero su ogni pastiglia: si vede subito quante bozze o
                     quante da sistemare ci sono, senza doverle aprire una a una. */}
-                <span className={cn("ml-0.5 tabular-nums", !isActive && "text-muted-foreground/70")}>{count}</span>
+                <span className={"ml-0.5 tabular-nums"}>{count}</span>
               </button>
             );
           })}
@@ -1057,7 +1057,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
             aria-label={t("Vista elenco")}
             title={t("Vista elenco")}
             aria-pressed={viewMode === "list"}
-            className={cn("p-1.5 transition-colors", viewMode === "list" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+            className={cn("p-1.5 transition-colors", viewMode === "list" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
           >
             <List className="h-4 w-4" />
           </button>
@@ -1066,7 +1066,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
             aria-label={t("Vista a schede")}
             title={t("Vista a schede")}
             aria-pressed={viewMode === "grid"}
-            className={cn("p-1.5 transition-colors", viewMode === "grid" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}
+            className={cn("p-1.5 transition-colors", viewMode === "grid" ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
           >
             <Grid3X3 className="h-4 w-4" />
           </button>
@@ -1086,21 +1086,21 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
 
       {/* TABLE VIEW */}
       {vista === "list" && (
-        <div className="border rounded-lg overflow-hidden">
+        <div className="overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            {/* Colonne fisse e il nome prende il resto: a larghezza automatica il
-                nome (troncato, ma lungo) allargava la sua colonna e a 1024 la
-                tabella sbordava di 260px. Sotto 1280 meno margine nelle celle e
-                niente «Modificata». La tabella c'è solo da 768 (sotto, schede). */}
-            <Table className="table-fixed [&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
+            {/* Una riga per automazione (24/12/2026): cosa fa ed errori hanno la loro colonna, nome e descrizione
+                si tagliano a una misura fissa. Se non ci stanno la tabella scorre. Solo da 768 (sotto, schede). */}
+            <Table className="[&_td]:px-3 [&_th]:px-3 xl:[&_td]:px-4 xl:[&_th]:px-4">
               <TableHeader>
                 <TableRow className="bg-muted/20">
                   <TableHead className="h-9 w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} /></TableHead>
                   <TableHead className="h-9">{t("Nome")}</TableHead>
+                  <TableHead className="h-9">{t("Cosa fa")}</TableHead>
                   <TableHead className="h-9 w-28">{t("Stato")}</TableHead>
                   <TableHead className="h-9 w-24 text-right">{t("Iscritti")}</TableHead>
                   {/* Su una riga: andando a capo alzava tutta l'intestazione. */}
                   <TableHead className="h-9 w-40 whitespace-nowrap">{t("Ultima esecuzione")}</TableHead>
+                  <TableHead className="h-9 whitespace-nowrap">{t("Errori")}</TableHead>
                   <TableHead className="hidden h-9 w-28 whitespace-nowrap xl:table-cell">{t("Modificata")}</TableHead>
                   <TableHead className="h-9 w-14"></TableHead>
                 </TableRow>
@@ -1123,7 +1123,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                         <TableCell className="py-2" onClick={e => e.stopPropagation()} />
                         {/* Stesse colonne dell'intestazione a ogni larghezza: con le
                             colonne fisse una colonna in più ruba spazio al nome. */}
-                        <TableCell className="py-2" colSpan={4}>
+                        <TableCell className="py-2" colSpan={6}>
                           <div className="flex items-center gap-2">
                             {isExpanded ? <ChevronDown className="h-4 w-4 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 text-muted-foreground" />}
                             {isExpanded ? <FolderOpen className="h-4 w-4 text-primary" /> : <Folder className="h-4 w-4 text-primary" />}
@@ -1163,8 +1163,8 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                 {/* Empty state */}
                 {filtered.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-12">
-                      <Zap className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
+                    <TableCell colSpan={8} className="text-center py-12">
+                      <Zap aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
                       <p className="text-sm text-muted-foreground">{t("Nessuna automazione con questi filtri")}</p>
                     </TableCell>
                     <TableCell className="hidden xl:table-cell" />
@@ -1184,7 +1184,7 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
                     <ChevronLeft className="h-3.5 w-3.5 mr-1" /> {t("Prec")}
                   </Button>
                   {pagineVisibili.map(p => (
-                    <Button key={p} variant={safePage === p ? "default" : "outline"} size="sm" className="h-7 w-7 text-xs p-0" onClick={() => setPage(p)}>
+                    <Button key={p} variant={safePage === p ? "scelta" : "outline"} size="sm" className="h-7 w-7 text-xs p-0" onClick={() => setPage(p)}>
                       {p}
                     </Button>
                   ))}
@@ -1211,8 +1211,8 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
           {filtered.map(flow => renderFlowCard(flow))}
           {filtered.length === 0 && (
-            <div className="col-span-full text-center py-12">
-              <Zap className="h-10 w-10 mx-auto text-muted-foreground/30 mb-3" />
+            <div className="col-span-full rounded-xl border bg-card py-12 text-center">
+              <Zap aria-hidden="true" className="eic-icona-vuoto mx-auto mb-3" />
               <p className="text-sm text-muted-foreground">{t("Nessuna automazione con questi filtri")}</p>
             </div>
           )}

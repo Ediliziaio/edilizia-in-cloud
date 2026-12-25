@@ -6,13 +6,13 @@ import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
 const path = "/azienda/whatsapp-locale";
 const routes = readFileSync("src/routes/companyRoutes.tsx", "utf8");
 
-describe("Navigazione aziendale WhatsApp Locale", () => {
+describe("Navigazione aziendale WhatsApp QR Code", () => {
   it("offers a dedicated communication entry with the same permission in both menus", () => {
     const area = macroAreas.find((a) => a.id === "area_automazioni")!;
     const local = area.items.filter((item) => item.url === path);
     expect(local).toHaveLength(1);
     expect(local[0]).toMatchObject({
-      title: "WhatsApp Locale",
+      title: "WhatsApp QR Code",
       permissionKey: "canViewMarketingWhatsapp",
     });
     // Locale is enabled independently from the Meta feature entitlement.
@@ -23,7 +23,7 @@ describe("Navigazione aziendale WhatsApp Locale", () => {
     expect(area.items[metaIndex + 1]).toBe(local[0]);
     expect(marketingNavItems.filter((item) => item.url === path)).toEqual([
       expect.objectContaining({
-        title: "WhatsApp Locale",
+        title: "WhatsApp QR Code",
         permissionKey: "canViewMarketingWhatsapp",
         subcategory: "mkt_comunicazione",
       }),

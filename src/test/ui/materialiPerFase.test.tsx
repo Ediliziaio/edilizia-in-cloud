@@ -1,3 +1,4 @@
+import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ const stato = vi.hoisted(() => ({
   allinea: vi.fn(),
   consumi: { rapportini: [] as unknown[], saldi: new Map<string, import("@/hooks/useConsumiMateriali").SaldoCantiere>() },
 }));
+setupRadixMenus();
 vi.mock("@/hooks/useConsumiMateriali", () => ({ useConsumiMateriali: () => ({ data: stato.consumi }) }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -31,9 +33,9 @@ vi.mock("@/components/orders/OrderItemsList", async (importOriginal) => {
   const vero = await importOriginal<typeof import("@/components/orders/OrderItemsList")>();
   return {
     ...vero,
-    OrderItemsList: (p: { richiesta: unknown; soloFinestra?: boolean }) => {
+    OrderItemsList: (p: { richiesta: unknown; soloFinestra?: boolean; copertura?: unknown[] }) => {
       if (p.richiesta) stato.richieste.push(p.richiesta);
-      return p.soloFinestra ? <div data-testid="finestra-articolo" /> : null;
+      return p.soloFinestra ? <div data-testid="finestra-articolo" data-ordini={p.copertura?.length ?? "non passati"} /> : null;
     },
   };
 });
@@ -45,7 +47,7 @@ vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () 
 vi.mock("@/hooks/useMaterialiPerFase", () => {
   const muta = (fn = vi.fn()) => ({ mutate: fn, isPending: false });
   return {
-    useMaterialiPerFase: () => ({ fasi: stato.fasi, isLoading: false, isError: false, refetch: vi.fn() }),
+    useMaterialiPerFase: () => ({ fasi: stato.fasi, data: { copertura: [{}] }, isLoading: false, isError: false, refetch: vi.fn() }),
     useAzioniMateriali: () => ({
       cambiaStato: muta(stato.cambia), validaFasi: muta(), aggiornaMateriale: muta(stato.quantita), spostaInFase: muta(), assegnaFornitore: muta(),
       richiediOfferta: muta(stato.richiediOfferta), creaOrdini: muta(stato.creaOrdini), elimina: muta(), allineaUnita: muta(stato.allinea), modificaMultipla: muta(stato.modificaMultipla),
@@ -160,7 +162,7 @@ describe("Materiali per fase nella commessa", () => {
       materiali: [materiale("a")] }];
     await disegna();
     fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Materiale a" }));
-    expect(screen.getByText("1 selezionati")).toBeInTheDocument();
+    expect(screen.getByText("1 selezionato")).toBeInTheDocument();
     expect(screen.getByText(/fase da validare/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Crea ordine/ })).toBeDisabled();
   });
@@ -173,7 +175,7 @@ describe("Materiali per fase nella commessa", () => {
     expect(screen.getAllByText("Elettroforniture Srl").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Invia al tecnico/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /^Ordina$/ }));
-    expect(screen.getByText("1 selezionati")).toBeInTheDocument();
+    expect(screen.getByText("1 selezionato")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Crea ordine/ }));
     expect(stato.creaOrdini).toHaveBeenCalledWith({ materiali: [expect.objectContaining({ id: "a" })] }, expect.anything());
   });
@@ -206,6 +208,19 @@ describe("Materiali per fase nella commessa", () => {
     expect(screen.getByRole("rowgroup", { name: "Fase Tinteggiature" })).toBeInTheDocument();
   });
 
+  it("un gruppo solo parte aperto anche con tutto arrivato, e si può chiudere", async () => {
+    stato.fasi = [
+      { id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null, materiali: [] },
+      { id: null, nome: "Senza fase", posizione: null, validazione: null, materiali: ["c", "d"].map((id) => materiale(id, { phase_id: null, stato: "consegnato" })) },
+    ];
+    await disegna();
+    expect(screen.getByText("Materiale c")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chiudi la fase Senza fase" }));
+    expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Apri tutte" }));
+    expect(screen.getByText("Materiale d")).toBeInTheDocument();
+  });
+
   it("numeri coerenti: la testata conta come le fasi e le righe, e i contatori filtrano", async () => {
     stato.fasi = [
       { id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null,
@@ -216,20 +231,20 @@ describe("Materiali per fase nella commessa", () => {
     ];
     await disegna();
     const filtri = screen.getByRole("group", { name: "Filtra per stato" });
-    expect(within(filtri).getByRole("button", { name: "4 materiali" })).toHaveAttribute("aria-pressed", "true");
-    expect(within(filtri).getByRole("button", { name: "1 Da ordinare" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" })).toBeInTheDocument();
-    expect(within(filtri).getByRole("button", { name: "1 Ordinato" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "Tutti 4" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(filtri).getByRole("button", { name: "Da ordinare 1" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "In bozza d'ordine 2" })).toBeInTheDocument();
+    expect(within(filtri).getByRole("button", { name: "Ordinato 1" })).toBeInTheDocument();
     expect(within(filtri).queryByRole("button", { name: /Consegnato/ })).not.toBeInTheDocument();
     const el = screen.getByRole("rowgroup", { name: "Fase Impianto elettrico" });
     expect(within(el).getByText(/3 materiali/)).toHaveTextContent("1 da ordinare · 2 in bozza d'ordine");
     expect(within(el).getAllByText("In bozza d'ordine")).toHaveLength(2);
-    fireEvent.click(within(filtri).getByRole("button", { name: "2 In bozza d'ordine" }));
+    fireEvent.click(within(filtri).getByRole("button", { name: "In bozza d'ordine 2" }));
     expect(screen.queryByText("Materiale c")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale a")).toBeInTheDocument();
     // La fase senza righe col filtro sparisce.
     expect(screen.queryByRole("rowgroup", { name: "Fase Pavimenti" })).not.toBeInTheDocument();
-    fireEvent.click(within(filtri).getByRole("button", { name: "4 materiali" }));
+    fireEvent.click(within(filtri).getByRole("button", { name: "Tutti 4" }));
     expect(screen.getByText("Materiale c")).toBeInTheDocument();
   });
 
@@ -309,11 +324,14 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     const fase = screen.getByRole("rowgroup", { name: "Fase Impianto elettrico" });
     expect(within(fase).getByText("Posa canaline")).toBeInTheDocument();
     expect(within(fase).getByText("Lavorazione")).toBeInTheDocument();
+    // Una lavorazione non si ordina: lo stato con cui nasce la riga non si scrive.
+    expect(within(within(fase).getByText("Posa canaline").closest("tr")!).queryByText("Da ordinare")).not.toBeInTheDocument();
     expect(within(fase).getByText(/1 materiale · 1 altra riga/)).toBeInTheDocument();
     const senza = screen.getByRole("rowgroup", { name: "Fase Senza fase" });
     expect(within(senza).getByText("Materiale s")).toBeInTheDocument();
     expect(within(senza).getByText("Da giacenza")).toBeInTheDocument();
-    expect(screen.getByTestId("finestra-articolo")).toBeInTheDocument();
+    // Alla finestra arrivano gli ordini già letti: senza, un articolo arrivato era «Fornitore da scegliere».
+    expect(screen.getByTestId("finestra-articolo")).toHaveAttribute("data-ordini", "1");
   });
 
   it("aggiunta manuale: dall'intestazione nasce senza fase, dalla fase nasce in quella fase", () => {
@@ -324,14 +342,14 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     expect(stato.richieste.at(-1)).toMatchObject({ tipo: "nuovo", phaseId: "fase-el" });
   });
 
-  it("filtro «Da giacenza» e prezzo proposto con la fonte, da scrivere con un clic", () => {
+  it("filtro «Da giacenza» e prezzo proposto con la fonte, da scrivere con un clic", async () => {
     stato.proposte = new Map([["s", { prezzo: 1.5, fonte: "ultimo_acquisto", dettaglio: "ODA-1" }]]);
     disegna();
     expect(screen.getByLabelText("Prezzo: Ultimo acquisto (proposto)")).toBeInTheDocument();
     expect(screen.getAllByText(/55,50/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Usa i prezzi proposti \(1\)/ }));
     expect(stato.applica).toHaveBeenCalledWith([{ id: "s", prezzo: expect.objectContaining({ prezzo: 1.5 }) }]);
-    fireEvent.click(screen.getByRole("button", { name: "Da giacenza" }));
+    await scegliNelMenu("Provenienza", "Da giacenza");
     expect(screen.queryByText("Materiale a")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale s")).toBeInTheDocument();
   });
@@ -373,8 +391,7 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
       { stato: "approvato", materiali_usati: [{ order_item_id: "a", quantita: 5, unita: "sacco", fase_id: "altra" }] },
     ] };
     const { unmount } = disegna();
-    // Tutto consegnato: la fase parte chiusa.
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
+    // Tutto consegnato, ma è l'unica fase: parte aperta.
     expect(screen.getByText(/Posati 8 di 10/)).toBeInTheDocument();
     expect(screen.getByText(/2 disponibili in cantiere/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Segna installato" })).not.toBeInTheDocument();
@@ -385,13 +402,11 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
       ordini: [{ numero: "ODA-1", stato: "ricevuto", data: null, arrivo: null, arrivato: true }] };
     (stato.fasi[0] as { materiali: Record<string, unknown>[] }).materiali[0].scala = conOrdine;
     const secondo = disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByRole("button", { name: "Fai rientrare 2" })).toBeInTheDocument();
     secondo.unmount();
     for (const [disponibili, testo] of [[1, /1 disponibili in cantiere/], [null, /Verifica quantità e unità/], [-2, /2 da riconciliare/]] as const) {
       stato.consumi.saldi.set("a", { ...saldo, consegnati: 8 + (disponibili ?? 0), disponibili });
       const parziale = disegna();
-      fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
       expect(screen.getByText(testo)).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Fai rientrare 2" })).not.toBeInTheDocument();
       if (disponibili === 1) expect(screen.getByRole("button", { name: "Fai rientrare 1" })).toBeInTheDocument();
@@ -401,7 +416,6 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     // I 2 avanzati rientrano in magazzino: l'articolo è chiuso e si segna installato.
     stato.consumi = { ...stato.consumi, saldi: new Map([["a", { ...saldo, rientrati: 2, disponibili: 0 }]]) };
     disegna();
-    fireEvent.click(screen.getByRole("button", { name: "Apri la fase Impianto elettrico" }));
     expect(screen.getByText(/0 disponibili in cantiere/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Segna installato" }));
     expect(stato.aggiorna).toHaveBeenCalledWith(expect.objectContaining({ id: "a", status: "installato" }));

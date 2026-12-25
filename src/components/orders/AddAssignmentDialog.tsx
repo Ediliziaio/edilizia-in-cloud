@@ -448,7 +448,7 @@ export function AddAssignmentDialog({
                 {type: "squadra", label: "Squadra interna", icon: UsersRound, allowed: puoSquadra},
                 {type: "esterno", label: "Ditta", icon: Users, allowed: puoDitta},
               ] as const).filter(choice => choice.allowed).map(choice => <Button
-                key={choice.type} type="button" variant={tipo === choice.type ? "default" : "outline"} aria-pressed={tipo === choice.type}
+                key={choice.type} type="button" variant={tipo === choice.type ? "scelta" : "outline"} aria-pressed={tipo === choice.type}
                 onClick={() => { if (tipo === choice.type) return; setTipo(choice.type); setExecutorId(""); setTariffaId(""); setVarianteId(""); setPrev("0"); setCons("0"); setPlannedHours(""); setNotes(""); setCapo(false); }}
                 className="h-auto min-h-11 whitespace-normal px-2 py-2 text-xs sm:text-sm"
               ><choice.icon className="mr-1 h-4 w-4 shrink-0" />{tr(choice.label)}</Button>)}

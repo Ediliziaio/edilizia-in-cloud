@@ -1,9 +1,8 @@
 import { getCorsHeaders } from "../_shared/headers.ts";
 import { requireAuth, requireRole, isInternalRequest } from "../_shared/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { leggiImpostazioniPiattaforma } from "../_shared/getPlatformSetting.ts";
+import { leggiImpostazioniPiattaformaEsito } from "../_shared/getPlatformSetting.ts";
 import {
-  erroreProviderPiuFresco,
   esitoCloudflare,
   esitoEmailConProve,
   esitoPostaUscita,
@@ -246,9 +245,10 @@ serveConMetriche("check-api-health", async (req) => {
       "cloudflare_account_id",
     ];
 
-    // I segreti dal 19/09/2026 stanno nel Vault: li legge leggiImpostazioniPiattaforma.
+    // I segreti dal 19/09/2026 stanno nel Vault. `nonLette`: chiavi che il Vault non ha restituito per un guasto, non assenti.
+    const { valori, nonLette } = await leggiImpostazioniPiattaformaEsito(settingsKeys);
     const settingsMap: Record<string, string> = {};
-    for (const [chiave, valore] of Object.entries(await leggiImpostazioniPiattaforma(settingsKeys))) {
+    for (const [chiave, valore] of Object.entries(valori)) {
       if (valore) settingsMap[chiave] = valore;
     }
 
@@ -283,7 +283,9 @@ serveConMetriche("check-api-health", async (req) => {
         error: ping.ok ? null : (ping.error || `HTTP ${ping.status}`),
       });
     } else {
-      results.push({ name: "stripe", status: "unconfigured", last_seen: null, response_ms: null, error: "API key not configured" });
+      // Una chiave non letta non è una chiave che manca: senza la riga, Integrazioni direbbe «Manca la chiave».
+      const nonLetta = nonLette.includes("stripe_secret_key");
+      results.push({ name: "stripe", status: nonLetta ? "down" : "unconfigured", last_seen: null, response_ms: null, error: nonLetta ? "Chiave non leggibile dal Vault" : "API key not configured" });
     }
 
     // ── OpenAI ────────────────────────────────────────────────────────────
@@ -419,42 +421,35 @@ serveConMetriche("check-api-health", async (req) => {
     );
     // La sonda manda un corpo vuoto: un piano scaduto non lo vede, perché il
     // provider risponde prima «mancano i destinatari». Le prove stanno negli
-    // invii veri: quante email sono uscite dal canale di riserva, e quante da
-    // questo (regole in _shared/saluteIntegrazioni.ts).
+    // invii veri: quante email ha rifiutato e quante ne ha accettate (regole in
+    // _shared/saluteIntegrazioni.ts). Si guarda il provider e non lo stream: da
+    // qui escono anche le email di servizio (_shared/canaleEmail.ts). Un rifiuto
+    // del provider è salvato così com'è, in JSON; le email fermate da noi
+    // (crediti finiti, soppressioni) hanno un testo nostro.
     let proveMarketing: ProveInvii | null = null;
     try {
       const daIeri = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
       const providerMarketing = emailStreams.marketing.provider;
-      const [ripieghi, riuscite, ultimoRiuscito, ultimoErrore, ultimoRipiego] = await Promise.all([
+      const [rifiutate, riuscite, ultimoRiuscito, ultimoErrore] = await Promise.all([
         admin.from("email_delivery_log").select("id", { head: true, count: "exact" })
-          .gte("sent_at", daIeri).eq("metadata->>ripiego", "stream_transazionale"),
+          .gte("sent_at", daIeri).eq("provider", providerMarketing).eq("status", "failed").like("error_message", "{%"),
         admin.from("email_delivery_log").select("id", { head: true, count: "exact" })
-          .gte("sent_at", daIeri).eq("stream", "marketing").eq("provider", providerMarketing).eq("status", "sent"),
+          .gte("sent_at", daIeri).eq("provider", providerMarketing).eq("status", "sent"),
         admin.from("email_delivery_log").select("sent_at")
-          .eq("stream", "marketing").eq("provider", providerMarketing).eq("status", "sent")
+          .eq("provider", providerMarketing).eq("status", "sent")
           .order("sent_at", { ascending: false }).limit(1).maybeSingle(),
         admin.from("email_delivery_log").select("sent_at, error_message")
-          .eq("stream", "marketing").eq("provider", providerMarketing).eq("status", "failed")
-          .order("sent_at", { ascending: false }).limit(1).maybeSingle(),
-        // Il motivo del ripiego, scritto da process-automation accanto
-        // all'email uscita dalla riserva: è la risposta più fresca del provider.
-        admin.from("email_delivery_log").select("sent_at, motivo:metadata->>ripiego_motivo")
-          .eq("metadata->>ripiego", "stream_transazionale").not("metadata->>ripiego_motivo", "is", null)
+          .eq("provider", providerMarketing).eq("status", "failed").like("error_message", "{%")
           .order("sent_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
-      if (!ripieghi.error && !riuscite.error) {
+      if (!rifiutate.error && !riuscite.error) {
         const fallito = ultimoErrore.data as { sent_at?: string; error_message?: string } | null;
-        const ripiego = ultimoRipiego.error ? null : ultimoRipiego.data as { sent_at?: string; motivo?: string } | null;
-        const piuFresco = erroreProviderPiuFresco(
-          { testo: fallito?.error_message ?? null, il: fallito?.sent_at ?? null },
-          { testo: ripiego?.motivo ?? null, il: ripiego?.sent_at ?? null },
-        );
         proveMarketing = {
-          ripieghi24h: ripieghi.count ?? 0,
+          rifiutate24h: rifiutate.count ?? 0,
           riuscite24h: riuscite.count ?? 0,
           ultimoRiuscito: (ultimoRiuscito.data as { sent_at?: string } | null)?.sent_at ?? null,
-          ultimoErrore: piuFresco.testo,
-          ultimoErroreIl: piuFresco.il,
+          ultimoErrore: fallito?.error_message ?? null,
+          ultimoErroreIl: fallito?.sent_at ?? null,
         };
       }
     } catch (errProve) {
@@ -484,7 +479,7 @@ serveConMetriche("check-api-health", async (req) => {
         webhook_secret_configured: webhookSecretConfigured,
         webhook_secret_source: webhookSecretSource,
         sonda: sondaMarketing.status,
-        ripieghi_24h: proveMarketing?.ripieghi24h ?? null,
+        rifiutate_24h: proveMarketing?.rifiutate24h ?? null,
         riuscite_24h: proveMarketing?.riuscite24h ?? null,
       },
     });
@@ -662,12 +657,13 @@ serveConMetriche("check-api-health", async (req) => {
 
     // ── Google Maps ───────────────────────────────────────────────────────
     const mapsKey = settingsMap["google_maps_api_key"] || Deno.env.get("GOOGLE_MAPS_API_KEY");
+    const mapsNonLetta = !mapsKey && nonLette.includes("google_maps_api_key");
     results.push({
       name: "google_maps",
-      status: mapsKey ? "healthy" : "unconfigured",
+      status: mapsKey ? "healthy" : mapsNonLetta ? "down" : "unconfigured",
       last_seen: mapsKey ? now : null,
       response_ms: null,
-      error: mapsKey ? null : "API key not configured",
+      error: mapsKey ? null : mapsNonLetta ? "Chiave non leggibile dal Vault" : "API key not configured",
     });
 
     // ── Persist results to integration_health_log (super_admin only) ──────

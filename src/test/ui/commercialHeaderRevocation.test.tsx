@@ -18,7 +18,16 @@ import {CommercialAccessBoundary} from '@/components/commercial/CommercialAccess
 import {NotificationsBellPopover} from '@/components/notifications/NotificationsBellPopover';
 import {CommandPalette} from '@/components/CommandPalette';
 beforeEach(()=>{vi.stubGlobal('ResizeObserver',class{observe(){} unobserve(){} disconnect(){}});Object.defineProperty(HTMLElement.prototype,'scrollIntoView',{configurable:true,value:vi.fn()});});
-afterEach(()=>{cleanup();vi.unstubAllGlobals();mock.revision.mockReset();mock.authorized=true;mock.reads=[] as any[];});
+afterEach(async () => {
+  cleanup();
+  // Radix ripristina il focus con setTimeout(0). Lascia che l’evento venga
+  // emesso prima che Vitest chiuda il DOM di questa suite.
+  await new Promise<void>(resolve => setTimeout(resolve, 0));
+  vi.unstubAllGlobals();
+  mock.revision.mockReset();
+  mock.authorized = true;
+  mock.reads = [];
+});
 function HeaderFrame(){const [searchOpen,setSearchOpen]=useState(false);return <><header><NotificationsBellPopover/><button onClick={()=>setSearchOpen(true)}>Open global search</button></header><main>Company page</main><CommandPalette open={searchOpen} onOpenChange={setSearchOpen}/></>;}
 describe('Header surfaces inside the company authorization epoch',()=>{it.each(['notification','search'] as const)('conceals stalled %s portals, preserves unchanged state and removes revoked private content',async(surface)=>{
  mock.revision.mockResolvedValue({data:{revision:1},error:null as null});const client=new QueryClient({defaultOptions:{queries:{retry:false}}});render(<QueryClientProvider client={client}><MemoryRouter initialEntries={['/azienda/ordini/private']}><CommercialAccessBoundary><HeaderFrame/></CommercialAccessBoundary></MemoryRouter></QueryClientProvider>);await screen.findByText('Company page');

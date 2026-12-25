@@ -24,7 +24,7 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(screen.getByLabelText('Riepilogo fatture della commessa')).toHaveTextContent('244,00');
   });
   it('cerca per rata e filtra il tipo, con azzeramento quando non trova documenti',async()=>{
-    show();fireEvent.change(screen.getByRole('textbox',{name:'Cerca fattura della commessa'}),{target:{value:'Acconto 30%'}});
+    show();fireEvent.change(screen.getByRole('searchbox',{name:'Cerca fattura della commessa'}),{target:{value:'Acconto 30%'}});
     expect(screen.getByRole('link',{name:'FT-1'})).toBeInTheDocument();expect(screen.queryByRole('link',{name:'FT-2'})).toBeNull();
     await scegliNelMenu('Tipo documento cliente','Note di credito');
     expect(screen.getByText('Nessun documento corrisponde ai filtri.')).toBeInTheDocument();
@@ -55,7 +55,7 @@ describe('Fatture e incassi nella commessa',()=>{
     expect(summary).toHaveTextContent('Fatturato emesso122,00');
     expect(summary).toHaveTextContent('Incassato sulle fatture27,00');
     expect(summary).toHaveTextContent('Da incassare sulle fatture115,00');
-    fireEvent.change(screen.getByRole('textbox', { name: 'Cerca fattura della commessa' }), { target: { value: 'Acconto 30%' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Cerca fattura della commessa' }), { target: { value: 'Acconto 30%' } });
     expect(screen.queryByRole('link', { name: 'FT-IMP' })).toBeNull();
   });
   it('per un ruolo che vede solo il gestionale mantiene l’elenco e omette i totali', () => {

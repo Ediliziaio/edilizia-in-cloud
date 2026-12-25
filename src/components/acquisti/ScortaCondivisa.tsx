@@ -97,7 +97,7 @@ export function ScortaCondivisa({ azienda, righe }: { azienda: string; righe: Ri
                 </span>
               </label>)}
               {fonti.length > 0 && (alternativa ?
-                <p className="rounded-md bg-amber-50 p-2 text-amber-950">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
+                <p className="text-orange-800 font-medium">{t("Verifica se puoi trasferire {quota} da altri cantieri. Dopo il trasferimento resterebbero da acquistare {residuo}.", {
                   quota: fmt(piano.scoperto - alternativa.scoperto) + " " + stock.unita_misura,
                   residuo: fmt(alternativa.scoperto + piano.reintegro) + " " + stock.unita_misura,
                 })}</p> : <p role="alert">{t("Verifica le unità, le quantità e i dati tecnici prima di ripartire il materiale.")}</p>)}

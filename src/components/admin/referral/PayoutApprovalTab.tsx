@@ -1,15 +1,19 @@
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { ElencoTabella, TestoLungo, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Loader2, Check, X, Download, AlertTriangle } from "lucide-react";
+import { AlertTriangle, Check, Clock, Download, History, Landmark, Loader2 } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
+import { cn } from "@/lib/utils";
 import { exportToCSV } from "@/lib/csvExport";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -26,6 +30,11 @@ import {
   contractApprovalLabel,
   getPartnerPayoutCompliance,
 } from "@/lib/referralCompliance";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Riga = any;
+
+const METODI: Record<string, string> = { bank_transfer: "Bonifico", paypal: "PayPal", other: "Altro" };
 
 export function PayoutApprovalTab() {
   const queryClient = useQueryClient();
@@ -207,34 +216,34 @@ export function PayoutApprovalTab() {
     );
   };
 
-  const pending = pendingPayouts.filter((p: any) => p.status === "pending");
+  const pending = pendingPayouts.filter((p: Riga) => p.status === "pending");
   const approved = pendingPayouts.filter((p) => p.status === "approved" || p.status === "processing");
 
   const fraudCountByReferrer = useMemo(() => {
     const map = new Map<string, number>();
-    recentFraudLogs.forEach((log: any) => {
+    recentFraudLogs.forEach((log: Riga) => {
       if (!log.referrer_id) return;
       map.set(log.referrer_id, (map.get(log.referrer_id) || 0) + 1);
     });
     return map;
   }, [recentFraudLogs]);
 
-  const getEligibility = (payout: any) => evaluateReferralPayoutEligibility({
+  const getEligibility = (payout: Riga) => evaluateReferralPayoutEligibility({
     amount: Number(payout.amount || 0),
     referrer: payout.referrer,
     fraudLogCount: fraudCountByReferrer.get(payout.referrer_id) || 0,
     policy: payoutPolicy,
   });
 
-  const getCompliance = (payout: any) => getPartnerPayoutCompliance({
+  const getCompliance = (payout: Riga) => getPartnerPayoutCompliance({
     payoutDetails: payout.referrer?.payout_details,
     hasAcceptedTerms: payout.referrer?.has_accepted_terms,
   });
 
-  const blockedPendingCount = pending.filter((p: any) => !getEligibility(p).eligible || !getCompliance(p).ready).length;
+  const blockedPendingCount = pending.filter((p: Riga) => !getEligibility(p).eligible || !getCompliance(p).ready).length;
   const blockedApprovedCount = approved.filter((p) => p.status === "approved" && (!getEligibility(p).eligible || !getCompliance(p).ready)).length;
 
-  const handleApproveClick = (payout: any) => {
+  const handleApproveClick = (payout: Riga) => {
     const eligibility = getEligibility(payout);
     const compliance = getCompliance(payout);
     if (!eligibility.eligible || !compliance.ready) {
@@ -248,15 +257,26 @@ export function PayoutApprovalTab() {
     setApproveConfirmData({ referrerName: payout.referrer?.name ?? "—", amount: payout.amount });
   };
 
-  const statusBadge = (status: string) => {
+  const statoPagamento = (status: string) => {
     switch (status) {
-      case "paid": return <Badge variant="default">Pagato</Badge>;
-      case "approved": return <Badge className="bg-blue-500/10 text-blue-700 border-blue-200">Approvato</Badge>;
-      case "processing": return <Badge className="bg-yellow-500/10 text-yellow-700 border-yellow-200">Da riconciliare</Badge>;
-      case "rejected": return <Badge variant="destructive">Rifiutato</Badge>;
-      default: return <Badge variant="secondary">In attesa</Badge>;
+      case "paid": return <Stato tono="buono">Pagato</Stato>;
+      case "approved": return <Stato>Approvato</Stato>;
+      case "processing": return <Stato tono="attenzione">Da riconciliare</Stato>;
+      case "rejected": return <Stato tono="critico">Rifiutato</Stato>;
+      default: return <Stato tono="spento">In attesa</Stato>;
     }
   };
+
+  const metodo = (p: Riga) => METODI[p.payment_method] || p.payment_method || "—";
+  const siPuoPagare = (p: Riga) => getEligibility(p).eligible && getCompliance(p).ready;
+
+  // Se il partner si può pagare: conto e contratto non a posto sono sempre scritti tra i motivi.
+  const colonneControllo: ColonnaElenco<Riga>[] = [
+    { titolo: "Controllo",
+      suggerimento: (p) => { const c = getCompliance(p); return `Conto: ${bankVerificationLabel(c.bankStatus)} · Contratto: ${contractApprovalLabel(c.contractStatus)}`; },
+      cella: (p) => <Stato tono={siPuoPagare(p) ? "buono" : "critico"}>{siPuoPagare(p) ? "Eleggibile" : "Bloccato"}</Stato> },
+    { titolo: "Motivi", telefono: "intera", cella: (p) => { const { blockers, warnings } = getEligibility(p); return <TestoLungo testo={[...getCompliance(p).blockers, ...blockers, ...warnings].join(" · ")} className="md:max-w-48" />; } },
+  ];
 
   if (isLoading) {
     return <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>;
@@ -264,238 +284,82 @@ export function PayoutApprovalTab() {
 
   if (isError) return <p role="alert" className="text-sm text-destructive">Impossibile caricare le richieste di pagamento.</p>;
 
+  const somma = (righe: Riga[]) => formatCurrency(righe.reduce((tot, p) => tot + Number(p.amount || 0), 0));
+  const bloccati = blockedPendingCount + blockedApprovedCount;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-lg font-semibold">Richieste da approvare ({pending.length})</h3>
-          {(blockedPendingCount > 0 || blockedApprovedCount > 0) && (
-            <p className="text-sm text-muted-foreground">
-              {blockedPendingCount + blockedApprovedCount} payout bloccati da policy referral.
-            </p>
-          )}
-        </div>
-        <Button variant="outline" size="sm" onClick={exportCSV} className="hidden sm:inline-flex">
-          <Download className="h-4 w-4 mr-1.5" /> Esporta CSV
-        </Button>
-      </div>
+    <div className="space-y-3">
+      {/* Le esportazioni non si offrono da telefono. */}
+      <ComandiPagina azioni={
+        <Button variant="outline" size="sm" onClick={exportCSV} className={cn(BOTTONE_SECONDARIO, "hidden sm:inline-flex")}><Download aria-hidden="true" /> Esporta CSV</Button>
+      } />
 
-      {pending.length === 0 ? (
-        <Card>
-          <CardContent className="py-8 text-center text-muted-foreground">
-            Nessuna richiesta in attesa
-          </CardContent>
-        </Card>
-      ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Partner</TableHead>
-                    <TableHead className="text-right">Importo</TableHead>
-                    <TableHead>Richiesto il</TableHead>
-                    <TableHead>Metodo</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead>Controllo</TableHead>
-                    <TableHead className="text-right">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pending.map((p: any) => {
-                    const eligibility = getEligibility(p);
-                    const compliance = getCompliance(p);
-                    const canApprove = eligibility.eligible && compliance.ready;
-                    return (
-                      <TableRow key={p.id}>
-                        <TableCell>
-                          <div className="space-y-1">
-                            <div className="font-medium">{p.referrer?.name || "—"}</div>
-                            <div className="text-xs text-muted-foreground">{p.referrer?.email}</div>
-                            {p.requested_by_referrer ? (
-                              <Badge variant="outline" className="text-[11px]">Richiesto dal partner</Badge>
-                            ) : p.auto_generated ? (
-                              <Badge variant="secondary" className="text-[11px]">Auto · ciclo mensile</Badge>
-                            ) : null}
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-right font-bold">{formatCurrency(p.amount)}</TableCell>
-                        <TableCell className="text-sm">{format(new Date(p.created_at), "dd MMM yyyy", { locale: it })}</TableCell>
-                        <TableCell className="text-sm">{p.payment_method || "—"}</TableCell>
-                        <TableCell>{statusBadge(p.status)}</TableCell>
-                        <TableCell className="max-w-[260px]">
-                          <div className="space-y-1">
-                            <Badge variant={canApprove ? "secondary" : "destructive"}>
-                              {canApprove ? "Eleggibile" : "Bloccato"}
-                            </Badge>
-                            <div className="flex flex-wrap gap-1">
-                              <Badge variant={compliance.bankStatus === "verified" ? "outline" : "secondary"} className="text-[11px]">
-                                Conto: {bankVerificationLabel(compliance.bankStatus)}
-                              </Badge>
-                              <Badge variant={compliance.contractStatus === "approved" ? "outline" : "secondary"} className="text-[11px]">
-                                Contratto: {contractApprovalLabel(compliance.contractStatus)}
-                              </Badge>
-                            </div>
-                            {(compliance.blockers.length > 0 || eligibility.blockers.length > 0 || eligibility.warnings.length > 0) && (
-                              <p className="text-xs text-muted-foreground">
-                                {[...compliance.blockers, ...eligibility.blockers, ...eligibility.warnings].join(" · ")}
-                              </p>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center justify-end gap-1">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleApproveClick(p)}
-                              disabled={approveMutation.isPending || !canApprove}
-                            >
-                              <Check className="h-3.5 w-3.5 mr-1" /> Approva
-                            </Button>
-                            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setBankRejected(false); setRejectId(p.id); }}>
-                              <X className="h-3.5 w-3.5 mr-1" /> Rifiuta
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <NumeriPagina titolo="Pagamenti" numeri={[
+        { nome: "Da approvare", valore: pending.length, tono: pending.length > 0 ? "attenzione" : undefined, dettaglio: somma(pending) },
+        { nome: "Approvati o da riconciliare", valore: approved.length, dettaglio: somma(approved) },
+        { nome: "Bloccati dalle regole", valore: bloccati, tono: bloccati > 0 ? "critico" : undefined, spiega: "Il motivo è scritto nella riga" },
+      ]} />
 
-      {/* Approved payouts — mark as paid */}
+      <Riquadro pieno titolo={`Richieste da approvare (${pending.length})`} icona={Clock}>
+        {pending.length === 0 ? <StatoVuoto icona={Clock} titolo="Nessuna richiesta in attesa" /> : (
+          <ElencoTabella<Riga> nome="Richieste da approvare" righe={pending} chiave={(p) => p.id} colonne={[
+            { titolo: "Partner", cella: (p) => p.referrer?.name || "—" },
+            { titolo: "Email", telefono: "intera", cella: (p) => <span className="text-muted-foreground">{p.referrer?.email}</span> },
+            { titolo: "Importo", numero: true, telefono: "destra", cella: (p) => <span className="font-semibold">{formatCurrency(p.amount)}</span> },
+            { titolo: "Richiesto il", cella: (p) => format(new Date(p.created_at), "dd MMM yyyy", { locale: it }) },
+            { titolo: "Origine", cella: (p) => (p.requested_by_referrer ? "Partner" : p.auto_generated ? "Ciclo mensile" : "—") },
+            { titolo: "Metodo", cella: metodo },
+            ...colonneControllo,
+          ]} comandi={(p) => (
+            <>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => handleApproveClick(p)} disabled={approveMutation.isPending || !siPuoPagare(p)}>
+                <Check aria-hidden="true" /> Approva
+              </Button>
+              <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "text-destructive")} onClick={() => { setBankRejected(false); setRejectId(p.id); }}>Rifiuta</Button>
+            </>
+          )} />
+        )}
+      </Riquadro>
+
       {approved.length > 0 && (
-        <>
-          <h3 className="text-lg font-semibold">Pagamenti approvati e da riconciliare</h3>
-          <Card>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Partner</TableHead>
-                      <TableHead className="text-right">Importo</TableHead>
-                      <TableHead>Metodo</TableHead>
-                      <TableHead>Controllo</TableHead>
-                      <TableHead className="text-right">Azione</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {approved.map((p: any) => {
-                      const eligibility = getEligibility(p);
-                      const compliance = getCompliance(p);
-                      const canPay = eligibility.eligible && compliance.ready;
-                      return (
-                        <TableRow key={p.id}>
-                          <TableCell className="font-medium">{p.referrer?.name}</TableCell>
-                          <TableCell className="text-right font-bold">{formatCurrency(p.amount)}</TableCell>
-                          <TableCell className="space-y-1 text-sm"><div>{p.payment_method}</div>{statusBadge(p.status ?? "")}</TableCell>
-                          <TableCell className="max-w-[260px]">
-                            <div className="space-y-1">
-                              <Badge variant={canPay ? "secondary" : "destructive"}>
-                                {canPay ? "Eleggibile" : "Bloccato"}
-                              </Badge>
-                              <div className="flex flex-wrap gap-1">
-                                <Badge variant={compliance.bankStatus === "verified" ? "outline" : "secondary"} className="text-[11px]">
-                                  Conto: {bankVerificationLabel(compliance.bankStatus)}
-                                </Badge>
-                                <Badge variant={compliance.contractStatus === "approved" ? "outline" : "secondary"} className="text-[11px]">
-                                  Contratto: {contractApprovalLabel(compliance.contractStatus)}
-                                </Badge>
-                              </div>
-                              {(compliance.blockers.length > 0 || eligibility.blockers.length > 0 || eligibility.warnings.length > 0) && (
-                                <p className="text-xs text-muted-foreground">
-                                  {[...compliance.blockers, ...eligibility.blockers, ...eligibility.warnings].join(" · ")}
-                                </p>
-                              )}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <div className="flex flex-wrap justify-end gap-2">
-                              {p.status === "approved" ? (
-                                <>
-                                  <Button size="sm" disabled={prepareMutation.isPending || !canPay}
-                                    onClick={() => prepareMutation.mutate({ id: p.id, download: false })}>
-                                    {p.payment_method === "bank_transfer" ? "Prepara bonifico" : "Prepara pagamento"}
-                                  </Button>
-                                  <Button size="sm" variant="ghost" onClick={() => { setBankRejected(false); setRejectId(p.id); }}>
-                                    Rifiuta
-                                  </Button>
-                                </>
-                              ) : (
-                                <>
-                                  {p.payment_method === "bank_transfer" && (
-                                    <Button size="sm" variant="outline" disabled={prepareMutation.isPending}
-                                      onClick={() => prepareMutation.mutate({ id: p.id, download: true })}>
-                                      <Download className="mr-1 h-4 w-4" /> Distinta CSV
-                                    </Button>
-                                  )}
-                                  {p.payment_method !== "bank_transfer" && (
-                                    <Button size="sm" variant="outline" disabled={prepareMutation.isPending}
-                                      onClick={() => prepareMutation.mutate({ id: p.id, download: false })}>
-                                      Dati pagamento
-                                    </Button>
-                                  )}
-                                  <Button size="sm" onClick={() => setConfirmPayout({ id: p.id, amount: p.amount })}>
-                                    Riconcilia
-                                  </Button>
-                                  <Button size="sm" variant="ghost" onClick={() => { setBankRejected(true); setRejectId(p.id); }}>
-                                    Pagamento respinto
-                                  </Button>
-                                </>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </>
+        <Riquadro pieno titolo={`Pagamenti approvati e da riconciliare (${approved.length})`} icona={Landmark}>
+          <ElencoTabella<Riga> nome="Pagamenti approvati e da riconciliare" righe={approved} chiave={(p) => p.id} colonne={[
+            { titolo: "Partner", cella: (p) => p.referrer?.name || "—" },
+            { titolo: "Stato", cella: (p) => statoPagamento(p.status ?? "") },
+            { titolo: "Importo", numero: true, telefono: "destra", cella: (p) => <span className="font-semibold">{formatCurrency(p.amount)}</span> },
+            { titolo: "Metodo", cella: metodo },
+            ...colonneControllo,
+          ]} comandi={(p) => p.status === "approved" ? (
+            <>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={prepareMutation.isPending || !siPuoPagare(p)}
+                onClick={() => prepareMutation.mutate({ id: p.id, download: false })}>
+                {p.payment_method === "bank_transfer" ? "Prepara bonifico" : "Prepara pagamento"}
+              </Button>
+              <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "text-destructive")} onClick={() => { setBankRejected(false); setRejectId(p.id); }}>Rifiuta</Button>
+            </>
+          ) : (
+            <>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={prepareMutation.isPending}
+                onClick={() => prepareMutation.mutate({ id: p.id, download: p.payment_method === "bank_transfer" })}>
+                {p.payment_method === "bank_transfer" ? <><Download aria-hidden="true" /> Distinta CSV</> : "Dati pagamento"}
+              </Button>
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setConfirmPayout({ id: p.id, amount: p.amount })}>Riconcilia</Button>
+              <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "text-destructive")} onClick={() => { setBankRejected(true); setRejectId(p.id); }}>Pagamento respinto</Button>
+            </>
+          )} />
+        </Riquadro>
       )}
 
-      {/* History */}
       {paidPayouts.length > 0 && (
-        <>
-          <h3 className="text-lg font-semibold">Storico</h3>
-          <Card>
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Partner</TableHead>
-                      <TableHead className="text-right">Importo</TableHead>
-                      <TableHead>Data</TableHead>
-                      <TableHead>Stato</TableHead>
-                      <TableHead>Rif.</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {paidPayouts.map((p: any) => (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-medium">{p.referrer?.name}</TableCell>
-                        <TableCell className="text-right">{formatCurrency(p.amount)}</TableCell>
-                        <TableCell className="text-sm">{format(new Date(p.paid_at ?? p.created_at), "dd/MM/yyyy")}</TableCell>
-                        <TableCell>{statusBadge(p.status)}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground">{p.transaction_reference || "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </>
+        <Riquadro pieno titolo="Storico" icona={History} nota="Gli ultimi 20 pagamenti chiusi">
+          <ElencoTabella<Riga> nome="Storico pagamenti" righe={paidPayouts} chiave={(p) => p.id} colonne={[
+            { titolo: "Partner", cella: (p) => p.referrer?.name || "—" },
+            { titolo: "Stato", cella: (p) => statoPagamento(p.status) },
+            { titolo: "Importo", numero: true, telefono: "destra", cella: (p) => formatCurrency(p.amount) },
+            { titolo: "Data", cella: (p) => format(new Date(p.paid_at ?? p.created_at), "dd/MM/yyyy") },
+            { titolo: "Riferimento", telefono: "intera", cella: (p) => <span className="text-muted-foreground">{p.transaction_reference || "—"}</span> },
+          ]} />
+        </Riquadro>
       )}
 
       <Dialog open={!!confirmPayout} onOpenChange={(open) => {
@@ -548,7 +412,7 @@ export function PayoutApprovalTab() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-orange-500" />
+              <AlertTriangle className="h-5 w-5 text-orange-600" />
               Conferma Approvazione Payout
             </AlertDialogTitle>
             <AlertDialogDescription className="space-y-2">
@@ -572,7 +436,6 @@ export function PayoutApprovalTab() {
                   setApproveConfirmData(null);
                 }
               }}
-              className="bg-emerald-600 hover:bg-emerald-700"
             >
               <Check className="h-4 w-4 mr-1" />
               Sì, Approva Payout

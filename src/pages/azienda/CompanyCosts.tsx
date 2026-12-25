@@ -10,12 +10,14 @@
 // La tab attiva è sincronizzata in URL (?tab=) per link condivisibili.
 // ============================================================================
 
+import { useAziendaDelServer } from "@/hooks/useAziendaDelServer";
 import { useState,lazy,Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { startOfMonth } from "date-fns";
-import { HardHat, Landmark, PieChart, Plug, ReceiptText, Target, TrendingDown } from "lucide-react";
+import { Building2, HardHat, Landmark, ListChecks, PieChart, Plug, ReceiptText, Target, TrendingDown } from "lucide-react";
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import CompanyCostsManager from "@/components/forecast/CompanyCostsManager";
 import CostsOverviewTab from "@/components/costi/CostsOverviewTab";
 import PersonnelCostsTab from "@/components/costi/PersonnelCostsTab";
@@ -27,19 +29,21 @@ import {proiezioneStipendi} from "@/lib/authorization/consultazioniAccess";
 import {usePermissions} from "@/hooks/usePermissions";
 import {useAuth} from "@/contexts/AuthContext";
 const RipartoStruttura=lazy(()=>import("@/components/costi/RipartoStruttura"));
-const VALID_TABS = ["struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
+const VerificaCosti=lazy(()=>import("@/components/costi/VerificaCosti"));
+const VALID_TABS = ["verifica","struttura","panoramica", "personale", "spese-fisse", "spese-variabili", "pianificazione", "utenze"] as const;
 type CostsTab = (typeof VALID_TABS)[number];
 // Su mobile sono disponibili anche le simulazioni della struttura.
 // 15/11/2026: le linguette nascoste sotto i 768 px (max-md), come useIsMobile: con max-sm
 // tra 640 e 767 px si vedevano, ma un clic riportava alla panoramica.
-const TABS_MOBILE: CostsTab[] = ["struttura","panoramica", "spese-fisse", "spese-variabili"];
+const TABS_MOBILE: CostsTab[] = ["verifica","struttura","panoramica", "spese-fisse", "spese-variabili"];
 
 export default function CompanyCosts() {
   const t = useT();
   const p=usePermissions();
   const company=useAuth().effectiveCompany?.id;
   const puoVederePersonale=p.canViewEmployees && proiezioneStipendi(p);
-  const puoRipartire=company&&puoVederePersonale&&p.canViewMargins&&p.canViewControlloGestione;
+  const {esito,ricontrolla}=useAziendaDelServer(company??null);
+  const puoRipartire=company&&p.canViewCosts&&p.canViewMargins&&puoVederePersonale&&p.canViewControlloGestione;
   const isMobile = useIsMobile();
   const [searchParams, setSearchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
@@ -62,6 +66,14 @@ export default function CompanyCosts() {
   // ritrovi nell'altra.
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
 
+  if(esito.stato!=="allineata") return (
+    <div role="alert" className="space-y-3 rounded-xl border bg-card p-5">
+      <h1 className="text-lg font-semibold">{t("Costi temporaneamente sospesi")}</h1>
+      <p>{t("L’azienda attiva è cambiata. Riallineala nella barra in alto e ricontrolla.")}</p>
+      <button type="button" className="rounded-lg border px-3 py-2" onClick={()=>void ricontrolla()}>{t("Ricontrolla azienda")}</button>
+    </div>
+  );
+
   const handleTabChange = (value: string) => {
     setSearchParams(
       (prev) => {
@@ -75,63 +87,45 @@ export default function CompanyCosts() {
     );
   };
 
+  const voci = [
+    { id: "panoramica", label: t("Panoramica"), icon: PieChart },
+    { id: "verifica", label: t("Verifica"), icon: ListChecks },
+    ...(puoRipartire ? [{ id: "struttura", label: t("Struttura"), icon: Building2 }] : []),
+    ...(puoVederePersonale ? [{ id: "personale", label: t("Personale"), icon: HardHat }] : []),
+    { id: "spese-fisse", label: t("Spese fisse"), shortLabel: isMobile ? t("Fisse") : undefined, icon: Landmark },
+    { id: "spese-variabili", label: t("Spese variabili"), shortLabel: isMobile ? t("Variabili") : undefined, icon: ReceiptText },
+    { id: "pianificazione", label: t("Pianificazione"), icon: Target },
+    { id: "utenze", label: t("Utenze"), icon: Plug },
+  ].filter((v) => !isMobile || TABS_MOBILE.includes(v.id as CostsTab));
+
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      <div className="testata-pagina rounded-2xl border border-border bg-gradient-to-br from-card via-card to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-            <TrendingDown className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t("Costi Aziendali")}</h1>
-          </div>
-        </div>
-      </div>
-
-      <Tabs value={activeTab} onValueChange={handleTabChange}>
-        {/* Mobile: tre linguette affiancate da 32px, senza icone. */}
-        <TabsList className="h-auto w-full flex-wrap justify-start gap-1 rounded-xl bg-muted/80 p-1 sm:w-auto max-sm:grid max-sm:grid-cols-2 max-sm:rounded-lg max-sm:[&_svg]:hidden">
-          <TabsTrigger value="panoramica" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
-            <PieChart className="h-4 w-4" /> {t("Panoramica")}
-          </TabsTrigger>
-          {puoRipartire&&<TabsTrigger value="struttura" className="rounded-lg max-sm:text-xs">{t("Struttura")}</TabsTrigger>}
-          {puoVederePersonale&&<TabsTrigger value="personale" className="gap-1.5 rounded-lg max-md:hidden">
-            <HardHat className="h-4 w-4" /> {t("Personale")}
-          </TabsTrigger>}
-          <TabsTrigger value="spese-fisse" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
-            <Landmark className="h-4 w-4" /> <span className="max-sm:hidden">{t("Spese fisse")}</span><span className="sm:hidden">{t("Fisse")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="spese-variabili" className="tap-compact gap-1.5 rounded-lg max-sm:h-8 max-sm:rounded-md max-sm:text-xs">
-            <ReceiptText className="h-4 w-4" /> <span className="max-sm:hidden">{t("Spese variabili")}</span><span className="sm:hidden">{t("Variabili")}</span>
-          </TabsTrigger>
-          <TabsTrigger value="pianificazione" className="gap-1.5 rounded-lg max-md:hidden">
-            <Target className="h-4 w-4" /> {t("Pianificazione")}
-          </TabsTrigger>
-          <TabsTrigger value="utenze" className="gap-1.5 rounded-lg max-md:hidden">
-            <Plug className="h-4 w-4" /> {t("Utenze")}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="panoramica" className="mt-4 max-sm:mt-3">
+    <PaginaAzienda
+      titolo={t("Costi Aziendali")}
+      icona={TrendingDown}
+      schede={{ label: t("Costi Aziendali"), voci, scelta: activeTab, onCambia: handleTabChange, fitta: true }}
+    >
+        <TabsContent value="verifica" className="mt-0 space-y-3">
+          {company && p.canViewCosts && <Suspense fallback={<p role="status">Carico la verifica…</p>}><VerificaCosti key={company} company={company} month={month} onMonth={setMonth}/></Suspense>}
+        </TabsContent>
+        <TabsContent value="panoramica" className="mt-0 space-y-3">
           <CostsOverviewTab month={month} onMonthChange={setMonth} />
         </TabsContent>
-        {puoRipartire&&company&&<TabsContent value="struttura" className="mt-4"><Suspense fallback={<p role="status">Carico la struttura…</p>}><RipartoStruttura key={company} company={company} puoFatture={p.canViewBilling}/></Suspense></TabsContent>}
-        {puoVederePersonale&&<TabsContent value="personale" className="mt-4">
+        {puoRipartire&&company&&<TabsContent value="struttura" className="mt-0 space-y-3"><Suspense fallback={<p role="status">Carico la struttura…</p>}><RipartoStruttura key={company} company={company} puoFatture={p.canViewBilling}/></Suspense></TabsContent>}
+        {puoVederePersonale&&<TabsContent value="personale" className="mt-0 space-y-3">
           <PersonnelCostsTab month={month} onMonthChange={setMonth} />
         </TabsContent>}
-        <TabsContent value="spese-fisse" className="mt-4 max-sm:mt-3">
+        <TabsContent value="spese-fisse" className="mt-0 space-y-3">
           <CompanyCostsManager view="spese" typeLock="fixed" />
         </TabsContent>
-        <TabsContent value="spese-variabili" className="mt-4 max-sm:mt-3">
+        <TabsContent value="spese-variabili" className="mt-0 space-y-3">
           <CompanyCostsManager view="spese" typeLock="variable" />
         </TabsContent>
-        <TabsContent value="pianificazione" className="mt-4">
+        <TabsContent value="pianificazione" className="mt-0 space-y-3">
           <CompanyCostsManager view="pianificazione" />
         </TabsContent>
-        <TabsContent value="utenze" className="mt-4">
+        <TabsContent value="utenze" className="mt-0 space-y-3">
           <UtenzeTab />
         </TabsContent>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

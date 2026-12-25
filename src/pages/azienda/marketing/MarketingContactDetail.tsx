@@ -1,3 +1,7 @@
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { ContactWaFiles } from "@/components/marketing/ContactWaFiles";
 import { useCrmContactsAccess } from "@/hooks/useCrmContactsAccess";
 import { crmCommand, contactAssignmentField, contactMutationName } from "@/lib/authorization/crmAdapter";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
@@ -145,6 +149,7 @@ function etichettaFonte(fonte: string): string {
 
 const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingContactDetail(_props, _ref) {
   const tr = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -171,6 +176,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [newNote, setNewNote] = useState("");
+  const [expandedTags, setExpandedTags] = useState<string | null>(null);
   const [tagPopoverOpen, setTagPopoverOpen] = useState(false);
   const [fieldSearch, setFieldSearch] = useState("");
   const [messageText, setMessageText] = useState("");
@@ -179,7 +185,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   // e in più il canale WhatsApp Locale (pool numeri non-ufficiali, solo piattaforma).
   const isPlatformContext = effectiveCompany?.id === PLATFORM_ADMIN_COMPANY_ID;
   const companyWa = useCompanyWhatsappLocale(effectiveCompany?.id, !isPlatformContext);
-  const messageChannel=selectedMessageChannel ?? (companyWa.data?.preferred_provider==='openwa' && !companyWa.data?.record_only ? "whatsapp_locale" : "whatsapp");
+  const preferLocal = companyWa.data?.preferred_provider === "openwa" && companyWa.data.enabled !== false && !companyWa.data.suspended && !companyWa.data.record_only;
+  const messageChannel = selectedMessageChannel ?? (preferLocal ? "whatsapp_locale" : "whatsapp");
   const companyWaRequest = useRef<{key:string;id:string}|null>(null);
   const companyWaInFlight = useRef(false);
   const companyWaScope = useRef({ companyId: effectiveCompany?.id, contactId: id });
@@ -503,14 +510,14 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       if (companyWaScope.current.companyId === effectiveCompany?.id && companyWaScope.current.contactId === id) {
         setMessageText(current => current === messageText ? "" : current);
       }
-      toast.success(tr("Messaggio WhatsApp Locale inviato"));
+      toast.success(tr("Messaggio inviato"), { description: "WhatsApp QR Code" });
       queryClient.invalidateQueries({ queryKey: ["contact_messages", id] });
       queryClient.invalidateQueries({ queryKey: ["marketing_contact_activities", id] });
       // Il messaggio vive in openwa_messages: senza questa invalidazione la
       // bolla appena inviata non comparirebbe in timeline fino al refetch.
       queryClient.invalidateQueries({ queryKey: ["unified_wa_locale", id] });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : tr("Errore invio WhatsApp Locale"));
+      toast.error(e instanceof Error ? e.message : tr("Invio non riuscito"));
     } finally {
       companyWaInFlight.current = false;
       setWaLocaleSending(false);
@@ -880,6 +887,20 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     icpTier === "C" ? "bg-amber-500 text-white" :
     "bg-slate-400 text-white";
 
+  const menuContatto = canEditContacts && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
+                  <MoreHorizontal className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+  );
+
   return (
     // Altezza definita per il layout a colonne con scroll interno. In area admin
     // (contesto piattaforma) la top-bar + padding del <main> sono più alti, quindi
@@ -887,7 +908,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     // In azienda il layout blocca l'altezza su questa pagina (CompanyLayout):
     // h-full la riempie senza sforare, e cronologia e composer restano fermi.
     <div className={cn(
-      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden bg-background",
+      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden md:bg-background",
+      telefono && "eic-workspace",
       isPlatformContext ? "md:h-[calc(100dvh-8rem)]" : "md:h-full md:min-h-0",
       // Telefono: 188px = barra in alto (64) + margini di <main> (12 sopra, 112
       // sotto per la barra flottante). Tablet: 137px come le Opportunità
@@ -906,7 +928,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
       {/* ══════════ HERO HEADER — full width ══════════
           MOBILE: ultra-compact (1 riga identity + 3 quick action max, KPI scroll horizontal)
           DESKTOP: full layout (avatar XL, badges, KPI grid 4 col) */}
-      <div className="border-b bg-gradient-to-b from-card to-background shrink-0">
+      <div className="border-b bg-gradient-to-b from-card to-background shrink-0 max-md:border-0 max-md:bg-none">
         {/* Breadcrumb + nav — solo desktop */}
         <div className="hidden lg:flex items-center justify-between px-3 sm:px-5 pt-1.5 pb-1">
           <div className="flex items-center gap-2 min-w-0">
@@ -936,7 +958,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             sezioni. Via la riga «indietro · 1/173 · ‹ ›» (la freccia c'è già
             nella barra in alto), i bottoni alti 48px e i quattro riquadri
             Score/Opp./Appunt./Attività: numeri che le sezioni ripetono. ─── */}
-        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1">
+        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1 max-md:space-y-3 max-md:px-0 max-md:pt-0">
+          {telefono ? (
+            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
+              azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
+              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} />} />
+          ) : (
           <div className="flex items-center gap-2.5">
             <Avatar className="h-10 w-10 shrink-0">
               <AvatarFallback className={cn("text-sm font-bold text-white", getAvatarColor(fullName))}>{initials || "?"}</AvatarFallback>
@@ -948,20 +975,17 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </p>
             </div>
             <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="tap-compact h-8 w-8 shrink-0 px-0 [&>span]:hidden [&>svg]:mr-0" />
-            {canEditContacts && (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="tap-compact h-8 w-8 shrink-0" aria-label={tr("Altre azioni")}>
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )}
+            {menuContatto}
           </div>
+          )}
+
+          {telefono && <>
+            <Tabs value={sezioneMobile} onValueChange={(v) => setSezioneMobile(v as typeof sezioneMobile)}>
+              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni della scheda")}
+                items={[{ id: "attivita", label: tr("Attività") }, { id: "dati", label: tr("Dati") }, { id: "collegati", label: tr("Collegati") }]} />
+            </Tabs>
+            <p className="truncate text-xs text-muted-foreground">{[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}</p>
+          </>}
 
           {/* Azioni: chiamata e messaggi a icona, il preventivo a riempire la
               riga. Solo i canali che il contatto ha (prima c'erano anche quelli
@@ -971,7 +995,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               <a
                 href={`tel:${contact.phone}`}
                 aria-label={tr("Chiama")}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white active:bg-emerald-700", isPlatformContext && "flex-1")}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white active:bg-emerald-700", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <Phone className="h-4 w-4" />
               </a>
@@ -980,8 +1004,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               <button
                 type="button"
                 aria-label="WhatsApp"
-                onClick={() => { setSezioneMobile("attivita"); setMessageChannel("whatsapp"); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", isPlatformContext && "flex-1")}
+                onClick={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <MessageSquare className="h-4 w-4 text-emerald-600" />
               </button>
@@ -991,18 +1015,19 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 type="button"
                 aria-label="Email"
                 onClick={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", isPlatformContext && "flex-1")}
+                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
               >
                 <Mail className="h-4 w-4 text-violet-600" />
               </button>
             )}
-            {!isPlatformContext && (
+            {!isPlatformContext && !telefono && (
               <div className="min-w-0 flex-1 [&>button]:w-full [&>a]:w-full">
                 <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
               </div>
             )}
           </div>
 
+          {!telefono && (
           <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
             {([
               ["attivita", "Attività"],
@@ -1023,26 +1048,27 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </button>
             ))}
           </div>
+          )}
         </div>
 
         {/* ─── DESKTOP HERO (md+) ─── */}
-        <div className="hidden lg:block px-3 sm:px-5 pb-2">
+        <div className="hidden lg:block px-3 sm:px-5 pb-1">
           <div className="flex items-center gap-5">
             {/* Identity */}
             <div className="flex items-center gap-3 min-w-0 flex-1">
               <div className="relative shrink-0">
-                <Avatar className="h-14 w-14 sm:h-16 sm:w-16 ring-2 ring-background shadow-md">
-                  <AvatarFallback className={cn("text-lg sm:text-xl font-bold text-white", getAvatarColor(fullName))}>
+                <Avatar className="h-10 w-10 ring-2 ring-background shadow-md">
+                  <AvatarFallback className={cn("text-base font-semibold text-white", getAvatarColor(fullName))}>
                     {initials || "?"}
                   </AvatarFallback>
                 </Avatar>
-                <span className={cn("absolute -bottom-1 -right-1 inline-flex items-center justify-center h-6 w-6 rounded-full text-[10px] font-bold ring-2 ring-background", tierColor)} title={tr("ICP Tier {icpTier}", { icpTier: String(icpTier ?? "") })}>
+                <span className={cn("absolute -bottom-1 -right-1 inline-flex items-center justify-center h-4 w-4 rounded-full text-[9px] font-bold ring-2 ring-background", tierColor)} title={tr("ICP Tier {icpTier}", { icpTier: String(icpTier ?? "") })}>
                   {icpTier}
                 </span>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-lg sm:text-xl font-bold tracking-tight text-foreground truncate">{fullName || tr("Senza nome")}</h1>
+                  <h1 className="text-base font-semibold tracking-tight text-foreground truncate">{fullName || tr("Senza nome")}</h1>
                   {contact.contact_type && (
                     <Badge variant="outline" className="text-[10px] h-5 px-1.5 capitalize max-md:text-[11px]">{contact.contact_type}</Badge>
                   )}
@@ -1052,7 +1078,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                     </Badge>
                   )}
                 </div>
-                <div className="flex items-center gap-3 text-xs text-muted-foreground mt-0.5 flex-wrap">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
                   {contact.email && (
                     <a href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 hover:text-primary transition-colors truncate">
                       <Mail className="h-3 w-3 shrink-0" /> <span className="truncate">{contact.email}</span>
@@ -1081,8 +1107,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </Button>
               )}
               {contact.phone && (
-                <Button variant="outline" size="sm" className="gap-1.5 h-9 border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200" onClick={() => setMessageChannel("whatsapp")}>
-                  <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
+                <Button variant="outline" size="sm" className="gap-1.5 h-9 border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200" onClick={() => setMessageChannel(null)}>
+                  <MessageSquare className="h-3.5 w-3.5" /> {preferLocal ? "WhatsApp QR Code" : "WhatsApp"}
                 </Button>
               )}
               {/* Registra chiamata: spostato qui tra le azioni di testata (prima
@@ -1283,6 +1309,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             <div>
               <div className="flex items-center justify-between mb-1">
                 <Label className="text-xs text-muted-foreground">{tr("Etichette ({n})", { n: (contact.tags || []).length })}</Label>
+                {(contact.tags?.length ?? 0) > 2 && (
+                  <button type="button" className="ml-auto mr-2 text-xs text-primary hover:underline"
+                    aria-expanded={expandedTags === id} onClick={() => setExpandedTags(expandedTags === id ? null : id ?? null)}>
+                    {expandedTags === id ? tr("Mostra meno") : `+${contact.tags.length - 2} · ${tr("Mostra tutte")}`}
+                  </button>
+                )}
                 {canEditContacts && (
                 <Popover open={tagPopoverOpen} onOpenChange={setTagPopoverOpen}>
                   <PopoverTrigger asChild>
@@ -1309,12 +1341,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 )}
               </div>
               {(contact.tags || []).length > 0 && (
-                <div className="flex flex-wrap gap-1">
-                  {contact.tags.map((tag: string) => (
-                    <Badge key={tag} variant="secondary" className="text-[11px] px-1.5 py-0 gap-1 h-5">
-                      {tag}
+                <div className={expandedTags === id ? "flex max-h-32 flex-wrap gap-1 overflow-y-auto" : "grid grid-cols-2 gap-1"}>
+                  {(expandedTags === id ? contact.tags : contact.tags.slice(0, 2)).map((tag: string) => (
+                    <Badge key={tag} variant="secondary" className="min-w-0 max-w-full text-[11px] px-1.5 py-0 gap-1 h-5">
+                      <span className="truncate" title={tag}>{tag}</span>
                       {canEditContacts && (
-                      <X className="h-2.5 w-2.5 cursor-pointer max-sm:box-content max-sm:p-2 max-sm:-mr-1 max-sm:-my-1" onClick={async () => {
+                      <X className="h-2.5 w-2.5 shrink-0 cursor-pointer max-sm:box-content max-sm:p-2 max-sm:-mr-1 max-sm:-my-1" onClick={async () => {
                         updateField.mutate({
                           field: "tags",
                           value: normalizeTagList(contact.tags).filter((currentTag) => currentTag !== normalizeTagName(tag)),
@@ -1651,7 +1683,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             {([
               contact.email && { key: "email" as const, icon: Mail, label: "Email", active: "bg-violet-100 text-violet-700 ring-1 ring-violet-300" },
               contact.phone && { key: "whatsapp" as const, icon: MessageSquare, label: "WhatsApp", active: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
-              contact.phone && (isPlatformContext || (companyWa.data?.enabled && !companyWa.data.record_only)) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WA Locale", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp Locale della piattaforma" : "WhatsApp Locale della tua azienda" },
+              contact.phone && (isPlatformContext || (companyWa.data?.enabled && !companyWa.data.record_only)) && { key: "whatsapp_locale" as const, icon: MessageSquare, label: "WhatsApp QR Code", active: "bg-teal-100 text-teal-700 ring-1 ring-teal-300", title: isPlatformContext ? "WhatsApp QR Code della piattaforma" : "WhatsApp QR Code della tua azienda" },
               contact.phone && { key: "sms" as const, icon: Smartphone, label: "SMS", active: "bg-sky-100 text-sky-700 ring-1 ring-sky-300" },
             ].filter(Boolean) as Array<{ key: typeof messageChannel; icon: typeof Mail; label: string; active: string; title?: string }>).map((ch) => {
               const Icon = ch.icon;
@@ -1800,12 +1832,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               />
             ) : messageChannel === "whatsapp_locale" ? (
               <>
-                {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp Locale è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
+                {!isPlatformContext && companyWa.data?.record_only && <p className="text-xs text-muted-foreground" role="status">WhatsApp QR Code è disponibile soltanto dalle schede autorizzate. Scegli esplicitamente un altro canale per questo invio.</p>}
                 <Textarea
                   ref={composerRef}
                   placeholder={tr("Scrivi il messaggio WhatsApp…")}
                   disabled={!isPlatformContext && !canSendCompanyLocal}
-                  aria-label={tr("Messaggio WhatsApp Locale")}
+                  aria-label={`${tr("Scrivi un messaggio")} · WhatsApp QR Code`}
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value.slice(0, 4096))}
                   onInput={(e) => autoGrow(e.currentTarget)}
@@ -1816,7 +1848,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <Button
                   size="icon"
                   className="h-9 w-9 shrink-0 self-end bg-teal-600 hover:bg-teal-700"
-                  aria-label={tr("Invia messaggio WhatsApp Locale")}
+                  aria-label={`${tr("Invia messaggio")} · WhatsApp QR Code`}
                   disabled={!messageText.trim() || waLocaleSending || (!isPlatformContext && !canSendCompanyLocal)}
                   onClick={sendWaLocale}
                 >
@@ -1913,11 +1945,16 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
               {/* Documents panel */}
               {rightTab === "documents" && id && companyId && (
+                <>
+                {!isPlatformContext && companyWa.data && !companyWa.data.record_only && (
+                  <ContactWaFiles companyId={companyId} contactId={id} />
+                )}
                 <MarketingDocumentsPanel
                   contactId={id}
                   companyId={companyId}
                   compact
                 />
+                </>
               )}
 
               {/* AI Conversations panel */}
@@ -2129,7 +2166,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 aria-pressed={rightTab === tab.key}
                 className={cn(
                   "h-8 w-8 rounded flex items-center justify-center transition-colors",
-                  rightTab === tab.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  rightTab === tab.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground"
                 )}
                 onClick={() => setRightTab(rightTab === tab.key ? null : tab.key)}
               >

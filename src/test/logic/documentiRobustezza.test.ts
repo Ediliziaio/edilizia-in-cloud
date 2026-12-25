@@ -171,11 +171,11 @@ describe("preventivo generico: l'impaginato classico parla la lingua del documen
 
   it("intestazione: occhiello, titolo con il corsivo", () => {
     expect(doc).toContain(">LA TUA PROPOSTA</Text>");
-    expect(doc).toContain('<TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*,` : "Gentile *cliente*,"}');
+    expect(doc).toContain('<TitoloAccento tema={tema} testo={dati.clienteNome ? `Per *${dati.clienteNome}*` : "Il tuo *preventivo*"}');
   });
 
-  it("il totale è la fascia a tutta larghezza nel colore dell'azienda, staccata dall'ultima riga", () => {
-    expect(doc).toContain('<View style={{ marginHorizontal: -MARGINE, marginTop: 16, backgroundColor: tema.fondo, paddingHorizontal: MARGINE, paddingVertical: 22,');
+  it("il totale è la fascia a tutta larghezza nel secondo colore (o in quello del marchio se non c'è), staccata dall'ultima riga", () => {
+    expect(doc).toContain('<View style={{ marginHorizontal: -MARGINE, marginTop: 16, backgroundColor: tema.fondoSecondario, paddingHorizontal: MARGINE, paddingVertical: 22,');
   });
 
   it("le firme sono righe da firmare con il nome sotto", () => {

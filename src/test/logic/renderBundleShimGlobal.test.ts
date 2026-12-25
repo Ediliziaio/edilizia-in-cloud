@@ -54,7 +54,8 @@ describe("bundle PDF: lo shim di `global`", () => {
     const banner = file.split("\n").slice(0, 6).join("\n");
     // Se un giorno js-md5 non c'è più, lo shim non serve: il controllo si lega
     // alla presenza del ramo, non al nome della dipendenza.
-    expect(file).toContain("n=global:");
+    // Il nome della variabile lo sceglie il compressore, e cambia a ogni ricostruzione.
+    expect(file).toMatch(/\?\w+=global:/);
     expect(banner).toContain(SHIM);
   });
 });

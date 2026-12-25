@@ -1,5 +1,6 @@
 import {beforeAll,afterAll,beforeEach,expect,it} from "vitest";
 import {readFile} from "node:fs/promises";
+import {FREE_PLAN_ID,MONTH_TRIAL_ID} from "../../../shared/freemium";
 import {SaltTestDatabase} from "../helpers/saltedgeDatabase";
 const db=new SaltTestDatabase();const c="aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa",other="bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb",conn="dddddddd-dddd-4ddd-dddd-dddddddddddd";
 const ids=[1,2,3,4].map(n=>`eeeeeeee-eeee-4eee-aeee-eeeeeeeeeee${n}`);
@@ -11,7 +12,11 @@ beforeAll(async()=>{await db.setup();await db.pg.exec(`
  CREATE FUNCTION public.utente_bloccato() RETURNS boolean LANGUAGE sql AS $$SELECT current_setting('test.blocked',true)='true'$$;
  CREATE FUNCTION public.has_permission_for_company(uuid,text,uuid) RETURNS boolean LANGUAGE sql AS $$SELECT $3='${c}' AND coalesce(current_setting('test.denied',true),'false')<>'true'$$;
  CREATE FUNCTION public.is_super_admin(uuid) RETURNS boolean LANGUAGE sql AS $$SELECT current_setting('test.admin',true)='true'$$;
- `);await db.pg.exec(await readFile("supabase/migrations/20290316130000_bank_account_choice_and_schedule.sql","utf8"));},30000);
+ `);await db.pg.exec(await readFile("supabase/migrations/20290316130000_bank_account_choice_and_schedule.sql","utf8"));
+ await db.pg.exec("ALTER TABLE companies ADD COLUMN IF NOT EXISTS deleted_at timestamptz, ADD COLUMN IF NOT EXISTS name text; ALTER TABLE bank_connections ADD COLUMN IF NOT EXISTS error_message text, ADD COLUMN IF NOT EXISTS last_sync_at timestamptz, ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now()");
+ await db.pg.exec(await readFile("supabase/migrations-pending/20291231152000_banca_aggiornamento_automatico_per_tutti.sql","utf8"));
+ const ripresa="20300126170000_banca_giri_ripresi.sql";
+ await db.pg.exec(await readFile(`supabase/migrations/${ripresa}`,"utf8").catch(()=>readFile(`supabase/migrations-pending/${ripresa}`,"utf8")));},30000);
 afterAll(()=>db.pg.close());
 beforeEach(async()=>{await db.pg.exec(`reset role;set test.blocked='false';set test.denied='false';set test.admin='false';TRUNCATE bank_sync_runs,bank_account_choices,bank_sync_settings,bank_accounts,bank_connections,net.requests CASCADE;
  INSERT INTO bank_sync_settings(company_id,account_limit,automatic_sync) VALUES('${c}',3,true);
@@ -57,4 +62,58 @@ it("ruoli pubblici non modificano limiti o scelte direttamente né lanciano il j
  await expect(db.pg.exec("update bank_sync_settings set account_limit=99")).rejects.toThrow(/permission denied/);
  await expect(db.pg.exec("delete from bank_account_choices")).rejects.toThrow(/permission denied/);
  await expect(db.pg.exec("select bank_sync_enqueue(now())")).rejects.toThrow(/permission denied/);
+});
+
+it("senza riga di impostazioni aggiorna i conti attivi, non ne spegne nessuno e rispetta chi l'ha spento",async()=>{
+ const run=async(t:string)=>(await db.pg.query<{n:number}>("select bank_sync_enqueue($1::timestamptz) n",[t])).rows[0].n;
+ const attivi=async()=>(await db.pg.query<{n:number}>("select count(*)::int n from bank_accounts where is_active")).rows[0].n;
+ await db.pg.exec(`delete from bank_sync_settings;update bank_accounts set is_active=true where id<>'${ids[3]}'`);
+ expect(await run("2026-12-22T17:00:00Z")).toBe(1);expect(await run("2026-12-22T17:00:00Z")).toBe(0);
+ expect(await attivi()).toBe(3);
+ expect((await db.pg.query("select 1 from bank_sync_settings")).rows).toEqual([]);
+ await db.pg.exec("update bank_accounts set is_active=false");
+ expect(await run("2026-12-23T06:00:00Z")).toBe(0);
+ await db.pg.exec("update bank_accounts set is_active=true;update companies set deleted_at=now()");
+ expect(await run("2026-12-23T17:00:00Z")).toBe(0);
+ await db.pg.exec("update companies set deleted_at=null");
+ for(const piano of [FREE_PLAN_ID,MONTH_TRIAL_ID]){
+  await db.pg.query("update companies set subscription_plan_id=$1",[piano]);expect(await run("2026-12-24T06:00:00Z")).toBe(0);
+ }
+ await db.pg.exec("update companies set subscription_plan_id=null");
+ expect(await run("2026-12-24T06:00:00Z")).toBe(1);
+ await db.pg.exec(`insert into bank_sync_settings(company_id,account_limit,automatic_sync) values('${c}',3,false)`);
+ expect(await run("2026-12-24T17:00:00Z")).toBe(0);
+});
+it("la regola dell'automatico non si interroga dal browser",async()=>{
+ await db.pg.exec("set role authenticated");
+ await expect(db.pg.exec(`select bank_sync_automatico('${c}')`)).rejects.toThrow(/permission denied/);
+});
+
+it("un giro mai partito si ritenta con lo stesso run_id e poi si chiude come fallito",async()=>{
+ await db.pg.query("select bank_select_accounts($1,$2::uuid[])",[c,[ids[0]]]);
+ await db.pg.exec("select bank_sync_enqueue('2026-12-22T17:00:00Z')");
+ const riprendi=async(t:string)=>(await db.pg.query<{n:number}>("select bank_sync_riprendi($1::timestamptz) n",[t])).rows[0].n;
+ const giro=async()=>(await db.pg.query<{status:string;error_message:string|null}>("select status,error_message from bank_sync_runs")).rows;
+ const errore=async()=>(await db.pg.query<{e:string|null}>("select error_message e from bank_connections")).rows[0].e;
+ expect(await riprendi("2026-12-22T17:01:00Z")).toBe(0);
+ for(const m of ["03","08","13"]) expect(await riprendi(`2026-12-22T17:${m}:00Z`)).toBe(1);
+ const corpi=(await db.pg.query<{body:Record<string,string>}>("select body from net.requests")).rows.map(r=>r.body);
+ expect(corpi).toHaveLength(4);expect(new Set(corpi.map(b=>JSON.stringify(b))).size).toBe(1);
+ expect(await errore()).toBeNull();
+ expect(await riprendi("2026-12-22T17:33:00Z")).toBe(0);
+ expect(await giro()).toMatchObject([{status:"failed",error_message:expect.stringContaining("non è partito")}]);
+ expect(await errore()).toContain("non è partito");
+});
+it("non ritenta i giri partiti o falliti, chiude quelli interrotti e non segna errori su una banca già aggiornata",async()=>{
+ const riprendi=async(t:string)=>(await db.pg.query<{n:number}>("select bank_sync_riprendi($1::timestamptz) n",[t])).rows[0].n;
+ await db.pg.exec(`insert into bank_sync_runs(company_id,connection_id,slot,status,started_at) values
+  ('${c}','${conn}','2026-12-22T17:00:00Z','running','2026-12-22T17:00:10Z'),('${c}','${conn}','2026-12-22T06:00:00Z','failed',null);
+  update bank_connections set last_sync_at='2026-12-22T17:20:00Z'`);
+ expect(await riprendi("2026-12-22T17:03:00Z")).toBe(0);
+ await riprendi("2026-12-22T17:33:00Z");
+ expect((await db.pg.query("select status from bank_sync_runs order by slot desc")).rows).toEqual([{status:"failed"},{status:"failed"}]);
+ expect((await db.pg.query("select error_message from bank_connections")).rows).toEqual([{error_message:null}]);
+ expect((await db.pg.query("select 1 from net.requests")).rows).toEqual([]);
+ await db.pg.exec("set role authenticated");
+ await expect(db.pg.exec("select bank_sync_riprendi()")).rejects.toThrow(/permission denied/);
 });

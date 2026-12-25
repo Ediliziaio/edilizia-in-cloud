@@ -32,7 +32,7 @@ export default function SettingsModelliFasi() {
   const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders) && !azioneNegata(permissions, "can_view_settings_orders.2", false);
   const { evidenziata, vai } = useVaiASezione(true);
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />}
       <IndiceSezioni voci={SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) }))} onVai={vai} />
       {/* Prima i lavori: decidono quali modelli standard si vedono qui sotto e nelle commesse. */}
@@ -46,13 +46,16 @@ export default function SettingsModelliFasi() {
       <SezioneImpostazione
         id="regole"
         titolo={t("Regole per tutte le commesse")}
-        descrizione={t("Valgono per ogni commessa dell'azienda, anche per quelle già aperte.")}
+        descrizione={t("Anche per quelle già aperte.")}
         ambito={<AmbitoImpostazione>{t("Tutte le commesse")}</AmbitoImpostazione>}
         azione={<span>{t("Si salvano subito")}</span>}
         evidenziata={evidenziata === "regole"}
       >
-        <AvanzamentoCommessaConfig puoModificare={puoModificare} />
-        <ChiSpuntaConfig puoModificare={puoModificare} />
+        {/* Affiancate quando c'è posto: sono due domande corte, una sotto l'altra lasciavano metà schermo vuoto. */}
+        <div className="divide-y lg:grid lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <AvanzamentoCommessaConfig puoModificare={puoModificare} />
+          <ChiSpuntaConfig puoModificare={puoModificare} />
+        </div>
       </SezioneImpostazione>
     </div>
   );

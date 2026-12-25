@@ -16,13 +16,21 @@ export type TipoEvento = "lavoro" | "merce" | "appuntamento";
 export interface EventoAgenda {
   id: string;
   tipo: TipoEvento;
-  /** giorno, yyyy-MM-dd */
+  /** giorno, yyyy-MM-dd: per un cantiere già aperto è il primo della finestra */
   giorno: string;
+  /** fine dei lavori, se dura più di un giorno: impegna anche i giorni in mezzo */
+  fino?: string | null;
+  /** cantiere cominciato prima della finestra */
+  iniziato?: boolean;
   /** «Inizio lavori», «Posa prevista», «Arrivo da Rossi»… */
   cosa: string;
   /** codice o descrizione della commessa, o numero dell'ordine fornitore */
   riferimento: string;
   cliente: string | null;
+  /** cosa si fa nella commessa, quando il riferimento è il suo codice */
+  descrizione?: string | null;
+  /** chi consegna, quando `cosa` è «Arrivo da …» */
+  fornitore?: string | null;
   /** materiali in arrivo, riassunti */
   dettaglio?: string | null;
   orderId?: string | null;
@@ -133,6 +141,7 @@ async function leggiAgendaScope(companyId: string, da: string, a: string, scope:
     eventi.set(`oda-${r.id}`, {
       id: `oda-${r.id}`, tipo: "merce", giorno: g,
       cosa: r.suppliers?.name ? `Arrivo da ${r.suppliers.name}` : "Arrivo merce",
+      fornitore: r.suppliers?.name ?? null,
       riferimento: r.orders ? etichettaCommessa(r.orders) : r.oda_number || "Ordine fornitore",
       cliente: nome(r.orders?.customer),
       dettaglio: materiali ? `${materiali}${righe.length > 3 ? ` · +${righe.length - 3} righe` : ""}` : null,
@@ -147,6 +156,7 @@ async function leggiAgendaScope(companyId: string, da: string, a: string, scope:
   for (const o of (rc.data ?? []) as unknown as RigaCommessa[]) {
     const cliente = nome(o.customer);
     const rif = etichettaCommessa(o);
+    const descrizione = o.order_code ? o.description : null;
     const inizio = giorno(o.work_start_date);
     const fine = giorno(o.work_end_date) || inizio;
     const posa = giorno(o.expected_date);
@@ -154,10 +164,10 @@ async function leggiAgendaScope(companyId: string, da: string, a: string, scope:
     if (scope.lavoro && inizio && fine && inizio <= a && fine >= da) {
       // un cantiere già aperto compare il primo giorno della finestra
       const g = inizio < da ? da : inizio;
-      eventi.set(`lavoro-${o.id}`, { id: `lavoro-${o.id}`, tipo: "lavoro", giorno: g, cosa: inizio < da ? "Lavori in corso" : "Inizio lavori", riferimento: rif, cliente, orderId: o.id });
+      eventi.set(`lavoro-${o.id}`, { id: `lavoro-${o.id}`, tipo: "lavoro", giorno: g, ...(fine > g ? { fino: fine } : {}), ...(inizio < da ? { iniziato: true } : {}), cosa: inizio < da ? "Lavori in corso" : "Inizio lavori", riferimento: rif, cliente, descrizione, orderId: o.id });
     }
     if (scope.lavoro && dentro(posa, da, a) && posa !== inizio) {
-      eventi.set(`posa-${o.id}`, { id: `posa-${o.id}`, tipo: "lavoro", giorno: posa!, cosa: "Posa prevista", riferimento: rif, cliente, orderId: o.id });
+      eventi.set(`posa-${o.id}`, { id: `posa-${o.id}`, tipo: "lavoro", giorno: posa!, cosa: "Posa prevista", riferimento: rif, cliente, descrizione, orderId: o.id });
     }
     if (scope.merce && dentro(merce, da, a) && !merceDaOda.has(`${o.id}-${merce}`)) {
       eventi.set(`merce-${o.id}`, { id: `merce-${o.id}`, tipo: "merce", giorno: merce!, cosa: "Arrivo materiali", riferimento: rif, cliente, dettaglio: "Data sulla commessa, senza ordine fornitore collegato", orderId: o.id });

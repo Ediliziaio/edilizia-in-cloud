@@ -1,3 +1,6 @@
+import { cn } from "@/lib/utils";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import {AttivitaNumero} from "@/components/agenti/AttivitaNumero";
 import {ChatConversazioniTab} from "@/components/agenti/ChatConversazioniTab";
 import { useState } from "react";
@@ -312,23 +315,7 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
     );
   }
 
-  return (
-    <div className="space-y-0">
-      {/* Header */}
-      <div className="px-6 pt-6 pb-4 max-md:px-0 max-md:pb-3 max-md:pt-0">
-        <div className="flex items-center gap-3 mb-3 max-md:hidden">
-          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(basePath)}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Agenti")}
-          </Button>
-        </div>
-        <div className="flex items-start justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center max-md:hidden">
-              <Bot className="h-6 w-6 text-primary" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-foreground max-md:text-lg">{agent.nome}</h1>
-              <div className="flex items-center gap-2 mt-0.5">
+  const distintivi = <>
                 <Badge variant="secondary" className="text-[10px]">{agent.tipo}</Badge>
                 <Badge
                   variant={agent.stato === "attivo" ? "default" : "outline"}
@@ -341,11 +328,29 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
                     <Zap className="h-2.5 w-2.5 mr-0.5" /> {agent.tools_config?.voice_provider === "fish_audio" ? "Fish Audio" : "ElevenLabs"}
                   </Badge>
                 )}
-              </div>
+  </>;
+
+  return (
+    <div className={cn("eic-tinta space-y-0", isMobile && "eic-workspace space-y-3")}>
+      {/* Header */}
+      {isMobile ? <TestataScheda titolo={agent.nome} icona={Bot} indietro={{ etichetta: tr("Agenti"), onClick: () => navigate(basePath) }} /> : <div className="px-6 pt-6 pb-4 max-md:px-0 max-md:pb-3 max-md:pt-0">
+        <div className="flex items-center gap-3 mb-3 max-md:hidden">
+          <Button variant="ghost" size="sm" className="hidden md:inline-flex" onClick={() => navigate(basePath)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> {tr("Agenti")}
+          </Button>
+        </div>
+        <div className="flex items-start justify-between">
+          <div className="flex items-center gap-3">
+            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center max-md:hidden">
+              <Bot className="h-6 w-6 text-primary" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold text-foreground max-md:text-lg">{agent.nome}</h1>
+              <div className="flex items-center gap-2 mt-0.5">{distintivi}</div>
             </div>
           </div>
         </div>
-      </div>
+      </div>}
 
       {isVoice && !agent.elevenlabs_agent_id && agent.tools_config?.voice_provider !== "fish_audio" && (
         <div role="status" className="mx-6 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-4 max-md:mx-0">
@@ -360,7 +365,9 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
 
       {/* Tabs */}
       <Tabs value={schedaVisibile} onValueChange={(v) => setActiveTab(v as SubTab)}>
-        <div className="px-6 border-b border-border max-md:px-0">
+        {isMobile ? <div className="eic-barra-fissa"><WorkspaceTabs label={agent.nome} selected={schedaVisibile} onCambia={(v) => setActiveTab(v as SubTab)} items={[
+          { id: "panoramica", label: tr("Panoramica") }, ...(historyHref ? [] : [{ id: "conversazioni", label: isVoice ? tr("Chiamate") : tr("Conversazioni") }]), { id: "statistiche", label: tr("Statistiche") },
+        ]} /></div> : <div className="px-6 border-b border-border max-md:px-0">
           <TabsList className="bg-transparent h-auto p-0 gap-0 max-md:w-full">
             {[
               { key: "panoramica", label: tr("Panoramica"), icon: BarChart3 },
@@ -389,7 +396,8 @@ function DettaglioAgente({agent}:{agent:UnifiedAgent}) {
               <Link to={historyHref}><Phone className="mr-1.5 h-4 w-4" /> {tr("Chiamate nel Centralino")}</Link>
             </Button>
           )}
-        </div>
+        </div>}
+        {isMobile && <div className="mt-3 flex flex-wrap items-center gap-2">{distintivi}{historyHref && <Link to={historyHref} className="ml-auto inline-flex min-h-10 items-center text-sm font-medium text-primary"><Phone className="mr-1.5 h-4 w-4" />{tr("Chiamate nel Centralino")}</Link>}</div>}
 
         {/* Panoramica */}
         <TabsContent value="panoramica" className="mt-0 p-6 max-md:px-0 max-md:py-3">

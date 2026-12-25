@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { it, expect } from "vitest";
-import { fileRegistro, interoRegistro } from "@/lib/attivita/reportRegistro";
+import { fileRegistro, interoRegistro, MASSIMO_RIGHE, RegistroTroppoLungo } from "@/lib/attivita/reportRegistro";
 it("esporta più pagine della persona selezionata", async () => {
   const eventi = Array.from({ length: 87 }, (_, i) => ({
     id: String(i),
@@ -12,6 +12,11 @@ it("esporta più pagine della persona selezionata", async () => {
       eventi: eventi.slice(offset, offset + 40),
     })),
   ).toEqual(eventi);
+});
+it("esporta tutte le persone, ma non un registro troppo lungo", async () => {
+  const eventi = [{ id: "1", user_id: "a" }, { id: "2", user_id: "b" }];
+  expect(await interoRegistro("", async () => ({ totale: 2, eventi }))).toEqual(eventi);
+  await expect(interoRegistro("", async () => ({ totale: MASSIMO_RIGHE + 1, eventi }))).rejects.toBeInstanceOf(RegistroTroppoLungo);
 });
 it("blocca pagine duplicate, incomplete o estranee", async () => {
   for (const eventi of [
@@ -30,7 +35,8 @@ const cols = [
   "Modulo",
   "Operazione",
   "Oggetto",
-  "Campi",
+  "Commessa",
+  "Cosa è cambiato",
 ];
 const row = [
   "2026-12-13",
@@ -39,6 +45,7 @@ const row = [
   "Attività",
   "Modifica",
   "=1+1",
+  "C-12 · Rossi",
   "Stato",
 ];
 it("genera Excel con testo letterale e filtri", async () => {

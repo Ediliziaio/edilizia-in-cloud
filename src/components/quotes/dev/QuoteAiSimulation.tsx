@@ -53,7 +53,7 @@ function BagniTemplateWorkspace({ companyId, modelId, children }: { companyId: s
   const company = effectiveCompany?.id === companyId ? { name: effectiveCompany.name, ragione_sociale: effectiveCompany.business_name,
     indirizzo: [effectiveCompany.legal_address, [effectiveCompany.legal_postal_code, effectiveCompany.legal_city, effectiveCompany.legal_province].filter(Boolean).join(' ')].filter(Boolean).join(', '),
     telefono: effectiveCompany.phone, email: effectiveCompany.email, partita_iva: effectiveCompany.vat_number, website: effectiveCompany.website,
-    logo_url: effectiveCompany.logo_url, logo_chiaro_url: effectiveCompany.brand_logo_dark_url, colore_marca: effectiveCompany.brand_primary_color } : undefined;
+    logo_url: effectiveCompany.logo_url, logo_chiaro_url: effectiveCompany.brand_logo_dark_url, colore_marca: effectiveCompany.brand_primary_color, colore_secondario: effectiveCompany.brand_secondary_color } : undefined;
   return <QuoteModuleTemplateContext.Provider value={{ companyId, source: query.data, company, loading: query.isLoading, error: query.isError, refresh: () => { void query.refetch(); } }}>{children}</QuoteModuleTemplateContext.Provider>;
 }
 function BagniLocalGate({ children, onBack }: { children: ReactNode; onBack: () => void }) {

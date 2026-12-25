@@ -1,13 +1,12 @@
 import { Suspense, useEffect } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { Handshake, HardHat } from "lucide-react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { FeatureRoute } from "@/components/auth/FeatureRoute";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
 import { tipoCalendario, CHIAVE_TIPO_CALENDARIO, type TipoCalendario } from "@/lib/calendar/calendarioUnico";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -94,38 +93,19 @@ export default function CalendarioUnico({ fisso }: { fisso?: TipoCalendario } = 
     setSearchParams({ tipo: scelto }, { replace: true });
   };
 
+  // Telefono: la scelta sta sotto il titolo, così il titolo è nello stesso punto delle altre pagine.
+  const sceltaCalendario = !fisso && telefono && vedeLavori && vedeCommerciale ? (
+    <VisteElenco comeSchede label={t("Quale calendario")} valore={tipo} onCambia={scegli}
+      viste={[{ id: "lavori", nome: t("Lavori") }, { id: "commerciali", nome: t("Commerciali") }]} />
+  ) : undefined;
+
   return (
-    <div className="space-y-3">
-      {!fisso && telefono && vedeLavori && vedeCommerciale && (
-        <div role="tablist" aria-label={t("Quale calendario")} className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-0.5 sm:inline-grid sm:w-auto">
-          {([
-            ["lavori", "Lavori", HardHat],
-            ["commerciali", "Commerciali", Handshake],
-          ] as const).map(([valore, etichetta, Icona]) => (
-            <button
-              key={valore}
-              type="button"
-              role="tab"
-              aria-selected={tipo === valore}
-              onClick={() => scegli(valore)}
-              className={cn(
-                "flex h-7 items-center justify-center gap-1.5 rounded-md px-3 text-xs transition-colors",
-                tipo === valore ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              <Icona className="h-3.5 w-3.5" aria-hidden="true" />
-              {t(etichetta)}
-            </button>
-          ))}
-        </div>
+    <Suspense fallback={<Caricamento />}>
+      {tipo === "commerciali" ? (
+        <FeatureRoute featureKey="crm_modulo"><CalendarioCommerciale sceltaCalendario={sceltaCalendario} /></FeatureRoute>
+      ) : (
+        <ErrorBoundary title={t("Errore nel caricamento calendario")}><CalendarioLavori sceltaCalendario={sceltaCalendario} /></ErrorBoundary>
       )}
-      <Suspense fallback={<Caricamento />}>
-        {tipo === "commerciali" ? (
-          <FeatureRoute featureKey="crm_modulo"><CalendarioCommerciale /></FeatureRoute>
-        ) : (
-          <ErrorBoundary title={t("Errore nel caricamento calendario")}><CalendarioLavori /></ErrorBoundary>
-        )}
-      </Suspense>
-    </div>
+    </Suspense>
   );
 }

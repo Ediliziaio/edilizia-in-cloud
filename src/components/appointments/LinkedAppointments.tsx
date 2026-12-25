@@ -1,29 +1,39 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import { Plus, CalendarClock, Clock } from "lucide-react";
+import { Plus, CalendarClock, Clock, ListTodo } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { TesseraVoce } from "@/components/orders/AvvisoCommessa";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AppointmentDialog, type AppointmentData } from "./AppointmentDialog";
 import { APPOINTMENT_LABELS, comparePlanningAppointments, isArchivedAppointment, isLegacyPlanningMarker, planningDay, planningTime } from "@/lib/orders/planning";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useFinestraPigra } from "@/hooks/useFinestraPigra";
 
 interface LinkedAppointmentsProps {
   orderId: string;
   editable?: boolean;
   defaultAddress?: string | null;
+  /** Le altre cose da fare della commessa: stanno sopra gli appuntamenti, nello stesso riquadro. */
+  prima?: ReactNode;
+  /** In fondo al riquadro, dopo gli appuntamenti. */
+  dopo?: ReactNode;
+  /** Apre «Nuova attività»: senza, il pulsante non c'è. */
+  onNuovaAttivita?: () => void;
 }
-export function LinkedAppointments({ orderId, editable = true, defaultAddress }: LinkedAppointmentsProps) {
+/** Il riquadro «Da fare» della Panoramica: gli avvisi della commessa e gli appuntamenti sono la stessa domanda,
+ * «chi deve fare cosa», e stanno in un elenco solo (23/12/2026: erano sei riquadri separati). */
+export function LinkedAppointments({ orderId, editable = true, defaultAddress, prima, dopo, onNuovaAttivita }: LinkedAppointmentsProps) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   const readonly = !editable || !companyId;
   const [dialogOpen, setDialogOpen] = useState(false);
+  const finestra = useFinestraPigra(dialogOpen);
   const [editing, setEditing] = useState<AppointmentData | null>(null);
   const [showAll, setShowAll] = useState(false);
   const { data: appointments = [], isLoading, isError, refetch } = useQuery({
@@ -70,43 +80,50 @@ export function LinkedAppointments({ orderId, editable = true, defaultAddress }:
     const cancelled = apt.status === "annullato";
     const legacy = isLegacyPlanningMarker(apt);
     const overdue = !!day && day < today && !isArchivedAppointment(apt);
-    return <div key={apt.id} className="flex items-start gap-2 py-2">
-      <Checkbox className="mt-1" checked={!!apt.is_completed}
-        disabled={readonly || cancelled || legacy || toggle.isPending}
-        aria-label={"Completa appuntamento " + apt.title}
-        onCheckedChange={value => {if (typeof value === "boolean") toggle.mutate({id: apt.id, completed: value});}} />
+    return <div key={apt.id} className="flex min-h-[3.25rem] items-center gap-3 px-4 py-2">
+      <TesseraVoce urgente={overdue} className={day ? "content-center text-[color:var(--blu)]" : undefined}>
+        {day ? <><span className="text-sm font-bold leading-4">{format(parseISO(day), "d")}</span><span className="text-[10px] font-medium leading-3">{format(parseISO(day), "MMM", {locale: dateFnsCampo()})}</span></>
+          : <CalendarClock className="h-4 w-4" />}
+      </TesseraVoce>
       <div className="min-w-0 flex-1">
-        <button type="button" className={"block w-full break-words text-left text-sm font-medium " + (apt.is_completed || cancelled ? "text-muted-foreground" : "")}
-          disabled={readonly} onClick={() => edit(apt)}>{apt.title}</button>
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+        <button type="button" className={"tap-compact block max-w-full break-words text-left text-sm font-semibold leading-5 enabled:hover:underline " + (apt.is_completed || cancelled ? "text-muted-foreground" : "")}
+          disabled={readonly} onPointerEnter={readonly ? undefined : finestra.prepara} onFocus={finestra.prepara} onClick={() => edit(apt)}>{apt.title}</button>
+        <div className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
           <span>{APPOINTMENT_LABELS[apt.appointment_type] ?? apt.appointment_type}</span>
           <span>{day ? format(parseISO(day), "d MMM yyyy", {locale: dateFnsCampo()}) : t("Data da verificare")}</span>
           {time && <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{time}{planningTime(apt.appointment_end_time) ? "–" + planningTime(apt.appointment_end_time) : ""}</span>}
-          {cancelled ? <span>{t("Annullato")}</span> : legacy ? <span>{t("Tappa automatica precedente")}</span> : apt.is_completed ? <span>{t("Completato")}</span> : overdue ? <span className="text-amber-700">{t("Da verificare")}</span> : null}
+          {cancelled ? <span>{t("Annullato")}</span> : legacy ? <span>{t("Tappa automatica precedente")}</span> : apt.is_completed ? <span>{t("Completato")}</span> : overdue ? <span className="font-semibold text-red-700 dark:text-red-300">{t("Da verificare")}</span> : null}
         </div>
       </div>
+      <Checkbox checked={!!apt.is_completed} title={t("Fatto")}
+        disabled={readonly || cancelled || legacy || toggle.isPending}
+        aria-label={"Completa appuntamento " + apt.title}
+        onCheckedChange={value => {if (typeof value === "boolean") toggle.mutate({id: apt.id, completed: value});}} />
     </div>;
   };
   return <>
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
-        <CardTitle className="flex items-center gap-2 text-base"><CalendarClock className="h-4 w-4 text-orange-500" />{t("Appuntamenti")}
-          {!isLoading && !isError && active.length > 0 && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">{active.length}</span>}
-        </CardTitle>
-        {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="min-h-10" onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus className="mr-1 h-4 w-4" /><span className="hidden sm:inline">{t("Nuovo appuntamento")}</span><span className="sm:hidden">{t("Nuovo")}</span></Button>}
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {isLoading ? <p role="status" className="text-sm text-muted-foreground">{t("Caricamento appuntamenti…")}</p>
-          : isError ? <div role="alert" className="space-y-2 text-sm"><p>{t("Non riesco a caricare gli appuntamenti. Non significa che siano assenti.")}</p><Button variant="outline" size="sm" onClick={() => refetch()}>{t("Riprova appuntamenti")}</Button></div>
+    <section aria-label={t("Da fare")} className="riquadro-commessa da-fare rounded-xl border bg-card">
+      <div className="riquadro-commessa-testa flex items-center justify-between gap-2 px-4 pb-1 pt-2.5">
+        <h2 className="riquadro-commessa-titolo flex items-center"><ListTodo className="h-4 w-4 text-orange-500" aria-hidden="true" />{t("Da fare")}</h2>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {onNuovaAttivita && <Button aria-label={t("Nuova attività")} variant="outline" size="sm" className="max-sm:px-2" onClick={onNuovaAttivita}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuova attività")}</span><span className="xl:hidden">{t("Attività")}</span></Button>}
+          {!readonly && <Button aria-label={t("Nuovo appuntamento")} variant="outline" size="sm" className="max-sm:px-2" onPointerEnter={finestra.prepara} onFocus={finestra.prepara} onClick={() => {setEditing(null); setDialogOpen(true);}}><Plus aria-hidden="true" /><span className="max-xl:hidden">{t("Nuovo appuntamento")}</span><span className="xl:hidden">{t("Appuntamento")}</span></Button>}
+        </div>
+      </div>
+      <div className="divide-y">
+        {prima}
+        {isLoading ? <p role="status" className="px-4 py-3 text-sm text-muted-foreground">{t("Caricamento appuntamenti…")}</p>
+          : isError ? <div role="alert" className="flex flex-wrap items-center gap-2 px-4 py-2 text-sm"><p className="min-w-0 flex-1">{t("Non riesco a caricare gli appuntamenti. Non significa che siano assenti.")}</p><Button variant="outline" size="sm" onClick={() => refetch()}>{t("Riprova appuntamenti")}</Button></div>
           : <>
-            {active.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessun appuntamento aperto.")}</p> : <div className="divide-y">{(showAll ? active : active.slice(0, 3)).map(row)}</div>}
-            {active.length > 3 && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? t("Mostra meno") : t("Mostra altri ({n})", { n: active.length - 3 })}</Button>}
-            {history.length > 0 && <details className="border-t pt-2"><summary className="cursor-pointer py-2 text-xs text-muted-foreground">{t("Storico appuntamenti ({n})", { n: history.length })}</summary><div className="divide-y">{history.map(row)}</div></details>}
+            {active.length === 0 ? <p className="da-fare-vuoto px-4 py-3 text-sm text-muted-foreground">{t("Nessun appuntamento aperto.")}</p> : (showAll ? active : active.slice(0, 3)).map(row)}
+            {active.length > 3 && <Button variant="ghost" size="sm" className="w-full rounded-none text-xs font-semibold text-[color:var(--blu)]" aria-expanded={showAll} onClick={() => setShowAll(value => !value)}>{showAll ? t("Mostra meno") : t("Mostra altri ({n})", { n: active.length - 3 })}</Button>}
           </>}
-      </CardContent>
-    </Card>
-    <AppointmentDialog open={dialogOpen} onOpenChange={setDialogOpen} appointment={editing}
+        {dopo}
+        {!isLoading && !isError && history.length > 0 && <details><summary className="cursor-pointer px-4 py-2 text-xs text-muted-foreground">{t("Storico appuntamenti ({n})", { n: history.length })}</summary><div className="divide-y border-t">{history.map(row)}</div></details>}
+      </div>
+    </section>
+    {finestra.montata && <AppointmentDialog open={dialogOpen} onOpenChange={setDialogOpen} appointment={editing}
       onSaved={refresh} onDeleted={refresh} defaultOrderId={orderId} defaultAddress={defaultAddress}
-      defaultAppointmentType="sopralluogo_preventivo" showOrderSelect={false} hideMarketingFields requireTime />
+      defaultAppointmentType="sopralluogo_preventivo" showOrderSelect={false} hideMarketingFields requireTime />}
   </>;
 }

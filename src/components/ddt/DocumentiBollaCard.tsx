@@ -274,7 +274,7 @@ export function DocumentiBollaCard({
         )}
 
         {rifiutati.length > 0 && (
-          <div className="rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+          <div className="rounded-md border border-orange-200 bg-card px-2.5 py-1.5 text-xs">
             {rifiutati.map((r) => (
               <p key={r}>{r}</p>
             ))}

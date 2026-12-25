@@ -1,6 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { isRapportinoQueryKey } from "@/lib/orders/refreshRapportinoQueries";
 import { isPurchasingQuery } from "@/lib/orders/financialRefresh";
+import { queryKeys } from "@/lib/queryKeys";
 import { leggiRapportiniApprovati, leggiMaterialiDichiarati } from "@/lib/distinta/rapportiniApprovati";
 
 const q = vi.hoisted(() => ({
@@ -36,6 +37,8 @@ it("esclude il rapporto aperto su tutte le pagine e non restituisce totali parzi
 it("aggiorna il piano e i fabbisogni dopo una variazione agli acquisti", () => {
   expect(isPurchasingQuery(["fabbisogno-materiali", "azienda", "tutte"])).toBe(true);
   expect(isPurchasingQuery(["piano-acquisti-computo", "azienda", "commessa"])).toBe(true);
+  // La testata dell'ordine restava «Inviato» dopo aver confermato la consegna (23/12/2026).
+  expect(isPurchasingQuery(queryKeys.purchaseOrders.detail("ordine"))).toBe(true);
 });
 
 it("il rapportino aggiorna la commessa e il totale della sola azienda interessata", () => {

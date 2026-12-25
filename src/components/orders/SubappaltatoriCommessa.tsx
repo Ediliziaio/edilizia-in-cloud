@@ -173,7 +173,7 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
         titolo={[selezionata.uscita.controparte,selezionata.uscita.riferimento,selezionata.uscita.descrizione].filter(Boolean).join(" · ")}
         chiudi={()=>setConfronto(null)} />}
       {costoAperto && <ExpensePaymentDialog key={costoAperto} costId={costoAperto} onClose={() => setCostoAperto(null)} />}
-      <RiquadroCommessa
+      <RiquadroCommessa vista
         icona={<Users className="h-5 w-5 text-primary" aria-hidden="true" />}
         titolo={t("Subappaltatori e ditte")} conteggio={righe.length}
         numeri={righe.length > 0 ? (
@@ -195,9 +195,10 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
         ) : (
           <TabellaCommessa nome="subappalti" ordinamentoIniziale={null} etichetta={t("Subappaltatori e ditte")} righe={mostrate} chiave={(r) => r.uscita.chiave}
             barra={<>
-              {/* Con una ditta sola i filtri non filtrano niente. */}
-              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro} onScegli={setFiltro} voci={filtri} />}
               <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca ditta o contratto")} />
+              {/* Con una ditta sola i filtri non filtrano niente. */}
+              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => setFiltro(c === "tutte" ? null : c as typeof filtro)}
+                voci={[{ chiave: "tutte", etichetta: t("Tutte"), valore: righe.length, sempre: true }, ...filtri]} />}
             </>}
             vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Nessun risultato")}</p>}
             onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />

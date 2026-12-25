@@ -244,7 +244,6 @@ export function SmsAutomationForm({
             <Button
               type="submit"
               disabled={isPending}
-              className="bg-eic-navy hover:bg-[#162d4a] text-white"
             >
               {isPending ? t("Salvataggio…") : defaultValues ? t("Salva modifiche") : t("Crea automazione")}
             </Button>

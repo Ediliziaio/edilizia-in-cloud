@@ -271,3 +271,9 @@ describe("l'elenco", () => {
     }
   });
 });
+
+it("un costo sul suo ordine non è «senza fase» se gli articoli dell'ordine hanno la fase", () => {
+  const costi = [costo({ order_work_phase_id: null, fase_da_articoli: true }), costo({ id: "c2", amount: 500, order_work_phase_id: null })];
+  const { controllo } = solo(pulita({ costi }), "costi_senza_fase");
+  expect(controllo).toMatchObject({ righe: 1, importo: 500, ids: ["c2"] });
+});

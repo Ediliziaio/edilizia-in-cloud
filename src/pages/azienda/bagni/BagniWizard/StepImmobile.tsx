@@ -3,12 +3,13 @@
  * L'indirizzo dei lavori (via, città, CAP, provincia) sta nel passo Cliente.
  *
  * Campi: tipo immobile, superficie mq,
- * anno e piani, tipo intervento (select) e vincoli/note. Tutti controllati,
+ * anno e piani dove servono (`passoDati.ts`), tipo intervento (select) e vincoli/note. Tutti controllati,
  * salvano sul progetto via `onChange`.
  *
  * NB: la tabella `bgn_progetti` non ha una colonna dedicata "vincoli": usiamo
  * il campo generale `note` del progetto per annotare vincoli edilizi/condominiali.
  */
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { CampoDecimale } from "@/components/ui/campo-decimale";
@@ -25,6 +26,8 @@ import type { BgnProgetto } from "@/types/bagni";
 import type { BgnFormPatch } from "./types";
 import type { SalesIntervention } from "@/lib/moduli-vendita/areas";
 import { InterventoScelto } from "@/components/moduli/InterventoScelto";
+import { CampiAnnoPiani } from "@/components/moduli/CampiAnnoPiani";
+import { chiedeAnnoEPiani } from "@/lib/moduli/passoDati";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -86,7 +89,7 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
   // Dal sopralluogo: cosa è diverso da quello che c'è scritto qui, e i m² al netto di porte e finestre.
   const diversi = rilievo ? differenzeLocale(form, rilievo.dati) : [];
   const netto = rilievo?.misure && form.perimetro_ml
-    ? mqRivestimento(form.perimetro_ml, form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, rilievo.misure.aperture) : null;
+    ? mqRivestimento(form.perimetro_ml, form.altezza_rivestimento_m ?? ALTEZZA_RIVESTIMENTO_DI_SERIE_M, rilievo.misure.aperture, rilievo.misure.zoneRivestimento) : null;
   const num = (n: number | null) => (n == null ? "—" : n.toLocaleString(intlCampo(), { maximumFractionDigits: 2 }));
   const ETICHETTE_LOCALE = { immobile_superficie_mq: "Superficie", perimetro_ml: "Perimetro", altezza_rivestimento_m: "Altezza rivestimento" } as const;
   const riallinea = () => { for (const d of diversi) onChange(d.campo, d.nelRilievo); };
@@ -106,6 +109,8 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
             </p>
           </div>
         </div>
+
+        <PassoFacoltativo />
 
         {rilievo && (rilievo.codice || rilievo.titoloPianta) && (
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-[11px] text-emerald-950 max-sm:rounded-none max-sm:border-x-0 max-sm:px-0 max-sm:bg-transparent">
@@ -185,31 +190,11 @@ export default function StepImmobile({ form, onChange, model, rilievo }: Props) 
               className="h-9 tabular-nums"
             />
           </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Anno")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              value={form.immobile_anno ?? ""}
-              onChange={(e) => onChange("immobile_anno", toInt(e.target.value))}
-              placeholder="1975"
-              className="h-9 tabular-nums"
-            />
-          </div>
-          <div className="col-span-6 sm:col-span-3">
-            <Label className="text-xs">{tr("Piani")}</Label>
-            <Input
-              type="number"
-              step={1}
-              inputMode="numeric"
-              min={0}
-              value={form.immobile_piani ?? ""}
-              onChange={(e) => onChange("immobile_piani", toInt(e.target.value))}
-              placeholder="1"
-              className="h-9 tabular-nums"
-            />
-          </div>
+          <CampiAnnoPiani
+            chiede={chiedeAnnoEPiani("bagni", model?.id, form.tipo_intervento)}
+            anno={form.immobile_anno} onAnno={(v) => onChange("immobile_anno", v)}
+            piani={form.immobile_piani} onPiani={(v) => onChange("immobile_piani", v)}
+          />
         </div>
 
         {/* ─── Calcolatore rivestimenti ───────────────────────────────────────── */}

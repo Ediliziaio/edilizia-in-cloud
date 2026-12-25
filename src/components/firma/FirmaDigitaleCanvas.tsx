@@ -208,7 +208,7 @@ export function FirmaDigitaleCanvas({
           type="button"
           onClick={handleConferma}
           disabled
-          className="gap-2 bg-eic-navy hover:bg-[#162d4a] opacity-50 cursor-not-allowed"
+          className="gap-2 opacity-50 cursor-not-allowed"
         >
           <Check className="h-4 w-4" />
           {t("Conferma firma")}

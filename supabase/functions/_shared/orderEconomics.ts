@@ -109,7 +109,7 @@ export function assessOrderEconomicsQuality(input: {
   sourceAvailable: boolean;
   actual: CanonicalOrderEconomics;
   items: EconItem[];
-  employees: { total_cost: number; cost_preventivo?: number | null }[];
+  employees: { total_cost: number; cost_preventivo?: number | null; unpriced?: boolean }[];
   teams: { total_cost: number; vat_rate?: number | null }[];
 }): EconomicsQuality {
   const issues: EconomicsQualityIssue[] = [];
@@ -156,7 +156,10 @@ export function assessOrderEconomicsQuality(input: {
     });
   }
 
-  const employeesWithoutCost = employees.filter((employee) => finite(employee.total_cost) <= 0).length;
+  // Un aggregato può contenere ore a costo zero anche con un totale positivo.
+  // Non attribuire un conteggio di persone alla segnalazione booleana della RPC.
+  const aggregateUnpriced = employees.some(employee => employee.unpriced === true);
+  const employeesWithoutCost = employees.filter(employee => employee.unpriced ?? (finite(employee.total_cost) <= 0)).length;
   const laborWithoutBudget = employees.filter((employee) => employee.cost_preventivo !== undefined && finite(employee.cost_preventivo) <= 0).length;
   if (laborWithoutBudget > 0) {
     issues.push({ code: "labor_without_budget", label: `${laborWithoutBudget} assegnazioni di manodopera senza costo previsto`, count: laborWithoutBudget });
@@ -164,8 +167,9 @@ export function assessOrderEconomicsQuality(input: {
   if (employeesWithoutCost > 0) {
     issues.push({
       code: "employees_without_cost",
-      label: `${employeesWithoutCost} ${employeesWithoutCost === 1 ? "operaio senza costo" : "operai senza costo"}`,
-      count: employeesWithoutCost,
+      label: aggregateUnpriced ? "Ore lavorate senza costo" :
+        `${employeesWithoutCost} ${employeesWithoutCost === 1 ? "operaio senza costo" : "operai senza costo"}`,
+      ...(!aggregateUnpriced && { count: employeesWithoutCost }),
     });
   }
 

@@ -98,6 +98,7 @@ export function usePrevistoReale(orderId: string, abilitato: boolean, date: { in
       const quote = costiDiretti.data?.costi ? ripartisciCostiDiretti({ costi: costiDiretti.data.costi, fasi: phases, ditte: costiDiretti.data.ditte, contratti: costiDiretti.data.contratti }) : [];
       const e = economiaFasi({
         fasi: phases, righe: materials, assegnazioni: allAssignments,
+        registrazioniOda: costiMateriali.data?.registrazioniOda,
         acquisti: costiMateriali.data?.acquisti, movimenti: costiMateriali.data?.movimenti,
         posaPerFase: posaPerFaseDi(costiMateriali.data?.rapportini, materials), costiDiretti: quote,
       });

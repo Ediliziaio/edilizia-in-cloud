@@ -17,7 +17,7 @@ import { ETICHETTA_STATO_MATERIALE } from "@/lib/distinta/statoMateriale";
 import { acquistabile, ETICHETTA_STATO_FASE } from "@/lib/distinta/statiFase";
 import { CODE_MATERIALI, nellaCodaMateriali, prontoDaOrdinare, quoteGiacenzaMateriali, type CodaMateriali } from "@/lib/distinta/registroMaterialiOperazione";
 import { ODA_STATUS_COLORS, ODA_STATUS_LABELS } from "@/lib/odaStatus";
-import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import { cercaNellOperazione, paginaRegistro, RIGHE_REGISTRO } from "@/lib/orders/generali/registroOperazione";
 import { unitaMateriale, type ProcurementItem } from "@/lib/orders/materialProcurement";
 import { dataBreve } from "../piano/formato";
@@ -37,7 +37,8 @@ function StatoOrdiniMateriale({ riga }: { riga: RegistroMateriale }) {
   const t = useT();
   const parziale = !riga.piano.review && riga.acquisto.stato === "ordinato" && riga.piano.issued > 0
     && riga.piano.issued < Number(riga.quantity);
-  const stato = riga.piano.daScorta > 0 && riga.acquisto.stato === "da_ordinare"
+  const soloScorta = riga.piano.daScorta > 0 && !riga.piano.covered && !riga.piano.senzaOrdine && riga.acquisto.stato !== "installato";
+  const stato = soloScorta
     ? (riga.piano.remaining > 0 ? t("Scorta parziale") : t("Da scorta"))
     : parziale ? t("Ordinato in parte") : riga.stock_item_id && riga.acquisto.stato === "da_ordinare"
     ? t("Da magazzino") : t(ETICHETTA_STATO_MATERIALE[riga.acquisto.stato]);
@@ -85,12 +86,12 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
   const richiestaVista = params.get("vista-materiali");
   const vista: VistaArticoli = richiestaVista === "fornitori" || richiestaVista === "magazzino" ? richiestaVista : "fasi";
   const gruppoRichiesto = params.get("gruppo-materiali");
-  const richiesta = generale.modello === "appalto" ? "" : params.get("materiali-edificio") ?? "";
+  const richiesta = eImmobiliare(generale.modello) ? params.get("materiali-edificio") ?? "" : "";
   const ricerca = (params.get("materiali-ricerca") ?? "").trim().slice(0, 100);
   const pagina = paginaRegistro(params.get("materiali-pagina"));
   const richiestaCoda = params.get("materiali-coda");
   const coda = richiestaCoda && Object.hasOwn(CODE_MATERIALI, richiestaCoda) ? richiestaCoda as CodaMateriali : "tutti";
-  const edificiQuery = useEdificiPriorita(generale.modello === "appalto" ? undefined : generale.id);
+  const edificiQuery = useEdificiPriorita(eImmobiliare(generale.modello) ? generale.id : undefined);
   const edificioDi: ReadonlyMap<string, string> = useMemo(() => new Map((edificiQuery.data ?? []).flatMap(u => u.edificio ? [[u.order_id, u.edificio] as const] : [])), [edificiQuery.data]);
   const edifici = [...new Set(edificioDi.values())].sort((a, b) => a.localeCompare(b, "it", { numeric: true }));
   const edificio = edifici.includes(richiesta) ? richiesta : "";
@@ -174,7 +175,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     { chiave: "previsti", titolo: t("Previsti"), destra: true, valore: (r) => Number(r.quantity) || 0 },
     { chiave: "bozza", titolo: t("In bozza"), destra: true, valore: (r) => r.piano.drafted },
     { chiave: "ordinati", titolo: t("Ordinati"), destra: true, valore: (r) => r.piano.issued },
-    { chiave: "arrivati", titolo: t("Arrivati"), destra: true, valore: (r) => (r.acquisto.unitaDaVerificare ? null : r.piano.received) },
+    { chiave: "arrivati", titolo: t("Arrivati"), destra: true, valore: (r) => (r.acquisto.unitaDaVerificare ? null : r.piano.received + r.piano.senzaOrdine) },
     ...(quote ? [
       { chiave: "riservati", titolo: t("Riservati o prelevati"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.riservata ?? null },
       { chiave: "libero", titolo: t("Libero suggerito"), destra: true, valore: (r: RegistroMateriale) => quote.get(r.id)?.suggerita ?? null },
@@ -220,7 +221,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
     <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1.5">
       <div role="group" aria-label={t("Coda dei materiali")} className="flex flex-wrap gap-1">
         {(Object.entries(CODE_MATERIALI) as [CodaMateriali, string][]).map(([id, label]) =>
-          <Button key={id} type="button" size="sm" variant={coda === id ? "default" : "outline"} className="h-7 px-2 text-xs"
+          <Button key={id} type="button" size="sm" variant={coda === id ? "scelta" : "outline"} className="h-7 px-2 text-xs"
             aria-pressed={coda === id} onClick={() => aggiornaFiltro("materiali-coda", id === "tutti" ? "" : id)}>{t(label)}</Button>)}
         {apriProposte && <Button type="button" size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setProposte(true)}>{t("Proposte dal computo")}</Button>}
       </div>
@@ -288,7 +289,7 @@ export default function MaterialiOperazione({ riepilogo, apri, genera, apriPropo
             previsti: <td className="text-right tabular-nums">{quantita(Number(riga.quantity) || 0, riga)}</td>,
             bozza: <td className="text-right tabular-nums">{quantita(riga.piano.drafted, riga)}</td>,
             ordinati: <td className="text-right tabular-nums">{quantita(riga.piano.issued, riga)}</td>,
-            arrivati: <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received, riga)}</td>,
+            arrivati: <td className="text-right tabular-nums">{riga.acquisto.unitaDaVerificare ? "—" : quantita(riga.piano.received + riga.piano.senzaOrdine, riga)}</td>,
             riservati: <td className="text-right tabular-nums">
                 {giacenza?.riservata ? t("{quantita} riservati", { quantita: quantita(giacenza.riservata, riga) }) : "—"}
                 {!!giacenza?.prelevata && <span className="block text-[11px] text-muted-foreground">{t("{quantita} prelevati", { quantita: quantita(giacenza.prelevata, riga) })}</span>}

@@ -18,37 +18,34 @@ import { logger } from "@/utils/logger";
 import { NuovoOdaCommessaDialog } from "./NuovoOdaCommessaDialog";
 import { LinkExistingPurchaseOrderDialog } from "./LinkExistingPurchaseOrderDialog";
 import { useDDTCountsByPO } from "@/hooks/useDDTRicezione";
-import { avanzamentoOrdine, type ProcurementItem } from "@/lib/orders/materialProcurement";
+import { arrivatoOrdine, avanzamentoOrdine, type ProcurementItem } from "@/lib/orders/materialProcurement";
 import { usePermissions } from "@/hooks/usePermissions";
 import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { OdaDocumentiDialog, type OdaDellaFinestra } from "./OdaDocumentiDialog";
 import { dataIt } from "./OrderDocumentiFornitore";
-import { RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
+import { CELLA_VUOTA, RiquadroCommessa, TabellaCommessa, type ColonnaTabella } from "./TabellaCommessa";
+import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
 
 import {
   ODA_STATUS_LABELS as STATUS_LABELS,
   ODA_STATUS_COLORS as STATUS_COLORS,
 } from "@/lib/odaStatus";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/**
- * Bolle arrivate: ricevute, già controllate, con merce non conforme o parziali (comunque arrivate).
- * Una bolla resta «parziale» quando l'ordine non era ancora completo al suo arrivo.
- */
-const ddtArrivati = (a: { ricevuti: number; verificati: number; non_conformi: number; parziali?: number }) =>
-  a.ricevuti + a.verificati + a.non_conformi + (a.parziali ?? 0);
-
+const cifra = (n: number) => n.toLocaleString(intlCampo(), { maximumFractionDigits: 3, useGrouping: true });
 
 interface OrdineCollegato {
   id: string;
   oda_number: string;
   status: string;
+  /** Imponibile: è quello che la commessa paga davvero, come nelle altre viste. */
+  subtotal: number | null;
   total: number;
   issue_date: string | null;
   expected_delivery_date: string | null;
   delivery_warehouse_id: string | null;
   suppliers: { name: string } | null;
-  righe: Array<{ quantity: number; quantity_received: number }> | null;
+  righe: Array<{ quantity: number; quantity_received: number; unit_of_measure: string | null }> | null;
 }
 
 interface LinkedPurchaseOrdersCardProps {
@@ -62,6 +59,7 @@ interface LinkedPurchaseOrdersCardProps {
 export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo }: LinkedPurchaseOrdersCardProps) {
   const t = useT();
   const aspetto = useAspettoOperativo();
+  const naviga = useNavigaDocumento();
   const { effectiveCompany } = useAuth();
   const queryClient = useQueryClient();
   const companyId = effectiveCompany?.id;
@@ -99,7 +97,6 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
       refreshMaterialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ["linked-purchase-orders", orderId] });
       queryClient.invalidateQueries({ queryKey: ["unlinked-purchase-orders", companyId] });
-      queryClient.invalidateQueries({ queryKey: ["oes-oda", orderId] });
       toast.success(t("OdA scollegato dalla commessa"));
       setUnlinkTarget(null);
     },
@@ -114,7 +111,7 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
     queryFn: async () => {
       const { data, error } = await supabase
         .from("purchase_orders")
-        .select("id, oda_number, status, total, issue_date, expected_delivery_date, delivery_warehouse_id, suppliers(name), righe:purchase_order_items(quantity, quantity_received)")
+        .select("id, oda_number, status, subtotal, total, issue_date, expected_delivery_date, delivery_warehouse_id, suppliers(name), righe:purchase_order_items(quantity, quantity_received, unit_of_measure)")
         .eq("order_id", orderId).eq("company_id", companyId!)
         .order("created_at", { ascending: false });
       if (error) throw error;
@@ -124,38 +121,45 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
   });
 
   // DDT aggregato per ODA — evidenzia stato ricezione nei collegamenti
-  const { data: ddtCounts = {} } = useDDTCountsByPO();
+  const { data: ddtCounts, isError: bolleNonLette } = useDDTCountsByPO();
 
   const colonne: ColonnaTabella<OrdineCollegato>[] = [
     { titolo: t("Ordine"), principale: true, cella: (po) => (
-      <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId)} className="font-mono font-medium underline-offset-2 hover:underline" aria-label={t("Apri l'ordine d'acquisto {numero}", { numero: po.oda_number })}>
+      <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId)} className="font-medium underline-offset-2 hover:underline" aria-label={t("Apri l'ordine d'acquisto {numero}", { numero: po.oda_number })}>
         {po.oda_number}
       </Link>
     ) },
     { titolo: t("Data"), cella: (po) => <span className="whitespace-nowrap">{dataIt(po.issue_date)}</span> },
-    { titolo: t("Fornitore"), cella: (po) => po.suppliers?.name || "—" },
+    { titolo: t("Fornitore"), cella: (po) => po.suppliers?.name ? <span className="commessa-troncato" title={po.suppliers.name}>{po.suppliers.name}</span> : "—" },
     { titolo: t("Stato"), cella: (po) => (
       <Link to={percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId)} title={t("Apri per cambiare lo stato")} aria-label={t("Cambia lo stato dell'ordine {numero}", { numero: po.oda_number })}>
         <Badge className={`whitespace-nowrap border-0 text-xs ${STATUS_COLORS[po.status] || ""}`}>{STATUS_LABELS[po.status] ? t(STATUS_LABELS[po.status]) : po.status}<ChevronDown className="ml-1 h-3 w-3" aria-hidden="true" /></Badge>
       </Link>
     ) },
     { titolo: t("Arrivato"), cella: (po) => {
-      const a = avanzamentoOrdine(po, oggi);
-      const ddt = ddtCounts[po.id];
+      const a = arrivatoOrdine(po.righe);
+      const ddt = ddtCounts?.[po.id];
+      // Le bolle si contano e basta: quanta merce è arrivata lo dicono le quantità, non i documenti.
+      const bolle = !ddtCounts ? t(bolleNonLette ? "Bolle non lette" : "Lettura…") : !ddt?.total ? t("Nessuna bolla") : ddt.total === 1 ? t("1 bolla") : t("{n} bolle", { n: ddt.total });
       return (
-        <button type="button" className="text-left text-xs text-muted-foreground underline-offset-2 hover:underline" aria-label={t("Bolle e fatture dell'ordine {numero}", { numero: po.oda_number })}
+        <button type="button" className="text-left underline-offset-2 hover:underline max-sm:text-right" aria-label={t("Bolle e fatture dell'ordine {numero}", { numero: po.oda_number })}
           onClick={() => setOdaAperto({ id: po.id, oda_number: po.oda_number, status: po.status, total: po.total, fornitore: po.suppliers?.name ?? null })}>
-          {a.righeTotali > 0 && <p className="whitespace-nowrap">{t("{arrivate}/{totali} righe", { arrivate: a.righeArrivate, totali: a.righeTotali })}</p>}
-          {ddt && ddt.total > 0 && <p className={`whitespace-nowrap ${ddt.parziali > 0 || ddt.non_conformi > 0 ? "text-amber-700" : ""}`} title={ddt.non_conformi > 0 ? t("{n} non conformi", { n: ddt.non_conformi }) : undefined}>{ddtArrivati(ddt)}/{ddt.total} DDT</p>}
+          {a && <span className="block whitespace-nowrap tabular-nums">{a.modo === "quantita"
+            ? t("{n} di {tot} {unita}", { n: cifra(a.arrivato), tot: cifra(a.ordinato), unita: a.unita })
+            : t("{n} di {tot} righe", { n: a.arrivato, tot: a.ordinato })}</span>}
+          <span className="block whitespace-nowrap text-xs text-muted-foreground">{bolle}
+            {!!ddt?.non_conformi && <span className="text-orange-800 dark:text-orange-300"> · {ddt.non_conformi === 1 ? t("1 non conforme") : t("{n} non conformi", { n: ddt.non_conformi })}</span>}</span>
         </button>
       );
     } },
-    { titolo: t("Consegna"), cella: (po) => {
+    { titolo: t("Consegna"), soloSePiena: true, cella: (po) => {
       const a = avanzamentoOrdine(po, oggi);
-      if (!a.aperto || !po.expected_delivery_date) return <span className="text-muted-foreground">—</span>;
-      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-amber-700 dark:text-amber-400" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
+      if (!a.aperto || !po.expected_delivery_date) return CELLA_VUOTA;
+      return <span className={a.inRitardo ? "whitespace-nowrap font-medium text-orange-800 dark:text-orange-300" : "whitespace-nowrap"}>{a.inRitardo ? `${t("In ritardo")}, ` : ""}{dataIt(po.expected_delivery_date)}</span>;
     } },
-    ...(letturaSenzaPrezzi() ? [] : [{ titolo: t("Importo"), destra: true, cella: (po: (typeof linkedPOs)[number]) => <span className="font-medium">{formatCurrency(Number(po.total))}</span> }]),
+    ...(letturaSenzaPrezzi() ? [] : [{ titolo: t("Imponibile"), destra: true, cella: (po: (typeof linkedPOs)[number]) => (
+      <span title={t("{importo} IVA inclusa", { importo: formatCurrency(Number(po.total)) })} className="whitespace-nowrap font-medium">{formatCurrency(Number(po.subtotal ?? po.total))}</span>
+    ) }]),
     { titolo: t("Azioni"), destra: true, senzaEtichetta: true, cella: (po) => (
       <div className="flex items-center justify-end gap-1">
         {avanzamentoOrdine(po, oggi).aperto && canEditOrders && (
@@ -176,16 +180,16 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
 
   return (
     <>
-    <RiquadroCommessa
-      icona={<Package className="h-5 w-5 text-primary" aria-hidden="true" />}
+    <RiquadroCommessa vista
+      icona={<Package aria-hidden="true" />}
       descrizione={t("Acquisti della commessa, consegne previste e documenti collegati.")}
-      titolo={t("Ordini ai fornitori")} conteggio={linkedPOs.length}
+      titolo={t("Ordini d’acquisto")} conteggio={linkedPOs.length}
       azioni={<>
         <Button variant="outline" size="sm" disabled={!canEditOrders} onClick={() => setLinkDialogOpen(true)}>
-          <Link2 className="mr-1.5 h-4 w-4" />{t("Collega OdA")}
+          <Link2 className="h-4 w-4" />{t("Collega ordine")}
         </Button>
         {canEditOrders && canViewCosts && (
-          <Button size="sm" onClick={() => setNuovoOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{t("Nuovo ordine")}</Button>
+          <Button size="sm" onClick={() => setNuovoOpen(true)}><Plus className="h-4 w-4" />{t("Nuovo ordine")}</Button>
         )}
       </>}
       numeri={riepilogo}
@@ -196,9 +200,12 @@ export function LinkedPurchaseOrdersCard({ orderId, orderCode, items, riepilogo 
       ) : isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">{t("Impossibile caricare gli ordini collegati.")}<Button size="sm" variant="outline" disabled={isFetching} onClick={() => refetch()}>{t("Riprova")}</Button></div>
       ) : linkedPOs.length === 0 ? (
-        <p className="commessa-empty text-sm text-muted-foreground">{t("Nessun ordine d'acquisto collegato.")}</p>
+        <p className="commessa-empty text-sm text-muted-foreground">
+          {t("Nessun ordine d'acquisto collegato.")}{!items.length && ` ${t("Aggiungi gli articoli e scegli il fornitore oppure la giacenza. Poi prepara l’ordine, registra le ricezioni e collega le uscite verso il cantiere.")}`}
+        </p>
       ) : (
-        <TabellaCommessa etichetta={t("Ordini ai fornitori")} colonne={colonne} righe={linkedPOs} chiave={(po) => po.id} />
+        <TabellaCommessa etichetta={t("Ordini d’acquisto")} colonne={colonne} righe={linkedPOs} chiave={(po) => po.id}
+          onRiga={(po) => naviga(percorsoDocumentoGenerale(`/azienda/ordini-acquisto/${po.id}`, aspetto?.generaleId))} />
       )}
     </RiquadroCommessa>
 

@@ -151,7 +151,7 @@ export default function CarichiDaRegistrareCard({ companyId }: { companyId: stri
           </div>
         ) : null}
         {!isLoading && list.length === 0 ? (
-          <div className="rounded-xl border border-dashed bg-muted/30 p-6 text-center text-sm text-muted-foreground">
+          <div className="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground">
             {t("Nessun DDT da cantiere in attesa di registrazione.")}
           </div>
         ) : null}

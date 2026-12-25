@@ -90,6 +90,7 @@ export const INITIAL: WizardData = {
   pannello_id: null,
   inverter_id: null,
   accumulo_id: null,
+  dettagli_componenti: {},
   kit_bundle_id: null,
   kit_nome: null,
   kit_prezzo: null,
@@ -100,7 +101,7 @@ export const INITIAL: WizardData = {
   prodotti_extra: [],
   manodopera_righe: [],
   servizi_righe: [],
-  finanziamento_modalita: "rate",
+  finanziamento_modalita: "cash",
   sconto_tipo: "pct",
   sconto_valore: null,
   tabella_finanziamento_id: null,
@@ -117,6 +118,8 @@ export const INITIAL: WizardData = {
   // Condizioni contrattuali: come il modello dell'azienda, finché non si decide diversamente per questo preventivo.
   condizioni_nel_pdf: null,
   condizioni_testo: null,
+  contratto_valori: null,
+  condizioni_origine: null,
 };
 
 /** Preset rapidi per la modalità di pagamento diretto (Fase 6). */

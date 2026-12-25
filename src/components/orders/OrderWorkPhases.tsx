@@ -25,6 +25,10 @@ import { ripartisciCostiDiretti } from "@/lib/orders/costiDirettiFasi";
 import { MezziPrevistiSintesi } from "@/components/mezzi/MezziPrevistiSintesi";
 import { MezziFaseCantiere, PianoMezziCantiere } from "@/components/mezzi/PianoMezziCantiere";
 import { PianoDalPreventivo } from "@/components/orders/PianoDalPreventivo";
+import { CLASSE_AVVISO_IN_RIGA } from "./classiAvviso";
+import { FiltriSezione, NumeriSezione, TestataSezione, type NumeroSezione } from "./SezioneCommessa";
+import { StatoPill } from "./TabellaCommessa";
+import { EmptyRow } from "./EmptyRow";
 import { NewPhaseMaterial } from "./NewPhaseMaterial";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -34,7 +38,6 @@ import {
   Plus,
   Loader2,
   Pencil,
-  Check,
   Trash2,
   Truck,
   AlertTriangle,
@@ -47,15 +50,19 @@ import {
   CalendarDays,
   MessageSquare,
   MoreHorizontal,
+  Users,
   UsersRound,
   Building2,
   FileUp,
+  Package,
   ShieldCheck,
 } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { toast } from "sonner";
 import { percentualeDaQuantita } from "@/lib/orders/sottofasi";
-import { userErrorMessage } from "@/lib/userErrorMessage";
+import { messaggioErrore as messaggioLeggibile } from "@/lib/messaggioErrore";
+import { EccezioneVenduto, useVendutoOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { oltreContratto, salvaVoceConVenduto, VendutoNonConfermato, vendutoFaseConVoce, type CambioVenduto } from "@/lib/orders/limiteVenduto";
 import { differenceInCalendarDays, format, isValid, parseISO } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
 import { dipendentiCosti } from "@/lib/authorization/consultazioniAccess";
@@ -289,7 +296,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     externalTeams,
     addPhase,
     applyTemplate,
-    updatePhase, spostaDate, piano:condiviso,
+    updatePhase, scriviVenduto, spostaDate, piano:condiviso,
     riordinaFasi,
     deletePhase, deletePhases,
     addAssignment,
@@ -385,6 +392,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       righe: materials,
       assegnazioni: allAssignments,
       acquisti: costiMateriali?.acquisti,
+      registrazioniOda: costiMateriali?.registrazioniOda,
       movimenti: costiMateriali?.movimenti,
       posaPerFase,
       vociPreviste,
@@ -468,7 +476,21 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     const c={id:f.id,nome:f.name,prima:f.start_date,fine:f.end_date,dal,al};
     return spostaDate.mutateAsync([{...c,sotto:spostaSottofasi(c,voci,lav)}]);
   }
-  function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]) {
+  const venduto = useVendutoOltreContratto({
+    orderId, companyId: effectiveCompany?.id,
+    scrivi: scriviVenduto,
+    nomeFase: (id) => phases.find((p) => p.id === id)?.name ?? "",
+  });
+  /** Il venduto della fase quando cambia l'importo di una voce. Un importo di fase personalizzato non segue la somma: `null`. */
+  function vendutoConVoce(riga: { faseId: string; venduto: number | null }, importo: number | null | undefined) {
+    if (importo === undefined || !canEditOrders || !canViewOrderAmounts) return null;
+    const fase = phases.find((p) => p.id === riga.faseId);
+    return fase ? vendutoFaseConVoce(fase.importo_venduto, (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId).map((v) => v.importo), riga.venduto, importo) : null;
+  }
+  const salvaConVenduto = (faseId: string, cambio: CambioVenduto, rifiuto: unknown, salvaRiga: () => Promise<unknown>) =>
+    salvaVoceConVenduto({ cambio, rifiuto, salvaFase: (v) => venduto.salva(faseId, v), ripristinaFase: (v) => scriviVenduto(faseId, v), salvaVoce: salvaRiga });
+  function modificaFase(patch:Parameters<typeof updatePhase.mutate>[0]): void | Promise<boolean> {
+    if(patch.importo_venduto!==undefined && Object.keys(patch).length===2) return venduto.salva(patch.id,patch.importo_venduto);
     if(!("start_date" in patch)&&!("end_date" in patch)) return updatePhase.mutate(patch);
     try { void pianificaFase(patch).catch(()=>toast.error("Date non salvate. Verifica il piano aggiornato.")); }
     catch(e){toast.error((e as Error).message);}
@@ -583,22 +605,24 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   };
 
   const azioneImporta = canEditOrders && showWork && (
-    <Button size="sm" variant={paginaLavorazioni ? "ghost" : "outline"}
+    <Button size="sm" variant="outline"
       className={cn("font-medium", telefono || paginaLavorazioni ? "h-9 px-2.5" : "min-h-9")}
       onClick={() => setImportaAperto(true)}>
       <FileUp className="h-4 w-4" aria-hidden="true" />{paginaLavorazioni ? tr("Importa fasi") : tr("Importa")}
     </Button>
   );
 
+  const azioneAggiungi = canEditOrders && showWork && (
+    // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
+    // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
+    <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn("px-3 font-semibold max-sm:flex-auto max-sm:px-2.5", paginaLavorazioni ? (telefono ? "min-h-10" : "h-9") : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
+      <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
+    </Button>
+  );
+
   const azioniCommessa = (canEditOrders || puoSquadre) ? (
           <>
-            {canEditOrders && showWork && (
-              // Da telefono, con le fasi già fatte, si viene a controllare e aggiornare:
-              // l'arancione pieno resta per la commessa ancora vuota (collaudo 23/11/2026).
-              <Button size="sm" variant={telefono && phases.length > 0 ? "outline" : "default"} className={cn(telefono && phases.length > 0 ? "px-3 font-semibold max-sm:flex-1" : "bg-orange-700 px-3 font-semibold text-white hover:bg-orange-800 max-sm:flex-1", paginaLavorazioni ? "min-h-10" : telefono ? "tap-compact h-9" : "max-sm:min-h-11")} onClick={() => setNewPhaseOpen(true)}>
-                <ListPlus className="h-4 w-4" aria-hidden="true" />{tr("Aggiungi fasi")}
-              </Button>
-            )}
+            {(!paginaLavorazioni || telefono) && azioneAggiungi}
             {!paginaLavorazioni && azioneImporta}
             {canEditOrders && showWork && effectiveCompany?.id && user?.id && importaAperto && (
               <ImportaVociDialog
@@ -611,12 +635,13 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 notaDestinazione={tr("Ogni capitolo diventa una fase, ogni voce una lavorazione. Le fasi che ci sono già si saltano.")}
                 etichettaConferma={(n) => tr(n === 1 ? "Importa {n} voce nelle fasi" : "Importa {n} voci nelle fasi", { n })}
                 onAggiungi={(voci, esito, _letti, fonte) => {
-                  const fasi = fasiDaRighe(righeDaVociComputo(voci), phases.map((p) => p.name));
+                  const fasi = fasiDaRighe(righeDaVociComputo(voci, fonte), phases.map((p) => p.name));
                   const daMandare = fasiPerIlDatabase(fasi, new Set(fasi.map((f) => f.nome)));
                   return importaFasiNelDatabase(orderId, daMandare, fonte?.tipo === "preventivo" ? "preventivo" : "computo",
-                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null)
-                    .then((r) => { avvisaEsitoImport(r); void refetch(); })
-                    .catch((e: unknown) => { throw new Error(userErrorMessage(e, e instanceof Error ? e.message : tr("Riprova."))); });
+                    fonte?.nome ?? esito?.intestazione?.titolo ?? voci[0]?.origine ?? null,
+                    tr)
+                    .then((r) => { avvisaEsitoImport(r, tr); void refetch(); })
+                    .catch((e: unknown) => { throw new Error(messaggioLeggibile(e, tr("Riprova."))); });
                 }}
                 archivioSeparato
                 altreFonti={(carica) => (
@@ -625,7 +650,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
               />
             )}
             {showTeam && (canEditOrders || puoSquadre) && <>
-              <Button size="sm" variant="outline" className={cn("font-semibold", paginaLavorazioni ? "min-h-10" : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
+              <Button size="sm" variant="outline" className={cn("font-semibold max-sm:px-2.5 max-sm:[&_svg]:hidden", paginaLavorazioni ? (telefono ? "min-h-10" : "h-9") : "min-h-9")} onClick={setAssegnaPersona}><UsersRound className="h-4 w-4" aria-hidden="true" />{tr("Assegna")}</Button>
             </>}
             {(!paginaLavorazioni || telefono) && lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
             {canEditOrders && <>
@@ -637,7 +662,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
                 </DialogHeader>
 
                 <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "default" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "default" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
+                  <div className="grid grid-cols-2 gap-2" aria-label={tr("Come aggiungere le fasi")}><Button variant={phaseCreationMode === "manuale" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "manuale"} onClick={() => setPhaseCreationMode("manuale")}>{tr("Scrivi una fase")}</Button><Button variant={phaseCreationMode === "modello" ? "scelta" : "outline"} aria-pressed={phaseCreationMode === "modello"} onClick={() => setPhaseCreationMode("modello")}>{tr("Usa un modello")}</Button></div>
                   {/* Modelli di fasi: quelli dell'azienda (con le sottofasi); finché non sono suoi, gli stessi di sempre */}
                   {phaseCreationMode === "modello" && <ModelliFasiPicker
                     inCorso={applyTemplate.isPending}
@@ -850,7 +875,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     return passaggi;
   };
 
-  const renderOrganizza = (renderVoce?: (id: string, onChiudi: () => void) => ReactNode) => {
+  const renderOrganizza = (renderVoce?: (id: string, onChiudi: () => void, parte?: "chi") => ReactNode) => {
     if (!organizza || aziendaPopup !== effectiveCompany?.id) return null;
     const bersagli = albero.filter((a) => organizza.ids.includes(a.id));
     const attiva = albero.find((a) => a.id === organizza.attiva);
@@ -899,31 +924,27 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       } : undefined} />;
     const risorseFase = fase ? mezziPerFase.get(fase.id) ?? [] : [];
     const vaiA = (sezione: SezioneLavoro, subappalto?: AperturaSubappalto) => setOrganizza({ ...organizza, sezione, subappalto });
-    const collegamenti = fase && (
-      <section className="space-y-2 rounded-lg border bg-slate-50/70 p-3" aria-label={tr("Collegamenti della lavorazione")}>
-        <h4 className="text-sm font-semibold">{tr("Risorse collegate")}</h4>
-        {(canViewMezzi || isAdmin) && <div className="space-y-1.5">
-          {!voce && <MezziPrevistiSintesi orderId={orderId} faseId={fase.id} oggi={oggi} />}
-          {!voce && risorseFase.map((m) => <div key={m.id} className="flex gap-2 text-sm">
-            <Truck className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-            <div><p className="font-medium">{m.nome}{m.targa ? ` · ${m.targa}` : ""}</p>
-              <p className="text-xs text-muted-foreground">{m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</p></div>
-          </div>)}
-          <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => vaiA("mezzi")}>
-            <Truck className="h-3.5 w-3.5" />{tr("Mezzi e attrezzature")}
-          </Button>
-        </div>}
-        <div className="flex flex-wrap gap-1.5">
-          {!voce && <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => vaiA("materiali")}>
-            {tr("Materiali · {n}", { n: materialsByPhase.get(fase.id)?.length ?? 0 })}
-          </Button>}
-          {!voce && <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => vaiA("note")}>
-            {tr("Note · {n}", { n: notePerFase.get(fase.id)?.length ?? 0 })}
-          </Button>}
-          {onApriCronoprogramma && <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => { chiudiOrganizza(); onApriCronoprogramma(); }}>{tr("Cronoprogramma")}</Button>}
-        </div>
-      </section>
-    );
+    // I mezzi legati alla fase si leggono nel riepilogo; per andare alle altre sezioni ci sono le schede, col numero accanto.
+    const mezziDellaFase = fase && !voce && (canViewMezzi || isAdmin) && <>
+      <MezziPrevistiSintesi orderId={orderId} faseId={fase.id} oggi={oggi} />
+      {risorseFase.length > 0 && <ul aria-label={tr("Mezzi delle persone")} className="flex flex-wrap gap-x-5 gap-y-1 rounded-xl border px-3 py-2 text-xs">
+        {risorseFase.map((m) => <li key={m.id} className="flex items-center gap-1.5">
+          <Truck className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span className="font-medium">{m.nome}{m.targa ? ` · ${m.targa}` : ""}</span>
+          <span className="text-muted-foreground">{m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</span>
+        </li>)}
+      </ul>}
+    </>;
+    const conteggi: Partial<Record<SezioneLavoro, number>> = !fase ? {} : voce
+      ? { chi: attiva?.sottofaseId ? chiSottofasi.dati.perSottofase.get(attiva.sottofaseId)?.length ?? 0 : 0, previsionale: pianiVisibili.length }
+      : {
+        chi: fase.assignments.length + (squadrePerFase.get(fase.id)?.length ?? 0),
+        materiali: materialsByPhase.get(fase.id)?.length ?? 0,
+        note: notePerFase.get(fase.id)?.length ?? 0,
+        previsionale: pianiVisibili.length,
+      };
+    const scoperte = new Set(phases.filter((p) => p.status !== "completata" && !p.assignments.length && !squadrePerFase.get(p.id)?.length
+      && !squadreGeneraliPerFase.get(p.id)?.length).map((p) => p.id));
     const riepilogoSubappalto = puoSubappaltare && sezione === "sottofasi" && attiva &&
       <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id} ambiti={[attiva]} albero={albero} richiedi={bersagli.length===1 && bersagli[0].id===attiva.id ? ()=>vaiA("subappalto","nuova-richiesta") : undefined} apri={() => vaiA("subappalto", "lavorazioni")} />;
     const puoAvanzate = puoModificare && !voce && bersagli.length === 1 && bersagli[0].id === attiva?.id;
@@ -935,7 +956,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     const consentiSquadre = puoSquadre && (!voce || puoModificare) && !erroreSquadre;
     return (
       <OrganizzaLavoroDialog key={`${effectiveCompany?.id}:${orderId}`} apertura={{ ...organizza, sezione }} albero={albero}
-        sezioni={sezioni} occupato={occupato} onChiudi={chiudiOrganizza}
+        sezioni={sezioni} conteggi={conteggi} scoperte={scoperte} occupato={occupato} onChiudi={chiudiOrganizza}
+        onCronoprogramma={onApriCronoprogramma ? () => { chiudiOrganizza(); onApriCronoprogramma(); } : undefined}
         onCambio={(a) => {
           if (a.attiva !== organizza.attiva || a.sezione !== sezione || a.ids !== organizza.ids) setAvanzate(false);
           setOrganizza({ ...a, subappalto: undefined });
@@ -944,9 +966,9 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           <SubappaltoLavorazioni orderId={orderId} companyId={effectiveCompany!.id}
             ambiti={bersagli} albero={albero} apertura={organizza.subappalto} onOccupato={setOccupato} />
         )}
-        {sezione === "previsionale" && fase && <div className="space-y-4">
+        {sezione === "previsionale" && fase && <div className="space-y-3">
           <HrOreFase name={fase.name} assignments={fase.assignments} plan={previsioneSalvata.fasi.get(fase.id)} incompletePlan={previsionale.carica || !!previsionale.errore} />
-          {previsioneSalvata.fasi.has(fase.id) && <div className="rounded-lg border bg-background px-4 py-3 text-sm" aria-label={tr("Costo previsto della fase")}>
+          {previsioneSalvata.fasi.has(fase.id) && <div className="rounded-xl border px-3 py-2 text-[13px]" aria-label={tr("Costo previsto della fase")}>
             {tr("Costo previsto fase")} <strong className="ml-2 tabular-nums">{formatCurrency(economia.perFase.get(fase.id)?.costoPrevisto ?? 0)}</strong>
           </div>}
           {previsioniVisibili}
@@ -973,34 +995,24 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             <Button type="button" size="sm" variant="outline" onClick={() => void chiSottofasi.riprova()}>{tr("Riprova")}</Button>
           </div>}
           {fase && <h4 className="text-sm font-semibold">{tr("Assegnazioni attuali")}</h4>}
-          {voce && renderVoce && <details className="rounded-lg border p-3">
-            <summary className="cursor-pointer text-sm font-semibold">{tr("Dettaglio della voce")}</summary>
-            <div className="mt-3">{renderVoce(organizza.attiva, chiudiOrganizza)}</div>
-          </details>}
+          {voce && renderVoce?.(organizza.attiva, chiudiOrganizza, "chi")}
           {fase && !voce && schedaDi(fase, true, "chi")}
           {previsioniVisibili}
-          {puoAssegnareDitta && <div className="grid grid-cols-2 gap-1 rounded-lg border bg-muted/40 p-1 sm:inline-grid"
-            role="group" aria-label={tr("Tipo di assegnazione")}>
-            <Button type="button" size="sm" variant="ghost" aria-pressed={!assegnaDitta}
-              className={cn("h-auto min-h-9 whitespace-normal px-2 text-left", !assegnaDitta && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}
-              disabled={occupato} onClick={() => { setTipoAssegnazione("interni"); setAvanzate(false); }}>
-              <UsersRound className="size-4 shrink-0" aria-hidden="true" />{tr("Operai e squadre")}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" aria-pressed={assegnaDitta}
-              className={cn("h-auto min-h-9 whitespace-normal px-2 text-left", assegnaDitta && "bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary")}
-              disabled={occupato} onClick={() => { setTipoAssegnazione("ditte"); setAvanzate(false); }}>
-              <Building2 className="size-4 shrink-0" aria-hidden="true" />{tr("Ditte e subappaltatori")}
-            </Button>
+          {(puoModificare || puoSquadre) && <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <h4 className="text-sm font-semibold">{tr("Nuova assegnazione")}</h4>
+            {puoAssegnareDitta && <FiltriSezione modi etichetta={tr("Tipo di assegnazione")} scelto={assegnaDitta ? "ditte" : "interni"}
+              onScegli={(v) => { if (!occupato) { setTipoAssegnazione(v); setAvanzate(false); } }}
+              voci={[{ valore: "interni", nome: tr("Operai e squadre"), icona: <UsersRound className="size-3.5 shrink-0" aria-hidden="true" /> },
+                { valore: "ditte", nome: tr("Ditte e subappaltatori"), icona: <Building2 className="size-3.5 shrink-0" aria-hidden="true" /> }]} />}
           </div>}
-          {!assegnaDitta && puoModificare && !voce && organizza.ids.length === 1 && organizza.ids[0] === organizza.attiva && <TurniLavorazione key={`turni:${organizza.attiva}`} orderId={orderId} faseId={fase?.id ?? null} titolo={fase?.name ?? tr("Intera commessa")} lavorativo={giornoPiano} />}
-          {assegnaDitta && puoSubappaltare && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-primary/20 bg-primary/5 p-3">
-            <p className="text-sm">{bersagli.length ? tr("La richiesta riprende le lavorazioni selezionate.") : tr("Seleziona almeno una lavorazione per chiedere un preventivo.")}</p>
+          {assegnaDitta && puoSubappaltare && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2">
+            <p className="text-[13px]">{bersagli.length ? tr("La richiesta riprende le lavorazioni selezionate.") : tr("Seleziona almeno una lavorazione per chiedere un preventivo.")}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <Button size="sm" variant="ghost" disabled={occupato} onClick={() => vaiA("subappalto")}>{tr("Vedi richieste")}</Button>
-              <Button size="sm" disabled={occupato || !bersagli.length} onClick={() => vaiA("subappalto", "nuova-richiesta")}>{tr("Richiedi preventivo")}</Button>
+              <Button size="sm" variant="outline" disabled={occupato} onClick={() => vaiA("subappalto")}>{tr("Vedi richieste")}</Button>
+              <Button size="sm" variant="outline" disabled={occupato || !bersagli.length} onClick={() => vaiA("subappalto", "nuova-richiesta")}>{tr("Richiedi preventivo")}</Button>
             </div>
           </div>}
-          {assegnaDitta && <section className="space-y-3 rounded-xl border bg-background p-3" aria-label={tr("Assegna una ditta")}>
+          {assegnaDitta && <section className="space-y-3 rounded-xl border p-3" aria-label={tr("Assegna una ditta")}>
             <h4 className="text-sm font-semibold">{tr("Assegna una ditta già scelta")}</h4>
             {!bersagli.length ? <p className="text-sm text-muted-foreground">{tr("Seleziona una lavorazione da affidare.")}</p>
             : bersagli.length > 1 && puoSubappaltare ? <>
@@ -1030,7 +1042,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             )}
             {(consentiPersone || consentiSquadre) && (isLoading || elencoOperai?.isLoading || membriAssegnati.isLoading || squadreQuery.isLoading || squadreDisponibili.isLoading
               ? <p role="status" className="text-sm text-muted-foreground">{tr("Caricamento risorse…")}</p>
-              : <PianificaAssegnazione key={`assegnazione:${organizza.attiva}:${organizza.ids.join("|")}`} ambiti={bersagli} persone={employees} squadre={squadreDisponibili.data ?? []}
+              : <PianificaAssegnazione senzaTitolo key={`assegnazione:${organizza.attiva}:${organizza.ids.join("|")}`} ambiti={bersagli} persone={employees} squadre={squadreDisponibili.data ?? []}
               proposta={proposta?.company === effectiveCompany?.id ? proposta : undefined}
               calendario={calendario} puoPersone={consentiPersone} puoSquadre={consentiSquadre} puoDate={puoModificare}
               verifica={previsionale.disponibile ? previsionale : undefined}
@@ -1039,28 +1051,25 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             : <AddAssignmentDialog key={`assegnazione-avanzata:${organizza.attiva}`} orderId={orderId} phaseId={fase?.id ?? null} incorporato aperto={true}
               employees={employees} externalTeams={externalTeams} phases={phaseOptions} existingAssignments={[...unassigned, ...phases.flatMap((p) => p.assignments)]}
               onOccupato={setOccupato} onAperto={() => setAvanzate(false)} onAdd={(payload, opts) => addAssignment.mutate(payload, opts)} />)}
-          {!assegnaDitta && !advanced && !occupato && puoAvanzate && <Button variant="ghost" size="sm" onClick={() => setAvanzate(true)}>{tr("Dettagli avanzati di assegnazione")}</Button>}
+          {!assegnaDitta && puoModificare && !voce && organizza.ids.length === 1 && organizza.ids[0] === organizza.attiva && <TurniLavorazione key={`turni:${organizza.attiva}`} orderId={orderId} faseId={fase?.id ?? null} titolo={fase?.name ?? tr("Intera commessa")} lavorativo={giornoPiano} />}
+          {!assegnaDitta && !advanced && !occupato && puoAvanzate && <Button variant="outline" size="sm" className="h-8" onClick={() => setAvanzate(true)}>{tr("Dettagli avanzati di assegnazione")}</Button>}
         </div>}
         {sezione === "mezzi" && (canViewMezzi || isAdmin) && <div className="space-y-3">
-          {voce && fase && <p className="rounded-md bg-muted/50 px-3 py-2 text-sm">{tr("Mezzi della fase {fase} e del cantiere. Puoi riservare un mezzo alla sola sottofase selezionata.", {fase:fase.name})}</p>}
+          {voce && fase && <p className="text-xs text-muted-foreground">{tr("Mezzi della fase {fase} e del cantiere. Puoi riservare un mezzo alla sola sottofase selezionata.", {fase:fase.name})}</p>}
           <PianoMezziCantiere sottofaseId={attiva?.sottofaseId ?? undefined} key={attiva?.id ?? "cantiere"} orderId={orderId} lavorativo={giornoPiano} faseId={fase?.id} />
-          {(canViewMezzi || isAdmin) && risorseFase.length > 0 && <section className="rounded-lg border p-3" aria-label={tr("Mezzi delle persone")}>
-            <h4 className="mb-2 text-sm font-semibold">{tr("In carico alle persone della fase")}</h4>
+          {(canViewMezzi || isAdmin) && risorseFase.length > 0 && <section className="rounded-xl border p-3" aria-label={tr("Mezzi delle persone")}>
+            <h4 className="mb-1.5 text-[13px] font-semibold">{tr("In carico alle persone della fase")}</h4>
             <ul className="space-y-1 text-sm">{!voce && risorseFase.map((m) => <li key={m.id}>{m.nome} · {m.persona}{m.a_bordo.length ? ` · ${m.a_bordo.join(", ")}` : ""}{m.altrove ? ` · ${tr("risulta su {luogo}", { luogo: m.altrove })}` : ""}</li>)}</ul>
           </section>}
         </div>}
         {sezione !== "chi" && sezione !== "subappalto" && sezione !== "previsionale" && sezione !== "mezzi" && (
-          voce ? <div className="space-y-3">{renderVoce?.(organizza.attiva, chiudiOrganizza)}<div className="grid items-start gap-3 lg:grid-cols-2">{collegamenti}{riepilogoSubappalto}</div>{previsioniVisibili}</div>
+          voce ? <div className="space-y-3">{renderVoce?.(organizza.attiva, chiudiOrganizza)}{riepilogoSubappalto}{previsioniVisibili}</div>
             : fase ? <div className="space-y-3">
-              {(sezione === "sottofasi" || sezione === "economia") && <NumeriFase economia={economia.perFase.get(fase.id)} vedeVenduto={canViewOrderAmounts}
-                vedeCosti={canViewCosts} vedeMargini={canViewMargins}
+              {(sezione === "sottofasi" || sezione === "economia") && <NumeriFase economia={sezione === "economia" ? undefined : economia.perFase.get(fase.id)}
+                vedeVenduto={canViewOrderAmounts && sezione !== "economia"} vedeCosti={canViewCosts} vedeMargini={canViewMargins} soloAvviso={sezione === "economia"}
                 oreSenzaCosto={fase.assignments.filter((a) => a.source === "employee" && (a.hours ?? 0) > 0 && !(a.cost_consuntivo > 0)).reduce((t, a) => t + (a.hours ?? 0), 0)} />}
-              {sezione === "sottofasi" ? <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_15rem]">
-                {schedaDi(fase, true, sezione)}
-                {collegamenti}
-              </div> : schedaDi(fase, true, sezione)}
-              {riepilogoSubappalto}
-              {sezione === "sottofasi" && previsioniVisibili}
+              {schedaDi(fase, true, sezione)}
+              {sezione === "sottofasi" && <>{mezziDellaFase}{riepilogoSubappalto}{previsioniVisibili}</>}
             </div>
             : <div className="space-y-2 text-sm">
               {riepilogoSubappalto}
@@ -1101,9 +1110,21 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
       onAggiungi={(phaseId, nome) => aggiungiSottofase.mutate({ phaseId, nome })}
       onAggiungiTante={(phaseId, nomi) => aggiungiSottofasi.mutate({ phaseId, nomi })}
       onAvanzaTante={(passi) => avanzaSottofasi.mutate(passi)}
-      onScheda={(r,dati)=>salvaScheda.mutateAsync({r,dati})}
+      onScheda={async (r, dati) => {
+        try {
+          await salvaScheda.mutateAsync({ r, dati });
+        } catch (e) {
+          // La scheda scrive voce e fase insieme: oltre il contratto si chiede la conferma e si riprova.
+          const cambio = oltreContratto(e) ? vendutoConVoce(r, (dati.economia as { importo?: number } | undefined)?.importo) : null;
+          if (!cambio) throw e;
+          await salvaConVenduto(r.faseId, cambio, new VendutoNonConfermato(), () => salvaScheda.mutateAsync({ r, dati }));
+        }
+      }}
       onSalvaVoce={!canViewCosts || !vociPreviste ? undefined : async (riga, dati) => {
-        await salvaVoce.mutateAsync({ riga, dati });
+        const cambio = vendutoConVoce(riga, dati.importo);
+        const scriviVoce = () => salvaVoce.mutateAsync({ riga, dati });
+        if (cambio) await salvaConVenduto(riga.faseId, cambio, new VendutoNonConfermato(), scriviVoce);
+        else await scriviVoce();
         const aggiornamenti: Promise<unknown>[] = [];
         // Solo una misura esplicita e coerente va conservata. Un avanzamento
         // dichiarato in percentuale continua a seguire la quantità prevista.
@@ -1112,17 +1133,6 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
           const percentuale = percentualeDaQuantita(riga.quantitaFatta, dati.quantita);
           if (percentuale != null && percentuale !== riga.percentuale) {
             aggiornamenti.push(avanzaSottofase.mutateAsync({ id: riga.sottofaseId, percentuale, quantita_fatta: riga.quantitaFatta }));
-          }
-        }
-        // Un importo di fase personalizzato non deve essere sostituito dalla somma.
-        if (dati.importo !== undefined && canEditOrders && canViewOrderAmounts) {
-          const delleVoci = (vociPreviste ?? []).filter((v) => v.phase_id === riga.faseId);
-          const prima = delleVoci.reduce((t, v) => t + (Number(v.importo) || 0), 0);
-          const dopo = prima - (Number(riga.venduto) || 0) + (Number(dati.importo) || 0);
-          const fase = phases.find((p) => p.id === riga.faseId);
-          const scritto = fase?.importo_venduto == null ? null : Number(fase.importo_venduto);
-          if (fase && (scritto === null || Math.abs(scritto - prima) < 0.01)) {
-            aggiornamenti.push(updatePhase.mutateAsync({ id: riga.faseId, importo_venduto: dopo > 0 ? Math.round(dopo * 100) / 100 : null }));
           }
         }
         const esiti = await Promise.allSettled(aggiornamenti);
@@ -1165,17 +1175,17 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
   );
   // Le richieste d'offerta vivono in un registro solo: da «Ditte e contratti» si va a vederle
   // nella scheda Subappalto, invece di avere due elenchi che non si parlano (29/11/2026).
-  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto}
+  const ditteContratti = !telefono && <DitteContrattiCommessa orderId={orderId} aperto={ditteAperto} onAperto={setDitteAperto} senzaBottone={paginaLavorazioni}
     onVaiAlSubappalto={() => {
       setAziendaPopup(effectiveCompany?.id);
       // Senza `subappalto` si apre sulle richieste d'offerta, che è quello che si cercava.
       setOrganizza({ attiva: INTERA_COMMESSA, ids: [INTERA_COMMESSA], sezione: "subappalto" });
     }} />;
   const azioneVerifica = !telefono && showWork && attentionCount > 0 && (
-    <Button variant="ghost" size="sm"
-      className={cn("h-8 text-amber-800", paginaLavorazioni && "bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/60")}
+    <Button variant={paginaLavorazioni ? "link" : "ghost"} size="sm"
+      className={paginaLavorazioni ? CLASSE_AVVISO_IN_RIGA : "h-8 text-amber-800"}
       onClick={() => setFaseAperta(phases.find((p) => matchesFilter(p, "attention"))?.id ?? null)}>
-      <AlertTriangle className="h-4 w-4" aria-hidden="true" />{tr(attentionCount === 1 ? "Verifica {n} lavorazione" : "Verifica {n} lavorazioni", { n: attentionCount })}
+      {!paginaLavorazioni && <AlertTriangle className="h-4 w-4" aria-hidden="true" />}{tr(attentionCount === 1 ? "Verifica {n} lavorazione" : "Verifica {n} lavorazioni", { n: attentionCount })}
     </Button>
   );
 
@@ -1185,65 +1195,48 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
     <Card className={cn("shadow-none", paginaLavorazioni && "min-w-0 rounded-2xl", telefono && "border-0 bg-transparent")}>
       <CardHeader className={cn("gap-3", telefono ? "p-0 pb-2" : "p-3", view ? "sm:px-4 sm:pb-2 sm:pt-3" : "sm:p-6")}>
         {paginaLavorazioni ? <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3 max-sm:sr-only">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
-                <HardHat className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 className="text-xl font-semibold leading-tight tracking-tight">{tr("Lavorazioni")}</h2>
-                {!isLoading && !isError && phases.length > 0 && <p className="mt-0.5 text-xs tabular-nums text-muted-foreground sm:text-sm">
-                  {tr(phases.length === 1 ? "{n} fase" : "{n} fasi", { n: phases.length })}
-                  {summary.active > 0 && ` · ${tr("{n} in corso", { n: summary.active })}`}
-                  {completedCount > 0 && ` · ${tr(completedCount === 1 ? "{n} completata" : "{n} completate", { n: completedCount })}`}
-                </p>}
-              </div>
-            </div>
-            {(canEditOrders || puoSquadre || telefono) && <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              {azioniCommessa}
-              {/* Telefono (collaudo 23/11/2026): gli strumenti occasionali in un solo «Altro»
-                  accanto alle due azioni, invece di una riga in più sopra le fasi. */}
-              {telefono && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button type="button" size="sm" variant="outline" className="min-h-10 px-3" aria-label={tr("Altro sulle lavorazioni")}>
-                      <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
-                    {canEditOrders && showWork && <DropdownMenuItem onSelect={() => setImportaAperto(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Importa fasi")}</DropdownMenuItem>}
-                    <DropdownMenuItem onSelect={() => {
-                      const apri = !responsabiliAperti;
-                      setResponsabiliAperti(apri);
-                      if (apri) window.setTimeout(() => document.getElementById("section-squadra")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
-                    }}><ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />{responsabiliAperti ? tr("Nascondi squadra e sicurezza") : tr("Squadra e sicurezza")}</DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => document.getElementById("section-mezzi")?.scrollIntoView({ block: "start", behavior: "smooth" })}>
-                      <Truck className="mr-2 h-4 w-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </div>}
-          </div>
-          {!telefono && <div role="group" aria-label={tr("Strumenti delle lavorazioni")} className="flex flex-wrap items-center gap-1 border-t pt-2 text-muted-foreground">
-            {azioneImporta}
-            {ditteContratti}
-            {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
-            {onApriCronoprogramma && <Button type="button" variant="ghost" size="sm" className="h-9 px-2.5" onClick={onApriCronoprogramma}>
-              <CalendarDays className="size-4" aria-hidden="true" />{tr("Cronoprogramma")}
-            </Button>}
-            <Button type="button" variant="ghost" size="sm" aria-expanded={responsabiliAperti} aria-controls="section-squadra"
-              className={cn("h-9 px-2.5", responsabiliAperti && "bg-muted text-foreground")} onClick={() => setResponsabiliAperti(open => !open)}>
-              <ShieldCheck className="size-4" aria-hidden="true" />{tr("Squadra e sicurezza")}
-              <ChevronDown className={cn("size-3 transition-transform motion-reduce:transition-none", responsabiliAperti && "rotate-180")} aria-hidden="true" />
-            </Button>
-            <Button asChild variant="ghost" size="sm" className="h-9 px-2.5">
-              <a href="#section-mezzi">
-                <Truck className="size-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
-              </a>
-            </Button>
-            {(aiutoFasi || azioneVerifica) && <div className="flex flex-wrap items-center gap-1 sm:ml-auto">{azioneVerifica}{aiutoFasi}</div>}
-          </div>}
+          {/* Una riga sola (23/12/2026): titolo e cosa manca a sinistra, azioni a destra. Il cronoprogramma ha già la sua
+              scheda; «Assegna» contiene già ditte, mezzi e subappalto, quindi le porte dirette stanno in «⋯». */}
+          <TestataSezione dettoSopra icona={<HardHat />} titolo={tr("Lavorazioni")} etichettaAzioni={tr("Strumenti delle lavorazioni")}
+            avvisi={<>
+              {azioneVerifica}
+              {!telefono && canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
+            </>}
+            sotto={!isLoading && !isError && phases.length > 0 && <>
+              {tr(phases.length === 1 ? "{n} fase" : "{n} fasi", { n: phases.length })}
+              {summary.active > 0 && ` · ${tr("{n} in corso", { n: summary.active })}`}
+              {completedCount > 0 && ` · ${tr(completedCount === 1 ? "{n} completata" : "{n} completate", { n: completedCount })}`}
+            </>}
+            azioni={<>
+              {!telefono && <>
+                {azioneImporta}
+                {lavoriExtra && <AperturaFaseExtra.Provider value={setFaseAperta}>{lavoriExtra}</AperturaFaseExtra.Provider>}
+                {aiutoFasi}
+                {ditteContratti}
+              </>}
+              {telefono && azioniCommessa}
+              {/* Gli strumenti occasionali in un solo «Altro», come sul telefono dal 23/11/2026. */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button type="button" size="sm" variant="outline" className={telefono ? "min-h-10 px-3" : "h-9 px-2.5"} aria-label={tr("Altro sulle lavorazioni")}>
+                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-56">
+                  {!telefono && canEditOrders && canViewCosts && <DropdownMenuItem onSelect={() => setDitteAperto(true)}><Users className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Ditte e contratti")}</DropdownMenuItem>}
+                  {telefono && canEditOrders && showWork && <DropdownMenuItem onSelect={() => setImportaAperto(true)}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />{tr("Importa fasi")}</DropdownMenuItem>}
+                  <DropdownMenuItem onSelect={() => {
+                    const apri = !responsabiliAperti;
+                    setResponsabiliAperti(apri);
+                    if (apri) window.setTimeout(() => document.getElementById("section-squadra")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+                  }}><ShieldCheck className="mr-2 h-4 w-4" aria-hidden="true" />{responsabiliAperti ? tr("Nascondi squadra e sicurezza") : tr("Squadra e sicurezza")}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => document.getElementById("section-mezzi")?.scrollIntoView({ block: "start", behavior: "smooth" })}>
+                    <Truck className="mr-2 h-4 w-4" aria-hidden="true" />{canViewMezzi || isAdmin ? tr("Mezzi e viaggi") : tr("Indirizzo cantiere")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              {!telefono && <>{azioniCommessa}{azioneAggiungi}</>}
+            </>} />
         </> : <>
         <div className={cn("flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between", view && "contents")}>
           {/* Dentro le schede della commessa il titolo ripeterebbe la scheda stessa
@@ -1321,6 +1314,8 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         <Dialog open={turniOrdine === orderId} onOpenChange={open => setTurniOrdine(open ? orderId : null)}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl"><DialogHeader><DialogTitle>{canEditOrders ? tr("Pianifica turni di lavoro") : tr("Turni di lavoro")}</DialogTitle><DialogDescription>{tr("Organizza i giorni di presenza. Le ore lavorate arrivano dai rapportini.")}</DialogDescription></DialogHeader>{turniOrdine === orderId && <InternalTeamShifts key={orderId} orderId={orderId} teams={externalTeams} phases={phaseOptions} canPlan={canEditOrders} />}</DialogContent></Dialog>
 
         {showWork && !isLoading && !isError && unassigned.some(a => a.source === "employee") && <HrOreFase general name={tr("Ore generali della commessa")} assignments={unassigned} />}
+        {canViewOrderAmounts && !isLoading && !isError && phases.length > 0 && <EccezioneVenduto orderId={orderId} contratto={importoContratto} fasi={phases} />}
+        {venduto.finestra}
         {/* Economia delle lavorazioni (06/10/2026): venduto, costo previsto e
             consuntivo fase per fase, al posto del riepilogo della sola
             manodopera. Solo in Lavorazioni e quando c'è qualcosa da sommare. */}
@@ -1332,7 +1327,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             vedeVenduto={canViewOrderAmounts}
             vedeCosti={canViewCosts}
             vedeMargini={canViewMargins}
-            onSalvaVenduto={canEditOrders && canViewOrderAmounts ? (id, importo) => updatePhase.mutate({ id, importo_venduto: importo }) : undefined}
+            onSalvaVenduto={canEditOrders && canViewOrderAmounts ? venduto.salva : undefined}
           />
         )}
         {/* Alert scostamento SAL: avanzamento dichiarato vs costi consumati.
@@ -1351,7 +1346,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
         {showWork && (!logisticaIntegrata || !(canViewMezzi || isAdmin)) && effectiveCompany?.id && <StrumentiComputo key={orderId} companyId={effectiveCompany.id} orderId={orderId}
           iniziale="servizi" etichetta={tr("Noleggi e servizi")} nomeFase={id => phases.find(p => p.id === id)?.name ?? tr("Senza fase")} />}
         {/* I tempi del cronoprogramma del preventivo firmato diventano le date delle fasi (31/10/2026). */}
-        {canEditOrders && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
+        {canEditOrders && !paginaLavorazioni && !isLoading && !isError && <PianoDalPreventivo orderId={orderId} fasi={phases} apri={onApriCronoprogramma} />}
         {/* Dove si trova, quanta strada dalla sede, mezzi e attrezzi */}
 
         {/* Commessa appena aperta: tre passi, invece di tre riquadri vuoti. */}
@@ -1402,7 +1397,7 @@ export function OrderWorkPhases({ orderId, orderCode, view, modo, importoContrat
             {andamentoTelefono && <div className="rounded-lg border bg-card px-3 py-2"><BarraAndamento a={andamentoTelefono} /></div>}
             {/* Una riga sola (06/10/2026): titolo, filtri, ricerca e completate
                 stavano su quattro righe, con tanto spazio vuoto. */}
-            {canEditOrders && nomiRipetuti > 0 && <p role="status" className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">{tr("{n} nomi di fase compaiono più volte. Controlla le copie e usa «Altre azioni» (⋯) → «Elimina fase» sulla riga da rimuovere. Le lavorazioni già registrate vanno verificate prima della rimozione.", { n: nomiRipetuti })}</p>}
+            {canEditOrders && nomiRipetuti > 0 && <p role="status" className="rounded-lg border border-orange-200 p-2 text-xs font-medium text-orange-800 dark:border-orange-500/40 dark:text-orange-300">{tr("{n} nomi di fase compaiono più volte. Controlla le copie e usa «Altre azioni» (⋯) → «Elimina fase» sulla riga da rimuovere. Le lavorazioni già registrate vanno verificate prima della rimozione.", { n: nomiRipetuti })}</p>}
             {filtriCompatti ? mostraFiltri && (
               <CercaConFiltri
                 valore={search}
@@ -1485,27 +1480,27 @@ function GuidaCantiere({ puoFasi, puoSquadre, onFasi, onSquadra }: {
     { n: 3, titolo: tr("Lascia le istruzioni"), testo: tr("Note per tutti, per una squadra o per una persona: le leggono nell'app e sai chi le ha lette.") },
   ];
   return (
-    <div className="rounded-2xl border border-orange-200 bg-orange-50/50 p-4">
-      <p className="text-sm font-semibold text-slate-900">{tr("Come si organizza questo cantiere")}</p>
+    <div className="rounded-xl border p-4">
+      <p className="text-[13px] font-semibold">{tr("Come si organizza questo cantiere")}</p>
       <ol className="mt-3 grid gap-3 sm:grid-cols-3">
         {passi.map((p) => (
           <li key={p.n} className="flex gap-2.5">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white">{p.n}</span>
-            <span className="text-sm">
-              <span className="block font-medium text-slate-900">{p.titolo}</span>
-              <span className="block text-slate-600">{p.testo}</span>
+            <span className="passo-lavoro-numero" aria-hidden="true">{p.n}</span>
+            <span className="text-[13px]">
+              <span className="block font-medium">{p.titolo}</span>
+              <span className="block text-xs text-muted-foreground">{p.testo}</span>
             </span>
           </li>
         ))}
       </ol>
       <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         {puoFasi && (
-          <Button size="sm" onClick={onFasi} className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600">
+          <Button size="sm" variant="outline" className="h-8" onClick={onFasi}>
             <ListPlus className="mr-1 h-4 w-4" />{tr("Scegli le fasi")}
           </Button>
         )}
         {puoSquadre && (
-          <span className="text-sm text-slate-600">
+          <span className="text-xs text-muted-foreground">
             {tr("Lavoro semplice, senza fasi?")}{" "}
             <button type="button" onClick={onSquadra} className="font-medium text-orange-700 hover:underline">{tr("Assegna chi lavora a tutta la commessa")}</button>
           </span>
@@ -1561,7 +1556,7 @@ interface PhaseCardProps {
     iniziata_il?: string | null;
     percentuale?: number;
     importo_venduto?: number | null;
-  }) => void;
+  }) => void | Promise<boolean>;
   onDeletePhase: () => void;
   onApriAssegnazione: () => void;
   onUpdateAssignment: (id: string, source: AssignmentSource, patch: AssignmentPatch) => Promise<unknown>;
@@ -1608,45 +1603,33 @@ export type SezioneFase = "sottofasi" | "economia" | "chi" | "mezzi" | "note" | 
 const SCHEDE_FASE: Array<[SezioneFase, string]> = [["sottofasi", "Sottofasi e date"], ["economia", "Economia"], ["chi", "Chi la fa"], ["mezzi", "Mezzi"], ["materiali", "Materiali"], ["note", "Note"]];
 
 /** In cima al popup della fase: i numeri della fase, le schede e la fase prima e dopo. */
-function NumeriFase({ economia, vedeVenduto, vedeCosti, vedeMargini, oreSenzaCosto = 0 }: {
+function NumeriFase({ economia, vedeVenduto, vedeCosti, vedeMargini, soloAvviso, oreSenzaCosto = 0 }: {
   economia?: EconomiaFase;
   /** Ore registrate da persone senza costo orario: valgono 0 € e lo «Speso finora» è più basso del vero. */
   oreSenzaCosto?: number;
+  /** Nella sezione Economia i numeri ci sono già, col venduto da correggere: qui resta solo l'avviso. */
+  soloAvviso?: boolean;
   vedeVenduto: boolean;
   vedeCosti: boolean;
   vedeMargini: boolean;
 }) {
   const tr = useT();
   const sforato = !!economia && economia.costoPrevisto > 0 && economia.costoConsuntivo > economia.costoPrevisto;
-  const numeri: Array<{ etichetta: string; valore: string; nota?: string; rosso?: boolean }> = [];
-  if (vedeVenduto) numeri.push({ etichetta: tr("Venduto"), valore: economia?.venduto ? formatCurrency(economia.venduto) : "—", nota: tr("imponibile") });
+  const numeri: NumeroSezione[] = [];
+  if (vedeVenduto) numeri.push({ nome: tr("Venduto"), valore: economia?.venduto ? formatCurrency(economia.venduto) : "—", spiega: tr("imponibile") });
   if (vedeCosti) {
-    numeri.push({ etichetta: tr("Costo previsto"), valore: economia?.costoPrevisto ? formatCurrency(economia.costoPrevisto) : "—" });
-    numeri.push({ etichetta: tr("Speso finora"), valore: economia?.costoConsuntivo ? formatCurrency(economia.costoConsuntivo) : "—", rosso: sforato, nota: sforato ? tr("oltre il previsto") : undefined });
+    numeri.push({ nome: tr("Costo previsto"), valore: economia?.costoPrevisto ? formatCurrency(economia.costoPrevisto) : "—" });
+    numeri.push({ nome: tr("Speso finora"), valore: economia?.costoConsuntivo ? formatCurrency(economia.costoConsuntivo) : "—", urgente: sforato, nota: sforato ? tr("oltre il previsto") : undefined });
   }
-  if (vedeVenduto && vedeCosti && vedeMargini) numeri.push({ etichetta: tr("Margine previsto"), valore: economia?.marginePrevistoPct != null ? `${economia.marginePrevistoPct.toLocaleString(intlCampo())}%` : "—" });
-  return (
-    <div className="space-y-2 pr-8">
-      <div className="flex flex-wrap items-start gap-2">
-        {numeri.length > 0 && (
-          <dl className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:grid-cols-4">
-            {numeri.map((n) => (
-              <div key={n.etichetta} className="rounded-md border bg-muted/30 px-2.5 py-1.5">
-                <dt className="text-[11px] text-muted-foreground">{n.etichetta}</dt>
-                <dd className={cn("text-sm font-semibold tabular-nums", n.rosso && "text-rose-700")}>{n.valore}</dd>
-                {n.nota && <dd className={cn("text-[10px]", n.rosso ? "text-rose-700" : "text-muted-foreground")}>{n.nota}</dd>}
-              </div>
-            ))}
-          </dl>
-        )}
-      </div>
-      {vedeCosti && oreSenzaCosto > 0 && (
-        <p role="status" className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
-          {tr("{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.", { ore: oreSenzaCosto.toLocaleString(intlCampo()) })}
-        </p>
-      )}
-    </div>
-  );
+  if (vedeVenduto && vedeCosti && vedeMargini) numeri.push({ nome: tr("Margine previsto"), valore: economia?.marginePrevistoPct != null ? `${economia.marginePrevistoPct.toLocaleString(intlCampo())}%` : "—" });
+  return <>
+    {!soloAvviso && numeri.length > 0 && <NumeriSezione voci={numeri} />}
+    {vedeCosti && oreSenzaCosto > 0 && (
+      <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">
+        {tr("{ore} ore di persone senza costo orario: nello «Speso finora» valgono 0 €. Il costo orario si mette nella scheda della persona.", { ore: oreSenzaCosto.toLocaleString(intlCampo()) })}
+      </p>
+    )}
+  </>;
 }
 
 function PhaseCard({
@@ -1847,7 +1830,7 @@ function PhaseCard({
     <Card
       className={cn(
         // Accento colorato a sinistra: stato della fase visibile anche da chiusa
-        apertaSubito ? "overflow-hidden border-slate-200 shadow-none" : "border-muted border-l-2 shadow-none",
+        apertaSubito ? "rounded-none border-0 bg-transparent shadow-none" : "border-muted border-l-2 shadow-none",
         !apertaSubito && (phase.status === "completata"
           ? "border-l-emerald-400"
           : phase.status === "in_corso"
@@ -1856,10 +1839,10 @@ function PhaseCard({
       )}
     >
       {apertaSubito && sezione === "sottofasi" && (
-        <div className="flex flex-wrap items-center gap-2 border-b bg-slate-50 px-3 py-2">
-          <span className="text-sm font-semibold">{tr("Avanzamento")}</span>
-          <div className="h-1.5 min-w-12 flex-1 overflow-hidden rounded-full bg-slate-200">
-            <div className={cn("h-full rounded-full", actualPct === 100 ? "bg-emerald-500" : "bg-blue-600")} style={{ width: `${actualPct}%` }} />
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2">
+          <span className="text-[13px] font-semibold">{tr("Avanzamento")}</span>
+          <div className="h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-muted">
+            <div className={cn("h-full rounded-full", actualPct === 100 ? "bg-emerald-600" : "bg-primary")} style={{ width: `${actualPct}%` }} />
           </div>
           {canEditOrders && !derivata
             ? <Button type="button" variant="ghost" size="sm" className="h-8 font-semibold tabular-nums"
@@ -1892,7 +1875,7 @@ function PhaseCard({
                   : plannedDates.start ? tr("dal {data}", { data: plannedDates.start }) : plannedDates.end ? tr("entro {data}", { data: plannedDates.end }) : tr("senza date")}
                 {" · "}
                 {chiLaFa.length === 0
-                  ? squadreGenerali.length > 0 ? tr("Squadra della commessa") : <span className={phase.status !== "completata" ? "text-amber-700" : undefined}>{tr("nessuno")}</span>
+                  ? squadreGenerali.length > 0 ? tr("Squadra della commessa") : <span className={phase.status !== "completata" ? "text-orange-700" : undefined}>{tr("nessuno")}</span>
                   : chiLaFa.length === 1 ? chiLaFa[0].nome : `${chiLaFa[0].nome} +${chiLaFa.length - 1}`}
               </span>
             </span>
@@ -1903,7 +1886,7 @@ function PhaseCard({
               </span>
               {(() => {
                 const r = tempi ? ritardoBreve(tempi, oggi) : null;
-                return r ? <span className={cn("mt-0.5 block text-[11px] font-medium leading-tight", r.tono === "rosso" ? "text-rose-600" : "text-amber-700")}>{r.testo}</span> : null;
+                return r ? <span className={cn("mt-0.5 block text-[11px] font-medium leading-tight", r.tono === "rosso" ? "text-rose-600" : "text-orange-700")}>{r.testo}</span> : null;
               })()}
             </span>
           </button>
@@ -2005,7 +1988,7 @@ function PhaseCard({
               <span className="inline-flex min-w-0 flex-wrap items-center gap-1">
                 <UsersRound className="h-3 w-3" aria-hidden="true" />
                 {chiLaFa.length === 0
-                  ? squadreGenerali.length > 0 ? <span title={squadreGenerali.map(s => s.nome).join(", ")}>{tr("Squadra della commessa · nel periodo assegnato")}</span> : <span className={phase.status !== "completata" ? "text-amber-700" : undefined}>{tr("nessuno la fa ancora")}</span>
+                  ? squadreGenerali.length > 0 ? <span title={squadreGenerali.map(s => s.nome).join(", ")}>{tr("Squadra della commessa · nel periodo assegnato")}</span> : <span className={phase.status !== "completata" ? "text-orange-700" : undefined}>{tr("nessuno la fa ancora")}</span>
                   : chiLaFa.map((c, i) => (
                     <span key={c.chiave} className="inline-flex items-center gap-1 text-slate-700">
                       {i > 0 && <span className="text-muted-foreground">·</span>}
@@ -2023,7 +2006,7 @@ function PhaseCard({
               {(() => {
                 const t = tempi ? testoTempi(tempi, oggi) : null;
                 return t?.breve
-                  ? <span className={t.tono === "rosso" ? "text-rose-600" : "text-amber-700"}>{t.breve}</span>
+                  ? <span className={t.tono === "rosso" ? "text-rose-600" : "text-orange-700"}>{t.breve}</span>
                   : null;
               })()}
               {canViewCosts && economia && costoSforato(economia) && (
@@ -2082,7 +2065,7 @@ function PhaseCard({
       )}
 
       {avvisi.length > 0 && <div className="flex flex-wrap items-center gap-1 px-3 pb-2 sm:px-4" aria-label={tr("Da organizzare: {fase}", { fase: phase.name })}>
-        {avvisi.map(issue => <Button key={issue.section} variant="ghost" size="sm" className="h-auto min-h-8 whitespace-normal px-2 text-xs text-amber-800 hover:bg-amber-50" aria-label={`${etichettaAvviso(issue)}: ${phase.name}`} onClick={() => { setOpen(true); setDettagli(true); setTargetSection({section: issue.section}); }}>{isMobile && issue.section === "people" ? tr("+ Assegna chi la fa") : <><AlertTriangle className="mr-1 h-3 w-3 shrink-0" aria-hidden="true" />{etichettaAvviso(issue)}</>}</Button>)}
+        {avvisi.map(issue => <Button key={issue.section} variant="ghost" size="sm" className="h-auto min-h-8 whitespace-normal px-2 text-xs text-orange-800 hover:bg-orange-50" aria-label={`${etichettaAvviso(issue)}: ${phase.name}`} onClick={() => { setOpen(true); setDettagli(true); setTargetSection({section: issue.section}); }}>{isMobile && issue.section === "people" ? tr("+ Assegna chi la fa") : <><AlertTriangle className="mr-1 h-3 w-3 shrink-0" aria-hidden="true" />{etichettaAvviso(issue)}</>}</Button>)}
       </div>}
 
       {/* Corpo collassabile: esecutori + materiali */}
@@ -2096,15 +2079,15 @@ function PhaseCard({
             transition={{ duration: 0.22, ease: "easeOut" }}
             className="overflow-hidden"
           >
-            <CardContent id={`phase-body-${phase.id}`} className={cn("px-3", apertaSubito ? "space-y-3 py-3" : isMobile ? "space-y-3 pb-3 pt-2" : "space-y-4 pb-4 pt-0 sm:px-4")}>
-              {phase.notes && !compatta && (!apertaSubito || sezione === "sottofasi") && <details className="text-sm text-muted-foreground">
+            <CardContent id={`phase-body-${phase.id}`} className={cn("px-3", apertaSubito ? "space-y-3 !p-0" : isMobile ? "space-y-3 pb-3 pt-2" : "space-y-4 pb-4 pt-0 sm:px-4")}>
+              {phase.notes && !compatta && (!apertaSubito || sezione === "sottofasi") && <details className="text-[13px] text-muted-foreground">
                 <summary className="cursor-pointer">{tr("Descrizione")}</summary>
                 <p className="mt-2 whitespace-pre-wrap leading-relaxed">{phase.notes}</p>
               </details>}
               {vedi("sottofasi") && <>
               {/* ── Quando ── */}
-              {!compatta && <div ref={datesRef} tabIndex={-1} aria-label={tr("Date di {fase}", { fase: phase.name })} className="flex flex-wrap items-center gap-2 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-                <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:hidden">
+              {!compatta && <div ref={datesRef} tabIndex={-1} aria-label={tr("Date di {fase}", { fase: phase.name })} className={cn("flex flex-wrap items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary", apertaSubito ? "date-fase rounded-xl border px-3 py-2.5" : "rounded-md")}>
+                <span className="titolo-date w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:hidden">
                   {tr("Date fase")}
                 </span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
@@ -2123,7 +2106,7 @@ function PhaseCard({
                     aria-label={tr("Data inizio prevista")}
                   />
                 </label>
-                <span aria-hidden="true" className="text-xs text-muted-foreground sm:hidden">→</span>
+                <span aria-hidden="true" className="freccia-date text-xs text-muted-foreground sm:hidden">→</span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
                   <span className="max-sm:hidden">{tr("al")}</span>
                   <Input
@@ -2142,7 +2125,7 @@ function PhaseCard({
                 </label>
                 {/* Partita e finita davvero: segnata oggi ma fatta venerdì, i giorni si correggono qui.
                     Senza, l'inizio lo deduce il primo rapportino e la fine il giorno della chiusura. */}
-                <span className="w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:basis-full max-sm:w-auto sm:ml-1 sm:border-l sm:pl-3">
+                <span className="titolo-date w-24 shrink-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:basis-full max-sm:w-auto sm:ml-1 sm:border-l sm:pl-3">
                   {tr("Date reali")}
                 </span>
                 <label className="flex items-center gap-1 text-xs text-muted-foreground max-sm:min-w-0 max-sm:flex-1">
@@ -2194,7 +2177,7 @@ function PhaseCard({
                 {tempi && <TempiFase
                   fase={tempi}
                   oggi={oggi}
-                  className="max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3"
+                  className="tempi-fase max-sm:basis-full sm:ml-1 sm:border-l sm:pl-3"
                   onCorreggi={canEditOrders ? () => {
                     const campo = fineRealeRef.current ?? inizioRealeRef.current;
                     campo?.focus();
@@ -2203,7 +2186,7 @@ function PhaseCard({
                   } : undefined}
                 />}
                 {squadreFase.length > 0 && (
-                  <span className="text-[11px] text-muted-foreground max-sm:hidden">{tr("Le squadre della fase seguono queste date.")}</span>
+                  <span className="tempi-fase text-[11px] text-muted-foreground max-sm:hidden">{tr("Le squadre della fase seguono queste date.")}</span>
                 )}
               </div>}
 
@@ -2242,8 +2225,8 @@ function PhaseCard({
                 </span>}
                 <div className="min-w-0 flex-1 space-y-2">
                   {sezione === "chi" && !chiLaFa.length && !squadreGenerali.length && <p className="text-sm text-muted-foreground">{tr("Nessuna persona, squadra o ditta assegnata.")}</p>}
-                  {squadreGenerali.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-slate-50 px-2.5 py-2 text-xs"><span>{tr("Squadra della commessa:")} <strong>{squadreGenerali.map(s => s.nome).join(", ")}</strong> · {tr("nel periodo assegnato")}</span><Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label={tr("Vedi squadra generale per {fase}", { fase: phase.name })} onClick={onManageGeneral}>{tr("Vedi assegnazione generale")}</Button></div>}
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  {squadreGenerali.length > 0 && <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-xs"><span>{tr("Squadra della commessa:")} <strong>{squadreGenerali.map(s => s.nome).join(", ")}</strong> · {tr("nel periodo assegnato")}</span><Button variant="ghost" size="sm" className="h-7 px-2 text-xs" aria-label={tr("Vedi squadra generale per {fase}", { fase: phase.name })} onClick={onManageGeneral}>{tr("Vedi assegnazione generale")}</Button></div>}
+                  <div className="flex flex-wrap items-center gap-1.5 p-px empty:hidden">
                     <SquadreFase orderId={orderId} fase={{ id: phase.id, name: phase.name }} modificabile={puoSquadre} mostraAggiungi={false} />
                     {(canEditOrders || puoSquadre) && sezione !== "chi" && (
                       <Button variant="outline" size="sm" className={cn("tap-compact h-8 rounded-full px-3", AZIONE_TENUE.persona)}
@@ -2294,11 +2277,11 @@ function PhaseCard({
               </>}{vedi("note") && !compatta && <>
               {/* ── Note per gli operai di questa fase ── */}
               <div className="flex flex-wrap items-start gap-2">
-                <span className="w-24 shrink-0 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:hidden">
+                {sezione !== "note" && <span className="w-24 shrink-0 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:hidden">
                   {tr("Note")}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <NoteCantiere orderId={orderId} phaseId={phase.id} fasi={fasiOpzioni} modificabile={puoSquadre} compatta />
+                </span>}
+                <div className="min-w-0 flex-1 space-y-2">
+                  <NoteCantiere orderId={orderId} phaseId={phase.id} fasi={fasiOpzioni} modificabile={puoSquadre} compatta={sezione !== "note"} />
                   <AggiornamentiFaseCampo orderId={orderId} phaseId={phase.id} />
                 </div>
               </div>
@@ -2310,9 +2293,9 @@ function PhaseCard({
                   {sezione !== "materiali" && <span className="w-24 shrink-0 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground max-sm:hidden">
                     {tr("Materiali")}
                   </span>}
-                  <div className="min-w-0 flex-1 space-y-2">
-                  {sezione === "materiali" && materials.length === 0 && <p className="text-sm text-muted-foreground">{tr("Nessun materiale collegato alla fase.")}</p>}
-                  {materials.length > 0 && <div className="divide-y rounded-lg border">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
+                  {sezione === "materiali" && materials.length === 0 && <EmptyRow icon={Package}>{tr("Nessun materiale collegato alla fase.")}</EmptyRow>}
+                  {materials.length > 0 && <div className="divide-y rounded-xl border">
                   {materials.map((m) => (
                     <div key={m.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5">
                       <span className="min-w-[9rem] flex-1 break-words text-sm max-sm:text-[13px]">
@@ -2320,31 +2303,9 @@ function PhaseCard({
                         <span className="text-xs text-muted-foreground">(x{m.quantity})</span>
                       </span>
                       <div className="flex shrink-0 items-center gap-1">
-                        {m.readiness === "magazzino" ? (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700"
-                          >
-                            <Check className="h-3 w-3" />
-                            {tr("In magazzino")}
-                          </Badge>
-                        ) : m.readiness === "ordinato" ? (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-blue-300 bg-blue-50 text-blue-700"
-                          >
-                            <Truck className="h-3 w-3" />
-                            {`OdA ${m.odaNumber ?? ""}`.trim()}
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="gap-1 border-amber-300 bg-amber-50 text-amber-700"
-                          >
-                            <AlertTriangle className="h-3 w-3" />
-                            {tr("Da ordinare")}
-                          </Badge>
-                        )}
+                        <StatoPill tono={m.readiness === "magazzino" ? "verde" : m.readiness === "ordinato" ? "blu" : "ambra"}>
+                          {m.readiness === "magazzino" ? tr("In magazzino") : m.readiness === "ordinato" ? `OdA ${m.odaNumber ?? ""}`.trim() : tr("Da ordinare")}
+                        </StatoPill>
                         {/* Dividi su più fasi: solo con quantità > 1 e non ancora coperto
                             da un OdA — una volta ordinato, la ripartizione è vincolata
                             all'ordine di acquisto e non si può più spezzare. */}
@@ -2370,7 +2331,7 @@ function PhaseCard({
                   ))}
                   </div>}
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className={cn("flex flex-wrap items-center gap-2", sezione === "materiali" && "order-first")}>
                     {canEditOrders && <Popover>
                       <PopoverTrigger asChild>
                         <Button variant="outline" size="sm" className="tap-compact h-8">
@@ -2418,7 +2379,7 @@ function PhaseCard({
                       <span
                         className={cn(
                           "text-xs font-medium tabular-nums max-sm:hidden",
-                          prontiCount === materials.length ? "text-emerald-600" : "text-amber-600"
+                          sezione === "materiali" && "ml-auto", prontiCount === materials.length ? "text-green-800 dark:text-green-300" : "text-orange-800 dark:text-orange-300"
                         )}
                       >
                         {tr("{pronti}/{totale} coperti da giacenza o OdA", { pronti: prontiCount, totale: materials.length })}
@@ -2427,7 +2388,7 @@ function PhaseCard({
                   </div>
 
                   {startWarning && (
-                    <p className="flex items-center gap-1 text-xs text-amber-600">
+                    <p className="flex items-center gap-1 text-xs font-medium text-orange-800 dark:text-orange-300">
                       <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                       {tr("Fase in partenza il {data}: {n} materiali da ordinare", { data: startWarning, n: missingMaterials.length })}
                     </p>

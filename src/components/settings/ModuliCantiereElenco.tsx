@@ -106,15 +106,17 @@ export function ElencoModuli({ tipo, moduli, assegnazioni, companyId, apertoId, 
         </p>
       )}
       {puoModificare && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">{t("Nuovo modulo da un modello pronto:")}</span>
+        <details>
+          <summary className="cursor-pointer py-1 text-sm font-medium">{t("Nuovo modulo da un modello pronto")}</summary>
+          <div className="flex flex-wrap gap-2 py-2">
           {preset.map(p => (
             <Button key={p.id} type="button" size="sm" variant="outline" className="h-8" disabled={bloccato}
               aria-label={t("Nuovo modulo da {nome}", { nome: t(p.nome) })} onClick={() => onNuovo(p)}>
               <Plus className="mr-1 h-3.5 w-3.5" />{t(p.nome)}
             </Button>
           ))}
-        </div>
+          </div>
+        </details>
       )}
     </div>
   );
@@ -147,7 +149,7 @@ export function AssegnazioniModulo({ companyId, modulo, assegnazioni, bloccato }
     <section role="region" aria-label={t("Quando si usa questo modulo")} className="space-y-2 rounded-lg border bg-muted/20 p-3">
       <p className="text-sm font-semibold">{t("Quando si usa questo modulo")}</p>
       <p className="text-xs text-muted-foreground">
-        {t("Vince la regola più precisa: committente, poi lavorazione, poi tipo di commessa. Senza nessuna regola vale il modulo predefinito, e sulla singola commessa l’ufficio può forzarne un altro.")}
+        {t("Vince la regola più precisa: committente, poi lavorazione, poi tipo di commessa. Senza regole vale il predefinito.")}
       </p>
       {sue.length > 0 && (
         <ul className="flex flex-wrap gap-2">

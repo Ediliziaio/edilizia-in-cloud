@@ -1,3 +1,4 @@
+import { conservaDatiCasa } from "@/lib/fotovoltaico/soleDisegno";
 import {lazy,Suspense} from "react";
 const MappaProspettica=lazy(()=>import("./tetto/FvMappaProspettica"));
 import { geometriaTettoDocumento } from "../../../supabase/functions/_shared/fvTettoDocumento";
@@ -390,7 +391,7 @@ export function FvMappaTetto(
             >
               <Button
                 type="button"
-                variant={tool === "sposta" ? "default" : "outline"}
+                variant={tool === "sposta" ? "scelta" : "outline"}
                 aria-pressed={tool === "sposta"}
                 aria-label={tr("Sposta mappa")}
                 onClick={() => setTool("sposta")}
@@ -399,7 +400,7 @@ export function FvMappaTetto(
               </Button>
               <Button
                 type="button"
-                variant={tool === "pin" ? "default" : "outline"}
+                variant={tool === "pin" ? "scelta" : "outline"}
                 aria-pressed={tool === "pin"}
                 aria-label={tr("Scegli o sposta il pin")}
                 disabled={!modificabile}
@@ -409,7 +410,7 @@ export function FvMappaTetto(
               </Button>
               <Button
                 type="button"
-                variant={tool === "poligono" ? "default" : "outline"}
+                variant={tool === "poligono" ? "scelta" : "outline"}
                 aria-pressed={tool === "poligono"}
                 aria-label={tr("Disegna falda")}
                 disabled={!modificabile || !confermato}
@@ -423,7 +424,7 @@ export function FvMappaTetto(
               </Button>
               <Button
                 type="button"
-                variant={tool === "modifica" ? "default" : "outline"}
+                variant={tool === "modifica" ? "scelta" : "outline"}
                 aria-pressed={tool === "modifica"}
                 aria-label={tr("Seleziona e sposta")}
                 disabled={!confermato}
@@ -436,7 +437,7 @@ export function FvMappaTetto(
             {tool === "modifica" && confermato && falde.length > 1 && (
               <div className="flex gap-1 rounded-lg bg-slate-100 p-1" role="group" aria-label={tr("Selezione tetto")}>
                 {[true,false].map(t => <Button key={String(t)} type="button" size="sm"
-                  className="flex-1" variant={tutto === t ? "default" : "ghost"}
+                  className="flex-1" variant={tutto === t ? "scelta" : "ghost"}
                   aria-pressed={tutto === t} onClick={() => setIntero(t)}>
                   {t ? tr("Tutto il tetto") : tr("Singola falda")}
                 </Button>)}
@@ -1037,7 +1038,7 @@ export function FvMappaTetto(
               setIntero(true);
               setFalde(misure.falde);
               setErrore("");
-              onChange({ ...next, distanzaBordo: bordo, schema3d });
+              onChange(conservaDatiCasa({ ...next, distanzaBordo: bordo, schema3d }, piano));
               } catch(e) {setErrore(e instanceof Error?e.message:"Verifica il contorno prima di applicare le falde.");}
             }}/>
             </details>

@@ -117,7 +117,7 @@ const DEFAULT_AI_PROMPT =
   "Dai il 4% sull'incassato. Se supera 50.000 euro di fatturato mensile aggiungi 500 euro di bonus. Se ci sono errori gravi togli 150 euro e blocca la provvigione finché la contestazione non è chiusa.";
 
 function numberFrom(value: unknown): number {
-  const n = Number(value ?? 0);
+  const n = typeof value === "number" ? value : Number(String(value ?? "").trim().replace(",", ".") || 0);
   return Number.isFinite(n) ? n : 0;
 }
 
@@ -361,18 +361,34 @@ function describeAction(rule: Pick<CommissionRule, "action">, t: ReturnType<type
   return parts.length ? parts.join(" · ") : t("Evento");
 }
 
+const TRIGGER_VALIDI = Object.keys(TRIGGER_LABELS) as RuleTrigger[];
+const BASIS_VALIDE = Object.keys(BASIS_LABELS) as RuleBasis[];
+
+/** Un oggetto JSON vero, non null né un array (l'AI a volte manda altro). */
+function oggetto(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+/**
+ * Ripulisce una bozza (anche quella che arriva dall'AI): un tipo o una base che
+ * il database non accetta, un nome mancante o condizioni nulle facevano cadere
+ * la finestra al disegno o fallire il salvataggio.
+ */
 function normalizeDraft(draft: RulePayload): RulePayload {
+  const trigger = TRIGGER_VALIDI.includes(draft.trigger_type) ? draft.trigger_type : "base";
+  const basis = BASIS_VALIDE.includes(draft.basis) ? draft.basis : "sold";
+  const priority = Math.round(numberFrom(draft.priority ?? 100));
   return {
-    name: draft.name.trim() || "Regola provvigionale",
+    name: String(draft.name ?? "").trim() || "Regola provvigionale",
     description: draft.description || null,
     is_active: draft.is_active ?? true,
-    priority: draft.priority ?? 100,
-    scope: draft.scope ?? "company",
+    priority: Number.isFinite(priority) ? priority : 100,
+    scope: draft.scope === "salesperson" || draft.scope === "order" ? draft.scope : "company",
     salesperson_id: draft.salesperson_id ?? null,
-    trigger_type: draft.trigger_type,
-    basis: draft.basis,
-    condition: draft.condition ?? {},
-    action: draft.action ?? {},
+    trigger_type: trigger,
+    basis,
+    condition: oggetto(draft.condition),
+    action: oggetto(draft.action),
     ai_prompt: draft.ai_prompt ?? null,
   };
 }
@@ -386,22 +402,39 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
   const [manualName, setManualName] = useState("Provvigione base 4%");
   const [manualTrigger, setManualTrigger] = useState<RuleTrigger>("base");
   const [manualBasis, setManualBasis] = useState<RuleBasis>("sold");
-  const [manualPercent, setManualPercent] = useState(4);
-  const [manualThreshold, setManualThreshold] = useState(50000);
-  const [manualAmount, setManualAmount] = useState(500);
-  const [simulation, setSimulation] = useState<SimulationValues>({
-    sold: 10000,
-    collected: 6000,
-    margin: 3000,
-    periodRevenue: 55000,
-    errors: 1,
+  // I campi numerici restano testo finché si scrive: convertirli a ogni tasto
+  // mangiava il punto decimale («4.» diventava 4) e non si scriveva 4,5.
+  const [manualPercentTesto, setManualPercent] = useState("4");
+  const [manualThresholdTesto, setManualThreshold] = useState("50000");
+  const [manualAmountTesto, setManualAmount] = useState("500");
+  const manualPercent = numberFrom(manualPercentTesto);
+  const manualThreshold = numberFrom(manualThresholdTesto);
+  const manualAmount = numberFrom(manualAmountTesto);
+  const [simulationTesto, setSimulation] = useState<Record<keyof SimulationValues, string>>({
+    sold: "10000",
+    collected: "6000",
+    margin: "3000",
+    periodRevenue: "55000",
+    errors: "1",
   });
+  const simulation = useMemo<SimulationValues>(() => ({
+    sold: numberFrom(simulationTesto.sold),
+    collected: numberFrom(simulationTesto.collected),
+    margin: numberFrom(simulationTesto.margin),
+    periodRevenue: numberFrom(simulationTesto.periodRevenue),
+    errors: numberFrom(simulationTesto.errors),
+  }), [simulationTesto]);
 
   const { data: rules = [], isLoading, isError: lettureFallita, refetch: rileggi } = useQuery({
     queryKey: queryKeys.salespeople.commissionRules(companyId),
     queryFn: async () => {
       if (!companyId) return [];
-      if (shouldUseLocalRulesStorage()) return readLocalRules(companyId);
+      const pulisci = (righe: CommissionRule[]) => righe.map((rule) => ({
+        ...rule,
+        ...normalizeDraft(rule),
+        is_active: rule.is_active !== false,
+      }) as CommissionRule);
+      if (shouldUseLocalRulesStorage()) return pulisci(readLocalRules(companyId));
       const { data, error } = await supabase
         .from("commission_rules" as never)
         .select("*")
@@ -410,11 +443,7 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
         .order("created_at", { ascending: false });
 
       if (error) throw error;
-      return ((data as unknown as CommissionRule[]) ?? []).map((rule) => ({
-        ...rule,
-        condition: rule.condition ?? {},
-        action: rule.action ?? {},
-      }));
+      return pulisci((data as unknown as CommissionRule[]) ?? []);
     },
     enabled: !!companyId && open,
   });
@@ -433,9 +462,7 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
 
       const { error } = await supabase
         .from("commission_rules" as never)
-        .insert(payload as never)
-        .select()
-        .single();
+        .insert(payload as never);
       if (error) throw error;
       return { soloBrowser: false };
     },
@@ -453,11 +480,14 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
         writeLocalRules(companyId, readLocalRules(companyId).map((r) => (r.id === rule.id ? { ...r, is_active } : r)));
         return;
       }
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("commission_rules" as never)
         .update({ is_active } as never)
-        .eq("id", rule.id);
+        .eq("id", rule.id)
+        .eq("company_id", companyId)
+        .select("id");
       if (error) throw error;
+      if (!(data as unknown[] | null)?.length) throw new Error(t("Non hai il permesso di modificare le regole provvigioni."));
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.salespeople.commissionRules(companyId) }),
     onError: (error: unknown) => toast.error(userErrorMessage(error, t("Non sono riuscito a cambiare la regola. Riprova tra un attimo."))),
@@ -470,8 +500,10 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
         writeLocalRules(companyId, readLocalRules(companyId).filter((r) => r.id !== rule.id));
         return;
       }
-      const { error } = await supabase.from("commission_rules" as never).delete().eq("id", rule.id);
+      const { data, error } = await supabase.from("commission_rules" as never).delete()
+        .eq("id", rule.id).eq("company_id", companyId).select("id");
       if (error) throw error;
+      if (!(data as unknown[] | null)?.length) throw new Error(t("Non hai il permesso di modificare le regole provvigioni."));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.salespeople.commissionRules(companyId) });
@@ -573,7 +605,7 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
   };
 
   const updateSimulation = (key: keyof SimulationValues, value: string) => {
-    setSimulation((prev) => ({ ...prev, [key]: Number(value) || 0 }));
+    setSimulation((prev) => ({ ...prev, [key]: value }));
   };
 
   return (
@@ -647,8 +679,8 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
                       <div className="min-w-0 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-medium">{rule.name}</span>
-                          <Badge variant="outline">{t(TRIGGER_LABELS[rule.trigger_type])}</Badge>
-                          <Badge variant="secondary">{t(BASIS_LABELS[rule.basis])}</Badge>
+                          <Badge variant="outline">{t(TRIGGER_LABELS[rule.trigger_type] ?? "Base")}</Badge>
+                          <Badge variant="secondary">{t(BASIS_LABELS[rule.basis] ?? "Venduto")}</Badge>
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {describeCondition(rule, t)} · {describeAction(rule, t)}
@@ -727,15 +759,15 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
                   <div className="grid grid-cols-3 gap-3">
                     <div className="space-y-2">
                       <Label htmlFor="commission-rule-percent">{t("Percentuale")}</Label>
-                      <Input id="commission-rule-percent" type="number" step="0.1" value={manualPercent} onChange={(e) => setManualPercent(Number(e.target.value) || 0)} />
+                      <Input id="commission-rule-percent" type="number" step="0.1" inputMode="decimal" value={manualPercentTesto} onChange={(e) => setManualPercent(e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="commission-rule-threshold">{t("Soglia (€)")}</Label>
-                      <Input id="commission-rule-threshold" type="number" step="100" value={manualThreshold} onChange={(e) => setManualThreshold(Number(e.target.value) || 0)} />
+                      <Input id="commission-rule-threshold" type="number" step="100" inputMode="decimal" value={manualThresholdTesto} onChange={(e) => setManualThreshold(e.target.value)} />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="commission-rule-amount">{t("Importo (€)")}</Label>
-                      <Input id="commission-rule-amount" type="number" step="10" value={manualAmount} onChange={(e) => setManualAmount(Number(e.target.value) || 0)} />
+                      <Input id="commission-rule-amount" type="number" step="10" inputMode="decimal" value={manualAmountTesto} onChange={(e) => setManualAmount(e.target.value)} />
                     </div>
                   </div>
                   <Button className="w-full gap-2" onClick={() => saveRuleMutation.mutate(buildManualRule())} disabled={saveRuleMutation.isPending}>
@@ -780,8 +812,8 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
                     <div key={`${draft.name}-${index}`} className="p-4">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{draft.name}</span>
-                        <Badge variant="outline">{t(TRIGGER_LABELS[draft.trigger_type])}</Badge>
-                        <Badge variant="secondary">{t(BASIS_LABELS[draft.basis])}</Badge>
+                        <Badge variant="outline">{t(TRIGGER_LABELS[draft.trigger_type] ?? "Base")}</Badge>
+                        <Badge variant="secondary">{t(BASIS_LABELS[draft.basis] ?? "Venduto")}</Badge>
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">
                         {describeCondition(draft as CommissionRule, t)} · {describeAction(draft as CommissionRule, t)}
@@ -806,23 +838,23 @@ export function CommissionRulesDialog({ open, onOpenChange, companyId }: Commiss
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-2">
                     <Label htmlFor="sim-sold">{t("Venduto")}</Label>
-                    <Input id="sim-sold" type="number" value={simulation.sold} onChange={(e) => updateSimulation("sold", e.target.value)} />
+                    <Input id="sim-sold" type="number" inputMode="decimal" value={simulationTesto.sold} onChange={(e) => updateSimulation("sold", e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="sim-collected">{t("Incassato")}</Label>
-                    <Input id="sim-collected" type="number" value={simulation.collected} onChange={(e) => updateSimulation("collected", e.target.value)} />
+                    <Input id="sim-collected" type="number" inputMode="decimal" value={simulationTesto.collected} onChange={(e) => updateSimulation("collected", e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="sim-margin">{t("Margine")}</Label>
-                    <Input id="sim-margin" type="number" value={simulation.margin} onChange={(e) => updateSimulation("margin", e.target.value)} />
+                    <Input id="sim-margin" type="number" inputMode="decimal" value={simulationTesto.margin} onChange={(e) => updateSimulation("margin", e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="sim-period">{t("Fatturato mese")}</Label>
-                    <Input id="sim-period" type="number" value={simulation.periodRevenue} onChange={(e) => updateSimulation("periodRevenue", e.target.value)} />
+                    <Input id="sim-period" type="number" inputMode="decimal" value={simulationTesto.periodRevenue} onChange={(e) => updateSimulation("periodRevenue", e.target.value)} />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="sim-errors">{t("Errori")}</Label>
-                    <Input id="sim-errors" type="number" value={simulation.errors} onChange={(e) => updateSimulation("errors", e.target.value)} />
+                    <Input id="sim-errors" type="number" inputMode="decimal" value={simulationTesto.errors} onChange={(e) => updateSimulation("errors", e.target.value)} />
                   </div>
                 </div>
                 <Separator className="my-4" />

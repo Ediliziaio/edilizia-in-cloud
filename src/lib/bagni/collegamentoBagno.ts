@@ -98,6 +98,13 @@ export const nomeMediaCollegato = (origine: "sop" | "render", id: string) => `${
 export const giaTraIMedia = (media: ReadonlyArray<Pick<BgnProgettoMedia, "url">>, origine: "sop" | "render", id: string) =>
   media.some((m) => m.url.includes(`/${nomeMediaCollegato(origine, id)}.`));
 
+/** I preventivi che ricevono le foto del sopralluogo: dove stanno i loro file e le loro righe. */
+export type ModuloConRilievo = "bgn" | "rst";
+const DOVE: Record<ModuloConRilievo, { cartella: string; tabella: string }> = {
+  bgn: { cartella: "bagni", tabella: "bgn_progetti_media" },
+  rst: { cartella: "ristrutturazione", tabella: "rst_progetti_media" },
+};
+
 const ESTENSIONI: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 
 /**
@@ -107,13 +114,14 @@ const ESTENSIONI: Record<string, string> = { "image/jpeg": "jpg", "image/png": "
  */
 export async function copiaInMediaProgetto(input: {
   companyId: string; progettoId: string; url: string; origine: "sop" | "render"; origineId: string;
-  tipo: "situazione" | "render"; caption?: string | null; ordine?: number;
+  tipo: "situazione" | "render"; caption?: string | null; ordine?: number; modulo?: ModuloConRilievo;
 }): Promise<BgnProgettoMedia | null> {
+  const { cartella, tabella } = DOVE[input.modulo ?? "bgn"];
   const risposta = await fetch(input.url);
   if (!risposta.ok) throw new Error("Immagine non più disponibile: riapri la scheda e riprova.");
   const blob = await risposta.blob();
   const est = ESTENSIONI[blob.type] ?? "jpg";
-  const percorso = `${input.companyId}/bagni/${input.progettoId}/${nomeMediaCollegato(input.origine, input.origineId)}.${est}`;
+  const percorso = `${input.companyId}/${cartella}/${input.progettoId}/${nomeMediaCollegato(input.origine, input.origineId)}.${est}`;
   const { error: errFile } = await supabase.storage.from(BUCKET_MEDIA_PROGETTI).upload(percorso, blob, { contentType: blob.type || "image/jpeg", upsert: false });
   if (errFile) {
     if (/exist|duplicate/i.test(errFile.message)) return null;
@@ -123,10 +131,10 @@ export async function copiaInMediaProgetto(input: {
   const sb = supabase as any;
   let ordine = input.ordine;
   if (ordine === undefined) {
-    const { data: ultimo } = await sb.from("bgn_progetti_media").select("ordine").eq("progetto_id", input.progettoId).eq("company_id", input.companyId).order("ordine", { ascending: false }).limit(1).maybeSingle();
+    const { data: ultimo } = await sb.from(tabella).select("ordine").eq("progetto_id", input.progettoId).eq("company_id", input.companyId).order("ordine", { ascending: false }).limit(1).maybeSingle();
     ordine = ((ultimo as { ordine?: number } | null)?.ordine ?? -1) + 1;
   }
-  const { data, error } = await sb.from("bgn_progetti_media")
+  const { data, error } = await sb.from(tabella)
     .insert({ progetto_id: input.progettoId, company_id: input.companyId, tipo: input.tipo, url: riferimentoFile(BUCKET_MEDIA_PROGETTI, percorso), caption: input.caption?.trim() || null, ordine })
     .select("id, progetto_id, company_id, tipo, url, caption, ordine").single();
   if (error) {

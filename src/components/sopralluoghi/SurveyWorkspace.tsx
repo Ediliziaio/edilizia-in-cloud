@@ -1,3 +1,8 @@
+import { cn } from "@/lib/utils";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import {
   forwardRef,
   lazy,
@@ -208,6 +213,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       [savedNotice, setSavedNotice] = useState(false);
     const content = useRef<HTMLDivElement>(null);
     const small = useSottoLarghezza(640);
+    const telefono = useIsMobile();
     const [metadataOpen, setMetadataOpen] = useState(false);
     const routeTo = useNavigate();
     const tr = useT();
@@ -418,46 +424,13 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
         </button>
       );
     }
-    return (
-      <div
-        className={`flex min-h-0 flex-col overflow-clip bg-slate-50/60 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"}`}
-      >
-        <header
-          className={`shrink-0 border-b bg-white px-3 py-3 sm:px-5 sm:py-4 ${embedded ? "pr-12 sm:pr-14" : ""}`}
-        >
-          {!embedded && (
-            <Link
-              to={access.field ? "/campo/sopralluoghi" : "/azienda/sopralluoghi"}
-              onClick={(e) => {
-                e.preventDefault();
-                navigate(() => routeTo(access.field ? "/campo/sopralluoghi" : "/azienda/sopralluoghi"));
-              }}
-              className="mb-2 inline-flex items-center gap-1 text-xs text-slate-500"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              {tr("Tutti i sopralluoghi")}
-            </Link>
-          )}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="w-full min-w-0 flex-none sm:w-auto sm:flex-1">
-              <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-blue-700">
-                  {survey.code}
-                </span>
-                <TipoSopralluogoBadge tipo={survey.tipo} />
-                <Badge
-                  variant="outline"
-                  title={tr("Stato amministrativo: non certifica misure o allegati")}
-                  className="rounded-full text-[10px]"
-                >
-                  {survey.status === "completed" ? tr("Da revisionare") : SURVEY_STATUS[survey.status] ? tr(SURVEY_STATUS[survey.status]) : survey.status}
-                </Badge>
-              </div>
-              <Heading dir="auto" className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
-                {detail.template.name}
-              </Heading>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+    // Da telefono, nella pagina dell'ufficio: la testata di tutte le pagine e i comandi nel «⋯».
+    const daPagina = telefono && !embedded && !access.field;
+    const vaiA = (value: string) => navigate(() => {
+      setTab(value as typeof tab);
+      content.current?.scrollTo?.({ top: 0 });
+    });
+    const comandi = <>
               {access.field && !solaLettura && !embedded && onEdit && !eSuCarta(survey) && <Button variant="outline" className="min-h-11 rounded-xl" onClick={()=>navigate(onEdit)}>{tr("Compila")}</Button>}
               <SurveyPdfTools
                 detail={detail}
@@ -476,7 +449,8 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               {!access.field && !solaLettura && ["fotovoltaico", "climatizzazione"].includes(detail.template.category) && <Button variant="outline" className="min-h-11 rounded-xl" disabled={editState.dirty || editState.saving} onClick={()=>navigate(()=>routeTo(energyQuoteHref(detail)))}>{tr("Prepara preventivo dal rilievo")}</Button>}
               {!access.field && !solaLettura && <DocumentoDalRilievo detail={detail} disabled={editState.dirty || editState.saving} />}
               {!access.field && <TecnicoDalCommerciale survey={survey} disabled={editState.dirty || editState.saving} />}
-              {!access.field && !solaLettura && onEdit && !eSuCarta(survey) && (
+              {!access.field && !survey.deleted_at && <NuovaAttivitaCollegata kind="surveys" id={survey.id} className="min-h-10 rounded-xl max-sm:w-10" />}
+              {!daPagina && !access.field && !solaLettura && onEdit && !eSuCarta(survey) && (
                 <Button
                   variant="outline"
                   className="min-h-10 rounded-xl gap-2"
@@ -507,7 +481,55 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   </Link>
                 </Button>
               )}
+    </>;
+    return (
+      <>
+      {daPagina && <TestataScheda titolo={detail.template.name} icona={ClipboardList} azioni={comandi}
+        indietro={{ etichetta: tr("Tutti i sopralluoghi"), onClick: () => navigate(() => routeTo("/azienda/sopralluoghi")) }}
+        nuovo={!solaLettura && onEdit && !eSuCarta(survey) ? { etichetta: tr("Modifica"), icona: Pencil, onClick: () => navigate(onEdit) } : undefined} />}
+      {daPagina && <Tabs value={tab} onValueChange={vaiA} className="eic-workspace mb-3 mt-3"><div className="eic-barra-fissa">
+        <WorkspaceTabs label={tr("Contenuti sopralluogo")} selected={tab} onCambia={vaiA} items={[
+          { id: "rilievo", label: tr("Rilievo") }, { id: "allegati", label: `${tr("Foto")} (${report.media.length})` }, { id: "note", label: tr("Note e firma") },
+        ]} /></div></Tabs>}
+      <div
+        className={`flex min-h-0 flex-col overflow-clip bg-slate-50/60 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"} ${daPagina ? "!h-[calc(100dvh-16.5rem)]" : ""}`}
+      >
+        <header
+          className={`shrink-0 border-b bg-white px-3 py-3 sm:px-5 sm:py-4 ${embedded ? "pr-12 sm:pr-14" : ""}`}
+        >
+          {!embedded && !daPagina && (
+            <Link
+              to={access.field ? "/campo/sopralluoghi" : "/azienda/sopralluoghi"}
+              onClick={(e) => {
+                e.preventDefault();
+                navigate(() => routeTo(access.field ? "/campo/sopralluoghi" : "/azienda/sopralluoghi"));
+              }}
+              className="mb-2 inline-flex items-center gap-1 text-xs text-slate-500"
+            >
+              <ArrowLeft className="h-3 w-3" />
+              {tr("Tutti i sopralluoghi")}
+            </Link>
+          )}
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="w-full min-w-0 flex-none sm:w-auto sm:flex-1">
+              <div className="mb-1 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-medium text-blue-700">
+                  {survey.code}
+                </span>
+                <TipoSopralluogoBadge tipo={survey.tipo} />
+                <Badge
+                  variant="outline"
+                  title={tr("Stato amministrativo: non certifica misure o allegati")}
+                  className="rounded-full text-[10px]"
+                >
+                  {survey.status === "completed" ? tr("Da revisionare") : SURVEY_STATUS[survey.status] ? tr(SURVEY_STATUS[survey.status]) : survey.status}
+                </Badge>
+              </div>
+              {daPagina ? null : <Heading dir="auto" className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
+                {detail.template.name}
+              </Heading>}
             </div>
+            {!daPagina && <div className="flex flex-wrap items-center gap-2">{comandi}</div>}
           </div>
           <details
             open={!small || metadataOpen}
@@ -576,19 +598,14 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
         </header>
         <Tabs
           value={tab}
-          onValueChange={(value) =>
-            navigate(() => {
-              setTab(value);
-              content.current?.scrollTo?.({ top: 0 });
-            })
-          }
+          onValueChange={vaiA}
           className="flex min-h-0 flex-1 flex-col"
         >
           <div
             data-testid="survey-fixed-navigation"
-            className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-white px-3 py-2 sm:px-5"
+            className={cn("flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-white px-3 py-2 sm:px-5", daPagina && "py-0")}
           >
-            <TabsList
+            {!daPagina && <TabsList
               aria-label={tr("Contenuti sopralluogo")}
               className="h-auto flex-wrap justify-start gap-1 rounded-xl bg-slate-100 p-1"
             >
@@ -601,7 +618,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               <TabsTrigger value="note" className="min-h-9 rounded-lg">
                 {tr("Note e firma")}
               </TabsTrigger>
-            </TabsList>
+            </TabsList>}
             <button
               type="button"
               onClick={() =>
@@ -619,7 +636,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs ${issues.length ? "text-orange-800 hover:bg-orange-50" : "text-slate-500 hover:bg-slate-50"}`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
-              {!small &&
+              {(!small || daPagina) &&
                 (issues.length
                   ? tr("{campi} campi · {foto} foto richieste mancanti", { campi: report.missingFields, foto: report.missingPhotos })
                   : tr("Controllo dati"))}
@@ -1084,7 +1101,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 {tr("Puoi continuare, conservare la bozza su questo browser o scartarla. I dati già salvati non cambiano.")}
               </AlertDialogDescription>
               {keepFailed && (
-                <p role="alert" className="text-sm text-orange-900">
+                <p role="alert" className="text-sm text-amber-900">
                   {tr("La bozza non può essere conservata completamente. Torna alla scheda: controlla le foto ancora da caricare e gli avvisi sul salvataggio locale.")}
                 </p>
               )}
@@ -1124,6 +1141,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
           </AlertDialogContent>
         </AlertDialog>
       </div>
+      </>
     );
   },
 );

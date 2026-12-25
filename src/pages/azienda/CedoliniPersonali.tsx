@@ -17,6 +17,8 @@ import { useMyHrProfilo } from "@/hooks/useTimbratura";
 import { useMieiDocumentiPaghe, useMyCedolini, type Cedolino } from "@/hooks/useMyCedolini";
 import { apriDocumentoPaghe } from "@/lib/paghe/apriDocumentoPaghe";
 import { useAuth } from "@/contexts/AuthContext";
+import { apreDatiPersonali } from "@/lib/personale/ruoliPersonali";
+import { etichettaMensilita } from "@/lib/paghe/mensilita";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -80,8 +82,8 @@ export default function CedoliniPersonali() {
     }
   };
 
-  // ── Guard ruolo: solo company_staff e company_admin ───────────────────
-  if (role && !["company_staff", "company_admin"].includes(role)) {
+  // ── Guard ruolo: chi lavora in ufficio, venditori e call center ───────────────────
+  if (role && !apreDatiPersonali(role)) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center px-4">
         <ShieldAlert className="h-12 w-12 text-muted-foreground mb-4" />
@@ -180,7 +182,7 @@ export default function CedoliniPersonali() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-medium text-sm">
-                              {t(MESI[c.mese])} {c.anno}
+                              {t(MESI[c.mese])} {c.anno}{etichettaMensilita(c.mensilita) && ` · ${t(etichettaMensilita(c.mensilita)!)}`}
                             </span>
                             <Badge variant="outline" className={cn("text-xs", cfg.className)}>
                               {t(cfg.label)}

@@ -47,13 +47,13 @@ const TERMINAL_ENROLLMENT = new Set(["completed", "stopped", "replied", "bounced
 
 /** Etichette + colore degli stati sequenza per i badge del pannello contesto. */
 export const ENROLLMENT_STATUS_META: Record<string, { label: string; cls: string }> = {
-  active: { label: "Attiva", cls: "border-emerald-200 bg-emerald-100 text-emerald-700" },
-  paused: { label: "In pausa", cls: "border-orange-200 bg-orange-100 text-orange-700" },
-  completed: { label: "Completata", cls: "border-blue-200 bg-blue-100 text-blue-700" },
-  replied: { label: "Ha risposto", cls: "border-green-200 bg-green-100 text-green-700" },
-  stopped: { label: "Fermata", cls: "bg-muted text-muted-foreground" },
-  bounced: { label: "Bounce", cls: "border-red-200 bg-red-100 text-red-700" },
-  opted_out: { label: "Opt-out", cls: "border-red-200 bg-red-100 text-red-700" },
+  active: { label: "Attiva", cls: "text-emerald-700 dark:text-emerald-400" },
+  paused: { label: "In pausa", cls: "text-orange-700 dark:text-orange-300" },
+  completed: { label: "Completata", cls: "text-foreground" },
+  replied: { label: "Ha risposto", cls: "text-emerald-700 dark:text-emerald-400" },
+  stopped: { label: "Fermata", cls: "text-muted-foreground" },
+  bounced: { label: "Bounce", cls: "text-destructive" },
+  opted_out: { label: "Opt-out", cls: "text-destructive" },
 };
 
 /** Una sequenza è "viva" (riprendibile/pausabile) se non è in uno stato terminale. */
@@ -63,13 +63,13 @@ export function isEnrollmentLive(status: string): boolean {
 
 // Etichette intento (Unibox NLP).
 export const INTENT_META: Record<string, { label: string; cls: string }> = {
-  interested: { label: "Interessato", cls: "border-green-200 bg-green-100 text-green-700" },
-  question: { label: "Domanda", cls: "border-blue-200 bg-blue-100 text-blue-700" },
-  not_interested: { label: "Non interessato", cls: "border-red-200 bg-red-100 text-red-700" },
-  unsubscribe: { label: "Disiscrizione", cls: "border-red-200 bg-red-100 text-red-700" },
-  out_of_office: { label: "Fuori sede", cls: "border-amber-200 bg-amber-100 text-amber-700" },
-  auto_reply: { label: "Auto-risposta", cls: "bg-muted text-muted-foreground" },
-  other: { label: "Altro", cls: "bg-muted text-muted-foreground" },
+  interested: { label: "Interessato", cls: "text-emerald-700 dark:text-emerald-400" },
+  question: { label: "Domanda", cls: "text-foreground" },
+  not_interested: { label: "Non interessato", cls: "text-muted-foreground" },
+  unsubscribe: { label: "Disiscrizione", cls: "text-destructive" },
+  out_of_office: { label: "Fuori sede", cls: "text-orange-700 dark:text-orange-300" },
+  auto_reply: { label: "Auto-risposta", cls: "text-muted-foreground" },
+  other: { label: "Altro", cls: "text-muted-foreground" },
 };
 
 export interface SenderRow {
@@ -396,8 +396,8 @@ export function providerLabel(provider: string): string {
 export function senderStatusColor(status: string): string {
   switch (status) {
     case "active": return "bg-emerald-500";
-    case "warming": return "bg-amber-500";
-    case "paused": return "bg-orange-500";
+    case "warming": return "bg-orange-500";
+    case "paused": return "bg-allerta-500";
     default: return "bg-muted-foreground/40";
   }
 }

@@ -12,11 +12,11 @@ export interface IndicatoreConfronto {
  *  riquadri alti 2.5rem lo spingevano sotto la metà dello schermo. */
 export function RiepilogoConfronto({ indicatori }: { indicatori: IndicatoreConfronto[] }) {
   const t = useT();
-  const toni = { verde: "border-emerald-200 bg-emerald-50 text-emerald-900", ambra: "border-amber-200 bg-amber-50 text-amber-950", neutro: "border-slate-200 bg-slate-50 text-slate-700" };
+  const toni = { verde: "border-emerald-200 bg-emerald-50 text-emerald-900", ambra: "border-orange-200 bg-orange-50 text-orange-800", neutro: "border-slate-200 bg-slate-50 text-slate-700" };
   return <div className="grid grid-cols-3 gap-2" aria-label={t("Riepilogo del confronto")}>
     {indicatori.map(i => <button key={i.label} type="button" disabled={!i.onClick} onClick={i.onClick}
       aria-pressed={i.onClick ? !!i.attivo : undefined}
-      className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-left disabled:cursor-default ${toni[i.tono || "neutro"]} ${i.attivo ? "ring-2 ring-blue-400" : ""}`}>
+      className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 max-[379px]:flex-col max-[379px]:items-start max-[379px]:gap-0 max-[379px]:px-1.5 text-left disabled:cursor-default ${toni[(i.valore > 0 && i.tono) || "neutro"]} ${i.attivo ? "ring-2 ring-blue-400" : ""}`}>
       <strong className="text-sm tabular-nums">{i.valore}</strong><span className="min-w-0 text-[11px] leading-tight" title={i.label}>{i.label}</span>
     </button>)}
   </div>;

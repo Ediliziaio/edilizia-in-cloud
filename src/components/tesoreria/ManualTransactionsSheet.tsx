@@ -35,7 +35,7 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
   const canReconcileBankTransactions = permessi.canReconcileBankTransactions && !azioneNegata(permessi, "can_view_tesoreria.3");
   const [adding, setAdding] = useState(false);
   const [erroreSalvataggio, setErroreSalvataggio] = useState<string | null>(null);
-  const [form, setForm] = useState({ date: new Date().toISOString().slice(0, 10), desc: "", amount: "", verso: "uscita" as "entrata" | "uscita" });
+  const [form, setForm] = useState({ date: new Date().toLocaleDateString("en-CA"), desc: "", amount: "", verso: "uscita" as "entrata" | "uscita" });
 
   const txQuery = useQuery({
     queryKey: ["manual-treasury", "tx", account?.id],
@@ -97,8 +97,8 @@ export function ManualTransactionsSheet({ account, open, onOpenChange }: {
               <div>
                 <Label className="text-xs">{t("Tipo")}</Label>
                 <div className="flex gap-1">
-                  <Button type="button" size="sm" variant={form.verso === "entrata" ? "default" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "entrata" })}>{t("Entrata")}</Button>
-                  <Button type="button" size="sm" variant={form.verso === "uscita" ? "default" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "uscita" })}>{t("Uscita")}</Button>
+                  <Button type="button" size="sm" variant={form.verso === "entrata" ? "scelta" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "entrata" })}>{t("Entrata")}</Button>
+                  <Button type="button" size="sm" variant={form.verso === "uscita" ? "scelta" : "outline"} className="flex-1" onClick={() => setForm({ ...form, verso: "uscita" })}>{t("Uscita")}</Button>
                 </div>
               </div>
             </div>

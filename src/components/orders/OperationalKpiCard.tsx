@@ -26,43 +26,37 @@ interface OperationalKpiCardProps {
 
 const toneStyles: Record<
   OperationalKpiTone,
-  { accent: string; iconBox: string; icon: string; value: string }
+  { iconBox: string; icon: string; value: string }
 > = {
   blue: {
-    accent: "bg-blue-500",
     iconBox: "bg-blue-50 ring-blue-100",
     icon: "text-blue-600",
-    value: "text-slate-950",
+    value: "text-[color:var(--blu)]",
   },
   green: {
-    accent: "bg-emerald-500",
     iconBox: "bg-emerald-50 ring-emerald-100",
     icon: "text-emerald-600",
     value: "text-emerald-700",
   },
   amber: {
-    accent: "bg-amber-400",
     iconBox: "bg-amber-50 ring-amber-100",
     icon: "text-amber-600",
     value: "text-amber-700",
   },
   red: {
-    accent: "bg-red-500",
     iconBox: "bg-red-50 ring-red-100",
     icon: "text-red-600",
     value: "text-red-600",
   },
   orange: {
-    accent: "bg-orange-500",
     iconBox: "bg-orange-50 ring-orange-100",
     icon: "text-orange-600",
     value: "text-orange-600",
   },
   slate: {
-    accent: "bg-slate-300",
     iconBox: "bg-slate-100 ring-slate-200",
     icon: "text-slate-500",
-    value: "text-slate-950",
+    value: "text-[color:var(--blu)]",
   },
 };
 
@@ -94,20 +88,19 @@ export function OperationalKpiCard({
         }
       }}
       className={cn(
-        "relative overflow-hidden border-slate-200/80 bg-gradient-to-br from-white to-slate-50/80 shadow-sm transition-all",
+        "overflow-hidden bg-card shadow-none transition-colors",
         // Lift hover SOLO se cliccabile — su card read-only non ha senso
         // suggerire interattività che non c'è (causava aspettative sbagliate).
         onClick &&
-          "cursor-pointer hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md",
+          "cursor-pointer hover:border-orange-300",
         active && "border-orange-200 ring-2 ring-orange-200/80",
         className,
       )}
     >
-      <div className={cn("absolute inset-y-0 left-0 w-1", styles.accent)} />
       {/* Riquadri più bassi (erano p-4 su schermo grande con l'icona a 40px):
           otto card in due righe rubavano una fascia di pagina alla tabella. */}
       {/* Mobile: senza riquadro dell'icona e con meno margine, così due card
-          stanno affiancate; il colore del filo a sinistra dice già lo stato.
+          stanno affiancate; il colore della cifra dice già lo stato.
           Anche sotto 1280: con quattro card in riga l'icona lasciava al testo
           meno di 100px e le etichette andavano a capo («IN / SCADENZA»). */}
       <CardContent className="flex items-center gap-3 px-3 py-2 max-sm:gap-0 max-sm:px-3 max-sm:py-2">

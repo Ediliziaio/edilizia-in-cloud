@@ -1,31 +1,24 @@
-/**
- * KbQaTestsTab — Ground truth Q&A regression tests per la KB.
- *
- * Funzionalità:
- *   - CRUD Q&A pairs (question, expected, must_cite, forbidden_phrases)
- *   - Run all / run single via edge function kb-qa-test-runner (embedding reale)
- *   - Visualizza risultati ultimo run con pass rate aggregato
- *   - Filter per status (ok/ko/never_run/error)
- */
-
+/** Domande con la risposta attesa: si lanciano dopo ogni modifica, per vedere se la base di conoscenza regge ancora. */
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import {
-  Play, Plus, CheckCircle2, XCircle, Clock, AlertCircle, Trash2, Pencil, RefreshCw,
-} from "lucide-react";
+import { Pencil, Play, RefreshCw, Trash2 } from "lucide-react";
 
 interface QaPair {
   id: string;
@@ -42,12 +35,12 @@ interface QaPair {
   created_at: string;
 }
 
-const STATUS_CFG: Record<QaPair["last_status"], { label: string; color: string; icon: React.ComponentType<{ className?: string }> }> = {
-  ok:         { label: "Pass",   color: "border-emerald-300 text-emerald-700 bg-emerald-50", icon: CheckCircle2 },
-  ko:         { label: "Fail",   color: "border-rose-300 text-rose-700 bg-rose-50",          icon: XCircle },
-  error:      { label: "Errore", color: "border-amber-300 text-amber-700 bg-amber-50",       icon: AlertCircle },
-  never_run:  { label: "Mai eseguito", color: "border-muted text-muted-foreground",          icon: Clock },
-  stale:      { label: "Stale",  color: "border-muted text-muted-foreground",                icon: Clock },
+const ESITI: Record<QaPair["last_status"], { nome: string; tono: TonoNumero }> = {
+  ok:        { nome: "Superata", tono: "buono" },
+  ko:        { nome: "Fallita", tono: "critico" },
+  error:     { nome: "Errore", tono: "attenzione" },
+  never_run: { nome: "Mai provata", tono: "spento" },
+  stale:     { nome: "Da rifare", tono: "spento" },
 };
 
 export function KbQaTestsTab() {
@@ -57,7 +50,7 @@ export function KbQaTestsTab() {
   const [showCreate, setShowCreate] = useState(false);
   const [running, setRunning] = useState(false);
 
-  const { data: pairs, isLoading } = useQuery({
+  const { data: pairs, isLoading, error } = useQuery({
     queryKey: ["admin-kb-qa-pairs"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -83,12 +76,12 @@ export function KbQaTestsTab() {
     },
     onSuccess: (data) => {
       const s = data.summary;
-      toast.success(`Test completati: ${s.ok}/${s.total} pass (${s.pass_rate}%)`, {
-        description: s.ko + s.error > 0 ? `${s.ko} fail, ${s.error} errori` : "Tutti i test sono passati 🎉",
+      toast.success(`Superate ${s.ok} domande su ${s.total} (${s.pass_rate}%)`, {
+        description: s.ko + s.error > 0 ? `${s.ko} fallite, ${s.error} errori` : "Tutte superate",
       });
       queryClient.invalidateQueries({ queryKey: ["admin-kb-qa-pairs"] });
     },
-    onError: (e) => toast.error("Errore esecuzione test", { description: String(e) }),
+    onError: (e) => toast.error("Le prove non sono partite", { description: String(e) }),
     onSettled: () => setRunning(false),
   });
 
@@ -98,7 +91,7 @@ export function KbQaTestsTab() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Q&A pair eliminato");
+      toast.success("Domanda eliminata");
       queryClient.invalidateQueries({ queryKey: ["admin-kb-qa-pairs"] });
     },
   });
@@ -116,133 +109,73 @@ export function KbQaTestsTab() {
     : null;
 
   return (
-    <div className="space-y-4">
-      {/* Header + run button */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="text-lg font-semibold">Q&A Regression Tests</h3>
-          <p className="text-xs text-muted-foreground">
-            Ground truth: domande con risposta attesa per verificare che la KB risponda correttamente.
-            Esegui dopo ogni modifica significativa.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setShowCreate(true)}
-          >
-            <Plus className="h-4 w-4 mr-1.5" />
-            Nuovo
+    <>
+      <ComandiPagina
+        azioni={
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => runAllMutation.mutate()} disabled={running || !pairs?.length}>
+            {running ? <RefreshCw aria-hidden="true" className="animate-spin" /> : <Play aria-hidden="true" />}{running ? "Prova in corso…" : "Prova tutte"}
           </Button>
-          <Button
-            size="sm"
-            onClick={() => runAllMutation.mutate()}
-            disabled={running || !pairs?.length}
-          >
-            {running ? (
-              <RefreshCw className="h-4 w-4 mr-1.5 animate-spin" />
-            ) : (
-              <Play className="h-4 w-4 mr-1.5" />
-            )}
-            Esegui tutti
-          </Button>
-        </div>
-      </div>
-
-      {/* Summary */}
-      {summary && summary.total > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-          <SummaryCard label="Totali" value={summary.total} />
-          <SummaryCard label="Pass" value={summary.ok} tone="emerald" />
-          <SummaryCard label="Fail" value={summary.ko} tone={summary.ko > 0 ? "rose" : "muted"} />
-          <SummaryCard label="Errori" value={summary.error} tone={summary.error > 0 ? "amber" : "muted"} />
-          <SummaryCard
-            label="Pass rate"
-            value={passRate !== null ? `${passRate}%` : "—"}
-            tone={passRate && passRate >= 80 ? "emerald" : passRate && passRate >= 50 ? "amber" : "rose"}
-          />
-        </div>
+        }
+        nuovo={{ etichetta: "Nuova domanda", breve: "Nuova", onClick: () => setShowCreate(true) }}
+      />
+      {error && <Avviso critico>Non riesco a leggere le domande: {(error as Error).message}</Avviso>}
+      {!!summary?.total && (
+        <NumeriPagina numeri={[
+          { nome: "Domande", valore: summary.total },
+          { nome: "Superate", valore: summary.ok },
+          { nome: "Fallite", valore: summary.ko, tono: summary.ko > 0 ? "critico" : "neutro" },
+          { nome: "Errori", valore: summary.error, tono: summary.error > 0 ? "attenzione" : "neutro" },
+          { nome: "Mai provate", valore: summary.never_run },
+          { nome: "Riuscita", valore: passRate !== null ? `${passRate}%` : "—", tono: passRate && passRate >= 80 ? "neutro" : passRate && passRate >= 50 ? "attenzione" : "critico" },
+        ]} />
       )}
 
-      {/* Lista */}
-      {isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-          <Skeleton className="h-20" />
-        </div>
-      ) : !pairs || pairs.length === 0 ? (
-        <Card>
-          <CardContent className="p-6 text-center">
-            <p className="text-sm text-muted-foreground mb-3">
-              Nessun Q&A pair configurato. Crea il primo per iniziare a testare la KB.
-            </p>
-            <Button size="sm" onClick={() => setShowCreate(true)}>
-              <Plus className="h-4 w-4 mr-1.5" />
-              Crea primo Q&A
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-2">
-          {pairs.map((p) => {
-            const cfg = STATUS_CFG[p.last_status];
-            const Icon = cfg.icon;
-            return (
-              <Card key={p.id} className="hover:border-primary/30 transition-colors">
-                <CardContent className="p-3">
-                  <div className="flex items-start gap-3">
-                    <Badge variant="outline" className={`${cfg.color} shrink-0 mt-0.5`}>
-                      <Icon className="h-3 w-3 mr-1" />
-                      {cfg.label}
-                    </Badge>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{p.question}</p>
-                      <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">
-                        Atteso: {p.expected_answer}
-                      </p>
-                      <div className="flex flex-wrap gap-2 mt-1.5 text-[10px] text-muted-foreground">
-                        {p.category && <span>📂 {p.category}</span>}
-                        {p.must_cite_doc_ids && p.must_cite_doc_ids.length > 0 && (
-                          <span>🔗 {p.must_cite_doc_ids.length} must-cite</span>
-                        )}
-                        {p.forbidden_phrases && p.forbidden_phrases.length > 0 && (
-                          <span>🚫 {p.forbidden_phrases.length} forbidden</span>
-                        )}
-                        {p.last_run_at && (
-                          <span>⏱ {new Date(p.last_run_at).toLocaleString("it-IT")}</span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex gap-1 shrink-0">
-                      <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditPair(p)}>
-                        <Pencil className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-7 w-7 text-destructive"
-                        onClick={async () => {
-                          if (await confirm({
-                            title: `Eliminare il Q&A "${p.question.slice(0, 50)}…"?`,
-                            confirmLabel: "Elimina",
-                            variant: "destructive",
-                          })) {
-                            deleteMutation.mutate(p.id);
-                          }
-                        }}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+          ) : !pairs?.length ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{error ? "Elenco non disponibile." : "Nessuna domanda di prova. Creane una per controllare che le risposte restino giuste."}</p>
+          ) : (
+            <ElencoTabella
+              nome="Domande di prova"
+              righe={pairs}
+              chiave={(p) => p.id}
+              colonne={[
+                { titolo: "Domanda", cella: (p) => p.question, classe: "max-w-80 truncate xl:max-w-md", suggerimento: (p) => p.question },
+                { titolo: "Esito", cella: (p) => <Stato tono={ESITI[p.last_status].tono}>{ESITI[p.last_status].nome}</Stato>, telefono: "destra" },
+                { titolo: "Risposta attesa", cella: (p) => <TestoLungo testo={p.expected_answer} />, telefono: "intera" },
+                { titolo: "Categoria", cella: (p) => p.category || "—" },
+                { titolo: "Documenti da citare", numero: true, cella: (p) => p.must_cite_doc_ids?.length || "—" },
+                { titolo: "Frasi vietate", numero: true, cella: (p) => p.forbidden_phrases?.length || "—" },
+                { titolo: "Provata", cella: (p) => p.last_run_at ? new Date(p.last_run_at).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : "—" },
+              ]}
+              comandi={(p) => (
+                <>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label="Modifica la domanda" onClick={() => setEditPair(p)}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    className="h-7 w-7 text-destructive"
+                    aria-label="Elimina la domanda"
+                    onClick={async () => {
+                      if (await confirm({
+                        title: `Eliminare il Q&A "${p.question.slice(0, 50)}…"?`,
+                        confirmLabel: "Elimina",
+                        variant: "destructive",
+                      })) {
+                        deleteMutation.mutate(p.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {(editPair || showCreate) && (
         <QaPairDialog
@@ -258,33 +191,7 @@ export function KbQaTestsTab() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  tone = "default",
-}: {
-  label: string;
-  value: number | string;
-  tone?: "default" | "emerald" | "rose" | "amber" | "muted";
-}) {
-  const colorMap: Record<string, string> = {
-    default: "",
-    emerald: "text-emerald-600",
-    rose: "text-rose-600",
-    amber: "text-amber-600",
-    muted: "text-muted-foreground",
-  };
-  return (
-    <Card>
-      <CardContent className="p-3">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{label}</p>
-        <p className={`text-2xl font-bold mt-0.5 ${colorMap[tone]}`}>{value}</p>
-      </CardContent>
-    </Card>
+    </>
   );
 }
 
@@ -333,7 +240,7 @@ function QaPairDialog({
       }
     },
     onSuccess: () => {
-      toast.success(pair ? "Q&A aggiornato" : "Q&A creato");
+      toast.success(pair ? "Domanda aggiornata" : "Domanda creata");
       onSaved();
     },
     onError: (e) => toast.error("Errore salvataggio", { description: String(e) }),
@@ -343,10 +250,10 @@ function QaPairDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{pair ? "Modifica Q&A" : "Nuovo Q&A test"}</DialogTitle>
+          <DialogTitle>{pair ? "Modifica domanda" : "Nuova domanda di prova"}</DialogTitle>
           <DialogDescription>
-            La domanda viene embeddata e cercata nella KB. Il test passa se almeno uno
-            dei doc attesi è nei top-k risultati e nessuna frase proibita è presente.
+            La domanda viene cercata nella base di conoscenza. È superata se tra i primi brani trovati c'è uno dei
+            documenti attesi e non compare nessuna frase vietata.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -359,7 +266,7 @@ function QaPairDialog({
             />
           </div>
           <div>
-            <Label className="text-xs">Risposta attesa (per riferimento manuale)</Label>
+            <Label className="text-xs">Risposta attesa (serve a te, per confronto) *</Label>
             <Textarea
               value={expectedAnswer}
               onChange={(e) => setExpectedAnswer(e.target.value)}
@@ -377,7 +284,7 @@ function QaPairDialog({
               />
             </div>
             <div>
-              <Label className="text-xs">Min similarity (0–1)</Label>
+              <Label className="text-xs">Somiglianza minima (da 0 a 1)</Label>
               <Input
                 type="number"
                 step="0.05"
@@ -389,15 +296,15 @@ function QaPairDialog({
             </div>
           </div>
           <div>
-            <Label className="text-xs">Frasi proibite (una per riga)</Label>
+            <Label className="text-xs">Frasi vietate (una per riga)</Label>
             <Textarea
               value={forbiddenPhrasesText}
               onChange={(e) => setForbiddenPhrasesText(e.target.value)}
               placeholder="Una frase per riga&#10;Es: 20%&#10;Es: aliquota ridotta"
               rows={3}
             />
-            <p className="text-[10px] text-muted-foreground mt-1">
-              Se uno di questi termini compare nei chunks recuperati, il test fallisce.
+            <p className="mt-1 text-xs text-muted-foreground">
+              Se una di queste compare nei brani trovati, la prova fallisce.
             </p>
           </div>
         </div>

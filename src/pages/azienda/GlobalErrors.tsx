@@ -1,4 +1,7 @@
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { AnomalyDetailDialog, type AnomalyActor } from "@/components/orders/AnomalyDetailDialog";
 import { anomalyNotes, anomalyPriority, anomalyClosed } from "@/lib/orders/anomalyWorkflow";
@@ -12,12 +15,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { endOfDay, format, isValid, parseISO, startOfMonth, subMonths } from "date-fns";
 import { Link } from "react-router-dom";
-import {
+import { SlidersHorizontal,
   Package,
   HardHat,
   TrendingDown,
   CalendarDays,
-  Filter,
   RotateCcw,
   ChevronDown,
   ChevronRight,
@@ -109,8 +111,8 @@ const TYPE_META: Record<NormalizedType, { label: string; icon: typeof Package; c
   merce: { label: "Merce", icon: Package, color: "bg-red-50 text-red-700 border-red-200", chartKey: "supply" },
   fornitura: { label: "Fornitura", icon: Truck, color: "bg-orange-50 text-orange-700 border-orange-200", chartKey: "supply" },
   logistica: { label: "Logistica", icon: Truck, color: "bg-blue-50 text-blue-700 border-blue-200", chartKey: "logistics" },
-  manodopera: { label: "Manodopera", icon: HardHat, color: "bg-indigo-50 text-indigo-700 border-indigo-200", chartKey: "execution" },
-  esecuzione: { label: "Esecuzione", icon: Wrench, color: "bg-purple-50 text-purple-700 border-purple-200", chartKey: "execution" },
+  manodopera: { label: "Manodopera", icon: HardHat, color: "bg-teal-50 text-teal-700 border-teal-200", chartKey: "execution" },
+  esecuzione: { label: "Esecuzione", icon: Wrench, color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200", chartKey: "execution" },
   altro: { label: "Altro", icon: AlertTriangle, color: "bg-slate-50 text-slate-700 border-slate-200", chartKey: "other" },
 };
 
@@ -130,7 +132,7 @@ const CATEGORY_META: Record<NormalizedCategory, { label: string; color: string }
 const RESPONSIBILITY_META: Record<ResponsibilityKey, { label: string; shortLabel: string; color: string }> = {
   supplier: { label: "Fornitore", shortLabel: "Fornitore", color: "bg-orange-50 text-orange-700 border-orange-200" },
   technical: { label: "Rilievo / tecnico", shortLabel: "Tecnico", color: "bg-blue-50 text-blue-700 border-blue-200" },
-  site_team: { label: "Squadra / cantiere", shortLabel: "Cantiere", color: "bg-purple-50 text-purple-700 border-purple-200" },
+  site_team: { label: "Squadra / cantiere", shortLabel: "Cantiere", color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200" },
   logistics: { label: "Logistica / corriere", shortLabel: "Logistica", color: "bg-cyan-50 text-cyan-700 border-cyan-200" },
   internal: { label: "Comunicazione interna", shortLabel: "Interna", color: "bg-amber-50 text-amber-700 border-amber-200" },
   unassigned: { label: "Da assegnare", shortLabel: "Da assegnare", color: "bg-slate-50 text-slate-700 border-slate-200" },
@@ -144,13 +146,15 @@ const SEVERITY_META: Record<SeverityKey, { label: string; color: string }> = {
 
 const ATTRIBUTION_META: Record<AttributionKind, { label: string; shortLabel: string; icon: typeof UserRound; color: string }> = {
   salesperson: { label: "Venditore", shortLabel: "Vend.", icon: UserRound, color: "bg-blue-50 text-blue-700 border-blue-200" },
-  employee: { label: "Operaio", shortLabel: "Operaio", icon: HardHat, color: "bg-purple-50 text-purple-700 border-purple-200" },
-  subcontractor: { label: "Subappaltatore", shortLabel: "Sub", icon: Users, color: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  employee: { label: "Operaio", shortLabel: "Operaio", icon: HardHat, color: "bg-tinta-purple-50 text-tinta-purple-700 border-tinta-purple-200" },
+  subcontractor: { label: "Subappaltatore", shortLabel: "Sub", icon: Users, color: "bg-teal-50 text-teal-700 border-teal-200" },
   supplier: { label: "Fornitore", shortLabel: "Forn.", icon: Truck, color: "bg-orange-50 text-orange-700 border-orange-200" },
   creator: { label: "Registrata da", shortLabel: "Autore", icon: UserCheck, color: "bg-slate-50 text-slate-700 border-slate-200" },
   unassigned: { label: "Da assegnare", shortLabel: "N/D", icon: AlertTriangle, color: "bg-slate-50 text-slate-700 border-slate-200" },
 };
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_REVISIONE: Record<ReviewStatus, TonoStato> = { aperta: "rosso", in_verifica: "arancio", assegnata: "blu", risolta: "verde", non_imputabile: "grigio" };
 const REVIEW_STATUS_META: Record<ReviewStatus, { label: string; color: string; icon: typeof Clock3 }> = {
   aperta: { label: "Aperta", color: "bg-red-50 text-red-700 border-red-200", icon: AlertTriangle },
   in_verifica: { label: "In verifica", color: "bg-amber-50 text-amber-700 border-amber-200", icon: Clock3 },
@@ -591,6 +595,7 @@ function FilterSelect({
 
 export default function GlobalErrors() {
   const t = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const permissions = usePermissions();
   const [params] = useSearchParams();
@@ -1186,21 +1191,23 @@ export default function GlobalErrors() {
           «Nuovo» (era l'unico blu, alto 40px), «Esporta» nel «⋯». Poi riepilogo e barra, nello stesso
           ordine delle altre schede (prima la barra veniva sopra il riepilogo). */}
       <TestataScheda
-        titolo={t("Anomalie operative")}
+        icona={AlertTriangle} titolo={t("Anomalie operative")}
         altre={[{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: exportFilteredCsv, disabled: filtered.length === 0 }]}
         nuovo={canEdit ? { etichetta: t("Nuova anomalia"), onClick: () => setCreating(true) } : undefined}
       />
 
-      {view === "register" && <OperationalSummary compatto fascia inLinea label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} columns={3} note={t("Indicatori riferiti ai filtri attivi.")}>
+      <OperationalSummary compatto fascia inLinea label={t("Riepilogo anomalie")} title={t("I problemi da gestire")} icon={AlertTriangle} columns={3} note={t("Indicatori riferiti ai filtri attivi.")}>
         <OperationalSummaryMetric isLoading={isLoading} label={t("Anomalie aperte")} value={String(openRows.length)} hint={t("Da verificare, assegnare o risolvere")} icon={AlertTriangle} tone="orange" />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Interventi scaduti")} value={String(overdueRows.length)} hint={t("Scadenza correttiva superata, caso ancora aperto")} icon={Clock3} tone={overdueRows.length ? "red" : "green"} />
         <OperationalSummaryMetric isLoading={isLoading} label={t("Costo stimato problemi aperti")} value={formatCurrency(openRows.reduce((sum, e) => sum + anomalyNotes(e).estimate, 0))} hint={t("Stime dei casi aperti nei filtri attivi")} icon={TrendingDown} tone="red" />
-      </OperationalSummary>}
+      </OperationalSummary>
 
-      {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 56, come le altre schede. */}
-      <div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {view === "register" && !telefono && <SceltaColonne colonne={colonneAnomalie} compatto />}
+          <VisteElenco valore={view} onCambia={setView} label={t("Vista")} viste={[{ id: "register", nome: t("Registro anomalie") }, { id: "analytics", nome: t("Analisi e statistiche") }]} />
+        </>}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <input
               value={search}
@@ -1210,15 +1217,15 @@ export default function GlobalErrors() {
               className="h-8 w-full rounded-md border border-slate-200 bg-background pl-8 pr-3 text-xs shadow-none outline-none ring-offset-background focus-visible:ring-2 focus-visible:ring-ring"
             />
           </div>
-          <Select value={statusFilter} onValueChange={value => {setStatusFilter(value);setPage(1);}}><SelectTrigger aria-label={t("Stato anomalie")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-full")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti gli stati")}</SelectItem><SelectItem value="open">{t("Da gestire")}</SelectItem><SelectItem value="overdue">{t("Interventi scaduti")}</SelectItem>{Object.entries(REVIEW_STATUS_META).map(([key, meta]) => <SelectItem key={key} value={key}>{t(meta.label)}</SelectItem>)}</SelectContent></Select>
+          <Select value={statusFilter} onValueChange={value => {setStatusFilter(value);setPage(1);}}><SelectTrigger aria-label={t("Stato anomalie")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:flex-1")}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti gli stati")}</SelectItem><SelectItem value="open">{t("Da gestire")}</SelectItem><SelectItem value="overdue">{t("Interventi scaduti")}</SelectItem>{Object.entries(REVIEW_STATUS_META).map(([key, meta]) => <SelectItem key={key} value={key}>{t(meta.label)}</SelectItem>)}</SelectContent></Select>
           <Button
             variant="outline"
             size="sm"
-            className="relative h-8 shrink-0 px-2.5 text-xs w-full sm:w-auto"
+            className="relative h-8 shrink-0 px-2.5 text-xs"
             onClick={handleOpenFilters}
             aria-label={t("Apri filtri anomalie")}
           >
-            <Filter className="h-3.5 w-3.5 sm:mr-1.5" />
+            <SlidersHorizontal className="h-3.5 w-3.5 sm:mr-1.5" />
             <span>{t("Filtri")}</span>
             {activeFilterCount > 0 && (
               <span className="ml-1.5 rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
@@ -1226,12 +1233,7 @@ export default function GlobalErrors() {
               </span>
             )}
           </Button>
-          <div className="flex items-center gap-2 sm:ml-auto">
-            <p className="whitespace-nowrap text-xs text-muted-foreground max-xl:hidden">{t("{n} anomalie · Importi riferiti ai filtri attivi", { n: filtered.length })}</p>
-            <div className="flex shrink-0 gap-0.5 rounded-lg border p-0.5"><Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "register" ? "secondary" : "ghost"} aria-pressed={view === "register"} onClick={() => setView("register")}>{t("Registro anomalie")}</Button><Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "analytics" ? "secondary" : "ghost"} aria-pressed={view === "analytics"} onClick={() => setView("analytics")}>{t("Analisi e statistiche")}</Button></div>
-          </div>
-        </div>
-      </div>
+      </BarraElenco>
       {view === "analytics" && <div className="space-y-5">
       <div><h2 className="text-base font-semibold">{t("Impatto economico")}</h2><p className="mt-1 mb-3 text-xs text-muted-foreground">{t("Importo complessivo: {importo} · comprende stime e costi finali netti. I tre valori sotto distinguono solo i costi confermati e non vanno sommati.", { importo: formatCurrency(stats.totalLoss) })}</p><div className="grid gap-3 sm:grid-cols-3">
         <OperationalKpiCard label={t("Costi finali confermati")} value={formatCurrency(filtered.reduce((sum, e) => sum + (anomalyNotes(e).finalCost ?? 0), 0))} hint={t("Solo casi con costo finale registrato")} icon={TrendingDown} tone="orange" />
@@ -1428,8 +1430,8 @@ export default function GlobalErrors() {
                       type="button"
                       onClick={() => setAttributionFilter(active ? "all" : actorKey)}
                       className={cn(
-                        "rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 hover:shadow-md",
-                        active ? "border-orange-200 bg-orange-50/70 shadow-sm" : "border-slate-200 bg-gradient-to-br from-white to-slate-50/80",
+                        "rounded-2xl border p-4 text-left transition-all hover:border-orange-200",
+                        active ? "border-orange-200 bg-orange-50/70" : "border-slate-200 bg-card",
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -1536,7 +1538,10 @@ export default function GlobalErrors() {
         {/* Testata della tabella bassa (25/11/2026): era p-6, 76px prima delle righe. */}
         <CardHeader className="px-3 py-2">
           <div className="flex min-h-7 items-center justify-between">
-            <CardTitle className="text-base">{t("Registro anomalie")}</CardTitle>
+            <div className="flex min-w-0 items-baseline gap-2">
+              <CardTitle className="text-base">{t("Registro anomalie")}</CardTitle>
+              <p className="truncate text-xs text-muted-foreground max-sm:hidden">{t("{n} anomalie · Importi riferiti ai filtri attivi", { n: filtered.length })}</p>
+            </div>
             {activeFilterCount > 0 && (
               <Button
                 variant="ghost"
@@ -1550,8 +1555,23 @@ export default function GlobalErrors() {
             )}
           </div>
         </CardHeader>
-        <CardContent className="px-3 pb-3">
-          <div className="mb-2 flex justify-end"><SceltaColonne colonne={colonneAnomalie} compatto /></div>
+        <CardContent className="px-3 pb-3 max-md:p-0">
+          {telefono ? (
+            visibleRows.length === 0 ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{isLoading ? t("Caricamento anomalie…") : t("Nessuna anomalia per questi filtri.")}</p> : (
+            <ElencoTelefono etichetta={t("Registro anomalie operative")}>
+              {visibleRows.map((e) => {
+                const inRitardo = !anomalyClosed(e.reviewStatus) && !!e.corrective_due_date && e.corrective_due_date < format(new Date(), "yyyy-MM-dd");
+                return (
+                  <RigaElenco key={e.id} onApri={() => setSelectedId(e.id)}
+                    titolo={e.operationalDetail || t(CATEGORY_META[e.normalizedCategory].label)}
+                    nota={note(e.orders?.order_code, formatErrorDate(e.error_date), t(SEVERITY_META[e.severity].label))}
+                    altraNota={<>{e.confirmed_responsibility_name || t("Da assegnare")} · {t("Scadenza intervento")} <span className={inRitardo ? "font-medium text-destructive" : undefined}>{e.corrective_due_date ? formatErrorDate(e.corrective_due_date) : t("Da definire")}</span></>}
+                    valore={formatCurrency(getErrorAmount(e.amount))}
+                    stato={<><StatoRiga tono={TONO_REVISIONE[e.reviewStatus]}>{t(REVIEW_STATUS_META[e.reviewStatus].label)}</StatoRiga> · {anomalyNotes(e).finalCost == null ? t("stima") : t("finale netto")}</>} />
+                );
+              })}
+            </ElencoTelefono>)
+          ) : (
           <div className="max-h-[65vh] overflow-auto rounded-lg border">
             <Table aria-label={t("Registro anomalie operative")} className="min-w-[1050px] text-xs [&_th]:whitespace-nowrap [&_th]:px-3 [&_td]:px-3 [&_td]:py-2">
               <TableHeader className="sticky top-0 z-10 bg-background shadow-sm"><TableRow>
@@ -1582,6 +1602,7 @@ export default function GlobalErrors() {
               </TableRow>)}</TableBody>
             </Table>
           </div>
+          )}
           {pageCount > 1 && <div className="mt-4 flex items-center justify-between gap-3 text-sm"><span>{t("Pagina {n} di {totale}", { n: currentPage, totale: pageCount })}</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t("Precedente")}</Button><Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>{t("Successiva")}</Button></div></div>}
         </CardContent>
       </Card>}
@@ -1707,7 +1728,7 @@ export default function GlobalErrors() {
           </div>
 
           <div className="shrink-0 space-y-2 border-t pt-4">
-            <Button className="w-full bg-orange-500 text-white hover:bg-orange-600" onClick={handleApplyFilters}>
+            <Button className="w-full" onClick={handleApplyFilters}>
               {t("Applica filtri")}
             </Button>
             <Button variant="outline" className="w-full text-sm" onClick={handleResetFilters}>

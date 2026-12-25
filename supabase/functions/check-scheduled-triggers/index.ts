@@ -1,3 +1,4 @@
+import { resolveTriggerEvent } from "../_shared/automationTriggerEvent.ts";
 import { avvisoScadenza } from "../_shared/avvisoScadenza.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, secureHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
@@ -408,8 +409,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
 
       for (const node of triggerNodes) {
         const cfg = node.config_json || {};
-        const itemId = (cfg.item_id ?? cfg.trigger_event ?? "") as string;
-        const triggerEvent = SCHEDULED_EVENT_MAP[itemId] ?? cfg.trigger_event ?? itemId;
+        const triggerEvent = resolveTriggerEvent(cfg, SCHEDULED_EVENT_MAP);
         if (body.mode === "appointment_triggers_only" && triggerEvent !== "appointment_reminder") continue;
         const emitForTrigger = (db: any, company: string, event: string, entity: string, type: string, payload: Record<string, unknown>) =>
           emitEventOnce(db, company, event, entity, type, { ...payload, _automation_flow_id: flow.id, _automation_trigger_id: node.id, _automation_config: cfg });
@@ -734,7 +734,7 @@ serveConMetricheRapida("check-scheduled-triggers", async (req) => {
             for (const c of contratti || []) {
               // Uno cessato o sospeso non va rinnovato.
               const stato = String(c.stato || "").toLowerCase();
-              if (["cessato", "annullato", "sospeso", "scaduto"].includes(stato)) continue;
+              if (["terminato", "cessato", "annullato", "sospeso", "scaduto"].includes(stato)) continue;
               const giorni = Math.max(0, Math.ceil((new Date(c.data_scadenza).getTime() - Date.now()) / 86400000));
               const emitted = await emitForTrigger(supabase, flow.company_id, "contratto_manut_expiring", c.id, "contratto_manutenzione", {
                 contratto_id: c.id, nome: c.nome_contratto, canone: c.importo_canone,

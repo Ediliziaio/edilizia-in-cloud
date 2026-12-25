@@ -92,7 +92,7 @@ export default function AttivitaAiTab({
   return (
     <section aria-labelledby="attivita-ai-heading" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="attivita-ai-heading" className="text-xl font-semibold tracking-tight">{titolo ?? t("Attività AI")}</h2>
+        <h2 id="attivita-ai-heading" className="text-lg font-bold tracking-tight text-[color:var(--blu)]">{titolo ?? t("Attività AI")}</h2>
         <div className="flex items-center gap-2">
           <span className={cn(
             "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium",
@@ -132,7 +132,7 @@ export default function AttivitaAiTab({
                 <Icona className="size-4" aria-hidden="true" />
               </span>
               <span className="min-w-0">
-                <span className="block text-lg font-semibold leading-none tabular-nums">{isLoading || (isError && !dataUpdatedAt) ? "—" : quanti}</span>
+                <span className="block text-xl font-bold leading-none tabular-nums text-[color:var(--blu)]">{isLoading || (isError && !dataUpdatedAt) ? "—" : quanti}</span>
                 <span className="text-xs text-muted-foreground">{t(testo)}</span>
               </span>
             </button>
@@ -145,7 +145,7 @@ export default function AttivitaAiTab({
       ) : (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(17rem,0.85fr)_minmax(0,1.15fr)]">
           <section ref={elenco} tabIndex={-1} aria-labelledby="attivita-recenti-heading"
-            className={cn("min-w-0 overflow-hidden rounded-xl border bg-card shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            className={cn("min-w-0 overflow-hidden rounded-xl border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               mostraSoloDettaglio && "hidden xl:block")}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b p-3 sm:px-4">
               <div>
@@ -201,7 +201,7 @@ export default function AttivitaAiTab({
               </ul>
             ) : (
               <div className="flex min-h-48 flex-col items-center justify-center gap-2 p-5 text-center">
-                <SearchX className="mb-1 size-5 text-muted-foreground" aria-hidden="true" />
+                <SearchX className="eic-icona-vuoto mb-1" aria-hidden="true" />
                 <p className="text-sm font-medium">
                   {isError && !dataUpdatedAt ? t("Registro non raggiungibile")
                     : gruppo || flussoScelto !== "tutti" ? t("Nessuna attività per questi filtri") : t("Nessuna attività nelle ultime 24 ore")}

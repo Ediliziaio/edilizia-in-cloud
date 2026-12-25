@@ -9,9 +9,10 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, type Mock } from "vitest";
 
 import type { MarcaSerramenti, SerieSerramenti } from "@/hooks/useSerieSerramenti";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 const marche: MarcaSerramenti[] = [
   { id: "m1", nome: "Aluplast", slug: "aluplast", paese: "DE", logo_url: null, materiali: ["pvc"], descrizione: null, sort_order: 10 },
@@ -38,6 +39,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: tabella, rpc: vi.fn() } };
 });
 
+import { supabase } from "@/integrations/supabase/client";
 import { ImportaSerieDialog } from "@/components/listino/ImportaSerieDialog";
 
 function render(node: React.ReactElement) {
@@ -110,5 +112,53 @@ describe("ImportaSerieDialog", () => {
     // Il testo spiega che la serie è una linea, non una copia del listino.
     expect(testo()).toContain("non vengono");
     cleanup();
+  });
+
+  describe("i numeri scritti a mano si leggono all'italiana (23/12/2026)", () => {
+    // Non vi.mocked(): sul client tipato TypeScript non arriva in fondo (TS2589).
+    const rpc = supabase.rpc as unknown as Mock;
+    const campo = (id: string) => document.querySelector<HTMLInputElement>(id)!;
+    const apri = async () => {
+      rpc.mockReset().mockResolvedValue({ data: { serie: "Ideal 7000", tipologie_create: 0, tipologie_aggiornate: 1 }, error: null });
+      const finestra = render(<ImportaSerieDialog open onOpenChange={() => {}} companyId="c1" />);
+      await attendiLibreria();
+      await clicca("Aluplast");
+      await clicca("Ideal 7000");
+      return finestra;
+    };
+    const mandato = () => rpc.mock.calls[0]?.[1] as Record<string, unknown> | undefined;
+
+    it.each([["#serie-pv", "p_prezzo_vendita_mq"], ["#serie-pa", "p_prezzo_acquisto_mq"], ["#serie-diff", "p_differenza_pct"]])("%s", async (id, colonna) => {
+      for (const [scritto, letto] of IMPORTI_BATTUTI) {
+        const { cleanup } = await apri();
+        riscrivi(campo(id), scritto);
+        expect(campo(id).value).toBe(scritto);
+        await clicca("Aggiungi al listino");
+        expect(mandato()?.[colonna]).toBe(letto);
+        cleanup();
+      }
+    });
+
+    it("una serie che costa meno si scrive col meno, e l'anteprima la segue", async () => {
+      const { cleanup } = await apri();
+      riscrivi(campo("#serie-pv"), "1.000");
+      riscrivi(campo("#serie-diff"), "-8,5");
+      expect(testo()).toMatch(/915,00/);
+      await clicca("Aggiungi al listino");
+      expect(mandato()).toMatchObject({ p_prezzo_vendita_mq: 1000, p_prezzo_acquisto_mq: null, p_differenza_pct: -8.5 });
+      cleanup();
+    });
+
+    it("«12o» resta nel campo col motivo, senza anteprima, e non si importa", async () => {
+      const { cleanup } = await apri();
+      riscrivi(campo("#serie-pv"), "12o");
+      expect(campo("#serie-pv").value).toBe("12o");
+      expect(campo("#serie-pv").getAttribute("aria-invalid")).toBe("true");
+      expect(testo()).toContain("Numero non valido");
+      expect(testo()).not.toContain("1200 × 1400");
+      await clicca("Aggiungi al listino");
+      expect(rpc).not.toHaveBeenCalled();
+      cleanup();
+    });
   });
 });

@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { messaggioErroreListino } from "@/lib/listinoErrors";
 import { useFamilyMutations } from "@/hooks/useFamilyMutations";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -76,7 +77,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { ArticlePdfDocumentsSection } from "./ArticlePdfDocumentsSection";
 import { formattaMaggiorazione } from "@/lib/listino/maggiorazione";
 import { dividiVoci, problemaVoci, pulisciVoci, vociDi } from "@/lib/listino/scelteVariante";
-import { parseImporto } from "@/lib/listino/listinoFornitore";
+import { numeroConSegno, numeroScritto, parseDecimalITStrict, testoDelNumero } from "@/lib/parseDecimalIT";
 import { CatalogoColoriEditor } from "./CatalogoColoriEditor";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -1410,13 +1411,13 @@ interface ValueFormValues {
 }
 
 // Importi del dialog: virgola decimale (la tastiera iOS con inputMode="decimal"
-// la produce) e punto delle migliaia, come nel listino fornitore. Prima
-// «1.234,56» diventava 0.
+// la produce) e punto delle migliaia. Prima «1.234,56» diventava 0 e, fino al
+// 23/12/2026, «1.250» valeva 1,25.
 // Il prezzo proprio della variante non è mai negativo; la maggiorazione sì
 // (05/10/2026): una linea che costa meno si scrive −8 (%), e il vecchio minimo
 // a 0 la riportava a 0% a ogni salvataggio, anche solo rinominando il valore.
-export const leggiPrezzo = (raw: string): number => Math.max(0, parseImporto(raw) || 0);
-export const leggiMaggiorazione = (raw: string): number => parseImporto(raw) || 0;
+export const leggiPrezzo = (raw: string): number => numeroScritto(raw) || 0;
+export const leggiMaggiorazione = (raw: string): number => numeroConSegno(raw) || 0;
 
 /**
  * Il tasto «±» accanto alla maggiorazione: la tastiera decimale di iOS non ha
@@ -1442,8 +1443,8 @@ export function problemaMaggiorazione(
 
 /** Valore dei prompt «Applica %/€» (stesse regole del dialog). Null se non va. */
 export function leggiValoreBulk(raw: string, percentuale: boolean): number | null {
-  const n = Number(raw.trim().replace(/[−–]/g, "-").replace(",", "."));
-  if (!Number.isFinite(n)) return null;
+  const n = parseDecimalITStrict(raw.replace(/[−–]/g, "-"));
+  if (Number.isNaN(n)) return null;
   if (percentuale && n < -100) return null;
   return n;
 }
@@ -1514,11 +1515,11 @@ function ValueFormDialog({
   const [isDefault, setIsDefault] = useState<boolean>(() => value?.is_default ?? (otherDefaultIds.length === 0));
   const [attivo, setAttivo] = useState<boolean>(() => value?.attivo ?? true);
   const [magTipo, setMagTipo] = useState<MaggiorazioneTipo>(() => value?.maggiorazione_tipo ?? "none");
-  const [magValore, setMagValore] = useState<string>(() => (value ? String(value.maggiorazione_valore) : "0"));
-  const [magAcquisto, setMagAcquisto] = useState<string>(() => (value ? String(value.maggiorazione_acquisto) : "0"));
+  const [magValore, setMagValore] = useState<string>(() => testoDelNumero(value?.maggiorazione_valore ?? 0));
+  const [magAcquisto, setMagAcquisto] = useState<string>(() => testoDelNumero(value?.maggiorazione_acquisto ?? 0));
   const [codiceArt, setCodiceArt] = useState<string>(() => value?.codice ?? "");
-  const [prezzoV, setPrezzoV] = useState<string>(() => (value?.prezzo_vendita != null ? String(value.prezzo_vendita) : ""));
-  const [prezzoA, setPrezzoA] = useState<string>(() => (value?.prezzo_acquisto != null ? String(value.prezzo_acquisto) : ""));
+  const [prezzoV, setPrezzoV] = useState<string>(() => testoDelNumero(value?.prezzo_vendita));
+  const [prezzoA, setPrezzoA] = useState<string>(() => testoDelNumero(value?.prezzo_acquisto));
   const [modoPrezzo, setModoPrezzo] = useState<"incluso" | "supplemento" | "sostitutivo">(() =>
     Number(value?.prezzo_vendita) > 0 && modalitaPrezzoBase !== "griglia" ? "sostitutivo" : value?.maggiorazione_tipo && value.maggiorazione_tipo !== "none" ? "supplemento" : "incluso");
   const [voci, setVoci] = useState<string>(() => vociDi(value).join("\n"));
@@ -1541,10 +1542,10 @@ function ValueFormDialog({
   );
   const prezzoProprio = prezzoProprioVariante(modalitaPrezzoBase);
   const prezziValidi = prezzoOpzioneValido(prezzoV) && prezzoOpzioneValido(prezzoA);
-  const supplementiValidi = magTipo === "none" || [magValore, magAcquisto].every(s => s.trim() && Number.isFinite(Number(s.replace(",", "."))));
+  const supplementiValidi = magTipo === "none" || [magValore, magAcquisto].every((s) => Number.isFinite(numeroConSegno(s)));
   const canSave =
     label.trim() && valore.trim() && !conflict && !problemaElenco && !problemaMagg && prezziValidi &&
-    supplementiValidi && (!isDefault || attivo) && (modoPrezzo !== "sostitutivo" || Number(prezzoV) > 0) && !saving;
+    supplementiValidi && (!isDefault || attivo) && (modoPrezzo !== "sostitutivo" || leggiPrezzo(prezzoV) > 0) && !saving;
 
   return (
     <Dialog
@@ -1685,7 +1686,7 @@ function ValueFormDialog({
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">{modoPrezzo === "incluso" ? t("Nessuna variazione di vendita sul prezzo base.") : modoPrezzo === "sostitutivo" ? t("La vendita parte da questo prezzo, non dalla base del prodotto.") : t("Si applica al prezzo base solo quando viene selezionata.")}</p>
-            {Number(prezzoV) > 0 && magTipo !== "none" && modalitaPrezzoBase !== "griglia" ? <p role="note" className="text-xs text-amber-800">{t("Configurazione esistente: il prezzo sostitutivo prevale sul supplemento. I dati restano invariati finché non cambi modalità.")}</p> : null}
+            {leggiPrezzo(prezzoV) > 0 && magTipo !== "none" && modalitaPrezzoBase !== "griglia" ? <p role="note" className="text-xs text-amber-800">{t("Configurazione esistente: il prezzo sostitutivo prevale sul supplemento. I dati restano invariati finché non cambi modalità.")}</p> : null}
           </div>
           {/* Prezzi sostitutivi e dati tecnici legacy delle griglie. */}
           {(modoPrezzo === "sostitutivo" || prezzoV.trim() || prezzoA.trim()) ? <div className="rounded-md border p-3 space-y-2.5">
@@ -1707,15 +1708,13 @@ function ValueFormDialog({
                 <label htmlFor="val-prezzo-v" className="text-xs text-muted-foreground">
                   {t("Prezzo vendita {unita}", { unita: prezzoProprio.unita })}
                 </label>
-                <Input id="val-prezzo-v" type="number" inputMode="decimal" step="0.01" min={0} value={prezzoV}
-                  onChange={(e) => setPrezzoV(e.target.value)} placeholder="0,00" className="h-10 font-mono" />
+                <CampoNumeroIT id="val-prezzo-v" testo={prezzoV} onTesto={setPrezzoV} placeholder="0,00" className="h-10 font-mono" />
               </div>
               <div className="space-y-1">
                 <label htmlFor="val-prezzo-a" className="text-xs text-muted-foreground">
                   {t("Prezzo acquisto {unita}", { unita: prezzoProprio.unita })}
                 </label>
-                <Input id="val-prezzo-a" type="number" inputMode="decimal" step="0.01" min={0} value={prezzoA}
-                  onChange={(e) => setPrezzoA(e.target.value)} placeholder="0,00" className="h-10 font-mono" />
+                <CampoNumeroIT id="val-prezzo-a" testo={prezzoA} onTesto={setPrezzoA} placeholder="0,00" className="h-10 font-mono" />
               </div>
             </div>
             <p className="text-[11px] text-muted-foreground">{t(prezzoProprio.aiuto)}</p>
@@ -1763,17 +1762,16 @@ function ValueFormDialog({
                     </label>
                     {/* Niente minimo a 0: una linea che costa meno è −8 (05/10/2026). */}
                     <div className="flex gap-1.5">
-                      <Input
-                        id="val-mag-vendita"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min={magTipo === "percentuale" ? -100 : undefined}
-                        value={magValore}
-                        onChange={(e) => setMagValore(e.target.value)}
-                        aria-invalid={!!problemaMagg}
-                        className="h-10 font-mono min-w-0 flex-1"
-                      />
+                      <div className="min-w-0 flex-1">
+                        <CampoNumeroIT
+                          id="val-mag-vendita"
+                          leggi={numeroConSegno}
+                          testo={magValore}
+                          onTesto={setMagValore}
+                          aria-invalid={!!problemaMagg}
+                          className="h-10 font-mono"
+                        />
+                      </div>
                       <Button
                         type="button"
                         variant="outline"
@@ -1796,17 +1794,16 @@ function ValueFormDialog({
                       </span>
                     </label>
                     <div className="flex gap-1.5">
-                      <Input
-                        id="val-mag-acquisto"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min={magTipo === "percentuale" ? -100 : undefined}
-                        value={magAcquisto}
-                        onChange={(e) => setMagAcquisto(e.target.value)}
-                        aria-invalid={!!problemaMagg}
-                        className="h-10 font-mono min-w-0 flex-1"
-                      />
+                      <div className="min-w-0 flex-1">
+                        <CampoNumeroIT
+                          id="val-mag-acquisto"
+                          leggi={numeroConSegno}
+                          testo={magAcquisto}
+                          onTesto={setMagAcquisto}
+                          aria-invalid={!!problemaMagg}
+                          className="h-10 font-mono"
+                        />
+                      </div>
                       <Button
                         type="button"
                         variant="outline"

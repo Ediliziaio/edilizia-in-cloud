@@ -82,6 +82,7 @@ import {
 } from "@/features/serramenti-listini/utils/matrixImport";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 
 export type BulkTargetField = "prezzo_acquisto" | "prezzo_vendita";
 export type AiProvider = "auto" | "openai" | "anthropic" | "gemini";
@@ -200,7 +201,8 @@ function aiResponseToTsv(ai: AiResponseData): string {
     const row = [String(y)];
     for (const x of xValues) {
       const v = lookup.get(`${x}_${y}`);
-      row.push(v !== undefined ? String(v) : "");
+      // Con la virgola: il testo si rilegge all'italiana, e «1.125» tornerebbe milleccentoventicinque.
+      row.push(testoDelNumero(v));
     }
     lines.push(row.join("\t"));
   }

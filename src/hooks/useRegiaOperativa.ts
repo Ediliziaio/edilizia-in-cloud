@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { addDays, format, parseISO } from "date-fns";
 import { oggiRoma } from "@/lib/opportunitaAgenda";
 import { supabase } from "@/integrations/supabase/client";
+import { haManutenzioniNelleCommesse, senzaManutenzioni } from "@/hooks/useCommesseGenerali";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { TIPO_ALTRO } from "@/lib/email-ai/documentiDaConfermare";
@@ -23,6 +24,8 @@ export const GIORNI_AGENDA = 14;
 export interface CommessaDaSeguire {
   id: string;
   codice: string;
+  /** cosa si fa, quando `codice` è il codice della commessa */
+  descrizione?: string | null;
   cliente: string | null;
   fase: string | null;
   /** fine lavori superata: giorni di ritardo */
@@ -107,10 +110,11 @@ export function useRegiaOperativa() {
   // Same native work-lifecycle reader/classifier as useCruscottoWorkOrders, scoped to this identity.
   const lavori = useQuery({ ...queryOptions, queryKey: [...baseKey, "commesse"], enabled: accessReady && allowed.lavoro,
     queryFn: async ({signal}) => {
+      const manutenzioni = await haManutenzioniNelleCommesse(companyId!, signal);
       const [orders, statuses] = await Promise.all([
-        readAllOrderRows<WorkOrder>((from,to) => supabase.from("orders")
+        readAllOrderRows<WorkOrder>((from,to) => senzaManutenzioni(supabase.from("orders")
           .select("id, current_status_id, status, fulfillment_status, work_start_date, work_end_date, expected_date, order_code, description")
-          .eq("company_id",companyId!).is("deleted_at",null).or("workflow_kind.neq.generale")
+          .eq("company_id",companyId!).is("deleted_at",null).or("workflow_kind.neq.generale"), manutenzioni)
           .order("id").range(from,to).setHeader("x-azienda-scheda",companyId!).abortSignal(signal)),
         supabase.from("order_statuses").select("id, name, position, is_support_phase").eq("company_id",companyId!)
           .order("position").setHeader("x-azienda-scheda",companyId!).abortSignal(signal),
@@ -157,7 +161,7 @@ export function useRegiaOperativa() {
   const fonteDettagli = ids.length ? status(allowed.lavoro && commesseDisponibili,dettagli, dettagli.data != null && dettagli.data.size < ids.length) : fonteCommesse;
   // A fresh parent row is mandatory; a stale details cache cannot resurrect a revoked order.
   const daSeguire: CommessaDaSeguire[] = !commesseDisponibili || (ids.length > 0 && !fonteDisponibile(fonteDettagli)) ? [] : daSeguireBase.elenco.filter(({o})=>!ids.length || dettagli.data?.has(o.id)).map(({o,ritardo,prossima,scadenza})=>({
-    id:o.id,codice:o.order_code||o.description||"Commessa",ritardo,prossima,scadenza,
+    id:o.id,codice:o.order_code||o.description||"Commessa",descrizione:o.order_code?o.description:null,ritardo,prossima,scadenza,
     cliente:fonteDisponibile(fonteDettagli)?dettagli.data?.get(o.id)?.cliente??null:null,
     fase:fonteDisponibile(fonteDettagli)?dettagli.data?.get(o.id)?.fase??null:null,
   }));

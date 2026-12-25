@@ -15,9 +15,9 @@ export function AttivitaAcquistoCard({
   return (
     <section
       aria-label={t("Da completare")}
-      className={`rounded-xl border px-3 py-2 ${attenzione ? "border-amber-200 bg-amber-50/60" : "border-slate-200 bg-white"}`}
+      className={`rounded-xl border px-3 py-2 ${attenzione ? "border-orange-200 bg-card" : "border-slate-200 bg-white"}`}
     >
-      <h2 className={`flex items-center gap-1.5 text-xs font-semibold ${attenzione ? "text-amber-900" : "text-slate-800"}`}>
+      <h2 className={`flex items-center gap-1.5 text-xs font-semibold ${attenzione ? "text-orange-800" : "text-slate-800"}`}>
         <ListChecks className="h-3.5 w-3.5" />
         {t("Da completare ({n})", { n: attivita.length })}
       </h2>
@@ -25,7 +25,7 @@ export function AttivitaAcquistoCard({
         {attivita.map((a, i) => (
           <li key={`${a.id}-${i}`} className="flex items-start gap-1.5 text-xs">
             <AlertTriangle
-              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${a.priorita === "attenzione" ? "text-amber-600" : "text-slate-400"}`}
+              className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${a.priorita === "attenzione" ? "text-orange-600" : "text-slate-400"}`}
             />
             <span>
               <strong className="font-semibold text-slate-800">{a.titolo}.</strong>{" "}

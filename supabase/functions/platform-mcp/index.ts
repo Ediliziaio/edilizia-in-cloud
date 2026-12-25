@@ -1,6 +1,10 @@
+import { calcolaIvaContratto, importoSaldoFinale } from "../_shared/calcoloCommessa.mjs";
+import { fatturatoPeriodo, normalizzaRegistroVendite } from "./registroVendite.mjs";
 import { moduloAttivo } from "../_shared/moduloAttivo.ts";
 import { assertCommercialServiceSurface } from "../_shared/commercialService.ts";
 // 17/11/2026: ripubblicata per shared/piano-cantiere (rese di partenza e rese dell'azienda per lavorazione).
+// 22/12/2026: ripubblicata per planimetria-genera/costruisci (porte vicine a uno spigolo sporgente).
+// 22/12/2026: ripubblicata per shared/planimetrie (stanze, percorsi degli impianti e quantità come nell'editor).
 // ═══════════════════════════════════════════════════════════════════════════
 // platform-mcp — Server MCP nativo di Edilizia in Cloud
 //
@@ -31,12 +35,13 @@ import { getCorsHeaders } from "../_shared/headers.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import {
   type KeyCtx, type ToolDef, ToolError, erroreLeggibile, authorizePrincipal, assertToolSucceeded,
-  sha256Hex, hasScope, isSensitiveScope, richiedeConferma, scopesPerLivello, str, num, intLimit, resolveCompany, UUID_RE,
+  sha256Hex, hasScope, isSensitiveScope, richiedeConferma, scopesPerLivello, str, num, intLimit, resolveCompany, UUID_RE, pagina, cursoreSchema, dataReale,
 } from "./lib.ts";
 import { SILVIO_TOOLS } from "./silvioTools.ts";
 import { PLATFORM_TOOLS, ISTRUZIONI_PIATTAFORMA } from "./platformTools.ts";
 import { controlliPasso, riferimentiPasso, statoLavoro } from "./lavori.ts";
 import { rispostaPdf, incorporaClassico } from "./pdfChat.ts";
+import { COMPUTO_NATIVO_TOOLS } from "./computoNativo.ts";
 import { COMPUTI_MCP, MODELLI_VENDITA_TOOLS, interventoNegato } from "./modelliTools.ts";
 import { OPERAZIONI_TOOLS } from "./operazioniTools.ts";
 import { clienteUtente, URL_APP, AZIENDA_TOOLS, PONTE_SILVIO_TOOLS, ALTRI_TOOLS, COMPLETI_TOOLS } from "./aziendaTools.ts";
@@ -59,8 +64,7 @@ const SERVER_INFO = { name: "edilizia-in-cloud", version: "1.1.0" };
 
 const SERVER_INSTRUCTIONS = `Sei collegato a Edilizia in Cloud, gestionale per imprese edili italiane.
 Convenzioni: i tool che operano su dati aziendali accettano il parametro "company" (nome o UUID dell'azienda);
-se la chiave API è limitata a una singola azienda il parametro viene ignorato e l'ambito è forzato.
-Usa prima "lista_aziende" (se disponibile) per scoprire le aziende, poi opera con gli altri tool.
+con un collegamento aziendale opera solo nell’impresa autorizzata. Se la destinazione è diversa fermati e richiedi il cambio di collegamento.
 Valori: gli importi sono in euro (numero), le date in formato YYYY-MM-DD.
 Stati opportunità: open | won | lost. Stati attività: da_fare | in_corso | completata.
 Per lavori a più passaggi con OAuth genera un lavoro_id UUID, riusalo nelle scritture e comunicalo. Per riprendere consulta stato_lavoro e verifica i dati prima del prossimo passo.
@@ -68,35 +72,39 @@ Per ogni scrittura genera un request_id UUID e riusa LO STESSO UUID e gli stessi
 Non ripetere con un nuovo UUID un invio con esito incerto. Prima degli invii mostra destinatario e testo
 all'utente e richiedi conferma esplicita: confirmed=true. Email accodata non significa consegnata;
 usa stato_invio. Usa WhatsApp solo se disponibile tra gli strumenti autorizzati.
-Per qualsiasi preventivo con modello o tipo di lavoro, prima cerca con catalogo_modelli_vendita e modelli_preventivo.
-Distingui modello classico e intervento specialistico, chiedi quale se ambiguo. Non sostituire mai quello richiesto.
+Per un nuovo preventivo usa crea_preventivo. Salva una bozza Preventivo / computo metrico come nell’app. Per interventi specialistici consulta catalogo_modelli_vendita.
+Chiedi chiarimenti se il modello è ambiguo. Non sostituire mai quello richiesto.
 Per ogni intervento usa chiave e strumento indicati, chiedi le misure e i prezzi mancanti, mostra il riepilogo prima di creare.
-Per preparare turni scegli addetti_programmazione e anteprima_turno_cantiere. Salva solo dopo conferma. La pubblicazione è separata e può aprire accessi e avvisare tutta la squadra. Richiedi autorizzazione esplicita dopo anteprima_pubblicazione_cantieri.
+Per più date usa addetti_programmazione, disponibilita_squadra e anteprima_piano_squadra. Solo dopo conferma usa salva_piano_squadra. Verifica le consegne separatamente. Per il margine usa conto_economico_commessa includendo nella simulazione solo extra ancora da sostenere. Per preparare turni scegli addetti_programmazione e anteprima_turno_cantiere. Salva solo dopo conferma. La pubblicazione è separata e può aprire accessi e avvisare tutta la squadra. Richiedi autorizzazione esplicita dopo anteprima_pubblicazione_cantieri.
 Per il calendario cantieri usa la vista personale, oppure quella di squadra solo se richiesta e consentita. Distingui le bozze dalle giornate pubblicate. Per il reso al fornitore scegli l’ingresso con verifica_righe_ddt e usa anteprima_reso_fornitore. Per trovare le linee della fattura usa righe_fattura_fornitore.
 Se il DDT arriva dopo il carico usa ddt_per_ricezioni_oda e collega_ddt_ricezione. Per rettificare una quota leggi ricezioni_per_fattura e, se presente una nota, note_credito_per_ricezione. Richiedi quantità e motivo.
 Se arriva merce con matricole e DDT verifica la riga con verifica_righe_ddt e anteprima_ricevi_matricole_ddt. Per il lotto controlla lotti_magazzino e matricole_lotto. Associare non sposta scorte. Non inventare matricole o scadenze.
 Per i rientri usa materiali_restituibili_commessa. Verifica le matricole reali con cerca_matricola. Per arrivi senza DDT usa anteprima_matricole_oda. Per riconciliare una fattura usa ricezioni_per_fattura e conferma con l’utente che si tratta dello stesso articolo prima del collegamento. Non caricare due volte la merce.
 Per rettificare un rapportino o una sua voce mostra le differenze e il motivo prima della conferma. Non cambiare ore derivate dalle presenze.
+Per superfici in metri quadrati usa simula_superficie_computo. Chiedi quali aperture sottrarre, mostra misure e differenza di prezzo. La simulazione non salva varianti.
 Per i computi metrici di commessa usa computi_commessa e voci_computo_commessa. Crea una variante solo su richiesta, in bozza da un contrattuale, dopo anteprima e conferma.
 Per gli acquisti usa fabbisogno_acquisti_commessa e crea_bozza_ordine_materiali dopo conferma. Un preavviso non dimostra l’arrivo. Prima del carico usa verifica_righe_ddt, anteprima_ingresso_ddt e solo dopo conferma fisica conferma_ingresso_ddt. Ricontrolla i movimenti e il residuo.
 Per i modelli delle lavorazioni consulta modelli_computo e voci_modello_computo. Chiedi le dimensioni effettive e conferma i prezzi, anche quando sono presenti nella versione salvata.
 Cerca i prodotti in lista_listino e conserva famiglia_id. Se l'utente vuole aggiungere un prodotto mancante usa carica_voce_listino solo con permesso e prezzo confermato.
-Per le bozze esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
+Per le bozze specialistiche esistenti usa cerca_preventivi_intervento. Rileggi le voci con dettaglio_preventivo_intervento dopo eventuali calcoli. Genera il PDF con pdf_preventivo_chat (chiave, progetto_id e revisione), mostra direttamente il link temporaneo e specifica che è una copia. Non sostituire il PDF con la scheda.
 Per il modello Fotovoltaico usa catalogo_fotovoltaico → crea_componente_fotovoltaico se richiesto →
 crea_preventivo_fotovoltaico → documento_fotovoltaico → pdf_preventivo_chat. Per riprendere una bozza usa cerca_progetto_fotovoltaico. Con il modulo attivo non ripiegare sul generico. Chiedi i dati mancanti.
-Per un obiettivo di margine usa simula_margine_preventivo con costi netti confermati e ricavi al netto di IVA e sconti. Chiedi i costi mancanti. Non modificare i prezzi senza conferma.
+Per un obiettivo di margine usa simula_margine_preventivo con costi netti confermati e ricavi al netto di IVA e sconti. Per i computi specifica bozza_id e revisione. Simula le ore extra solo con costo orario confermato. Chiedi i costi mancanti. Non modificare i prezzi senza conferma.
 Per collegare una bozza specializzata a una trattativa rileggi dettaglio_preventivo_intervento e lista_opportunita, conferma con l’utente il possibile aggiornamento del valore CRM e usa collega_preventivo_opportunita. Rileggi entrambe dopo il collegamento.
 Per salvare una bozza email di un preventivo specializzato verifica caselle_email_personali e dettaglio_preventivo_intervento, mostra mittente, destinatario, testo e versione e chiedi conferma per bozza_email_preventivo. La bozza resta nella posta senza invio.
+Per una nuova commessa diretta con righe, rate e fasi usa anteprima_commessa_diretta, mostra imponibile, IVA, scadenze e dati mancanti. Solo dopo conferma usa salva_commessa_completa con identica revisione. Non sostituire la conversione di un preventivo.
 Per trasformare un intervento firmato in commessa usa anteprima_commessa_intervento. Mostra tutte le pagine e le esclusioni, poi dopo conferma usa converti_commessa_intervento con identiche opzioni e revisione. Non usare crea_commessa per aggirare un blocco.
 Per un PDF firmato imposta solo_firmato=true. Non rigenerare un PDF in sostituzione di un originale.
-Per il classico scegli modello_id da modelli_preventivo e conserva famiglia_id per ogni voce del listino.
-Clienti: quando l'utente nomina un cliente per una commessa passa il nome a crea_commessa nel parametro cliente: se è in anagrafica lo collega, se manca lo crea. Non fermarti a chiedere di crearlo dall'app. Se i nomi sono ambigui lo strumento elenca i candidati: chiedi quale e ripeti con cliente_id. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
+Conserva famiglia_id per ogni voce del listino. Modelli classici solo per consultazione dello storico.
+Prima di creare una commessa cerca se esiste già. Se manca il cliente chiedilo, usa cerca_clienti, disambigua eventuali omonimi e usa cliente_id. Se il cliente è nuovo, chiedi anche il permesso di creare l’anagrafica. Mostra azienda, cliente, descrizione, importo, IVA, indirizzo, date e dati mancanti. Chiedi «Confermi la creazione della commessa?» e attendi una risposta esplicita prima di inviare confirmed=true. Se cambia un dato ripeti il riepilogo. Non usare il comando rapido per saltare righe, rate o fasi. Per i preventivi basta cliente_nome (meglio con email o telefono): il collegamento a cliente o contatto è automatico.
 Voci libere: in crea_preventivo e crea_preventivo_intervento una voce senza famiglia_id è una voce libera con descrizione e prezzo scelti dall'utente. Se il listino non ha la voce, non bloccarti: proponi la voce libera e chiedi il prezzo.
 File della chat: una planimetria caricata va trasformata in pianta con disegna_planimetria (file=percorso), un computo con importa_computo; caricato e basta, il file non compare nell'app. Render: foto caricata con tipo foto_render, poi genera_render dopo conferma del credito, poi stato_render.
-Preventivo classico fino in fondo: crea_preventivo → modifica_preventivo (sconto, note, validità, intestatario) → bozza_email_preventivo_classico oppure invia_preventivo_in_firma → quando il cliente ha firmato su carta, carica la scansione (tipo contratto_firmato) e usa accetta_preventivo_firmato → trasforma_preventivo_in_commessa. Senza documento firmato il preventivo non si accetta.
-Se l'azienda non ha il modulo Fotovoltaico (lo strumento risponde che non è disponibile), il preventivo fotovoltaico si fa con crea_preventivo a voci libere.
-Preventivi: proponi_voci_preventivo (prezzi dal listino dell'azienda) → mostra le voci → crea_preventivo → pdf_preventivo
-→ invia_preventivo_in_firma solo con conferma. Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
+Per il computo accettato usa anteprima_commessa_preventivo_computo, mostra le condizioni e chiedi conferma per converti_preventivo_computo. Se richiede_app apri il modulo precompilato.
+Solo per preventivi classici esistenti usa modifica_preventivo, pdf_preventivo, bozza_email_preventivo_classico, invia_preventivo_in_firma, accetta_preventivo_firmato e trasforma_preventivo_in_commessa. Senza documento firmato il preventivo non si accetta.
+Senza modulo Fotovoltaico proponi un computo a voci libere solo con conferma esplicita.
+Mostra cliente, voci, sconto e IVA prima di crea_preventivo. Restituisci sempre il link apri. Per una bozza nativa usa cerca_preventivi_computo, leggi_preventivo_computo e pdf_preventivo_computo con la versione riletta. Mostra il link temporaneo della copia. Per la firma apri l’editor.
+Per cambiare prezzi, quantità, IVA o sconto mostra anteprima_revisione_preventivo_computo e chiedi conferma prima di salva_revisione_preventivo_computo. Se la versione cambia, ripeti l’anteprima. Non usare bozza_id come quote_id o progetto_id.
+Per portare in Edilizia in Cloud una planimetria o un computo allegati in chat:
 su ChatGPT carica_file_dalla_chat; altrimenti link_caricamento e, se puoi eseguire codice, carica tu il file con il
 comando di «caricamento_diretto» (se no, dai all'utente il «link»). Poi leggi_file_caricato / importa_computo.
 Lavori con i permessi dell'utente che ti ha collegato: se uno strumento è negato, dillo e non cercare strade alternative.
@@ -124,6 +132,27 @@ Per le differenze tra DDT e consegne usa verifica_righe_ddt.`;
 const TOOLS_MANUALI: ToolDef[] = [
   statoLavoro(nome=>TOOLS.find(t=>t.name===nome),visibile),
   {
+    name:"le_mie_proposte",
+    description:"Elenca le tue proposte di questo collegamento. Continua fino a cursore nullo anche se la pagina è vuota. Solo eseguita indica successo. Per approvare serve un altro amministratore nell’app.",
+    scope:"tasks:read",
+    inputSchema:{type:"object",properties:{cursore:cursoreSchema},additionalProperties:false},
+    handler:async(admin,ctx,args)=>{
+      const pag=pagina(args,20);
+      const {data,error}=await admin.rpc("mcp_proposte_personali",{
+        p_grant:ctx.id,p_actor:ctx.created_by,p_company:ctx.company_id,p_ambito:ctx.ambito,p_posizione:pag.inizio,
+      });
+      if(error || !Array.isArray(data)) throw new ToolError("Elenco proposte non disponibile. Se conosci l’ID verifica stato_proposta.");
+      const proposte=data.slice(0,20).flatMap(r=>{
+        const origine=TOOLS.find(t=>t.name===r?.strumento);
+        if(!origine?.scope || origine.scope.endsWith(":read") || !visibile(ctx,origine)
+          || !isRecord(r.destinazione) || destinazioneNegata(ctx.attore,origine.name,r.destinazione)) return [];
+        return [{proposta_id:r.id,strumento:origine.name,stato:r.stato,scadenza:r.scadenza,
+          decisa_il:r.decisa_il,completata_il:r.completata_il,eseguita:r.stato==="eseguita"}];
+      });
+      return {proposte,prossimo_cursore:data.length>20?pag.fine:null};
+    },
+  },
+  {
     name:"stato_proposta",
     description:"Verifica una proposta del tuo collegamento per ID. Solo lo stato eseguita indica il completamento. Non ripetere la scrittura.",
     scope:"tasks:read",
@@ -145,9 +174,10 @@ const TOOLS_MANUALI: ToolDef[] = [
     name: "guida_piattaforma",
     description: "Verifica ruolo, ambito e capacità effettive di questo collegamento. Usa cerca per trovare azioni per argomento, con parametri obbligatori e modalità di esecuzione.",
     scope: null,
-    inputSchema: { type: "object", properties: {cerca:{type:"string",minLength:1,maxLength:100}}, additionalProperties: false },
+    inputSchema: { type: "object", properties: {cursore:cursoreSchema,cerca:{type:"string",minLength:1,maxLength:100}}, additionalProperties: false },
     handler: async (_admin, ctx,args) => {
       const parole=str(args.cerca)?.toLowerCase().split(/\s+/).filter(Boolean);
+      const pag = pagina(args, 20);
       const strumenti=TOOLS.filter(t=>visibile(ctx,t));
       const risultati=parole?.length ? strumenti.filter(t=>parole.every(p=>
         (t.name+" "+t.description).toLowerCase().includes(p))) : [];
@@ -163,7 +193,7 @@ const TOOLS_MANUALI: ToolDef[] = [
         ...(parole?.length?{non_disponibili:TOOLS.filter(t=>!visibile(ctx,t) && !t.scope?.startsWith("platform:")
           && parole.every(p=>(t.name+" "+t.description).toLowerCase().includes(p))).slice(0,10)
           .map(t=>({nome:t.name,motivo:!hasScope(ctx,t.scope)?"Non compreso nel livello di accesso di questo collegamento.":(negatoAllAttore(ctx,t)??"Non disponibile.")}))}:{}),
-        ...(parole?.length?{totale:risultati.length,azioni:risultati.slice(0,20).map(t=>({
+        ...(parole?.length?{totale:risultati.length,prossimo_cursore:pag.fine < risultati.length ? pag.fine : null,azioni:risultati.slice(pag.inizio,pag.fine).map(t=>({
           nome:t.name,descrizione:t.description,obbligatori:toolToMcp(t).inputSchema.required??[],
           modalita:!t.scope||t.scope.endsWith(":read")?"lettura":ctx.livello==="proponi"?"proposta":"scrittura",
         }))}:{}),
@@ -200,26 +230,38 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
-      const year = new Date().getFullYear();
-      const [contacts, oppOpen, orders, invoices] = await Promise.all([
+      const oggi = new Intl.DateTimeFormat("sv-SE", {timeZone:"Europe/Rome"}).format(new Date());
+      const year = Number(oggi.slice(0,4));
+      const domani = new Date(Date.parse(oggi+"T00:00:00Z")+86400000).toISOString().slice(0,10);
+      const [contacts, oppOpen, orders] = await Promise.all([
         admin.from("marketing_contacts").select("id", { count: "exact", head: true }).eq("company_id", company.id),
         admin.from("marketing_opportunities").select("id", { count: "exact", head: true }).eq("company_id", company.id).eq("status", "open").is("deleted_at", null),
-        admin.from("orders").select("id", { count: "exact", head: true }).eq("company_id", company.id),
-        admin.from("invoices").select("subtotal").eq("company_id", company.id)
-          .gte("issue_date", `${year}-01-01`).lt("issue_date", `${year + 1}-01-01`),
+        admin.from("orders").select("id", { count: "exact", head: true }).eq("company_id", company.id).neq("order_type", "interna"),
       ]);
-      for (const query of [contacts, oppOpen, orders, invoices]) {
+      for (const query of [contacts, oppOpen, orders]) {
         if (query.error) throw new ToolError(query.error.message);
       }
-      const fatturato = (invoices.data ?? []).reduce((s, r) => s + Number((r as { subtotal: number | null }).subtotal ?? 0), 0);
-      const possiblyTruncated = (invoices.data?.length ?? 0) >= 1000;
+      // Stessa RPC autenticata e stessi calcoli di useDashboardBillingKPI.
+      // Evita somme parziali anche se il controllo collisioni blocca lo snapshot.
+      let imponibile: number | null = null;
+      if (ctx.kind === "oauth" && ctx.tokenUtente && ctx.company_id === company.id) {
+        const { data, error } = await clienteUtente(ctx).rpc("fattura_registro_vendite_snapshot",{p_company:company.id});
+        if (!error) {
+          const righe = normalizzaRegistroVendite(data);
+          imponibile = fatturatoPeriodo(righe,year+"-01-01",domani).imponibile;
+        }
+      }
       return {
         azienda: company.name,
         contatti: contacts.count ?? 0,
         opportunita_aperte: oppOpen.count ?? 0,
         commesse: orders.count ?? 0,
-        fatturato_imponibile_anno: possiblyTruncated ? null : Math.round(fatturato * 100) / 100,
-        ...(possiblyTruncated ? { nota: "Fatturato non esposto: limite di lettura fatture raggiunto. Usa kpi_azienda per il riepilogo aggregato." } : {}),
+        fatturato_imponibile_anno: imponibile,
+        fonte_fatturato: "Registro vendite EIC, documenti nativi e importati, imponibile al netto delle note di credito",
+        dal: year+"-01-01", al: oggi,
+        ...(imponibile === null ? {nota:ctx.kind !== "oauth" || !ctx.company_id
+          ? "Il fatturato richiede un collegamento personale aziendale."
+          : "Fatturato non verificabile. Verifica accesso e completezza del registro vendite in EIC."} : {}),
         anno: year,
       };
     },
@@ -231,6 +273,7 @@ const TOOLS_MANUALI: ToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        cursore: cursoreSchema,
         query: { type: "string", description: "Testo da cercare in nome/cognome/email/telefono" },
         limit: { type: "number", description: "Max risultati (default 20, max 50)" },
         company: { type: "string", description: "Nome o UUID azienda (chiavi piattaforma)" },
@@ -239,19 +282,21 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
+      const pag = pagina(args, intLimit(args.limit, 20, 50));
       let q = admin.from("marketing_contacts")
         .select("id, first_name, last_name, email, phone, city, province, source, created_at")
         .eq("company_id", company.id)
         .order("created_at", { ascending: false })
-        .limit(intLimit(args.limit, 20, 50));
+        .order("id").range(pag.inizio, pag.fine);
       const query = str(args.query);
       if (query) {
         const like = `%${query.replace(/[,()%_]/g, " ").trim()}%`;
         q = q.or(`first_name.ilike.${like},last_name.ilike.${like},email.ilike.${like},phone.ilike.${like}`);
       }
-      const { data, error } = await q;
+      const { data: righe, error } = await q;
+      const { righe: data, prossimo_cursore } = pag.estrai(righe ?? []);
       if (error) throw error;
-      return { azienda: company.name, contatti: data ?? [] };
+      return { azienda: company.name, prossimo_cursore, contatti: data ?? [] };
     },
   },
   {
@@ -298,6 +343,7 @@ const TOOLS_MANUALI: ToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        cursore: cursoreSchema,
         status: { type: "string", enum: ["open", "won", "lost"], description: "Filtro stato" },
         query: { type: "string", description: "Filtro sul nome opportunità" },
         limit: { type: "number", description: "Max risultati (default 20, max 50)" },
@@ -307,6 +353,7 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
+      const pag = pagina(args, intLimit(args.limit, 20, 50));
       let q = admin.from("marketing_opportunities")
         // Le note non stanno più sull'opportunità: dal 23/09/2026 il campo
         // viene svuotato e il testo finisce nel registro (marketing_contact_notes),
@@ -317,12 +364,13 @@ const TOOLS_MANUALI: ToolDef[] = [
         .order("created_at", { ascending: false })
         .order("created_at", { referencedTable: "note", ascending: false })
         .limit(1, { referencedTable: "note" })
-        .limit(intLimit(args.limit, 20, 50));
+        .order("id").range(pag.inizio, pag.fine);
       const status = str(args.status);
       if (status) q = q.eq("status", status);
       const query = str(args.query);
       if (query) q = q.ilike("name", `%${query}%`);
-      const { data, error } = await q;
+      const { data: righe, error } = await q;
+      const { righe: data, prossimo_cursore } = pag.estrai(righe ?? []);
       if (error) throw error;
       // L'annidata torna comunque come elenco: qui è una nota sola.
       const opportunita = (data ?? []).map((riga: Record<string, unknown>) => {
@@ -335,7 +383,7 @@ const TOOLS_MANUALI: ToolDef[] = [
         const ultima = Array.isArray(note) ? note[0] : null;
         return { ...resto, ultima_nota: ultima?.content ?? null, ultima_nota_del: ultima?.created_at ?? null };
       });
-      return { azienda: company.name, opportunita };
+      return { azienda: company.name, prossimo_cursore, opportunita };
     },
   },
   {
@@ -462,6 +510,7 @@ const TOOLS_MANUALI: ToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        cursore: cursoreSchema,
         status: { type: "string", enum: ["da_fare", "in_corso", "completata"] },
         limit: { type: "number", description: "Max risultati (default 20, max 50)" },
         company: { type: "string", description: "Nome o UUID azienda (chiavi piattaforma)" },
@@ -470,16 +519,18 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
+      const pag = pagina(args, intLimit(args.limit, 20, 50));
       let q = admin.from("tasks")
         .select("id, title, notes, status, priority, due_date, category, created_at")
         .eq("company_id", company.id)
         .order("created_at", { ascending: false })
-        .limit(intLimit(args.limit, 20, 50));
+        .order("id").range(pag.inizio, pag.fine);
       const status = str(args.status);
       if (status) q = q.eq("status", status);
-      const { data, error } = await q;
+      const { data: righe, error } = await q;
+      const { righe: data, prossimo_cursore } = pag.estrai(righe ?? []);
       if (error) throw error;
-      return { azienda: company.name, attivita: data ?? [] };
+      return { azienda: company.name, prossimo_cursore, attivita: data ?? [] };
     },
   },
   {
@@ -518,11 +569,12 @@ const TOOLS_MANUALI: ToolDef[] = [
   },
   {
     name: "cerca_commesse",
-    description: "Cerca commesse/cantieri (codice, descrizione, stato, valore contratto, % avanzamento).",
+    description: "Cerca commesse visibili per codice, descrizione e stato. Per lo staff con sole assegnazioni restituisce soltanto le commesse affidate direttamente all’utente. Continua con prossimo_cursore.",
     scope: "orders:read",
     inputSchema: {
       type: "object",
       properties: {
+        cursore: cursoreSchema,
         query: { type: "string", description: "Testo in codice o descrizione" },
         status: { type: "string", description: "Filtro stato commessa" },
         limit: { type: "number", description: "Max risultati (default 20, max 50)" },
@@ -532,11 +584,26 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
+      const limite = intLimit(args.limit, 20, 50);
+      const pag = pagina(args, limite);
+      if (!ctx.attore?.admin) {
+        if (ctx.kind !== "oauth" || !ctx.company_id || !ctx.tokenUtente) throw new ToolError("Serve un collegamento personale aziendale.");
+        const {data,error} = await clienteUtente(ctx).rpc("mcp_commesse_visibili",{
+          p_company:company.id, p_query:str(args.query), p_status:str(args.status),
+          p_posizione:pag.inizio, p_limite:limite,
+        });
+        if (error || !Array.isArray(data)) throw new ToolError("Impossibile verificare le commesse autorizzate. Controlla il collegamento e i permessi in EIC.");
+        const {righe,prossimo_cursore}=pag.estrai(data);
+        const importi=ctx.attore?.permessi?.can_view_order_amounts===true;
+        return {azienda:company.name,prossimo_cursore,
+          perimetro:ctx.attore?.permessi?.only_assigned?"assegnate direttamente":"visibili in EIC",
+          commesse:righe.map(r=>importi?r:{...r,total_amount:undefined})};
+      }
       let q = admin.from("orders")
         .select("id, order_code, description, status, total_amount, percentuale_avanzamento, work_start_date, work_end_date")
-        .eq("company_id", company.id)
+        .eq("company_id", company.id).is("deleted_at", null)
         .order("created_at", { ascending: false })
-        .limit(intLimit(args.limit, 20, 50));
+        .order("id").range(pag.inizio, pag.fine);
       const query = str(args.query);
       if (query) {
         const like = `%${query.replace(/[,()%_]/g, " ").trim()}%`;
@@ -544,23 +611,24 @@ const TOOLS_MANUALI: ToolDef[] = [
       }
       const status = str(args.status);
       if (status) q = q.eq("status", status);
-      const { data, error } = await q;
+      const { data: righe, error } = await q;
+      const { righe: data, prossimo_cursore } = pag.estrai(righe ?? []);
       if (error) throw error;
-      const nascondi = !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false;
-      return { azienda: company.name, commesse: (data ?? []).map(r => nascondi ? { ...r, total_amount: undefined } : r) };
+      return { azienda: company.name, prossimo_cursore, commesse: data };
     },
   },
   {
     name: "crea_commessa",
-    description: "Crea una commessa/cantiere come dall'app: numero progressivo dell'azienda, stato iniziale configurato, importo come imponibile. Basta la descrizione. Passa anche il cliente: se è in anagrafica lo collega, se non c'è lo crea (niente da chiedere all'utente oltre al nome). Opzionali indirizzo del cantiere, date, numero, importo e aliquota IVA. Fasi e piano di pagamento si completano poi dall'app.",
+    conferma: true,
+    description: "Crea una commessa semplice senza righe, rate o fasi. Richiede descrizione e cliente_id o cliente. Chiedi i dati mancanti, mostra il riepilogo con importo netto (default 0), IVA (default 22%), indirizzo e date. Attendi conferma esplicita prima di creare. Per righe, rate e fasi usa anteprima_commessa_diretta e salva_commessa_completa.",
     scope: "orders:write",
     inputSchema: {
       type: "object",
       properties: {
         descrizione: { type: "string", description: "Descrizione della commessa (obbligatoria)" },
         numero: { type: "string", description: "Codice commessa (opzionale; se vuoto si usa il prossimo numero dell'azienda)" },
-        importo: { type: "number", description: "Imponibile del contratto in euro (opzionale)" },
-        iva: { type: "number", description: "Aliquota IVA % (default 22)" },
+        importo: { type: "number", minimum: 0, description: "Imponibile del contratto in euro (opzionale)" },
+        iva: { type: "number", minimum: 0, maximum: 100, description: "Aliquota IVA % (default 22)" },
         ...CAMPI_CLIENTE_COMMESSA,
         indirizzo_cantiere: { type: "string", description: "Dove si lavora (via, numero, città)" },
         data_inizio: { type: "string", description: "Inizio lavori YYYY-MM-DD (facoltativa)" },
@@ -577,9 +645,21 @@ const TOOLS_MANUALI: ToolDef[] = [
       const company = await resolveCompany(admin, ctx, args);
       const descrizione = str(args.descrizione);
       if (!descrizione) throw new ToolError("descrizione obbligatoria");
-      const importo = num(args.importo);
-      const totale = importo != null && importo >= 0 ? Math.round(importo * 100) / 100 : 0;
-      const iva = num(args.iva);
+      const importo = args.importo === undefined ? 0 : num(args.importo);
+      const iva = args.iva === undefined ? 22 : num(args.iva);
+      if (importo == null || importo < 0 || !Number.isSafeInteger(Math.round(importo * 100))) throw new ToolError("Importo non valido");
+      if (iva == null || iva < 0 || iva > 100) throw new ToolError("IVA non valida, indica una percentuale da 0 a 100");
+      const totale = Math.round(importo * 100) / 100;
+      if (Math.abs(totale-importo)>1e-9 || Math.abs(iva-Math.round(iva*100)/100)>1e-9) {
+        throw new ToolError("Importo e IVA richiedono al massimo due decimali.");
+      }
+      const fiscale = calcolaIvaContratto(totale, iva);
+      const saldo = importoSaldoFinale([], fiscale.gross);
+      if (!Number.isSafeInteger(Math.round(saldo*100))) throw new ToolError("Importo IVA inclusa non valido.");
+      const dal = str(args.data_inizio), al = str(args.data_fine);
+      if ((args.data_inizio !== undefined && (!dal || !dataReale(dal))) ||
+          (args.data_fine !== undefined && (!al || !dataReale(al)))) throw new ToolError("Indica date reali in formato YYYY-MM-DD.");
+      if (dal && al && al < dal) throw new ToolError("La fine lavori non può venire prima dell'inizio.");
 
       let codice = str(args.numero);
       if (!codice) {
@@ -593,22 +673,21 @@ const TOOLS_MANUALI: ToolDef[] = [
         .limit(1).maybeSingle();
       if (!stato?.id) throw new ToolError("L'azienda non ha ancora gli stati commessa: impostali nell'app in Commesse → Stati e riprova.");
 
-      const DATA = /^\d{4}-\d{2}-\d{2}$/;
-      const dal = str(args.data_inizio), al = str(args.data_fine);
-      if ((dal && !DATA.test(dal)) || (al && !DATA.test(al))) throw new ToolError("Le date vanno scritte come YYYY-MM-DD.");
-      if (dal && al && al < dal) throw new ToolError("La fine lavori non può venire prima dell'inizio.");
       const cantiere = pulisci(args.indirizzo_cantiere, 300);
 
       // Il cliente si risolve PRIMA di creare la commessa: se è ambiguo ci si
       // ferma qui, senza lasciare una commessa a metà.
-      const vuoleCliente = !!(str(args.cliente) || str(args.cliente_id));
-      const esitoCliente = vuoleCliente ? await risolviCliente(admin, company.id, {
+      const esitoCliente = await risolviCliente(admin, company.id, {
         id: str(args.cliente_id), nome: str(args.cliente) ?? "",
         azienda: typeof args.cliente_azienda === "boolean" ? args.cliente_azienda : null,
         email: str(args.cliente_email), telefono: str(args.cliente_telefono), indirizzo: str(args.cliente_indirizzo),
         partita_iva: str(args.cliente_partita_iva), codice_fiscale: str(args.cliente_codice_fiscale),
-      }, args.crea_cliente_se_manca !== false, args.cliente_nuovo === true) : null;
+      }, args.crea_cliente_se_manca === true, args.cliente_nuovo === true);
 
+      if (str(args.cliente_id) && str(args.cliente) &&
+          str(args.cliente)!.toLocaleLowerCase("it") !== esitoCliente.cliente.nome.trim().toLocaleLowerCase("it")) {
+        throw new ToolError("Nome e cliente_id non coincidono. Verifica il cliente e chiedi conferma prima di riprovare con il solo cliente_id.");
+      }
       const { data: esito, error } = await admin.rpc("create_order_atomic", {
         p_order_data: {
           company_id: company.id,
@@ -616,12 +695,12 @@ const TOOLS_MANUALI: ToolDef[] = [
           description: descrizione,
           total_amount: totale,
           deposit_amount: 0,
-          balance_amount: totale,
+          balance_amount: saldo,
           payment_type: "standard",
           current_status_id: stato.id,
-          vat_rate: iva != null && iva >= 0 && iva <= 100 ? iva : 22,
+          vat_rate: iva,
           internal_notes: "Creata dall'assistente AI (connettore)",
-          ...(esitoCliente ? { customer_id: esitoCliente.cliente.id } : {}),
+          customer_id: esitoCliente.cliente.id,
           ...(cantiere ? { work_address: cantiere } : {}),
           ...(dal ? { work_start_date: dal } : {}),
           ...(al ? { work_end_date: al } : {}),
@@ -631,18 +710,35 @@ const TOOLS_MANUALI: ToolDef[] = [
         p_user_id: ctx.created_by,
         p_installments: [],
       });
-      if (error) throw new ToolError(error.message);
+      const clienteParziale = esitoCliente?.creato ? ` Cliente già creato (${esitoCliente.cliente.id}). Riutilizzalo.` : "";
       const id = (esito as { id?: string } | null)?.id;
-      if (!id) throw new ToolError("La commessa non è stata creata");
-      // Col service role la RPC non conosce l'utente: l'autore si scrive qui.
-      if (ctx.created_by) await admin.from("orders").update({ created_by: ctx.created_by }).eq("id", id).is("created_by", null);
-      const { data: commessa } = await admin.from("orders")
-        .select("id, order_code, description, total_amount, vat_rate, status, work_address, work_start_date, work_end_date").eq("id", id).maybeSingle();
+      if (error || !id) throw new ToolError(`Creazione non verificata. Controlla la commessa ${codice} prima di riprovare.${clienteParziale}`);
+      const incerto = () => new ToolError(`Commessa ${id} registrata, verifica incompleta. Non ricrearla.${clienteParziale}`);
+      if (ctx.created_by) {
+        const autore = await admin.from("orders").update({ created_by: ctx.created_by })
+          .eq("company_id", company.id).eq("id", id).is("created_by", null);
+        if (autore.error) throw incerto();
+      }
+      const { data: commessa, error: lettura } = await admin.from("orders")
+        .select("id, order_code, description, total_amount, vat_rate, balance_amount, status, work_address, work_start_date, work_end_date, created_by, customer_id")
+        .eq("company_id", company.id).eq("id", id).maybeSingle();
+      if (lettura || !commessa || commessa.total_amount == null || commessa.vat_rate == null ||
+          Number(commessa.total_amount) !== totale || Number(commessa.vat_rate) !== iva ||
+          commessa.balance_amount == null || Number(commessa.balance_amount) !== saldo ||
+          commessa.order_code !== codice || commessa.description !== descrizione ||
+          (ctx.created_by && commessa.created_by !== ctx.created_by) ||
+          commessa.customer_id !== esitoCliente.cliente.id ||
+          (cantiere && commessa.work_address !== cantiere) || (dal && commessa.work_start_date !== dal) ||
+          (al && commessa.work_end_date !== al)) throw incerto();
       return {
-        creata: true, azienda: company.name, commessa,
-        ...(esitoCliente
-          ? { cliente: esitoCliente.cliente, cliente_creato: esitoCliente.creato }
-          : { nota: "Commessa senza cliente: se l'utente ha nominato un cliente, la prossima volta passa il parametro cliente." }),
+        creata: true, azienda: company.name,
+        commessa: !ctx.attore?.admin && ctx.attore?.permessi?.can_view_order_amounts === false
+          ? { ...commessa, total_amount: undefined, vat_rate: undefined, balance_amount: undefined }
+          : commessa,
+        cliente: esitoCliente.cliente, cliente_creato: esitoCliente.creato,
+        da_completare: [...(!commessa.work_address ? ["indirizzo"] : []),
+          ...(!commessa.work_start_date || !commessa.work_end_date ? ["date"] : []),
+          "fasi", "squadra"],
         apri: `${URL_APP}/azienda/ordini/${id}`,
       };
     },
@@ -654,6 +750,7 @@ const TOOLS_MANUALI: ToolDef[] = [
     inputSchema: {
       type: "object",
       properties: {
+        cursore: cursoreSchema,
         query: { type: "string", description: "Testo nel nome della voce" },
         categoria: { type: "string", description: "Filtro per categoria (es. serramenti, edile, elettrico…)" },
         limit: { type: "number", description: "Max risultati (default 30, max 100)" },
@@ -663,18 +760,20 @@ const TOOLS_MANUALI: ToolDef[] = [
     },
     handler: async (admin, ctx, args) => {
       const company = await resolveCompany(admin, ctx, args);
+      const pag = pagina(args, intLimit(args.limit, 30, 100));
       let q = admin.from("article_families")
         .select("id, nome, vertical, unit_of_measure, prezzo_base_vendita, vat_rate")
         .eq("company_id", company.id)
         .order("created_at", { ascending: false })
-        .limit(intLimit(args.limit, 30, 100));
+        .order("id").range(pag.inizio, pag.fine);
       const query = str(args.query);
       if (query) q = q.ilike("nome", `%${query.replace(/[,()%_]/g, " ").trim()}%`);
       const categoria = str(args.categoria);
       if (categoria) q = q.eq("vertical", categoria);
-      const { data, error } = await q;
+      const { data: righe, error } = await q;
+      const { righe: data, prossimo_cursore } = pag.estrai(righe ?? []);
       if (error) throw error;
-      return { azienda: company.name, voci: data ?? [] };
+      return { azienda: company.name, prossimo_cursore, voci: data ?? [] };
     },
   },
   {
@@ -768,7 +867,7 @@ const TOOLS_MANUALI: ToolDef[] = [
 
 // Tool scritti a mano + ponte verso il catalogo silvio_tool_* (silvioTools.ts)
 // + area superadmin (platformTools.ts, solo per i collegamenti di piattaforma).
-const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...CLIENTI_TOOLS, ...RENDER_TOOLS, ...PREVENTIVO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
+export const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, ...OPERAZIONI_TOOLS, ...MODELLI_VENDITA_TOOLS, ...COMPUTI_MCP, ...COMPUTO_NATIVO_TOOLS, ...PONTE_SILVIO_TOOLS, ...ALTRI_TOOLS, ...COMPLETI_TOOLS, ...PLATFORM_TOOLS, ...ASSISTENZA_PIATTAFORMA_TOOLS, ...ASSISTENZA_AZIENDA_TOOLS, ...AUTOMAZIONI_TOOLS, ...CRM_AVANZATO_TOOLS, ...CLIENTI_TOOLS, ...RENDER_TOOLS, ...PREVENTIVO_TOOLS, ...MARKETING_VENDITA_TOOLS, {
   name: "stato_invio",
   description: "Verifica un'email accodata tramite outbound_id. queued = in attesa, failed = errore, sent = accettata dal provider (non prova di lettura o consegna).",
   scope: "email:read",
@@ -790,7 +889,7 @@ const TOOLS: ToolDef[] = [...TOOLS_MANUALI, ...SILVIO_TOOLS, ...AZIENDA_TOOLS, .
 
 /** Gli strumenti platform:* esistono solo per i collegamenti di piattaforma:
  *  una chiave d'azienda con «*» non li vede (e il gestore li rifiuterebbe). */
-function visibile(ctx: KeyCtx, t: ToolDef): boolean {
+export function visibile(ctx: KeyCtx, t: ToolDef): boolean {
   if (t.scope?.startsWith("platform:") && (ctx.ambito !== "piattaforma" || ctx.company_id)) return false;
   if (t.name === "lista_aziende" && ctx.company_id) return false;
   return hasScope(ctx, t.scope) && !negatoAllAttore(ctx, t);
@@ -798,9 +897,13 @@ function visibile(ctx: KeyCtx, t: ToolDef): boolean {
 
 /** Permessi dell'app di chi ha collegato (vedi permessiStrumenti.ts). */
 function negatoAllAttore(ctx: KeyCtx, t: ToolDef): string | null {
+  // Avviare un flusso può produrre invii. Servono entrambi i permessi.
+  if (["attiva_automazione", "iscrivi_contatto"].includes(t.name) && !hasScope(ctx, "contacts:write")) {
+    return "Serve anche il permesso di scrittura sui contatti.";
+  }
   if (t.name==="cerca_progetto_fotovoltaico" && !ctx.company_id) return "Serve un collegamento aziendale.";
-  if (["stato_proposta","stato_lavoro"].includes(t.name) && ctx.kind!=="oauth") return "Serve un collegamento personale.";
-  if ((OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
+  if (["stato_proposta","stato_lavoro","le_mie_proposte"].includes(t.name) && ctx.kind!=="oauth") return "Serve un collegamento personale.";
+  if ((t.name === "crea_preventivo" || t.name === "voci_computo_importato" || OPERAZIONI_TOOLS.includes(t) || MODELLI_VENDITA_TOOLS.includes(t) || COMPUTI_MCP.includes(t) || COMPUTO_NATIVO_TOOLS.includes(t)) && (ctx.kind !== "oauth" || ctx.ambito !== "azienda" || !ctx.company_id)) {
     return "Serve un collegamento personale aziendale.";
   }
   if (richiedeSessionePersonale(t.name) && (ctx.livello !== "operativo" && ctx.kind === "oauth")) {
@@ -838,19 +941,32 @@ async function caricaAttore(admin: SupabaseClient, ctx: KeyCtx): Promise<Attore>
   const { data: eAdmin, error: erroreAdmin } = await admin.rpc("mcp_e_admin_azienda", { p_user: ctx.created_by, p_company: ctx.company_id });
   if (erroreAdmin) throw new ToolError("Ruolo non verificabile");
   if (eAdmin === true) return { moduli, gare, admin: true, ruolo: "company_admin", permessi: null };
-  const [{ data: ruoli }, { data: permessi }] = await Promise.all([
+  const [{ data: ruoli, error: erroreRuoli }, { data: permessi, error: errorePermessi }] = await Promise.all([
     admin.from("user_roles").select("role").eq("user_id", ctx.created_by),
     admin.from("staff_permissions").select("*").eq("user_id", ctx.created_by).eq("company_id", ctx.company_id).maybeSingle(),
   ]);
+  // Tra authorizePrincipal e questa lettura il ruolo può essere stato revocato.
+  // Evita il fallback a company_staff usato dalla chat interna per un elenco vuoto.
+  if (erroreRuoli || errorePermessi || !ruoli?.length ||
+      ruoli.some(r => !r.role || r.role === "customer" || r.role === "worker")) {
+    throw new ToolError("Ruolo o permessi non verificabili.");
+  }
   return {
     admin: false, moduli, gare,
-    ruolo: ruoloPrincipaleSilvio(((ruoli ?? []) as { role: string }[]).map((r) => r.role)),
+    ruolo: ruoloPrincipaleSilvio(ruoli.map((r) => r.role)),
     permessi: (permessi as Record<string, unknown> | null) ?? null,
   };
 }
 
 function istruzioniPer(ctx: KeyCtx | null): string {
-  return ctx?.ambito === "piattaforma" ? `${SERVER_INSTRUCTIONS}\n\n${ISTRUZIONI_PIATTAFORMA}` : SERVER_INSTRUCTIONS;
+  if (!ctx) return "Collega Edilizia in Cloud e consulta guida_piattaforma prima di operare.";
+  if (ctx.ambito !== "piattaforma") return SERVER_INSTRUCTIONS;
+  const elenco = TOOLS.find(t => ["aziende_piattaforma", "lista_aziende"].includes(t.name) && visibile(ctx,t) &&
+    (t.name !== "lista_aziende" || !hasScope(ctx,"platform:read")));
+  return [SERVER_INSTRUCTIONS, ISTRUZIONI_PIATTAFORMA,
+    elenco ? `Per scegliere l’impresa usa ${elenco.name}.` : "",
+    "Le operazioni personali richiedono un collegamento aziendale dedicato. Il parametro company non trasferisce il consenso."
+  ].join("\n");
 }
 
 // ── JSON-RPC / MCP plumbing ─────────────────────────────────────────────────
@@ -879,7 +995,7 @@ function annotazioni(t: ToolDef) {
   };
 }
 
-function toolToMcp(t: ToolDef, personale = true) {
+export function toolToMcp(t: ToolDef, personale = true) {
   const write = !!t.scope && !t.scope.endsWith(":read");
   const sensitive = richiedeConferma(t);
   const inputSchema = {
@@ -997,6 +1113,7 @@ async function eseguiAzioneInAttesa(
   if (!visibile(ctx, tool)) return fallita(negatoAllAttore(ctx, tool) ?? `Scope '${tool.scope}' non più autorizzato`);
 
   try {
+    if (ctx.company_id && r.args.company !== undefined) await resolveCompany(admin, ctx, r.args);
     const result = await tool.handler(admin, ctx, r.args);
     assertToolSucceeded(result);
     await admin.rpc("agente_azione_completa", { p_id: azioneId, p_ok: true, p_esito: { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] } });
@@ -1281,13 +1398,24 @@ Deno.serve(async (req) => {
         if (error || data !== true) throw new ToolError("Operazione eseguita ma esito non registrato: verifica i dati, non ripetere con un nuovo request_id.");
       };
       try {
+        // Anche le proposte devono avere un destinatario prima di entrare in coda.
+        if (tool.name === "crea_commessa") {
+          if (!str(args.cliente_id) && !str(args.cliente)) throw new ToolError("A quale cliente va collegata la commessa? Chiedi il nome o seleziona cliente_id con cerca_clienti.");
+          if (args.cliente_nuovo === true && (str(args.cliente_id) || args.crea_cliente_se_manca === false)) {
+            throw new ToolError("Scegli un cliente esistente oppure conferma la creazione di una nuova anagrafica.");
+          }
+        }
+        if (tool.name === "crea_commessa" && args.confirmed !== true) {
+          throw new ToolError("Mostra il riepilogo della commessa con azienda, cliente, importi e dati mancanti. Chiedi conferma esplicita e attendi la risposta prima di creare.");
+        }
         const invalid = argumentError(rawArgs, toolToMcp(tool,ctx.kind==="oauth").inputSchema);
         if (invalid) throw new ToolError(invalid);
+        if (ctx.company_id && args.company !== undefined) await resolveCompany(admin, ctx, args);
         // Covers hand-written tools as well as Silvio adapters, BEFORE any
         // cached response can be returned under changed resource permissions.
         if(ctx.company_id) await assertCommercialServiceSurface(admin,ctx.company_id,ctx.created_by);
         const requestId = typeof args.request_id === "string" ? args.request_id : crypto.randomUUID();
-        const fingerprint = await sha256Hex(canonicalJson({ tool: tool.name, args }));
+        const fingerprint = await sha256Hex(canonicalJson({ tool: tool.name, args, ...(tool.name === "crea_preventivo" ? { editor: "computo" } : {}) }));
         const lavoro = ctx.kind === "oauth" && tool.scope && !tool.scope.endsWith(":read") && typeof args.lavoro_id==="string" ? args.lavoro_id : null;
         const { data: reservation, error: reserveError } = await admin.rpc(lavoro ? "mcp_prenota_passo" : "mcp_reserve_tool_call", {
           ...(lavoro ? {p_lavoro:lavoro,p_ambito:ctx.ambito,p_controlli:controlliPasso(tool.name,args)} : {}),
@@ -1334,7 +1462,7 @@ Deno.serve(async (req) => {
             if (runtime) runtime.waitUntil(avviso); else await avviso;
           }
           const response: Json = { content: [{ type: "text", text:
-            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). L'amministratore è stato avvisato adesso e la trova in Impostazioni → Da approvare: dillo all'utente. Verifica con stato_proposta usando questo ID, senza ripetere la chiamata. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
+            `Azione "${tool.name}" in attesa di approvazione di un amministratore (id: ${coda.id}). Un altro amministratore autorizzato la trova in Impostazioni → Da approvare. Verifica con stato_proposta usando questo ID, senza ripetere la chiamata. L’approvazione avvia l’esecuzione, che può anche fallire.` }] };
           if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,proposta_id:coda.id};
           await complete(response);
           await log(202, ctx.company_id);
@@ -1343,7 +1471,7 @@ Deno.serve(async (req) => {
 
         const result = await tool.handler(admin, ctx, args);
         assertToolSucceeded(result);
-        const response: Json = (tool.name === "pdf_preventivo_chat" || tool.name === "pdf_preventivo") && (result as Json)?.link_pdf
+        const response: Json = (tool.name === "pdf_preventivo_computo" || tool.name === "pdf_preventivo_chat" || tool.name === "pdf_preventivo") && (result as Json)?.link_pdf
           ? rispostaPdf(tool.name==="pdf_preventivo" && args.incorpora===true && !(result as Json).firmato ? await incorporaClassico(result as Json) : result as Json)
           : { content: [{ type: "text", text: JSON.stringify(result, null, 2) }] };
         if(lavoro) response._meta = {lavoro_id:lavoro,request_id:requestId,eic_riferimenti:riferimentiPasso(result)};

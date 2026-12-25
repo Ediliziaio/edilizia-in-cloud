@@ -72,7 +72,7 @@ export function StrisciaSilvioCommessa({ orderId, companyId, puoModificare, db =
   };
 
   return (
-    <div className="mx-0 mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm sm:mx-6"
+    <div className="mx-0 mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm"
       role="region" aria-label={t("Preparato da Silvio")}>
       <Sparkles className="h-4 w-4 shrink-0 text-orange-600" aria-hidden />
       <p className="min-w-0 flex-1 text-orange-950">

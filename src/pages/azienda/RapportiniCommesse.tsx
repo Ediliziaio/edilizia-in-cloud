@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { PdfMultiplo } from "@/components/orders/PdfMultiplo";
 import { documentSearchErrors, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { AzioniRapportino } from "@/components/orders/AzioniRapportino";
@@ -13,14 +14,15 @@ import { OperationalSummary, OperationalSummaryMetric } from "@/components/share
  */
 import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
-import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
+import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { PeriodoDocumenti } from "@/components/orders/PeriodoDocumenti";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { ArrowUpRight, ChevronLeft, ChevronRight, ClipboardList, Download, FileDown, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
+import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, Download, FileDown, FileText, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
 import { RapportiPeriodoDialog } from "@/components/documentiOperativi/RapportiPeriodoDialog";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { TestataConSezioni, TestataScheda } from "@/components/orders/TestataScheda";
 import { ScriviRapportiniScegliCommessa } from "@/components/orders/ScriviRapportiniScegliCommessa";
 import { useAuth } from "@/contexts/AuthContext";
 import { costiOreIndividuali } from "@/lib/authorization/consultazioniAccess";
@@ -39,6 +41,8 @@ import { RapportinoBlocchi } from "@/components/campo/RapportinoBlocchi";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AttesaDocumenti, DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
+import { ApprovaPerSettimana } from "@/components/orders/ApprovaPerSettimana";
 import { ApprovaRapportinoPopup, useDecisioneRapportino } from "@/components/orders/DecisioneRapportino";
 import { PulsantePdfRapportino } from "@/components/orders/PulsantePdfRapportino";
 import { StoricoRapportino } from "@/components/orders/CorreggiRapportino";
@@ -55,7 +59,7 @@ import { toast } from "sonner";
 import { METEO } from "@/lib/campo/rapportiniUfficio";
 import { cn } from "@/lib/utils";
 import {
-  andamentoMese, campiRicercaRapportino, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
+  andamentoMese, campiRicercaRapportino, cantiereSuDueRighe, codiceAccanto, COLONNE_CSV, feriali, filtraRapportini, giorniDelMese, giornoFeriale, intensita, mappaMese, meseValido, nomeCantiere,
   oreDi, perCantiere, perGiorno, perPersona, personeDi, righeCsv, spostaMese, statoDi, totaliRapportini,
   type RapportinoRiga, type VistaRapportini,
 } from "@/lib/orders/rapportiniMese";
@@ -164,55 +168,41 @@ export default function RapportiniCommesse() {
   const sezioni: [Sezione, string][] = [["rapportini", t("Rapportini")]];
   if (canViewOrderAmounts) sezioni.push(["rendiconti", t("Rendiconti")]);
   if (puoVedereGiornale) sezioni.push(["giornale", t("Giornale")]);
-  const selettore = sezioni.length > 1 ? (
-    <div role="group" aria-label={t("Sezione")} className="flex flex-wrap gap-x-4 border-b border-slate-200 sm:border-0">
-      {sezioni.map(([v, etichetta]) => (
-        <button key={v} type="button" aria-pressed={sezione === v} className={cn("min-h-11 border-b-2 px-1 text-sm font-medium focus-visible:outline-primary",
-          sezione === v ? "border-primary text-primary" : "border-transparent text-slate-600 hover:text-slate-900")} onClick={() => scegli(v)}>{etichetta}</button>
-      ))}
-    </div>
-  ) : null;
+  const selettore = sezioni.length > 1
+    ? <VisteElenco valore={sezione} onCambia={scegli} label={t("Sezione")} viste={sezioni.map(([id, nome]) => ({ id, nome }))} />
+    : null;
   // Cambiando azienda non resta niente della precedente.
   const chiave = effectiveCompany?.id ?? "nessuna-azienda";
   const puoAssistenze = canViewTickets && sezione !== "giornale" && (sezione !== "rendiconti" || canViewCosts);
   const origine = puoAssistenze && params.get("rap_origine") === "assistenze" ? "assistenze"
     : puoAssistenze && canViewManutenzione && params.get("rap_origine") === "manutenzioni" ? "manutenzioni" : "commesse";
+  // Titolo, sezione e origine sono della scheda, non della sezione aperta: restano fermi passando da
+  // Rapportini a Rendiconti o Giornale, che aggiungono solo i loro comandi a destra (23/12/2026).
   return (
     <div className="space-y-3">
-      {(selettore || puoAssistenze) && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-2 sm:pb-0">
-          {selettore}
-          {puoAssistenze && (
-            <div role="group" aria-label={t("Origine dei documenti")} className="flex flex-wrap items-center gap-1 py-1">
-              <span className="mr-1 hidden text-xs font-medium text-slate-500 lg:inline">{t("Origine dei documenti")}</span>
-              {([["commesse", t("Commesse")], ["assistenze", t("Assistenze")], ["manutenzioni", t("Manutenzioni")]] as const)
-                .filter(([v]) => v !== "manutenzioni" || canViewManutenzione)
-                .map(([v, label]) => (
-                  <button key={v} type="button" aria-pressed={origine === v}
-                    className={cn("min-h-11 rounded-md px-2 text-xs font-medium sm:min-h-9 sm:px-3",
-                      origine === v ? "bg-primary/10 text-primary" : "text-slate-600 hover:bg-slate-100")}
-                    onClick={() => setParams((prev) => {
-                      const next = new URLSearchParams(prev);
-                      if (v !== "commesse") next.set("rap_origine", v);
-                      else next.delete("rap_origine");
-                      next.delete("rap_id");
-                      return next;
-                    }, { replace: true })}>
-                    {label}
-                  </button>
-                ))}
-            </div>
-          )}
-        </div>
-      )}
-      {origine !== "commesse" ? <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
+      <TestataConSezioni titolo={t("Rapportini")} icona={NotebookPen} sezioni={<>
+        {selettore}
+        {puoAssistenze && (
+          <OfficeSelect label={t("Origine dei documenti")} value={origine} className="h-8 w-32 text-xs sm:max-[819px]:w-[7.5rem] max-sm:w-auto max-sm:min-w-[7rem] max-sm:flex-1"
+            options={[{ value: "commesse", label: t("Commesse") }, { value: "assistenze", label: t("Assistenze") }, ...(canViewManutenzione ? [{ value: "manutenzioni", label: t("Manutenzioni") }] : [])]}
+            onValueChange={(v) => setParams((prev) => {
+              const next = new URLSearchParams(prev);
+              if (v !== "commesse") next.set("rap_origine", v);
+              else next.delete("rap_origine");
+              next.delete("rap_id");
+              return next;
+            }, { replace: true })} />
+        )}
+      </>}>
+      {origine !== "commesse" ? <Suspense fallback={<AttesaDocumenti />}><DiarioAssistenzeAzienda key={`${chiave}:${sezione}:${origine}`} rendiconti={sezione === "rendiconti"} manutenzioni={origine === "manutenzioni"} /></Suspense>
       : sezione === "rendiconti" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><RendicontiAzienda key={chiave} /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><RendicontiAzienda key={chiave} /></Suspense>
       ) : sezione === "giornale" ? (
-        <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
+        <Suspense fallback={<AttesaDocumenti />}><GiornaleLavoriContenuto key={chiave} incorporata /></Suspense>
       ) : (
         <Pagina key={chiave} companyId={effectiveCompany?.id} />
       )}
+      </TestataConSezioni>
     </div>
   );
 }
@@ -225,6 +215,8 @@ function Pagina({ companyId }: { companyId?: string }) {
   const accessoDocumenti = JSON.stringify([companyId, user?.id, viewAsUserId, viewAsRole, actionPermissionsRevision]);
   const [personaAperta, setPersonaAperta] = useState<string | null>(null);
   const [statisticheAperte, setStatisticheAperte] = useState(false);
+  const [pdfAperto, setPdfAperto] = useState(false);
+  const [postoColonne, setPostoColonne] = useState<HTMLElement | null>(null);
   const [segna, setSegna] = useState<{ employeeId?: string } | null>(null);
   const isMobile = useIsMobile();
   const pdf = useScaricaPdf();
@@ -360,85 +352,55 @@ function Pagina({ companyId }: { companyId?: string }) {
     exportToCSV(righeCsv(filtrate, canViewCosts), COLONNE_CSV.filter((c) => canViewCosts || c.key !== "costo"), `rapportini-${suffisso}.csv`);
   };
 
+  const conNumeri = !!intervallo && !isError && !isLoading;
+  const perPdf = filtrate.filter((r) => ["inviato", "approvato"].includes(statoDi(r)));
+
   return (
     <div className="space-y-3">
-      {/* Testata comune delle schede di Commesse (25/11/2026): titolo, periodo, «Crea documento PDF» e,
-          nel «⋯», l'esportazione. Comandi da 32px come in Commesse. */}
+      {/* Schema comune (23/12/2026): nella testata i comandi, nella riga dei numeri il periodo, nella barra
+          ricerca e filtri a sinistra, viste e colonne a destra. */}
       <TestataScheda
         titolo={t("Rapportini")}
         nuovo={canEditOrders ? <ScriviRapportiniScegliCommessa /> : undefined}
-        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
+        altre={!isMobile && !isLoading && !isError && documenti.length > 0 ? [
+          ...(perPdf.length ? [{ gruppo: t("Esporta"), etichetta: `${t("Rapportini")} · PDF (${perPdf.length})`, icona: FileText, onSelect: () => setPdfAperto(true) }] : []),
+          { gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv },
+        ] : undefined}
         azioni={<>
           {isFetching && !isLoading && <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={t("Aggiornamento")} />}
-          <OfficeSelect label={t("Periodo")} value={periodo} onValueChange={(v) => imposta({ rap_periodo: v, rap_giorno: null, rap_da: null, rap_a: null })}
-            options={[{ value: "tutti", label: t("Tutti i periodi") }, { value: "ultimi30", label: t("Ultimi 30 giorni") }, { value: "mese", label: t("Mese") }, { value: "anno", label: t("Quest’anno") }, { value: "personalizzato", label: t("Periodo personalizzato") }]} className="h-8 w-44 text-xs max-sm:w-auto max-sm:flex-1" />
-          {periodo === "personalizzato" && <div className="flex flex-wrap items-center gap-2">
-            <Input type="date" aria-label={t("Dal giorno")} className="h-8 w-36 text-xs" value={params.get("rap_da") ?? ""} onChange={(e) => imposta({ rap_da: e.target.value, rap_giorno: null })} />
-            <span className="text-xs text-slate-500">{t("al")}</span>
-            <Input type="date" aria-label={t("Al giorno")} className="h-8 w-36 text-xs" value={params.get("rap_a") ?? ""} onChange={(e) => imposta({ rap_a: e.target.value, rap_giorno: null })} />
-          </div>}
-          {periodo === "mese" && mese !== meseCorrente && (
-            <Button variant="ghost" size="sm" className="h-8 px-2.5 text-xs" onClick={() => imposta({ rap_periodo: "mese", rap_mese: null, rap_giorno: null })}>{t("Questo mese")}</Button>
-          )}
-          {periodo === "mese" && <div className="flex items-center rounded-lg border border-slate-200 bg-white max-sm:shrink-0">
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Mese precedente")}
-              onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <span className="min-w-[8rem] text-center text-xs font-semibold text-slate-900 max-sm:min-w-[7rem]" aria-live="polite">{etichettaMese(mese)}</span>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Mese successivo")} disabled={mese >= meseCorrente}
-              onClick={() => imposta({ rap_mese: spostaMese(mese, 1), rap_giorno: null })}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>}
-          {intervallo && !isError && !isLoading && !isMobile && <RapportiPeriodoDialog compatto key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
+          {(totali.daApprovare > 0 || nArretrato > 0) && <ApprovaPerSettimana variant="outline" size="sm" breve className="h-8 px-2.5 text-xs max-sm:shrink-0" />}
+          {/* Da telefono un comando solo per i PDF, quello del periodo. Da computer i PDF scelti stanno nel menu «⋯»: in
+              fila mandavano a capo la testata e tutta la scheda partiva 42px più in basso delle altre (24/12/2026). */}
+          {!isError && !isLoading && !isMobile && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" aperto={pdfAperto} onAperto={setPdfAperto} righe={perPdf.map(r => ({
+            id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
+            pdf_url: (r as RapportinoCompleto).pdf_url,
+          }))} />}
+          {intervallo && !isError && !isLoading && <RapportiPeriodoDialog compatto key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
         </>}
       />
 
-      {!isError && !isLoading && <PdfMultiplo key={companyId + chiaveFiltri} tipo="rapportini" righe={filtrate.filter(r => ["inviato", "approvato"].includes(statoDi(r))).map(r => ({
-        id: r.id, label: [giornoBreve(r.data_lavoro), nomeCantiere(r), personeDi(r).map(p => p.nome).join(", "), statoDi(r)].filter(Boolean).join(" · "),
-        pdf_url: (r as RapportinoCompleto).pdf_url,
-      }))} />}
-      {intervallo && !isError && !isLoading && isMobile && <RapportiPeriodoDialog key={accessoDocumenti} companyId={companyId} mese={periodo === "mese" ? mese : periodoLabel} righe={filtrate as RapportinoCompleto[]} conDatiEconomici={canViewCosts} />}
-      {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-          {t("Non riesco a leggere tutti i documenti: i numeri non sarebbero affidabili.")}
-          <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCcw className="mr-1.5 h-3.5 w-3.5" />{t("Riprova")}</Button>
-        </div>
-      ) : isLoading ? (
-        <div className="space-y-3" aria-label={t("Caricamento rapportini")}>
-          <Skeleton className="h-16 w-full rounded-xl" />
-          {!isMobile && <Skeleton className="h-40 w-full rounded-xl" />}
-          <Skeleton className="h-64 w-full rounded-xl" />
-        </div>
-      ) : righe.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
-          <ClipboardList className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-          <p className="mt-2 text-sm font-medium text-slate-700">{periodo === "mese"
-            ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
-            : periodo === "tutti"
-              ? t("Nessun rapportino registrato")
-              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}</p>
-          {periodo === "mese" && <Button variant="outline" size="sm" className="mt-3" onClick={() => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null })}>{t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() })}</Button>}
-        </div>
-      ) : (
-        <>
-          {/* Il riepilogo del mese: stessa fascia blu della scheda Commesse */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="grid gap-0">
-              <OperationalSummary embedded compatto fascia label={t("Riepilogo rapportini")} title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? t("Tutti i rapportini") : periodoLabel} icon={NotebookPen}>
-                {numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />)}
-              </OperationalSummary>
-
-              <details className="group border-t border-slate-200" onToggle={(e) => setStatisticheAperte(e.currentTarget.open)}>
-                <summary className="cursor-pointer px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">{periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}</summary>
-                <div className="grid grid-cols-2 gap-3 px-4 pb-3 sm:grid-cols-4">
-                  {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
-                    <span className="block text-xs font-semibold uppercase text-slate-500">{n.label}</span>
-                    <span className="block text-base font-semibold tabular-nums text-slate-900">{n.valore}</span>
-                    {n.nota && <span className="text-xs text-slate-500">{n.nota}</span>}
-                  </div>)}
-                </div>
+      <section className={cn(statisticheAperte && conNumeri && "overflow-hidden rounded-xl border border-slate-200 bg-white")}>
+        <OperationalSummary embedded={statisticheAperte && conNumeri} compatto fascia label={t("Riepilogo rapportini")} icon={NotebookPen}
+          title={giorno ? giornoLungo(giorno) : periodo === "mese" ? t("Il lavoro del mese") : periodo === "tutti" ? t("Tutti i rapportini") : periodoLabel}
+          destra={<>
+            {conNumeri && (
+              <Button type="button" variant="outline" size="sm" aria-expanded={statisticheAperte} aria-label={periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")} title={periodo === "mese" ? t("Statistiche del mese") : t("Statistiche del periodo")}
+                className={cn("h-8 gap-1.5 px-2.5 text-xs shadow-none [&_svg]:size-3.5", statisticheAperte && "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:text-white")}
+                onClick={() => setStatisticheAperte((v) => !v)}><BarChart3 aria-hidden="true" /><span className="max-2xl:sr-only">{t("Statistiche")}</span></Button>
+            )}
+            <PeriodoDocumenti periodo={periodo} mese={mese} nomeMese={etichettaMese(mese)} meseCorrente={meseCorrente} spostaMese={spostaMese}
+              da={params.get("rap_da") ?? ""} a={params.get("rap_a") ?? ""} imposta={imposta} />
+          </>}>
+          {conNumeri ? numeri.filter(n => !n.soloScrivania).map(n => <OperationalSummaryMetric key={n.label} label={n.label} value={n.valore} hint={n.nota} tone={n.evidenza ? "amber" : undefined} onClick={n.onClick} active={n.attivo ?? (!!n.onClick && stato === "inviato")} />) : null}
+        </OperationalSummary>
+        {conNumeri && <div hidden={!statisticheAperte}>
+          <div className="grid grid-cols-2 gap-3 border-t border-slate-200 px-3 py-2 sm:grid-cols-4">
+            {numeri.filter((n) => n.soloScrivania).map((n) => <div key={n.label}>
+              <span className="block text-xs font-semibold uppercase text-slate-500">{n.label}</span>
+              <span className="block text-base font-semibold tabular-nums text-slate-900">{n.valore}</span>
+              {n.nota && <span className="text-xs text-slate-500">{n.nota}</span>}
+            </div>)}
+          </div>
               {/* Le statistiche: l'andamento del mese e dove sono andate le ore */}
               {statisticheAperte && !isMobile && periodo === "mese" && (
                 <aside className="grid min-w-0 gap-3 border-t border-slate-200 p-3 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:border-l xl:border-t-0">
@@ -489,39 +451,19 @@ function Pagina({ companyId }: { companyId?: string }) {
                   </div>
                 </aside>
               )}
-              </details>
-            </div>
-          </section>
+        </div>}
+      </section>
 
-          {/* Divisioni e filtri nella stessa scheda dell'elenco */}
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-2">
-              <div className="grid w-full grid-cols-3 items-center gap-2 sm:flex sm:w-auto sm:flex-wrap">
-                <div className={cn(RICERCA_BARRA, "col-span-3 max-sm:w-full")}>
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-                  <Input value={testo} onChange={(e) => imposta({ rap_q: e.target.value || null })} placeholder={t("Cerca nei rapportini")}
-                    aria-label={t("Cerca nei rapportini")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
-                </div>
-                <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-44 text-xs max-sm:h-10 max-sm:w-full max-sm:px-2" />
-                <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-40 text-xs max-sm:h-10 max-sm:w-full max-sm:px-2" />
-                <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className={cn(TENDINA_STATO_BARRA, "max-sm:h-10 max-sm:w-full max-sm:px-2")}
-                  options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
-              </div>
-              {/* Ricerca e filtri a sinistra, il modo di dividere l'elenco a destra: come nelle altre schede. */}
-              <div role="tablist" aria-label={t("Dividi i rapportini")} className="ml-auto flex max-w-full flex-wrap gap-1 rounded-lg p-0.5 max-sm:ml-0 max-sm:w-full">
-                {visteDisponibili.map((v) => (
-                  <button key={v.id} type="button" role="tab" aria-selected={vista === v.id}
-                    onClick={() => imposta({ rap_vista: v.id === "elenco" ? null : v.id })}
-                    className={cn("shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 text-xs transition-colors max-sm:min-h-10 max-sm:flex-1 max-sm:px-1",
-                      vista === v.id ? "bg-orange-50 font-semibold text-slate-950 shadow-sm ring-1 ring-orange-100" : "text-slate-500 hover:text-slate-900")}>
-                    {t(v.label)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {erroriRicerca.length > 0 && <p role="status" className="px-3 py-2 text-xs text-amber-700">{erroriRicerca.map(e => t(e)).join(" ")}</p>}
+      {intervallo && !isError && (
+        <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+          destra={<>
+            <span ref={setPostoColonne} className="shrink-0 empty:hidden max-sm:hidden" />
+            <VisteElenco comeSchede valore={vista} onCambia={(v) => imposta({ rap_vista: v === "elenco" ? null : v })} label={t("Dividi i rapportini")} viste={visteDisponibili.map((v) => ({ id: v.id, nome: t(v.label) }))} />
+          </>}
+          sotto={<>
+            {erroriRicerca.length > 0 && <p role="status" className="pt-2 text-xs text-amber-700">{erroriRicerca.map(e => t(e)).join(" ")}</p>}
             {filtriAttivi && (
-              <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-600">
+              <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-slate-600">
                 {giorno && (
                   <button type="button" className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 font-medium text-blue-800" onClick={() => imposta({ rap_giorno: null })}>
                     {giornoLungo(giorno)} <X className="h-3 w-3" aria-label={t("Togli il giorno")} />
@@ -542,12 +484,43 @@ function Pagina({ companyId }: { companyId?: string }) {
               </div>
             )}
 
+          </>}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+            <Input value={testo} onChange={(e) => imposta({ rap_q: e.target.value || null })} placeholder={t("Cerca nei rapportini")}
+              aria-label={t("Cerca nei rapportini")} className="h-10 w-full pl-8 text-base sm:h-8 sm:text-xs" />
+          </div>
+          <OfficeSelect label={t("Cantiere")} value={cantiere} onValueChange={(v) => imposta({ rap_cantiere: v || null })} options={opzioniCantieri} className="h-8 w-36 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
+          <OfficeSelect label={t("Persona")} value={persona} onValueChange={(v) => imposta({ rap_persona: v || null })} options={opzioniPersone} className="h-8 w-32 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2" />
+          <OfficeSelect label={t("Stato")} value={stato} onValueChange={(v) => imposta({ rap_stato: v || null })} className="h-8 w-28 text-xs max-sm:h-10 max-sm:min-w-0 max-sm:flex-1 max-sm:px-2"
+            options={[{ value: "", label: t("Stati") }, ...(["inviato", "approvato", "rifiutato"] as const).map((s) => ({ value: s, label: t(STATI[s].label) })), { value: "bozza", label: t("Bozza") }]} />
+        </BarraElenco>
+      )}
+
+      {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p> : isError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {t("Non riesco a leggere tutti i documenti: i numeri non sarebbero affidabili.")}
+          <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCcw className="mr-1.5 h-3.5 w-3.5" />{t("Riprova")}</Button>
+        </div>
+      ) : isLoading ? (
+        <div aria-label={t("Caricamento rapportini")}><Skeleton className="h-64 w-full rounded-xl" /></div>
+      ) : righe.length === 0 ? (
+        <DocumentiVuoti icona={NotebookPen} tuttiIPeriodi={periodo === "tutti" ? null : () => imposta({ rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null, rap_giorno: null })}
+          mesePrima={periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null}>
+          {periodo === "mese"
+            ? t(meseConAd(mese) ? "Nessun rapportino ad {mese}" : "Nessun rapportino a {mese}", { mese: etichettaMese(mese).toLowerCase() })
+            : periodo === "tutti"
+              ? t("Nessun rapportino registrato")
+              : t("Nessun rapportino dal {periodo}", { periodo: periodoLabel })}
+        </DocumentiVuoti>
+      ) : (
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
             {canApprove && vista === "elenco" && <BarraApprovazioneMultipla scelti={sceltiRighe} onSvuota={() => setScelta({ chiave: chiaveFiltri, ids: new Set() })}
               onApri={(id) => imposta({ rap_id: id }, false)} onFinito={() => void refetch()} />}
             {documenti.length === 0 ? (
               <p className="px-4 py-10 text-center text-sm text-slate-500">{t("Nessun rapportino con questi filtri.")}</p>
             ) : vista === "elenco" ? (
-              <TabellaDocumentiCantiere key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}
+              <TabellaDocumentiCantiere postoColonne={postoColonne} key={chiaveFiltri} righe={documenti} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} giornoLungo={giornoLungo}
                   selezione={canApprove ? {
                     scelti: sceltiIds, selezionabile: (r) => idSelezionabili.has(r.id), onAlterna: alternaUno, quanti: selezionabili.length,
                     onTutti: () => setScelta({ chiave: chiaveFiltri, ids: alternaTutti(sceltiIds, selezionabili) }),
@@ -555,10 +528,7 @@ function Pagina({ companyId }: { companyId?: string }) {
                   } : undefined}
                   azioniRiga={canApprove ? (r) => <AzioniRapportino compatto report={r} orderId={r.order_id} /> : undefined} />
             ) : vista === "giorni" ? (
-              <div>
-                <div aria-hidden="true" className="hidden border-b border-slate-200 bg-slate-50 py-2 pl-3 pr-[3.25rem] text-xs font-semibold text-slate-500 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:gap-x-3">
-                  <span>{t("Cantiere")}</span><span>{t("Lavori eseguiti")}</span><span>{t("Persone")}</span><span className="text-right">{t("Ore")}</span><span className="text-right">{t("Foto")}</span><span className="text-right">{t("Stato")}</span>
-                </div>
+              isMobile ? <div>
                 {giorni.map((g) => (
                   <div key={g.data}>
                     <div className="sticky top-0 z-[1] flex flex-wrap items-baseline justify-between gap-x-3 border-b border-slate-100 bg-slate-50 px-3 py-1.5">
@@ -579,9 +549,11 @@ function Pagina({ companyId }: { companyId?: string }) {
                     </ul>
                   </div>
                 ))}
-              </div>
+              </div> : (
+                <TabellaGiorni giorni={giorni} onApri={(id) => imposta({ rap_id: id }, false)} onPdf={(r) => pdf.scarica(r as RapportinoCompleto)} pdfInCorso={pdf.inCorso} />
+              )
             ) : vista === "cantieri" ? (
-              <TabellaCantieri righe={cantieri} conCosti={canViewCosts} onScegli={(id) => vaiA({ rap_cantiere: id })} />
+              <TabellaCantieri postoColonne={postoColonne} righe={cantieri} conCosti={canViewCosts} onScegli={(id) => vaiA({ rap_cantiere: id })} />
             ) : vista === "persone" ? (
               <>
                 {canEditOrders && (
@@ -589,13 +561,12 @@ function Pagina({ companyId }: { companyId?: string }) {
                     <Button size="sm" variant="outline" onClick={() => setSegna({})}>{t("Segna la giornata di una persona")}</Button>
                   </div>
                 )}
-                <TabellaPersone righe={persone} onScegli={setPersonaAperta} />
+                <TabellaPersone postoColonne={postoColonne} righe={persone} onScegli={setPersonaAperta} />
               </>
             ) : (
               <MappaDelMese righe={filtrate} mese={mese} oggi={oggi} onCella={(id, g) => vaiA({ rap_cantiere: id, rap_giorno: g })} />
             )}
-          </section>
-        </>
+        </section>
       )}
 
       <DettaglioRapportino r={selezionato as RapportinoCompleto | null} conCosti={canViewCosts} navigazione={indiceAperto >= 0 ? <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-100 pb-3 pr-8">
@@ -634,35 +605,98 @@ function RigaRapportino({ r, onApri }: { r: RapportinoRiga; onApri: () => void }
   const t = useT();
   const stato = statoDi(r);
   const foto = r.foto_urls?.length ?? 0;
+  const cantiere = cantiereSuDueRighe(r.order);
   return (
     <button type="button" onClick={onApri}
-      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50 lg:grid-cols-[15rem_minmax(0,1fr)_13rem_3.5rem_2.5rem_6.5rem] lg:items-center",
+      className={cn("grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 px-3 py-2 text-left transition-colors hover:bg-slate-50",
         stato === "rifiutato" && "opacity-70")}>
       <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold text-slate-900">{nomeCantiere(r)}</span>
-        {r.order?.order_code && <span className="block truncate text-xs text-slate-400">{r.order.order_code}</span>}
+        <span className="block truncate text-sm font-semibold text-slate-900">{cantiere.titolo}</span>
+        {cantiere.dettaglio && <span className="block truncate text-xs text-slate-400">{cantiere.dettaglio}</span>}
       </span>
-      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700 lg:col-start-auto lg:row-start-auto">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
-      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500 lg:col-start-auto lg:row-start-auto">{nomiBrevi(r)}</span>
-      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900 lg:col-start-auto lg:row-start-auto">{ore(oreDi(r))}</span>
-      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400 lg:col-start-auto lg:row-start-auto" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
+      <span className="col-start-1 row-start-2 min-w-0 truncate text-sm text-slate-700">{r.descrizione_lavori?.trim() || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</span>
+      <span className="col-start-1 row-start-3 truncate text-xs text-slate-500">{nomiBrevi(r)}</span>
+      <span className="col-start-2 row-start-2 text-right text-sm font-semibold tabular-nums text-slate-900">{ore(oreDi(r))}</span>
+      <span className="col-start-2 row-start-3 inline-flex items-center justify-end gap-1 text-xs tabular-nums text-slate-400" title={foto ? t("{n} foto", { n: foto.toLocaleString(intlCampo()) }) : undefined}>
         {foto > 0 && <><ImageIcon className="h-3 w-3" aria-label={t("Foto")} />{foto}</>}
       </span>
-      <span className="col-start-2 row-start-1 text-right lg:col-start-auto lg:row-start-auto"><StatoBadge stato={stato} /></span>
+      <span className="col-start-2 row-start-1 text-right"><StatoBadge stato={stato} /></span>
     </button>
+  );
+}
+
+type GruppoGiorno = { data: string; righe: RapportinoRiga[]; contati: number; ore: number; cantieri: number };
+
+/** Per giorno, da schermo largo: una colonna per dato e ogni rapportino su una riga sola (24/12/2026). */
+function TabellaGiorni({ giorni, onApri, onPdf, pdfInCorso }: { giorni: GruppoGiorno[]; onApri: (id: string) => void; onPdf: (r: RapportinoRiga) => void; pdfInCorso: string | null }) {
+  const t = useT();
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full">
+        <thead className="border-b border-slate-100 bg-slate-50/70">
+          <tr>
+            {[t("Cantiere"), t("Commessa"), t("Lavori eseguiti"), t("Persone")].map((nome) => <th key={nome} scope="col" className={cn(TESTA, "text-left")}>{nome}</th>)}
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Ore")}</th>
+            <th scope="col" className={cn(TESTA, "text-right")}>{t("Foto")}</th>
+            <th scope="col" className={cn(TESTA, "text-left")}>{t("Stato")}</th>
+            <th scope="col" className="w-10"><span className="sr-only">PDF</span></th>
+          </tr>
+        </thead>
+        {giorni.map((g) => (
+          <tbody key={g.data} className="divide-y divide-slate-100 border-b border-slate-100">
+            <tr className="bg-slate-50/70">
+              <th scope="rowgroup" colSpan={8} className="px-3 py-1.5 text-left">
+                <span className="flex items-baseline gap-x-3">
+                  <h3 className="text-sm font-semibold text-slate-900">{giornoLungo(g.data)}</h3>
+                  <span className="text-xs font-normal tabular-nums text-slate-500">{t(g.contati === 1 ? "{n} rapportino" : "{n} rapportini", { n: g.contati.toLocaleString(intlCampo()) })} · {ore(g.ore)} · {t(g.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: g.cantieri.toLocaleString(intlCampo()) })}</span>
+                </span>
+              </th>
+            </tr>
+            {g.righe.map((r) => {
+              const cantiere = cantiereSuDueRighe(r.order);
+              const foto = r.foto_urls?.length ?? 0;
+              const lavori = r.descrizione_lavori?.trim();
+              return (
+                <tr key={r.id} className={cn("cursor-pointer transition-colors hover:bg-slate-50", statoDi(r) === "rifiutato" && "opacity-70")} onClick={() => onApri(r.id)}>
+                  <td className="max-w-[16rem] px-3 py-2">
+                    <button type="button" className="block max-w-full truncate text-left text-sm font-semibold text-slate-900 hover:underline" title={cantiere.titolo}
+                      onClick={(e) => { e.stopPropagation(); onApri(r.id); }}>{cantiere.titolo}</button>
+                  </td>
+                  <td className={cn(TD, "max-w-[18rem] truncate text-slate-500")} title={cantiere.dettaglio || undefined}>{cantiere.dettaglio || "—"}</td>
+                  <td className={cn(TD, "max-w-[24rem] truncate")} title={lavori || undefined}>{lavori || <span className="text-slate-400">{t("Nessuna descrizione")}</span>}</td>
+                  <td className={cn(TD, "max-w-[14rem] truncate")} title={personeDi(r).map((p) => p.nome).join(", ") || undefined}>{nomiBrevi(r) || "—"}</td>
+                  <td className={cn(TD, "text-right font-semibold text-slate-900")}>{ore(oreDi(r))}</td>
+                  <td className={cn(TD, "text-right")}>{foto || "—"}</td>
+                  <td className={TD}><StatoBadge stato={statoDi(r)} /></td>
+                  <td className="px-1">
+                    <button type="button" onClick={(e) => { e.stopPropagation(); onPdf(r); }} disabled={pdfInCorso === r.id}
+                      aria-label={t("Scarica il PDF: {cantiere}, {giorno}", { cantiere: String(nomeCantiere(r) ?? ""), giorno: giornoLungo(r.data_lavoro) })} title={t("Scarica PDF")}
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800 disabled:opacity-60">
+                      {pdfInCorso === r.id ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
+    </div>
   );
 }
 
 const TESTA = "px-3 py-2 text-xs font-medium text-slate-500";
 const TD = "px-3 py-2 tabular-nums text-sm text-slate-700";
 
-function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
+function TabellaCantieri({ righe, conCosti, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perCantiere>; conCosti: boolean; onScegli: (orderId: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, c) => Math.max(m, c.ore), 0);
   type Riga = ReturnType<typeof perCantiere>[number];
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
   const tab = useTabellaAScelta<Riga>("rapportini_per_cantiere", [
     { chiave: "cantiere", titolo: t("Cantiere"), valore: (c) => c.nome, prima: true },
+    { chiave: "codice", titolo: t("Codice"), valore: (c) => c.codice },
     { chiave: "ore", titolo: t("Ore"), valore: (c) => c.ore, classe: "w-56" },
     { chiave: "rapportini", titolo: t("Rapportini"), valore: (c) => c.rapportini, destra: true },
     { chiave: "giorni", titolo: t("Giorni"), valore: (c) => c.giorni, destra: true },
@@ -672,9 +706,20 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (c) => c.ultimo, destra: true },
     { chiave: "apri", titolo: t("Apri commessa"), ultima: true, nascosta: true, classe: "w-9" },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Cantieri")}>
+      {righe.map((c) => (
+        <RigaElenco key={c.orderId} titolo={c.nome} onApri={() => onScegli(c.orderId)}
+          nota={note(c.codice, t(c.rapportini === 1 ? "{n} rapportino" : "{n} rapportini", { n: c.rapportini }), t(c.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: c.giorni }), t(c.persone === 1 ? "{n} persona" : "{n} persone", { n: c.persone }))}
+          valore={ore(c.ore)}
+          stato={c.daApprovare > 0 ? <StatoRiga tono="arancio">{t("{n} da approvare", { n: c.daApprovare })}</StatoRiga> : conCosti && c.costo ? formatCurrency(c.costo) : c.ultimo ? giornoBreve(c.ultimo) : null}
+          azioni={<Link to={`/azienda/ordini/${c.orderId}`} aria-label={t("Apri la commessa {nome}", { nome: String(c.nome ?? "") })} className="flex size-10 items-center justify-center text-muted-foreground"><ArrowUpRight className="h-4 w-4" /></Link>} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
-      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
+      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
       <table className="w-full min-w-[46rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
@@ -688,10 +733,12 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
                 cantiere: (
               <td className="max-w-[18rem] px-3 py-2">
                 <button type="button" className="block w-full text-left" onClick={() => onScegli(c.orderId)}>
-                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline">{c.nome}</span>
-                  {c.codice && <span className="block truncate text-xs text-slate-400">{c.codice}</span>}
+                  <span className="block truncate text-sm font-semibold text-slate-900 hover:underline" title={c.nome}>{c.nome}</span>
                 </button>
               </td>
+                ),
+                codice: (
+              <td className={cn(TD, "text-slate-500")}>{c.codice || "—"}</td>
                 ),
                 ore: (
               <td className={TD}>
@@ -737,8 +784,9 @@ function TabellaCantieri({ righe, conCosti, onScegli }: { righe: ReturnType<type
   );
 }
 
-function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
+function TabellaPersone({ righe, onScegli, postoColonne }: { postoColonne: HTMLElement | null; righe: ReturnType<typeof perPersona>; onScegli: (chiave: string) => void }) {
   const t = useT();
+  const telefono = useIsMobile();
   const massimo = righe.reduce((m, p) => Math.max(m, p.ore), 0);
   type Riga = ReturnType<typeof perPersona>[number];
   const mediaDi = (p: Riga) => (!p.giorni || p.ore === 0 ? 0 : p.ore / p.giorni);
@@ -750,9 +798,19 @@ function TabellaPersone({ righe, onScegli }: { righe: ReturnType<typeof perPerso
     { chiave: "media", titolo: t("Ore per giorno"), valore: mediaDi, destra: true },
     { chiave: "ultimo", titolo: t("Ultimo"), valore: (p) => p.ultimo, destra: true },
   ]);
+  if (telefono) return (
+    <ElencoTelefono etichetta={t("Persone")}>
+      {righe.map((p) => (
+        <RigaElenco key={p.chiave} titolo={p.nome} onApri={() => onScegli(p.chiave)}
+          nota={note(p.ditta && t("Ditta"), t(p.giorni === 1 ? "{n} giorno" : "{n} giorni", { n: p.giorni }), t(p.cantieri === 1 ? "{n} cantiere" : "{n} cantieri", { n: p.cantieri }), p.giorni && p.ore > 0 && `${t("Ore per giorno")} ${numeroOre(mediaDi(p))}`)}
+          valore={p.ore === 0 && p.ditta ? t("Solo presenza") : ore(p.ore)}
+          stato={p.ultimo ? giornoBreve(p.ultimo) : null} />
+      ))}
+    </ElencoTelefono>
+  );
   return (
     <div className="overflow-x-auto">
-      <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={tab.scelta} compatto /></div>
+      <ColonneInBarra colonne={tab.scelta} posto={postoColonne} />
       <table className="w-full min-w-[36rem]">
         <thead className="border-b border-slate-100 bg-slate-50/70">
           <tr>
@@ -890,8 +948,8 @@ function DettaglioRapportino({ r, conCosti, navigazione, onChiudi, onDeciso }: {
                   <span>{giornoLungo(r.data_lavoro)}</span>
                   <StatoBadge stato={stato} />
                 </div>
-                {(r.order?.order_code || r.order?.work_address) && (
-                  <p className="text-xs text-slate-500">{[r.order?.order_code, r.order?.work_address].filter(Boolean).join(" · ")}</p>
+                {(codiceAccanto(r.order) || r.order?.work_address) && (
+                  <p className="text-xs text-slate-500">{[codiceAccanto(r.order), r.order?.work_address].filter(Boolean).join(" · ")}</p>
                 )}
               </DialogHeader>
 

@@ -19,7 +19,8 @@ interface OrderItemAttachmentData {
   file_size: number;
 }
 
-export function useDatiArticoliCommessa(id: string | undefined, abilitato: boolean) {
+/** `conAllegati`: chi non mostra gli allegati degli articoli (la Panoramica della commessa) non li chiede. */
+export function useDatiArticoliCommessa(id: string | undefined, abilitato: boolean, conAllegati = true) {
   const { data: orderItems = [], isPending: orderItemsPending, isError: orderItemsError, refetch: refetchArticoli } = useQuery({
     queryKey: ["order-items", id],
     queryFn: async () => {
@@ -45,7 +46,7 @@ export function useDatiArticoliCommessa(id: string | undefined, abilitato: boole
       }
       return (await Promise.all(gruppi)).flat();
     },
-    enabled: abilitato && orderItems.length > 0,
+    enabled: abilitato && conAllegati && orderItems.length > 0,
     staleTime: 120_000,
     gcTime: 10 * 60 * 1000,
   });
@@ -64,6 +65,9 @@ export function articoliPerEditor(materiali: readonly OrderItemData[], attachmen
   return materiali.map(item => ({
     id: item.id, name: item.name, description: item.description || undefined,
     quantity: item.quantity, status: item.status as OrderItem['status'], position: item.position,
+    // Solo da leggere, per sapere cosa c'è già: il salvataggio non le riscrive.
+    quantity_received: (item as { quantity_received?: number | null }).quantity_received ?? undefined,
+    warehouse_supply_quantity: (item as { warehouse_supply_quantity?: number | null }).warehouse_supply_quantity ?? undefined,
     supplier_id: item.supplier_id || undefined, purchase_price: item.purchase_price ?? undefined,
     prezzo_fonte: item.prezzo_fonte ?? null,
     prezzo_da_definire: (item as unknown as {prezzo_da_definire?: boolean}).prezzo_da_definire,
@@ -141,6 +145,7 @@ export function useScritturaArticoliCommessa(id: string) {
         product_code: item.product_code || null,
         categoria: item.categoria || null,
         standard_cost: item.standard_cost ?? 0,
+        ...(typeof item.prezzo_da_definire === "boolean" ? { prezzo_da_definire: item.prezzo_da_definire, prezzo_fonte: item.prezzo_fonte ?? null } : {}),
       }).eq("id", item.id).eq("order_id", id).select("id");
       if (error) throw error;
       if (!data?.length) throw new Error("Modifica non confermata per questo articolo.");
@@ -159,7 +164,6 @@ export function useScritturaArticoliCommessa(id: string) {
       queryClient.invalidateQueries({ queryKey: ["forecast-supplier-balances"] });
       queryClient.invalidateQueries({ queryKey: ["forecast-installments"] });
       queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
       toast.success("Articolo aggiornato");
     },
     onError: (error) => {
@@ -184,7 +188,6 @@ export function useScritturaArticoliCommessa(id: string) {
     onSuccess: () => {
       refreshMaterialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.itemsAll });
-      queryClient.invalidateQueries({ queryKey: queryKeys.warehouse.badgeCountsAll });
       toast.success("Articolo aggiunto");
     },
     onError: (error) => {

@@ -1,3 +1,6 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -17,23 +20,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 import {
   Search,
   RefreshCw,
   Users,
-  UserPlus,
+  
   List,
   Network,
-  MapPin,
+  
 } from "lucide-react";
 import type { HrProfilo } from "@/types/hr";
 import { HrProfiloSheet } from "@/components/hr/HrProfiloSheet";
+import { ResponsabiliDaRivedere } from "@/components/personale/ResponsabiliDaRivedere";
 import { OrgTreeView } from "@/components/hr/OrgTreeView";
 import { OrgNode } from "@/components/hr/OrgNode";
 import {
@@ -44,12 +48,13 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
-export function TabOrganigramma() {
+/** `rivediResponsabili`: dalla Regia si arriva con l'elenco già aperto. */
+export function TabOrganigramma({ rivediResponsabili = false }: { rivediResponsabili?: boolean }) {
   const companyId = useEffectiveCompanyId();
-  return <OrganigrammaContent key={companyId || "no-company"} />;
+  return <OrganigrammaContent key={companyId || "no-company"} rivediResponsabili={rivediResponsabili} />;
 }
 
-function OrganigrammaContent() {
+function OrganigrammaContent({ rivediResponsabili }: { rivediResponsabili: boolean }) {
   const t = useT();
   const { data, isLoading, isError, refetch } = useOrganigramma();
   const permissions = usePermissions();
@@ -66,6 +71,7 @@ function OrganigrammaContent() {
   const [department, setDepartment] = useState("__all__");
   const [editing, setEditing] = useState<HrProfilo | null>(null);
   const [open, setOpen] = useState(false);
+  const [suResponsabile, setSuResponsabile] = useState(false);
   const [viewMode, setViewMode] = useState<"tree" | "list">("tree");
   const profili = useMemo(() => data?.profili || [], [data?.profili]);
   const siteNames = useMemo(
@@ -108,24 +114,21 @@ function OrganigrammaContent() {
     else next.set("sede_hr", value);
     setParams(next, { replace: true });
   };
-  const openProfile = (p: HrProfilo) => {
+  const openProfile = (p: HrProfilo, responsabile = false) => {
     setEditing(p);
+    setSuResponsabile(responsabile);
     setOpen(true);
   };
   const newProfile = () => {
     if (!canEdit) return;
     setEditing(null);
+    setSuResponsabile(false);
     setOpen(true);
   };
   const reset = () => {
     setSearch("");
     setDepartment("__all__");
     selectSite("__all__");
-  };
-  const gotoSites = () => {
-    const next = new URLSearchParams(params);
-    next.set("tab", "sedi");
-    setParams(next);
   };
   const profilesById = new Map(profili.map((p) => [p.id, p]));
   const linksToReview = orgLinksToReview(profili, data?.tree || []);
@@ -154,60 +157,25 @@ function OrganigrammaContent() {
     );
 
   return (
-    <div className="space-y-4">
-      {linksToReview.length > 0 && (
-        <details className="rounded-xl border border-orange-200 bg-orange-50 px-4 py-3 text-sm text-orange-900">
-          <summary className="cursor-pointer font-medium">{t("{n} collegamenti da verificare", { n: linksToReview.length })}</summary>
-          <p className="my-2 text-xs">
-            {t("Responsabile non presente tra gli attivi, riferimento a sé stessi o catena circolare. Per non nascondere persone l’albero interrompe questi collegamenti solo nella vista; i dati salvati non sono modificati.")}
-          </p>
-          <ul className="list-inside list-disc text-xs">
-            {linksToReview.map((p) => (
-              <li key={p.id}>
-                {p.nome} {p.cognome}
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">
-            {t("Persone e responsabilità")}
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            {roots.length === 1
-              ? t("{persone} persone attive · {reparti} reparti · {n} struttura con collaboratori", { persone: profili.length, reparti: data?.reparti.length || 0, n: roots.length })
-              : t("{persone} persone attive · {reparti} reparti · {n} strutture con collaboratori", { persone: profili.length, reparti: data?.reparti.length || 0, n: roots.length })}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="ghost" size="sm" onClick={gotoSites}>
-            <MapPin className="mr-1.5 h-4 w-4" />
-            {t("Gestisci sedi")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!canEdit || syncMutation.isPending}
-            onClick={() => {
-              if (canEdit) syncMutation.mutate();
-            }}
-            title={t("Aggiunge soltanto i dipendenti che non hanno ancora un profilo HR")}
-          >
-            <RefreshCw
-              className={`mr-1.5 h-4 w-4 ${syncMutation.isPending ? "animate-spin" : ""}`}
-            />
-            {syncMutation.isPending
-              ? t("Sincronizzazione…")
-              : t("Importa dipendenti mancanti")}
-          </Button>
-          <Button size="sm" onClick={newProfile} disabled={!canEdit}>
-            <UserPlus className="mr-1.5 h-4 w-4" />
-            {t("Nuovo profilo")}
-          </Button>
-        </div>
-      </div>
+    <div className="space-y-3">
+      <ComandiPagina
+        altre={canEdit ? [{
+          etichetta: syncMutation.isPending ? t("Sincronizzazione…") : t("Importa dipendenti mancanti"), icona: RefreshCw,
+          onSelect: () => syncMutation.mutate(), disabled: syncMutation.isPending,
+        }] : undefined}
+        nuovo={{ etichetta: t("Nuovo profilo"), breve: t("Nuovo"), onClick: newProfile, disabled: !canEdit }}
+      />
+      <OperationalSummary compatto fascia label={t("Persone e responsabilità")} title={t("Riepilogo")} icon={Network}
+        destra={linksToReview.length > 0 ? (
+          <ResponsabiliDaRivedere aperta={rivediResponsabili} persone={linksToReview} onScegli={canEdit ? (p) => openProfile(p, true) : undefined} />
+        ) : undefined}>
+        <OperationalSummaryMetric tone="blue" label={t("Persone attive")} value={profili.length} />
+        <OperationalSummaryMetric tone="blue" label={t("Reparti")} value={data?.reparti.length || 0} />
+        <OperationalSummaryMetric tone="blue" label={t("Strutture")} value={roots.length}
+          hint={roots.length === 1
+            ? t("{persone} persone attive · {reparti} reparti · {n} struttura con collaboratori", { persone: profili.length, reparti: data?.reparti.length || 0, n: roots.length })
+            : t("{persone} persone attive · {reparti} reparti · {n} strutture con collaboratori", { persone: profili.length, reparti: data?.reparti.length || 0, n: roots.length })} />
+      </OperationalSummary>
       {!canEdit && (
         <p className="text-sm text-muted-foreground">
           {t("Consultazione in sola lettura.")}
@@ -225,20 +193,26 @@ function OrganigrammaContent() {
         </Card>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-3">
-            <div className="relative min-w-48 flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <BarraElenco label={t("Filtri")} destra={<>
+            <span className="flex h-8 items-center text-xs text-muted-foreground" title={viewMode === "tree" ? t("· i responsabili restano visibili come contesto") : undefined}>{t("{n} persone corrispondenti", { n: filtered.length })}</span>
+            <VisteElenco label={t("Vista organigramma")} valore={viewMode} onCambia={setViewMode} viste={[
+              { id: "tree", nome: t("Albero"), icona: Network },
+              { id: "list", nome: t("Lista"), icona: List },
+            ]} />
+          </>}>
+            <div className={RICERCA_ELENCO}>
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input
                 aria-label={t("Cerca persona nell’organigramma")}
                 placeholder={t("Cerca nome, ruolo o email…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="pl-9"
+                className="h-8 pl-8 text-xs"
               />
             </div>
             <UniformSelect
               aria-label={t("Filtra reparto")}
-              className="h-10 max-w-full rounded-md border bg-white px-3 text-sm"
+              className="h-8 w-auto max-w-[180px] bg-white text-xs"
               value={department}
               onChange={(e) => setDepartment(e.target.value)}
             >
@@ -251,7 +225,7 @@ function OrganigrammaContent() {
             </UniformSelect>
             <UniformSelect
               aria-label={t("Filtra sede")}
-              className="h-10 max-w-full rounded-md border bg-white px-3 text-sm"
+              className="h-8 w-auto max-w-[180px] bg-white text-xs"
               value={siteFilter}
               onChange={(e) => selectSite(e.target.value)}
             >
@@ -271,54 +245,18 @@ function OrganigrammaContent() {
                   </option>
                 )}
             </UniformSelect>
-            <div
-              className="flex gap-1 rounded-lg bg-slate-100 p-1"
-              role="group"
-              aria-label={t("Vista organigramma")}
-            >
-              <Button
-                aria-pressed={viewMode === "tree"}
-                size="sm"
-                variant={viewMode === "tree" ? "default" : "ghost"}
-                onClick={() => setViewMode("tree")}
-              >
-                <Network className="mr-1.5 h-4 w-4" />
-                {t("Albero")}
-              </Button>
-              <Button
-                aria-pressed={viewMode === "list"}
-                size="sm"
-                variant={viewMode === "list" ? "default" : "ghost"}
-                onClick={() => setViewMode("list")}
-              >
-                <List className="mr-1.5 h-4 w-4" />
-                {t("Lista")}
-              </Button>
-            </div>
-          </div>
+            {(search || department !== "__all__" || siteFilter !== "__all__") && (
+              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={reset}>{t("Azzera filtri")}</Button>
+            )}
+          </BarraElenco>
           {sites.isError && (
-            <p role="alert" className="text-sm text-orange-700">
+            <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">
               {t("Nomi delle sedi non disponibili.")}{" "}
               <button className="underline" onClick={() => sites.refetch()}>
                 {t("Riprova")}
               </button>
             </p>
           )}
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p>
-              {t("{n} persone corrispondenti", { n: filtered.length })}
-              {viewMode === "tree"
-                ? ` ${t("· i responsabili restano visibili come contesto")}`
-                : ""}
-            </p>
-            {(search ||
-              department !== "__all__" ||
-              siteFilter !== "__all__") && (
-              <Button variant="ghost" size="sm" onClick={reset}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
-          </div>
           {filtered.length === 0 ? (
             <div className="rounded-xl border border-dashed p-12 text-center">
               <p>{t("Nessuna persona corrisponde ai filtri.")}</p>
@@ -336,7 +274,7 @@ function OrganigrammaContent() {
               {independent.length > 0 && (
                 <section
                   aria-label={t("Profili senza collegamenti")}
-                  className="rounded-2xl border bg-white p-4"
+                  className="rounded-xl border bg-white p-3"
                 >
                   <h3 className="text-sm font-semibold">{t("Profili senza collegamenti · {n}", { n: independent.length })}</h3>
                   <p className="mb-4 mt-1 text-xs text-muted-foreground">
@@ -426,19 +364,20 @@ function OrganigrammaContent() {
           profilo={editing}
           allProfili={profili}
           onApriProfilo={setEditing}
+          apriSuResponsabile={suResponsabile}
         />
       ) : (
-        <Sheet open={open && !!editing} onOpenChange={setOpen}>
-          <SheetContent>
-            <SheetHeader>
-              <SheetTitle>
+        <Dialog open={open && !!editing} onOpenChange={setOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
                 {editing?.nome} {editing?.cognome}
-              </SheetTitle>
-              <SheetDescription>
+              </DialogTitle>
+              <DialogDescription>
                 {t("Profilo organizzativo · sola lettura")}
-              </SheetDescription>
-            </SheetHeader>
-            <dl className="mt-6 space-y-4">
+              </DialogDescription>
+            </DialogHeader>
+            <dl className="space-y-4">
               <div>
                 <dt className="text-xs text-muted-foreground">{t("Ruolo")}</dt>
                 <dd>{editing?.mansione || t("Da definire")}</dd>
@@ -456,8 +395,8 @@ function OrganigrammaContent() {
                 </dd>
               </div>
             </dl>
-          </SheetContent>
-        </Sheet>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   );

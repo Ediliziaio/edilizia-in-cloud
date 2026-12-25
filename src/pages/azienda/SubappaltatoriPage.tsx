@@ -1,4 +1,7 @@
-import { RICERCA_BARRA, TENDINA_STATO_BARRA, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useState, useMemo } from 'react';
 import { useTabellaAScelta } from '@/components/tabelle/useTabellaAScelta';
 import { SceltaColonne } from '@/components/tabelle/SceltaColonne';
@@ -31,12 +34,11 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from '@/components/ui/select';
 import {
-  HardHat, Plus, Search, FileText, FileX2, AlertTriangle, ExternalLink, Loader2, Trash2, CheckCircle2, XCircle, X, Building2,
+  HardHat, Search, FileText, FileX2, ExternalLink, Loader2, Trash2, CheckCircle2, XCircle, X, 
 } from 'lucide-react';
 import type { SubappaltatoreConDashboard } from '@/types/subappaltatori';
 import { formatCurrency } from '@/lib/formatters';
 import { BarraScorrimentoOrizzontale } from '@/components/common/BarraScorrimentoOrizzontale';
-import { OperationalKpiCard } from '@/components/orders/OperationalKpiCard';
 import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro } from '@/components/mobile/FiltriMobile';
 import { DATA_MASSIMA, dataPlausibile } from '@/lib/dataPlausibile';
 import { useIsMobile } from '@/hooks/use-mobile';
@@ -80,11 +82,8 @@ function isMissingCampoLinkColumn(error: unknown) {
   );
 }
 
-/**
- * `incorporata`: dentro Manodopera e Mezzi il titolo lo dà la pagina che la
- * contiene; qui restano la frase e il bottone.
- */
-export default function SubappaltatoriPage({ incorporata = false }: { incorporata?: boolean } = {}) {
+/** Scheda di Manodopera e Mezzi: titolo e schede li dà la pagina, i pulsanti salgono in testata. */
+export default function SubappaltatoriPage() {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id ?? '';
@@ -556,7 +555,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
     { chiave: "cf", titolo: tr("Codice fiscale"), valore: (s) => s.codice_fiscale || null, classe: TESTA },
     { chiave: "sede", titolo: tr("Sede"), valore: (s) => s.indirizzo || null, classe: TESTA },
     { chiave: "durc", titolo: "DURC", valore: (s) => s.durc_scadenza || null, classe: TESTA },
-    { chiave: "documenti", titolo: tr("Documenti"), valore: (s) => docCountFor(s), classe: `${TESTA} hidden lg:table-cell` },
+    { chiave: "documenti", titolo: tr("Documenti"), valore: (s) => docCountFor(s), classe: `${TESTA} md:max-lg:hidden` },
     { chiave: "app", titolo: tr("App cantiere"), aiuto: tr("Accesso della ditta all'app di cantiere"), valore: (s) => (s.campo_is_active ? 1 : 0), classe: TESTA },
     { chiave: "azioni", titolo: tr("Azioni"), ultima: true, destra: true, classe: TESTA },
   ]);
@@ -564,129 +563,72 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      {/* Header */}
-      {incorporata ? (
-        <div className="flex items-center justify-between gap-3">
-          {/* Le ditte divise per lavoro, zona o cantiere, come gli operai nelle squadre (06/10/2026) */}
-          <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-            {visteDisponibili.map(({ v, etichetta }) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={vista === v}
-                onClick={() => cambiaVista(v)}
-                className={cn(
-                  'tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0',
-                  vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background',
-                )}
-              >
-                {tr(etichetta)}
-              </button>
-            ))}
-          </div>
-          <Button
-            size="sm"
-            onClick={() => setDialogOpen(true)}
-            className={cn(BOTTONE_NUOVO, "ml-auto max-sm:h-9 max-sm:w-9 max-sm:rounded-full max-sm:p-0")}
-            aria-label={tr("Nuovo subappaltatore")}
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{tr("Nuovo subappaltatore")}</span>
-          </Button>
-        </div>
-      ) : (
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <HardHat className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">{tr("Subappaltatori")}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{tr("Gestione contratti, SAL, DURC e ritenute operative.")}</p>
-            </div>
-          </div>
-          <Button
-            size="sm"
-            onClick={() => setDialogOpen(true)}
-            className="self-start gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600 sm:self-auto"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">{tr("Nuovo Subappaltatore")}</span>
-            <span className="sm:hidden">{tr("Nuovo")}</span>
-          </Button>
-        </div>
-      </div>
-      )}
+    <div className="space-y-3">
+      <ComandiPagina nuovo={{ etichetta: tr("Nuovo subappaltatore"), breve: tr("Nuovo"), onClick: () => setDialogOpen(true) }} />
 
       {/* Mobile: solo i due numeri che chiedono di fare qualcosa, e fanno da filtro. */}
-      {!incorporata && (
-        <div role="group" aria-label={tr("Vista")} className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shadow-sm max-sm:gap-1.5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none">
-          {visteDisponibili.map(({ v, etichetta }) => (
-            <button key={v} type="button" aria-pressed={vista === v} onClick={() => cambiaVista(v)}
-              className={cn('tap-compact rounded-md px-3 py-1.5 text-sm font-medium transition-colors max-sm:h-9 max-sm:rounded-full max-sm:border max-sm:px-3.5 max-sm:py-0', vista === v ? 'bg-orange-50 text-orange-700 max-sm:border-orange-200' : 'text-slate-600 hover:text-slate-900 max-sm:border-border max-sm:bg-background')}>
-              {tr(etichetta)}
-            </button>
-          ))}
-        </div>
-      )}
       <KpiMobili
         className="sm:hidden"
         voci={[
           {
             label: tr("Fascicolo da completare"),
             valore: String(stats.senzaDocumenti),
-            tono: stats.senzaDocumenti > 0 ? 'text-amber-600' : undefined,
+            tono: stats.senzaDocumenti > 0 ? 'text-amber-600 dark:text-amber-300' : undefined,
             onClick: () => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__'),
             attivo: filtroDoc === '__senza__',
           },
           {
             label: tr("DURC da controllare"),
             valore: String(stats.durcScaduti),
-            tono: stats.durcScaduti > 0 ? 'text-red-600' : undefined,
+            tono: stats.durcScaduti > 0 ? 'text-red-600 dark:text-red-300' : undefined,
             onClick: () => setSoloDurcInScadenza(v => !v),
             attivo: soloDurcInScadenza,
           },
         ]}
       />
 
-      {/* Stats */}
-      {/* I riquadri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
+      {/* I numeri fanno da filtro, come negli operai: «Attivi» (l'app di cantiere
           accesa) non diceva niente a chi guarda le ditte, e stava quasi sempre a 0. */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 max-sm:hidden">
-        <OperationalKpiCard compact icon={Building2} label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} tone="blue" isLoading={isLoading}
-          active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
-        <OperationalKpiCard compact icon={HardHat} label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} tone="green" isLoading={isLoading}
-          active={soloAlLavoro} onClick={() => setSoloAlLavoro(v => !v)} />
-        <OperationalKpiCard compact icon={AlertTriangle} label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} tone={stats.durcScaduti > 0 ? "red" : "green"} isLoading={isLoading}
-          active={soloDurcInScadenza} onClick={() => setSoloDurcInScadenza(v => !v)} />
-        <OperationalKpiCard compact icon={FileX2} label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} tone={stats.senzaDocumenti > 0 ? "amber" : "green"} isLoading={isLoading}
-          active={filtroDoc === '__senza__'} onClick={() => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__')} />
+      <div className="max-sm:hidden">
+        <OperationalSummary compatto fascia label={tr("Subappaltatori")} title={tr("Subappaltatori")} icon={HardHat}>
+          <OperationalSummaryMetric label={tr("Ditte")} value={stats.ditte} hint={tr("in subappalto")} isLoading={isLoading}
+            active={!soloAlLavoro && !soloDurcInScadenza && filtroDoc === '__all__'} onClick={togliFiltri} />
+          <OperationalSummaryMetric label={tr("Al lavoro")} value={stats.alLavoro} hint={tr("con un contratto in corso")} isLoading={isLoading}
+            active={soloAlLavoro} onClick={() => setSoloAlLavoro(v => !v)} />
+          <OperationalSummaryMetric label={tr("DURC da controllare")} value={stats.durcScaduti} hint={stats.durcScaduti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")} tone="orange" isLoading={isLoading}
+            active={soloDurcInScadenza} onClick={() => setSoloDurcInScadenza(v => !v)} />
+          <OperationalSummaryMetric label={tr("Fascicolo da completare")} value={stats.senzaDocumenti} hint={stats.senzaDocumenti > 0 ? tr("manca almeno un documento") : tr("tutti in regola")} tone="orange" isLoading={isLoading}
+            active={filtroDoc === '__senza__'} onClick={() => setFiltroDoc(filtroDoc === '__senza__' ? '__all__' : '__senza__')} />
+        </OperationalSummary>
       </div>
 
-      <CercaConFiltri
-        className="sm:hidden"
-        valore={search}
-        onCambia={setSearch}
-        filtriAttivi={nFiltriMobile}
-        onApriFiltri={() => setFiltriMobileAperti(true)}
-      />
-
-      {/* Filtri */}
-      {/* Filtri sullo sfondo, senza riquadro, come nelle altre liste. */}
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center max-sm:hidden">
-        <div className={RICERCA_BARRA}>
+      <BarraElenco
+        label={tr("Cerca ditta o subappaltatore")}
+        destra={<>
+          {vista === 'elenco' && filtered.length > 0 && <SceltaColonne colonne={colonneSub.scelta} compatto />}
+          <VisteElenco label={tr("Vista")} valore={vista} onCambia={cambiaVista}
+            viste={visteDisponibili.map(({ v, etichetta }) => ({ id: v, nome: tr(etichetta) }))} className="max-sm:order-first max-sm:[&>button]:h-8" />
+        </>}
+      >
+        <CercaConFiltri
+          className="w-full sm:hidden [&_button]:size-9 [&_input]:h-9 [&_input]:text-sm"
+          valore={search}
+          onCambia={setSearch}
+          filtriAttivi={nFiltriMobile}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        <div className={cn(RICERCA_ELENCO, "max-sm:hidden")}>
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             className="h-8 pl-8 text-xs"
             placeholder={tr("Cerca ditta, referente, contatto o tipo lavori…")}
+            aria-label={tr("Cerca ditta, referente, contatto o tipo lavori…")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
         <Select value={filtroDoc} onValueChange={setFiltroDoc}>
-          <SelectTrigger className={TENDINA_STATO_BARRA}>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:hidden")} aria-label={tr("Documenti")}>
             <SelectValue placeholder={tr("Documenti")} />
           </SelectTrigger>
           <SelectContent>
@@ -696,7 +638,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
           </SelectContent>
         </Select>
         <Select value={filtroStato} onValueChange={setFiltroStato}>
-          <SelectTrigger className={TENDINA_STATO_BARRA}>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:hidden")} aria-label={tr("Stato")}>
             <SelectValue placeholder={tr("Tutti gli stati")} />
           </SelectTrigger>
           <SelectContent>
@@ -710,12 +652,12 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
             <SelectItem value="sospeso">{tr("Sospeso")}</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </BarraElenco>
 
       {/* Barra azioni in blocco */}
       {vista === 'elenco' && selected.size > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-3 py-2">
-          <span className="text-sm font-semibold text-orange-800">{tr("{size} selezionati", { size: String(selected.size ?? "") })}</span>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-300 bg-orange-50 px-3 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <span className="text-sm font-semibold text-orange-800 dark:text-orange-200">{tr("{size} selezionati", { size: String(selected.size ?? "") })}</span>
           <div className="flex-1" />
           <Button size="sm" variant="outline" onClick={() => bulkAttivoMutation.mutate(true)} disabled={bulkAttivoMutation.isPending}>
             <CheckCircle2 className="h-4 w-4 mr-1.5" />{tr("Attiva")}
@@ -749,7 +691,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                   : tr("Aggiungi il primo subappaltatore con il pulsante in alto.")}
               </p>
               {(search || filtroDoc !== '__all__' || filtroStato !== '__all__' || soloAlLavoro || soloDurcInScadenza) && (
-                <button type="button" className="mt-2 text-sm font-medium text-orange-700 hover:underline" onClick={togliFiltri}>{tr("Togli i filtri")}</button>
+                <button type="button" className="mt-2 text-sm font-medium text-orange-700 hover:underline dark:text-orange-300" onClick={togliFiltri}>{tr("Togli i filtri")}</button>
               )}
             </div>
           </CardContent>
@@ -766,7 +708,6 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
         <Card>
           <CardContent className="p-0">
             {erroreContratti && <div role="alert" className="p-2 text-sm">{tr("Commesse e importi non disponibili.")} <Button variant="link" onClick={() => void rileggiContratti()}>{tr("Riprova")}</Button></div>}
-            <div className="flex justify-end px-3 pt-2"><SceltaColonne colonne={colonneSub.scelta} compatto /></div>
             <BarraScorrimentoOrizzontale contenitore={contenitore} className="mx-3" />
             <div>
               <Table wrapperRef={setContenitore} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
@@ -784,7 +725,7 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                 </TableHeader>
                 <TableBody>
                   {colonneSub.ordina(filtered).map((sub) => (
-                    <TableRow key={sub.id} className="cursor-pointer align-top hover:bg-slate-50"
+                    <TableRow key={sub.id} className="cursor-pointer align-top hover:bg-slate-50 dark:hover:bg-muted"
                       data-state={selected.has(sub.id) ? 'selected' : undefined}
                       onClick={(event) => {
                         if (event.target instanceof Element && event.target.closest('a, button, input, [data-row-control]')) return;
@@ -816,13 +757,13 @@ export default function SubappaltatoriPage({ incorporata = false }: { incorporat
                         sede: <TableCell>{sub.indirizzo || "—"}</TableCell>,
                         durc: <TableCell><DurcPastiglia scadenza={sub.durc_scadenza} oggi={oggi} /></TableCell>,
                         documenti: (
-                      <TableCell className="hidden lg:table-cell">
+                      <TableCell className="md:max-lg:hidden">
                         {docCountFor(sub) > 0 ? (
                           <Badge className="text-xs bg-green-600 text-white">
                             <FileText className="h-3 w-3 mr-1" />{docCountFor(sub)}
                           </Badge>
                         ) : (
-                          <Badge variant="outline" className="text-xs text-amber-700 border-amber-200">
+                          <Badge variant="outline" className="text-xs text-amber-700 border-amber-200 dark:text-amber-300 dark:border-amber-500/30">
                             <FileX2 className="h-3 w-3 mr-1" />{tr("Nessuno")}
                           </Badge>
                         )}

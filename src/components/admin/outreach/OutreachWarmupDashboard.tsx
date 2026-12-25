@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Flame, ArrowDown, ShieldCheck, ShieldAlert, ShieldX, AlertTriangle, Target, Plus, Check, Repeat, Info } from "lucide-react";
+import { Flame, ShieldAlert, AlertTriangle, Target, Repeat, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { FieldLabel, HeatBar, HealthPill, StatusDot } from "./deliverabilityUi";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { Avviso, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { cn } from "@/lib/utils";
+import { HeatBar, NomeSalute, StatusDot } from "./deliverabilityUi";
 import { motivoSalute, saluteCasella, tonoCasella } from "./casellePool";
 import { useInviatePerCasella } from "./useInviatePerCasella";
 import {
@@ -111,131 +116,95 @@ export function OutreachWarmupDashboard({ companyId }: { companyId: string }) {
     });
 
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-muted/30 p-4 shadow-sm sm:p-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <Flame className="h-4 w-4 text-orange-500" /> Riscaldamento caselle
-          </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {counts > 0
-              ? <>{counts} caselle, {servizio.length} in servizio · {inSalita.length === 0 ? "tutte al tetto pieno" : `${inSalita.length} ancora in salita`} · oggi {fmt(capToday)} invii possibili, {fmt(sentToday)} fatti.</>
-              : "Tetto crescente per casella e scambio di email tra caselle, per farsi una reputazione."}
-          </p>
-        </div>
-        {counts > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <FieldLabel className="mr-0.5">Salute</FieldLabel>
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/20"><ShieldCheck className="h-3 w-3" /> {healthOk} ok</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-inset ring-amber-600/20"><ShieldAlert className="h-3 w-3" /> {healthWarn} attenzione</span>
-            <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-medium text-red-700 ring-1 ring-inset ring-red-600/20"><ShieldX className="h-3 w-3" /> {healthRisk} a rischio</span>
-          </div>
-        )}
-      </header>
-
-      {q.error ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><AlertTriangle className="h-4 w-4 text-destructive" /> Non riesco a leggere le caselle. Riprova tra poco.</p>
-      ) : q.isLoading ? (
-        <div className="h-40 animate-pulse rounded-xl bg-muted/70" />
-      ) : counts === 0 ? (
-        <div className="flex items-start gap-2 rounded-xl border border-dashed border-border bg-card p-4 text-xs text-muted-foreground">
-          <ArrowDown className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
-          <span>Nessuna casella nel pool. Aggiungine una in <strong className="font-medium text-foreground">Caselle mittenti</strong>: si parte da {BASE} invii al giorno e si sale di {STEP} al giorno.</span>
-        </div>
+    <>
+      {q.error && <Avviso ruolo="alert">Riscaldamento caselle: non riesco a leggerle. Riprova tra poco.</Avviso>}
+      {!q.error && <NumeriPagina titolo="Riscaldamento caselle" icona={Flame} inAttesa={q.isLoading}
+        numeri={counts === 0 && !q.isLoading ? [] : [
+          { nome: "Invii possibili oggi", valore: fmt(capToday), dettaglio: `${fmt(sentToday)} già spediti` },
+          { nome: "A regime", valore: fmt(aRegime), dettaglio: "col tetto dei domini" },
+          { nome: "In servizio", valore: `${fmt(servizio.length)} di ${fmt(counts)}`, dettaglio: inSalita.length ? `${inSalita.length} in salita` : "tutte al tetto pieno" },
+          { nome: "Attenzione", valore: healthWarn, tono: healthWarn ? "attenzione" : undefined, spiega: `Salute: ${healthOk} ok, ${healthWarn} attenzione, ${healthRisk} a rischio` },
+          { nome: "A rischio", valore: healthRisk, tono: healthRisk ? "critico" : undefined },
+        ]} />}
+      {!q.error && !q.isLoading && (counts === 0 ? (
+        <p className="rounded-xl border bg-card px-3 py-3 text-sm text-muted-foreground">
+          Nessuna casella nel pool. Aggiungine una in <strong className="font-medium text-foreground">Caselle mittenti</strong>: si parte da {BASE} invii al giorno e si sale di {STEP} al giorno.
+        </p>
       ) : (
         <>
-          {/* Capacità: oggi, a regime coi tetti dei domini, obiettivo */}
-          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-              <Cifra etichetta="Oggi" valore={fmt(capToday)} nota={`${fmt(sentToday)} già spediti`} accento="text-emerald-600" />
-              <Cifra etichetta="A regime" valore={fmt(aRegime)} nota="col tetto dei domini" />
-              <Cifra etichetta="In servizio" valore={fmt(servizio.length)} nota={inSalita.length ? `${inSalita.length} in salita` : "tutte al tetto pieno"} />
-              <div className="col-span-2 sm:col-span-1">
-                <FieldLabel className="flex items-center gap-1"><Target className="h-3 w-3" /> Obiettivo al giorno</FieldLabel>
-                <div className="mt-1 flex flex-wrap items-center gap-1">
-                  {TARGET_PRESETS.map((p) => (
-                    <button key={p} type="button" onClick={() => setTarget(p)} aria-pressed={target === p}
-                      className={`rounded px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset ${target === p ? "bg-primary text-primary-foreground ring-primary" : "bg-card text-muted-foreground ring-border hover:bg-muted"}`}>
-                      {fmt(p)}
-                    </button>
-                  ))}
-                  <Input type="number" min={0} value={target} onChange={(e) => setTarget(Math.max(0, Number(e.target.value) || 0))}
-                    className="h-6 w-20 px-1.5 text-[11px]" aria-label="Obiettivo invii al giorno" />
-                </div>
+          <div className="grid items-start gap-3 xl:grid-cols-2">
+            <Riquadro titolo="Obiettivo al giorno" icona={Target} destra={<>
+              {TARGET_PRESETS.map((p) => (
+                <Button key={p} type="button" size="sm" variant={target === p ? "secondary" : "ghost"} aria-pressed={target === p} onClick={() => setTarget(p)} className="h-8 px-2 text-xs tabular-nums">{fmt(p)}</Button>
+              ))}
+              <Input type="number" min={0} value={target} onChange={(e) => setTarget(Math.max(0, Number(e.target.value) || 0))} className="h-8 w-24 text-xs" aria-label="Obiettivo invii al giorno" />
+            </>}>
+              <div className="flex items-center gap-2">
+                <HeatBar pct={copertura} className="flex-1" />
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{fmt(aRegime)}/{fmt(target)} · {copertura}%</span>
               </div>
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <HeatBar pct={copertura} height="h-1.5" className="flex-1" indicatorClassName={piano.coperto ? "bg-emerald-500" : "bg-primary"} />
-              <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{fmt(aRegime)}/{fmt(target)} · {copertura}%</span>
-            </div>
-            <p className="mt-1.5 flex items-start gap-1.5 text-[11px] text-muted-foreground">
-              {"mancano" in piano ? (
-                <><Plus className="mt-px h-3.5 w-3.5 shrink-0 text-amber-500" />
-                  Mancano <strong className="font-medium text-foreground">{fmt(piano.mancano)}</strong> invii al giorno: servono circa <strong className="font-medium text-foreground">{piano.dominiNuovi} {piano.dominiNuovi === 1 ? "dominio nuovo" : "domini nuovi"}</strong> da {piano.tettoDominio}/g con {piano.casellePerDominio} caselle ciascuno. Aggiungere caselle ai domini già pieni non aggiunge niente; le nuove partono in salita.</>
+              <p className="mt-1.5 text-[13px] text-muted-foreground">
+                {"mancano" in piano ? (
+                <>Mancano <strong className="font-medium text-foreground">{fmt(piano.mancano)}</strong> invii al giorno: servono circa <strong className="font-medium text-foreground">{piano.dominiNuovi} {piano.dominiNuovi === 1 ? "dominio nuovo" : "domini nuovi"}</strong> da {piano.tettoDominio}/g con {piano.casellePerDominio} caselle ciascuno. Aggiungere caselle ai domini già pieni non aggiunge niente; le nuove partono in salita.</>
               ) : (
-                <><Check className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-500" /> A regime il pool regge {fmt(target)} invii al giorno.</>
+                <>A regime il pool regge {fmt(target)} invii al giorno.</>
               )}
-            </p>
+              </p>
+            </Riquadro>
+            <ScambioCaselle giri={q.data?.giri ?? null} senders={senders} />
           </div>
 
-          <ScambioCaselle giri={q.data?.giri ?? null} senders={senders} />
-
           {daGuardare.length > 0 && (
-            <div className="overflow-hidden rounded-xl border border-border bg-card">
-              <div className="border-b border-border bg-muted/30 px-3 py-1.5 text-[11px] font-semibold text-foreground">
-                Caselle da guardare · {daGuardare.length}
-                <span className="ml-1.5 font-normal text-muted-foreground">{spedite ? "rimbalzi o rifiuti per spam in proporzione alle email spedite" : "rimbalzi o rifiuti per spam (sul numero: manca il conto delle spedite)"}, o tetto ancora in salita</span>
-              </div>
-              <div className="max-h-[320px] overflow-auto">
-                <table className="w-full text-xs">
-                  <thead className="sticky top-0 bg-card">
-                    <tr className="border-b border-border text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      <th className="px-3 py-1.5">Casella</th>
-                      <th className="px-2 py-1.5 max-sm:hidden">Stato</th>
-                      <th className="px-2 py-1.5 text-right">Rimbalzi</th>
-                      <th className="px-2 py-1.5 text-right max-sm:hidden" title="Email rifiutate dal server del destinatario come spam («550 Spam Rejected»), contate a ogni tentativo, più le segnalazioni di spam. Non mettono in pausa la casella: la pausa automatica scatta solo all'arrivo di un rimbalzo.">Rifiuti spam</th>
-                      <th className="px-2 py-1.5 text-right max-sm:hidden">Tetto</th>
-                      <th className="px-3 py-1.5 text-right">Salute</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {daGuardare.map((r) => (
-                      <tr key={r.id} className={`border-b border-border/60 last:border-0 ${r.status === "paused" || r.status === "disabled" ? "opacity-60" : ""}`}>
-                        <td className="max-w-[120px] truncate px-2 py-1.5 font-mono sm:max-w-[240px] sm:px-3" title={r.email}>{r.email}</td>
-                        <td className="px-2 py-1.5 max-sm:hidden">
-                          <StatusDot tone={tonoCasella(r)} />
-                        </td>
-                        <td className={`whitespace-nowrap px-2 py-1.5 text-right tabular-nums ${r.health !== "ok" ? "text-amber-700" : ""}`} title={r.perche}>
-                          {r.bounce_count}{r.spedite ? <span className="text-muted-foreground"> · {((r.bounce_count / r.spedite) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%</span> : null}
-                        </td>
-                        <td className="px-2 py-1.5 text-right tabular-nums max-sm:hidden">{r.complaint_count}</td>
-                        <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-muted-foreground max-sm:hidden"
-                          title={r.warmup_started_on ? `In salita dal ${r.warmup_started_on.split("-").reverse().join("/")}` : "Salita non ancora avviata: parte al primo giro di warm-up"}>
-                          {r.cap}/{r.daily_cap_target}{r.pieno ? "" : ` · ${r.giorniAlRegime}g`}
-                        </td>
-                        <td className="px-3 py-1.5 text-right" title={r.perche}><HealthPill health={r.health} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <Riquadro titolo={<>Caselle da guardare <span className="tabular-nums text-muted-foreground">({daGuardare.length})</span></>} icona={ShieldAlert} tabella
+              nota={<>{spedite ? "rimbalzi o rifiuti per spam in proporzione alle email spedite" : "rimbalzi o rifiuti per spam (sul numero: manca il conto delle spedite)"}, o tetto ancora in salita</>}>
+              <Table wrapperClassName="max-h-80">
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow>
+                    <TableHead>Casella</TableHead>
+                    <TableHead className="max-sm:hidden">Stato</TableHead>
+                    <TableHead className="text-right">Rimbalzi</TableHead>
+                    <TableHead className="text-right max-sm:hidden">% rimbalzi</TableHead>
+                    <TableHead className="text-right max-sm:hidden" title="Email rifiutate dal server del destinatario come spam («550 Spam Rejected»), contate a ogni tentativo, più le segnalazioni di spam. Non mettono in pausa la casella: la pausa automatica scatta solo all'arrivo di un rimbalzo.">Rifiuti spam</TableHead>
+                    <TableHead className="text-right max-sm:hidden">Tetto</TableHead>
+                    <TableHead className="text-right max-sm:hidden">Giorni al regime</TableHead>
+                    <TableHead>Salute</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {daGuardare.map((r) => (
+                    <TableRow key={r.id} className={r.status === "paused" || r.status === "disabled" ? "opacity-60" : ""}>
+                      <TableCell className="max-w-40 truncate sm:max-w-72" title={r.email}>{r.email}</TableCell>
+                      <TableCell className="max-sm:hidden"><StatusDot tone={tonoCasella(r)} /></TableCell>
+                      <TableCell className="text-right tabular-nums">{r.bounce_count}</TableCell>
+                      <TableCell className="text-right tabular-nums max-sm:hidden">{r.spedite ? `${((r.bounce_count / r.spedite) * 100).toLocaleString("it-IT", { maximumFractionDigits: 1 })}%` : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums max-sm:hidden">{r.complaint_count}</TableCell>
+                      <TableCell className="text-right tabular-nums max-sm:hidden"
+                        title={r.warmup_started_on ? `In salita dal ${r.warmup_started_on.split("-").reverse().join("/")}` : "Salita non ancora avviata: parte al primo giro di warm-up"}>
+                        {r.cap}/{r.daily_cap_target}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums max-sm:hidden">{r.pieno ? "—" : r.giorniAlRegime}</TableCell>
+                      <TableCell title={r.perche}><NomeSalute health={r.health} /></TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Riquadro>
           )}
-          <p className="text-[10px] text-muted-foreground">
+          <p className="px-1 text-xs text-muted-foreground">
             Il tetto di ogni casella sale ogni giorno della sua base e del suo passo (di norma {BASE} e {STEP}) fino a quello scelto; il motore la lascia nello stato «warm-up» anche dopo, ma da lì spedisce al tetto pieno. Tutte le caselle, riga per riga, sono in «Caselle mittenti».
           </p>
         </>
-      )}
-    </section>
+      ))}
+    </>
   );
 }
 
 function Cifra({ etichetta, valore, nota, accento }: { etichetta: string; valore: string; nota?: string; accento?: string }) {
   return (
-    <div>
-      <FieldLabel>{etichetta}</FieldLabel>
-      <p className={`text-lg font-bold leading-tight tabular-nums ${accento ?? "text-foreground"}`}>{valore}</p>
-      {nota && <p className="text-[10px] text-muted-foreground">{nota}</p>}
+    <div className="min-w-0">
+      <dt className="text-xs text-muted-foreground">{etichetta}</dt>
+      <dd className={cn("text-base font-semibold leading-tight tabular-nums", accento)}>{valore}</dd>
+      {nota && <dd className="text-xs text-muted-foreground">{nota}</dd>}
     </div>
   );
 }
@@ -260,22 +229,17 @@ function ScambioCaselle({ giri, senders }: { giri: GiroWarmup[] | null; senders:
   const massimo = Math.max(1, ...giorni.slice(0, 7).map((g) => g.inviate));
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-          <Repeat className="h-4 w-4 text-muted-foreground" /> Scambio tra caselle
-          <span className="text-xs font-normal text-muted-foreground">ultimi {r.giorni} giorni feriali</span>
-        </p>
-        <span className={`text-[11px] ${fermo ? "text-destructive" : "text-muted-foreground"}`}>
-          {fermo ? `Fermo: ${fermo}` : `oggi ${giriOggi} giri su ${attesiOggi} previsti finora · lun–ven, uno all'ora`}
-        </span>
-      </div>
-      <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.4fr)]">
+    <Riquadro titolo="Scambio tra caselle" icona={Repeat} nota={`ultimi ${r.giorni} giorni feriali`} destra={
+      <span className={cn("text-xs", fermo ? "text-destructive" : "text-muted-foreground")}>
+        {fermo ? `Fermo: ${fermo}` : `oggi ${giriOggi} giri su ${attesiOggi} previsti finora · lun–ven, uno all'ora`}
+      </span>
+    }>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-[repeat(4,minmax(0,1fr))_minmax(0,1.4fr)]">
         <Cifra etichetta="Email al giorno" valore={fmt(r.mediaAlGiorno)} nota={`${fmt(r.inviate)} in tutto`} />
         <Cifra etichetta="Risposte" valore={`${r.tassoRisposta}%`} nota={`${fmt(r.risposte)} risposte`} />
         <Cifra etichetta="Giri persi" valore={fmt(persi + r.giriInErrore)}
           nota={[r.giriSaltati && `${r.giriSaltati} saltati`, r.interrotti && `${r.interrotti} a metà`, r.giriInErrore && `${r.giriInErrore} in errore`, r.fallite && `${fmt(r.fallite)} email fallite`].filter(Boolean).join(" · ") || "nessuno, 0 email fallite"}
-          accento={persi + r.giriInErrore + r.fallite > 0 ? "text-amber-600" : undefined} />
+          accento={persi + r.giriInErrore + r.fallite > 0 ? "text-orange-700 dark:text-orange-300" : undefined} />
         <Cifra etichetta="Tolte dallo spam" valore={conLettura ? fmt(r.dalloSpam) : "—"} nota={conLettura ? `${conLettura} caselle lette` : "nessuna casella letta"} />
         {/* Una barra per giorno: si vede subito un giorno saltato o dimezzato. */}
         <div className="col-span-2 flex items-end gap-1 sm:col-span-1" aria-label="Email di warm-up per giorno">
@@ -285,26 +249,26 @@ function ScambioCaselle({ giri, senders }: { giri: GiroWarmup[] | null; senders:
             <div key={g.giorno} className="flex flex-1 flex-col items-center gap-0.5"
               title={`${g.giorno.split("-").reverse().join("/")}: ${fmt(g.inviate)} email, ${g.risposte} risposte, ${g.giri} giri${mancano ? `, ${mancano} saltati` : ""}${g.interrotti ? `, ${g.interrotti} chiusi a metà` : ""}`}>
               <div className="flex h-8 w-full items-end rounded-sm bg-muted">
-                <div className={`w-full rounded-sm ${g.giriInErrore || g.fallite ? "bg-destructive/70" : mancano || g.interrotti ? "bg-amber-400" : "bg-orange-400"}`} style={{ height: `${Math.max(6, (g.inviate / massimo) * 100)}%` }} />
+                <div className={`w-full rounded-sm ${g.giriInErrore || g.fallite ? "bg-destructive/70" : mancano || g.interrotti ? "bg-orange-400" : "bg-primary/60"}`} style={{ height: `${Math.max(6, (g.inviate / massimo) * 100)}%` }} />
               </div>
-              <span className={`text-[9px] tabular-nums ${mancano ? "font-semibold text-amber-700" : "text-muted-foreground"}`}>{g.giorno.slice(8)}</span>
+              <span className={`text-[11px] tabular-nums ${mancano ? "font-semibold text-orange-700" : "text-muted-foreground"}`}>{g.giorno.slice(8)}</span>
             </div>
             );
           })}
         </div>
-      </div>
+      </dl>
       {r.giriSaltati > 0 && (
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-700">
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-orange-700">
           <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
           {r.giriSaltati === 1 ? "Un giro previsto non è" : `${r.giriSaltati} giri previsti non sono`} nel registro: il cron è partito, ma la funzione si è fermata prima di registrarlo (di solito perché il giro supera l'attesa del cron), e le email già spedite non si vedono qui.
         </p>
       )}
       {conLettura === 0 && (
-        <p className="mt-2 flex items-start gap-1.5 text-[11px] text-muted-foreground">
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-muted-foreground">
           <Info className="mt-px h-3.5 w-3.5 shrink-0" />
           Le caselle si scrivono e si rispondono, ma nessuna è collegata con Gmail o Outlook: nessuno apre la posta in arrivo, quindi non si sa quante email di warm-up finiscono nello spam e non se ne recupera nessuna.
         </p>
       )}
-    </div>
+    </Riquadro>
   );
 }

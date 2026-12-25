@@ -116,7 +116,7 @@ beforeEach(() => {
   api.refetch.mockClear();
 });
 afterEach(cleanup);
-describe("Tenant WhatsApp Locale workspace", () => {
+describe("Tenant WhatsApp QR Code workspace", () => {
   it("explains missing permissions without an empty tab bar or backend error", () => {
     Object.assign(api.permissions, {canViewCompanyWhatsappInbox: false, canManageCompanyWhatsappQueue: false, canViewSettingsIntegrations: false, canEditSettingsIntegrations: false});
     api.error = true;
@@ -127,7 +127,7 @@ describe("Tenant WhatsApp Locale workspace", () => {
   });
   it("groups inbox, queue and connection in a dedicated company page", () => {
     view();
-    expect(screen.getByRole("heading", { name: "WhatsApp Locale" }))
+    expect(screen.getByRole("heading", { name: "WhatsApp QR Code" }))
       .toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Numeri", "Conversazioni", "Regia", "Automazioni", "Attività AI", "Invii programmati",
@@ -156,7 +156,7 @@ describe("Tenant WhatsApp Locale workspace", () => {
   it("does not mount operational controls for an unauthorized company", () => {
     Object.assign(api.status, { enabled: false, history_allowed: false });
     view();
-    expect(screen.getByText("WhatsApp Locale non abilitato per questa azienda"))
+    expect(screen.getByText("WhatsApp QR Code non abilitato per questa azienda"))
       .toBeInTheDocument();
     expect(screen.queryByLabelText("Bozza")).toBeNull();
   });

@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import {GuidaSettore} from "./CentroProve";
 import { useFishAssistanceCapabilities } from "@/lib/fishAssistanceCapabilities";
 import { FishAssistanceSetup } from "./FishAssistanceSetup";
@@ -30,6 +32,7 @@ import {
   Settings2,
   Wrench,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -200,6 +203,7 @@ export function FishAgentWorkspace({
   historyHref?: string;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
   const client = useQueryClient();
   const { isAdmin } = usePermissions();
   const auth = useAuth();
@@ -640,31 +644,21 @@ export function FishAgentWorkspace({
       t("Flusso caricato nella bozza. Personalizza e salva prima della prova."),
     );
   }
-  return (
-    <div className="eic-workspace min-w-0 text-foreground">
-      <header className="eic-workspace-header eic-motion-enter px-2.5 py-3 sm:px-4">
-        <div className="mx-auto flex max-w-[1432px] flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Button
-              size="icon"
-              variant="ghost"
-              className="size-9 shrink-0"
-              onClick={onBack}
-              aria-label={t(backLabel)}
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-            <span className="eic-workspace-icon"><AudioLines aria-hidden="true" className="size-5" /></span>
-            <div className="min-w-0">
-              <h1 className="break-words text-lg font-semibold leading-tight tracking-tight sm:text-xl">
-                {form.name || t("Il tuo agente")}
-              </h1>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                {t("Agente vocale · Fish Audio · {stato}", { stato: binding?.enabled ? t("Attivo") : t("Bozza") })}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 max-sm:pl-1">
+  const nonSalvabile = !canManage || save.isPending || (!status.data?.keyConfigured && !localPreview) || (binding?.enabled && !dirty && ready);
+  const fraseSalvataggio = save.isPending
+    ? t("Salvataggio…")
+    : dirty
+    ? t("Modifiche da salvare")
+    : status.isPending
+    ? t("Caricamento…")
+    : localPreview
+    ? t("Bozza locale")
+    : binding?.fish_agent_id
+    ? status.data?.synchronized === false
+    ? t("Da preparare")
+    : t("Bozza sincronizzata")
+    : t("Da collegare");
+  const azioni = <>
             {tab !== "simulazioni" && (
               <Button size="sm" variant="outline" onClick={() => setTab("simulazioni")}>
                 <FlaskConical className="mr-1.5 size-3.5" /> {t("Prova agente")}
@@ -675,37 +669,53 @@ export function FishAgentWorkspace({
                 <Link to={historyHref}><MessageSquare className="mr-1.5 size-3.5" /> {t("Chiamate nel Centralino")}</Link>
               </Button>
             )}
+  </>;
+  return (
+    <div className="eic-workspace min-w-0 text-foreground">
+      <header className="mb-3">
+        {telefono ? (
+          <TestataScheda titolo={form.name || t("Il tuo agente")} indietro={{ etichetta: t(backLabel), onClick: onBack }} azioni={azioni}
+            sotto={<><span>{t("Agente vocale · Fish Audio · {stato}", { stato: binding?.enabled ? t("Attivo") : t("Bozza") })}</span>
+              <span role="status" className={cn(dirty && "rounded-md bg-orange-100 px-1.5 font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200")}>{fraseSalvataggio}</span></>}
+            nuovo={{ etichetta: binding?.enabled ? t("Metti in pausa e salva") : t("Salva bozza"), icona: Save, disabled: nonSalvabile, onClick: () => save.mutate() }} />
+        ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-9 shrink-0"
+              onClick={onBack}
+              aria-label={t(backLabel)}
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+            <span className="eic-workspace-icon eic-icona-pagina"><AudioLines aria-hidden="true" className="size-5" /></span>
+            <div className="min-w-0">
+              <h1 className="break-words text-lg font-bold leading-tight tracking-tight sm:text-xl">
+                {form.name || t("Il tuo agente")}
+              </h1>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {t("Agente vocale · Fish Audio · {stato}", { stato: binding?.enabled ? t("Attivo") : t("Bozza") })}
+              </p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+            {azioni}
             <span
               role="status"
               className={
                 dirty
-                  ? "rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200"
-                  : "text-xs text-muted-foreground"
+                  ? "max-sm:mr-auto rounded-md bg-orange-100 px-2 py-1 text-xs font-medium text-orange-900 dark:bg-orange-950 dark:text-orange-200"
+                  : "max-sm:mr-auto text-xs text-muted-foreground"
               }
             >
-              {save.isPending
-                ? t("Salvataggio…")
-                : dirty
-                  ? t("Modifiche da salvare")
-                  : status.isPending
-                    ? t("Caricamento…")
-                    : localPreview
-                      ? t("Bozza locale")
-                      : binding?.fish_agent_id
-                      ? status.data?.synchronized === false
-                        ? t("Da preparare")
-                        : t("Bozza sincronizzata")
-                      : t("Da collegare")}
+              {fraseSalvataggio}
             </span>
             <Button
               size="sm"
               onClick={() => save.mutate()}
-              disabled={
-                !canManage ||
-                save.isPending ||
-                (!status.data?.keyConfigured && !localPreview) ||
-                (binding?.enabled && !dirty && ready)
-              }
+              disabled={nonSalvabile}
               className="eic-motion-button"
             >
               {save.isPending ? (
@@ -717,17 +727,18 @@ export function FishAgentWorkspace({
             </Button>
           </div>
         </div>
+        )}
         {binding?.enabled && dirty && (
-          <p className="mx-auto mt-3 max-w-[1432px] rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
+          <p className="mt-3 rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:bg-orange-950/50 dark:text-orange-200">
             {t("Salvando, metti in pausa l’agente sulla linea. Dopo la prova, la versione aggiornata va pubblicata e riattivata.")}
           </p>
         )}
       </header>
       <Tabs value={tab} onValueChange={setTab}>
-        <div className="mt-3 min-w-0 overflow-x-auto px-1 pb-1 pt-0.5">
-          <WorkspaceTabs items={tabs} selected={tab} label={t("Gestione dell’agente")} />
+        <div className="eic-barra-fissa">
+          <WorkspaceTabs items={tabs} selected={tab} label={t("Gestione dell’agente")} onCambia={setTab} />
         </div>
-        <div className="mx-auto max-w-[1464px] p-2.5 sm:p-4">
+        <div className="pt-3">
           {status.isError && (
             <div
               role="alert"
@@ -748,7 +759,7 @@ export function FishAgentWorkspace({
             </div>
           )}
           {localPreview && (
-            <p className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950 dark:border-sky-900 dark:bg-sky-950/50 dark:text-sky-100">
+            <p className="mb-3 rounded-lg border border-slate-200 bg-slate-100 px-3 py-2 text-xs text-[color:var(--blu)] dark:border-slate-700 dark:bg-slate-900/50 dark:text-slate-200">
               {t("Collaudo locale di Giulia · Drama 3. Voce di prova Fish, numero e bozza dimostrativi.")}
             </p>
           )}
@@ -760,7 +771,7 @@ export function FishAgentWorkspace({
                   type="button"
                   onClick={() => setTab(id)}
                   data-tone={id === "telefonia" ? "orange" : "blue"}
-                  className="eic-workspace-card eic-motion-button flex min-w-0 items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-600"
+                  className="eic-workspace-card eic-motion-button flex min-w-0 items-center gap-2.5 rounded-xl border bg-card p-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-700"
                 >
                   <span className="eic-workspace-icon !size-9"><Icon aria-hidden="true" className="size-4" /></span>
                   <span className="min-w-0 flex-1">
@@ -772,7 +783,7 @@ export function FishAgentWorkspace({
                   <span className="sr-only">{action}</span>
                   <ArrowRight
                     aria-hidden="true"
-                    className="size-3.5 shrink-0 text-sky-700 dark:text-sky-300"
+                    className="size-3.5 shrink-0 text-[color:var(--blu)] dark:text-slate-200"
                   />
                 </button>
               ))}
@@ -793,7 +804,7 @@ export function FishAgentWorkspace({
                 <section className={panel}>
                   <div className="mb-2 flex items-center justify-between">
                     <h2 className="font-semibold">{t("Primo messaggio")}</h2>
-                    <Badge variant="secondary" className="font-normal">
+                    <Badge variant="outline" className="font-normal text-muted-foreground">
                       {t("Saluto fisso")}
                     </Badge>
                   </div>
@@ -917,7 +928,7 @@ export function FishAgentWorkspace({
                     <h2 className="font-semibold">{t("Voce")}</h2>
                     <AudioLines className="h-4 w-4 text-muted-foreground" />
                   </div>
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/40 p-2.5">
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-medium">Fish Audio · {form.ttsModel === "drama-3" ? "Drama 3" : "S2.1 Pro"}</span>
                     <Button size="sm" variant="outline" disabled={!voiceReady} onClick={() => setVoiceOpen(true)}>
                       <AudioLines className="mr-1.5 size-4" /> {t("Ascolta")}
@@ -940,7 +951,7 @@ export function FishAgentWorkspace({
                       ))}
                     </SelectContent>
                   </Select>
-                  <details className="mt-3 rounded-md border px-2.5 py-2">
+                  <details className="mt-3">
                     <summary className="cursor-pointer text-xs font-medium">{t("Lingua e modello vocale")}</summary>
                   <div className="mt-3">
                     <Label>{t("Modello vocale")}</Label>
@@ -1040,7 +1051,7 @@ export function FishAgentWorkspace({
                     value={form.speed}
                     onChange={(e) => set("speed", Number(e.target.value))}
                     disabled={!canManage}
-                    className="mt-3 w-full accent-emerald-700"
+                    className="mt-3 w-full accent-[color:var(--blu)]"
                   />
                   <div className="mt-3">
                     <Label>{t("Filtro audio web")}</Label>
@@ -1097,7 +1108,7 @@ export function FishAgentWorkspace({
                           set("ambienceVolume", Number(e.target.value))
                         }
                         disabled={!canManage}
-                        className="mt-3 w-full accent-emerald-700"
+                        className="mt-3 w-full accent-[color:var(--blu)]"
                       />
                     </div>
                   )}
@@ -1232,7 +1243,7 @@ export function FishAgentWorkspace({
                   {previewFlow.title}
                 </h2>
                 {previewFlow.id === form.flowId && (
-                  <p className="mt-1 text-xs font-medium text-sky-800 dark:text-sky-300">
+                  <p className="mt-1 text-xs font-medium text-[color:var(--blu)] dark:text-slate-200">
                     {t("Flusso della bozza")}
                   </p>
                 )}
@@ -1384,7 +1395,7 @@ export function FishAgentWorkspace({
             <div className="mx-auto max-w-4xl">
               <section className={panel}>
                 <div className="mb-2 flex items-center gap-2">
-                  <span className="rounded-md bg-sky-50 p-1.5 text-sky-700 dark:bg-sky-950 dark:text-sky-200">
+                  <span className="rounded-md bg-slate-100 p-1.5 text-[color:var(--blu)] dark:bg-slate-900 dark:text-slate-200">
                     <FlaskConical aria-hidden="true" className="size-4" />
                   </span>
                   <h2 className="text-base font-semibold">
@@ -1505,7 +1516,7 @@ export function FishAgentWorkspace({
         />
       )}
       <Dialog open={crmOpen} onOpenChange={setCrmOpen}>
-        <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-3xl">
+        <DialogContent className="eic-tinta max-h-[94vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("Prova con un cliente del gestionale")}</DialogTitle>
           </DialogHeader>
@@ -1522,7 +1533,7 @@ export function FishAgentWorkspace({
         setLiveOpen(open);
         if (!open) onClosePreview?.("voce");
       }}>
-        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+        <DialogContent className="eic-tinta max-h-[92vh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{t("Parla con il tuo agente")}</DialogTitle>
             <DialogDescription>
@@ -1567,7 +1578,7 @@ export function FishAgentWorkspace({
         setVoiceOpen(open);
         if (!open) onClosePreview?.("ascolta");
       }}>
-        <DialogContent className="eic-workspace-dialog max-h-[85vh] overflow-y-auto rounded-2xl sm:max-w-lg">
+        <DialogContent className="eic-tinta eic-workspace-dialog max-h-[85vh] overflow-y-auto rounded-2xl sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{localPreview ? t("Ascolta Giulia · Drama 3") : t("Prova la voce dell’agente")}</DialogTitle>
             <DialogDescription className="sr-only">{t("Genera e ascolta un esempio di voce Fish Audio.")}</DialogDescription>

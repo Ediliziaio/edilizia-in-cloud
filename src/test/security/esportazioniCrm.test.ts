@@ -53,8 +53,11 @@ const AREE_CRM = [
   "src/pages/azienda/settings/SettingsEsportaDati.tsx",
 ];
 
-/** Codice che consegna un file al browser (downloadQuotePdf: lo scarico del PDF preventivo, spostato in src/lib). */
-const SCARICO = /exportToCSV\(|exportToXLSX\(|\.download\s*=|downloadFile\(|downloadQuotePdf\(|scaricaCsv\(|<ExportButton\b|writeBuffer\(|doc\.save\(|saveAs\(/;
+/**
+ * Codice che consegna un file al browser (downloadQuotePdf: lo scarico del PDF preventivo, spostato
+ * in src/lib; scaricaAllegato: l'allegato singolo, che vive in src/components/orders).
+ */
+const SCARICO = /exportToCSV\(|exportToXLSX\(|\.download\s*=|downloadFile\(|downloadQuotePdf\(|scaricaCsv\(|<ExportButton\b|\bscaricaAllegato\(|writeBuffer\(|doc\.save\(|saveAs\(/;
 
 /**
  * Le funzioni comuni (src/lib, src/hooks, src/utils) che consegnano un file:
@@ -101,11 +104,13 @@ const CON_PERMESSO_E_REGISTRO: Record<string, string[]> = {
 
 /** Scaricano qualcosa, ma non righe di clienti: perché va bene così. */
 const SENZA_RIGHE_DI_CLIENTI: Record<string, string> = {
-  "src/pages/azienda/marketing/MarketingDashboard.tsx": "KPI aggregati (metrica e valore), nessuna persona",
+  "src/components/marketing/preventivi/StampaPdf.tsx": "il PDF di un preventivo solo, non un elenco di clienti",
+  "src/components/clients/FascicoloCliente.tsx": "scarica un documento alla volta dalla scheda di un cliente già aperto, non un elenco",
   "src/pages/azienda/marketing/QuoteBuilder.tsx": "solo il PDF in anteprima del preventivo corrente",
   "src/pages/azienda/marketing/QuoteDetail.tsx": "il PDF di un preventivo, non un elenco",
   "src/components/reporting/facebook-ads/ExportDialog.tsx": "rendimento delle campagne pubblicitarie, nessuna persona",
   "src/components/reporting/shared/ReportExportMenu.tsx": "chi lo usa esporta una riga per operatore o venditore (vedi il test sotto)",
+  "src/components/clients/DocumentiCommesseCliente.tsx": "un allegato di commessa alla volta, dalla scheda del cliente aperta, non un elenco di clienti",
   "src/components/email-marketing/EmailTopCampaignsTable.tsx": "statistiche per campagna, nessun destinatario",
 };
 
@@ -129,6 +134,7 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
       expect(FUNZIONI_CHE_SCARICANO, nome).toContain(nome);
     }
     expect(conScarico).toContain("src/pages/azienda/marketing/QuoteDetail.tsx");
+    expect(conScarico).toContain("src/components/clients/DocumentiCommesseCliente.tsx");
   });
 
   it("il costruttore salva un solo PDF e non esporta elenchi", () => {
@@ -169,7 +175,7 @@ describe("esportazioni del CRM: «Esporta Clienti» e registro", () => {
       "src/components/reporting/crm-sales/CrmSalesReportPanel.tsx",
       "src/components/reporting/venditori/VenditoriPerformanceReport.tsx",
     ]);
-  });
+  }, 30_000); // legge tutti i sorgenti: col computer carico cinque secondi non bastano
 
   it("gli oggetti registrati sono quelli che il database accetta, e ognuno ha la sua esportazione", () => {
     const oggetti = Object.keys(ETICHETTE_OGGETTO_ESPORTATO).sort();

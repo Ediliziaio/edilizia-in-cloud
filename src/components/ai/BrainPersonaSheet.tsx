@@ -155,7 +155,7 @@ export function BrainPersonaSheet({
                 className={cn(
                   "text-[10px] px-2 py-1 rounded-md border transition-colors",
                   filterType === null
-                    ? "bg-slate-900 text-white border-slate-900"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100",
                 )}
               >{t("Tutti ({n})", { n: personaMemories.length })}</button>

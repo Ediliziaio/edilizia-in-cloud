@@ -270,7 +270,7 @@ export function CreditiTab({days,periodo}:{days:number;periodo:(n:number)=>void}
           {TOPUP_OPTIONS.map((opt) => (
             <Card
               key={opt.amount}
-              className={`cursor-pointer transition hover:shadow-md ${selectedAmount === opt.amount ? "border-2 border-primary bg-primary/5" : "border"}`}
+              className={`cursor-pointer transition hover:shadow-md ${selectedAmount === opt.amount ? "border-2 border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : "border"}`}
               onClick={() => { setSelectedAmount(opt.amount); setCustomAmount(""); }}
             >
               <CardContent className="p-5 text-center relative">
@@ -281,7 +281,7 @@ export function CreditiTab({days,periodo}:{days:number;periodo:(n:number)=>void}
             </Card>
           ))}
           <Card
-            className={`cursor-pointer transition hover:shadow-md ${selectedAmount === null && customAmount ? "border-2 border-primary bg-primary/5" : "border border-dashed"}`}
+            className={`cursor-pointer transition hover:shadow-md ${selectedAmount === null && customAmount ? "border-2 border-orange-300 bg-orange-50 dark:border-orange-900 dark:bg-orange-950/40" : "border border-dashed"}`}
             onClick={() => setSelectedAmount(null)}
           >
             <CardContent className="p-5 text-center space-y-2">
@@ -442,7 +442,7 @@ export function CreditiTab({days,periodo}:{days:number;periodo:(n:number)=>void}
 
       {/* Confirm Dialog */}
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="eic-tinta sm:max-w-sm">
           <DialogHeader>
             <DialogTitle>{tr("Conferma Ricarica")}</DialogTitle>
           </DialogHeader>

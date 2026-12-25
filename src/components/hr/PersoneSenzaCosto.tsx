@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   chiavePersoneSenzaCosto, messaggioErroreOperai, oggiRoma, usePersoneSenzaCosto, useSalvaCostoPersona,
   type PersonaSenzaCosto,
@@ -51,14 +51,14 @@ export function PersoneSenzaCosto() {
           <span className="shrink-0 font-semibold underline">{canEdit ? t("Compila") : t("Vedi")}</span>
         </button>
       )}
-      <Sheet open={aperto} onOpenChange={setAperto}>
-        <SheetContent className="w-full overflow-y-auto p-4 sm:max-w-2xl">
-          <SheetHeader className="space-y-1 text-left">
-            <SheetTitle className="text-base">{t("Persone senza costo orario")}</SheetTitle>
-            <SheetDescription className="text-xs">{t("Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.")}</SheetDescription>
-          </SheetHeader>
+      <Dialog open={aperto} onOpenChange={setAperto}>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader className="space-y-1 text-left">
+            <DialogTitle className="text-base">{t("Persone senza costo orario")}</DialogTitle>
+            <DialogDescription className="text-xs">{t("Scrivi lordo e ore, oppure il costo orario. Invio salva la riga.")}</DialogDescription>
+          </DialogHeader>
           {canEdit && n > 0 && (
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Label htmlFor="senza-costo-dal" className="text-xs">{t("Vale dal")}</Label>
               <Input id="senza-costo-dal" type="date" className="h-8 w-40" value={dal || oggi} min={unAnnoFa} max={oggi}
                 onChange={(e) => setDal(e.target.value === oggi ? "" : e.target.value)} />
@@ -66,16 +66,16 @@ export function PersoneSenzaCosto() {
             </div>
           )}
           {n === 0
-            ? <p role="status" className="mt-4 text-sm text-muted-foreground">{t("Tutte le persone attive hanno un costo orario.")}</p>
+            ? <p role="status" className="text-sm text-muted-foreground">{t("Tutte le persone attive hanno un costo orario.")}</p>
             : (
-              <ul className="mt-3 divide-y rounded-lg border">
+              <ul className="divide-y rounded-lg border">
                 {persone.map((p) => (
                   <RigaPersona key={p.profilo_id} persona={p} canEdit={canEdit} dal={dal} oggi={oggi} unAnnoFa={unAnnoFa} />
                 ))}
               </ul>
             )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

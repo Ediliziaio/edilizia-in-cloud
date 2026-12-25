@@ -1,12 +1,19 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Sun } from "lucide-react";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function FvIntestazioneProgetto({ titolo, numero, indirizzo, stato, azioni, conversione }: {
   titolo: string; numero: string; indirizzo: string; stato: ReactNode; azioni: ReactNode; conversione: ReactNode;
 }) {
   const t = useT();
+  const telefono = useIsMobile();
+  if (telefono) return <header>
+    <TestataScheda titolo={titolo} icona={Sun} azioni={azioni} sotto={<>{stato}<span className="font-mono">{numero}</span><span>{indirizzo}</span></>} />
+    <div className="mt-3 empty:hidden">{conversione}</div>
+  </header>;
   return <header className="border-b border-slate-200 bg-white text-slate-900">
     <div className="mx-auto max-w-[1400px] space-y-3 px-4 py-5 sm:px-8">
       <Link to="/azienda/marketing/fotovoltaico" className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-900"><ArrowLeft size={16}/>{t("Progetti fotovoltaici")}</Link>

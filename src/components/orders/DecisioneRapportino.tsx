@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
+import { usePuoApprovareRapportini } from "@/hooks/usePuoApprovareRapportini";
 import { useWorkReportAuthorization } from "@/hooks/useWorkReportAuthorization";
 import { workReportOfficeCommand } from "@/lib/authorization/workReportOffice";
 import { notifyRapportinoPdf } from "@/lib/campo/rapportinoPdf";
@@ -28,7 +29,7 @@ const chiaveAnteprima = (id?: string, updatedAt?: string) => ["rapportino-antepr
 export function useDecisioneRapportino(orderId: string, opzioni: { onApprovato?: () => void; onRifiutato?: () => void; onAnnullato?: () => void } = {}) {
   const t = useT();
   const qc = useQueryClient();
-  const { role, effectiveCompany } = useAuth();
+  const { effectiveCompany, role } = useAuth();
   const companyId = effectiveCompany?.id;
   const { canEditOrders, canViewCosts } = usePermissions();
   const authorization = useWorkReportAuthorization();
@@ -269,7 +270,7 @@ export function ApprovaRapportinoPopup({ orderId, reportId, originale, testata, 
   onDeciso?: () => void;
 }) {
   const qc = useQueryClient();
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, role } = useAuth();
   const { canViewCosts } = usePermissions();
   const [rifiuta, setRifiuta] = useState(false);
   const [motivo, setMotivo] = useState("");

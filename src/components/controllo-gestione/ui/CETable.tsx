@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Info } from "lucide-react";
 import type { VoceCE } from "@/hooks/controlloGestione/useCEriclassificato";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RIGA_FORTE, RIGA_TOTALE, TABELLA } from "@/components/controllo-gestione/ui/stile";
 
 interface CETableProps {
   voci: VoceCE[];
@@ -21,8 +22,8 @@ export function CETable({ voci, isVoceClickable, onVoceClick, spiegazioni }: CET
   // percentuale su OGNI riga: prima c'era solo sui cinque margini.
   const righe = vociLeggibili(voci);
   return (
-    <div className="overflow-x-auto rounded-xl border">
-      <Table>
+    <div className={TABELLA}>
+      <Table className="[&_td]:px-3 [&_td]:py-1.5 [&_th]:h-9 [&_th]:px-3 [&_th]:text-xs">
         <TableHeader>
           <TableRow>
             <TableHead>{t("Voce")}</TableHead>
@@ -33,7 +34,7 @@ export function CETable({ voci, isVoceClickable, onVoceClick, spiegazioni }: CET
           </TableRow>
         </TableHeader>
         <TableBody>
-          {righe.map((v) => {
+          {righe.map((v, i) => {
             const isGrasso = v.tipo === "subtot_grasso";
             const isSub = v.tipo === "subtot";
             const negativo = v.valore < 0;
@@ -57,9 +58,10 @@ export function CETable({ voci, isVoceClickable, onVoceClick, spiegazioni }: CET
                     : undefined
                 }
                 className={cn(
-                  isGrasso && "bg-primary/5 font-bold",
-                  isSub && "bg-muted/50 font-semibold",
-                  clickable && "cursor-pointer hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isGrasso && RIGA_FORTE,
+                  isGrasso && i === righe.length - 1 && RIGA_TOTALE,
+                  isSub && "font-semibold",
+                  clickable && "cursor-pointer hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
                 <TableCell className={cn(!isGrasso && !isSub && "pl-6")}>

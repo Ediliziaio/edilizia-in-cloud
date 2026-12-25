@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -121,6 +123,7 @@ async function salvaTipo(companyId: string, c: Cedente, tipo: TipoFornitore): Pr
 
 export default function TipiFornitoriPage() {
   const tr = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const permessi = usePermissions();
   const queryClient = useQueryClient();
@@ -224,9 +227,11 @@ export default function TipiFornitoriPage() {
   const tutteSelezionate = visibili.length > 0 && visibili.every((r) => selezionati.has(r.c.chiave));
 
   return (
-    <div className="space-y-5 max-sm:space-y-3">
+    <div className="space-y-5 max-md:space-y-3">
+      {telefono && <TestataScheda titolo={tr("Tipi dei fornitori")} icona={Users}
+        altre={permessi.canViewSettingsSuppliers ? [{ etichetta: tr("Anagrafica fornitori"), icona: Users, href: "/azienda/impostazioni/fornitori" }] : []} />}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        {telefono ? null : <div>
           <Link to="/azienda/documenti/fatture-ricevute" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline">
             <ArrowLeft className="h-3.5 w-3.5" /> {tr("Fatture ricevute")}
           </Link>
@@ -234,9 +239,9 @@ export default function TipiFornitoriPage() {
           <p className="text-sm text-muted-foreground max-w-2xl">
             {tr("Il tipo decide dove va il costo: le fatture di materiali, subappalti e noli vanno su una commessa, quelle di telefonia, luce, affitto o banca nelle spese generali.")}
           </p>
-        </div>
+        </div>}
         <div className="flex flex-wrap items-center gap-2">
-        {permessi.canViewSettingsSuppliers && (
+        {permessi.canViewSettingsSuppliers && !telefono && (
           <Button variant="outline" asChild>
             <Link to="/azienda/impostazioni/fornitori"><Users className="mr-2 h-4 w-4" />{tr("Anagrafica fornitori")}</Link>
           </Button>
@@ -281,7 +286,7 @@ export default function TipiFornitoriPage() {
         <div className="inline-flex rounded-md border p-0.5 text-sm">
           {([["tutti", tr("Tutti ({n})", { n: righe.length })], ["fatti", tr("Classificati ({n})", { n: righe.length - daFare })], ...(daFare > 0 ? [["da_fare", tr("Da classificare ({n})", { n: daFare })] as const] : [])] as const).map(([v, l]) => (
             <button key={v} type="button" onClick={() => setVista(v)}
-              className={`rounded px-2.5 py-1 ${vista === v ? "bg-primary text-primary-foreground" : "hover:bg-muted"}`}>{l}</button>
+              className={`rounded px-2.5 py-1 ${vista === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "hover:bg-muted"}`}>{l}</button>
           ))}
         </div>
         <div className="relative min-w-48 flex-1 sm:max-w-xs">

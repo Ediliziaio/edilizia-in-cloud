@@ -25,9 +25,9 @@ export function OdaDettagliCard({documento,orderId,internalNotes,condizioniForni
   const [editing,setEditing] = useState(false);
   const cambiaEditing = (v:boolean) => {setEditing(v);onEditingChange?.(v);};
   const dato = (label:string,value?:ReactNode) => value == null || value === "" || value === "—" ? null : <div><dt className="text-xs text-slate-500">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm font-medium text-slate-800">{value}</dd></div>;
-  return <><QuoteCard title={t("Dettagli ordine e pagamento")} icon={<CreditCard className="h-4 w-4" />} action={canEdit && !editing && <Button size="sm" variant="outline" onClick={()=>cambiaEditing(true)}><Pencil className="mr-1.5 h-3.5 w-3.5" />{t("Modifica dettagli")}</Button>}>
-      <div className="mb-5 rounded-xl border border-orange-100 bg-orange-50/60 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">{t("Condizioni di pagamento dell’ordine")}</p>
+  return <><QuoteCard title={t("Dettagli ordine e pagamento")} icon={<CreditCard className="h-4 w-4" />} action={canEdit && !editing && <Button size="sm" variant="outline" onClick={()=>cambiaEditing(true)}><Pencil className="h-3.5 w-3.5" />{t("Modifica dettagli")}</Button>}>
+      <div className="mb-4 rounded-lg border bg-slate-50 px-4 py-3">
+        <p className="text-xs text-slate-500">{t("Condizioni di pagamento dell’ordine")}</p>
         <p className="mt-1 whitespace-pre-wrap text-sm font-semibold text-slate-900">{documento.pagamento || condizioniFornitore}</p>
         {documento.pagamento && documento.pagamento !== condizioniFornitore && <p className="mt-2 text-xs text-slate-500">{t("Anagrafica fornitore: {condizioni}", { condizioni: condizioniFornitore })}</p>}
       </div>
@@ -117,6 +117,6 @@ function DettagliForm({documento,orderId,internalNotes,condizioniFornitore,payme
    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!d.noteNelMessaggio} onChange={e=>cambia("noteNelMessaggio",e.target.checked)} />{tr("Riporta le note anche nel messaggio che accompagna il PDF")}</label>
    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
    </fieldset></div>
-   <div className="commessa-inline-actions"><Button type="button" disabled={saving} variant="ghost" onClick={onCancel}>{tr("Annulla")}</Button><Button type="submit" disabled={saving}>{saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}{tr("Salva dettagli ordine")}</Button></div>
+   <div className="commessa-inline-actions"><Button type="button" disabled={saving} variant="ghost" onClick={onCancel}>{tr("Annulla")}</Button><Button type="submit" disabled={saving}>{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{tr("Salva dettagli ordine")}</Button></div>
  </form>;
 }

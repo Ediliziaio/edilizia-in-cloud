@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { toast } from "sonner";
 import { zipOriginaliSdi } from "@/lib/fatturazione/scaricaXml";
 import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
@@ -41,6 +43,7 @@ const dataBreve = (s: string | null) => {
  */
 export default function FattureEmesseImportate() {
   const t = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const [cerca, setCerca] = useState("");
   const [selezionata, setSelezionata] = useState<{ id: string; xml: boolean } | null>(null);
@@ -130,9 +133,14 @@ export default function FattureEmesseImportate() {
     { chiave: "dettagli", titolo: t("Dettagli"), ultima: true, nascosta: true },
   ]);
 
+  const scaricaXml = progresso === null ? t("Scarica XML disponibili (ZIP)") + " · " + filtrate.filter(f => f.external_xml_url).length : progresso + " / " + filtrate.length;
+
   return (
-    <div className="space-y-4 p-4 sm:p-6">
+    <div className="space-y-4 p-4 max-md:space-y-3 max-md:p-0 sm:p-6">
+      {telefono && <TestataScheda titolo={t("Fatture emesse importate")} icona={FileCode}
+        altre={[{ etichetta: scaricaXml, icona: FileCode, disabled: progresso !== null || !filtrate.some(f => f.external_xml_url), onSelect: () => void esporta() }]} />}
       <div className="flex flex-wrap items-center gap-3">
+        {!telefono && <>
         <Button variant="ghost" size="sm" asChild className="gap-1.5">
           <Link to="/azienda/documenti"><ArrowLeft className="h-4 w-4" /> {t("Fatture")}</Link>
         </Button>
@@ -144,8 +152,9 @@ export default function FattureEmesseImportate() {
         </div>
         <Button variant="outline" size="sm" disabled={progresso !== null || !filtrate.some(f => f.external_xml_url)} onClick={() => void esporta()}>
           <FileCode className="mr-1.5 h-4 w-4" />
-          {progresso === null ? t("Scarica XML disponibili (ZIP)") + " · " + filtrate.filter(f => f.external_xml_url).length : progresso + " / " + filtrate.length}
+          {scaricaXml}
         </Button>
+        </>}
         <div className="relative ml-auto w-full sm:w-72">
           <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={t("Numero, cliente, CF/P.IVA o indirizzo…")} aria-label={t("Cerca fatture importate")} className="h-9 pl-8" />

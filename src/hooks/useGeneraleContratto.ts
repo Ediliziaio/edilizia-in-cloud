@@ -66,10 +66,14 @@ export function useSalvaContratto(generaleId: string) {
   });
 }
 
-/** Un file nell'archivio della generale; restituisce l'id della riga in order_attachments. */
+/**
+ * Un file nell'archivio della generale; restituisce l'id della riga in order_attachments.
+ * «Vendita» come il contratto: atti e garanzie hanno importi, e le loro tabelle si scrivono già
+ * solo con il diritto di vedere gli importi, quindi chi arriva qui ce l'ha.
+ */
 async function caricaAllegato(generaleId: string, companyId: string, userId: string, file: File | null | undefined) {
   if (!file) return undefined;
-  const { id } = await caricaDocumentoCommessa({ orderId: generaleId, companyId, userId, file });
+  const { id } = await caricaDocumentoCommessa({ orderId: generaleId, companyId, userId, file, accessScope: "vendita" });
   return id;
 }
 

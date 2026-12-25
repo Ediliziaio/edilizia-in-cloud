@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { commercialRpc } from "@/lib/commercial/api";
 import { CommercialPolicyForm } from "@/components/commercial/CommercialResourcePolicyEditor";
@@ -11,7 +12,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Plus, Loader2, MoreHorizontal, Trash2, Pencil, ArrowLeft, Copy, ChevronUp, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,6 +21,10 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useSettingsDraftGuard, confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { AUTO_STATUS_OPTIONS } from "@/types/opportunities";
+import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { ScelteNonLette } from "@/components/impostazioni/ScelteNonLette";
+import { MessaggioPerUtente, motivoDelRifiuto } from "@/lib/impostazioni/erroriPerUtente";
+import { ancoraCollegata, calendariCheUsano, vedeTutteLeOpportunita } from "@/lib/impostazioni/pipelineInUso";
 import { COMMERCIAL_WORKFLOW_TEMPLATES } from "@/lib/orders/commercialWorkflowModels";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -137,10 +141,6 @@ function buildStagesFromExistingPipeline(pipeline: PipelineRow): CreateStage[] {
   }));
 }
 
-function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : "Operazione non riuscita";
-}
-
 class PipelineInUseError extends Error {
   constructor(public readonly count: number) {
     // Il conteggio non filtra per stato: un'opportunita' archiviata resta
@@ -173,6 +173,9 @@ function hasDuplicateNames(values: string[]) {
   return false;
 }
 
+/** Una pipeline nuova la vedono tutti, finché non si sceglie altro. */
+const PER_TUTTI: CommercialPolicy = { mode: "company", grants: [], protect_values: false };
+
 export function PipelinesConfig() {
   const tr = useT();
   const { effectiveCompany } = useAuth();
@@ -181,11 +184,17 @@ export function PipelinesConfig() {
   const permissions = usePermissions();
   const puoModificare = !permissions.isLoading && permissions.canEditSettingsCustomization;
   const companyId = effectiveCompany?.id;
-  const advanced = useFeatureFlags().isFeatureEnabled("crm_advanced_access")&&permissions.isAdmin;
+  const accessiAvanzati = useFeatureFlags().isFeatureEnabled("crm_advanced_access");
+  const advanced = accessiAvanzati&&permissions.isAdmin;
   const staff = useCompanyStaffUsers(companyId);
-  const [createPolicy,setCreatePolicy] = useState<CommercialPolicy>({mode:"company",grants:[],protect_values:false});
+  const [createPolicy,setCreatePolicy] = useState<CommercialPolicy>(PER_TUTTI);
   const {data: accessTeams=[]} = useQuery({queryKey:["commercial-teams",companyId],enabled:!!companyId&&advanced,queryFn:async()=>{const {data,error}=await supabase.from("teams").select("id,name").eq("company_id",companyId!);if(error)throw error;return data??[];}});
   const queryClient = useQueryClient();
+  const motivo = (e: unknown) => tr(motivoDelRifiuto(e, tr("Operazione non riuscita. Riprova.")));
+  /** In fondo all'elenco: le posizioni salvate possono avere buchi, quindi non basta contare le pipeline. */
+  const ultimaPosizione = () => pipelines.reduce((max, p) => Math.max(max, p.position + 1), 0);
+  /** Le fasi non sono entrate: la pipeline appena creata, vuota, non deve restare nell'elenco. */
+  const togliVuota = async (id: string) => { await supabase.from("marketing_pipelines").delete().eq("id", id).eq("company_id", companyId!); };
 
   const [selectedPipelineId, setSelectedPipelineId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -208,7 +217,7 @@ export function PipelinesConfig() {
   const chiudiCreate = (open: boolean) => { if (!busy && (open || conferma())) setCreateOpen(open); };
   const chiudiEdit = (open: boolean) => { if (!busy && (open || conferma())) setEditOpen(open); };
 
-  const { data: pipelines = [], isLoading, isError, error, refetch } = useQuery({
+  const { data: pipelineLette, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.pipelinesConfig.list(companyId),
     queryFn: async () => {
       if (!companyId) return [];
@@ -222,9 +231,10 @@ export function PipelinesConfig() {
     },
     enabled: !!companyId,
   });
+  const pipelines = pipelineLette ?? [];
 
   const conferma = useSettingsDraftGuard(
-    (createOpen && (!!newName || JSON.stringify(createStages.map(({ name, auto_status }) => ({ name, auto_status }))) !== JSON.stringify(PIPELINE_TEMPLATES[0].stages))) ||
+    (createOpen && (!!newName || createPolicy !== PER_TUTTI || JSON.stringify(createStages.map(({ name, auto_status }) => ({ name, auto_status }))) !== JSON.stringify(PIPELINE_TEMPLATES[0].stages))) ||
     (editOpen && editName !== (pipelines.find(p => p.id === editId)?.name ?? "")),
   );
   const copyingFromPipelineId = templateId.startsWith(PREFISSO_SEQUENZA_ESISTENTE)
@@ -253,6 +263,8 @@ export function PipelinesConfig() {
     setNewName("");
     setLastSuggestedName(PIPELINE_TEMPLATES[0].defaultName);
     setCreateStages(buildStagesFromTemplate(PIPELINE_TEMPLATES[0]));
+    // Annullata una pipeline riservata, la successiva non deve nascere riservata.
+    setCreatePolicy(PER_TUTTI);
     setCreateOpen(true);
   }
 
@@ -285,7 +297,7 @@ export function PipelinesConfig() {
   }
 
   function handleAddCreateStage() {
-    setCreateStages((prev) => [...prev, { id: `s-${Date.now()}`, name: "Nuova fase", auto_status: null }]);
+    setCreateStages((prev) => [...prev, { id: `s-${Date.now()}`, name: tr("Nuova fase"), auto_status: null }]);
   }
 
   function handleUpdateCreateStage(id: string, name: string) {
@@ -298,27 +310,27 @@ export function PipelinesConfig() {
 
   const createPipeline = useMutation({
     mutationFn: async ({ name, stages }: { name: string; stages: CreateStage[] }) => {
-      if (!puoModificare || isError) throw new Error(tr("Modifica non consentita"));
-      if (!companyId) throw new Error(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
+      if (!puoModificare || isError) throw new MessaggioPerUtente(tr("Modifica non consentita"));
+      if (!companyId) throw new MessaggioPerUtente(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
       const cleanName = normalizeName(name);
       const cleanStages = stages
         .map((stage) => ({ ...stage, name: normalizeName(stage.name) }))
         .filter((stage) => stage.name);
 
-      if (!cleanName) throw new Error(tr("Inserisci il nome della pipeline."));
-      if (cleanStages.length === 0) throw new Error(tr("Aggiungi almeno una fase valida."));
+      if (!cleanName) throw new MessaggioPerUtente(tr("Inserisci il nome della pipeline."));
+      if (cleanStages.length === 0) throw new MessaggioPerUtente(tr("Aggiungi almeno una fase valida."));
       if (hasDuplicateNames(cleanStages.map((stage) => stage.name))) {
-        throw new Error(tr("Le fasi non possono avere nomi duplicati."));
+        throw new MessaggioPerUtente(tr("Le fasi non possono avere nomi duplicati."));
       }
       if (pipelines.some((pipeline) => normalizeName(pipeline.name).toLowerCase() === cleanName.toLowerCase())) {
-        throw new Error(tr("Esiste già una pipeline con questo nome."));
+        throw new MessaggioPerUtente(tr("Esiste già una pipeline con questo nome."));
       }
 
       if(advanced){await commercialRpc("commercial_create_pipeline",{p_company_id:companyId,p_name:cleanName,p_stages:cleanStages.map(({name,auto_status})=>({name,auto_status})),p_config:createPolicy});return;}
 
       const { data: pipeline, error: pipelineError } = await supabase
         .from("marketing_pipelines")
-        .insert({ company_id: companyId, name: cleanName, position: pipelines.length })
+        .insert({ company_id: companyId, name: cleanName, position: ultimaPosizione() })
         .select("id")
         .single();
       if (pipelineError) throw pipelineError;
@@ -332,7 +344,10 @@ export function PipelinesConfig() {
           auto_status: s.auto_status,
         }));
         const { error: stagesError } = await supabase.from("marketing_pipeline_stages").insert(stagesToInsert);
-        if (stagesError) throw stagesError;
+        if (stagesError) {
+          await togliVuota(pipeline.id);
+          throw stagesError;
+        }
       }
     },
     onSuccess: () => {
@@ -340,20 +355,20 @@ export function PipelinesConfig() {
       setCreateOpen(false);
       setNewName("");
       setCreateStages([]);
-      setCreatePolicy({mode:"company",grants:[],protect_values:false});
+      setCreatePolicy(PER_TUTTI);
       toast.success(tr("Pipeline creata con le fasi"));
     },
-    onError: (e: unknown) => toast.error(tr(getErrorMessage(e))),
+    onError: (e: unknown) => toast.error(motivo(e)),
   });
 
   const updatePipeline = useMutation({
     mutationFn: async ({ id, name }: { id: string; name: string }) => {
-      if (!puoModificare || isError) throw new Error(tr("Modifica non consentita"));
-      if (!companyId) throw new Error(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
+      if (!puoModificare || isError) throw new MessaggioPerUtente(tr("Modifica non consentita"));
+      if (!companyId) throw new MessaggioPerUtente(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
       const cleanName = normalizeName(name);
-      if (!cleanName) throw new Error(tr("Inserisci il nome della pipeline."));
+      if (!cleanName) throw new MessaggioPerUtente(tr("Inserisci il nome della pipeline."));
       if (pipelines.some((pipeline) => pipeline.id !== id && normalizeName(pipeline.name).toLowerCase() === cleanName.toLowerCase())) {
-        throw new Error(tr("Esiste già una pipeline con questo nome."));
+        throw new MessaggioPerUtente(tr("Esiste già una pipeline con questo nome."));
       }
 
       const { error } = await supabase.from("marketing_pipelines").update({ name: cleanName }).eq("id", id).eq("company_id", companyId).select("id").single();
@@ -364,13 +379,13 @@ export function PipelinesConfig() {
       setEditOpen(false);
       toast.success(tr("Pipeline aggiornata"));
     },
-    onError: (e: unknown) => toast.error(tr(getErrorMessage(e))),
+    onError: (e: unknown) => toast.error(motivo(e)),
   });
 
   const deletePipeline = useMutation({
     mutationFn: async (id: string) => {
-      if (!puoModificare || isError) throw new Error(tr("Modifica non consentita"));
-      if (!companyId) throw new Error(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
+      if (!puoModificare || isError) throw new MessaggioPerUtente(tr("Modifica non consentita"));
+      if (!companyId) throw new MessaggioPerUtente(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
       const { count, error: countError } = await supabase
         .from("marketing_opportunities")
         .select("id", { count: "exact", head: true })
@@ -378,6 +393,13 @@ export function PipelinesConfig() {
         .eq("pipeline_id", id);
       if (countError) throw countError;
       if ((count ?? 0) > 0) throw new PipelineInUseError(count ?? 0);
+      if (!vedeTutteLeOpportunita(permissions, accessiAvanzati)) {
+        throw new MessaggioPerUtente(tr("Non vedi tutte le opportunità dell'azienda: potrebbero essercene di collegate. Falla eliminare a un amministratore."));
+      }
+      const calendari = await calendariCheUsano(companyId, "booking_pipeline_id", id);
+      if (calendari.length > 0) {
+        throw new MessaggioPerUtente(tr("Le prenotazioni di «{nomi}» arrivano in questa pipeline: scegline un'altra nel calendario, poi riprova.", { nomi: calendari.join("», «") }));
+      }
 
       const { error } = await supabase.from("marketing_pipelines").delete().eq("id", id).eq("company_id", companyId).select("id").single();
       if (error) throw error;
@@ -393,7 +415,7 @@ export function PipelinesConfig() {
         ? (e.count === 1
           ? tr("Questa pipeline ha 1 opportunità collegata. Spostala in un'altra pipeline o eliminala: archiviarla non basta, resta collegata.")
           : tr("Questa pipeline ha {count} opportunità collegate. Spostale in un'altra pipeline o eliminale: archiviarle non basta, restano collegate.", { count: e.count }))
-        : tr(getErrorMessage(e)));
+        : ancoraCollegata(e) ? tr("Qualcosa usa ancora questa pipeline, per esempio un calendario di prenotazione: scollegala lì e riprova.") : motivo(e));
     },
   });
 
@@ -402,8 +424,8 @@ export function PipelinesConfig() {
   // playbook…). La duplicata nasce senza opportunità collegate.
   const duplicatePipeline = useMutation({
     mutationFn: async (source: PipelineRow) => {
-      if (!puoModificare || isError) throw new Error(tr("Modifica non consentita"));
-      if (!companyId) throw new Error(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
+      if (!puoModificare || isError) throw new MessaggioPerUtente(tr("Modifica non consentita"));
+      if (!companyId) throw new MessaggioPerUtente(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
       const base = normalizeName(source.name);
       const esistenti = new Set(pipelines.map((p) => normalizeName(p.name).toLowerCase()));
       let nome = `${base} (copia)`;
@@ -411,7 +433,7 @@ export function PipelinesConfig() {
 
       const { data: nuova, error: pErr } = await supabase
         .from("marketing_pipelines")
-        .insert({ company_id: companyId, name: nome, position: pipelines.length })
+        .insert({ company_id: companyId, name: nome, position: ultimaPosizione() })
         .select("id")
         .single();
       if (pErr) throw pErr;
@@ -423,7 +445,10 @@ export function PipelinesConfig() {
         .eq("pipeline_id", source.id)
         .eq("company_id", companyId)
         .order("position");
-      if (fErr) throw fErr;
+      if (fErr) {
+        await togliVuota(nuova.id);
+        throw fErr;
+      }
 
       const righe = (fasi ?? []).map((s, idx) => ({
         pipeline_id: nuova.id,
@@ -439,11 +464,14 @@ export function PipelinesConfig() {
       }));
       if (righe.length > 0) {
         const { error: sErr } = await supabase.from("marketing_pipeline_stages").insert(righe);
-        if (sErr) throw sErr;
+        if (sErr) {
+          await togliVuota(nuova.id);
+          throw sErr;
+        }
       }
     },
     onSuccess: () => { invalidaPipeline(); toast.success(tr("Pipeline duplicata")); },
-    onError: (e: unknown) => toast.error(tr(getErrorMessage(e))),
+    onError: (e: unknown) => toast.error(motivo(e)),
   });
 
   // Riordina: sposta una sequenza su/giù e NORMALIZZA le posizioni a 0..n-1
@@ -451,8 +479,8 @@ export function PipelinesConfig() {
   // qui sia nel selettore delle Opportunità.
   const reorderPipeline = useMutation({
     mutationFn: async ({ id, direzione }: { id: string; direzione: -1 | 1 }) => {
-      if (!puoModificare || isError) throw new Error(tr("Modifica non consentita"));
-      if (!companyId) throw new Error(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
+      if (!puoModificare || isError) throw new MessaggioPerUtente(tr("Modifica non consentita"));
+      if (!companyId) throw new MessaggioPerUtente(tr("Azienda non disponibile. Ricarica la pagina e riprova."));
       const ordinate = [...pipelines].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
       const idx = ordinate.findIndex((p) => p.id === id);
       const target = idx + direzione;
@@ -470,7 +498,7 @@ export function PipelinesConfig() {
       }
     },
     onSuccess: () => invalidaPipeline(),
-    onError: (e: unknown) => { invalidaPipeline(); toast.error(tr(getErrorMessage(e))); },
+    onError: (e: unknown) => { invalidaPipeline(); toast.error(motivo(e)); },
   });
 
   const busy = createPipeline.isPending || updatePipeline.isPending || deletePipeline.isPending || duplicatePipeline.isPending || reorderPipeline.isPending;
@@ -484,26 +512,15 @@ export function PipelinesConfig() {
     );
   }
 
-  if (isError) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{tr("Pipeline non disponibili")}</CardTitle>
-          <CardDescription>{tr(getErrorMessage(error))}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button variant="outline" onClick={() => refetch()} className="max-md:h-11">
-            {tr("Riprova")}
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
+  // Se fallisce solo una rilettura la pagina resta: sotto può esserci l'editor delle fasi con una bozza.
+  if (isError && !pipelineLette) return <ScelteNonLette onRiprova={() => void refetch()} />;
+  const nonRiletto = isError && <ScelteNonLette bozzaTenuta onRiprova={() => void refetch()} />;
 
   if (selectedPipelineId) {
     const pipeline = pipelines.find((p) => p.id === selectedPipelineId);
     return (
       <div className="space-y-4">
+        {nonRiletto}
         <Button variant="ghost" size="sm" className="gap-2 max-md:h-11" onClick={() => { if (confermaNavigazioneImpostazioni()) setSelectedPipelineId(null); }}>
           <ArrowLeft className="h-4 w-4" /> {tr("Torna alle pipeline")}
         </Button>
@@ -513,40 +530,34 @@ export function PipelinesConfig() {
   }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          {/* v8.6.74 — flex-wrap mobile-safe */}
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0">
-              <CardTitle>{tr("Le tue pipeline")}</CardTitle>
-              {/* La prima per posizione è quella che si apre in Opportunità (marketingOpportunities.ts). */}
-              <CardDescription>{tr("La prima pipeline dell'elenco è quella che si apre in Opportunità.")}</CardDescription>
-            </div>
-            {puoModificare && (
-              <Button size="sm" disabled={busy} onClick={openCreateDialog} className="w-full sm:w-auto shrink-0 max-md:h-11">
-                <Plus className="mr-2 h-4 w-4" /> {tr("Nuova pipeline")}
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {!puoModificare && (
-            <AvvisoSolaLettura>
-              {tr("Sola lettura: per creare o modificare le pipeline serve il permesso «Modifica» su Personalizzazione.")}
-            </AvvisoSolaLettura>
-          )}
+    <div className="space-y-4">
+      {nonRiletto}
+      {!puoModificare && (
+        <AvvisoSolaLettura>
+          {tr("Sola lettura: per creare o modificare le pipeline serve il permesso «Modifica» su Personalizzazione.")}
+        </AvvisoSolaLettura>
+      )}
+      <SezioneImpostazione
+        id="pipeline"
+        titolo={tr("Le tue pipeline")}
+        // La prima per posizione è quella che si apre in Opportunità (marketingOpportunities.ts).
+        descrizione={pipelines.length > 1 ? tr("La prima pipeline dell'elenco è quella che si apre in Opportunità.") : undefined}
+        azione={puoModificare && (
+          <NuovoInTestata dati={{ etichetta: tr("Nuova pipeline"), onClick: openCreateDialog, disabled: busy }}>
+            <Button size="sm" disabled={busy} onClick={openCreateDialog} className="max-md:h-11">
+              <Plus className="mr-1.5 h-4 w-4" /> {tr("Nuova pipeline")}
+            </Button>
+          </NuovoInTestata>
+        )}
+      >
           {pipelines.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <p className="text-sm">{tr("Nessuna pipeline creata")}</p>
-              <p className="text-xs mt-1">{tr("Crea la tua prima pipeline di vendita")}</p>
-            </div>
+            <p className="px-4 py-3 text-sm text-muted-foreground">{tr("Nessuna pipeline creata")}</p>
           ) : (
-            <div className="space-y-2">
+            <>
               {pipelines.map((p, idx) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-2 p-3 rounded-lg border transition-colors"
+                  className="flex items-center justify-between gap-2 px-4 py-2 transition-colors hover:bg-muted/40"
                 >
                   <button type="button" disabled={busy} className="min-h-9 min-w-0 flex-1 text-left hover:text-primary focus-visible:outline focus-visible:outline-2 max-md:min-h-11" onClick={() => setSelectedPipelineId(p.id)} aria-label={tr("Apri fasi di {name}", { name: String(p.name ?? "") })}>
                     <p className="break-words font-medium text-sm">{p.name}</p>
@@ -594,10 +605,9 @@ export function PipelinesConfig() {
                   )}
                 </div>
               ))}
-            </div>
+            </>
           )}
-        </CardContent>
-      </Card>
+      </SezioneImpostazione>
 
       {/* Create Dialog with default stages */}
       <Dialog open={createOpen} onOpenChange={chiudiCreate}>
@@ -677,13 +687,13 @@ export function PipelinesConfig() {
                     >
                       <SelectTrigger
                         aria-label={tr("Esito fase {idx}", { idx: idx + 1 })} className="col-start-2 row-start-2 h-9 text-xs sm:w-[120px] max-md:h-11"
-                        title={AUTO_STATUS_OPTIONS.find((o) => o.value === (stage.auto_status || "none"))?.hint}
+                        title={tr(AUTO_STATUS_OPTIONS.find((o) => o.value === (stage.auto_status || "none"))?.hint ?? "")}
                       >
                         <SelectValue placeholder={tr("Stato")} />
                       </SelectTrigger>
                       <SelectContent>
                         {AUTO_STATUS_OPTIONS.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value} title={opt.hint}>{opt.label}</SelectItem>
+                          <SelectItem key={opt.value} value={opt.value} title={tr(opt.hint)}>{tr(opt.label)}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -709,14 +719,9 @@ export function PipelinesConfig() {
                   </p>
                 )}
               </div>
-              <div className="mt-3 rounded-md bg-muted/50 p-2.5 text-xs text-muted-foreground space-y-1">
-                <p>
-                  {tr("La tendina a destra decide lo stato dell'opportunità quando entra nella fase. Usa")} <span className="font-medium text-foreground">{tr("Persa")}</span> {tr("solo per le trattative fatte e perse, e")} <span className="font-medium text-foreground">{tr("Abbandonata")}</span> {tr("per chi non è mai diventato trattativa (numero sbagliato, fuori zona, non qualificato): così il tasso di chiusura resta reale.")}
-                </p>
-                <p>
-                  {tr("Per far partire un'automazione su una singola fase non serve lo stato: le regole scattano già sul cambio di fase.")}
-                </p>
-              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {tr("Il menu a destra è lo stato che prende l'opportunità in quella fase. Per chi non è mai diventato trattativa (fuori zona, numero sbagliato) usa «Abbandonata»: non abbassa il tasso di chiusura.")}
+              </p>
             </div>
           </fieldset>
           {advanced&&<CommercialPolicyForm value={createPolicy} onChange={setCreatePolicy} disabled={busy} users={(staff.data??[]).map(u=>({id:u.id,name:[u.first_name,u.last_name].filter(Boolean).join(" ")||u.email||u.id}))} teams={accessTeams}/>}
@@ -728,6 +733,7 @@ export function PipelinesConfig() {
                 stages: validCreateStages,
               })}
               disabled={!normalizeName(newName) || validCreateStages.length === 0 || createHasDuplicateStages || createPipeline.isPending}
+              className="max-md:h-11"
             >
               {createPipeline.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {tr("Crea")}
             </Button>
@@ -742,10 +748,10 @@ export function PipelinesConfig() {
             <DialogTitle>{tr("Rinomina pipeline")}</DialogTitle>
             <DialogDescription>{tr("Il nuovo nome compare anche nel selettore della pagina Opportunità.")}</DialogDescription>
           </DialogHeader>
-          <Input aria-label={tr("Nome della pipeline")} disabled={busy} value={editName} onChange={(e) => setEditName(e.target.value)} autoFocus maxLength={100} />
+          <Input aria-label={tr("Nome della pipeline")} disabled={busy} value={editName} onChange={(e) => setEditName(e.target.value)} autoFocus maxLength={100} className="max-md:h-11" />
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => chiudiEdit(false)}>{tr("Annulla")}</Button>
-            <Button onClick={() => editId && updatePipeline.mutate({ id: editId, name: editName })} disabled={!editName.trim() || updatePipeline.isPending}>
+            <Button variant="outline" disabled={busy} onClick={() => chiudiEdit(false)} className="max-md:h-11">{tr("Annulla")}</Button>
+            <Button onClick={() => editId && updatePipeline.mutate({ id: editId, name: editName })} disabled={!editName.trim() || updatePipeline.isPending} className="max-md:h-11">
               {tr("Salva")}
             </Button>
           </DialogFooter>

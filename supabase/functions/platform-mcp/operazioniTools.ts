@@ -1,3 +1,4 @@
+import { COMMESSA_DIRETTA } from "./commessaDiretta.ts";
 import { REVISIONI_CANTIERE_MCP } from "./revisioniCantiere.ts";
 import { TURNI_MCP } from "./turni.ts";
 import { MATRICOLE_MCP } from "./matricole.ts";
@@ -50,11 +51,59 @@ async function leggiGara(ctx: KeyCtx, id: unknown) {
 }
 
 export const OPERAZIONI_TOOLS: ToolDef[] = [
+  ...COMMESSA_DIRETTA,
   ...REVISIONI_CANTIERE_MCP,
   ...LOGISTICA_MCP,
   ...MATRICOLE_MCP,
   ...TURNI_MCP,
   ...ACQUISTI_MCP,
+  {
+    name: "conto_economico_commessa",
+    scope: "orders:read",
+    description: "Legge ricavi, costi e margine dal gestionale (margine = contratto e varianti meno costi registrati finora, non il guadagno maturato). Simula solo costi aggiuntivi netti in centesimi di euro ancora esclusi dal consuntivo. Nessuna registrazione contabile.",
+    inputSchema: {
+      ...schemaOp({
+        commessa_id: idOp,
+        extra_materiali_centesimi: { type: "integer", minimum: 0, maximum: 100000000000 },
+        extra_manodopera_centesimi: { type: "integer", minimum: 0, maximum: 100000000000 },
+      }),
+      required: ["commessa_id"],
+    },
+    handler: async (_, ctx, a) => {
+      const { db, cid } = aziendaPersonale(ctx);
+      const { data, error } = await db.rpc("economia_commesse", { p_ids: [a.commessa_id] })
+        .eq("company_id", cid).eq("id", a.commessa_id)
+        .select("id,company_id,preventivo_totale,consuntivo,margine,margine_perc,costo_acquisti,costo_materiali_magazzino,costo_manodopera,costo_diretto,costo_errori,costo_provvigioni,costo_rimborsi_km,movimenti_magazzino_senza_costo,numero_rimborsi_km_da_approvare")
+        .maybeSingle();
+      if (error || !data || data.company_id !== cid || data.id !== a.commessa_id)
+        throw new ToolError("Conto economico non disponibile per questa commessa.");
+      const numero = (v: unknown) =>
+        (typeof v === "number" || (typeof v === "string" && v.trim())) && Number.isFinite(Number(v)) ? Number(v) : null;
+      const ricavi = numero(data.preventivo_totale), costi = numero(data.consuntivo), margine = numero(data.margine);
+      const avvisi = [];
+      if (ricavi === null || ricavi <= 0) avvisi.push("Ricavi da verificare");
+      if (costi === null || costi <= 0) avvisi.push("Costi da verificare");
+      if (numero(data.movimenti_magazzino_senza_costo) !== 0) avvisi.push("Valorizzazione magazzino da verificare");
+      if (numero(data.numero_rimborsi_km_da_approvare) !== 0) avvisi.push("Rimborsi da verificare");
+      if (margine === null) avvisi.push("Margine non disponibile");
+      else if (margine < 0) avvisi.push("Commessa in perdita");
+      const extra = Number(a.extra_materiali_centesimi ?? 0) + Number(a.extra_manodopera_centesimi ?? 0);
+      const simulato = margine === null ? NaN : Math.round(margine * 100) - extra;
+      return {
+        commessa_id: data.id, ricavi_euro: ricavi, consuntivo_euro: costi, margine_euro: margine,
+        margine_percentuale: numero(data.margine_perc), base_margine: "Contratto e varianti meno costi registrati finora: a lavori in corso non è il guadagno.", avvisi,
+        costi_euro: {
+          acquisti: numero(data.costo_acquisti), magazzino: numero(data.costo_materiali_magazzino),
+          manodopera: numero(data.costo_manodopera), diretti: numero(data.costo_diretto),
+          errori: numero(data.costo_errori), provvigioni: numero(data.costo_provvigioni),
+          rimborsi: numero(data.costo_rimborsi_km),
+        },
+        simulazione: extra && Number.isSafeInteger(simulato) && costi !== null && ricavi !== null && ricavi > 0
+          ? { extra_centesimi: extra, margine_centesimi: simulato, in_perdita: simulato < 0, provvisoria: avvisi.length > 0 }
+          : null,
+      };
+    },
+  },
   {
     name: "pianifica_ricontatto_opportunita",
     description:

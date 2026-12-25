@@ -123,12 +123,8 @@ describe("Viste sicurezza", () => {
   });
   it("filtra per fase, azzera e conserva i collegamenti alle commesse", () => {
     open(<Workflow />);
-    fireEvent.click(
-      within(screen.getByRole("group", { name: "Fasi Attività" })).getByRole(
-        "button",
-        { name: /Completati/ },
-      ),
-    );
+    fireEvent.click(screen.getByRole("combobox", { name: "Fasi Attività" }));
+    fireEvent.click(screen.getByRole("option", { name: /Completati/ }));
     expect(screen.queryByText("Controllo ponteggio")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "C-002" })).toHaveAttribute(
       "href",

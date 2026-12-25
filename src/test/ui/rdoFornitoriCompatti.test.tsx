@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   updateSupplier: vi.fn(),
 }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c", name: "Impresa" } }) }));
+vi.mock("@/components/attivita/NuovaAttivitaCollegata", () => ({ NuovaAttivitaCollegata: (): null => null }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: [] as unknown[], isFetching: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () => ({ suppliers: [] as unknown[] }) }));
 vi.mock("@/lib/acquisti/letturaSenzaPrezzi", () => ({ letturaSenzaPrezzi: () => false }));
@@ -114,7 +115,7 @@ it("il totale offerto vuoto propone la somma delle voci, senza salvarla", () => 
   m.fornitori = [fornitore("a", "Edilferro")];
   apri();
   const campo = screen.getByLabelText("Totale offerto Edilferro");
-  expect(campo).toHaveValue(null);
+  expect(campo).toHaveValue("");
   expect(campo.getAttribute("placeholder")).toMatch(/175,00/);
   expect(screen.getByText("dalla somma delle voci")).toBeInTheDocument();
   fireEvent.blur(campo);
@@ -124,7 +125,7 @@ it("il totale offerto vuoto propone la somma delle voci, senza salvarla", () => 
 it("un totale scritto a mano resta quello, senza proposta", () => {
   m.fornitori = [fornitore("a", "Edilferro", { totale_offerto: 180 })];
   apri();
-  expect(screen.getByLabelText("Totale offerto Edilferro")).toHaveValue(180);
+  expect(screen.getByLabelText("Totale offerto Edilferro")).toHaveValue("180,00");
   expect(screen.queryByText("dalla somma delle voci")).not.toBeInTheDocument();
 });
 

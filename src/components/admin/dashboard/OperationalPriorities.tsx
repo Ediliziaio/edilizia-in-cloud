@@ -18,7 +18,7 @@ export function OperationalPriorities({ items }: { items: OperationalPriority[] 
     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" /><span>Nessuna criticità rilevata dai controlli operativi.</span>
   </section>;
   return <section aria-label="Priorità operative" className="overflow-hidden rounded-xl border bg-card">
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
       <h2 className="text-sm font-semibold">Da controllare</h2>
       <p className="flex items-center gap-3 text-xs text-muted-foreground">
         {urgent > 0 && <span className="inline-flex items-center gap-1 text-destructive"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{urgent} {urgent === 1 ? "urgente" : "urgenti"}</span>}
@@ -26,7 +26,7 @@ export function OperationalPriorities({ items }: { items: OperationalPriority[] 
       </p>
     </div>
     <ul className="divide-y">
-      {visible.map(({ item, index }) => <li key={`${item.tipo}-${index}`} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/30">
+      {visible.map(({ item, index }) => <li key={`${item.tipo}-${index}`} className="flex items-start gap-3 px-4 py-2 hover:bg-muted/30">
         <span className="hidden w-24 shrink-0 rounded-md bg-muted px-2 py-1 text-center text-xs font-medium text-muted-foreground md:block">{CATEGORIES[item.tipo] ?? "Operatività"}</span>
         <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-2">
           <div className="flex flex-1 flex-wrap items-baseline gap-x-3 gap-y-1">

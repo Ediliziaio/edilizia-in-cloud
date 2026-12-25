@@ -73,7 +73,7 @@ export function SmsTemplateList() {
       {templates.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-            <FileText className="h-8 w-8 text-muted-foreground/40" />
+            <FileText aria-hidden="true" className="eic-icona-vuoto" />
             <p className="text-sm text-muted-foreground">{tr("Nessun template SMS. Crea il primo.")}</p>
           </CardContent>
         </Card>

@@ -44,7 +44,7 @@ export interface RapportinoCardRiga {
 }
 
 const CHIP: Record<StatoRapportino, { classe: string; icona: typeof Clock }> = {
-  inviato: { classe: "border-primary/20 bg-primary/10 text-primary", icona: Clock },
+  inviato: { classe: "border-[hsl(214_80%_50%/0.2)] bg-[hsl(214_80%_50%/0.1)] text-[hsl(214_80%_50%)]", icona: Clock },
   approvato: { classe: "border-green-500/20 bg-green-500/20 text-green-700", icona: CheckCircle },
   rifiutato: { classe: "border-red-500/30 bg-red-500/10 text-red-700", icona: AlertCircle },
   bozza: { classe: "border-border bg-background text-muted-foreground", icona: FileText },

@@ -27,9 +27,9 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
     staleTime: 10_000,
   });
   return (
-    <section className="space-y-2 rounded-lg border p-3" aria-label={t("Disponibilità negli altri cantieri")}>
+    <section className="space-y-2 border-t pt-2.5" aria-label={t("Disponibilità negli altri cantieri")}>
       <div className="flex items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 text-sm font-semibold"><CalendarClock className="h-4 w-4 text-primary" />{t("Disponibilità negli altri cantieri")}</h4>
+        <h4 className="flex items-center gap-2 text-[13px] font-semibold"><CalendarClock className="size-4 text-muted-foreground" />{t("Disponibilità negli altri cantieri")}</h4>
         {ricerca.isSuccess && <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => void ricerca.refetch()}>{t("Aggiorna")}</Button>}
       </div>
       {ricerca.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("Controllo gli impegni nel periodo…")}</p>
@@ -38,9 +38,9 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
           <Button type="button" variant="outline" size="sm" onClick={() => void ricerca.refetch()}>{t("Riprova")}</Button>
         </div> : <>
           <p className="text-xs text-muted-foreground">{t("Considera le commesse e le assenze approvate visibili al tuo profilo. Usa l’orario della scheda personale oppure 8 h/giorno come riferimento.")}</p>
-          {ricerca.data.assenzeVerificate !== true && <p role="status" className="text-xs text-amber-800">{t("Verifica delle assenze incompleta. Controlla il calendario del personale.")}</p>}
-          {!ricerca.data.assegnazioniVerificate && <p role="status" className="text-xs text-amber-800">{t("La lettura delle assegnazioni è parziale. Verifica gli impegni prima di confermare.")}</p>}
-          <div className="divide-y rounded-md border">
+          {ricerca.data.assenzeVerificate !== true && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Verifica delle assenze incompleta. Controlla il calendario del personale.")}</p>}
+          {!ricerca.data.assegnazioniVerificate && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("La lettura delle assegnazioni è parziale. Verifica gli impegni prima di confermare.")}</p>}
+          <div className="divide-y rounded-lg border">
             {riepilogoDisponibilita(ricerca.data, persone, giorni, ore).map(({ persona, capienza, date }) => {
               const impegni = date.filter((g) => g.cantieri.length || g.assenza !== undefined || g.eccedenza > 0);
               const eccedenza = date.filter((g) => g.eccedenza > 0).length;
@@ -48,12 +48,12 @@ export function DisponibilitaOperai({ chiave, leggi, persone, nomi, giorni, dal,
               const residuo = Math.min(...date.map((g) => g.residuo));
               const codici = [...new Set(impegni.flatMap((g) => g.cantieri.map((i) => i.codice)))];
               return <details key={persona} className="px-2.5 py-2">
-                <summary className="cursor-pointer text-sm">
+                <summary className="cursor-pointer text-[13px]">
                   <span className="font-medium">{nomi.get(persona) ?? t("Operaio")}</span>
                   <span className="ml-2 text-xs text-muted-foreground">{t("{ore} h/giorno", { ore: fmt.format(capienza) })}</span>
                   <span className="ml-2 text-xs">
                     {eccedenza ? <strong className="text-rose-700">{t(eccedenza === 1 ? "{n} giorno oltre orario" : "{n} giorni oltre orario", { n: eccedenza })}</strong>
-                      : daVerificare || ricerca.data.assenzeVerificate !== true || !ricerca.data.assegnazioniVerificate ? <strong className="text-amber-800">{t("Disponibilità da verificare")}</strong>
+                      : daVerificare || ricerca.data.assenzeVerificate !== true || !ricerca.data.assegnazioniVerificate ? <strong className="font-medium text-orange-800 dark:text-orange-300">{t("Disponibilità da verificare")}</strong>
                       : impegni.length ? t("Da {ore} h libere", { ore: fmt.format(residuo) }) : t("Nessun impegno nel periodo")}
                     {codici.length === 1 && <span className="text-muted-foreground"> · {codici[0]}</span>}
                     {codici.length > 1 && <span className="text-muted-foreground"> · {t("{n} cantieri", { n: codici.length })}</span>}

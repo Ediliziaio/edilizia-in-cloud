@@ -399,8 +399,10 @@ describe("8. billing-connect e la scheda fiscale", () => {
   });
 
   it("la scheda manca nella maggior parte delle aziende e nasce col primo documento: l'inserimento ricalca chi può emettere un DDT", () => {
-    // il codice la crea al primo documento, anche per il DDT delle Commesse
-    expect(leggi("src/hooks/useDocumentiFiscali.ts")).toMatch(/from\("anagrafica_azienda" as never\)\s*\.insert\(/);
+    // il codice la crea al primo documento, anche per il DDT delle Commesse e per quello di un'uscita di magazzino
+    expect(leggi("src/lib/fatturazione/assicuraAnagrafica.ts")).toMatch(/from\("anagrafica_azienda" as never\)\s*\.insert\(/);
+    for (const file of ["src/hooks/useDocumentiFiscali.ts", "src/hooks/warehouse/useWarehouseUscita.ts"])
+      expect(leggi(file), file).toContain("await assicuraAnagraficaAzienda(companyId);");
     expect(leggi("src/components/orders/CreaDDTDialog.tsx")).toContain("useCreateDocumento");
     // la regola «chi emette un DDT» (ultima definizione nelle migrazioni) chiede magazzino o commesse in modifica
     const ultime = readdirSync(resolve(RADICE, "supabase/migrations")).filter((f) => f.endsWith(".sql")).sort().reverse();
@@ -426,9 +428,12 @@ describe("8. billing-connect e la scheda fiscale", () => {
       /\.from\(\s*["']anagrafica_azienda["']\s*(?:as never)?\s*\)\s*\.(insert|update|upsert|delete)\(/.test(leggi(file)));
     expect(scrivono.sort()).toEqual([
       "src/components/fatturazione/SceltaContoIncasso.tsx",
-      "src/hooks/useDocumentiFiscali.ts",
+      "src/lib/fatturazione/assicuraAnagrafica.ts",
       "src/pages/azienda/fatturazione/ImpostazioniFatturazione.tsx",
     ]);
+    // e la creazione del primo documento passa solo dai due punti che emettono documenti
+    expect(visita("src").filter((file) => file !== "src/lib/fatturazione/assicuraAnagrafica.ts" && leggi(file).includes("assicuraAnagraficaAzienda(")).sort())
+      .toEqual(["src/hooks/useDocumentiFiscali.ts", "src/hooks/warehouse/useWarehouseUscita.ts"]);
   });
 });
 

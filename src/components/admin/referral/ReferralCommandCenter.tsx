@@ -1,21 +1,11 @@
 import { useMemo } from "react";
-import {
-  AlertTriangle,
-  ArrowRight,
-  CheckCircle2,
-  Clock3,
-  MousePointerClick,
-  ShieldAlert,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Users,
-  Wallet,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CheckCircle2, ListChecks, Trophy, Users } from "lucide-react";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import type {
   ReferralClick,
@@ -25,6 +15,7 @@ import type {
   ReferralPayout,
   Referrer,
 } from "@/pages/admin/ReferralDashboard";
+import { NomePartner } from "./Pezzi";
 
 interface Props {
   referrers: Referrer[];
@@ -131,211 +122,62 @@ export function ReferralCommandCenter({
       totalMrr,
       conversionRate,
     };
-  }, [clicks, events, getMonthlyCommission, payouts, referralCompanies, referrers]);
+  }, [clicks, clicksTotal, events, getMonthlyCommission, payouts, referralCompanies, referrers]);
 
-  const actionCards = [
-    {
-      title: "Payout da governare",
-      value: String(insights.pendingPayouts.length + insights.approvedPayouts.length),
-      description: formatCurrency(insights.openPayoutAmount),
-      icon: Wallet,
-      tone: insights.openPayoutAmount > 0 ? "warning" : "ok",
-      action: "Vai ai payout",
-      onClick: () => onSelectTab("payouts"),
-    },
-    {
-      title: "Click senza conversione",
-      value: String(insights.hotWithoutConversion.length),
-      description: "Partner caldi da aiutare",
-      icon: Target,
-      tone: insights.hotWithoutConversion.length > 0 ? "warning" : "ok",
-      action: "Vedi conversioni",
-      onClick: () => onSelectTab("conversions"),
-    },
-    {
-      title: "Partner dormienti",
-      value: String(insights.dormantPartners.length),
-      description: "Nessuna attività recente",
-      icon: Clock3,
-      tone: insights.dormantPartners.length > 0 ? "warning" : "ok",
-      action: "Apri partner",
-      onClick: () => onSelectTab("referrers"),
-    },
-    {
-      title: "Anomalie/frode",
-      value: String(fraudLogs.length),
-      description: "Da verificare prima del payout",
-      icon: ShieldAlert,
-      tone: fraudLogs.length > 0 ? "danger" : "ok",
-      action: "Regole",
-      onClick: () => onSelectTab("rules"),
-    },
+  const attivi = referrers.filter((r) => r.is_active).length;
+  const pagamentiAperti = insights.pendingPayouts.length + insights.approvedPayouts.length;
+
+  const daFare = [
+    ...(insights.openPayoutAmount > 0 ? [{
+      id: "pagamenti", partner: undefined, cosa: "Controlla i pagamenti prima del ciclo",
+      dettaglio: `${formatCurrency(insights.openPayoutAmount)} in attesa o approvati`, apri: () => onSelectTab("payouts"),
+    }] : []),
+    ...insights.hotWithoutConversion.map(({ referrer, recentClicks }) => ({
+      id: `caldo-${referrer.id}`, partner: referrer, cosa: "Tanti click, zero aziende attive",
+      dettaglio: `${recentClicks} click negli ultimi 90 giorni`, apri: () => onDetail(referrer),
+    })),
+    ...insights.dormantPartners.map((referrer) => ({
+      id: `fermo-${referrer.id}`, partner: referrer, cosa: "Partner dormiente",
+      dettaglio: `Ultima attività: ${formatDateShort(referrer.last_event_at || referrer.created_at)}`, apri: () => onDetail(referrer),
+    })),
   ];
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">MRR referral</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(insights.totalMrr)}</div>
-            <p className="text-xs text-muted-foreground">{insights.activeCompanies.length} aziende attive</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Click 90g</CardTitle>
-            <MousePointerClick className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{clicksTotal}</div>
-            <p className="text-xs text-muted-foreground">{insights.conversionRate}% click to active</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Partner attivi</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{referrers.filter((r) => r.is_active).length}</div>
-            <p className="text-xs text-muted-foreground">{referrers.length} totali</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Stato regia</CardTitle>
-            <Sparkles className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-2 text-2xl font-bold">
-              {fraudLogs.length === 0 && insights.openPayoutAmount === 0 ? "Pulito" : "Da seguire"}
-            </div>
-            <p className="text-xs text-muted-foreground">Azioni prioritarie calcolate dai dati</p>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="space-y-3">
+      <NumeriPagina numeri={[
+        { nome: "Stato", valore: fraudLogs.length === 0 && insights.openPayoutAmount === 0 ? "Pulito" : "Da seguire", spiega: "Calcolato da pagamenti aperti e anomalie" },
+        { nome: "MRR referral", valore: formatCurrency(insights.totalMrr), spiega: `${insights.activeCompanies.length} aziende attive` },
+        { nome: "Click (90 giorni)", valore: clicksTotal, spiega: `${insights.conversionRate}% diventa un'azienda attiva` },
+        { nome: "Partner attivi", valore: attivi, spiega: `${referrers.length} in tutto` },
+        { nome: "Pagamenti aperti", valore: pagamentiAperti, tono: insights.openPayoutAmount > 0 ? "attenzione" : undefined, spiega: `${formatCurrency(insights.openPayoutAmount)}: vai ai pagamenti`, onClick: () => onSelectTab("payouts") },
+        { nome: "Click a vuoto", valore: insights.hotWithoutConversion.length, tono: insights.hotWithoutConversion.length > 0 ? "attenzione" : undefined, spiega: "Partner con tanti click e nessuna azienda attiva: vedi le conversioni", onClick: () => onSelectTab("conversions") },
+        { nome: "Dormienti", valore: insights.dormantPartners.length, tono: insights.dormantPartners.length > 0 ? "attenzione" : undefined, spiega: "Partner senza attività recente: apri i partner", onClick: () => onSelectTab("referrers") },
+        { nome: "Anomalie", valore: fraudLogs.length, tono: fraudLogs.length > 0 ? "critico" : undefined, spiega: "Frodi da verificare prima di pagare: vedi le regole", onClick: () => onSelectTab("rules") },
+      ]} />
 
-      <div className="grid gap-4 lg:grid-cols-4">
-        {actionCards.map((card) => (
-          <Card key={card.title} className={card.tone === "danger" ? "border-destructive/30" : card.tone === "warning" ? "border-amber-300" : ""}>
-            <CardHeader className="space-y-0 pb-2">
-              <div className="flex items-center justify-between">
-                <card.icon className="h-4 w-4 text-muted-foreground" />
-                <Badge variant={card.tone === "ok" ? "secondary" : card.tone === "danger" ? "destructive" : "outline"}>
-                  {card.tone === "ok" ? "OK" : "Azione"}
-                </Badge>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div>
-                <div className="text-2xl font-bold">{card.value}</div>
-                <p className="text-sm font-medium">{card.title}</p>
-                <p className="text-xs text-muted-foreground">{card.description}</p>
-              </div>
-              <Button variant="ghost" size="sm" className="h-8 px-0" onClick={card.onClick}>
-                {card.action} <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <Riquadro pieno titolo="Cosa fare adesso" icona={ListChecks}>
+        {daFare.length > 0
+          ? <ElencoTabella nome="Cosa fare adesso" righe={daFare} chiave={(v) => v.id} colonne={[
+            { titolo: "Cosa", cella: (v) => v.cosa },
+            { titolo: "Partner", cella: (v) => <NomePartner partner={v.partner} onApri={onDetail} /> },
+            { titolo: "Dettaglio", telefono: "intera", cella: (v) => <span className="text-muted-foreground">{v.dettaglio}</span> },
+          ]} comandi={(v) => <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={v.apri}>Apri</Button>} />
+          : fraudLogs.length === 0
+            ? <StatoVuoto icona={CheckCircle2} titolo="Nessuna urgenza referral rilevata." />
+            : <StatoVuoto icona={ListChecks} titolo="Restano da verificare le anomalie" azione={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => onSelectTab("rules")}>Vedi le regole</Button>} />}
+      </Riquadro>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-primary" />
-              Regia intelligente
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {insights.openPayoutAmount > 0 && (
-              <div className="rounded-lg border p-3">
-                <div className="flex items-start gap-3">
-                  <AlertTriangle className="mt-0.5 h-4 w-4 text-amber-600" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">Controlla i payout aperti prima del ciclo pagamenti.</p>
-                    <p className="text-xs text-muted-foreground">
-                      {formatCurrency(insights.openPayoutAmount)} in attesa o approvati.
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => onSelectTab("payouts")}>Apri</Button>
-                </div>
-              </div>
-            )}
-            {insights.hotWithoutConversion.map(({ referrer, recentClicks }) => (
-              <div key={referrer.id} className="rounded-lg border p-3">
-                <div className="flex items-start gap-3">
-                  <Target className="mt-0.5 h-4 w-4 text-blue-600" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{referrer.name}: tanti click, zero aziende attive.</p>
-                    <p className="text-xs text-muted-foreground">{recentClicks} click negli ultimi 90 giorni.</p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => onDetail(referrer)}>Dettaglio</Button>
-                </div>
-              </div>
-            ))}
-            {insights.dormantPartners.map((referrer) => (
-              <div key={referrer.id} className="rounded-lg border p-3">
-                <div className="flex items-start gap-3">
-                  <Clock3 className="mt-0.5 h-4 w-4 text-muted-foreground" />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium">{referrer.name}: partner dormiente.</p>
-                    <p className="text-xs text-muted-foreground">Ultima attività: {formatDateShort(referrer.last_event_at || referrer.created_at)}</p>
-                  </div>
-                  <Button size="sm" variant="outline" onClick={() => onDetail(referrer)}>Apri</Button>
-                </div>
-              </div>
-            ))}
-            {insights.openPayoutAmount === 0 && insights.hotWithoutConversion.length === 0 && insights.dormantPartners.length === 0 && fraudLogs.length === 0 && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 text-sm text-emerald-800">
-                <div className="flex items-center gap-2 font-medium">
-                  <CheckCircle2 className="h-4 w-4" />
-                  Nessuna urgenza referral rilevata.
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Top partner</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {insights.topPartners.length === 0 ? (
-              <p className="py-8 text-center text-sm text-muted-foreground">Nessun dato disponibile</p>
-            ) : (
-              insights.topPartners.map(({ referrer, monthly, activeCompanies }) => {
-                const maxMonthly = insights.topPartners[0]?.monthly || 1;
-                return (
-                  <div key={referrer.id} className="space-y-2">
-                    <div className="flex items-center justify-between gap-3">
-                      <button className="min-w-0 text-left text-sm font-medium hover:underline" onClick={() => onDetail(referrer)}>
-                        {referrer.name}
-                      </button>
-                      <span className="text-sm font-semibold">{formatCurrency(monthly)}</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <Progress value={Math.min(100, (monthly / maxMonthly) * 100)} className="h-2" />
-                      <span className="w-20 text-right text-xs text-muted-foreground">{activeCompanies} aziende</span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-            {insights.topPartners[0] && (insights.topPartners[0].referrer.total_earned || 0) - (insights.topPartners[0].referrer.total_paid || 0) > 0 && (
-              <Button className="w-full" variant="outline" onClick={() => onPayout(insights.topPartners[0].referrer)}>
-                Prepara pagamento per il partner
-              </Button>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <Riquadro pieno titolo="Partner migliori" icona={Trophy}>
+        {insights.topPartners.length === 0
+          ? <StatoVuoto icona={Users} titolo="Nessun dato disponibile" />
+          : <ElencoTabella nome="Partner migliori" righe={insights.topPartners} chiave={(v) => v.referrer.id} colonne={[
+            { titolo: "Partner", cella: (v) => <NomePartner partner={v.referrer} onApri={onDetail} /> },
+            { titolo: "Aziende attive", numero: true, cella: (v) => v.activeCompanies },
+            { titolo: "Al mese", numero: true, cella: (v) => formatCurrency(v.monthly) },
+          ]} comandi={({ referrer }) => (referrer.total_earned || 0) > (referrer.total_paid || 0) && (
+            <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => onPayout(referrer)}>Prepara pagamento</Button>
+          )} />}
+      </Riquadro>
     </div>
   );
 }

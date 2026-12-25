@@ -25,7 +25,9 @@ describe("registro canonico dei campi", () => {
     const f = { id: "11111111-1111-4111-8111-111111111111", object_type: "contact", name: "Fonte" };
     expect(customFieldKey(f)).toBe("{{ contact.custom_11111111111141118111111111111111 }}");
     expect(customFieldKey({ ...f, name: "Fonte nuova" })).toBe(customFieldKey(f));
-    expect(customFieldKey({ ...f, object_type: "invoice" })).toBe("{{ invoice.fonte }}");
+    expect(customFieldKey({ ...f, object_type: "order" })).toBe("{{ order.custom_11111111111141118111111111111111 }}");
+    // Nessun testo legge i campi di una fattura: niente variabile che resterebbe stampata com'è.
+    expect(customFieldKey({ ...f, object_type: "invoice" })).toBe("");
   });
 });
 

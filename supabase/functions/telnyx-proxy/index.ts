@@ -21,18 +21,6 @@ function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-/**
- * L'utente è amministratore della sua azienda? (21/09/2026 — «Numeri di
- * telefono»: comprare o rilasciare un numero costa un canone mensile vero;
- * prima nessuna funzione lo controllava, e chiunque aprisse la pagina delle
- * impostazioni poteva farlo. Florin: «solo chi è amministratore può farlo».)
- */
-// deno-lint-ignore no-explicit-any
-async function isCompanyAdmin(admin: any, userId: string): Promise<boolean> {
-  const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", userId);
-  return (roles ?? []).some((r: { role: string }) => r.role === "company_admin");
-}
-
 // deno-lint-ignore no-explicit-any
 async function isSuperAdmin(admin: any, userId: string): Promise<boolean> {
   const { data: roles } = await admin.from("user_roles").select("role").eq("user_id", userId);
@@ -226,7 +214,10 @@ serveConMetriche("telnyx-proxy", async (req) => {
         // aprire la pagina Telefonia (nessun controllo qui né nella riga
         // che scriveva su virtual_phone_numbers): ristretto all'amministratore,
         // come chiesto da Florin. Le service-call interne restano consentite.
-        if (!isServiceCall && userId && !(await isCompanyAdmin(adminClient, userId))) {
+        // L'azienda è quella aperta nella pagina, che per chi ne segue più d'una non è quella del profilo: si controllavano
+        // i dati normativi di una e il numero finiva nell'altra.
+        if (!isServiceCall && typeof body.company_id === "string") companyId = body.company_id;
+        if (!isServiceCall && userId && !(companyId && await amministraAzienda(adminClient, userId, companyId))) {
           return json({ error: "Solo un amministratore dell'azienda può acquistare un numero." }, 403);
         }
 

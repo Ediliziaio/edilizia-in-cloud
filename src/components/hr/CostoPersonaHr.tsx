@@ -3,10 +3,11 @@
  * costo dell'operaio non lo devo vedere in Manodopera ma nel Personale, perché
  * lì hanno accesso tutti»). Richiede i permessi Personale e Costi.
  *
- * Non è un <form>: sta dentro il modulo della scheda, che ha il suo «Salva».
+ * Ha il suo «Salva», separato da quello della scheda: una bozza non salvata si segnala con useBozzaScheda.
  */
 import { useState } from "react";
 import { Loader2, Wallet } from "lucide-react";
+import { useBozzaScheda } from "@/components/hr/scheda/bozze";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,13 +24,13 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const testo = (n: number | null | undefined) => (n == null ? "" : String(n).replace(".", ","));
 
-export function CostoPersonaHr({ profiloId }: { profiloId: string }) {
+export function CostoPersonaHr({ profiloId, inScheda }: { profiloId: string; inScheda?: boolean }) {
   const permissions = costiSchedaPersona(usePermissions());
   if (!permissions.canViewPersone || !permissions.canViewCosts || permissions.isLoading) return null;
-  return <ModuloCosto key={profiloId} profiloId={profiloId} permissions={permissions} />;
+  return <ModuloCosto inScheda={inScheda} key={profiloId} profiloId={profiloId} permissions={permissions} />;
 }
 
-function ModuloCosto({ profiloId, permissions }: { profiloId: string; permissions: ReturnType<typeof usePermissions> }) {
+function ModuloCosto({ profiloId, permissions, inScheda }: { inScheda?: boolean; profiloId: string; permissions: ReturnType<typeof usePermissions> }) {
   const t = useT();
   const { data, isLoading, error } = useCostoPersona(profiloId);
   const salva = useSalvaCostoPersona(profiloId);
@@ -48,6 +49,7 @@ function ModuloCosto({ profiloId, permissions }: { profiloId: string; permission
   const [dal, setDal] = useState("");
   const v = edit?.values ?? server;
   const dirty = !!edit && JSON.stringify(edit.values) !== JSON.stringify(edit.baseline);
+  useBozzaScheda(dirty, t("Costo per le commesse"), "contratto");
   const remoteChange = !!edit && JSON.stringify(server) !== JSON.stringify(edit.baseline);
   const canEdit = permissions.canEditPersone && !permissions.solaLettura && !permissions.isLoading;
   const netto = parseHrCostAmount(v.netto_mese);
@@ -85,12 +87,12 @@ function ModuloCosto({ profiloId, permissions }: { profiloId: string; permission
   };
 
   return (
-    <div className="space-y-3 rounded-xl border bg-muted/30 p-3">
+    <div className={inScheda ? "space-y-3" : "space-y-3 rounded-xl border bg-muted/30 p-3"}>
       <div>
-        <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
+        {!inScheda && <h4 className="flex items-center gap-1.5 text-sm font-semibold text-slate-800">
           <Wallet className="h-4 w-4 text-orange-600" aria-hidden="true" />{t("Costo per le commesse")}
           {isLoading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />}
-        </h4>
+        </h4>}
         <p className="text-xs text-muted-foreground">{t("Serve a dare un costo alle ore sulle commesse.")}</p>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">

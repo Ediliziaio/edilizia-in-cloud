@@ -4,7 +4,8 @@
  * Prende le righe CONFERMATE di un periodo e le chiude in un documento con un
  * numero progressivo per committente. Dal momento in cui il documento non è più
  * in bozza, quelle righe non si toccano più: è quello che lo rende una prova e
- * non un appunto. Si libera solo annullando una bozza.
+ * non un appunto. Finché il committente non l'ha accettato si può riportare in
+ * bozza, scrivendo il motivo; le righe si liberano annullando la bozza.
  *
  * Due modi, scelti sul contratto: per commessa, o un documento al mese con
  * tutte le commesse di quel committente. Lo stesso componente serve i due casi:
@@ -17,18 +18,21 @@
  * Fase 5 del Modulo Appaltatori (28/10/2026) — vedi docs/piano-commessa-appalto.md.
  */
 import type { anteprimaPeriodo } from "@/lib/rendiconti/anteprimaPeriodo";
-import { useState } from "react";
+import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   FileText, Plus, Loader2, Trash2, Send, CheckCircle2, Receipt, Lock,
-  Printer, Link2, Unlink, ExternalLink, ShieldCheck,
+  CalendarPlus, Printer, Link2, Undo2, Unlink, ExternalLink, ShieldCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRendicontoAppaltoPDF } from "@/hooks/useRendicontoAppaltoPDF";
 import { MandaFirmaDialog, SegnaAccettatoDialog, StatoAccettazione, useRichiesteFirmaRendiconti } from "@/components/orders/AccettazioneRendiconto";
+import { AggiungiGiornateDialog } from "@/components/orders/AggiungiGiornate";
+import { NotaRiapertura, RiportaInBozzaDialog, useRiapertureRendiconti } from "@/components/orders/RiportaInBozza";
 import { raggruppaPerCantiere, prefillFatturaDaRendiconto } from "@/lib/appalto/fattura";
 import { leggiCantieriSal, leggiRigheSal } from "@/lib/appalto/righeSal";
 import { useToast } from "@/hooks/use-toast";
@@ -83,6 +87,8 @@ interface DocumentoCollegabile {
 }
 
 type Anteprima = ReturnType<typeof anteprimaPeriodo> & {
+  gruppi?: { contratto: string | null; righe: number; importo: number; commesse: number; codici: string[] }[];
+  separabile?: boolean;
   prima: string | null;
   ultima: string | null;
   versione: string | null;
@@ -127,13 +133,17 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const navigate = useNavigate();
   const permessi = usePermissions();
   const companyId = useAuth().effectiveCompany?.id;
+  const blocco = bloccoBozza(permessi);
+  const autorizzato = !blocco && puoModificare && vedeImporti;
+  const [create, mostraCreate] = useState<string[]>([]);
+  const documentoCreato = useRef<HTMLDivElement>(null);
   const fatturazioneEsterna = useBillingMode({ facoltativo: true })?.isExternal ?? false;
   const { stampa, isGenerating } = useRendicontoAppaltoPDF();
   const cumulativoModo = modoFatturazione === "mensile_cumulativa";
   const ordineIniziale = cumulativoModo ? null : orderId ?? null;
   const inAttesa = useQuery({
     queryKey: ["appalto-rendiconto", "estremi", committenteId, ordineIniziale],
-    enabled: !!committenteId && vedeImporti && puoModificare,
+    enabled: !!committenteId && autorizzato,
     queryFn: ({signal}) => leggiAnteprima(committenteId!, ordineIniziale, null, null, signal),
   });
   const proposto = inAttesa.data?.prima && inAttesa.data.ultima
@@ -145,23 +155,29 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   const [ultimaRichiesta, setUltimaRichiesta] = useState(richiestaComponi ?? 0);
   if (inAttesa.isSuccess && !inAttesa.isFetching && (richiestaComponi ?? 0) !== ultimaRichiesta) {
     setUltimaRichiesta(richiestaComponi ?? 0);
-    if (richiestaComponi) setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativoModo && !!orderId, note: "" });
+    if (richiestaComponi && autorizzato) setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativoModo && !!orderId, note: "" });
   }
   const ordineAnteprima = form?.soloQuesta ? orderId ?? null : null;
   const periodoValido = !!form?.dal && !!form.al && form.dal <= form.al;
   const anteprima = useQuery({
     queryKey: ["appalto-sal-anteprima", "anteprima", committenteId, ordineAnteprima, form?.dal, form?.al],
-    enabled: periodoValido && vedeImporti && puoModificare && !!committenteId,
+    enabled: periodoValido && autorizzato && !!committenteId,
     // Nessun aggiornamento silenzioso del documento mentre l'operatore lo verifica.
     gcTime: 0,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     queryFn: ({signal}) => leggiAnteprima(committenteId!, ordineAnteprima, form!.dal, form!.al, signal),
   });
+  const gruppi = anteprima.data?.gruppi ?? [];
+  const multiplo = !ordineAnteprima && gruppi.length > 1;
+  const limitato = multiplo && anteprima.data?.separabile !== true;
   const [daAnnullare, setDaAnnullare] = useState<Sal | null>(null);
   const [daMandare, setDaMandare] = useState<Sal | null>(null);
   const [daAccettare, setDaAccettare] = useState<Sal | null>(null);
   const [daFirmare, setDaFirmare] = useState<Sal | null>(null);
+  const [daRiportare, setDaRiportare] = useState<Sal | null>(null);
+  const [daRiaprire, setDaRiaprire] = useState<Sal | null>(null);
+  const [daAllungare, setDaAllungare] = useState<Sal | null>(null);
   const [daCollegare, setDaCollegare] = useState<Sal | null>(null);
   const [daStaccare, setDaStaccare] = useState<Sal | null>(null);
 
@@ -190,9 +206,16 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
   // I rendiconti già fatturati sono archivio: con gli anni diventano decine di schede e nascondono
   // quelli da lavorare. Si vedono a richiesta (19/12/2026); lo storico completo sta in «Storico mensili».
   const tantiSal = (sal.data ?? []).length > 3;
-  const elencoSal = (sal.data ?? []).filter((s) => tuttiSal || (soloSalId ? s.id === soloSalId : !tantiSal || s.stato !== "fatturato"));
+  const elencoSal = create.length ? (sal.data ?? []).filter(s => create.includes(s.id)) : (sal.data ?? []).filter((s) => tuttiSal || (soloSalId ? s.id === soloSalId : !tantiSal || s.stato !== "fatturato"));
+  const pronta = create.length > 0 && elencoSal.length === create.length;
+  useEffect(() => {
+    if (!pronta) return;
+    documentoCreato.current?.focus({ preventScroll: true });
+    documentoCreato.current?.scrollIntoView?.({ block: "nearest" });
+  }, [pronta, create]);
   const nascosti = (sal.data ?? []).length - elencoSal.length;
   const firme = useRichiesteFirmaRendiconti((sal.data ?? []).filter((s) => s.stato === "inviato").map((s) => s.id));
+  const riaperture = useRiapertureRendiconti((sal.data ?? []).filter((s) => s.stato === "bozza" || s.stato === "inviato").map((s) => s.id));
 
   // I rendiconti la cui ritenuta è già nel registro «Ritenute a garanzia» (29/11/2026). Senza,
   // la trattenuta resta solo sul documento e nessuno ricorda di farsela restituire.
@@ -225,28 +248,37 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
 
   const componi = useMutation({
     mutationFn: async (f: { dal: string; al: string; soloQuesta: boolean; note: string }) => {
-      if (!anteprima.data?.versione || anteprima.data.senzaPrezzo || anteprima.isFetching) {
+      if (!autorizzato || limitato || !periodoValido || !anteprima.data?.confermate || !anteprima.data.versione || anteprima.data.senzaPrezzo || anteprima.isFetching || anteprima.isError) {
         throw new Error(t("Verifica i dati prima di salvare."));
       }
-      const { data, error } = await supabase.rpc("appalto_sal_crea_verificato", {
+      const args = {
         p_versione: anteprima.data.versione,
         p_committente_id: committenteId!,
-        p_dal: f.dal,
-        p_al: f.al,
-        p_order_id: f.soloQuesta && orderId ? orderId : null,
-        p_note: f.note.trim() || null,
+        p_dal: f.dal, p_al: f.al, p_note: f.note.trim() || null,
+      };
+      if (multiplo) {
+        const { data, error } = await supabase.rpc("appalto_sal_crea_per_contratto", args);
+        if (error) throw error;
+        if (!data?.length) throw new Error(t("Controllo non riuscito"));
+        return data;
+      }
+      const { data, error } = await supabase.rpc("appalto_sal_crea_verificato", {
+        ...args, p_order_id: f.soloQuesta && orderId ? orderId : null,
       });
       if (error) throw error;
-      return data as string;
+      if (!data) throw new Error(t("Controllo non riuscito"));
+      return [data];
     },
-    onSuccess: () => {
+    onSuccess: (ids) => {
       setForm(null);
+      mostraCreate(ids);
+      setTuttiSal(false);
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
-      toast({ title: t("Rendiconto composto"), description: t("Le righe sono raccolte nella bozza. Si congelano quando segni il rendiconto come mandato.") });
+      toast({ title: t(ids.length > 1 ? "Bozze salvate" : "Bozza salvata"), description: t("Le righe sono raccolte nella bozza. Si congelano quando segni il rendiconto come mandato.") });
     },
     onError: (e) => {
-      logger.error("appalto_sal_crea_verificato", e);
+      logger.error(multiplo ? "appalto_sal_crea_per_contratto" : "appalto_sal_crea_verificato", e);
       void anteprima.refetch();
       void queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto", "azienda-giornalieri"] });
       toast({ title: t("Rendiconto non composto"), description: e && typeof e === "object" && "message" in e ? String(e.message) : t("Riprova"), variant: "destructive" });
@@ -271,6 +303,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       if (error) throw error;
     },
     onSuccess: () => {
+      mostraCreate([]);
       setDaAnnullare(null);
       queryClient.invalidateQueries({ queryKey: ["appalto-sal"] });
       queryClient.invalidateQueries({ queryKey: ["appalto-rendiconto"] });
@@ -466,17 +499,25 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       icon={<FileText className="h-4 w-4" />}
       subtitle={
         cumulativo
-          ? t("Il contratto prevede un documento al mese con tutte le commesse di questo committente.")
+          ? t("Una bozza per contratto")
           : t("Il contratto prevede un rendiconto per commessa.")
       }
-      action={puoModificare && richiestaComponi === undefined ? (
+      action={autorizzato && !soloSalId && richiestaComponi === undefined ? (
         <Button size="sm" variant="outline" disabled={!inAttesa.isSuccess || inAttesa.isFetching}
           onClick={() => setForm({ dal: proposto.dal, al: proposto.al, soloQuesta: !cumulativo && !!orderId, note: "" })}>
-          <Plus className="mr-1.5 h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
+          <Plus className="h-3.5 w-3.5" /> {t("Prepara")} {t("Rendiconto").toLocaleLowerCase()}
         </Button>
       ) : undefined}
     >
-      {sal.isLoading ? (
+      {blocco && !soloSalId && <p role="status" className="mb-2 text-sm font-medium">{t(blocco)}</p>}
+      {create.length > 0 && <div tabIndex={-1} ref={documentoCreato} className="mb-2 flex items-center justify-between gap-2 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+        <strong role="status">{t(create.length === 1 ? "Bozza salvata" : "Bozze salvate")} · {create.length}</strong>
+        <Button size="sm" variant="outline" onClick={() => mostraCreate([])}>{t("Torna all’elenco")}</Button>
+      </div>}
+      {create.length > 0 && !pronta ? (
+        sal.isFetching ? <Skeleton className="h-20 w-full" /> :
+          <p role="alert">{t("Salvataggio riuscito. Ricarica per vedere le bozze.")} <button className="underline" onClick={() => void sal.refetch()}>{t("Riprova")}</button></p>
+      ) : sal.isLoading ? (
         <Skeleton className="h-20 w-full" />
       ) : elencoSal.length === 0 && nascosti > 0 ? (
         <p className="text-sm text-slate-500">
@@ -498,7 +539,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
             return (
               <div key={s.id} className={cn(
                 "rounded-lg border p-3",
-                s.stato === "bozza" ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-white",
+                s.stato === "bozza" ? "border-orange-200 bg-card" : "border-slate-200 bg-white",
               )}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -508,7 +549,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {t("N. {numero}", { numero: s.numero })}
                       <Badge variant={s.stato === "bozza" ? "outline" : "secondary"}>{t(info.etichetta)}</Badge>
                       {s.order_id === null
-                        ? <Badge variant="outline" className="text-[10px]">{t("tutte le commesse")}</Badge>
+                        ? <Badge variant="outline" className="text-[10px]">{t("Cumulativo")} · {s.contratto_id?.slice(0,8) ?? t("Senza contratto")}</Badge>
                         : <Badge variant="outline" className="max-w-[16rem] truncate text-[10px]"
                                  title={s.orders?.description ?? undefined}>
                             {s.orders?.order_code ?? t("una sola commessa")}
@@ -519,6 +560,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       {giornoIT(s.periodo_dal)} → {giornoIT(s.periodo_al)} · {t(s.righe_contate === 1 ? "{n} riga" : "{n} righe", { n: s.righe_contate })} · {info.spiega ? t(info.spiega) : ""}
                     </p>
                     {s.note && <p className="mt-0.5 text-xs text-slate-600">{s.note}</p>}
+                    {riaperture.get(s.id)?.evento === (s.stato === "inviato" ? "accettazione" : "bozza") && <NotaRiapertura riapertura={riaperture.get(s.id)} />}
                   </div>
                   <div className="text-right">
                     <p className="font-bold tabular-nums text-slate-900">{euro(s.netto, true)}</p>
@@ -541,11 +583,11 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       </p>
                     )
                     : (
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                         <span>{t("{importo} di ritenuta non sono nel registro: senza, nessuno ricorda di farseli restituire.", { importo: euro(s.ritenuta, true) })}</span>
                         <Button type="button" size="sm" variant="outline" className="h-7 bg-background px-2 text-[11px]"
                           disabled={registraRitenuta.isPending} onClick={() => registraRitenuta.mutate(s.id)}>
-                          {registraRitenuta.isPending ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}
+                          {registraRitenuta.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
                           {t("Registra la ritenuta")}
                         </Button>
                       </div>
@@ -559,7 +601,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                     riga come questa la scheda direbbe «è diventato una
                     fattura» indicando il nulla. */}
                 {!s.documento_fiscale_id && s.stato === "fatturato" && (
-                  <div className="mt-2 rounded-md border border-amber-200 bg-amber-50/60 px-2 py-1.5 text-xs text-amber-900">
+                  <div className="mt-2 rounded-md border border-orange-200 bg-card px-2 py-1.5 text-xs">
                     {t("Nessuna fattura agganciata: o l'ha emessa il committente, o quella che c'era è stata staccata. Lo stato «fatturato» non torna indietro; se la fattura è tua, collegala.")}
                   </div>
                 )}
@@ -590,7 +632,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                           if (s.documenti_fiscali?.stato === "bozza") { scollega.mutate(s.id); return; }
                           setDaStaccare(s);
                         }}>
-                        <Unlink className="mr-1 h-3 w-3" /> {t("Stacca")}
+                        <Unlink className="h-3 w-3" /> {t("Stacca")}
                       </Button>
                     )}
                   </div>
@@ -603,28 +645,39 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       sempre, anche su una bozza e anche su un rendiconto chiuso. */}
                   <Button size="sm" variant="outline" disabled={isGenerating} onClick={() => stampa(s.id)}>
                     {isGenerating
-                      ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                      : <Printer className="mr-1.5 h-3.5 w-3.5" />}
+                      ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      : <Printer className="h-3.5 w-3.5" />}
                     {t("Stampa")}
                   </Button>
 
                   {puoModificare && s.stato === "bozza" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => setDaMandare(s)}>
-                        <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Mandato al committente")}
+                        <Send className="h-3.5 w-3.5" /> {t("Mandato al committente")}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setDaAllungare(s)}>
+                        <CalendarPlus className="h-3.5 w-3.5" /> {t("Aggiungi giornate")}
                       </Button>
                       <Button size="sm" variant="ghost" onClick={() => setDaAnnullare(s)}>
-                        <Trash2 className="mr-1.5 h-3.5 w-3.5 text-destructive" /> {t("Annulla")}
+                        <Trash2 className="h-3.5 w-3.5 text-destructive" /> {t("Annulla")}
                       </Button>
                     </>
+                  )}
+                  {puoModificare && s.stato === "approvato" && !s.documento_fiscale_id && s.accettato_come !== "firma_elettronica" && (
+                    <Button size="sm" variant="ghost" onClick={() => setDaRiaprire(s)}>
+                      <Undo2 className="h-3.5 w-3.5" /> {t("Annulla accettazione")}
+                    </Button>
                   )}
                   {puoModificare && s.stato === "inviato" && (
                     <>
                       <Button size="sm" variant="outline" onClick={() => setDaAccettare(s)}>
-                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {t("Segna accettato")}
+                        <CheckCircle2 className="h-3.5 w-3.5" /> {t("Segna accettato")}
                       </Button>
                       <Button size="sm" variant="outline" onClick={() => setDaFirmare(s)}>
-                        <Send className="mr-1.5 h-3.5 w-3.5" /> {t("Manda da firmare")}
+                        <Send className="h-3.5 w-3.5" /> {t("Manda da firmare")}
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => setDaRiportare(s)}>
+                        <Undo2 className="h-3.5 w-3.5" /> {t("Riporta in bozza")}
                       </Button>
                     </>
                   )}
@@ -641,19 +694,19 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                         <Button size="sm" variant="outline" disabled={preparaFattura.isPending || fatturazioneEsterna}
                           onClick={() => preparaFattura.mutate(s)}>
                           {preparaFattura.isPending
-                            ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            : <Receipt className="mr-1.5 h-3.5 w-3.5" />}
+                            ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            : <Receipt className="h-3.5 w-3.5" />}
                           {t("Prepara la fattura")}
                         </Button>
                       )}
-                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-amber-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
+                      {permessi.canViewBilling && fatturazioneEsterna && s.stato !== "fatturato" && <p className="text-xs text-orange-800">{t("Per usare l'editor serve la")} <Link className="underline" to="/azienda/impostazioni/fatturazione">{t("fatturazione nativa")}</Link>. {t("La modalità attuale è esterna.")}</p>}
                       <Button size="sm" variant="ghost" onClick={() => setDaCollegare(s)}>
-                        <Link2 className="mr-1.5 h-3.5 w-3.5" /> {t("Collega una fattura già fatta")}
+                        <Link2 className="h-3.5 w-3.5" /> {t("Collega una fattura già fatta")}
                       </Button>
                       {s.stato === "approvato" && (
                         <Button size="sm" variant="ghost"
                           onClick={() => cambiaStato.mutate({ id: s.id, stato: "fatturato" })}>
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" /> {t("L'ha fatturato lui")}
+                          <CheckCircle2 className="h-3.5 w-3.5" /> {t("L'ha fatturato lui")}
                         </Button>
                       )}
                     </>
@@ -662,7 +715,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
               </div>
             );
           })}
-          {nascosti > 0 && (
+          {!create.length && nascosti > 0 && (
             <button type="button" className="text-xs text-slate-500 underline-offset-2 hover:text-slate-900 hover:underline" onClick={() => setTuttiSal(true)}>
               {soloSalId
                 ? t("Mostra anche gli altri {n} rendiconti di questo committente", { n: nascosti })
@@ -675,7 +728,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
       {inAttesa.isError && <p role="alert">{t("Controllo non riuscito")} <button className="underline" onClick={() => void inAttesa.refetch()}>{t("Riprova")}</button></p>}
       {richiestaComponi !== ultimaRichiesta && inAttesa.isFetching && <p role="status">{t("Caricamento…")}</p>}
       {/* ─── Comporre ─── */}
-      <Dialog open={!!form} onOpenChange={(o) => !o && setForm(null)}>
+      <Dialog open={!!form && autorizzato} onOpenChange={(o) => !o && !componi.isPending && setForm(null)}>
         <DialogContent ampiezza="modulo" struttura="scorrevole">
           <DialogHeader>
             <DialogTitle>{t("Componi il rendiconto")}</DialogTitle>
@@ -688,11 +741,11 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label htmlFor="s-dal">{t("Dal")}</Label>
-                  <Input id="s-dal" type="date" value={form.dal} onChange={(e) => setForm({ ...form, dal: e.target.value })} />
+                  <Input id="s-dal" type="date" disabled={componi.isPending} value={form.dal} onChange={(e) => setForm({ ...form, dal: e.target.value })} />
                 </div>
                 <div>
                   <Label htmlFor="s-al">{t("Al")}</Label>
-                  <Input id="s-al" type="date" value={form.al} onChange={(e) => setForm({ ...form, al: e.target.value })} />
+                  <Input id="s-al" type="date" disabled={componi.isPending} value={form.al} onChange={(e) => setForm({ ...form, al: e.target.value })} />
                 </div>
               </div>
               {orderId && (
@@ -700,10 +753,10 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                   <div className="min-w-0 pr-3">
                     <Label className="cursor-pointer">{t("Solo questa commessa")}</Label>
                     <p className="text-xs text-slate-500">
-                      {t("Spento, il rendiconto prende tutte le commesse di questo committente nel periodo.")}
+                      {t("Spento, il rendiconto prende tutte le commesse di questo committente nel periodo.")} {t("Una bozza per contratto")}
                     </p>
                   </div>
-                  <Switch checked={form.soloQuesta} onCheckedChange={(v) => setForm({ ...form, soloQuesta: v })} />
+                  <Switch aria-label={t("Solo questa commessa")} disabled={componi.isPending} checked={form.soloQuesta} onCheckedChange={(v) => setForm({ ...form, soloQuesta: v })} />
                 </div>
               )}
               <div role="status" className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
@@ -716,26 +769,38 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
                       <span>{euro(anteprima.data.importo, true)}</span>
                     </div>
                     <div>{t("Commesse")} · {anteprima.data.commesse}</div>
-                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-amber-800">
+                    {multiplo && <div className="space-y-1 border-t pt-2">
+                      <strong>{t("Bozze separate per contratto")} · {gruppi.length}</strong>
+                      {gruppi.map(g => <div key={g.contratto ?? "nessuno"} className="rounded border bg-white p-2">
+                        <div className="flex justify-between gap-2">
+                          <span>{g.contratto ? t("Contratto") + " · " + g.contratto.slice(0,8) : t("Senza contratto")} · {g.righe} {t("righe")}</span>
+                          <strong>{euro(g.importo,true)}</strong>
+                        </div>
+                        <small>{g.codici.join(" · ")}</small>
+                      </div>)}
+                      {limitato && <p role="alert">{t("Il profilo consente solo la preparazione per singola commessa. Seleziona Prepara sulla commessa.")}</p>}
+                    </div>}
+                    {!anteprima.data.confermate && <p>{t("Nessuna riga confermata nel periodo.")}</p>}
+                    {anteprima.data.senzaPrezzo > 0 && <p role="alert" className="text-orange-800">
                       {anteprima.data.senzaPrezzo} {t("senza prezzo")} · {t("Apri il giornaliero o la commessa e completa i prezzi.")}
                     </p>}
                     {anteprima.data.categorie.map(c => <div key={c.categoria} className="flex justify-between text-xs text-muted-foreground">
                       <span className="capitalize">{c.categoria}</span><span>{euro(c.importo, true)}</span>
                     </div>)}
-                    {anteprima.data.bozze > 0 && <p className="text-amber-700">{t("In bozza")} · {anteprima.data.bozze}</p>}
+                    {anteprima.data.bozze > 0 && <p className="text-orange-800">{t("In bozza")} · {anteprima.data.bozze}</p>}
                   </>}
               </div>
               <div>
                 <Label htmlFor="s-note">{t("Note per il committente")}</Label>
-                <Textarea id="s-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
+                <Textarea disabled={componi.isPending} id="s-note" rows={2} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
               </div>
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setForm(null)}>{t("Annulla")}</Button>
-            <Button disabled={!periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || !anteprima.data.versione || anteprima.data.senzaPrezzo > 0 || componi.isPending} onClick={() => form && componi.mutate(form)}>
-              {componi.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
-              {t("Componi")}
+            <Button variant="outline" disabled={componi.isPending} onClick={() => setForm(null)}>{t("Annulla")}</Button>
+            <Button disabled={!autorizzato || limitato || !periodoValido || anteprima.isFetching || anteprima.isError || !anteprima.data?.confermate || !anteprima.data.versione || anteprima.data.senzaPrezzo > 0 || componi.isPending} onClick={() => form && componi.mutate(form)}>
+              {componi.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+              {multiplo ? t("Crea e salva le bozze") + " (" + gruppi.length + ")" : t("Crea e salva bozza")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -795,7 +860,7 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Segnare il rendiconto n. {numero} come mandato al committente?", { numero: daMandare?.numero ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Le {righe} righe restano legate a questo rendiconto e non si potranno più modificare né annullare. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
+              {t("Le {righe} righe restano legate a questo rendiconto e non si modificano. Finché il committente non l'ha accettato puoi riportarlo in bozza. Non parte nessuna email: il documento lo mandi tu, da «Stampa». Dopo potrai segnarlo accettato o mandarlo da firmare.", { righe: daMandare?.righe_contate ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -818,12 +883,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Annullare il rendiconto n. {numero}?", { numero: daAnnullare?.numero ?? "" })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {/* Diceva «il numero non verrà riusato», e non era vero: il
-                  progressivo e' max(numero)+1, quindi il prossimo rendiconto
-                  riprende quel numero. Ed e' giusto cosi' — si annulla solo una
-                  BOZZA, che al committente non e' mai arrivata — ma la frase
-                  prometteva il contrario. */}
-              {t("Le {righe} righe tornano libere e modificabili. Il numero {numero} torna libero e lo prenderà il prossimo rendiconto: questa bozza al committente non è mai arrivata, quindi nella sua numerazione non resta un buco.", { righe: daAnnullare?.righe_contate ?? "", numero: daAnnullare?.numero ?? "" })}
+              {/* Il progressivo è max(numero)+1 per committente: annullando l'ultimo il numero si
+                  riprende, annullandone uno in mezzo resta il buco. Qui non si promette quale. */}
+              {t("Le {righe} righe tornano libere e modificabili. Il prossimo rendiconto di questo committente prenderà il numero dopo l'ultimo in uso.", { righe: daAnnullare?.righe_contate ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -861,6 +923,9 @@ export function SalAppalto({ committenteId, orderId, modoFatturazione, puoModifi
         </AlertDialogContent>
       </AlertDialog>
       {daAccettare && <SegnaAccettatoDialog sal={daAccettare} onChiudi={() => setDaAccettare(null)} />}
+      {daRiportare && <RiportaInBozzaDialog sal={daRiportare} richiesta={firme.get(daRiportare.id)} onChiudi={() => setDaRiportare(null)} />}
+      {daRiaprire && <RiportaInBozzaDialog evento="accettazione" sal={daRiaprire} onChiudi={() => setDaRiaprire(null)} />}
+      {daAllungare && <AggiungiGiornateDialog sal={daAllungare} onChiudi={() => setDaAllungare(null)} />}
       {daFirmare && <MandaFirmaDialog sal={daFirmare} committenteId={committenteId} onChiudi={() => setDaFirmare(null)} />}
     </QuoteCard>
   );

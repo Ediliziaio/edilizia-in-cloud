@@ -187,7 +187,7 @@ describe("la finestra «Nuovo campo»", () => {
     await apriNuovoCampo();
     fireEvent.change(screen.getByLabelText("Nome del campo *"), {target: {value:"Zona"}});
     fireEvent.change(screen.getByLabelText("Istruzioni per chi compila"), {target:{value:"Indica la zona"}});
-    fireEvent.change(screen.getByLabelText(/Quando è richiesto/), {target:{value:"sempre"}});
+    await scegli("Quando è richiesto", "Sempre");
     fireEvent.click(screen.getByLabelText("Includi nell’esportazione contatti"));
     fireEvent.click(screen.getByRole("button", {name:"Aggiungi"}));
     await waitFor(() => expect(chiamate("insert")).toHaveLength(1));
@@ -197,8 +197,8 @@ describe("la finestra «Nuovo campo»", () => {
     monta();
     await apriNuovoCampo();
     fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "  Potenza   (kW) " } });
-    // La riga «Nei testi si scrive» sostituisce l'anteprima.
-    expect(screen.getByText("{{ contact.potenza_kw }}")).toBeTruthy();
+    // La variabile nasce col campo: prima del salvataggio si dice solo dove si copia.
+    expect(screen.getByText("Dopo il salvataggio, dall’elenco lo copi nelle email e nelle automazioni.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Campo aggiunto"));
@@ -219,38 +219,57 @@ describe("la finestra «Nuovo campo»", () => {
 
   it.each([
     ["Opportunità", "opportunity", "opportunity_details", true],
-    ["Giornale dei Lavori", "giornale_lavori", "giornale_lavori", true],
-    ["Fattura", "invoice", "general_info", false],
-    ["Prodotto (Articolo)", "product", "product", false],
-  ])("su «%s» il campo nasce con la sezione di partenza dell'oggetto (%s → %s)", async (etichetta, oggetto, sezione, mostrato) => {
+    ["Commessa", "order", "general_info", true],
+    ["Giornale dei Lavori", "giornale_lavori", "giornale_lavori", false],
+    ["Fornitore", "supplier", "general_info", false],
+    ["Subappaltatore", "subappaltatore", "subappaltatore", false],
+  ])("su «%s» il campo nasce con la sezione di partenza dell'oggetto (%s → %s)", async (etichetta, oggetto, sezione, neiTesti) => {
     monta();
     await apriNuovoCampo();
     await scegli("Dove compare *", etichetta);
     fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "Potenza" } });
-    // L'avviso onesto compare solo dove nessuna scheda mostra il campo.
-    expect(!!screen.queryByText("Non compare nelle schede.")).toBe(!mostrato);
-    expect(screen.getByText(`{{ ${oggetto}.potenza }}`)).toBeTruthy();
+    // Una variabile si promette solo dove un testo la sa leggere.
+    expect(!!screen.queryByText("Dopo il salvataggio, dall’elenco lo copi nei testi delle automazioni.")).toBe(neiTesti);
     fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Campo aggiunto"));
     expect(argomenti(chiamate("insert")[0], "insert")[0]).toMatchObject({ object_type: oggetto, section: sezione });
   });
 
-  it("il menu «Dove compare» divide gli oggetti che mostrano il campo da quelli che ancora no", async () => {
+  it("istruzioni, obbligo e posizione valgono su ogni scheda, senza toccare le regole decise altrove", async () => {
+    db.stato.attivi = [campo({ object_type: "opportunity", anagrafica: { modello: "Serramenti" }, position: 2 })];
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica il campo «Tipo di caldaia»" }));
+    fireEvent.change(screen.getByLabelText("Istruzioni per chi compila"), { target: { value: "Guarda la targhetta" } });
+    fireEvent.click(screen.getByLabelText("Obbligatorio: chi compila non può lasciarlo vuoto"));
+    fireEvent.change(screen.getByLabelText("Posizione"), { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(chiamate("update")).toHaveLength(1));
+    const scritto = argomenti(chiamate("update")[0], "update")[0] as Record<string, unknown>;
+    expect(scritto).toMatchObject({ help_text: "Guarda la targhetta", is_required: true, position: 5 });
+    expect(scritto).not.toHaveProperty("anagrafica");
+  });
+
+  it("il menu «Dove compare» offre solo le schede in cui il campo si può compilare", async () => {
     monta();
     await apriNuovoCampo();
     fireEvent.pointerDown(screen.getByRole("combobox", { name: "Dove compare *" }), { button: 0, ctrlKey: false, pointerType: "mouse" });
-    const mostrati = within(await screen.findByRole("group", { name: "Compare nelle schede" }));
-    const nascosti = within(screen.getByRole("group", { name: "Non compare ancora nelle schede" }));
-    // Quelli che hanno davvero una sezione «Campi personalizzati» (verificato sulle schermate).
-    for (const voce of ["Contatto", "Opportunità", "Appuntamento", "Task", "Dipendente", "Magazzino", "Ordine di Variazione", "Giornale dei Lavori", "DUVRI – Sicurezza", "Preventivo", "Ordine"]) {
-      expect(mostrati.getByRole("option", { name: voce }), voce).toBeTruthy();
-    }
-    // Quelli che nessun form mostra.
-    for (const voce of ["Fattura", "POS – Sicurezza", "Prodotto (Articolo)", "Famiglia Prodotto", "Tariffa / Manodopera", "Categoria Listino"]) {
-      expect(nascosti.getByRole("option", { name: voce }), voce).toBeTruthy();
-      expect(mostrati.queryByRole("option", { name: voce }), voce).toBeNull();
-    }
+    const voci = (await screen.findAllByRole("option")).map((o) => o.textContent);
+    expect(voci).toEqual([
+      "Contatto", "Cliente e committente", "Opportunità", "Appuntamento", "Commessa", "Preventivo", "Assistenza", "Attività",
+      "Dipendente", "Magazzino", "Fornitore", "Ordine di Variazione", "Giornale dei Lavori", "DUVRI – Sicurezza", "Impianto Cliente", "Subappaltatore",
+    ]);
+  });
+
+  it("un campo rimasto su una scheda che non lo mostra si apre, si capisce e si può spostare", async () => {
+    db.stato.attivi = [campo({ object_type: "invoice", field_type: "text", options: [] })];
+    monta();
+    fireEvent.click(await screen.findByRole("button", { name: "Modifica il campo «Tipo di caldaia»" }));
+    expect(screen.getByText("Non compare nelle schede.")).toBeTruthy();
+    await scegli("Dove compare *", "Commessa");
+    expect(screen.queryByText("Non compare nelle schede.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(argomenti(chiamate("update")[0], "update")[0]).toMatchObject({ object_type: "order" }));
   });
 
   it("i tipi hanno nomi di tutti i giorni", async () => {
@@ -378,7 +397,7 @@ describe("l'elenco dei campi", () => {
     // righe[0] è l'intestazione.
     expect(within(righe[1]).getByText("Tipo di caldaia")).toBeTruthy();
     expect(within(righe[1]).getByText("Una scelta da un elenco")).toBeTruthy();
-    expect(within(righe[1]).getByText("{{ contact.tipo_di_caldaia }}")).toBeTruthy();
+    expect(within(righe[1]).getByRole("button", { name: "Copia per i testi: Tipo di caldaia" }).getAttribute("title")).toBe("{{ contact.tipo_di_caldaia }}");
     expect(screen.queryByText("ID Contatto")).toBeNull();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Variabili di sistema" }), { button: 0, ctrlKey: false });
     expect((await screen.findAllByText("ID Contatto")).length).toBeGreaterThan(0);
@@ -393,14 +412,14 @@ describe("l'elenco dei campi", () => {
     await screen.findByText("Si scrive così nei testi");
     const intestazioni = within(screen.getAllByRole("row")[0]).getAllByRole("columnheader").map((h) => h.textContent);
     expect(intestazioni).toEqual(["Campo di sistema", "Nome del campo", "Dove compare", "Si scrive così nei testi", "Creato il", "Azioni"]);
-    expect(screen.getByRole("combobox", { name: "Mostra solo un oggetto" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Mostra solo una scheda" })).toBeTruthy();
     expect(screen.queryByText(/Raggruppa per/)).toBeNull();
     expect(screen.getByText(/Le variabili di sistema si usano dentro email, SMS e messaggi/)).toBeTruthy();
   });
 
   it("senza campi propri dice come cominciare (e a chi non può modificare non offre di aggiungerne)", async () => {
     monta();
-    expect(await screen.findByText(/Non hai ancora campi tuoi\. Aggiungine uno, per esempio «Tipo di caldaia» sul contatto\./)).toBeTruthy();
+    expect(await screen.findByText(/Non hai ancora campi tuoi\. Aggiungine uno, per esempio «Tipo di caldaia» sul contatto: comparirà in tutte le schede di quel tipo\./)).toBeTruthy();
     cleanup();
     permessi.modifica = false;
     monta();
@@ -419,7 +438,7 @@ describe("l'elenco dei campi", () => {
     await screen.findByText("Numero esterno");
     const cartellini = screen.getAllByText("Non compare nelle schede");
     expect(cartellini).toHaveLength(2);
-    expect(cartellini[0].getAttribute("title")).toBe("La definizione è salvata, ma questa scheda non permette ancora di compilare il valore. L’uso nei testi dipende dal relativo motore.");
+    expect(cartellini[0].getAttribute("title")).toBe("Questa scheda non mostra i campi dell’azienda: il valore non si può compilare.");
     for (const nome of ["Tipo di caldaia", "Cantiere del giorno"]) {
       expect(within(screen.getByText(nome).closest("tr") as HTMLElement).queryByText("Non compare nelle schede"), nome).toBeNull();
     }
@@ -436,7 +455,7 @@ describe("l'elenco dei campi", () => {
 
   it("RENDERED_OBJECT_TYPES elenca esattamente gli oggetti con un form che li mostra", () => {
     expect([...RENDERED_OBJECT_TYPES].sort()).toEqual(
-      ["appointment", "contact", "customer", "duvri_document", "employee", "giornale_lavori", "opportunity", "order", "ordini_variazione", "quote", "task", "warehouse"],
+      ["appointment", "contact", "customer", "duvri_document", "employee", "giornale_lavori", "impianto", "opportunity", "order", "ordini_variazione", "quote", "subappaltatore", "supplier", "task", "ticket", "warehouse"],
     );
   });
 
@@ -621,9 +640,8 @@ describe("sola lettura e telefono", () => {
       expect(pulsante.className, nome).toMatch(/max-md:h-11/);
       expect(pulsante.className, nome).toMatch(/max-md:w-11/);
     }
-    const copia = screen.getByRole("button", { name: "Copia la variabile di Tipo di caldaia" });
+    const copia = screen.getByRole("button", { name: "Copia per i testi: Tipo di caldaia" });
     expect(copia.className).toMatch(/max-md:h-11/);
-    expect(copia.className).toMatch(/max-md:w-11/);
   });
 });
 
@@ -651,6 +669,22 @@ describe("le schede non leggono più i campi eliminati", () => {
   });
 });
 
+describe("tastiera", () => {
+  it("chiudendo con Esc il fuoco torna al pulsante che ha aperto la finestra", async () => {
+    db.stato.attivi = [campo()];
+    monta();
+    await screen.findByText("Tipo di caldaia");
+    for (const nome of ["Aggiungi campo", "Modifica il campo «Tipo di caldaia»", "Elimina il campo «Tipo di caldaia»"]) {
+      const pulsante = screen.getByRole("button", { name: nome });
+      pulsante.focus();
+      fireEvent.click(pulsante);
+      const finestra = await screen.findByRole(/^Elimina/.test(nome) ? "alertdialog" : "dialog");
+      fireEvent.keyDown(finestra, { key: "Escape" });
+      await waitFor(() => expect(document.activeElement, nome).toBe(pulsante));
+    }
+  });
+});
+
 describe("protezione delle variabili esistenti", () => {
   it("non accetta due etichette diverse che generano lo stesso slug", async () => {
     db.stato.attivi = [campo({ name: "Codice-cliente", field_type: "text", options: [] })];
@@ -671,8 +705,32 @@ describe("protezione delle variabili esistenti", () => {
     monta(); fireEvent.click(await screen.findByRole("button", { name: "Modifica il campo «Tipo di caldaia»" }));
     fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "Caldaia" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("alias storici")));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Il nome di un campo del contatto non si può cambiare")));
     expect(chiamate("update")).toHaveLength(0);
+  });
+  it("fuori dai contatti il nome si cambia: i testi usano l'id, non il nome", async () => {
+    db.stato.attivi = [campo({ object_type: "order", field_type: "text", options: [] })]; db.stato.conteggi = { entity_custom_field_values: 2 };
+    monta(); fireEvent.click(await screen.findByRole("button", { name: "Modifica il campo «Tipo di caldaia»" }));
+    fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "Caldaia" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(argomenti(chiamate("update")[0], "update")[0]).toMatchObject({ name: "Caldaia" }));
+  });
+  it("un campo da cui dipende un altro dell'opportunità non si rinomina, e dice quale", async () => {
+    db.stato.attivi = [campo({ object_type: "opportunity", field_type: "text", options: [] }),
+      campo({ id: "figlio", name: "Potenza", object_type: "opportunity", field_type: "text", options: [], anagrafica: { dipendeDa: "Tipo di caldaia" } })];
+    monta(); fireEvent.click(await screen.findByRole("button", { name: "Modifica il campo «Tipo di caldaia»" }));
+    fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "Tipo di Caldaia" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salva modifiche" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("Il campo «Potenza» compare in base a questo")));
+    expect(chiamate("update")).toHaveLength(0);
+  });
+  it("il nome di prima di un campo rinominato non si riusa, e dice di chi era", async () => {
+    db.stato.attivi = [campo({ name: "RAL", field_type: "text", options: [], key_aliases: ["colore"] })];
+    monta(); await apriNuovoCampo();
+    fireEvent.change(screen.getByLabelText("Nome del campo *"), { target: { value: "Colore" } });
+    fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("il nome di prima del campo «RAL»")));
+    expect(chiamate("insert")).toHaveLength(0);
   });
   it("l'eliminazione definitiva controlla anche i valori JSONB della famiglia nella stessa azienda", async () => {
     const id = "11111111-1111-4111-8111-111111111111";

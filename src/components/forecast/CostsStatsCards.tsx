@@ -1,13 +1,16 @@
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { COLORI_GRAFICO, TESTO_ASSE, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
-import { Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, AlertTriangle, CheckCircle2, Target, WalletCards } from "lucide-react";
-import { NavyStatCard } from "@/components/costi/KpiCard";
+import { AlertTriangle, Clock, Calculator, TrendingUp, ArrowUpDown, Eye, BarChart3, Target } from "lucide-react";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
@@ -23,6 +26,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 interface YearlyStats {
   total: number;
+  personaleStimato?: number;
   totalPaid: number;
   totalUnpaid: number;
   totalOverdue: number;
@@ -53,6 +57,10 @@ interface MonthlyDistItem {
 }
 
 interface CostsStatsCardsProps {
+  /** Altri numeri in coda alla fascia dell'anno. */
+  altriNumeri?: ReactNode;
+  /** Ciò che viene subito sotto i numeri dell'anno. */
+  dopoNumeri?: ReactNode;
   /** Rate mensili dei finanziamenti attivi (cg_loans): secondo pareggio. */
   rateFinanziamenti?: number;
   /** Dati per il capitale circolante (cap. 26): acconti medi e ciclo reale. */
@@ -68,7 +76,11 @@ interface CostsStatsCardsProps {
   categoryDistribution?: { name: string; value: number }[];
   availableYears?: number[];
   fixedCostsTrend?: { month: string; pctFixed: number }[];
+  /** Manca finché il margine delle commesse non è stato letto. */
   breakEvenData?: BreakEvenData;
+  /** Quella lettura non è riuscita: al posto del pareggio si dice, col modo di riprovare. */
+  breakEvenNonLetto?: boolean;
+  onRiprovaBreakEven?: () => void;
   /** Costi senza scadenza: fuori da OGNI totale di periodo, dichiarati qui. */
   senzaScadenza?: { count: number; totale: number };
 }
@@ -80,7 +92,7 @@ const PIE_COLORS = [
   "hsl(45 93% 47%)", "hsl(270 67% 58%)", "hsl(200 70% 50%)", "hsl(var(--muted-foreground))",
 ];
 
-export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
+export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, breakEvenNonLetto = false, onRiprovaBreakEven, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
   const t = useT();
   const idDist = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
@@ -102,23 +114,12 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
 
   return (
     <>
-      {/* Testata navy di famiglia: la situazione dell'anno in quattro card
-          in vetro, col selettore anno in chiaro sul blu. */}
-      <div className="overflow-hidden rounded-2xl border border-border shadow-sm">
-        <div className="bg-eic-navy-deep p-4 text-white sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_8px_18px_rgba(249,115,22,0.28)] sm:h-11 sm:w-11">
-                <Target className="h-4 w-4 sm:h-5 sm:w-5" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-orange-100 sm:text-xs">{t("Pianificazione")}</p>
-                <h2 className="mt-0.5 text-base font-semibold text-white sm:text-xl">{t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</h2>
-              </div>
-            </div>
-            {availableYears.length > 2 ? (
+      {/* La situazione dell'anno, col selettore dell'anno a destra. */}
+      <OperationalSummary
+        compatto fascia label={t("Pianificazione")} title={t("Situazione {selectedYear}", { selectedYear: String(selectedYear ?? "") })} icon={Target}
+        destra={availableYears.length > 2 ? (
               <Select value={String(selectedYear)} onValueChange={(v) => onYearChange(Number(v))}>
-                <SelectTrigger className="h-9 w-[100px] border-white/20 bg-white/10 text-white [&>svg]:text-white/70">
+                <SelectTrigger className="h-8 w-auto gap-1 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -131,112 +132,89 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
               <div className="flex gap-1">
                 <Button
                   size="sm"
-                  variant="outline"
-                  className={selectedYear === currentYear ? "border-white bg-card text-eic-navy-deep hover:bg-white" : "border-white/25 bg-white/10 text-white hover:bg-white/20"}
+                  variant={selectedYear === currentYear ? "scelta" : "outline"}
                   onClick={() => onYearChange(currentYear)}
                 >
                   {currentYear}
                 </Button>
                 <Button
                   size="sm"
-                  variant="outline"
-                  className={selectedYear === currentYear - 1 ? "border-white bg-card text-eic-navy-deep hover:bg-white" : "border-white/25 bg-white/10 text-white hover:bg-white/20"}
+                  variant={selectedYear === currentYear - 1 ? "scelta" : "outline"}
                   onClick={() => onYearChange(currentYear - 1)}
                 >
                   {currentYear - 1}
                 </Button>
               </div>
             )}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:mt-5 sm:gap-3 xl:grid-cols-4">
-            <NavyStatCard
-              label={t("Totale {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
-              value={formatCurrency(yearlyStats.total)}
-              sub={`${yearlyStats.count} costi · senza IVA`}
-              icon={WalletCards}
-              tone="text-orange-100"
-            />
-            <NavyStatCard
-              label={t("Pagato")}
-              value={formatCurrency(yearlyStats.totalPaid)}
-              sub={`${yearlyStats.pctPaid}% del totale · ${yearlyStats.paidCount} pagati`}
-              icon={CheckCircle2}
-              tone="text-emerald-200"
-              onClick={() => handleCardClick("sostenuti")}
-              active={activeStatusTab === "sostenuti"}
-            />
-            <NavyStatCard
-              label={t("Da pagare")}
-              value={formatCurrency(yearlyStats.totalUnpaid)}
-              sub={`${100 - yearlyStats.pctPaid}% rimanente`}
-              icon={Clock}
-            />
-            <NavyStatCard
-              label={t("Scaduti")}
-              value={formatCurrency(yearlyStats.totalOverdue)}
-              sub={`${yearlyStats.overdueCount} da saldare`}
-              icon={AlertTriangle}
-              tone={yearlyStats.overdueCount > 0 ? "text-orange-300" : "text-emerald-200"}
-              onClick={() => handleCardClick("in_ritardo")}
-              active={activeStatusTab === "in_ritardo"}
-            />
-          </div>
-        </div>
-      </div>
+      >
+        <OperationalSummaryMetric
+          label={t("Totale {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+          value={formatCurrency(yearlyStats.total)}
+          hint={yearlyStats.personaleStimato ? t("Di cui personale stimato") + " " + formatCurrency(yearlyStats.personaleStimato) : `${yearlyStats.count} costi · senza IVA`}
+          tone="blue"
+        />
+        <OperationalSummaryMetric
+          label={t("Saldato")}
+          value={formatCurrency(yearlyStats.totalPaid)}
+          hint={`${yearlyStats.pctPaid}% escluse stime del personale · ${yearlyStats.paidCount} pagati · ${t("senza IVA")}`}
+          tone="blue"
+          onClick={() => handleCardClick("sostenuti")}
+          active={activeStatusTab === "sostenuti"}
+        />
+        <OperationalSummaryMetric label={t("Aperto")} value={formatCurrency(yearlyStats.totalUnpaid)} hint={`${t("Prima dei pagamenti parziali")} · ${t("senza IVA")}`} tone="blue" />
+        <OperationalSummaryMetric
+          label={t("Scaduto")}
+          value={formatCurrency(yearlyStats.totalOverdue)}
+          hint={`${yearlyStats.overdueCount} da saldare · ${t("senza IVA")}`}
+          tone="orange"
+          onClick={() => handleCardClick("in_ritardo")}
+          active={activeStatusTab === "in_ritardo"}
+        />
+        {altriNumeri}
+      </OperationalSummary>
+      {dopoNumeri}
 
       {/* Card periodo cliccabili. "Sostenuti" e "Da pagare (scaduti)" non ci
           sono più: erano gli stessi numeri di "Pagato" e "Scaduti" qui sopra,
           che ora sono cliccabili loro. Dieci riquadri → otto. */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <button
-          type="button"
-          className={`p-4 rounded-lg border text-left transition-all hover:shadow-md ${activeStatusTab === "previsti" ? "ring-2 ring-blue-500 bg-blue-100 dark:bg-blue-900/20 border-blue-400" : "bg-blue-50 dark:bg-blue-900/10 border-blue-200 dark:border-blue-800"}`}
-          onClick={() => handleCardClick("previsti")}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <TrendingUp className="h-4 w-4 text-blue-600" />
-            <span className="text-xs font-medium">{t("Previsti nel {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</span>
-          </div>
-          <p className="text-xl font-bold text-blue-600 tabular-nums">{formatCurrency(yearlyStats.totalPrevisti)}</p>
-          <p className="text-[10px] text-muted-foreground">{t("{previstiCount} da pagare, non scaduti", { previstiCount: String(yearlyStats.previstiCount ?? "") })}</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <button type="button" className="eic-numero" aria-pressed={activeStatusTab === "previsti"} onClick={() => handleCardClick("previsti")}>
+          <ContenutoNumero
+            icon={TrendingUp}
+            valore={formatCurrency(yearlyStats.totalPrevisti)}
+            etichetta={t("Previsti nel {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+            nota={t("{previstiCount} da pagare, non scaduti", { previstiCount: String(yearlyStats.previstiCount ?? "") })}
+          />
         </button>
 
-        <button
-          type="button"
-          className={`p-4 rounded-lg border text-left transition-all hover:shadow-md ${activeStatusTab === "in_scadenza" ? "ring-2 ring-orange-500 bg-orange-100 dark:bg-orange-900/20 border-orange-400" : "bg-orange-50 dark:bg-orange-900/10 border-orange-200 dark:border-orange-800"}`}
-          onClick={() => handleCardClick("in_scadenza")}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <Clock className="h-4 w-4 text-orange-600" />
-            <span className="text-xs font-medium">{t("In scadenza (7gg)")}</span>
-          </div>
-          <p className="text-xl font-bold text-orange-600 tabular-nums">{formatCurrency(yearlyStats.totalExpiringSoon)}</p>
-          <p className="text-[10px] text-muted-foreground">{t("{expiringSoonCount} in scadenza", { expiringSoonCount: String(yearlyStats.expiringSoonCount ?? "") })}</p>
+        <button type="button" className="eic-numero" data-colore={yearlyStats.expiringSoonCount > 0 ? "arancio" : undefined} aria-pressed={activeStatusTab === "in_scadenza"} onClick={() => handleCardClick("in_scadenza")}>
+          <ContenutoNumero
+            icon={Clock}
+            valore={formatCurrency(yearlyStats.totalExpiringSoon)}
+            etichetta={t("In scadenza (7gg)")}
+            nota={t("{expiringSoonCount} in scadenza", { expiringSoonCount: String(yearlyStats.expiringSoonCount ?? "") })}
+          />
         </button>
 
-        <div className="p-4 rounded-lg bg-violet-50 dark:bg-violet-900/10 border border-violet-200 dark:border-violet-800">
-          <div className="flex items-center gap-2 mb-1">
-            <Calculator className="h-4 w-4 text-violet-600" />
-            <span className="text-xs font-medium">{t("IVA detraibile {selectedYear}", { selectedYear: String(selectedYear ?? "") })}</span>
-          </div>
-          <p className="text-xl font-bold text-violet-600 tabular-nums">{formatCurrency(yearlyStats.vatYear)}</p>
-          <p className="text-[10px] text-muted-foreground">{t("di cui da pagare: {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}</p>
+        <div className="eic-numero">
+          <ContenutoNumero
+            icon={Calculator}
+            valore={formatCurrency(yearlyStats.vatYear)}
+            etichetta={t("IVA stimata sulle spese {selectedYear}", { selectedYear: String(selectedYear ?? "") })}
+            nota={t("su spese aperte {vatYearUnpaid}", { vatYearUnpaid: formatCurrency(yearlyStats.vatYearUnpaid) })}
+          />
         </div>
 
         {/* Al posto del vecchio "Scostamento" (previsti futuri − pagato storico:
             due grandezze non confrontabili): i costi che NESSUN totale può
             contenere perché senza scadenza, resi visibili e cliccabili. */}
-        <button
-          type="button"
-          className={`p-4 rounded-lg border text-left transition-all hover:shadow-md ${activeStatusTab === "senza_scadenza" ? "ring-2 ring-slate-500 bg-muted dark:bg-slate-900/20 border-slate-400" : "bg-muted/50 dark:bg-slate-900/10 border-border dark:border-slate-700"}`}
-          onClick={() => handleCardClick("senza_scadenza")}
-        >
-          <div className="flex items-center gap-2 mb-1">
-            <ArrowUpDown className="h-4 w-4 text-muted-foreground" />
-            <span className="text-xs font-medium">{t("Senza scadenza")}</span>
-          </div>
-          <p className="text-xl font-bold text-muted-foreground dark:text-slate-200 tabular-nums">{formatCurrency(senzaScadenza?.totale ?? 0)}</p>
-          <p className="text-[10px] text-muted-foreground">{t("{n} costi fuori dai totali di periodo · importo senza IVA", { n: senzaScadenza?.count ?? 0 })}</p>
+        <button type="button" className="eic-numero" aria-pressed={activeStatusTab === "senza_scadenza"} onClick={() => handleCardClick("senza_scadenza")}>
+          <ContenutoNumero
+            icon={ArrowUpDown}
+            valore={formatCurrency(senzaScadenza?.totale ?? 0)}
+            etichetta={t("Senza scadenza")}
+            nota={t("{n} costi fuori dai totali di periodo · importo senza IVA", { n: senzaScadenza?.count ?? 0 })}
+          />
         </button>
       </div>
 
@@ -255,7 +233,7 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
             </div>
             <div className="flex gap-1">
               <Button
-                variant={chartView === "current" ? "default" : "outline"}
+                variant={chartView === "current" ? "scelta" : "outline"}
                 size="sm"
                 className="gap-1 text-xs"
                 onClick={() => setChartView("current")}
@@ -264,7 +242,7 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
                 {t("Dettaglio")}
               </Button>
               <Button
-                variant={chartView === "comparison" ? "default" : "outline"}
+                variant={chartView === "comparison" ? "scelta" : "outline"}
                 size="sm"
                 className="gap-1 text-xs"
                 onClick={() => setChartView("comparison")}
@@ -415,11 +393,22 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
       )}
 
       {/* Break-even Card */}
+      {!breakEvenData && (breakEvenNonLetto ? (
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <span><strong>{t("Break-even mensile")}</strong> · {t("Margine dei cantieri non disponibile in questo momento.")}</span>
+            <Button variant="outline" size="sm" onClick={onRiprovaBreakEven}>{t("Riprova")}</Button>
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <Skeleton className="h-64 w-full rounded-xl" />
+      ))}
       {breakEvenData && (
         <Card className={cn(
           "border-2",
           breakEvenData.status === "above" && "border-green-400 bg-green-50 dark:bg-green-900/10",
-          breakEvenData.status === "near"  && "border-orange-400 bg-orange-50 dark:bg-orange-900/10",
+          breakEvenData.status === "near"  && "border-allerta-400 bg-allerta-50 dark:bg-allerta-900/10",
           breakEvenData.status === "below" && "border-red-400 bg-red-50 dark:bg-red-900/10",
         )}>
           <CardContent className="p-4">
@@ -430,7 +419,7 @@ export function CostsStatsCards({ monthlyDistribution, yearlyStats, selectedYear
               </div>
               <Badge className={cn(
                 breakEvenData.status === "above" && "bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300",
-                breakEvenData.status === "near"  && "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
+                breakEvenData.status === "near"  && "bg-allerta-100 text-allerta-800 dark:bg-allerta-500/15 dark:text-allerta-300",
                 breakEvenData.status === "below" && "bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300",
               )}>
                 {breakEvenData.status === "above" ? t("Coperto ✓") : breakEvenData.status === "near" ? t("Quasi coperto") : t("Sotto break-even")}

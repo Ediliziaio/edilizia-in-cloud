@@ -1,9 +1,9 @@
-import { cn } from "@/lib/utils";
-import { UniformSelect } from "@/components/ui/uniform-select";
 /**
  * Tab Squadre della pagina Squadre e calendari lavori: la tabella, il dialog, e per ogni
  * squadra il collegamento al suo calendario Google (facoltativo).
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Pencil, Trash2, HardHat, FileText, Users } from "lucide-react";
@@ -153,27 +153,30 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
+        <p className="hidden text-sm text-muted-foreground sm:block">
           {t("Calendari delle squadre interne ed esterne. Componenti e responsabile delle interne si gestiscono in Manodopera e Mezzi.")}
         </p>
-        <Button
-          disabled={!canWrite}
-          onClick={() => {
-            setInModifica(null);
-            setDialogOpen(true);
-          }}
-          className="gap-2"
-        >
-          <Plus className="h-4 w-4" /> {t("Nuova squadra esterna")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuova squadra esterna"), onClick: () => { setInModifica(null); setDialogOpen(true); }, disabled: !canWrite }}>
+          <Button
+            disabled={!canWrite}
+            onClick={() => {
+              setInModifica(null);
+              setDialogOpen(true);
+            }}
+            size="sm"
+            className="shrink-0 gap-2"
+          >
+            <Plus className="h-4 w-4" /> {t("Nuova squadra esterna")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
-      {!isLoading && !isError && <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("Riepilogo squadre")}>
+      {!isLoading && !isError && <div className="flex flex-wrap gap-2" role="group" aria-label={t("Riepilogo squadre")}>
         {[
+          { value: "tutte", titolo: t("Tutte"), count: squadre.length },
           { value: "interna", titolo: t("Interne"), count: squadre.filter(s => s.kind === "interna").length },
           { value: "esterna", titolo: t("Esterne"), count: squadre.filter(s => (s.kind ?? "esterna") === "esterna").length },
-          { value: "tutte", titolo: t("Tutte"), count: squadre.length },
-        ].map(r => <button key={r.value} type="button" onClick={() => { setTipo(r.value); setCerca(""); togliRichiesta(); }} aria-pressed={!selezionata && tipo === r.value} className={`rounded-lg border bg-card px-3 py-2 text-left transition hover:border-primary/40 ${!selezionata && tipo === r.value ? "border-primary bg-primary/5" : ""}`}><span className="block text-xs text-muted-foreground">{r.titolo}</span><span className="block text-xl font-semibold tabular-nums">{r.count}</span></button>)}
+        ].map(r => <button key={r.value} type="button" onClick={() => { setTipo(r.value); setCerca(""); togliRichiesta(); }} aria-pressed={!selezionata && tipo === r.value} className={`inline-flex h-10 items-center gap-1.5 rounded-md sm:h-8 border bg-card px-3 text-xs transition hover:border-primary/40 ${!selezionata && tipo === r.value ? "border-primary bg-primary/5 font-medium" : ""}`}>{r.titolo}<span className="tabular-nums text-muted-foreground">{r.count}</span></button>)}
       </div>}
       {erroreInterne && vedeOperai && <div role="alert" className="rounded-lg border p-3 text-sm">{t("Composizione delle squadre interne non disponibile: non significa che siano vuote.")} <Button size="sm" variant="ghost" onClick={() => rileggiInterne()}>{t("Rileggi componenti")}</Button></div>}
       {erroreDitte && <div role="alert" className="rounded-lg border p-3 text-sm">{t("Accessi delle ditte non disponibili.")} <Button size="sm" variant="ghost" onClick={() => rileggiDitte()}>{t("Rileggi ditte")}</Button></div>}
@@ -219,16 +222,6 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
               onChange={(e) => { setCerca(e.target.value); togliRichiesta(); }}
               className="h-8 min-w-0 basis-full text-xs sm:basis-auto sm:w-72 sm:flex-none"
             />
-            <UniformSelect
-              aria-label={t("Tipo di squadra")}
-              value={selezionata ? "tutte" : tipo}
-              onChange={(e) => { setTipo(e.target.value); togliRichiesta(); }}
-              className="h-8 rounded-md border bg-background px-3 text-xs"
-            >
-              <option value="tutte">{t("Tutte le squadre")}</option>
-              <option value="interna">{t("Interne")}</option>
-              <option value="esterna">{t("Esterne")}</option>
-            </UniformSelect>
             <span role="status" className="text-xs text-muted-foreground">{t("{n} di {n2} squadre", { n: visibili.length, n2: ordinate.length })}</span>
             {vedeOperai && (
               <Button
@@ -274,8 +267,8 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
               .
             </p>
           )}
-          <div className="overflow-x-auto rounded-md border">
-            <Table className={compact ? "block" : "block lg:table"}>
+          <div className="overflow-x-auto rounded-md border bg-card">
+            <TabellaASchede come={Table} className={compact ? "tabella-libera block" : "block lg:table"}>
               <TableHeader className={compact ? "hidden" : "hidden lg:table-header-group"}>
                 <TableRow>
                   <TableHead>{t("Squadra")}</TableHead>
@@ -288,7 +281,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                   <TableHead className="w-32" />
                 </TableRow>
               </TableHeader>
-              <TableBody className={compact ? "grid gap-2 bg-muted/20 p-2" : "block lg:table-row-group"}>
+              <TableBody className={compact ? "block divide-y" : "block lg:table-row-group"}>
                 {visibili.map((s) => {
                   const stato = statoSyncSquadra({
                     google_calendar_id: s.google_calendar_id ?? null,
@@ -302,50 +295,44 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                   return (
                     <TableRow
                       key={s.id}
-                      className={`grid grid-cols-2 gap-2 p-3 [&>td]:block [&>td]:p-1 ${compact ? "rounded-lg border bg-card lg:grid-cols-[minmax(12rem,1fr)_auto_auto_auto] lg:items-center lg:gap-x-2 lg:px-3 lg:py-2 lg:[&>td]:p-0" : "lg:table-row lg:p-0 lg:[&>td]:table-cell lg:[&>td]:p-4"} ${s.is_active ? "" : "opacity-60"}`}
+                      className={`${compact ? "flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2 [&>td]:block [&>td]:p-0" : "grid grid-cols-2 gap-2 p-3 [&>td]:block [&>td]:p-1 lg:table-row lg:p-0 lg:[&>td]:table-cell lg:[&>td]:p-4"} ${s.is_active ? "" : "opacity-60"}`}
                     >
-                      {/* Da computer (versione a schede) una squadra è una riga sola: nome, calendario, stato, azioni
-                          (25/11/2026). Prima ogni pezzo aveva la sua riga e la scheda era alta il doppio. */}
-                      <TableCell className={compact ? "col-span-2 lg:col-span-1" : "col-span-2"}>
-                        <span className="flex flex-wrap items-center gap-2 break-words font-medium">
+                      {/* Una squadra è una riga sola: nome a sinistra, comandi a destra; il calendario Google va a capo dove
+                          non ci sta. Con la griglia a quattro colonne la ditta spingeva i comandi sotto, a metà riga (22/12/2026). */}
+                      <TableCell className={compact ? "min-w-0 flex-1 basis-40" : "col-span-2"}>
+                        <span className="flex items-start gap-2 font-medium">
                           <span
-                            className="inline-block h-3 w-3 shrink-0 rounded-full"
+                            className="mt-1 inline-block h-3 w-3 shrink-0 rounded-full"
                             style={{ backgroundColor: s.color ?? "#94a3b8" }}
                           />
-                          {s.name}
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                          <span className="min-w-0 break-words">{s.name}</span>
                           {compact && <Badge variant="outline" className="text-xs font-normal">{t(SQUADRA_KIND_LABEL[s.kind ?? "esterna"])}</Badge>}
                           {!s.is_active && (
                             <Badge variant="outline" className="text-xs">
                               {t("inattiva")}
                             </Badge>
                           )}
+                          </span>
                         </span>
                         {s.kind === "interna" && vedeOperai && (composizione ? <p className="mt-1 text-xs text-muted-foreground">{t(composizione.componenti.length === 1 ? "{n} operaio" : "{n} operai", { n: composizione.componenti.length })} · {composizione.responsabile ? t("Responsabile: {valore}", { valore: [composizione.responsabile.nome, composizione.responsabile.cognome].filter(Boolean).join(" ") }) : t("Responsabile da assegnare")}</p> : caricoInterne && s.is_active ? <p className="mt-1 text-xs text-muted-foreground" role="status">{t("Caricamento componenti…")}</p> : null)}
                         {s.kind !== "interna" && s.contact_name && <p className="mt-1 text-xs text-muted-foreground">{t("Referente: {contact_name}", { contact_name: String(s.contact_name ?? "") })}</p>}
-                        {s.kind === "interna" &&
-                          (vedeOperai ? (
-                            <Button
-                              asChild
-                              variant="link"
-                              size="sm"
-                              className="mt-1 h-auto px-0"
-                            >
-                              <Link to={percorsoSquadra(SQUADRE_OPERAI, s.id)}>
-                                <Users className="mr-1 h-3.5 w-3.5" />
-                                {t("Componenti e responsabile")}
-                              </Link>
-                            </Button>
-                          ) : (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              {t("Componenti gestiti da chi ha accesso agli operai.")}
-                            </p>
-                          ))}
+                        {compact && s.kind !== "interna" && (accesso || erroreDitte) && (
+                          <p className="mt-0.5 break-words text-xs text-muted-foreground">
+                            {t("Accesso della ditta")}: {accesso ? (accesso.user_email ?? accesso.ragione_sociale) : t("Non disponibile")}
+                          </p>
+                        )}
+                        {s.kind === "interna" && !vedeOperai && (
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            {t("Componenti gestiti da chi ha accesso agli operai.")}
+                          </p>
+                        )}
                       </TableCell>
                       <TableCell className={compact ? "!hidden" : "text-xs text-muted-foreground lg:text-sm"}>
                         {t(SQUADRA_KIND_LABEL[s.kind ?? "esterna"])}
                       </TableCell>
                       <TableCell
-                        className={`text-xs text-muted-foreground lg:text-sm ${compact ? "col-span-2" : ""} ${accesso || erroreDitte ? "" : compact ? "!hidden" : "max-lg:!hidden"}`}
+                        className={`text-xs text-muted-foreground lg:text-sm ${compact ? "!hidden" : accesso || erroreDitte ? "" : "max-lg:!hidden"}`}
                       >
                         {accesso
                           ? (accesso.user_email ?? accesso.ragione_sociale)
@@ -355,7 +342,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                         className={
                           senzaAccountGoogle
                             ? compact ? "!hidden" : "col-span-2 max-lg:!hidden"
-                            : compact ? "col-span-2 lg:col-span-1" : "col-span-2"
+                            : compact ? "order-last basis-full lg:order-none lg:basis-auto" : "col-span-2"
                         }
                       >
                         {senzaAccountGoogle && (
@@ -410,11 +397,11 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className={compact ? "col-start-1 self-center lg:col-start-auto" : undefined}>
+                      <TableCell className={compact && stato === "non_collegata" ? "!hidden" : undefined}>
                         <div className="flex flex-wrap items-center gap-2">
-                          {/* «Nessun calendario» ripeteva le tendine vuote accanto: nella riga da computer resta
-                              solo quando c'è qualcosa da dire (attiva, spenta, errore). */}
-                          <Badge className={cn(STATO_CLASSE[stato], compact && stato === "non_collegata" && "lg:hidden")}>
+                          {/* «Nessun calendario» ripete le tendine vuote accanto: nella riga compatta la cella
+                              compare solo quando c'è qualcosa da dire (attiva, spenta, errore). */}
+                          <Badge className={STATO_CLASSE[stato]}>
                             {STATO_SYNC_LABEL[stato]}
                           </Badge>
                           {s.google_calendar_id && (
@@ -436,8 +423,15 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className={compact ? "col-start-2 self-center lg:col-start-auto" : undefined}>
-                        <div className="flex justify-end gap-1">
+                      <TableCell className={compact ? "ml-auto" : undefined}>
+                        <div className="flex justify-end gap-1 [&>*]:h-8 [&>*]:w-8 max-md:[&>*]:h-10 max-md:[&>*]:w-10">
+                          {s.kind === "interna" && vedeOperai && (
+                            <Button asChild variant="ghost" size="icon" title={t("Componenti e responsabile")}>
+                              <Link to={percorsoSquadra(SQUADRE_OPERAI, s.id)} aria-label={`${t("Componenti e responsabile")}: ${s.name}`}>
+                                <Users className="h-4 w-4" />
+                              </Link>
+                            </Button>
+                          )}
                           <Button
                             variant="ghost"
                             size="icon"
@@ -475,7 +469,7 @@ export function SquadreTab({ canManage, compact = false }: { canManage: boolean;
                   );
                 })}
               </TableBody>
-            </Table>
+            </TabellaASchede>
             {!visibili.length && (
               <div className="space-y-2 p-6 text-center text-sm text-muted-foreground">
                 <p>{t("Nessuna squadra corrisponde ai filtri.")}</p>

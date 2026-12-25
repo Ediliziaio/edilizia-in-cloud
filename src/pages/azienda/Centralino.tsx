@@ -1,9 +1,10 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { CentralinoInterni } from "@/components/telephony/CentralinoInterni";
 import { SilvioAssistanceActivities } from "@/components/silvio/SilvioAssistanceActivities";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { Link, useSearchParams } from "react-router-dom";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useCallStats } from "@/hooks/useCentralinoCalls";
 import { useUnifiedAgents } from "@/hooks/useUnifiedAgents";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -20,7 +21,6 @@ import {
   Delete,
   Loader2,
   Settings2,
-  PhoneOutgoing,
   List,
   Headset,
   Grid3X3,
@@ -28,8 +28,10 @@ import {
 import { CentralinoCallHistory } from "@/components/telephony/CentralinoCallHistory";
 import { DisponibilitaOperatore } from "@/components/telephony/DisponibilitaOperatore";
 import { RichiamiCentralino } from "@/components/telephony/RichiamiCentralino";
+import { useOperatorePresenza } from "@/hooks/useOperatorePresenza";
+import { useAuth } from "@/contexts/AuthContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 
 import "@/components/ui/fish-agent-pipeline.css";
 import "./centralino.css";
@@ -44,19 +46,22 @@ import {
   CentralinoStats,
 } from "@/components/telephony/CentralinoMonitor";
 import { CentralinoRules } from "@/components/telephony/CentralinoRules";
-import { Users, Activity, ChartColumn, Clock3, Inbox } from "lucide-react";
+import { Activity, ChartColumn, Inbox } from "lucide-react";
 const PAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#"];
 const SEZIONI = [
   { id: "oggi", label: "Da gestire", icon: Inbox },
   { id: "live", label: "In diretta", icon: Activity },
   { id: "chiamate", label: "Storico", icon: List },
-  { id: "richiami", label: "Richiami", icon: PhoneOutgoing },
-  { id: "interni", label: "Interni", icon: Users },
-  { id: "telefono", label: "Telefono", icon: Grid3X3 },
-  { id: "linee", label: "Linee e AI", icon: Settings2 },
-  { id: "regole", label: "Regole", icon: Clock3 },
-  { id: "statistiche", label: "Statistiche", icon: ChartColumn },
   { id: "attivita", label: "Assistenza", icon: Headset },
+  { id: "telefono", label: "Telefono", icon: Grid3X3 },
+  { id: "statistiche", label: "Statistiche", icon: ChartColumn },
+  { id: "impostazioni", label: "Impostazioni", icon: Settings2 },
+];
+/** Le pagine che si aprono una volta ogni tanto stanno insieme; gli indirizzi restano quelli di sempre. */
+const IMPOSTAZIONI = [
+  { id: "linee", label: "Linee e AI" },
+  { id: "regole", label: "Regole" },
+  { id: "interni", label: "Interni" },
 ];
 
 function fmtDur(s: number) {
@@ -70,119 +75,154 @@ export default function Centralino() {
   const [params, setParams] = useSearchParams();
   const { isAdmin, canViewOrders, canViewMarketingAiAgent, canViewTickets } =
     usePermissions();
+  const { user } = useAuth();
   const canViewCalls = isAdmin || canViewMarketingAiAgent;
   const canViewCallbacks = isAdmin || canViewOrders;
+  // Dal telefono linee e regole non si configurano: resta la rubrica dei colleghi.
+  const isMobile = useIsMobile();
   const sections = SEZIONI.filter(({ id }) =>
-    id === "richiami"
-      ? canViewCallbacks
+    id === "oggi"
+      ? canViewCalls || canViewCallbacks
       : canViewCalls && (id !== "attivita" || canViewTickets),
-  );
+  ).map((s) => s.id === "impostazioni" && isMobile ? { ...s, label: "Interni" } : s);
   const requestedTab =
     params.get("tab") ||
     (centralinoHistoryFilters(params).kind ? "chiamate" : "oggi");
+  const pagina =
+    isMobile ? "interni" : IMPOSTAZIONI.find(({ id }) => id === requestedTab)?.id ?? "linee";
+  const gruppo =
+    requestedTab === "richiami"
+      ? "oggi"
+      : IMPOSTAZIONI.some(({ id }) => id === requestedTab)
+        ? "impostazioni"
+        : requestedTab;
   const phone = useSoftphoneOptional();
-  const activeTab =
-    sections.find(({ id }) => id === requestedTab)?.id ??
-    sections[0]?.id ??
-    "chiamate";
+  const activeTab = sections.find(({ id }) => id === gruppo)?.id ?? "oggi";
   const callbackId = callRecordId(params.get("richiamo"));
 
+  // Su schermi stretti la scheda aperta deve restare in vista nella riga che scorre.
+  const schede = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    schede.current
+      ?.querySelector('[role="tab"][data-state="active"]')
+      ?.scrollIntoView?.({ inline: "center", block: "nearest" });
+  }, [activeTab]);
+
+  // Un clic avvisa due volte (pressione e fuoco): senza questo, Indietro andrebbe premuto due volte.
+  const richiesta = useRef(activeTab);
+  useEffect(() => { richiesta.current = activeTab; }, [activeTab]);
   function changeTab(value: string) {
+    if (value === richiesta.current) return;
+    richiesta.current = value;
     setParams((previous) => {
       const next = new URLSearchParams(previous);
-      next.set("tab", value);
+      next.set("tab", value === "impostazioni" ? (isMobile ? "interni" : "linee") : value);
       next.delete("richiamo");
+      next.delete("vista");
       return next;
     });
   }
 
   return (
-    <div className="eic-workspace centralino space-y-4">
-      <header className="eic-workspace-header eic-motion-enter flex flex-wrap items-center justify-between gap-3 px-3 py-3 sm:px-4">
+    <div className="eic-workspace centralino space-y-3">
+      {isMobile ? (
+        <TestataScheda titolo={t("Centralino")} icona={Phone} />
+      ) : (
+      <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="eic-workspace-icon">
-            <Phone aria-hidden="true" className="size-5" />
-          </span>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {t("Centralino")}
-          </h1>
+          <span className="eic-workspace-icon eic-icona-pagina"><Phone aria-hidden="true" className="size-5" /></span>
+          <h1 className="text-xl font-bold leading-tight tracking-tight">{t("Centralino")}</h1>
         </div>
-        {canViewCalls && (
-          <Button
-            asChild
-            variant="outline"
-            size="sm"
-            className={BOTTONE_SECONDARIO}
-          >
-            <Link to="?tab=linee">
-              <Settings2 /> {t("Numeri e collegamenti")}
-            </Link>
-          </Button>
-        )}
+        {canViewCalls && <StatoOperatore />}
       </header>
-      {phone?.listening && (
-        <p role="status" className="text-sm font-medium text-emerald-700">
-          {t("Ricezione browser attiva")} ·{" "}
-          <Link to="?tab=telefono" className="underline">
-            {t("Gestisci")}
-          </Link>
-        </p>
       )}
       <Tabs value={activeTab} onValueChange={changeTab}>
-        <div className="min-w-0 overflow-x-auto px-1 py-1">
+        <div ref={schede} className="centralino-schede eic-barra-fissa">
           <WorkspaceTabs
             items={sections.map((s) => ({ ...s, label: t(s.label) }))}
             selected={activeTab}
             label={t("Sezioni del centralino")}
-            className="w-max"
+            onCambia={changeTab}
           />
         </div>
+        {isMobile && canViewCalls && <div className="mt-3"><StatoOperatore /></div>}
+        {phone?.listening && (
+          <p role="status" className="text-sm font-medium text-emerald-700">
+            {t("Ricezione browser attiva")} ·{" "}
+            <Link to="?tab=telefono" className="underline">
+              {t("Gestisci")}
+            </Link>
+          </p>
+        )}
+        <TabsContent value="oggi" className="mt-3">
+          {canViewCalls && !callbackId ? (
+            <CentralinoQueue />
+          ) : (
+            <RichiamiCentralino callbackId={callbackId} mioId={user?.id} />
+          )}
+        </TabsContent>
         {canViewCalls && (
           <>
-            <TabsContent value="interni" className="mt-4"><CentralinoInterni canVerify={isAdmin}/></TabsContent>
-            <TabsContent value="live" className="mt-4">
+            <TabsContent value="live" className="mt-3">
               <CentralinoLive />
             </TabsContent>
-            <TabsContent value="regole" className="mt-4">
-              <CentralinoRules />
-            </TabsContent>
-            <TabsContent value="statistiche" className="mt-4">
+            <TabsContent value="statistiche" className="mt-3">
               <CentralinoStats />
+            </TabsContent>
+            <TabsContent value="impostazioni" className="mt-3 space-y-3">
+              <nav aria-label="Impostazioni del centralino" className="centralino-scelta max-md:!hidden">
+                {IMPOSTAZIONI.map(({ id, label }) => (
+                  <Link key={id} to={`?tab=${id}`} aria-current={pagina === id ? "page" : undefined}>
+                    {t(label)}
+                  </Link>
+                ))}
+              </nav>
+              {pagina === "interni" ? (
+                <CentralinoInterni canVerify={isAdmin} />
+              ) : pagina === "regole" ? (
+                <CentralinoRules />
+              ) : (
+                <CentralinoLines />
+              )}
             </TabsContent>
           </>
         )}
         {canViewCalls && (
-          <TabsContent value="oggi" className="mt-4">
-            <CentralinoQueue />
-          </TabsContent>
-        )}
-        {canViewCalls && (
-          <TabsContent value="linee" className="mt-4">
-            <CentralinoLines />
-          </TabsContent>
-        )}
-        {canViewCalls && (
-          <TabsContent value="chiamate" className="mt-4">
+          <TabsContent value="chiamate" className="mt-3">
             <CentralinoChiamate />
           </TabsContent>
         )}
-        {canViewCallbacks && (
-          <TabsContent value="richiami" className="mt-4">
-            <RichiamiCentralino callbackId={callbackId} />
-          </TabsContent>
-        )}
         {canViewCalls && (
-          <TabsContent value="telefono" className="mt-4">
+          <TabsContent value="telefono" className="mt-3">
             <CentralinoTelefono />
           </TabsContent>
         )}
         {canViewCalls && canViewTickets && (
-          <TabsContent value="attivita" className="mt-4">
+          <TabsContent value="attivita" className="mt-3">
             <SilvioAssistanceActivities />
           </TabsContent>
         )}
       </Tabs>
     </div>
+  );
+}
+
+/** Se ricevo o no le chiamate si vede da ogni scheda, non solo da «Telefono». */
+function StatoOperatore() {
+  const { disponibile, caricamento, errorePersonale } = useOperatorePresenza();
+  if (caricamento || errorePersonale) return null;
+  return (
+    <Link
+      to="?tab=telefono"
+      className={`inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium ${
+        disponibile
+          ? "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+          : "bg-card text-muted-foreground"
+      }`}
+    >
+      <span aria-hidden="true" className={`size-2 rounded-full ${disponibile ? "bg-emerald-600" : "bg-slate-400"}`} />
+      {disponibile ? "Ricevi le chiamate" : "Non ricevi chiamate"}
+    </Link>
   );
 }
 
@@ -194,39 +234,35 @@ function CentralinoChiamate() {
     centralinoHistoryFilters(params),
   );
   const stats = logs && [
-    { label: t("Oggi"), value: logs.total },
+    { label: "Chiamate oggi", value: logs.total },
     { label: t("Senza risposta"), value: logs.missed },
     { label: t("Completate"), value: logs.completed },
-    { label: t("Durata"), value: fmtDur(logs.seconds) },
+    { label: "Tempo al telefono", value: fmtDur(logs.seconds) },
   ];
 
   return (
-    <div className="max-w-6xl space-y-3">
+    <div className="space-y-3">
       {isError && <p role="alert">{t("Riepilogo non disponibile")}</p>}
       {stats && (
         <dl
           aria-label={t("Riepilogo delle chiamate recenti")}
-          className="eic-workspace-header grid grid-cols-2 gap-x-4 gap-y-1 px-3 py-2 sm:grid-cols-4"
+          className="eic-workspace-header grid grid-cols-2 gap-x-4 gap-y-0 px-3 py-1.5 sm:grid-cols-4"
         >
           {stats.map(({ label, value }) => (
             <div key={label} className="flex flex-wrap items-baseline gap-x-2">
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="order-first text-lg font-semibold tabular-nums text-sky-950 dark:text-sky-100">
+              <dd className="order-first text-lg font-semibold tabular-nums">
                 {value}
               </dd>
             </div>
           ))}
         </dl>
       )}
-      <Card>
-        <CardContent className="min-w-0 p-4 sm:p-5">
-          <CentralinoCallHistory
-            agentOptions={agents.filter(
-              (agent) => agent.tipo === "vocale" || agent.tipo === "campagna",
-            )}
-          />
-        </CardContent>
-      </Card>
+      <CentralinoCallHistory
+        agentOptions={agents.filter(
+          (agent) => agent.tipo === "vocale" || agent.tipo === "campagna",
+        )}
+      />
     </div>
   );
 }
@@ -240,7 +276,7 @@ function CentralinoTelefono() {
     !!softphone && !!number.trim() && !callBusy && !softphone.listening;
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       {!softphone && (
         <p
           role="status"

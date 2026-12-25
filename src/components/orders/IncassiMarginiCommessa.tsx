@@ -1,6 +1,6 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { WalletCards } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { ChevronDown, WalletCards } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCommercialiCommessa, type OrderSalesperson } from "@/hooks/useCommercialiCommessa";
 import { useRitenuteBonificiCommessa } from "@/hooks/useRitenuteBonifici";
@@ -14,10 +14,36 @@ import { quadraturaCassaCommessa, riepilogoBonificiCommessa } from "@/lib/orders
 import type { FatturaCommessa } from "@/lib/orders/fattureCommessa";
 import type { OrderDetailSection } from "@/lib/orders/detailNavigation";
 import type { Installment } from "@/lib/orderUtils";
-import { useIvaCommessa } from "./IvaCommessa";
+import { IvaCommessa, useIvaCommessa } from "./IvaCommessa";
+import { RitenuteTab } from "@/components/ritenute/RitenuteTab";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TestataSezione } from "./SezioneCommessa";
 
 type Traduci = ReturnType<typeof useT>;
+type Dettaglio = "section-iva-commessa" | "section-ritenute";
+
+/** Il dettaglio chiesto dal link (#section-iva-commessa, #section-ritenute), se ce n'è uno. */
+function useDettaglioDalLink(): Dettaglio | null {
+  const { hash, search } = useLocation();
+  const sezione = hash.slice(1) || new URLSearchParams(search).get("section");
+  return sezione === "section-iva-commessa" || sezione === "section-ritenute" ? sezione : null;
+}
+
+/**
+ * IVA e ritenute per chi non vede il riquadro completo (gli mancano gli importi o i costi, oppure i
+ * totali degli incassi sono da verificare). Le ritenute si gestiscono comunque da qui.
+ */
+export function IvaRitenuteCommessa({ orderId, conIva }: { orderId: string; conIva: boolean }) {
+  const dalLink = useDettaglioDalLink();
+  return <div className="space-y-2">
+    {conIva && <div id="section-iva-commessa" className="scroll-mt-24">
+      <IvaCommessa orderId={orderId} compatta aperta={dalLink === "section-iva-commessa"} />
+    </div>}
+    <div id="section-ritenute" className="scroll-mt-24">
+      <RitenuteTab orderId={orderId} aperta={dalLink === "section-ritenute"} />
+    </div>
+  </div>;
+}
 
 interface Props {
   orderId: string;
@@ -76,6 +102,10 @@ export function IncassiMarginiCommessa({
     commerciali={commerciali} apriRegistroBancario={apriRegistroBancario && conRitenuteBancarie}
     rate={rate} documenti={documenti} statoIncassi={statoIncassi}
     residuoContratto={residuoContratto} incassato={incassato} vaiA={vaiA}
+    dettagli={{
+      "section-iva-commessa": () => <IvaCommessa orderId={orderId} soloDettaglio />,
+      "section-ritenute": () => <RitenuteTab orderId={orderId} soloDettaglio />,
+    }}
   />;
 }
 
@@ -89,14 +119,27 @@ type DatiQuadro = Omit<Props, "orderId" | "conCommerciali" | "conRitenuteBancari
   bonifici: ReturnType<typeof riepilogoBonificiCommessa>;
   statoBonifici: Props["statoIncassi"] | "riservato";
   commerciali: OrderSalesperson[];
+  /** Il calcolo dell’IVA e la gestione delle garanzie: si aprono qui sotto, non in un’altra scheda. */
+  dettagli: Record<Dettaglio, () => ReactNode>;
 };
 
 export function QuadroIncassiMargini({
   saldi, aliquota, ivaInCaricamento, trattenuteSal, trattenuteCliente, trattenuteSubappalti,
   bonifici, statoBonifici, commerciali, apriRegistroBancario, rate, documenti, statoIncassi,
-  residuoContratto, incassato, vaiA,
+  residuoContratto, incassato, vaiA, dettagli,
 }: DatiQuadro) {
   const t = useT();
+  const dalLink = useDettaglioDalLink();
+  const [aperto, setAperto] = useState<Dettaglio | null>(dalLink);
+  // Un link nuovo a pagina già aperta apre il suo dettaglio.
+  const [linkSeguito, setLinkSeguito] = useState(dalLink);
+  if (dalLink !== linkSeguito) { setLinkSeguito(dalLink); if (dalLink) setAperto(dalLink); }
+  const comandoDettaglio = (quale: Dettaglio, testo: string) => (
+    <button type="button" className={`${collegamento} inline-flex items-center gap-1`} aria-expanded={aperto === quale}
+      aria-controls="dettaglio-iva-trattenute" onClick={() => setAperto(aperto === quale ? null : quale)}>
+      {testo}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${aperto === quale ? "rotate-180" : ""}`} aria-hidden />
+    </button>
+  );
   const quadratura = quadraturaCassaCommessa(residuoContratto, rate, documenti, trattenuteSal, aliquota);
   const nomi = commerciali.map(({ salesperson }) => `${salesperson.first_name} ${salesperson.last_name}`.trim()).filter(Boolean);
   const provvigioni = commerciali.reduce((totale, riga) =>
@@ -104,36 +147,34 @@ export function QuadroIncassiMargini({
   const collegamento = "text-xs font-medium text-primary hover:underline";
 
   return (
-    <section aria-labelledby="titolo-iva-trattenute-cassa" className="rounded-xl border bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <h3 id="titolo-iva-trattenute-cassa" className="flex items-center gap-2 text-base font-semibold">
-          <WalletCards className="h-4 w-4 text-primary" aria-hidden /> {t("IVA, trattenute e cassa")}
-        </h3>
-        {nomi.length > 0 && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><button type="button" className="text-left text-sm text-muted-foreground hover:text-primary"
+    <section aria-labelledby="titolo-iva-trattenute-cassa" className="overflow-hidden rounded-2xl border bg-card">
+      <header className="border-b p-3 sm:px-4">
+        <TestataSezione livello="h3" idTitolo="titolo-iva-trattenute-cassa" icona={<WalletCards />} titolo={t("IVA, trattenute e cassa")}
+          azioni={nomi.length > 0 && <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1"><button type="button" className="text-left text-sm text-muted-foreground hover:text-primary"
           onClick={() => vaiA("section-provvigioni")}>
           {nomi.length === 1 ? t("Commerciale") : t("Commerciali")} <strong className="text-foreground">{nomi.join(", ")}</strong>
         </button>
           <span className="text-sm text-muted-foreground">{nomi.length === 1 ? t("Provvigione") : t("Provvigioni")} <strong className="text-foreground tabular-nums">{formatCurrency(provvigioni)}</strong></span>
-        </div>}
+        </div>} />
       </header>
       <div className="grid grid-cols-1 gap-px bg-border lg:grid-cols-3">
-        <div className="space-y-2 bg-background px-4 py-3">
+        <div id="section-iva-commessa" className="scroll-mt-40 space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("IVA della commessa")}</h4>
           {saldi ? <dl className="space-y-1.5">
             <Importo voce={t("Ad oggi")}>{saldi.senzaFatture ? t("Nessuna fattura rilevata") : testoSaldo(saldi.oggi, t)}</Importo>
             <Importo voce={t("Stima finale")}>{testoSaldo(saldi.fine, t)}</Importo>
           </dl> : <p className="text-sm text-muted-foreground">{ivaInCaricamento ? t("Caricamento…") : t("Dati IVA non disponibili")}</p>}
-          <button type="button" className={collegamento} onClick={() => vaiA("section-iva-commessa")}>{t("Dettaglio IVA")}</button>
+          {comandoDettaglio("section-iva-commessa", t("Dettaglio IVA"))}
         </div>
-        <div className="space-y-2 bg-background px-4 py-3">
+        <div id="section-ritenute" className="scroll-mt-40 space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("Ritenute di garanzia")}</h4>
           <dl className="space-y-1.5">
             <Importo voce={t("Trattenute dal cliente")}>{trattenuteCliente}</Importo>
             <Importo voce={t("Da svincolare ai subappaltatori")}>{trattenuteSubappalti}</Importo>
           </dl>
-          <button type="button" className={collegamento} onClick={() => vaiA("section-ritenute")}>{t("Dettaglio garanzie e svincoli")}</button>
+          {comandoDettaglio("section-ritenute", t("Dettaglio garanzie e svincoli"))}
         </div>
-        <div className="space-y-2 bg-background px-4 py-3">
+        <div className="space-y-2 bg-card px-3 py-3 sm:px-4">
           <h4 className="text-sm font-semibold">{t("Ritenuta d’acconto bancaria")}</h4>
           {statoBonifici === "riservato" ? <p className="text-sm text-muted-foreground">{t("Registro riservato all’amministrazione.")}</p>
             : statoBonifici === "errore" ? <p className="text-sm text-muted-foreground">{t("Dati dei bonifici non disponibili.")}</p>
@@ -148,6 +189,9 @@ export function QuadroIncassiMargini({
                   </dl>}
           {apriRegistroBancario && <Link className={collegamento} to="/azienda/contabilita-fiscale?vista=ritenute_bancarie">{t("Registro ritenute bancarie")}</Link>}
         </div>
+      </div>
+      <div id="dettaglio-iva-trattenute" className={aperto ? "border-t bg-muted/20 px-4 py-3" : undefined}>
+        {aperto && <section aria-label={aperto === "section-iva-commessa" ? t("IVA della commessa") : t("Ritenute di garanzia")}>{dettagli[aperto]()}</section>}
       </div>
       <div className="space-y-2 border-t px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -118,13 +120,13 @@ function StockItemDialogSession({
     if (editingItem) {
       setName(editingItem.name);
       setDescription(editingItem.description || "");
-      setQuantity(editingItem.quantity.toString());
+      setQuantity(testoDelNumero(editingItem.quantity));
       setUnit(editingItem.unita_misura || "");
-      setUnitCost(editingItem.unit_cost?.toString() ?? "");
+      setUnitCost(testoDelNumero(editingItem.unit_cost));
       setVatRate(editingItem.vat_rate ?? 22);
       setSupplierId(editingItem.supplier_id || undefined);
       setSectionId(editingItem.section_id || undefined);
-      setMinStockLevel(editingItem.min_stock_level.toString());
+      setMinStockLevel(testoDelNumero(editingItem.min_stock_level));
       setRegisterCost(false);
       setBarcode(editingItem.barcode ?? "");
       setInternalCode(editingItem.internal_code ?? "");
@@ -159,11 +161,15 @@ function StockItemDialogSession({
     }
   }
 
-  const costoIncompleto = canViewCosts && !editingItem && registerCost && (!costPaidDate || !(Number(quantity) > 0) || !(Number(unitCost) > 0));
-  const invalidCost = costoIncompleto || canViewCosts && (!unitCost.trim() || !Number.isFinite(Number(unitCost)) || Number(unitCost) < 0);
+  // Vuoto e «non si legge» fermano il salvataggio allo stesso modo.
+  const giacenza = numeroScritto(quantity) ?? Number.NaN;
+  const costo = numeroScritto(unitCost) ?? Number.NaN;
+  const soglia = numeroScritto(minStockLevel) ?? Number.NaN;
+  const costoIncompleto = canViewCosts && !editingItem && registerCost && (!costPaidDate || !(giacenza > 0) || !(costo > 0));
+  const invalidCost = costoIncompleto || canViewCosts && Number.isNaN(costo);
   const invalidWarranty = !!defaultWarrantyMonths.trim() && (!Number.isSafeInteger(Number(defaultWarrantyMonths)) || Number(defaultWarrantyMonths) <= 0);
-  const invalidQuantity = !quantity.trim() || !Number.isFinite(Number(quantity)) || Number(quantity) < 0 || ((trackingMode === "serialized" || (unitaConsumoConfrontabile(unit.trim() || "pz") === "pz")) && !Number.isInteger(Number(quantity)));
-  const invalidMinimum = !minStockLevel.trim() || !Number.isFinite(Number(minStockLevel)) || Number(minStockLevel) < 0 || !Number.isInteger(Number(minStockLevel)) || Number(minStockLevel) > 2147483647;
+  const invalidQuantity = Number.isNaN(giacenza) || ((trackingMode === "serialized" || (unitaConsumoConfrontabile(unit.trim() || "pz") === "pz")) && !Number.isInteger(giacenza));
+  const invalidMinimum = !Number.isInteger(soglia) || soglia > 2147483647;
   const handleSave = () => {
     if (isPending || !name.trim() || invalidQuantity || invalidMinimum || invalidCost || invalidWarranty) return;
     const warrantyMonthsNum = defaultWarrantyMonths.trim()
@@ -172,13 +178,13 @@ function StockItemDialogSession({
     onSave({
       name: name.trim(),
       description: description.trim() || undefined,
-      quantity: fromReceipt ? 0 : Number(quantity),
-      unit_cost: Number(unitCost),
+      quantity: fromReceipt ? 0 : giacenza,
+      unit_cost: costo || 0,
       ...(!editingItem ? { unita_misura: trackingMode === "serialized" ? "pz" : unit.trim() || "pz" } : {}),
       vat_rate: vatRate,
       supplier_id: supplierId,
       section_id: sectionId,
-      min_stock_level: Number(minStockLevel),
+      min_stock_level: soglia,
       barcode: barcode.trim() || null,
       internal_code: internalCode.trim() || null,
       tracking_mode: trackingMode,
@@ -227,7 +233,7 @@ function StockItemDialogSession({
           )}
 
           <div className="space-y-2">
-            <Label>{t("Nome Articolo *")}</Label>
+            <Label>{t("Nome articolo *")}</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -251,29 +257,29 @@ function StockItemDialogSession({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {!fromReceipt && <div className="space-y-2">
-              <Label>{editingItem ? t("Giacenza") : t("Giacenza iniziale")}</Label>
+              <Label htmlFor="stock-quantity">{editingItem ? t("Giacenza") : t("Giacenza iniziale")}</Label>
               <Input
-                type="number"
-                step="any"
-                min="0"
+                id="stock-quantity"
+                type="text"
+                inputMode="decimal"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
               />
               {invalidQuantity && <p role="alert" className="text-xs text-destructive">{t("Inserisci una quantità valida. Per pezzi e matricole usa numeri interi.")}</p>}
-              {editingItem && Number(quantity) !== Number(editingItem.quantity) && (
-                <p className="text-[11px] text-amber-700">
-                  {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: editingItem.quantity, dopo: Number(quantity) || 0 })}
+              {editingItem && !invalidQuantity && giacenza !== Number(editingItem.quantity) && (
+                <p className="text-[11px] text-orange-800">
+                  {t("Da {prima} a {dopo}: diventa una rettifica nei movimenti.", { prima: formattaQuantitaMovimento(Number(editingItem.quantity)), dopo: formattaQuantitaMovimento(giacenza) })}
                 </p>
               )}
             </div>}
             {canViewCosts && <div className="space-y-2">
-              <Label>{t("Costo Unitario (€)")}</Label>
+              <Label htmlFor="stock-unit-cost">{t("Costo Unitario (€)")}</Label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">€</span>
                 <Input
-                  type="number"
-                  min="0"
-                  step="0.01"
+                  id="stock-unit-cost"
+                  type="text"
+                  inputMode="decimal"
                   value={unitCost}
                   onChange={(e) => setUnitCost(e.target.value)}
                   className="pl-8"
@@ -302,12 +308,11 @@ function StockItemDialogSession({
               </Select>
             </div>
             <div className="space-y-2">
-              <Label>{t("Soglia Minima")}</Label>
+              <Label htmlFor="stock-min-level">{t("Soglia Minima")}</Label>
               <Input
-                type="number"
-                step="1"
-                min="0"
-                max="2147483647"
+                id="stock-min-level"
+                type="text"
+                inputMode="numeric"
                 value={minStockLevel}
                 onChange={(e) => setMinStockLevel(e.target.value)}
               />

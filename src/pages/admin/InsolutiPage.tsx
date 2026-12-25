@@ -1,15 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { AlertTriangle, Gift, ExternalLink, RefreshCw, CheckCircle2, Clock, Ban, Wallet } from "lucide-react";
+import { AlertTriangle, Gift, ExternalLink, CheckCircle2, Clock, Ban, Search, Wallet } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { formatInsolutiEuro as euro, paymentStatusLabel, reminderStatusLabel, paymentFailureLabel, plannedRecoveryAction } from "@/lib/adminInsoluti";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { cn } from "@/lib/utils";
 import { isSuperAdminEmailAllowed } from "@/config/superAdmin";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Card, CardContent } from "@/components/ui/card";
-import { IntestazioneArea, RigaRiepilogo, StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,8 +46,8 @@ interface RigaInsoluto {
 }
 
 const COLORE_FASCIA: Record<string, string> = {
-  "0-7 giorni": "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-  "8-14 giorni": "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
+  "0-7 giorni": "bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-200",
+  "8-14 giorni": "bg-allerta-100 text-allerta-800 dark:bg-allerta-950 dark:text-allerta-200",
   "15-30 giorni": "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-200",
   "oltre 30 giorni": "bg-red-200 text-red-900 dark:bg-red-900 dark:text-red-100",
 };
@@ -57,7 +65,7 @@ const COLORE_FASCIA: Record<string, string> = {
  * regola qui). Per gli altri ruoli con billing_read resta testo.
  */
 function NomeAzienda({ r, puoAprire }: { r: RigaInsoluto; puoAprire: boolean }) {
-  if (!puoAprire) return <p className="font-medium text-sm">{r.azienda}</p>;
+  if (!puoAprire) return <span className="text-sm font-medium">{r.azienda}</span>;
   return (
     <Link to={`/admin/aziende/${r.azienda_id}`} className="font-medium text-sm hover:underline underline-offset-2">
       {r.azienda}
@@ -110,14 +118,15 @@ function gruppoDi(r: RigaInsoluto, per: Raggruppa): string {
  *
  * Risponde alle quattro domande del recupero crediti: chi non ha pagato,
  * quanto deve, da quanti giorni, e cosa succede adesso. Le posizioni sono
- * raggruppate per età del credito (default), per motivo o per importo; le
- * card in alto filtrano per età.
+ * raggruppate per età del credito (default), per motivo o per importo; la
+ * tendina e i numeri in alto filtrano per età.
  */
 export default function InsolutiPage() {
   const { user, role } = useAuth();
   const puoAprireScheda = role === "super_admin" && isSuperAdminEmailAllowed(user?.email);
   const [per, setPer] = useState<Raggruppa>("eta");
   const [fascia, setFascia] = useState<string | null>(null);
+  const [cerca, setCerca] = useState("");
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ["admin-insoluti", "readable-v2"],
     queryFn: async () => {
@@ -140,7 +149,11 @@ export default function InsolutiPage() {
   const perFascia = (f: string) => daRecuperare.filter((r) => r.fascia_anzianita === f);
   const sommaDi = (rs: RigaInsoluto[]) => rs.reduce((s, r) => s + (r.importo_dovuto ?? 0), 0);
 
-  const visibili = fascia ? righe.filter((r) => !r.in_omaggio && r.fascia_anzianita === fascia) : righe;
+  const visibili = useMemo(() => {
+    const testo = cerca.trim().toLowerCase();
+    return righe.filter((r) => (!fascia || (!r.in_omaggio && r.fascia_anzianita === fascia))
+      && (!testo || [r.azienda, r.email, r.piano].some((v) => v?.toLowerCase().includes(testo))));
+  }, [righe, fascia, cerca]);
 
   // Gruppi ordinati: per età dal più vecchio, per importo/motivo dal più pesante.
   const gruppi = useMemo(() => {
@@ -160,104 +173,41 @@ export default function InsolutiPage() {
   const caricoOErrore = (v: React.ReactNode) => (isLoading ? "…" : error ? "—" : v);
 
   return (
-    // Il padding lo dà già il layout admin (<main> p-3 / p-6).
-    <div className="space-y-4">
-      <IntestazioneArea
-        icona={AlertTriangle}
-        titolo="Insoluti"
-        spiegazione="Chi non ha pagato, quanto deve, da quanto tempo e cosa succede adesso"
-        azioni={
-          <Button variant="outline" className="gap-2" onClick={() => refetch()} disabled={isFetching} aria-label="Aggiorna">
-            <RefreshCw className={isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> <span className="hidden sm:inline">Aggiorna</span>
-          </Button>
-        }
-      />
+    <PaginaAzienda titolo="Insoluti" icona={AlertTriangle} azioni={<BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />}>
+      <NumeriPagina titolo="Crediti da recuperare" inAttesa={isLoading} numeri={[
+        {
+          nome: "Da recuperare", icona: Wallet, valore: caricoOErrore(euro(totaleDovuto)),
+          dettaglio: isLoading ? undefined : error ? "Dati non disponibili" : `${daRecuperare.length} ${daRecuperare.length === 1 ? "azienda" : "aziende"}`,
+          tono: daRecuperare.length > 0 ? "critico" : "neutro", onClick: fascia ? () => setFascia(null) : undefined,
+        },
+        { nome: "Sospensione prevista", icona: Ban, valore: caricoOErrore(inSospensione), spiega: "Secondo le regole di recupero", tono: inSospensione > 0 ? "attenzione" : "neutro" },
+        {
+          nome: "Oltre 30 giorni", icona: Clock, valore: caricoOErrore(perFascia("oltre 30 giorni").length),
+          dettaglio: isLoading || error ? undefined : euro(sommaDi(perFascia("oltre 30 giorni"))),
+          tono: perFascia("oltre 30 giorni").length > 0 ? "critico" : "neutro",
+          onClick: () => setFascia((f) => (f === "oltre 30 giorni" ? null : "oltre 30 giorni")), attivo: fascia === "oltre 30 giorni",
+        },
+        { nome: "In omaggio", icona: Gift, valore: caricoOErrore(righe.filter((r) => r.in_omaggio).length), spiega: "Escluse dal recupero" },
+      ]} />
 
-      <div aria-busy={isLoading}>
-        <RigaRiepilogo
-          colonne={4}
-          voci={[
-            {
-              etichetta: "Da recuperare",
-              icona: Wallet,
-              valore: caricoOErrore(euro(totaleDovuto)),
-              dettaglio: isLoading ? "Caricamento posizioni…" : error ? "Dati non disponibili" : `${daRecuperare.length} ${daRecuperare.length === 1 ? "azienda" : "aziende"}`,
-              tono: daRecuperare.length > 0 ? "critico" : "neutro",
-              onClick: fascia ? () => setFascia(null) : undefined,
-            },
-            {
-              etichetta: "Sospensione prevista",
-              icona: Ban,
-              valore: caricoOErrore(inSospensione),
-              dettaglio: "secondo le regole di recupero",
-              tono: inSospensione > 0 ? "attenzione" : "neutro",
-            },
-            {
-              etichetta: "Oltre 30 giorni",
-              icona: Clock,
-              valore: caricoOErrore(perFascia("oltre 30 giorni").length),
-              dettaglio: isLoading || error ? "credito più anziano" : euro(sommaDi(perFascia("oltre 30 giorni"))),
-              tono: perFascia("oltre 30 giorni").length > 0 ? "critico" : "neutro",
-              onClick: () => setFascia((f) => (f === "oltre 30 giorni" ? null : "oltre 30 giorni")),
-              attivo: fascia === "oltre 30 giorni",
-            },
-            {
-              etichetta: "In omaggio",
-              icona: Gift,
-              valore: caricoOErrore(righe.filter((r) => r.in_omaggio).length),
-              dettaglio: "escluse dal recupero",
-              tono: "spento",
-            },
-          ]}
-        />
-      </div>
-
-      {/* Età del credito: un clic filtra l'elenco su quella fascia. */}
-      {!isLoading && !error && daRecuperare.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {ORDINE_FASCE.map((f) => {
-            const rs = perFascia(f);
-            if (rs.length === 0) return null;
-            return (
-              <button
-                key={f}
-                type="button"
-                aria-pressed={fascia === f}
-                onClick={() => setFascia((x) => (x === f ? null : f))}
-                className={`rounded-full px-2.5 py-1 text-xs font-medium transition-shadow ${COLORE_FASCIA[f] ?? "bg-muted"} ${fascia === f ? "ring-2 ring-primary" : ""}`}
-              >
-                {f} · {rs.length} · {euro(sommaDi(rs))}
-              </button>
-            );
-          })}
-          {fascia && (
-            <button type="button" className="text-xs text-muted-foreground underline underline-offset-2" onClick={() => setFascia(null)}>
-              tutte le età
-            </button>
-          )}
+      <BarraElenco label="Cerca e filtra gli insoluti" destra={
+        <VisteElenco label="Raggruppa per" valore={per} onCambia={setPer} viste={[{ id: "eta", nome: "Per età" }, { id: "motivo", nome: "Per motivo" }, { id: "importo", nome: "Per importo" }]} />
+      }>
+        <div className={RICERCA_ELENCO}>
+          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca azienda" placeholder="Cerca azienda, email o piano…" value={cerca} onChange={(e) => setCerca(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-      )}
+        <Select value={fascia ?? "tutte"} onValueChange={(v) => setFascia(v === "tutte" ? null : v)}>
+          <SelectTrigger aria-label="Età del credito" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">Tutte le età</SelectItem>
+            {ORDINE_FASCE.map((f) => <SelectItem key={f} value={f}>{f} ({perFascia(f).length})</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 md:px-4">
-          <p className="text-sm font-semibold">
-            {isLoading ? "Caricamento…" : error ? "Posizioni non disponibili" : `${visibili.length} ${visibili.length === 1 ? "posizione" : "posizioni"}`}
-          </p>
-          <div className="inline-flex rounded-lg border p-0.5 text-xs" role="group" aria-label="Raggruppa per">
-            {([["eta", "Per età"], ["motivo", "Per motivo"], ["importo", "Per importo"]] as const).map(([v, label]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={per === v}
-                onClick={() => setPer(v)}
-                className={`rounded-md px-2.5 py-1 transition-colors ${per === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <CardContent className="p-0 overflow-x-auto">
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {error && (
             <div role="alert" className="p-6 space-y-3"><p className="text-sm text-destructive">Impossibile caricare le posizioni insolute.</p><Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching}>Riprova</Button></div>
           )}
@@ -274,6 +224,10 @@ export default function InsolutiPage() {
               titolo="Nessuna posizione insoluta"
               testo="Tutti gli abbonamenti risultano pagati. Se un pagamento non va a buon fine, la posizione compare qui da sola."
             />
+          )}
+
+          {!isLoading && !error && righe.length > 0 && visibili.length === 0 && (
+            <StatoVuoto icona={Search} titolo="Nessuna posizione con questi filtri" />
           )}
 
           {/* Da telefono: card dense al posto della tabella larga. */}
@@ -316,14 +270,21 @@ export default function InsolutiPage() {
           )}
 
           {!isLoading && !error && visibili.length > 0 && (
-            <Table className="hidden min-w-[820px] md:table">
+            <Table wrapperClassName="hidden md:block">
               <TableHeader>
                 <TableRow>
                   <TableHead>Azienda</TableHead>
+                  <TableHead>Email</TableHead>
                   <TableHead>Piano</TableHead>
+                  <TableHead className="text-right">Canone/mese</TableHead>
                   <TableHead className="text-right">Dovuto</TableHead>
+                  <TableHead className="text-right">Fatture</TableHead>
                   <TableHead>Scaduto da</TableHead>
+                  <TableHead>Dal</TableHead>
                   <TableHead>Stato pagamento</TableHead>
+                  <TableHead>Motivo</TableHead>
+                  <TableHead className="text-right">Tentativi</TableHead>
+                  <TableHead>Solleciti</TableHead>
                   <TableHead>Cosa succede</TableHead>
                   <TableHead><span className="sr-only">Apri azienda</span></TableHead>
                 </TableRow>
@@ -331,70 +292,33 @@ export default function InsolutiPage() {
               {gruppi.map((g) => (
                 <TableBody key={g.nome}>
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
-                    <TableCell colSpan={2} className="py-1.5 text-xs font-semibold">{g.nome} · {g.righe.length} {g.righe.length === 1 ? "posizione" : "posizioni"}</TableCell>
+                    <TableCell colSpan={4} className="py-1.5 text-xs font-semibold">{g.nome} · {g.righe.length} {g.righe.length === 1 ? "posizione" : "posizioni"}</TableCell>
                     <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">{euro(g.totale)}</TableCell>
-                    <TableCell colSpan={4} className="py-1.5" />
+                    <TableCell colSpan={9} className="py-1.5" />
                   </TableRow>
                   {g.righe.map((r) => (
-                    <TableRow key={r.azienda_id} className={r.in_omaggio ? "opacity-60" : undefined}>
+                    <TableRow key={r.azienda_id} className={cn("whitespace-nowrap", r.in_omaggio && "opacity-60")}>
+                      <TableCell><NomeAzienda r={r} puoAprire={puoAprireScheda} /></TableCell>
+                      <TableCell>{r.email ?? "—"}</TableCell>
+                      <TableCell>{r.piano ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.canone_mensile != null ? Number(r.canone_mensile).toLocaleString("it-IT", { style: "currency", currency: "EUR" }) : "—"}</TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">{euro(r.importo_dovuto)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.fatture_aperte}</TableCell>
                       <TableCell>
-                        <NomeAzienda r={r} puoAprire={puoAprireScheda} />
-                        <p className="text-xs text-muted-foreground">{r.email ?? "—"}</p>
+                        {r.giorni_scaduto != null
+                          ? <Badge variant="secondary" className={cn("text-xs", COLORE_FASCIA[r.fascia_anzianita])}>{r.giorni_scaduto} {r.giorni_scaduto === 1 ? "giorno" : "giorni"}</Badge>
+                          : "—"}
                       </TableCell>
-                      <TableCell className="text-sm">
-                        {r.piano ?? "—"}
-                        {r.canone_mensile != null && (
-                          <span className="block text-xs text-muted-foreground">
-                            {Number(r.canone_mensile).toLocaleString("it-IT", {
-                              style: "currency", currency: "EUR",
-                            })}/mese
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums font-medium">
-                        {euro(r.importo_dovuto)}
-                        {r.fatture_aperte > 0 && (
-                          <span className="block text-xs text-muted-foreground font-normal">
-                            {r.fatture_aperte} {r.fatture_aperte === 1 ? "fattura" : "fatture"}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {r.giorni_scaduto != null ? (
-                          <Badge variant="secondary" className={`text-xs ${COLORE_FASCIA[r.fascia_anzianita] ?? ""}`}>
-                            {r.giorni_scaduto} {r.giorni_scaduto === 1 ? "giorno" : "giorni"}
-                          </Badge>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">—</span>
-                        )}
-                        {r.primo_fallimento && (
-                          <span className="block text-[11px] text-muted-foreground mt-0.5">
-                            dal {format(new Date(r.primo_fallimento), "d MMM", { locale: it })}
-                          </span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <p className="font-medium">{paymentStatusLabel(r.stato_stripe)}</p>
-                        {r.stato_solleciti && r.stato_solleciti !== "none" && (
-                          <p className="text-muted-foreground mt-1">{reminderStatusLabel(r.stato_solleciti)}</p>
-                        )}
-                        {r.motivo_fallimento && <p className="text-muted-foreground mt-1 max-w-[220px]">{paymentFailureLabel(r.motivo_fallimento)}</p>}
-                        <details className="mt-2 text-muted-foreground max-w-[240px]">
-                          <summary className="cursor-pointer focus-visible:outline focus-visible:outline-2">Dettagli pagamento</summary>
-                          <p className="mt-1 break-words">Stripe: {r.stato_stripe ?? "non disponibile"} · Solleciti: {r.stato_solleciti ?? "non disponibile"}</p>
-                          {r.motivo_fallimento && <p className="mt-1 break-words">{r.motivo_fallimento}</p>}
-                          {r.pagamenti_falliti != null && <p className="mt-1">Tentativi falliti: {r.pagamenti_falliti}</p>}
-                        </details>
-                      </TableCell>
-                      <TableCell className="text-xs">
-                        <CosaSuccede r={r} />
-                      </TableCell>
+                      <TableCell>{r.primo_fallimento ? format(new Date(r.primo_fallimento), "d MMM", { locale: it }) : "—"}</TableCell>
+                      <TableCell title={`Stripe: ${r.stato_stripe ?? "non disponibile"}`}>{paymentStatusLabel(r.stato_stripe)}</TableCell>
+                      <TableCell className="max-w-60 truncate" title={r.motivo_fallimento ?? undefined}>{r.motivo_fallimento ? paymentFailureLabel(r.motivo_fallimento) : "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">{r.pagamenti_falliti ?? "—"}</TableCell>
+                      <TableCell>{r.stato_solleciti && r.stato_solleciti !== "none" ? reminderStatusLabel(r.stato_solleciti) : "—"}</TableCell>
+                      <TableCell><CosaSuccede r={r} /></TableCell>
                       <TableCell>
                         {puoAprireScheda && (
-                          <Button asChild variant="ghost" size="sm">
-                            <Link aria-label={`Apri azienda ${r.azienda}`} to={`/admin/aziende/${r.azienda_id}`}>
-                              <ExternalLink className="h-4 w-4" />
-                            </Link>
+                          <Button asChild variant="ghost" size="icon" className="h-7 w-7">
+                            <Link aria-label={`Apri azienda ${r.azienda}`} to={`/admin/aziende/${r.azienda_id}`}><ExternalLink className="h-3.5 w-3.5" /></Link>
                           </Button>
                         )}
                       </TableCell>
@@ -411,6 +335,6 @@ export default function InsolutiPage() {
         Gli importi derivano dalle fatture aperte. Le azioni indicate sono quelle previste dalle regole di recupero:
         verifica lo stato effettivo nella scheda azienda e l’esecuzione delle automazioni in Operazioni.
       </p>
-    </div>
+    </PaginaAzienda>
   );
 }

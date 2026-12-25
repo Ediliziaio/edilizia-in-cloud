@@ -1,3 +1,4 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { apriPdfPos } from "@/lib/sicurezza/apriPdfPos";
 import { toast } from "sonner";
 import { NuovoPosDialog } from "@/components/sicurezza/pos/NuovoPosDialog";
@@ -11,9 +12,8 @@ import { POS_STAGES, fasePos } from "@/lib/sicurezza/workflow";
  */
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Copy, FileDown, Plus, Trash2 } from "lucide-react";
+import { Copy, FileDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -124,7 +124,8 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
     </>
   );
   return (
-    <div className="space-y-4 max-sm:space-y-2">
+    <div className="space-y-3">
+      <ComandiPagina nuovo={puoScrivere ? { etichetta: t("Nuovo POS"), onClick: () => setNuovoAperto(true) } : undefined} />
       {isLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-20 w-full" />
@@ -144,18 +145,6 @@ export function PosElencoTab({ orders }: { orders: Array<{ id: string; descripti
       ) : (
         <SafetyWorkflow<PosRiga>
           namespace="pos"
-          toolbarAction={
-            puoScrivere ? (
-              <Button
-                size="sm"
-                onClick={() => setNuovoAperto(true)}
-                className={BOTTONE_NUOVO}
-              >
-                <Plus />
-                {t("Nuovo POS")}
-              </Button>
-            ) : null
-          }
           label="POS"
           items={elenco}
           stages={POS_STAGES}

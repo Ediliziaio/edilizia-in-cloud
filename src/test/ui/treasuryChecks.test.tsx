@@ -17,13 +17,11 @@ it("posticipa solo gli incassi e misura il recupero a 60 giorni",()=>{
  expect(rows[0].firstNegative).toBe(data.today);
  expect(liquidityWindows(movements,null,data.today,scenario)[0].balance).toBeNull();
 });
-it("propaga il periodo e lo scenario senza modificare i movimenti",()=>{
+it("propaga il periodo senza modificare i movimenti (lo scenario si sceglie nei filtri della pagina)",()=>{
  const select=vi.fn();
  render(<LiquidityWindows movements={movements} opening={1000000} today={data.today} scenario={scenario} partial={false} select={select}/>);
- fireEvent.click(screen.getByText("+15 gg"));
- expect(select).toHaveBeenCalledWith(0,15);
  fireEvent.click(screen.getByText(/60 giorni/));
- expect(select).toHaveBeenCalledWith(60,30);
+ expect(select).toHaveBeenCalledWith(60);
  expect(movements[1].date).toBe("2026-10-16");
 });
 it("distingue due conti o valute e non segnala una stessa riga due volte",()=>{

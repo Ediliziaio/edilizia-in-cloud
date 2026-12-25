@@ -1,0 +1,50 @@
+/* Incarichi: una tabella dove c'è spazio, due righe per incarico sul telefono. */
+.subtask-table { min-width: 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: .75rem; }
+.subtask-table > * + * { border-top: 1px solid hsl(var(--border) / .7); }
+.subtask-row { container-type: inline-size; min-width: 0; }
+.subtask-row:not(.subtask-head):hover { background: hsl(var(--muted) / .35); }
+.subtask-line { display: grid; padding: .25rem .5rem .25rem .25rem; }
+.subtask-title { display: flex; align-items: center; min-width: 0; }
+.subtask-link { display: flex; align-items: center; gap: .375rem; min-width: 0; min-height: 2.25rem; font-size: .875rem; font-weight: 500; line-height: 1.25; }
+.subtask-open { flex: none; opacity: 0; color: hsl(var(--muted-foreground)); }
+.subtask-link:is(:hover, :focus-visible) .subtask-open { opacity: 1; }
+.subtask-mark { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: 999px; color: hsl(var(--muted-foreground)); }
+.subtask-mark svg { width: 1.125rem; height: 1.125rem; }
+.subtask-mark[data-done], button.subtask-mark:hover { color: #047857; }
+.dark :is(.subtask-mark[data-done], button.subtask-mark:hover) { color: #6ee7b7; }
+.subtask-fields { display: flex; align-items: center; gap: .125rem; min-width: 0; padding-inline-start: 1.875rem; }
+.subtask-value {
+  display: flex; align-items: center; gap: .375rem; min-width: 0; min-height: 2.25rem;
+  padding-inline: .375rem; border-radius: .5rem; font-size: .75rem; font-weight: 500; text-align: start;
+}
+.subtask-fields > .subtask-value:first-child { flex: 1; }
+.subtask-fields svg { flex: none; width: .9rem; height: .9rem; }
+button.subtask-value:is(:hover, :focus-visible, [aria-expanded=true]) {
+  background: hsl(var(--primary) / .08); box-shadow: inset 0 0 0 1px hsl(var(--primary) / .25);
+}
+button.subtask-value:disabled { opacity: .6; cursor: wait; }
+.subtask-value > span:not(.subtask-avatar) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
+.subtask-avatar {
+  display: grid; place-items: center; flex: none; width: 1.375rem; height: 1.375rem; border-radius: 999px;
+  background: hsl(var(--primary) / .12); color: hsl(var(--primary)); font-size: .5625rem; font-weight: 700;
+}
+/* Con poco spazio la priorità è il solo pallino colorato: il nome resta nel suggerimento e per i lettori di schermo. */
+.subtask-prio > span:last-child, .subtask-priority { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.subtask-head { display: none; }
+@container (min-width: 490px) {
+  .subtask-line { grid-template-columns: minmax(0, 1fr) 8.75rem 6.25rem 2.25rem 4.75rem; align-items: center; gap: .25rem; padding-block: .125rem; }
+  .subtask-fields { display: contents; }
+  .subtask-fields > .subtask-value:nth-child(3), .subtask-head .subtask-fields > span:nth-child(3) { justify-content: center; }
+}
+@container (min-width: 720px) {
+  .subtask-line { grid-template-columns: minmax(0, 1fr) 11rem 7.5rem 6rem 5.5rem; }
+  .subtask-fields > .subtask-value:nth-child(3), .subtask-head .subtask-fields > span:nth-child(3) { justify-content: flex-start; }
+  .subtask-prio > span:last-child, .subtask-priority { position: static; width: auto; height: auto; clip-path: none; }
+  .subtask-head .subtask-flag { display: none; }
+}
+@media (min-width: 640px) {
+  .subtask-head { display: block; background: hsl(var(--muted) / .4); color: hsl(var(--muted-foreground)); font-size: .75rem; font-weight: 500; }
+  .subtask-head .subtask-line { min-height: 2rem; }
+  .subtask-head .subtask-title { padding-inline-start: 2.25rem; }
+  .subtask-head .subtask-fields > span { display: flex; min-width: 0; padding-inline: .375rem; }
+}

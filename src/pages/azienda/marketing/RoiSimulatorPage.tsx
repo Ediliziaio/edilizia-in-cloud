@@ -1,9 +1,8 @@
 /**
- * Pagina CRM — Simulatore ROI di vendita (standalone).
+ * Simulatore ROI di vendita: la apre solo l'area superadmin (AdminRoiSimulator).
  *
- * Header + RoiSimulator + selettore contatto opzionale + "Salva simulazione".
- * Lo stesso RoiSimulator è riusato nel Dialog lanciato dal deal
- * (OpportunityDetailDialog → RoiSimulatorDialog).
+ * Testata comune + contatto opzionale + RoiSimulator, che manda in testata i suoi
+ * comandi («Salva simulazione», PDF, email).
  *
  * Prezzo abbonamento: precompilato col piano reale più economico (useResellerPlans),
  * con fallback al default del modello quando non disponibile.
@@ -19,7 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { filtriRicercaContatti } from "@/lib/ricerca/ricercaContatti";
 import { useQuery } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -125,76 +124,61 @@ export default function RoiSimulatorPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
-            <Calculator className="h-6 w-6 text-primary" />
-            {t("Simulatore ROI")}
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t("Mostra al cliente quanto gli costa")} <strong>{t("non cambiare")}</strong> {t("e perché EdiliziaInCloud non è un costo: si ripaga da solo. Muovi i valori durante la trattativa.")}
-          </p>
-        </div>
-      </div>
-
+    <PaginaAzienda titolo={t("Simulatore ROI")} icona={Calculator}>
       {/* Collegamento opzionale al contatto CRM */}
-      <Card className="border-dashed">
-        <CardContent className="flex flex-wrap items-center gap-3 p-3">
-          <Label className="text-xs text-muted-foreground">{t("Collega a un contatto (opzionale)")}</Label>
-          {linkedContact ? (
-            <Badge variant="secondary" className="gap-1.5 py-1 pl-2.5 pr-1">
-              {contactLabel(linkedContact)}
-              <button
-                type="button"
-                onClick={() => setLinkedContact(null)}
-                className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
-                aria-label={t("Rimuovi collegamento")}
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ) : (
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-              <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                  <UserPlus className="h-3.5 w-3.5" />
-                  {t("Scegli contatto")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-72 p-0" align="start">
-                <Command shouldFilter={false}>
-                  <CommandInput
-                    placeholder={t("Cerca contatto...")}
-                    value={search}
-                    onValueChange={setSearch}
-                  />
-                  <CommandList>
-                    <CommandEmpty>{t("Nessun contatto trovato")}</CommandEmpty>
-                    <CommandGroup>
-                      {contacts.map((c) => (
-                        <CommandItem
-                          key={c.id}
-                          value={c.id}
-                          onSelect={() => {
-                            setLinkedContact(c);
-                            if (!clientName) setClientName(contactLabel(c));
-                            setPickerOpen(false);
-                          }}
-                        >
-                          <Check className="mr-2 h-4 w-4 opacity-0" />
-                          <span className="truncate">{contactLabel(c)}</span>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  </CommandList>
-                </Command>
-              </PopoverContent>
-            </Popover>
-          )}
-        </CardContent>
-      </Card>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-3 py-2">
+        <Label className="text-xs text-muted-foreground">{t("Collega a un contatto (opzionale)")}</Label>
+        {linkedContact ? (
+          <Badge variant="secondary" className="gap-1.5 py-1 pl-2.5 pr-1">
+            {contactLabel(linkedContact)}
+            <button
+              type="button"
+              onClick={() => setLinkedContact(null)}
+              className="ml-0.5 rounded-full p-0.5 hover:bg-background/60"
+              aria-label={t("Rimuovi collegamento")}
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </Badge>
+        ) : (
+          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5">
+                <UserPlus className="h-3.5 w-3.5" />
+                {t("Scegli contatto")}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-72 p-0" align="start">
+              <Command shouldFilter={false}>
+                <CommandInput
+                  placeholder={t("Cerca contatto...")}
+                  value={search}
+                  onValueChange={setSearch}
+                />
+                <CommandList>
+                  <CommandEmpty>{t("Nessun contatto trovato")}</CommandEmpty>
+                  <CommandGroup>
+                    {contacts.map((c) => (
+                      <CommandItem
+                        key={c.id}
+                        value={c.id}
+                        onSelect={() => {
+                          setLinkedContact(c);
+                          if (!clientName) setClientName(contactLabel(c));
+                          setPickerOpen(false);
+                        }}
+                      >
+                        <Check className="mr-2 h-4 w-4 opacity-0" />
+                        <span className="truncate">{contactLabel(c)}</span>
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </CommandList>
+              </Command>
+            </PopoverContent>
+          </Popover>
+        )}
+      </div>
 
       <RoiSimulator
         value={inputs}
@@ -223,6 +207,6 @@ export default function RoiSimulatorPage() {
           defaultEmail={linkedContact?.email ?? null}
         />
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

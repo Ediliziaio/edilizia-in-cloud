@@ -359,7 +359,7 @@ export function AnteprimaNota(
                       </Button>
                     )}
                   {r.dubbi.map((d) => (
-                    <p key={d} className="text-amber-800">
+                    <p key={d} className="text-orange-800">
                       {d}
                     </p>
                   ))}

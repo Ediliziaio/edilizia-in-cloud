@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { refreshMaterialQueries } from '@/lib/orders/refreshMaterialQueries';
+import { messaggioErrore } from '@/lib/messaggioErrore';
 
 export interface RecordInstallationInput {
   order_item_id: string;
@@ -74,10 +76,14 @@ export function useInstallation() {
       // Update order_item status
       const { error: updateError } = await supabase
         .from('order_items')
-        .update({ installation_id: installation.id, fulfillment_status: 'installed' })
+        .update({ installation_id: installation.id, fulfillment_status: 'installed', status: 'installato' })
         .eq('id', input.order_item_id);
 
-      if (updateError) throw updateError;
+      if (updateError) {
+        // La riga può rifiutare la posa (manca la giacenza): via la registrazione, o il secondo tentativo ne farebbe due.
+        await supabase.from('installations').delete().eq('id', installation.id);
+        throw updateError;
+      }
 
       // Add timeline event
       const { error: timelineError } = await supabase
@@ -100,12 +106,12 @@ export function useInstallation() {
     },
     onSuccess: () => {
       toast.success('Installazione registrata ✓');
-      queryClient.invalidateQueries({ queryKey: ['warehouse', 'items'] });
+      void refreshMaterialQueries(queryClient);
       setUploadProgress(0);
     },
     onError: (error) => {
       console.error('useInstallation error:', error);
-      toast.error(`Errore: ${error instanceof Error ? error.message : 'Sconosciuto'}`);
+      toast.error(messaggioErrore(error));
       setUploadProgress(0);
     },
   });

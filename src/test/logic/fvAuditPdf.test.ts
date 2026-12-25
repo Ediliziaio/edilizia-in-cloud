@@ -267,3 +267,18 @@ it("distingue titolo, descrizione e metri del cavo nel kit FV", () => {
   expect(html).toContain('class="forn-specs">Posa in tubo &amp; protezione<');
   expect(html).toContain('70<span class="forn-qta-u">m<');
 });
+
+it("più batterie o più inverter si leggono nel documento, con la capacità di ciascuna", () => {
+  const testo = conSpaziNormali(testoDi(renderFvPdfHtml(dati((d) => {
+    d.progetto.has_accumulo = true;
+    d.progetto.capacita_accumulo_kwh = 15;
+    d.componenti = [
+      d.componenti[0],
+      { ...d.componenti[1], quantita: 2 },
+      { categoria: "accumulo", descrizione: "Batteria", quantita: 3, capacita_kwh: 5, garanzia_anni: 10 } as FvPdfTemplateData["componenti"][number],
+    ];
+  }))));
+  expect(testo).toContain("2 × Inverter");
+  expect(testo).toContain("3 × Accumulo");
+  expect(testo).toMatch(/5(,0)? kWh ciascuno/);
+});

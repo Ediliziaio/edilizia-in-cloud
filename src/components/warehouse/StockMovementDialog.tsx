@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { formattaQuantitaMovimento, quantitaScritta } from "@/lib/magazzino/quantitaMovimento";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -67,9 +68,9 @@ function StockMovementDialogSession({
   const [costCategory, setCostCategory] = useState("Magazzino");
   const [orderId, setOrderId] = useState<string | null>(null);
 
+  const qty = quantitaScritta(quantity);
   const handleSave = () => {
-    const qty = Number(quantity);
-    if (!Number.isFinite(qty) || qty <= 0 || (serialized && !Number.isInteger(qty))) return;
+    if (qty === null || (serialized && !Number.isInteger(qty))) return;
     if (type === "scarico" && maxQuantity !== undefined && qty > maxQuantity) return;
     onSave({
       quantity: qty,
@@ -91,18 +92,17 @@ function StockMovementDialogSession({
           <DialogDescription>
             {type === "carico"
               ? t("Aggiungi quantità per \"{itemName}\"", { itemName: String(itemName ?? "") })
-              : maxQuantity !== undefined ? t("Rimuovi quantità da \"{itemName}\" (disponibili: {max})", { itemName: String(itemName ?? ""), max: maxQuantity }) : t("Rimuovi quantità da \"{itemName}\"", { itemName: String(itemName ?? "") })}
+              : maxQuantity !== undefined ? t("Rimuovi quantità da \"{itemName}\" (disponibili: {max})", { itemName: String(itemName ?? ""), max: formattaQuantitaMovimento(maxQuantity) }) : t("Rimuovi quantità da \"{itemName}\"", { itemName: String(itemName ?? "") })}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-2">
-            <Label>{t("Quantità *")}</Label>
+            <Label htmlFor="stock-movement-quantity">{t("Quantità *")}</Label>
             <Input
-              type="number"
-              min="0"
-              step={serialized ? "1" : "any"}
-              max={type === "scarico" ? maxQuantity : undefined}
+              id="stock-movement-quantity"
+              type="text"
+              inputMode={serialized ? "numeric" : "decimal"}
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
             />
@@ -173,7 +173,7 @@ function StockMovementDialogSession({
           </Button>
           <Button
             onClick={handleSave}
-            disabled={!Number.isFinite(Number(quantity)) || Number(quantity) <= 0 || (serialized && !Number.isInteger(Number(quantity))) || isPending || (type === "scarico" && maxQuantity !== undefined && Number(quantity) > maxQuantity)}
+            disabled={qty === null || (serialized && !Number.isInteger(qty)) || isPending || (type === "scarico" && maxQuantity !== undefined && qty > maxQuantity)}
             variant={type === "scarico" ? "destructive" : "default"}
           >
             {isPending ? "..." : type === "carico" ? t("Carica") : t("Scarica")}

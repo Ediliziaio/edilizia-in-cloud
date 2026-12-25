@@ -4,34 +4,30 @@
  * Funzionalità:
  *  - Elenco di tutti i modelli (quelli di serie e quelli dell'azienda)
  *  - Interruttore per usare o no un modello nell'azienda (di base: tutti attivi)
- *  - «Vedi i campi»: sezioni, campi e foto richieste di ogni modello
+ *  - «Anteprima»: come lo vede il tecnico e l'elenco di tutti i campi
  *  - «Copia» → una copia modificabile, dell'azienda
- *  - Modifica avanzata (schema JSON) per i modelli dell'azienda
  *  - Elimina un modello dell'azienda (quelli di serie sono protetti)
  *
  * Permessi: la pagina si apre con «Personalizzazione» in vista. Chi lo ha solo in vista consulta
- * (elenco, anteprima, campi); chi lo ha in modifica attiva, copia, crea, modifica ed elimina.
+ * (elenco e anteprima); chi lo ha in modifica attiva, copia, crea, modifica ed elimina.
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   listTemplatesWithSettings, toggleTemplateEnabled, cloneTemplate,
-  updateTemplate, deleteTemplate, createBlankTemplate, type TemplateWithSettings,
+  deleteTemplate, createBlankTemplate, type TemplateWithSettings,
 } from "@/lib/api/surveys";
 import { SurveyTemplateEditor } from "./SurveyTemplateEditor";
 import { SurveyTemplatePreview } from "./SurveyTemplatePreview";
 import type { SurveyCategory } from "@/types/surveys";
 import type { TemplateSchema } from "@/types/surveys";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
@@ -42,21 +38,18 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  ClipboardList, Copy, Trash2, Save, Loader2, ChevronDown, ChevronUp,
-  Lock, Camera, FormInput, FileEdit, Plus, AlertCircle, Eye, List,
-  Sparkles,
-} from "lucide-react";
+import { Copy, Eye, FileEdit, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { GeneraModelloAi } from "@/components/sopralluoghi/GeneraModelloAi";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { userErrorMessage } from "@/lib/userErrorMessage";
+import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { messaggioErrore } from "@/lib/messaggioErrore";
 
 const CATEGORY_ICON: Record<string, string> = {
   infissi: "🪟",
@@ -75,21 +68,7 @@ const CATEGORY_ICON: Record<string, string> = {
   custom: "📋",
 };
 
-// Il tipo di campo (text, select…) a schermo si legge in italiano.
-const FIELD_TYPE_LABEL: Record<string, string> = {
-  text: "Testo",
-  textarea: "Testo lungo",
-  number: "Numero",
-  dimension: "Dimensione",
-  select: "Scelta singola",
-  multiselect: "Scelta multipla",
-  boolean: "Sì/No",
-  compound_boolean: "Sì/No con sotto-campi",
-  date: "Data",
-  color: "Colore (RAL)",
-  currency: "Valuta (€)",
-};
-
+const CHIAVE = "survey-templates-with-settings";
 const MSG_SOLA_LETTURA = "Non puoi modificare i modelli: serve «Personalizzazione» in modifica.";
 
 /** Un rifiuto deciso dalla pagina (permesso, dato mancante): il messaggio è già in italiano e si mostra com'è. */
@@ -122,6 +101,7 @@ function motivo(e: unknown, ripiego: string, t: Tr): string {
 export default function SettingsSopralluoghi() {
   const tr = useT();
   const qc = useQueryClient();
+  const companyId = useEffectiveCompanyId();
   const { isFeatureEnabled } = useFeatureFlags();
   const enabled = isFeatureEnabled("surveys_module");
   // La pagina si apre con «Personalizzazione» in vista: per cambiare qualcosa serve averlo in modifica.
@@ -129,12 +109,12 @@ export default function SettingsSopralluoghi() {
   const puoModificare = Boolean(permissions.isAdmin || permissions.canEditSettingsCustomization);
 
   const { data: templates, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ["survey-templates-with-settings"],
+    // L'azienda sta nella chiave: cambiandola non restano a schermo i modelli di quella di prima.
+    queryKey: [CHIAVE, companyId],
     queryFn: listTemplatesWithSettings,
     enabled,
   });
 
-  const [selected, setSelected] = useState<TemplateWithSettings | null>(null);
   const [editing, setEditing] = useState<TemplateWithSettings | null>(null);
   const [previewing, setPreviewing] = useState<TemplateWithSettings | null>(null);
   const [cloneDialog, setCloneDialog] = useState<TemplateWithSettings | null>(null);
@@ -146,7 +126,7 @@ export default function SettingsSopralluoghi() {
       toggleTemplateEnabled(id, enabled),
     onSuccess: (_esito, { enabled }) => {
       toast.success(enabled ? tr("Modello attivato") : tr("Modello disattivato"));
-      qc.invalidateQueries({ queryKey: ["survey-templates-with-settings"] });
+      qc.invalidateQueries({ queryKey: [CHIAVE] });
     },
     onError: (e) => toast.error(tr("Modello non aggiornato"), {
       description: motivo(e, tr("Non sono riuscito ad attivare o disattivare il modello. Riprova."), tr),
@@ -161,99 +141,78 @@ export default function SettingsSopralluoghi() {
   // Il titolo della pagina lo mette già il layout delle impostazioni: qui non se ne ripete uno.
   if (!enabled) {
     return (
-      <Card className="max-w-3xl border-amber-200 bg-amber-50/30">
-        <CardContent className="p-6 flex items-start gap-3">
-          <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
-          <div>
-            <p className="font-semibold">{tr("Modulo Sopralluoghi non attivo")}</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {tr("Le impostazioni dei sopralluoghi sono disponibili solo per le aziende con il modulo Sopralluoghi abilitato.")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="rounded-lg border bg-card px-4 py-3 text-sm">
+        <p className="font-semibold">{tr("Modulo Sopralluoghi non attivo")}</p>
+        <p className="mt-0.5 text-muted-foreground">
+          {tr("Le impostazioni dei sopralluoghi sono disponibili solo per le aziende con il modulo Sopralluoghi abilitato.")}
+        </p>
+      </div>
     );
   }
 
   const list = templates ?? [];
   const activeCount = list.filter((t) => t.enabled_for_company).length;
-  const ownCount = list.filter((t) => !t.is_system).length;
-  const riepilogo = `${tr(activeCount === 1 ? "{n} attivo su {totale}" : "{n} attivi su {totale}", { n: activeCount, totale: list.length })}${
-    ownCount > 0 ? ` · ${tr(ownCount === 1 ? "{n} tuo" : "{n} tuoi", { n: ownCount })}` : ""
-  }`;
+  const propri = list.filter((t) => !t.is_system);
+  const diSerie = list.filter((t) => t.is_system);
+  const riepilogo = tr(activeCount === 1 ? "{n} attivo su {totale}" : "{n} attivi su {totale}", { n: activeCount, totale: list.length });
+
+  const righe = (modelli: TemplateWithSettings[]) => modelli.map((t) => (
+    <TemplateRow
+      key={t.id}
+      template={t}
+      puoModificare={puoModificare}
+      isToggling={toggleMut.isPending && toggleMut.variables?.id === t.id}
+      onToggle={(en) => attiva(t.id, en)}
+      onEdit={t.is_system || !puoModificare ? undefined : () => setEditing(t)}
+      onPreview={() => setPreviewing(t)}
+      onClone={() => setCloneDialog(t)}
+      onDelete={() => setDeleteDialog(t)}
+    />
+  ));
 
   return (
     <div className="space-y-4">
       {!puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Personalizzazione" />}
 
-      {/* Strumenti: il riepilogo a sinistra, «Nuovo modello» a destra */}
-      <div className="flex flex-wrap items-center gap-3">
-        {!isLoading && !isError && <p className="text-sm text-muted-foreground">{riepilogo}</p>}
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">{!isLoading && !isError && riepilogo}</p>
         {puoModificare && (
-          <Button onClick={() => setNewDialogOpen(true)} className="ml-auto gap-2">
-            <Plus className="h-4 w-4" />
-            {tr("Nuovo modello")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Nuovo modello"), onClick: () => setNewDialogOpen(true) }}>
+            <Button size="sm" onClick={() => setNewDialogOpen(true)} className="gap-1.5">
+              <Plus className="h-4 w-4" />
+              {tr("Nuovo modello")}
+            </Button>
+          </NuovoInTestata>
         )}
       </div>
 
-      {isError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{tr("Non riesco a leggere i modelli")}</AlertTitle>
-          <AlertDescription className="space-y-3">
-            <p className="text-xs">{userErrorMessage(error, tr("Non sono riuscito a caricare i modelli. Riprova."))}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
-              {tr("Riprova")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Empty state */}
-      {!isLoading && !isError && list.length === 0 && (
-        <Card className="border-dashed">
-          <CardContent className="p-10 text-center">
-            <ClipboardList className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
-            <p className="font-semibold">{tr("Nessun modello disponibile")}</p>
-            <p className="text-sm text-muted-foreground mt-1">
-              {tr("I modelli di serie (Infissi, Bagno, Fotovoltaico, Ristrutturazione) dovrebbero esserci. Se non li vedi, scrivici.")}
-            </p>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Elenco dei modelli */}
       {isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-28" />)}
+        <Skeleton className="h-64" />
+      ) : isError ? (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-4 py-3 text-sm">
+          <div>
+            <p className="font-medium">{tr("Non riesco a leggere i modelli")}</p>
+            <p className="text-muted-foreground">{userErrorMessage(error, tr("Non sono riuscito a caricare i modelli. Riprova."))}</p>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>{tr("Riprova")}</Button>
+        </div>
+      ) : list.length === 0 ? (
+        <div className="rounded-lg border px-4 py-3 text-sm">
+          <p className="font-medium">{tr("Nessun modello disponibile")}</p>
+          <p className="text-muted-foreground">
+            {tr("I modelli di serie (Infissi, Bagno, Fotovoltaico, Ristrutturazione) dovrebbero esserci. Se non li vedi, scrivici.")}
+          </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {list.map((t) => (
-            <TemplateRow
-              key={t.id}
-              template={t}
-              puoModificare={puoModificare}
-              isToggling={toggleMut.isPending && toggleMut.variables?.id === t.id}
-              onToggle={(en) => attiva(t.id, en)}
-              onView={() => setSelected(t)}
-              onEdit={t.is_system || !puoModificare ? undefined : () => setEditing(t)}
-              onPreview={() => setPreviewing(t)}
-              onClone={() => setCloneDialog(t)}
-              onDelete={() => setDeleteDialog(t)}
-            />
-          ))}
-        </div>
-      )}
-
-      {/* Detail dialog */}
-      {selected && (
-        <TemplateDetailDialog
-          template={selected}
-          puoModificare={puoModificare}
-          onClose={() => setSelected(null)}
-        />
+        <>
+          {propri.length > 0 && <SezioneImpostazione id="modelli-tuoi" titolo={tr("I tuoi modelli")}>{righe(propri)}</SezioneImpostazione>}
+          {diSerie.length > 0 && (
+            <SezioneImpostazione id="modelli-di-serie" titolo={tr("Modelli di serie")}
+              descrizione={puoModificare ? tr("Pronti all'uso. Per cambiarne uno, fanne una copia.") : undefined}>
+              {righe(diSerie)}
+            </SezioneImpostazione>
+          )}
+        </>
       )}
 
       {/* Clone dialog */}
@@ -264,7 +223,7 @@ export default function SettingsSopralluoghi() {
           onClose={() => setCloneDialog(null)}
           onCloned={() => {
             setCloneDialog(null);
-            qc.invalidateQueries({ queryKey: ["survey-templates-with-settings"] });
+            qc.invalidateQueries({ queryKey: [CHIAVE] });
           }}
         />
       )}
@@ -302,8 +261,8 @@ export default function SettingsSopralluoghi() {
           onCreated={async (newId) => {
             setNewDialogOpen(false);
             // Attendi il refetch effettivo prima di cercare in cache
-            await qc.refetchQueries({ queryKey: ["survey-templates-with-settings"] });
-            const fresh = (qc.getQueryData<TemplateWithSettings[]>(["survey-templates-with-settings"]) ?? [])
+            await qc.refetchQueries({ queryKey: [CHIAVE] });
+            const fresh = (qc.getQueryData<TemplateWithSettings[]>([CHIAVE, companyId]) ?? [])
               .find((t) => t.id === newId);
             if (fresh) setEditing(fresh);
             else toast.success(tr("Modello creato. Modificalo dalla lista."));
@@ -324,13 +283,13 @@ export default function SettingsSopralluoghi() {
             <AlertDialogFooter>
               <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
               <AlertDialogAction
-                className="bg-rose-600 hover:bg-rose-700"
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={async () => {
                   if (rifiutaSolaLettura(puoModificare, tr)) return;
                   try {
                     await deleteTemplate(deleteDialog.id);
                     toast.success(tr("Modello eliminato"));
-                    qc.invalidateQueries({ queryKey: ["survey-templates-with-settings"] });
+                    qc.invalidateQueries({ queryKey: [CHIAVE] });
                     setDeleteDialog(null);
                   } catch (e) {
                     toast.error(tr("Modello non eliminato"), {
@@ -352,389 +311,74 @@ export default function SettingsSopralluoghi() {
 // ───────────────────────────────────────────────────────────────────────────
 
 function TemplateRow({
-  template, puoModificare, isToggling, onToggle, onView, onEdit, onPreview, onClone, onDelete,
+  template, puoModificare, isToggling, onToggle, onEdit, onPreview, onClone, onDelete,
 }: {
   template: TemplateWithSettings;
   puoModificare: boolean;
   isToggling: boolean;
   onToggle: (enabled: boolean) => void;
-  onView: () => void;
   onEdit?: () => void;
   onPreview: () => void;
   onClone: () => void;
   onDelete: () => void;
 }) {
   const t = useT();
-  const stats = useMemo(() => {
+  const { campi, foto } = useMemo(() => {
     const schema = template.schema as TemplateSchema;
-    const headerFields = (schema?.header_schema ?? []).reduce(
-      (sum, s) => sum + (s.fields?.length ?? 0), 0,
-    );
-    const elementTypes = schema?.element_types?.length ?? 0;
-    const totalElementFields = (schema?.element_types ?? []).reduce(
-      (sum, et) => sum + (et.sections ?? []).reduce(
-        (s, sec) => s + (sec.fields?.length ?? 0), 0,
-      ), 0,
-    );
-    const requiredPhotos =
-      (schema?.general_required_photos?.length ?? 0) +
-      (schema?.area_definition?.required_photos?.length ?? 0) +
-      (schema?.element_types ?? []).reduce(
-        (sum, et) => sum + (et.required_photos?.length ?? 0), 0,
-      );
-    return { headerFields, elementTypes, totalElementFields, requiredPhotos };
+    const conta = (sezioni: { fields?: unknown[] }[] | undefined) => (sezioni ?? []).reduce((n, s) => n + (s.fields?.length ?? 0), 0);
+    const tipi = schema?.element_types ?? [];
+    return {
+      campi: conta(schema?.header_schema) + (schema?.area_definition?.fields?.length ?? 0) + tipi.reduce((n, e) => n + conta(e.sections), 0),
+      foto: (schema?.general_required_photos?.length ?? 0) + (schema?.area_definition?.required_photos?.length ?? 0)
+        + tipi.reduce((n, e) => n + (e.required_photos?.length ?? 0), 0),
+    };
   }, [template.schema]);
 
   const statoId = `modello-stato-${template.id}`;
+  const acceso = template.enabled_for_company;
 
   return (
-    <Card className={cn(
-      "transition-all",
-      !template.enabled_for_company && "opacity-60 grayscale",
-    )}>
-      <CardContent className="p-4 flex items-start gap-3 flex-wrap">
-        <div className="text-3xl shrink-0">{CATEGORY_ICON[template.category] ?? "📋"}</div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 flex-wrap">
-            <p className="font-semibold">{template.name}</p>
-            {template.is_system ? (
-              <Badge variant="secondary" className="text-[10px]">
-                <Lock className="h-2.5 w-2.5 mr-0.5" />
-                {t("Di serie")}
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="text-[10px]">
-                <FileEdit className="h-2.5 w-2.5 mr-0.5" />
-                {t("Tuo")}
-              </Badge>
-            )}
-          </div>
-          {template.description && (
-            <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{template.description}</p>
-          )}
-          <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-1.5 flex-wrap">
-            <span className="flex items-center gap-1">
-              <FormInput className="h-3 w-3" /> {t("{n} campi", { n: stats.headerFields + stats.totalElementFields })}
-            </span>
-            <span>· {stats.elementTypes} {t("tipologie elementi")}</span>
-            <span className="flex items-center gap-1">
-              <Camera className="h-3 w-3" /> {stats.requiredPhotos} {t("foto richieste")}
-            </span>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          {isToggling ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <div className="flex items-center gap-1.5">
-              <Switch
-                checked={template.enabled_for_company}
-                disabled={!puoModificare}
-                onCheckedChange={onToggle}
-                aria-label={t("Usa il modello {name}", { name: String(template.name ?? "") })}
-                aria-describedby={statoId}
-              />
-              <span id={statoId} className="text-[11px] text-muted-foreground">
-                {template.enabled_for_company ? t("Attivo") : t("Disattivo")}
-              </span>
-            </div>
-          )}
-        </div>
-        {/* v8.6.72 — Mobile-friendly: testo nascosto su xs (icon-only),
-            full label da sm. Prima 3-4 bottoni in 2 righe su 375px. */}
-        <div className="flex items-center gap-1.5 ml-auto w-full sm:w-auto sm:ml-0 flex-wrap">
-          <Button
-            variant="outline" size="sm"
-            className="gap-1"
-            onClick={onPreview}
-            title={t("Prova il modello come lo vede il tecnico")}
-            aria-label={t("Anteprima")}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">{t("Anteprima")}</span>
+    <div data-modello={template.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:flex-nowrap">
+      <span className={cn("shrink-0 text-xl", !acceso && "opacity-50 grayscale")} aria-hidden="true">{CATEGORY_ICON[template.category] ?? "📋"}</span>
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-sm font-medium", !acceso && "text-muted-foreground")}>{template.name}</p>
+        <p className="text-xs text-muted-foreground">
+          {template.description && <span className="hidden sm:inline">{template.description} · </span>}
+          {t("{campi} campi · {foto} foto", { campi, foto })}
+        </p>
+      </div>
+      <div className="order-last flex w-full items-center justify-end gap-1 sm:order-none sm:w-auto sm:shrink-0">
+        {onEdit && (
+          <Button variant="outline" size="sm" className="gap-1.5" onClick={onEdit}>
+            <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />{t("Modifica")}
           </Button>
-          {onEdit ? (
-            <Button variant="default" size="sm" className="gap-1" onClick={onEdit} aria-label={t("Modifica")}>
-              <FileEdit className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("Modifica")}</span>
-            </Button>
-          ) : (
-            <Button variant="outline" size="sm" className="gap-1" onClick={onView} aria-label={t("Vedi i campi")}>
-              {/* Su telefono resta solo l'icona: diversa da quella di «Anteprima», che era uguale (due occhi di fila). */}
-              <List className="h-3.5 w-3.5 sm:hidden" />
-              <span className="hidden sm:inline">{t("Vedi i campi")}</span>
-            </Button>
-          )}
-          {puoModificare && (
-            <Button variant="outline" size="sm" className="gap-1" onClick={onClone} title={t("Fai una copia che puoi modificare")} aria-label={t("Copia")}>
-              <Copy className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t("Copia")}</span>
-            </Button>
-          )}
-          {puoModificare && !template.is_system && (
-            <Button variant="ghost" size="icon" onClick={onDelete} className="text-rose-600" aria-label={t("Elimina")}>
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          )}
-        </div>
-      </CardContent>
-    </Card>
+        )}
+        <Button variant="ghost" size="sm" className="gap-1.5" onClick={onPreview} title={t("Prova il modello come lo vede il tecnico")}>
+          <Eye className="h-3.5 w-3.5" aria-hidden="true" />{t("Anteprima")}
+        </Button>
+        {puoModificare && (
+          <Button variant="ghost" size="sm" className="gap-1.5" onClick={onClone} title={t("Fai una copia che puoi modificare")}>
+            <Copy className="h-3.5 w-3.5" aria-hidden="true" />{t("Copia")}
+          </Button>
+        )}
+        {puoModificare && !template.is_system && (
+          <Button variant="ghost" size="icon" onClick={onDelete} className="h-9 w-9 text-destructive" aria-label={t("Elimina")}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
+      </div>
+      <Switch
+        checked={acceso}
+        disabled={!puoModificare || isToggling}
+        onCheckedChange={onToggle}
+        className="shrink-0"
+        aria-label={t("Usa il modello {name}", { name: String(template.name ?? "") })}
+        aria-describedby={statoId}
+      />
+      <span id={statoId} className="sr-only">{acceso ? t("Attivo") : t("Disattivo")}</span>
+    </div>
   );
 }
-
-// ───────────────────────────────────────────────────────────────────────────
-
-// Esportata perché si prova da sola: dalla pagina ci si arriva con «Vedi i campi».
-export function TemplateDetailDialog({
-  template, puoModificare, onClose,
-}: { template: TemplateWithSettings; puoModificare: boolean; onClose: () => void }) {
-  const t = useT();
-  const schema = template.schema as TemplateSchema;
-  const [expandedSection, setExpandedSection] = useState<string | null>(null);
-  const qc = useQueryClient();
-  // La modifica avanzata c'è solo per i modelli dell'azienda e solo per chi può modificarli.
-  const isEditable = !template.is_system && puoModificare;
-
-  // Modifica avanzata: lo schema come testo. «Salvato» = l'ultimo testo scritto nel database (o quello di partenza).
-  const [jsonText, setJsonText] = useState(() => JSON.stringify(template.schema, null, 2));
-  const [jsonSalvato, setJsonSalvato] = useState(jsonText);
-  const [jsonError, setJsonError] = useState<string | null>(null);
-  const confermaUscita = useSettingsDraftGuard(isEditable && jsonText !== jsonSalvato);
-
-  const saveSchemaMut = useMutation({
-    mutationFn: async () => {
-      if (!puoModificare) throw new ErroreControllo(t(MSG_SOLA_LETTURA));
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(jsonText);
-      } catch (e) {
-        throw new ErroreControllo(
-          t("Errore di sintassi: controlla virgole, parentesi e virgolette. Nulla è stato salvato. ({dettaglio})", { dettaglio: messaggioErrore(e) }),
-          { cause: e },
-        );
-      }
-      await updateTemplate(template.id, { schema: parsed });
-    },
-    onSuccess: () => {
-      toast.success(t("Modifica avanzata salvata"));
-      qc.invalidateQueries({ queryKey: ["survey-templates-with-settings"] });
-      setJsonError(null);
-      setJsonSalvato(jsonText);
-    },
-    onError: (e) => {
-      const msg = motivo(e, t("Non sono riuscito a salvare la modifica. Riprova."), t);
-      setJsonError(msg);
-      toast.error(t("Modifica avanzata non salvata"), { description: msg });
-    },
-  });
-
-  const chiudi = () => {
-    if (saveSchemaMut.isPending) return;
-    if (confermaUscita()) onClose();
-  };
-
-  return (
-    <Dialog open onOpenChange={(aperta) => { if (!aperta) chiudi(); }}>
-      <DialogContent className="max-w-4xl max-h-[90vh] flex flex-col p-0">
-        <DialogHeader className="px-5 pt-5 pb-3 border-b">
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <span className="text-2xl">{CATEGORY_ICON[template.category] ?? "📋"}</span>
-            {template.name}
-            {template.is_system && (
-              <Badge variant="secondary" className="text-[10px]">
-                <Lock className="h-2.5 w-2.5 mr-0.5" />
-                {t("Di serie: si può solo copiare")}
-              </Badge>
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {template.description ?? t("Tutti i campi del modello")}
-          </DialogDescription>
-        </DialogHeader>
-
-        <ScrollArea className="flex-1 px-5 py-3">
-          <div className="space-y-4 pb-3">
-            {/* Sezioni iniziali */}
-            {(schema?.header_schema?.length ?? 0) > 0 && (
-              <section>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2 flex items-center gap-1.5">
-                  <FormInput className="h-3.5 w-3.5" />
-                  {t("Sezioni iniziali ({n})", { n: schema.header_schema.length })}
-                </h3>
-                <div className="space-y-1.5">
-                  {schema.header_schema.map((sec) => {
-                    const k = `h-${sec.key}`;
-                    const open = expandedSection === k;
-                    return (
-                      <div key={k} className="border rounded-md overflow-hidden">
-                        <button
-                          type="button"
-                          className="flex w-full items-center justify-between border-b border-slate-200 bg-slate-100 p-2.5 text-left"
-                          onClick={() => setExpandedSection(open ? null : k)}
-                        >
-                          <div>
-                            <p className="text-sm font-semibold">{sec.label}</p>
-                            <p className="text-[11px] text-muted-foreground">{t("{n} campi", { n: sec.fields?.length ?? 0 })}</p>
-                          </div>
-                          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                        </button>
-                        {open && (
-                          <div className="p-3 space-y-1 text-xs">
-                            {(sec.fields ?? []).map((f) => (
-                              <div key={f.key} className="flex items-center gap-2 flex-wrap py-1 border-b last:border-b-0">
-                                <Badge variant="outline" className="text-[10px]">{FIELD_TYPE_LABEL[f.type] ? t(FIELD_TYPE_LABEL[f.type]) : f.type}</Badge>
-                                <span className="font-medium">{f.label}</span>
-                                {f.required && <span className="text-rose-500">*</span>}
-                                <code className="text-[10px] text-muted-foreground ml-auto">{f.key}</code>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* Area */}
-            {schema?.area_definition && (
-              <section>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2">{t("Definizione {area_label_plural}", { area_label_plural: String(template.area_label_plural ?? "") })}</h3>
-                <div className="border rounded-md p-3 text-xs space-y-2">
-                  <p><span className="font-semibold">{t("Nome al singolare:")}</span> {schema.area_definition.label}</p>
-                  <p><span className="font-semibold">{t("Nome al plurale:")}</span> {schema.area_definition.label_plural}</p>
-                  {schema.area_definition.name_suggestions && (
-                    <div>
-                      <p className="font-semibold">{t("Suggerimenti nomi:")}</p>
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {schema.area_definition.name_suggestions.map((n) => (
-                          <Badge key={n} variant="outline" className="text-[10px]">{n}</Badge>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <p>{t("{n} campi per area", { n: schema.area_definition.fields?.length ?? 0 })}</p>
-                  {(schema.area_definition.required_photos?.length ?? 0) > 0 && (
-                    <p className="flex items-center gap-1">
-                      <Camera className="h-3 w-3" />
-                      <span className="font-semibold">{t("{n} foto richieste", { n: schema.area_definition.required_photos!.length })}</span> {t("per area")}
-                    </p>
-                  )}
-                </div>
-              </section>
-            )}
-
-            {/* Element types */}
-            {(schema?.element_types?.length ?? 0) > 0 && (
-              <section>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2">
-                  {t("Tipologie elementi ({n})", { n: schema.element_types.length })}
-                </h3>
-                <div className="space-y-1.5">
-                  {schema.element_types.map((et) => {
-                    const k = `e-${et.key}`;
-                    const open = expandedSection === k;
-                    const totalFields = (et.sections ?? []).reduce((s, sec) => s + (sec.fields?.length ?? 0), 0);
-                    return (
-                      <div key={k} className="border rounded-md overflow-hidden">
-                        <button
-                          type="button"
-                          className="flex w-full items-center justify-between border-b border-slate-200 bg-slate-100 p-2.5 text-left"
-                          onClick={() => setExpandedSection(open ? null : k)}
-                        >
-                          <div>
-                            <p className="text-sm font-semibold">{et.label}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {t("{sezioni} sezioni · {campi} campi · {foto} foto", { sezioni: et.sections?.length ?? 0, campi: totalFields, foto: et.required_photos?.length ?? 0 })}
-                            </p>
-                          </div>
-                          {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                        </button>
-                        {open && (
-                          <div className="p-3 space-y-2 text-xs">
-                            {(et.sections ?? []).map((sec) => (
-                              <div key={sec.key}>
-                                <p className="font-semibold text-orange-700">{sec.label}</p>
-                                <div className="ml-2 mt-1 space-y-0.5">
-                                  {(sec.fields ?? []).map((f) => (
-                                    <div key={f.key} className="flex items-center gap-2 flex-wrap py-0.5">
-                                      <Badge variant="outline" className="text-[10px]">{FIELD_TYPE_LABEL[f.type] ? t(FIELD_TYPE_LABEL[f.type]) : f.type}</Badge>
-                                      <span>{f.label}</span>
-                                      {f.required && <span className="text-rose-500 text-xs">*</span>}
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            ))}
-                            {(et.required_photos?.length ?? 0) > 0 && (
-                              <div className="pt-2 border-t">
-                                <p className="font-semibold text-violet-700 flex items-center gap-1">
-                                  <Camera className="h-3 w-3" /> {t("Foto richieste:")}
-                                </p>
-                                <div className="grid grid-cols-2 gap-1 mt-1">
-                                  {et.required_photos.map((p) => (
-                                    <div key={p.key} className="flex items-center gap-1.5 text-[11px]">
-                                      <Camera className="h-3 w-3 text-muted-foreground" />
-                                      {p.label} {p.required && <span className="text-rose-500">*</span>}
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
-
-            {/* Modifica avanzata — solo per i modelli dell'azienda e per chi può modificarli */}
-            {isEditable && (
-              <section className="pt-4 border-t">
-                <h3 className="text-sm font-bold uppercase tracking-wide text-orange-700 mb-2 flex items-center gap-1.5">
-                  <FileEdit className="h-3.5 w-3.5" />
-                  {t("Modifica avanzata (solo per tecnici)")}
-                </h3>
-                <p className="text-[11px] text-muted-foreground mb-2">
-                  {t("Per chi conosce la struttura del modello: modifica direttamente il suo schema (JSON). Un errore di sintassi blocca il salvataggio. Per vedere come è fatto, copia un modello di serie.")}
-                </p>
-                <Textarea
-                  value={jsonText}
-                  onChange={(e) => setJsonText(e.target.value)}
-                  rows={16}
-                  aria-label={t("Schema del modello")}
-                  className="font-mono text-[11px]"
-                />
-                {jsonError && (
-                  <p className="text-xs text-rose-600 mt-1">{jsonError}</p>
-                )}
-                <div className="flex justify-end mt-2">
-                  <Button
-                    onClick={() => saveSchemaMut.mutate()}
-                    disabled={saveSchemaMut.isPending}
-                    className="gap-1.5"
-                  >
-                    {saveSchemaMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                    {t("Salva modifica avanzata")}
-                  </Button>
-                </div>
-              </section>
-            )}
-          </div>
-        </ScrollArea>
-
-        <DialogFooter className="px-5 py-3 border-t">
-          <Button variant="outline" onClick={chiudi}>{t("Chiudi")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-// ───────────────────────────────────────────────────────────────────────────
 
 function NewTemplateDialog({
   systemTemplates, puoModificare, onClose, onCreated,
@@ -794,7 +438,7 @@ function NewTemplateDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Plus className="h-4 w-4 text-orange-600" />
+            <Plus className="h-4 w-4 text-primary" />
             {tr("Nuovo modello di sopralluogo")}
           </DialogTitle>
           <DialogDescription>
@@ -809,7 +453,7 @@ function NewTemplateDialog({
             onClick={() => setMode("blank")}
             aria-pressed={mode === "blank"}
             className={cn(
-              "rounded-lg border-2 p-3 text-left transition-all",
+              "flex items-center gap-2 rounded-lg border p-3 text-left transition-colors sm:block",
               mode === "blank" ? "border-primary bg-primary/5" : "border-muted hover:border-primary/40",
             )}
           >
@@ -822,7 +466,7 @@ function NewTemplateDialog({
             onClick={() => setMode("clone")}
             aria-pressed={mode === "clone"}
             className={cn(
-              "rounded-lg border-2 p-3 text-left transition-all",
+              "flex items-center gap-2 rounded-lg border p-3 text-left transition-colors sm:block",
               mode === "clone" ? "border-primary bg-primary/5" : "border-muted hover:border-primary/40",
             )}
           >
@@ -835,7 +479,7 @@ function NewTemplateDialog({
             onClick={() => setMode("ai")}
             aria-pressed={mode === "ai"}
             className={cn(
-              "rounded-lg border-2 p-3 text-left transition-all",
+              "flex items-center gap-2 rounded-lg border p-3 text-left transition-colors sm:block",
               mode === "ai" ? "border-primary bg-primary/5" : "border-muted hover:border-primary/40",
             )}
           >
@@ -942,7 +586,7 @@ function CloneDialog({
   onCloned: (newId: string) => void;
 }) {
   const t = useT();
-  const nomeIniziale = `Copia di ${source.name}`;
+  const nomeIniziale = t("Copia di {nome}", { nome: source.name });
   const [name, setName] = useState(nomeIniziale);
   const confermaUscita = useSettingsDraftGuard(name !== nomeIniziale);
   const cloneMut = useMutation({
@@ -971,7 +615,7 @@ function CloneDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Copy className="h-4 w-4 text-orange-600" />
+            <Copy className="h-4 w-4 text-primary" />
             {t("Copia «{nome}»", { nome: source.name })}
           </DialogTitle>
           <DialogDescription>

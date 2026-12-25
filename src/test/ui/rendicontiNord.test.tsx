@@ -3,7 +3,7 @@ import { fireEvent, render, screen, within, cleanup } from "@testing-library/rea
 import Rendiconti from "@/components/orders/RendicontiPeriodoAzienda";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "test" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({
-  usePermissions: () => ({ canViewOrderAmounts: true, canEditOrders: true }),
+  usePermissions: () => ({ canViewOrders:true, canViewCustomers:true, canViewOrderAmounts: true, canEditOrders: true }),
 }));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));

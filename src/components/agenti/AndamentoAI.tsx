@@ -40,7 +40,7 @@ export function AndamentoAI({dati,giorni,costi=false,apri}:{dati:Dati;giorni:num
             <XAxis dataKey="giorno" tick={{fontSize:11}} minTickGap={20} axisLine={false} tickLine={false}/>
             <YAxis tick={{fontSize:10}} allowDecimals={costi} axisLine={false} tickLine={false}/>
             <Tooltip formatter={v=>valore(Number(v))} contentStyle={{backgroundColor:"hsl(var(--card))",borderRadius:10}}/>
-            <Bar dataKey={misura} name={t(costi?"Spesa":"Operazioni")} fill={costi?"#ea580c":"#2563eb"} radius={[4,4,0,0]} maxBarSize={38}/>
+            <Bar dataKey={misura} name={t(costi?"Spesa":"Operazioni")} fill={costi?"rgb(var(--brand-orange-600, 234 88 12))":"var(--blu)"} radius={[4,4,0,0]} maxBarSize={38}/>
           </BarChart>
         </ResponsiveContainer> : <p className="py-3">{t("Nessuna operazione AI registrata nel periodo.")}</p>}
       </div>
@@ -57,7 +57,7 @@ export function AndamentoAI({dati,giorni,costi=false,apri}:{dati:Dati;giorni:num
               className="block w-full rounded-md p-2 text-left hover:bg-muted aria-pressed:bg-muted">
               <span className="flex flex-wrap justify-between gap-x-2"><span className="break-words">{t(humanTaskLabel(r.task_kind))}</span>
                 <span className="tabular-nums"><b>{valore(costi?r.total_spent_eur:r.n_calls)}</b> <span className="text-xs text-muted-foreground">{percentuale.toLocaleString("it-IT",{maximumFractionDigits:1})}%</span></span></span>
-              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted-foreground/10"><span className={costi?"block h-full rounded-full bg-orange-500":"block h-full rounded-full bg-blue-600"} style={{width:Math.max(0,percentuale)+"%"}}/></span>
+              <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted-foreground/10"><span className={costi?"block h-full rounded-full bg-orange-500":"block h-full rounded-full bg-slate-600"} style={{width:Math.max(0,percentuale)+"%"}}/></span>
             </button>;
           })}
         </div>
@@ -65,8 +65,8 @@ export function AndamentoAI({dati,giorni,costi=false,apri}:{dati:Dati;giorni:num
     </div>
     <div className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-xs">
       <button className="font-medium text-primary" aria-expanded={espanso} onClick={()=>espandi(!espanso)}>{t(espanso?"Chiudi dettaglio":"Dettaglio operazioni")}</button>
-      <span className="mr-auto text-muted-foreground">{t("Una conversazione può generare più operazioni. I costi delle due viste possono sovrapporsi.")}</span>
-      <Button variant="outline" size="sm" onClick={()=>scaricaDatiAI("andamento-ai-"+dati.fine,[["Data","Categoria","Operazioni","Spesa EUR"],...corrente.map(r=>[r.data,nome,r.operazioni,r.spesa])])}>{t("CSV giornaliero")}</Button>
+      <span className="min-w-0 flex-1 basis-60 text-muted-foreground">{t("Una conversazione può generare più operazioni. I costi delle due viste possono sovrapporsi.")}</span>
+      <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={()=>scaricaDatiAI("andamento-ai-"+dati.fine,[["Data","Categoria","Operazioni","Spesa EUR"],...corrente.map(r=>[r.data,nome,r.operazioni,r.spesa])])}>{t("CSV giornaliero")}</Button>
     </div>
     {espanso && <div className="max-h-64 overflow-auto border-t px-4">
       <table className="w-full text-right tabular-nums"><thead className="sticky top-0 bg-card"><tr><th className="py-2 text-left">{nome}</th><th>{t("Operazioni")}</th><th>{t("Spesa")}</th></tr></thead>

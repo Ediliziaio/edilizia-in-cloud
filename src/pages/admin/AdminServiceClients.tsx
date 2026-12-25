@@ -4,44 +4,45 @@
  * Gestisce public.aedix_service_clients: le relazioni RICORRENTI cliente ↔ servizio
  * (es. le aziende clienti di Marketing Edile a provvigione mensile). Il cliente può
  * essere collegato a un contatto CRM o a un'azienda piattaforma (o solo un nome).
- * Mostra MRR ricorrente stimato, incassato reale (da aedix_service_billings) e lo
- * stato di ogni relazione, con ricerca + filtri per servizio/stato.
+ * Due schede: «Pagamenti e contratti» (una riga per cliente, coi suoi contratti e
+ * quanto deve) e «Risultati marketing» (la console di lead, vendite e spesa).
+ * I conti stanno in contiServizi.ts.
  */
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { filtriRicercaContatti, filtriRicercaParole } from "@/lib/ricerca/ricercaContatti";
-import { BrandPageHeader } from "@/components/admin/BrandPageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Users, Plus, Pencil, Trash2, Loader2, Building2, UserRound, Link2, Wallet, Search, AlertTriangle, CalendarCheck } from "lucide-react";
-import { ServiceBillingsDialog } from "@/components/admin/settings/ServiceBillingsDialog";
+
+import { Users, Plus, Trash2, Loader2, Building2, UserRound, Link2, CalendarCheck, Megaphone, Wallet } from "lucide-react";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
+import { ServiceBillingsDialog, type ContrattoIncassi } from "@/components/admin/settings/ServiceBillingsDialog";
 import { ChiusuraMeseDialog } from "@/components/admin/settings/ChiusuraMeseDialog";
-import { ValoreClientiTable } from "@/components/admin/settings/ValoreClientiTable";
+import { RegistroPagamenti } from "@/components/admin/settings/RegistroPagamenti";
+import { eur, giornoAnno, oggiLocale } from "@/components/admin/settings/formatoServizi";
+import { leggiTutto } from "@/components/admin/settings/letturaServizi";
+import {
+  contiPerContratto, daProporreNelMese, incassatoNelMese, mesiDaRegistrare, ricorrenteMese, scadenzaRinnovata, sommaConti, unaTantum,
+  type EventoCliente, type IncassoRegistro, type Pagamento,
+} from "@/components/admin/settings/contiServizi";
 import { ClientiMarketingPanel, type PeriodoConsole } from "@/components/admin/clienti-marketing/ClientiMarketingPanel";
 import { ReportClienteMarketing } from "@/components/admin/clienti-marketing/ReportClienteMarketing";
 import { ScaglioniEditor } from "@/components/admin/clienti-marketing/ScaglioniEditor";
 import { useClientiMarketing } from "@/components/admin/clienti-marketing/useClientiMarketing";
-import {
-  SCAGLIONI_STANDARD, meseChiave, meseLeggibile, normalizzaScaglioni, righeDaScaglioni, scaglioniDaRighe, totaliMese, variazione, type RigaScaglione,
-} from "@/components/admin/clienti-marketing/provvigioni";
+import { SCAGLIONI_STANDARD, meseChiave, meseLeggibile, normalizzaScaglioni, righeDaScaglioni, scaglioniDaRighe, totaliMese, variazione, type RigaScaglione } from "@/components/admin/clienti-marketing/provvigioni";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -63,11 +64,11 @@ interface ServiceClient {
   stato: string;
   data_inizio: string;
   data_fine: string | null;
+  scadenza: string | null;
   note: string | null;
   /** scaglioni progressivi [{da, a, pct}] sul venduto mensile; null = righe a % fissa */
   provvigione_scaglioni: unknown;
 }
-interface BillingRow { service_client_id: string; periodo: string; importo_dovuto: number; importo_incassato: number; }
 interface CommLine { id?: string; etichetta: string; base: string; percentuale: number; }
 
 const COMM_BASE = [
@@ -86,12 +87,9 @@ const RICORRENZE = [
   { value: "annuale", label: "Annuale" },
   { value: "una_tantum", label: "Una-tantum" },
 ];
-const STATI: Record<string, string> = { attivo: "bg-emerald-100 text-emerald-700", pausa: "bg-amber-100 text-amber-700", cessato: "bg-slate-200 text-slate-600" };
-// useGrouping booleano: la stringa "always" non passa il typecheck (vedi ChiusuraMeseDialog).
-const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true }).format(Math.round(n || 0));
 
 type Draft = Partial<ServiceClient>;
-const EMPTY: Draft = { billing_model: "retainer_fisso", ricorrenza: "mensile", stato: "attivo", importo: 0, data_inizio: new Date().toISOString().slice(0, 10) };
+const EMPTY: Draft = { billing_model: "retainer_fisso", ricorrenza: "mensile", stato: "attivo", importo: 0, data_inizio: oggiLocale() };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb = () => supabase as any;
@@ -101,17 +99,18 @@ export default function AdminServiceClients() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [clientQuery, setClientQuery] = useState("");
-  const [billClient, setBillClient] = useState<{ id: string; cliente_nome: string; importo: number; commerciale?: string | null } | null>(null);
+  const [billClient, setBillClient] = useState<ContrattoIncassi | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ServiceClient | null>(null);
+  const [chiudiTarget, setChiudiTarget] = useState<ServiceClient | null>(null);
   const [commLines, setCommLines] = useState<CommLine[]>([]);
+  // Le righe di provvigione del contratto aperto: finché non sono arrivate non si
+  // può salvare, perché il salvataggio le sostituisce tutte.
+  const [righePronte, setRighePronte] = useState<"si" | "leggo" | "errore">("si");
+  const contrattoAperto = useRef<string | null>(null);
   // Provvigione a scaglioni progressivi (Marketing Edile) al posto delle righe a % fissa.
   const [usaScaglioni, setUsaScaglioni] = useState(false);
   const [righeScaglioni, setRigheScaglioni] = useState<RigaScaglione[]>([]);
   const [chiusuraOpen, setChiusuraOpen] = useState(false);
-  // "marketing" = la console dei clienti seguiti nel marketing, un mese alla
-  // volta; "contratti" = una riga per relazione; "clienti" = una riga per
-  // persona, con gli acquisti ripetuti sommati.
-  const [vista, setVista] = useState<"marketing" | "contratti" | "clienti">("marketing");
   const [oggi] = useState(() => new Date());
   const meseOggi = meseChiave(oggi);
   const [mese, setMese] = useState(meseOggi);
@@ -122,14 +121,13 @@ export default function AdminServiceClients() {
   const [searchParams, setSearchParams] = useSearchParams();
   const reportId = searchParams.get("report");
   const schedaId = searchParams.get("scheda");
-  const riepilogo = useClientiMarketing(mese, vista === "marketing" || !!reportId || !!schedaId, periodo);
+  // Scheda e report di un cliente vivono nella console: aprirli porta lì.
+  const vista = searchParams.get("vista") === "marketing" || schedaId || reportId ? "marketing" : "contratti";
+  const vaiA = (parametri: Record<string, string> = {}) => setSearchParams({ vista: "marketing", ...parametri });
+  const riepilogo = useClientiMarketing(mese, vista === "marketing", periodo);
   const totali = useMemo(() => totaliMese(riepilogo.data ?? [], !periodo && mese === meseOggi), [riepilogo.data, periodo, mese, meseOggi]);
-  // Filtri lista
-  const [search, setSearch] = useState("");
-  const [filtServizio, setFiltServizio] = useState("tutti");
-  const [filtStato, setFiltStato] = useState("tutti");
   const isEdit = !!draft.id;
-  const currentMonth = useMemo(() => new Date().toISOString().slice(0, 7), []);
+  const currentMonth = meseOggi.slice(0, 7);
 
   const { data: lines = [] } = useQuery({
     queryKey: ["admin", "product-lines-lite"],
@@ -138,7 +136,6 @@ export default function AdminServiceClients() {
       if (error) throw error; return (data ?? []) as ProductLineLite[];
     },
   });
-  const lineMap = useMemo(() => new Map(lines.map((l) => [l.id, l])), [lines]);
 
   const { data: packages = [] } = useQuery({
     enabled: !!draft.product_line_id && dialogOpen,
@@ -149,39 +146,36 @@ export default function AdminServiceClients() {
     },
   });
 
-  const { data: rows = [], isLoading, isError, refetch } = useQuery({
+  const { data: rows = [], isLoading, isError, isLoadingError, refetch } = useQuery({
     queryKey: ["admin", "service-clients"],
-    queryFn: async (): Promise<ServiceClient[]> => {
-      const { data, error } = await sb().from("aedix_service_clients").select("*").order("created_at", { ascending: false });
-      if (error) throw error; return (data ?? []) as ServiceClient[];
-    },
+    queryFn: () => leggiTutto<ServiceClient>("aedix_service_clients", "*"),
   });
 
   // Incassi reali (aedix_service_billings) aggregati per cliente-servizio.
-  const { data: billings = [] } = useQuery({
+  const { data: billings, isLoading: incassiInLettura, isError: incassiInErrore, isLoadingError: incassiMancanti, refetch: rileggiIncassi } = useQuery({
     queryKey: ["admin", "service-billings-all"],
-    queryFn: async (): Promise<BillingRow[]> => {
-      const { data, error } = await sb().from("aedix_service_billings").select("service_client_id,periodo,importo_dovuto,importo_incassato");
-      if (error) throw error; return (data ?? []) as BillingRow[];
-    },
+    queryFn: () => leggiTutto<IncassoRegistro>("aedix_service_billings", "id,service_client_id,periodo,importo_dovuto,importo_incassato,data_incasso,provvigione_pct,provvigione_importo,provvigione_stato"),
   });
 
-  const billSummary = useMemo(() => {
-    const per = new Map<string, { incassatoTot: number; dovutoMese: number; incassatoMese: number; ultimo: string | null }>();
-    let incassatoMeseTot = 0, dovutoMeseTot = 0;
-    for (const b of billings) {
-      const inc = Number(b.importo_incassato) || 0, dov = Number(b.importo_dovuto) || 0;
-      const e = per.get(b.service_client_id) ?? { incassatoTot: 0, dovutoMese: 0, incassatoMese: 0, ultimo: null };
-      e.incassatoTot += inc;
-      if (inc > 0 && (!e.ultimo || b.periodo > e.ultimo)) e.ultimo = b.periodo;
-      if ((b.periodo ?? "").slice(0, 7) === currentMonth) { e.dovutoMese += dov; e.incassatoMese += inc; incassatoMeseTot += inc; dovutoMeseTot += dov; }
-      per.set(b.service_client_id, e);
-    }
-    return { per, incassatoMeseTot, daIncassareMese: Math.max(0, dovutoMeseTot - incassatoMeseTot) };
-  }, [billings, currentMonth]);
+  // Ogni pagamento con la sua data: lo scrive il database quando cambia l'incassato.
+  const { data: pagamenti, isError: pagamentiInErrore, isLoadingError: pagamentiMancanti, refetch: rileggiPagamenti } = useQuery({
+    queryKey: ["admin", "service-payments"],
+    queryFn: () => leggiTutto<Pagamento>("aedix_service_payments", "billing_id,importo,data"),
+  });
+  const { data: eventi = [], isLoading: eventiInLettura, isError: eventiInErrore, isLoadingError: eventiMancanti, refetch: rileggiEventi } = useQuery({
+    queryKey: ["admin", "service-followups"],
+    queryFn: () => leggiTutto<EventoCliente>("aedix_service_followups", "id,contact_id,tipo,giorno,incassi,da,fino,importo,canale,promessa_data,nota,created_at"),
+  });
+  const incassiConPagamenti = useMemo(() => {
+    const perMese = new Map<string, Pagamento[]>();
+    for (const p of pagamenti ?? []) perMese.set(p.billing_id, [...(perMese.get(p.billing_id) ?? []), p]);
+    return (billings ?? []).map((b) => ({ ...b, pagamenti: perMese.get(b.id) }));
+  }, [billings, pagamenti]);
+
+  const conti = useMemo(() => contiPerContratto(billings ?? [], currentMonth), [billings, currentMonth]);
 
   // Ricerca cliente: aziende piattaforma + contatti CRM
-  const { data: clientResults = [] } = useQuery({
+  const { data: clientResults = [], isFetching: cercoClienti, isError: ricercaFallita } = useQuery({
     enabled: clientQuery.trim().length >= 2,
     queryKey: ["admin", "client-search", clientQuery],
     queryFn: async (): Promise<{ kind: "company" | "contact"; id: string; label: string }[]> => {
@@ -190,6 +184,7 @@ export default function AdminServiceClients() {
       let contatti = sb().from("marketing_contacts").select("id,first_name,last_name,company_name").is("deleted_at", null);
       for (const filtro of filtriRicercaContatti(clientQuery)) contatti = contatti.or(filtro);
       const [comp, cont] = await Promise.all([aziende.limit(6), contatti.limit(6)]);
+      if (comp.error ?? cont.error) throw comp.error ?? cont.error;
       const out: { kind: "company" | "contact"; id: string; label: string }[] = [];
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const c of (comp.data ?? []) as any[]) out.push({ kind: "company", id: c.id, label: c.name });
@@ -210,13 +205,15 @@ export default function AdminServiceClients() {
       setDraft((d) => ({ ...d, cliente_nome: c.label, contact_id: c.id, company_id: null }));
       return;
     }
-    const { data: esistente } = await sb()
+    const { data: esistente, error: erroreRicerca } = await sb()
       .from("marketing_contacts")
       .select("id")
       .eq("company_id", PLATFORM_ADMIN_COMPANY_ID)
       .ilike("company_name", c.label)
       .limit(1)
       .maybeSingle();
+    // Senza risposta non si sa se c'è già: crearlo adesso farebbe un doppione.
+    if (erroreRicerca) { toast.error("Non riesco a cercare il contatto di questa azienda", { description: messaggioErrore(erroreRicerca) }); return; }
     let contactId = (esistente as { id: string } | null)?.id ?? null;
     if (!contactId) {
       const { data: creato, error } = await sb()
@@ -231,11 +228,20 @@ export default function AdminServiceClients() {
     setDraft((d) => ({ ...d, cliente_nome: c.label, contact_id: contactId, company_id: c.id }));
   };
 
+  const aggiornaTutto = () => {
+    for (const queryKey of [["admin", "service-clients"], ["admin", "service-billings-all"], ["admin", "service-payments"], ["admin", "service-followups"], ["admin", "service-billings"], ["admin", "commission-lines"], ["admin", "servizi-fatturato"], ["admin-fatturato-snapshot"], ["clienti-marketing"], ["chiusura-mese"]]) {
+      void qc.invalidateQueries({ queryKey });
+    }
+  };
   const save = useMutation({
     mutationFn: async (d: Draft) => {
       // contact_id e' l'identita' del cliente ed e' NOT NULL a database: meglio
       // fermarsi qui con un messaggio chiaro che far fallire l'insert.
       if (!d.contact_id) throw new Error("Collega il cliente a un contatto (o a un'azienda) prima di salvare");
+      if ((Number(d.importo) || 0) < 0) throw new Error("L'importo non può essere negativo");
+      if (!d.data_inizio) throw new Error("Scegli da quando parte il contratto");
+      const scadenza = unaTantum({ billing_model: d.billing_model ?? "", ricorrenza: d.ricorrenza ?? null }) ? null : d.scadenza || null;
+      if (scadenza && scadenza < d.data_inizio) throw new Error("La scadenza viene prima dell'inizio del contratto");
       const isProv = d.billing_model === "provvigione";
       const scaglioni = isProv && usaScaglioni ? scaglioniDaRighe(righeScaglioni) : [];
       if (isProv && usaScaglioni && !scaglioni.length) throw new Error("Compila almeno uno scaglione (oltre, fino a, %) oppure usa la tabella standard");
@@ -250,7 +256,8 @@ export default function AdminServiceClients() {
         // le righe reali stanno in aedix_service_commission_lines, gli scaglioni qui sotto.
         provvigione_pct: isProv ? (scaglioni[0] ? scaglioni[0].pct : activeLines[0] ? Number(activeLines[0].percentuale) || 0 : null) : null,
         provvigione_scaglioni: scaglioni.length ? scaglioni : null,
-        ricorrenza: d.ricorrenza, stato: d.stato, data_inizio: d.data_inizio, data_fine: d.data_fine ?? null,
+        ricorrenza: d.ricorrenza, stato: d.stato, data_inizio: d.data_inizio, scadenza,
+        data_fine: d.stato === "cessato" ? d.data_fine ?? oggiLocale() : null,
         note: d.note ?? null, updated_at: new Date().toISOString(),
       };
       const t = sb().from("aedix_service_clients");
@@ -258,41 +265,74 @@ export default function AdminServiceClients() {
       if (d.id) {
         const { error } = await t.update(payload).eq("id", d.id);
         if (error) throw error;
+        // Era l'unico contratto di quel contatto: è lo stesso cliente col contatto giusto, e lo storico lo segue.
+        const prima = rows.find((r) => r.id === d.id)?.contact_id;
+        if (prima && prima !== d.contact_id && !rows.some((r) => r.id !== d.id && r.contact_id === prima)) {
+          const { error: erroreStorico } = await sb().from("aedix_service_followups").update({ contact_id: d.contact_id }).eq("contact_id", prima);
+          if (erroreStorico) throw erroreStorico;
+        }
       } else {
         const { data, error } = await t.insert(payload).select("id").single();
         if (error) throw error;
         clientId = (data as { id: string }).id;
+        // Se dopo falliscono le provvigioni, un secondo «Crea» aggiorna questo contratto invece di farne un altro.
+        setDraft((x) => ({ ...x, id: clientId }));
       }
-      // Sostituzione integrale delle righe provvigione del cliente.
+      // Sostituzione integrale delle righe provvigione: prima entrano le nuove, poi
+      // escono le vecchie, così un errore a metà non lascia il contratto senza.
       if (clientId) {
-        await sb().from("aedix_service_commission_lines").delete().eq("service_client_id", clientId);
+        let vecchie = sb().from("aedix_service_commission_lines").delete().eq("service_client_id", clientId);
         if (isProv && activeLines.length) {
-          const { error } = await sb().from("aedix_service_commission_lines").insert(
+          const { data: nuove, error } = await sb().from("aedix_service_commission_lines").insert(
             activeLines.map((l, i) => ({ service_client_id: clientId, etichetta: l.etichetta.trim() || null, base: l.base, percentuale: Number(l.percentuale) || 0, ordine: i, attivo: true }))
-          );
+          ).select("id");
           if (error) throw error;
+          vecchie = vecchie.not("id", "in", `(${(nuove as { id: string }[]).map((n) => n.id).join(",")})`);
         }
+        const { error: erroreRighe } = await vecchie;
+        if (erroreRighe) throw erroreRighe;
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "service-clients"] }); qc.invalidateQueries({ queryKey: ["admin", "commission-lines"] }); qc.invalidateQueries({ queryKey: ["clienti-marketing"] }); qc.invalidateQueries({ queryKey: ["admin", "servizi-fatturato"] }); qc.invalidateQueries({ queryKey: ["admin", "service-billings-all"] }); toast.success(isEdit ? "Cliente-servizio aggiornato" : "Cliente-servizio creato"); setDialogOpen(false); },
+    onSuccess: (_, d) => { aggiornaTutto(); toast.success(d.id ? "Contratto aggiornato" : "Contratto creato"); setDialogOpen(false); },
     onError: (e: unknown) => toast.error("Errore nel salvataggio", { description: messaggioErrore(e) }),
   });
   const del = useMutation({
-    mutationFn: async (id: string) => { const { error } = await sb().from("aedix_service_clients").delete().eq("id", id); if (error) throw error; },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "service-clients"] }); qc.invalidateQueries({ queryKey: ["clienti-marketing"] }); qc.invalidateQueries({ queryKey: ["admin", "servizi-fatturato"] }); qc.invalidateQueries({ queryKey: ["admin", "service-billings-all"] }); toast.success("Eliminato"); setDeleteTarget(null); },
+    mutationFn: async (id: string) => {
+      // Il database cancella anche gli incassi del contratto: si ricontrolla
+      // adesso, perché l'elenco a schermo può essere vecchio.
+      const { count, error: erroreConteggio } = await sb().from("aedix_service_billings").select("id", { count: "exact", head: true }).eq("service_client_id", id);
+      if (erroreConteggio) throw erroreConteggio;
+      if (count) throw new Error("Questo contratto ha incassi registrati: chiudilo invece di eliminarlo, così restano nel fatturato.");
+      const { error } = await sb().from("aedix_service_clients").delete().eq("id", id); if (error) throw error; },
+    onSuccess: () => { aggiornaTutto(); toast.success("Eliminato"); setDeleteTarget(null); },
     onError: (e: unknown) => toast.error("Errore", { description: messaggioErrore(e) }),
   });
-  // Cambio stato rapido dalla lista (senza aprire il dialog completo).
+  // Pausa, riapertura e chiusura dal menu del contratto.
   const setStato = useMutation({
     mutationFn: async ({ id, stato }: { id: string; stato: string }) => {
-      const { error } = await sb().from("aedix_service_clients").update({ stato, updated_at: new Date().toISOString() }).eq("id", id);
+      const { error } = await sb().from("aedix_service_clients").update({ stato, data_fine: stato === "cessato" ? oggiLocale() : null, updated_at: new Date().toISOString() }).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin", "service-clients"] }); qc.invalidateQueries({ queryKey: ["clienti-marketing"] }); qc.invalidateQueries({ queryKey: ["admin", "servizi-fatturato"] }); qc.invalidateQueries({ queryKey: ["admin", "service-billings-all"] }); },
+    onSuccess: (_, { stato }) => {
+      aggiornaTutto(); setChiudiTarget(null);
+      toast.success(stato === "cessato" ? "Contratto chiuso" : stato === "pausa" ? "Contratto in pausa" : "Contratto attivo");
+    },
     onError: (e: unknown) => toast.error("Errore", { description: messaggioErrore(e) }),
+  });
+  const rinnova = useMutation({
+    mutationFn: async ({ id, scadenza }: { id: string; scadenza: string; prima?: string }) => {
+      const { error } = await sb().from("aedix_service_clients").update({ scadenza, updated_at: new Date().toISOString() }).eq("id", id);
+      if (error) throw error;
+    },
+    onSuccess: (_, { id, scadenza, prima }) => {
+      aggiornaTutto();
+      toast.success(prima ? `Rinnovato fino al ${giornoAnno(scadenza)}` : "Rinnovo annullato", prima ? { style: { pointerEvents: "auto" }, duration: 10_000, action: { label: "Annulla", onClick: () => rinnova.mutate({ id, scadenza: prima }) } } : undefined);
+    },
+    onError: (e: unknown) => toast.error("Scadenza non cambiata", { description: messaggioErrore(e) }),
   });
 
   const openNew = () => {
+    contrattoAperto.current = null; setRighePronte("si");
     setDraft(EMPTY); setClientQuery(""); setCommLines([{ etichetta: "", base: "fatturato", percentuale: 0 }]);
     setUsaScaglioni(false); setRigheScaglioni(righeDaScaglioni(SCAGLIONI_STANDARD));
     setDialogOpen(true);
@@ -305,6 +345,7 @@ export default function AdminServiceClients() {
   const nuovoServizioPer = (serviceClientId: string) => {
     const r = rows.find((x) => x.id === serviceClientId);
     if (!r) { toast.error("Cliente non trovato: ricarica la pagina"); return; }
+    contrattoAperto.current = null; setRighePronte("si");
     setDraft({ ...EMPTY, cliente_nome: r.cliente_nome, contact_id: r.contact_id, company_id: r.company_id, commerciale: r.commerciale });
     setClientQuery(""); setCommLines([{ etichetta: "", base: "fatturato", percentuale: 0 }]);
     setUsaScaglioni(false); setRigheScaglioni(righeDaScaglioni(SCAGLIONI_STANDARD));
@@ -317,148 +358,102 @@ export default function AdminServiceClients() {
     setUsaScaglioni(scaglioni.length > 0);
     setRigheScaglioni(righeDaScaglioni(scaglioni.length ? scaglioni : SCAGLIONI_STANDARD));
     setDraft({ ...r }); setClientQuery(""); setCommLines([]); setDialogOpen(true);
+    contrattoAperto.current = r.id; setRighePronte("si");
     if (r.billing_model === "provvigione") {
+      setRighePronte("leggo");
       try {
         const { data, error } = await sb().from("aedix_service_commission_lines").select("*").eq("service_client_id", r.id).order("ordine");
         if (error) throw error;
+        // Nel frattempo può essere stato aperto un altro contratto.
+        if (contrattoAperto.current !== r.id) return;
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const loaded = ((data ?? []) as any[]).map((l) => ({ id: l.id as string, etichetta: (l.etichetta ?? "") as string, base: (l.base ?? "fatturato") as string, percentuale: Number(l.percentuale) || 0 }));
         setCommLines(loaded.length ? loaded : [{ etichetta: "", base: "fatturato", percentuale: 0 }]);
+        setRighePronte("si");
       } catch (e) {
+        if (contrattoAperto.current !== r.id) return;
         toast.error("Impossibile caricare le provvigioni", { description: messaggioErrore(e) });
-        setCommLines([{ etichetta: "", base: "fatturato", percentuale: 0 }]);
+        setRighePronte("errore");
       }
     }
   };
 
   const kpi = useMemo(() => {
     const attivi = rows.filter((r) => r.stato === "attivo");
-    const mrr = attivi.reduce((s, r) => s + (r.ricorrenza === "mensile" ? Number(r.importo) : r.ricorrenza === "annuale" ? Number(r.importo) / 12 : 0), 0);
-    return { attivi: attivi.length, tot: rows.length, mrr };
-  }, [rows]);
+    return {
+      clienti: new Set(attivi.map((r) => r.contact_id ?? r.id)).size,
+      ricorrente: attivi.reduce((t, r) => t + ricorrenteMese(r), 0),
+      ...sommaConti([...conti.values()]),
+    };
+  }, [rows, conti]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  /** Contratti attivi che questo mese aspettano ancora di essere registrati. */
+  const daRegistrare = useMemo(() => {
+    if (!billings) return 0;
+    const perContratto = new Map<string, IncassoRegistro[]>();
+    for (const b of billings) perContratto.set(b.service_client_id, [...(perContratto.get(b.service_client_id) ?? []), b]);
+    const periodo = `${currentMonth}-01`;
+    // Stessa regola della chiusura, arretrati compresi: il numero è quello che si troverà aperto.
     return rows.filter((r) => {
-      if (filtServizio !== "tutti" && r.product_line_id !== filtServizio) return false;
-      if (filtStato !== "tutti" && r.stato !== filtStato) return false;
-      if (q && !`${r.cliente_nome} ${r.commerciale ?? ""}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [rows, search, filtServizio, filtStato]);
+      const mesi = (perContratto.get(r.id) ?? []).map((b) => b.periodo);
+      return r.stato === "attivo" && !mesi.includes(periodo) && daProporreNelMese(r, periodo, mesi);
+    }).length;
+  }, [rows, billings, currentMonth]);
 
-  // Contratti raggruppati per servizio; dentro ogni servizio prima gli attivi,
-  // poi in pausa, poi i cessati. Il ricorrente del gruppo conta solo gli attivi.
-  const gruppiServizio = useMemo(() => {
-    const ordineStato: Record<string, number> = { attivo: 0, pausa: 1, cessato: 2 };
-    const m = new Map<string, ServiceClient[]>();
-    for (const r of filtered) m.set(r.product_line_id, [...(m.get(r.product_line_id) ?? []), r]);
-    return [...m.entries()]
-      .map(([id, rs]) => {
-        const line = lineMap.get(id);
-        const attivi = rs.filter((r) => r.stato === "attivo");
-        return {
-          id,
-          nome: line?.nome ?? "Servizio non trovato",
-          colore: line?.colore ?? null,
-          attivi: attivi.length,
-          altri: rs.length - attivi.length,
-          mrr: attivi.reduce((t, r) => t + (r.ricorrenza === "mensile" ? Number(r.importo) : r.ricorrenza === "annuale" ? Number(r.importo) / 12 : 0), 0),
-          righe: [...rs].sort((a, b) => (ordineStato[a.stato] ?? 9) - (ordineStato[b.stato] ?? 9) || a.cliente_nome.localeCompare(b.cliente_nome, "it")),
-        };
-      })
-      .sort((a, b) => b.mrr - a.mrr || a.nome.localeCompare(b.nome, "it"));
-  }, [filtered, lineMap]);
-
-  const hasFilters = search.trim() !== "" || filtServizio !== "tutti" || filtStato !== "tutti";
-  const canSave = !!draft.cliente_nome?.trim() && !!draft.product_line_id && !!draft.billing_model;
+  const mesiPersi = chiudiTarget ? mesiDaRegistrare(chiudiTarget, (billings ?? []).filter((b) => b.service_client_id === chiudiTarget.id).map((b) => b.periodo), currentMonth).length : 0;
+  const canSave = righePronte === "si" && !!draft.contact_id && !!draft.cliente_nome?.trim() && !!draft.product_line_id && !!draft.billing_model;
   const apriDaConsole = (serviceClientId: string, cosa: "modifica" | "incassi") => {
     const r = rows.find((x) => x.id === serviceClientId);
     if (!r) { toast.error("Contratto non trovato: ricarica la pagina"); return; }
     if (cosa === "modifica") void openEdit(r);
-    else setBillClient({ id: r.id, cliente_nome: r.cliente_nome, importo: r.importo, commerciale: r.commerciale });
+    else setBillClient(r);
   };
   const deltaLead = variazione(totali.lead, totali.leadPrec);
-  const kpiMarketing = [
-    { l: "Clienti attivi", v: String(totali.clienti) },
-    { l: periodo ? "Lead nel periodo" : "Lead del mese", v: `${totali.lead.toLocaleString("it-IT")}${deltaLead == null ? "" : ` (${deltaLead > 0 ? "+" : ""}${deltaLead}%)`}` },
-    { l: "Appuntamenti", v: totali.appuntamenti.toLocaleString("it-IT") },
-    { l: "Vendite chiuse", v: `${totali.vinte.toLocaleString("it-IT")} · ${eur(totali.valoreVinto)}` },
-    { l: "Spesa ads", v: eur(totali.spesa) },
-    { l: "Provvigioni stimate", v: eur(totali.provvigioni) },
-  ];
 
   if (reportId) {
     const cliente = riepilogo.data?.find((r) => r.service_client_id === reportId);
     return (
-      <div className="space-y-5">
+      <div className="space-y-3">
         {riepilogo.isLoading ? (
           <Skeleton className="mx-auto h-[70vh] max-w-3xl rounded-xl" />
         ) : !cliente ? (
           <div className="flex flex-col items-center gap-3 rounded-xl border py-14 text-center">
             <p className="text-sm text-muted-foreground">Cliente marketing non trovato.</p>
-            <Button variant="outline" size="sm" onClick={() => setSearchParams({})}>Torna alla console</Button>
+            <Button variant="outline" size="sm" onClick={() => vaiA()}>Torna alla console</Button>
           </div>
         ) : (
-          <ReportClienteMarketing c={cliente} mese={mese} meseLeggibile={meseLeggibile(mese)} meseOggi={meseOggi} oggi={oggi} onMese={setMese} onChiudi={() => setSearchParams({})} />
+          <ReportClienteMarketing c={cliente} mese={mese} meseLeggibile={meseLeggibile(mese)} meseOggi={meseOggi} oggi={oggi} onMese={setMese} onChiudi={() => vaiA()} />
         )}
       </div>
     );
   }
 
   return (
-    <div className="space-y-5">
-      <BrandPageHeader
-        icon={Users}
-        eyebrow="CRM · Servizi"
-        title="Clienti Servizi"
-        subtitle={vista === "marketing"
-          ? "Lead, appuntamenti, vendite e provvigione del mese per ogni cliente marketing."
-          : vista === "clienti" ? "Quanto vale ogni cliente, sommando tutti i suoi servizi."
-          : "I contratti ricorrenti per servizio: retainer, provvigioni, performance."}
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Icon-only su mobile: la CTA primaria deve restare leggibile. */}
-            <Button variant="outline" onClick={() => setChiusuraOpen(true)} className="gap-2">
-              <CalendarCheck className="h-4 w-4" />
-              <span className="hidden sm:inline">Chiudi il mese</span>
-            </Button>
-            <Button onClick={openNew} className="gap-2 flex-1 sm:flex-none">
-              <Plus className="h-4 w-4" /> <span className="sm:hidden">Nuovo</span><span className="hidden sm:inline">Nuovo cliente-servizio</span>
-            </Button>
-          </div>
-        }
-      >
-        <div className={`grid grid-cols-2 gap-3 sm:grid-cols-3 ${vista === "marketing" ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
-          {(vista === "marketing" ? kpiMarketing : [
-            { l: "Clienti attivi", v: String(kpi.attivi) },
-            { l: "Totale relazioni", v: String(kpi.tot) },
-            { l: "Ricorrente ~mese", v: eur(kpi.mrr) },
-            { l: "Incassato (mese)", v: eur(billSummary.incassatoMeseTot) },
-            { l: "Da incassare", v: eur(billSummary.daIncassareMese) },
-          ]).map((k) => (
-            <div key={k.l} className="rounded-xl bg-white/[0.07] p-3">
-              <div className="text-[11px] uppercase tracking-wide text-blue-50/70">{k.l}</div>
-              <div className="mt-1 text-xl font-bold tabular-nums">{k.v}</div>
-            </div>
-          ))}
-        </div>
-      </BrandPageHeader>
-
-      <div className="inline-flex rounded-lg border p-0.5">
-        {([["marketing", "Clienti marketing"], ["contratti", "Contratti"], ["clienti", "Per cliente"]] as const).map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            onClick={() => setVista(v)}
-            className={`rounded-md px-3 py-1.5 text-sm transition-colors ${vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {vista === "marketing" ? (
+    <PaginaAzienda titolo="Clienti Servizi" icona={Users}
+      schede={{
+        label: "Sezioni clienti servizi", scelta: vista, onCambia: (id) => (id === "marketing" ? vaiA() : setSearchParams({})),
+        voci: [{ id: "contratti", label: "Pagamenti e contratti", icon: Wallet }, { id: "marketing", label: "Risultati marketing", icon: Megaphone }],
+      }}
+      azioni={
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setChiusuraOpen(true)} aria-label={daRegistrare ? `Chiudi ${meseLeggibile(currentMonth).split(" ")[0].toLowerCase()}, ${daRegistrare} da registrare` : "Chiudi il mese"} title={daRegistrare ? `${daRegistrare === 1 ? "Un contratto" : `${daRegistrare} contratti`} da registrare` : undefined}>
+          <CalendarCheck /><span className="max-sm:hidden">Chiudi {daRegistrare ? meseLeggibile(currentMonth).split(" ")[0].toLowerCase() : "il mese"}</span>
+          {daRegistrare > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 tabular-nums text-white">{daRegistrare}</span>}
+        </Button>
+      }
+      nuovo={{ etichetta: "Nuovo contratto", breve: "Contratto", onClick: openNew }}>
+      <TabsContent value={vista} className="mt-0 space-y-3">
+      {vista === "marketing" ? (<>
+        {!schedaId && totali.clienti > 0 && (
+          <NumeriPagina titolo="Marketing" icona={Megaphone} numeri={[
+            { nome: "Clienti seguiti", valore: totali.clienti },
+            { nome: periodo ? "Lead nel periodo" : "Lead del mese", valore: totali.lead.toLocaleString("it-IT"), spiega: `Prima: ${totali.leadPrec.toLocaleString("it-IT")}`, variazione: deltaLead == null ? undefined : { testo: `${deltaLead > 0 ? "+" : ""}${deltaLead}%`, su: deltaLead >= 0 } },
+            { nome: "Appuntamenti", valore: totali.appuntamenti.toLocaleString("it-IT") },
+            { nome: "Vendite chiuse", valore: totali.vinte.toLocaleString("it-IT") },
+            { nome: "Valore venduto", valore: eur(totali.valoreVinto) },
+            { nome: "Spesa ads", valore: eur(totali.spesa) },
+            { nome: "Provvigioni stimate", valore: eur(totali.provvigioni) },
+          ]} />
+        )}
         <ClientiMarketingPanel
           mese={mese}
           meseOggi={meseOggi}
@@ -466,7 +461,7 @@ export default function AdminServiceClients() {
           periodo={periodo}
           onPeriodo={setPeriodo}
           schedaId={schedaId}
-          onScheda={(id) => setSearchParams(id ? { scheda: id } : {})}
+          onScheda={(id) => vaiA(id ? { scheda: id } : {})}
           onNuovoServizio={nuovoServizioPer}
           onMese={(m) => { setMese(m); setPeriodo(null); }}
           righe={riepilogo.data ?? []}
@@ -476,208 +471,61 @@ export default function AdminServiceClients() {
           refetch={() => void riepilogo.refetch()}
           onModifica={(id) => apriDaConsole(id, "modifica")}
           onIncassi={(id) => apriDaConsole(id, "incassi")}
-          onReport={(id) => setSearchParams({ report: id })}
-          onVaiAiContratti={() => setVista("contratti")}
+          onReport={(id) => vaiA({ report: id })}
+          onVaiAiContratti={() => setSearchParams({})}
         />
-      ) : vista === "clienti" ? <ValoreClientiTable /> : <>
-
-      {/* Toolbar: ricerca + filtri */}
-      {rows.length > 0 && (
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cerca cliente o commerciale…" className="pl-8" />
-          </div>
-          <Select value={filtServizio} onValueChange={setFiltServizio}>
-            <SelectTrigger className="sm:w-52"><SelectValue placeholder="Servizio" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tutti">Tutti i servizi</SelectItem>
-              {lines.map((l) => <SelectItem key={l.id} value={l.id}>{l.nome}</SelectItem>)}
-            </SelectContent>
-          </Select>
-          <Select value={filtStato} onValueChange={setFiltStato}>
-            <SelectTrigger className="sm:w-40"><SelectValue placeholder="Stato" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tutti">Tutti gli stati</SelectItem>
-              <SelectItem value="attivo">Attivi</SelectItem>
-              <SelectItem value="pausa">In pausa</SelectItem>
-              <SelectItem value="cessato">Cessati</SelectItem>
-            </SelectContent>
-          </Select>
-          {hasFilters && (
-            <Button variant="ghost" size="sm" onClick={() => { setSearch(""); setFiltServizio("tutti"); setFiltStato("tutti"); }}>Azzera</Button>
-          )}
-        </div>
-      )}
-
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>
-          ) : isError ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <AlertTriangle className="h-10 w-10 text-amber-500/60" />
-              <p className="text-sm text-muted-foreground">Errore nel caricamento dei clienti-servizio.</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>Riprova</Button>
-            </div>
-          ) : rows.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <Users className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">Nessun cliente-servizio. Aggiungi la prima relazione (es. un'azienda cliente di Marketing Edile).</p>
-              <Button onClick={openNew} className="gap-2"><Plus className="h-4 w-4" /> Nuovo cliente-servizio</Button>
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-16 text-center">
-              <Search className="h-10 w-10 text-muted-foreground/40" />
-              <p className="text-sm text-muted-foreground">Nessun cliente-servizio corrisponde ai filtri.</p>
-              <Button variant="outline" size="sm" onClick={() => { setSearch(""); setFiltServizio("tutti"); setFiltStato("tutti"); }}>Azzera filtri</Button>
-            </div>
-          ) : (
-            <div className="hidden overflow-x-auto md:block">
-              <Table className="min-w-[960px]">
-                <TableHeader className="[&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500">
-                  <TableRow>
-                    <TableHead>Cliente</TableHead>
-                    <TableHead>Servizio</TableHead>
-                    <TableHead>Modello</TableHead>
-                    <TableHead className="text-right">Importo</TableHead>
-                    <TableHead className="text-right">Incassato</TableHead>
-                    <TableHead>Dal</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead className="text-right">Azioni</TableHead>
-                  </TableRow>
-                </TableHeader>
-                {gruppiServizio.map((g) => (
-                  <TableBody key={g.id}>
-                    <TableRow className="bg-muted/40 hover:bg-muted/40">
-                      <TableCell colSpan={3} className="py-1.5 text-xs font-semibold">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="h-2 w-2 rounded-full" style={{ background: g.colore ?? "hsl(var(--chart-1))" }} />
-                          {g.nome} · {g.attivi} attiv{g.attivi === 1 ? "o" : "i"}{g.altri > 0 ? ` · ${g.altri} in pausa o cessat${g.altri === 1 ? "o" : "i"}` : ""}
-                        </span>
-                      </TableCell>
-                      <TableCell className="py-1.5 text-right text-xs font-semibold tabular-nums">{eur(g.mrr)}<span className="font-normal text-muted-foreground">/mese</span></TableCell>
-                      <TableCell colSpan={4} className="py-1.5" />
-                    </TableRow>
-                    {g.righe.map((r) => {
-                    const line = lineMap.get(r.product_line_id);
-                    const bs = billSummary.per.get(r.id);
-                    const inRitardo = r.stato === "attivo" && !!bs && bs.dovutoMese > bs.incassatoMese;
-                    return (
-                      <TableRow key={r.id} className={r.stato === "cessato" ? "opacity-55" : ""}>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            {r.company_id ? <Building2 className="h-3.5 w-3.5 text-muted-foreground" /> : r.contact_id ? <UserRound className="h-3.5 w-3.5 text-muted-foreground" /> : null}
-                            <div className="min-w-0">
-                              <span className="font-medium">{r.cliente_nome}</span>
-                              {r.commerciale && <div className="text-[11px] text-muted-foreground truncate">comm. {r.commerciale}</div>}
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <span className="inline-flex items-center gap-1.5">
-                            <span className="h-2 w-2 rounded-full" style={{ background: line?.colore ?? "hsl(var(--chart-1))" }} />
-                            {line?.nome ?? "—"}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {BILLING.find((b) => b.value === r.billing_model)?.label ?? r.billing_model}
-                          {r.billing_model === "provvigione" && normalizzaScaglioni(r.provvigione_scaglioni).length
-                            ? ` · a scaglioni ${normalizzaScaglioni(r.provvigione_scaglioni)[0].pct.toLocaleString("it-IT")}% → ${normalizzaScaglioni(r.provvigione_scaglioni).at(-1)?.pct.toLocaleString("it-IT")}%`
-                            : r.billing_model === "provvigione" && r.provvigione_pct != null ? ` · ${r.provvigione_pct}%` : ""}
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{eur(r.importo)}<span className="text-xs text-muted-foreground">/{r.ricorrenza === "mensile" ? "mese" : r.ricorrenza === "annuale" ? "anno" : "una tantum"}</span></TableCell>
-                        <TableCell className="text-right tabular-nums">
-                          {bs ? (
-                            <span className="inline-flex items-center justify-end gap-1.5">
-                              {inRitardo && <AlertTriangle className="h-3.5 w-3.5 text-amber-500" aria-label="Mese corrente non ancora saldato" />}
-                              <span className="font-medium">{eur(bs.incassatoTot)}</span>
-                            </span>
-                          ) : <span className="text-muted-foreground">—</span>}
-                        </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{r.data_inizio}</TableCell>
-                        <TableCell>
-                          <button
-                            type="button"
-                            title="Clic per cambiare stato"
-                            onClick={() => setStato.mutate({ id: r.id, stato: r.stato === "attivo" ? "pausa" : "attivo" })}
-                            disabled={r.stato === "cessato" || setStato.isPending}
-                            className="disabled:cursor-default"
-                          >
-                            <Badge variant="secondary" className={`border-0 ${STATI[r.stato] ?? ""} ${r.stato !== "cessato" ? "cursor-pointer hover:opacity-80" : ""}`}>{r.stato}</Badge>
-                          </button>
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1">
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setBillClient({ id: r.id, cliente_nome: r.cliente_nome, importo: r.importo, commerciale: r.commerciale })} aria-label="Incassi" title="Registro incassi"><Wallet className="h-4 w-4" /></Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(r)} aria-label="Modifica"><Pencil className="h-4 w-4" /></Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(r)} aria-label="Elimina"><Trash2 className="h-4 w-4" /></Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                    })}
-                  </TableBody>
-                ))}
-              </Table>
-            </div>
-          )}
-          {/* Da telefono: card dense per servizio, niente tabella da 960px. */}
-          {!isLoading && !isError && filtered.length > 0 && (
-            <div className="md:hidden">
-              {gruppiServizio.map((g) => (
-                <section key={g.id}>
-                  <h2 className="flex items-center justify-between gap-2 bg-muted/50 px-3 py-1.5 text-xs font-semibold">
-                    <span className="inline-flex min-w-0 items-center gap-1.5 truncate">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: g.colore ?? "hsl(var(--chart-1))" }} />
-                      {g.nome} · {g.righe.length}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{eur(g.mrr)}/mese</span>
-                  </h2>
-                  <ul className="divide-y">
-                    {g.righe.map((r) => {
-                      const bs = billSummary.per.get(r.id);
-                      return (
-                        <li key={r.id} className={`flex items-center gap-2 px-3 py-2 ${r.stato === "cessato" ? "opacity-55" : ""}`}>
-                          <button type="button" className="min-w-0 flex-1 text-left" onClick={() => openEdit(r)}>
-                            <p className="truncate text-sm font-medium">{r.cliente_nome}</p>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {eur(r.importo)}/{r.ricorrenza === "mensile" ? "mese" : r.ricorrenza === "annuale" ? "anno" : "una tantum"}
-                              {bs ? ` · incassato ${eur(bs.incassatoTot)}` : ""}
-                            </p>
-                          </button>
-                          <Badge variant="secondary" className={`shrink-0 border-0 ${STATI[r.stato] ?? ""}`}>{r.stato}</Badge>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => setBillClient({ id: r.id, cliente_nome: r.cliente_nome, importo: r.importo, commerciale: r.commerciale })} aria-label="Incassi"><Wallet className="h-4 w-4" /></Button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </section>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      </>}
+      </>) : (<>
+        <NumeriPagina titolo="Incassi" icona={Wallet} numeri={[
+          { nome: "Da incassare", valore: billings ? eur(kpi.daIncassare) : "—", dettaglio: kpi.inRitardo > 0 ? `${eur(kpi.inRitardo)} in ritardo` : undefined, tono: kpi.inRitardo > 0 ? "attenzione" : undefined },
+          { nome: "Incassato nel mese", valore: pagamenti ? eur(incassatoNelMese(pagamenti, currentMonth)) : "—", spiega: "Tutti i pagamenti entrati in questo mese, anche per mesi precedenti" },
+          { nome: "Ricorrente al mese", valore: isLoading || isError ? "—" : eur(Math.round(kpi.ricorrente)) },
+          { nome: "Clienti attivi", valore: isLoading || isError ? "—" : kpi.clienti },
+        ]} />
+        <RegistroPagamenti<ServiceClient>
+          contratti={rows}
+          incassi={incassiConPagamenti}
+          eventi={eventi}
+          meseCorrente={currentMonth}
+          onFatto={aggiornaTutto}
+          conti={conti}
+          servizi={lines}
+          isLoading={isLoading || incassiInLettura || eventiInLettura}
+          isError={isLoadingError || incassiMancanti || pagamentiMancanti || eventiMancanti}
+          nonAggiornato={isError || incassiInErrore || pagamentiInErrore || eventiInErrore}
+          onRiprova={() => { void refetch(); void rileggiIncassi(); void rileggiPagamenti(); void rileggiEventi(); }}
+          onNuovo={openNew}
+          onNuovoServizio={nuovoServizioPer}
+          onModifica={(r) => void openEdit(r)}
+          onIncassi={setBillClient}
+          onStato={(r, stato) => setStato.mutate({ id: r.id, stato })}
+          onChiudi={setChiudiTarget}
+          onElimina={setDeleteTarget}
+          onRinnova={(r) => { if (r.scadenza && !(rinnova.isPending && rinnova.variables?.id === r.id)) rinnova.mutate({ id: r.id, scadenza: scadenzaRinnovata(r.scadenza, oggiLocale()), prima: r.scadenza }); }}
+        />
+      </>)}
+      </TabsContent>
 
       {/* Le finestre stanno fuori dal ramo della vista: la scheda contratto e
           l'eliminazione si aprono anche dalla console clienti marketing. */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>{isEdit ? "Modifica cliente-servizio" : "Nuovo cliente-servizio"}</DialogTitle>
+            <DialogTitle>{isEdit ? "Modifica contratto" : "Nuovo contratto"}</DialogTitle>
             <DialogDescription>Collega un cliente a un servizio e definisci il modello di incasso ricorrente.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-1">
             <div className="grid gap-1.5">
-              <Label>Cliente (nome) *</Label>
-              <Input value={draft.cliente_nome ?? ""} onChange={(e) => { setDraft((d) => ({ ...d, cliente_nome: e.target.value })); setClientQuery(e.target.value); }} placeholder="Cerca azienda/contatto o scrivi un nome" />
+              <Label htmlFor="contratto-campo-1">Cliente *</Label>
+              <Input id="contratto-campo-1" value={draft.cliente_nome ?? ""} readOnly={!!draft.contact_id} title={draft.contact_id ? "Per cambiare cliente premi «cambia»" : undefined} className={draft.contact_id ? "bg-muted/50" : ""} onChange={(e) => { setDraft((d) => ({ ...d, cliente_nome: e.target.value })); setClientQuery(e.target.value); }} placeholder="Cerca un'azienda o un contatto" />
+              {!draft.contact_id && <p className="text-[11px] text-muted-foreground">Scegli il cliente dall'elenco dei risultati: serve a sommare tutti i suoi contratti.</p>}
               {(draft.company_id || draft.contact_id) && (
                 <span className="inline-flex w-fit items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
                   <Link2 className="h-3 w-3" /> collegato {draft.company_id ? "ad azienda + contatto" : "a contatto"}
-                  <button className="ml-1 underline" onClick={() => setDraft((d) => ({ ...d, company_id: null, contact_id: null }))}>scollega</button>
+                  <button type="button" className="ml-1 underline" onClick={() => setDraft((d) => ({ ...d, company_id: null, contact_id: null, cliente_nome: "" }))}>cambia</button>
                 </span>
+              )}
+              {clientQuery.trim().length >= 2 && !cercoClienti && !draft.contact_id && (ricercaFallita || clientResults.length === 0) && (
+                <p className="text-xs text-muted-foreground">{ricercaFallita ? "La ricerca non è riuscita: riprova a scrivere." : "Nessuna azienda o contatto con questo nome: crealo prima nel CRM."}</p>
               )}
               {clientQuery.trim().length >= 2 && clientResults.length > 0 && !draft.company_id && !draft.contact_id && (
                 <div className="max-h-40 overflow-y-auto rounded-lg border">
@@ -694,16 +542,16 @@ export default function AdminServiceClients() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Servizio *</Label>
+                <Label htmlFor="contratto-campo-2">Servizio *</Label>
                 <Select value={draft.product_line_id} onValueChange={(v) => setDraft((d) => ({ ...d, product_line_id: v, package_id: null }))}>
-                  <SelectTrigger><SelectValue placeholder="Scegli…" /></SelectTrigger>
+                  <SelectTrigger id="contratto-campo-2"><SelectValue placeholder="Scegli…" /></SelectTrigger>
                   <SelectContent>{lines.map((l) => <SelectItem key={l.id} value={l.id}>{l.nome}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="grid gap-1.5">
-                <Label>Pacchetto</Label>
+                <Label htmlFor="contratto-campo-3">Pacchetto</Label>
                 <Select value={draft.package_id ?? "none"} onValueChange={(v) => setDraft((d) => ({ ...d, package_id: v === "none" ? null : v }))} disabled={!draft.product_line_id}>
-                  <SelectTrigger><SelectValue placeholder="—" /></SelectTrigger>
+                  <SelectTrigger id="contratto-campo-3"><SelectValue placeholder="—" /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="none">— nessuno —</SelectItem>
                     {packages.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} · {eur(p.prezzo)}</SelectItem>)}
@@ -713,30 +561,30 @@ export default function AdminServiceClients() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>Modello</Label>
-                <Select value={draft.billing_model} onValueChange={(v) => setDraft((d) => ({ ...d, billing_model: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label htmlFor="contratto-campo-4">Modello</Label>
+                <Select value={draft.billing_model} onValueChange={(v) => setDraft((d) => ({ ...d, billing_model: v, ricorrenza: v === "una_tantum" ? "una_tantum" : d.ricorrenza === "una_tantum" ? "mensile" : d.ricorrenza }))}>
+                  <SelectTrigger id="contratto-campo-4"><SelectValue /></SelectTrigger>
                   <SelectContent>{BILLING.map((b) => <SelectItem key={b.value} value={b.value}>{b.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="grid gap-1.5">
-                <Label>Ricorrenza</Label>
-                <Select value={draft.ricorrenza} onValueChange={(v) => setDraft((d) => ({ ...d, ricorrenza: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Label htmlFor="contratto-campo-5">Ricorrenza</Label>
+                <Select value={draft.ricorrenza} disabled={draft.billing_model === "una_tantum"} onValueChange={(v) => setDraft((d) => ({ ...d, ricorrenza: v }))}>
+                  <SelectTrigger id="contratto-campo-5"><SelectValue /></SelectTrigger>
                   <SelectContent>{RICORRENZE.map((r) => <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
-                <Label>{draft.billing_model === "provvigione" ? "Importo medio €/mese (stima)" : "Importo €"}</Label>
-                <Input type="number" value={draft.importo ?? 0} onChange={(e) => setDraft((d) => ({ ...d, importo: Number(e.target.value) }))} />
+                <Label htmlFor="contratto-campo-6">{draft.billing_model === "provvigione" ? "Importo medio €/mese (stima)" : "Importo €"}</Label>
+                <Input id="contratto-campo-6" type="number" value={draft.importo ?? 0} onChange={(e) => setDraft((d) => ({ ...d, importo: Number(e.target.value) }))} />
               </div>
               <div className="grid gap-1.5">
-                <Label>Stato</Label>
+                <Label htmlFor="contratto-campo-7">Stato</Label>
                 <Select value={draft.stato} onValueChange={(v) => setDraft((d) => ({ ...d, stato: v }))}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="attivo">Attivo</SelectItem><SelectItem value="pausa">In pausa</SelectItem><SelectItem value="cessato">Cessato</SelectItem></SelectContent>
+                  <SelectTrigger id="contratto-campo-7"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="attivo">Attivo</SelectItem><SelectItem value="pausa">In pausa</SelectItem><SelectItem value="cessato">Chiuso</SelectItem></SelectContent>
                 </Select>
               </div>
             </div>
@@ -744,7 +592,7 @@ export default function AdminServiceClients() {
             {draft.billing_model === "provvigione" && (
               <div className="inline-flex w-fit rounded-lg border p-0.5 text-xs">
                 {([[true, "A scaglioni progressivi"], [false, "Percentuale fissa"]] as const).map(([v, label]) => (
-                  <button key={String(v)} type="button" onClick={() => setUsaScaglioni(v)}
+                  <button key={String(v)} type="button" aria-pressed={usaScaglioni === v} onClick={() => setUsaScaglioni(v)}
                     className={`rounded-md px-2.5 py-1 transition-colors ${usaScaglioni === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
                     {label}
                   </button>
@@ -754,7 +602,9 @@ export default function AdminServiceClients() {
             {draft.billing_model === "provvigione" && usaScaglioni && (
               <ScaglioniEditor righe={righeScaglioni} onChange={setRigheScaglioni} />
             )}
-            {draft.billing_model === "provvigione" && !usaScaglioni && (
+            {draft.billing_model === "provvigione" && righePronte === "leggo" && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Leggo le provvigioni…</p>}
+            {draft.billing_model === "provvigione" && righePronte === "errore" && <p className="text-xs text-destructive">Non riesco a leggere le provvigioni di questo contratto: chiudi e riapri per modificarlo.</p>}
+            {draft.billing_model === "provvigione" && !usaScaglioni && righePronte === "si" && (
               <div className="grid gap-2 rounded-lg border border-dashed p-3">
                 <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Provvigioni — % sul fatturato/incassato mensile del cliente (una o più)</div>
                 {commLines.map((l, i) => (
@@ -776,19 +626,25 @@ export default function AdminServiceClients() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4">
               <div className="grid gap-1.5">
-                <Label>Dal</Label>
-                <Input type="date" value={draft.data_inizio ?? ""} onChange={(e) => setDraft((d) => ({ ...d, data_inizio: e.target.value }))} />
+                <Label htmlFor="contratto-campo-8">Dal</Label>
+                <Input id="contratto-campo-8" type="date" value={draft.data_inizio ?? ""} onChange={(e) => setDraft((d) => ({ ...d, data_inizio: e.target.value }))} />
+              </div>
+              {!unaTantum({ billing_model: draft.billing_model ?? "", ricorrenza: draft.ricorrenza ?? null }) && (
+                <div className="grid gap-1.5">
+                  <Label htmlFor="contratto-campo-11">Scade il (facoltativo)</Label>
+                  <Input id="contratto-campo-11" type="date" min={draft.data_inizio || undefined} value={draft.scadenza ?? ""} onChange={(e) => setDraft((d) => ({ ...d, scadenza: e.target.value || null }))} />
+                </div>
+              )}
+              <div className="grid gap-1.5 last:odd:col-span-2">
+              <Label htmlFor="contratto-campo-9">Commerciale</Label>
+              <Input id="contratto-campo-9" value={draft.commerciale ?? ""} onChange={(e) => setDraft((d) => ({ ...d, commerciale: e.target.value }))} placeholder="Chi ha portato il cliente" />
               </div>
             </div>
             <div className="grid gap-1.5">
-              <Label>Commerciale</Label>
-              <Input value={draft.commerciale ?? ""} onChange={(e) => setDraft((d) => ({ ...d, commerciale: e.target.value }))} placeholder="Chi ha portato/gestisce il cliente (per le provvigioni)" />
-            </div>
-            <div className="grid gap-1.5">
-              <Label>Note</Label>
-              <Textarea rows={2} value={draft.note ?? ""} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="Note (opzionale)" />
+              <Label htmlFor="contratto-campo-10">Note</Label>
+              <Textarea id="contratto-campo-10" rows={2} value={draft.note ?? ""} onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))} placeholder="Note (opzionale)" />
             </div>
           </div>
           <DialogFooter>
@@ -803,18 +659,37 @@ export default function AdminServiceClients() {
       <AlertDialog open={!!deleteTarget} onOpenChange={(v) => { if (!v) setDeleteTarget(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Eliminare "{deleteTarget?.cliente_nome}"?</AlertDialogTitle>
+            <AlertDialogTitle>Eliminare il contratto di {deleteTarget?.cliente_nome}?</AlertDialogTitle>
             <AlertDialogDescription>
-              La relazione cliente-servizio verrà eliminata. Gli incassi già registrati per questo cliente non saranno più visibili qui. L'azione non è reversibile.
+              Il contratto non ha incassi registrati e verrà eliminato per sempre. Il cliente resta nel CRM.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => { if (deleteTarget) del.mutate(deleteTarget.id); }}
+              disabled={del.isPending}
+              onClick={(e) => { e.preventDefault(); if (deleteTarget) del.mutate(deleteTarget.id); }}
             >
               {del.isPending ? "Eliminazione…" : "Elimina"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!chiudiTarget} onOpenChange={(v) => { if (!v) setChiudiTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Chiudere il contratto di {chiudiTarget?.cliente_nome}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Da oggi non entra più nella chiusura del mese. Gli incassi registrati restano, e quello che manca resta da incassare. Puoi riaprirlo.
+              {mesiPersi > 0 && <span className="mt-2 block font-medium text-orange-800 dark:text-orange-300">Attenzione: {mesiPersi === 1 ? "un mese non è mai stato registrato" : `${mesiPersi} mesi non sono mai stati registrati`}. Dopo la chiusura non si vedranno più: se il cliente deve ancora pagarli, registrali prima.</span>}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction disabled={setStato.isPending} onClick={(e) => { e.preventDefault(); if (chiudiTarget) setStato.mutate({ id: chiudiTarget.id, stato: "cessato" }); }}>
+              Chiudi il contratto
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -827,6 +702,6 @@ export default function AdminServiceClients() {
         onOpenChange={setChiusuraOpen}
         nomiServizi={new Map(lines.map((l) => [l.id, l.nome]))}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

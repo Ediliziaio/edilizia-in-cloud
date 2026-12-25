@@ -61,7 +61,7 @@ describe('Una sola vista per rate, fatture e incassi',()=>{
  });
  it('ricerca rata e fattura nello stesso elenco e conserva i totali quando filtra',()=>{
   show({documents:[invoice(),invoice({id:'ann',numero:'ANN-1',stato:'annullata',importo_pagato:0})]});
-  fireEvent.change(screen.getByRole('textbox',{name:'Cerca rata o fattura'}),{target:{value:'Acconto'}});
+  fireEvent.change(screen.getByRole('searchbox',{name:'Cerca rata o fattura'}),{target:{value:'Acconto'}});
   expect(screen.getByRole('link',{name:'Fattura FT-1'})).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button',{name:'Cancella ricerca incassi'}));
   fireEvent.click(screen.getByRole('button',{name:/^Annullate e stornate/}));
@@ -150,4 +150,19 @@ it('mostra una fattura con tre scadenze e aggiorna il residuo dopo il primo inca
  expect(importi).toHaveTextContent('Incassato3.000,00');
  expect(importi).toHaveTextContent('Residuo7.000,00');
  expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent('Incassato3.000,00');
+});
+it('contratto con imponibile e IVA in testa, guida dietro «Come funziona», nessuna tendina in fondo',()=>{
+ const {container}=show();
+ expect(container.querySelectorAll('details')).toHaveLength(0);
+ expect(screen.getByLabelText('Riepilogo fatture e incassi')).toHaveTextContent(/Contratto122,00.*100,00.*IVA 22%.*22,00/);
+ expect(screen.queryByText('Fattura unica:')).toBeNull();
+ fireEvent.click(screen.getByRole('button',{name:'Come funziona'}));
+ expect(screen.getByText('Fattura unica:')).toBeInTheDocument();
+});
+it('la ricerca senza risultati resta scrivibile e dice che i totali sono dell’intera commessa',()=>{
+ show();expect(screen.queryByText(/I totali restano riferiti/)).toBeNull();
+ fireEvent.change(screen.getByRole('searchbox',{name:'Cerca rata o fattura'}),{target:{value:'zzz'}});
+ expect(screen.getByText('Nessuna voce corrisponde ai filtri.')).toBeInTheDocument();
+ expect(screen.getByRole('searchbox',{name:'Cerca rata o fattura'})).toHaveValue('zzz');
+ expect(screen.getByText(/I totali restano riferiti/)).toBeInTheDocument();
 });

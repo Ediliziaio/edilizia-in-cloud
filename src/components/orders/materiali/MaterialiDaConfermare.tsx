@@ -218,10 +218,10 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
   return (
     <>
       {/* Nella pagina: una riga sola. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-800 dark:bg-amber-950/40">
-        <FileSearch className="h-4 w-4 text-amber-800 dark:text-amber-200" aria-hidden />
-        <span className="font-semibold text-amber-900 dark:text-amber-100">{t(righe.length === 1 ? "Dal computo: {n} proposta da inserire" : "Dal computo: {n} proposte da inserire", { n: righe.length })}</span>
-        <span className="text-xs text-amber-800 dark:text-amber-200">{t(perFase.length === 1 ? "in {n} fase" : "in {n} fasi", { n: perFase.length })}</span>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-orange-200 bg-card px-3 py-2 text-sm">
+        <FileSearch className="h-4 w-4 text-orange-800 dark:text-orange-300" aria-hidden />
+        <span className="font-semibold text-orange-800 dark:text-orange-300">{t(righe.length === 1 ? "Dal computo: {n} proposta da inserire" : "Dal computo: {n} proposte da inserire", { n: righe.length })}</span>
+        <span className="text-xs text-orange-800 dark:text-orange-300">{t(perFase.length === 1 ? "in {n} fase" : "in {n} fasi", { n: perFase.length })}</span>
         <Button size="sm" className="ml-auto h-8 text-xs" onClick={() => onAperto(true)}>{t("Scegli e inserisci")}</Button>
       </div>
 
@@ -235,7 +235,7 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
           </DialogHeader>
 
           {righe.some((m) => !m.consigliata) && (
-            <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+            <p className="rounded-md border border-orange-200 bg-card px-3 py-2 text-sm">
               {t("Le proposte AI contengono quantità e rese stimate; anche le altre righe da completare partono senza spunta. Inserirle negli articoli conserva i dati da verificare: restano escluse dagli acquisti finché quantità, rese e specifiche non sono verificate.")}
             </p>
           )}
@@ -252,7 +252,7 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
                     {chiaviInMano(k) ? (
                       <span className="block text-[11px] text-primary">{t("Ditta chiavi in mano · niente da comprare")}</span>
                     ) : (
-                      <span className={cn("block text-[11px]", n === rr.length ? "text-muted-foreground" : "text-amber-700 dark:text-amber-300")}>
+                      <span className={cn("block text-[11px]", n === rr.length ? "text-muted-foreground" : "text-orange-800 dark:text-orange-300")}>
                         {t("{n} su {totale} da inserire", { n, totale: rr.length })}{chiDi(k) === "subappalto_posa" ? ` · ${t("ditta solo posa")}` : ""}
                       </span>
                     )}
@@ -324,7 +324,7 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
                                 {[!m.consigliata ? t("proposta da controllare") : null, m.fornitore].filter(Boolean).join(" · ")}
                               </span>
                             )}
-                            {verificaDaOrigini(m.origini)?.stato === "da_verificare" && <span className="block text-[11px] text-amber-800">{verificaDaOrigini(m.origini)!.motivi.join(" ")}</span>}
+                            {verificaDaOrigini(m.origini)?.stato === "da_verificare" && <span className="block text-[11px] text-orange-800">{verificaDaOrigini(m.origini)!.motivi.join(" ")}</span>}
                           </span>
                           <span className="whitespace-nowrap text-right text-xs tabular-nums">{q.numero} {q.unita}</span>
                         </label>
@@ -351,7 +351,7 @@ export function MaterialiDaConfermare({ orderId, fasi, faseIniziale, aperto, onA
               </Button>
             )}
             <Button size="sm" className="ml-auto h-8" disabled={occupato || (scelti.length === 0 && fasiDitta.length === 0)} onClick={() => conferma.mutate(scelti.map((m) => m.id))}>
-              {conferma.isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden />}
+              {conferma.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />}
               {[scelti.length || !fasiDitta.length ? t("Inserisci {n} negli articoli", { n: scelti.length }) : t("Conferma"),
                 fasiDitta.length ? t(fasiDitta.length === 1 ? "{n} fase alla ditta" : "{n} fasi alla ditta", { n: fasiDitta.length }) : null].filter(Boolean).join(" · ")}
             </Button>

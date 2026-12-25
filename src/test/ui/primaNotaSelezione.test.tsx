@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { PrimaNotaEntry } from "@/hooks/usePrimaNota";
 
-const state = vi.hoisted(() => ({ admin: true, mobile: false, decisions: {} as Record<string, boolean>, righe: null as PrimaNotaEntry[] | null, singola: vi.fn(), elimina: vi.fn(), conferma: vi.fn(), entry: null as unknown }));
+const state = vi.hoisted(() => ({ admin: true, studio: false, mobile: false, decisions: {} as Record<string, boolean>, righe: null as PrimaNotaEntry[] | null, singola: vi.fn(), elimina: vi.fn(), conferma: vi.fn(), entry: null as unknown }));
 const base = { company_id: "demo", direction: "entrata", amount: 100, entry_date: "2026-11-19", created_at: "2026-11-19", category: "altro", is_auto: false, notes: null, attachment_url: null, attachment_name: null, cost_id: null, documento_fiscale_id: null, bank_transaction_id: null } as PrimaNotaEntry;
 const righe = [
   { ...base, id: "manuale", description: "Incasso manuale" },
@@ -16,12 +16,12 @@ vi.mock("@/hooks/usePrimaNota", async (importa) => ({
   usePrimaNota: () => ({ entries: state.righe ?? righe, isLoading: false, totalCount: (state.righe ?? righe).length, totalPages: 1, saldo: { entrate: 300, uscite: 0, saldo: 300 }, isSaldoLoading: false, monthlyChart: {},
     create: { isPending: false }, remove: { isPending: false, mutate: state.singola }, removeMany: { isPending: false, mutateAsync: state.elimina }, update: { isPending: false }, updateNotes: vi.fn(), fetchAllForExport: vi.fn() }),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" } }) }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, canViewPrimaNota: true }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "demo" }, role: state.studio ? "accountant" : "company_admin" }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: state.admin, canViewPrimaNota: true, studioDelegato: state.studio }) }));
 vi.mock("@/contexts/ActionPermissionsContext", () => ({ useActionPermissions: () => ({ loading: false, decide: (id: string, legacy: boolean) => ({ allowed: state.decisions[id] ?? legacy, reason: "legacy" }) }) }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => state.mobile }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: null as null }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: async () => ({ data: !state.studio, error: null as null }) } }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => state.conferma }));
 vi.mock("@/components/contabilita/DaVerificareCard", () => ({ DaVerificareCard: (): null => null }));
 vi.mock("@/components/charts/grafici/GraficoEntrateUscite", () => ({ GraficoEntrateUscite: (): null => null }));
@@ -29,7 +29,7 @@ vi.mock("@/components/prima-nota/NewEntryDialog", () => ({ default: (p: { entry?
 
 import PrimaNota from "@/pages/azienda/PrimaNota";
 beforeEach(() => {
-  state.admin = true; state.mobile = false; state.decisions = {}; state.entry = null; state.righe = null; state.singola.mockReset();
+  state.admin = true; state.studio = false; state.mobile = false; state.decisions = {}; state.entry = null; state.righe = null; state.singola.mockReset();
   state.conferma.mockReset().mockResolvedValue(true);
   state.elimina.mockReset().mockImplementation(async (rows: PrimaNotaEntry[]) => ({ completate: rows, errori: [], fic: false }));
 });
@@ -109,4 +109,11 @@ it("un rifiuto di lettura non mostra nemmeno dati già presenti nella cache dell
   expect(screen.getByRole("status")).toHaveTextContent("Non hai il permesso di consultare questa sezione.");
   expect(screen.queryByText("Incasso manuale")).toBeNull();
   expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull();
+});
+it("lo studio senza delega operativa consulta il registro senza comandi di registrazione", async () => {
+  state.admin = false; state.studio = true; apri();
+  expect(screen.getByRole("button", { name: "Apri origine di Bonifico abbinato" })).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Altre azioni" })).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Nuova registrazione" })).toBeNull());
+  expect(screen.queryByRole("button", { name: "Modifica Incasso manuale" })).toBeNull();
 });

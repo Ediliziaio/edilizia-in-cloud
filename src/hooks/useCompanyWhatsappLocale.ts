@@ -48,7 +48,7 @@ export async function companyWaInvoke<T = Record<string, unknown>>(
     import.meta.env.DEV && import.meta.env.VITE_COMPANY_OPENWA_LOCAL === "1"
   ) {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) throw new Error("Accedi per usare WhatsApp Locale.");
+    if (!session) throw new Error("Accedi per usare WhatsApp QR Code.");
     const response = await fetch(
       "/__company-openwa-local/functions/v1/company-openwa",
       {
@@ -63,7 +63,7 @@ export async function companyWaInvoke<T = Record<string, unknown>>(
     );
     const data = await response.json();
     if (!response.ok || data?.error) {
-      throw new Error(data?.error || "Operazione WhatsApp Locale non riuscita");
+      throw new Error(data?.error || "Operazione WhatsApp QR Code non riuscita");
     }
     return data as T;
   }
@@ -72,7 +72,7 @@ export async function companyWaInvoke<T = Record<string, unknown>>(
   });
   if (error) {
     throw new Error(
-      await edgeErrorMessage(error, "Operazione WhatsApp Locale non riuscita"),
+      await edgeErrorMessage(error, "Operazione WhatsApp QR Code non riuscita"),
     );
   }
   if (data?.error) throw new Error(String(data.error));

@@ -52,3 +52,41 @@ it("due letture contabili per volta, sessione e scritture passano subito, la cod
   expect(chiamate).toHaveLength(5);
   expect(chiamate.at(-1)).toBe(base+"cg_get_bep_safe");
 });
+
+it("accoda anche il periodo con fonti e totali e lascia libero il rinnovo", async () => {
+  const chiamate: string[] = [];
+  let sblocca!: () => void;
+  const attesa = new Promise<void>(resolve => { sblocca = resolve; });
+  vi.stubGlobal("fetch", async (url: string) => {
+    chiamate.push(url);
+    if (url.includes("scadenzario_")) await attesa;
+    return Response.json({});
+  });
+  const base = "https://example.supabase.co/rest/v1/rpc/scadenzario_";
+  const rinnovo = "https://example.supabase.co/auth/v1/token";
+  const letture = ["fonti", "totali", "periodo?select=id"].map(nome =>
+    fetchWithTimeout(base + nome, { method: "POST" }));
+  await fetchWithTimeout(rinnovo, { method: "POST" });
+  const prima = [...chiamate];
+  sblocca();
+  await Promise.all(letture);
+  expect(prima.sort()).toEqual([base + "fonti", base + "totali", rinnovo].sort());
+  expect(chiamate.at(-1)).toBe(base + "periodo?select=id");
+});
+it.each(["profiles", "user_roles"])("recupera la lettura di %s durante il caricamento dello schema", async path => {
+  vi.useFakeTimers();
+  const api = vi.fn().mockResolvedValueOnce(Response.json({code:"PGRST002"},{status:503}))
+    .mockResolvedValueOnce(Response.json([]));
+  vi.stubGlobal("fetch",api);
+  const pending = fetchWithTimeout("http://localhost/rest/v1/"+path+"?select=id");
+  await vi.advanceTimersByTimeAsync(501);
+  expect(await (await pending).json()).toEqual([]);
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it.each(["POST","PATCH","DELETE"])("non ripete %s su errore di schema", async method => {
+  const api=vi.fn(async()=>Response.json({code:"PGRST002"},{status:503}));
+  vi.stubGlobal("fetch",api);
+  expect((await fetchWithTimeout("http://localhost/rest/v1/profiles",{method})).status).toBe(503);
+  expect(api).toHaveBeenCalledTimes(1);
+});

@@ -21,7 +21,10 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { verificaPermessoAzienda } from "../_shared/permessoAzienda.ts";
 import { requireAuth, requireCompanyAccess } from "../_shared/auth.ts";
-import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, intestazioniPsu } from "../_shared/distyra.ts";
+import { contoDistyra, DistyraError, erroreDaRiprovare, erroreDistyra, improntaMovimento, intestazioniPsu } from "../_shared/distyra.ts";
+import { arricchisciMaiArricchiti, avvisaQuotaDistyra } from "../_shared/distyraArricchimento.ts";
+import { abbinaRiemessi, GIORNI_RIEMISSIONE, puoEssereRiemesso, type MovimentoSalvato } from "../_shared/distyraRiemessi.ts";
+import { notificaInterna } from "../_shared/notificaInterna.ts";
 
 const BASE = "https://api.distyra.com";
 const PROVIDER = "distyra";
@@ -92,19 +95,23 @@ const testo = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : nu
  * NB: counterparty_name e counterparty_iban sono colonne GENERATE dal database
  * (COALESCE di creditor/debtor): scriverle fa fallire l'upsert.
  */
-/** Il riferimento della banca, reso unico per conto: vedi il commento nell'upsert. */
+/**
+ * Il riferimento della banca, reso unico per conto: vedi il commento nell'upsert.
+ * `null` se la banca non ne dà uno: alcune non lo mandano mai. `transaction_id` non vale come
+ * riferimento, perché cambia da una lettura all'altra e a ogni giro raddoppierebbe i movimenti.
+ */
 function rifMovimento(t: Record<string, any>, accountId: string) {
-  const rif = [t.entry_reference, t.id, t.transaction_id]
+  const rif = [t.entry_reference, t.id_source === "transaction_id" ? null : t.id]
     .map(v => typeof v === "string" || Number.isSafeInteger(v) ? String(v).trim() : "")
     .find(Boolean);
-  if (!rif) throw new Error("Movimento senza riferimento bancario. Sincronizzazione incompleta.");
+  if (!rif) return null;
   const key = accountId + ":" + rif;
   // Evita anche la duplicazione delle chiavi troncate da versioni precedenti.
   if (key.length > 200) throw new Error("Riferimento bancario troppo lungo. Verificare lo storico prima di riprovare.");
   return key;
 }
 
-function mappaMovimento(t: Record<string, any>, companyId: string, accountId: string) {
+function mappaMovimento(t: Record<string, any>, companyId: string, accountId: string, riferimento: string) {
   const verso = String(t.credit_debit ?? "").toUpperCase();
   if (!["DBIT","CRDT"].includes(verso) || (typeof t.amount !== "number" &&
       !(typeof t.amount === "string" && /^-?\d+(?:\.\d+)?$/.test(t.amount.trim()))))
@@ -123,7 +130,7 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
     // Non è unico FRA CONTI diversi (lo dice la specifica), mentre il vincolo del database è
     // UNIQUE (company_id, external_transaction_id): senza il conto davanti, due movimenti di
     // due conti della stessa banca si sovrascriverebbero a vicenda.
-    external_transaction_id: rifMovimento(t, accountId),
+    external_transaction_id: riferimento,
     booking_date: t.booking_date ?? t.date ?? null,
     value_date: t.value_date ?? null,
     amount: uscita ? -importo : importo,
@@ -136,8 +143,7 @@ function mappaMovimento(t: Record<string, any>, companyId: string, accountId: st
     reference: testo(t.reference_number) ?? testo(t.structured_reference),
     transaction_type: uscita ? "debit" : "credit",
     status: statoMovimento(t.status),
-    // Nei metadati resta tutta la riga, compreso `enrichment`: nome del commerciante e
-    // categoria, che servono alla riconciliazione automatica.
+    // Nei metadati resta tutta la riga; `enrichment` lo aggiunge dopo distyraArricchimento.ts.
     metadata: t,
     synced_at: new Date().toISOString(),
   };
@@ -179,6 +185,8 @@ serveConMetricheRapida("bank-distyra", async (req) => {
   let registroSync: string | null = null;
   let registroConnessione: string | null = null;
   let registroAzienda: string | null = null;
+  /** Una sola sincronizzazione alla volta per banca, manuale o automatica. */
+  let blocco: { chiave: string; token: string } | null = null;
   try {
     const corpo = await req.json().catch(() => ({})) as Record<string, any>;
     const azione = String(corpo.action ?? "");
@@ -195,7 +203,8 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if(!run) return jsonResponse({ok:true,skipped:true},200,corsH);
       scheduledRun=run.id; scheduledConnection=String(corpo.connection_id);
       const {data:settings,error:settingsError}=await admin.from("bank_sync_settings").select("automatic_sync").eq("company_id",companyId).maybeSingle();
-      if(settingsError || !settings?.automatic_sync) throw new Error("Aggiornamento automatico non abilitato");
+      // Senza riga vale la regola di bank_sync_automatico: automatico per tutti, salvo chi l'ha spento.
+      if(settingsError || settings?.automatic_sync===false) throw new Error("Aggiornamento automatico non abilitato");
     } else {
     const auth = await requireAuth(req, corsH);
     userId = auth.userId;
@@ -410,6 +419,17 @@ serveConMetricheRapida("bank-distyra", async (req) => {
       if (accountsError) throw new Error("Impossibile leggere i conti collegati");
       const perConto = new Map((conti ?? []).map((c) => [c.external_account_id, c.id]));
       if (!perConto.size) { if(scheduled) throw new Error("Nessun conto selezionato per questa banca"); return errorResponse("Scegli prima i conti da utilizzare nella scheda Banche. Non serve creare un nuovo collegamento.", 409, corsH); }
+      // Il blocco vale per tutta la banca: la lettura è una sola per tutti i suoi conti.
+      const inizioLavoro = Date.now();
+      const chiaveBlocco = `distyra:${conn.id}`;
+      const presa = await admin.rpc("claim_saltedge_lock", { p_key: chiaveBlocco });
+      if (presa.error) throw new Error("Impossibile controllare gli aggiornamenti in corso.");
+      if (!presa.data) {
+        if (!scheduled) return jsonResponse({ code: "aggiornamento_in_corso", error: "Un aggiornamento di questa banca è già in corso. Attendi qualche minuto e riprova." }, 409, corsH);
+        await admin.from("bank_sync_runs").update({ status: "completed", movements: 0, error_message: "Saltata: aggiornamento già in corso", finished_at: new Date().toISOString() }).eq("id", scheduledRun!);
+        return jsonResponse({ ok: true, skipped: true }, 200, corsH);
+      }
+      blocco = { chiave: chiaveBlocco, token: String(presa.data) };
       // Da qui in poi ogni esito, buono o cattivo, finisce nel registro.
       registroConnessione = conn.id; registroAzienda = companyId;
       {
@@ -436,43 +456,69 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         }
       }
 
-      // Il cursore avanza solo dopo l'ultima pagina di tutte le finestre.
-      // Una pagina recente già scritta non prova che lo storico sia completo.
+      // `distyra_completa_al` è il giorno dell'ultima lettura completa del conto, non quello del suo
+      // ultimo movimento: altrimenti un conto fermo trattiene indietro tutta la banca.
       const inizioGiro = new Date().toISOString().slice(0, 10);
       const ultimeDate = (conti ?? []).map(c => c.distyra_completa_al as string | null);
       const ultimoGiorno = ultimeDate.every(Boolean) ? ultimeDate.sort()[0] : null;
-      const finoA = new Map<string, string>();
       const giorno = (d: string, delta: number) =>
         new Date(new Date(d).getTime() + delta * 86400000).toISOString().slice(0, 10);
+      const idConti = [...perConto.values()];
+      const { data: giaPresenti, error: storicoError } = await admin.from("bank_transactions")
+        .select("id").eq("company_id", companyId).in("account_id", idConti).limit(1);
+      if (storicoError) throw new Error("Impossibile verificare i movimenti già importati");
+      const conStorico = !!giaPresenti?.length;
+      let scaricati = 0, nuovi = 0;
 
       /**
-       * Scarica una finestra e salva.
-       *
-       * `arricchisci` costa: con la chiave di produzione OGNI movimento restituito con
-       * enrich=true conta sul tetto mensile, anche se lo avevamo gia' arricchito prima.
-       * Per questo le finestre sono due e non si sovrappongono nell'arricchimento:
-       * i giorni nuovi si arricchiscono una volta sola, il recupero dei ritardatari
-       * si scarica grezzo, conservando i dati di arricchimento già presenti.
+       * Scarica una finestra e salva. SEMPRE con enrich=false, anche sulle pagine successive: se il
+       * parametro manca decide l'impostazione del portale, e ogni riga riletta conta di nuovo sul tetto
+       * mensile. L'arricchimento si chiede a parte, una volta per movimento.
        */
-      const scarica = async (par: Record<string, string>, arricchisci: boolean) => {
-        const q = new URLSearchParams({ ...par, resumable: "true" });
-        if (arricchisci) q.set("enrich", "true");
+      const scarica = async (par: Record<string, string>) => {
+        const q = new URLSearchParams({ ...par, resumable: "true", enrich: "false" });
+        const chiaviViste = new Set<string>();
+        // Righe nuove che somigliano a una già salvata: si decide a lettura finita.
+        const sospesi = new Map<string, { row: ReturnType<typeof mappaMovimento>; candidati: MovimentoSalvato[] }>();
+        const primaData = new Map<string, string>();
+        let troncato = false;
         let continuazione: string | null = null, n = 0;
         const tokenVisti = new Set<string>();
+        // Quante volte è già uscita la stessa impronta in questa lettura, su tutte le pagine.
+        const ripetizioni = new Map<string, number>();
         do {
-          // Il token incorpora i parametri iniziali. Ripeterli nella pagina
-          // successiva fa rifiutare la ripresa con invalid_continuation.
-          const pagina = continuazione ? new URLSearchParams({ continuation: continuazione }) : q;
+          // Il token incorpora finestra e conto: ripeterli fa rifiutare la ripresa. `enrich` invece
+          // va rimandato su ogni pagina, lo chiede la documentazione.
+          const pagina = continuazione ? new URLSearchParams({ continuation: continuazione, enrich: "false" }) : q;
           const r = await distyra(`/v1/connect/connections/${conn.provider_connection_id}/transactions?${pagina}`, { headers: psuHeaders }) as
-            { transactions?: Record<string, any>[]; complete?: boolean; continuation?: string | null };
+            { transactions?: Record<string, any>[]; complete?: boolean; continuation?: string | null; truncated?: boolean };
           if (!Array.isArray(r.transactions)) throw new Error("Pagina bancaria priva dei movimenti.");
-          const righe = r.transactions
-            .map((t) => {
-              if (!String(t.account_id ?? "").trim()) throw new Error("Movimento senza conto di origine.");
-              const accId = perConto.get(String(t.account_id));
-              return accId ? mappaMovimento(t, companyId, accId) : null;
-            })
-            .filter((x): x is ReturnType<typeof mappaMovimento> => !!x && !!x.external_transaction_id);
+          // Il blocco dura 5 minuti: una lettura lunga lo rinnova a ogni pagina.
+          const rinnovo = await admin.from("bank_saltedge_locks").update({ expires_at: new Date(Date.now() + 300000).toISOString() })
+            .eq("key", blocco!.chiave).eq("token", blocco!.token).select("key");
+          if (rinnovo.error || !rinnovo.data?.length) throw new Error("Aggiornamento interrotto: un altro è già in corso.");
+          troncato ||= r.truncated === true;
+          scaricati += r.transactions.length;
+          const righe: ReturnType<typeof mappaMovimento>[] = [];
+          for (const t of r.transactions) {
+            if (!String(t.account_id ?? "").trim()) throw new Error("Movimento senza conto di origine.");
+            const accId = perConto.get(String(t.account_id));
+            if (!accId) continue;
+            const rif = rifMovimento(t, accId);
+            const riga = mappaMovimento(t, companyId, accId, rif ?? "");
+            if (!rif) {
+              // Finché non è contabilizzato può cambiare data e causale: senza riferimento
+              // tornerebbe come un secondo movimento. Entra quando la banca lo contabilizza.
+              if (riga.status !== "booked") continue;
+              const impronta = await improntaMovimento(riga);
+              // Due movimenti identici nello stesso giorno sono due movimenti veri: si numerano.
+              // Una lettura parziale del giorno ne conta meno, mai di più: non crea doppioni.
+              const volta = (ripetizioni.get(accId + impronta) ?? 0) + 1;
+              ripetizioni.set(accId + impronta, volta);
+              riga.external_transaction_id = `${accId}:imp:${impronta}:${volta}`;
+            }
+            righe.push(riga);
+          }
           // Due righe con la stessa chiave nello stesso upsert fanno fallire tutto
           // («cannot affect row a second time»): si tiene l'ultima.
           const movimenti = new Map<string, ReturnType<typeof mappaMovimento>>();
@@ -495,12 +541,26 @@ serveConMetricheRapida("bank-distyra", async (req) => {
                 .in("external_transaction_id",batch.map(x=>x.external_transaction_id));
               if(error) throw new Error("Impossibile verificare i movimenti già importati");
               const esistenti=new Map((stored??[]).map(x=>[x.external_transaction_id,x]));
+              const mancanti=batch.filter(x=>!esistenti.has(x.external_transaction_id));
+              let simili: MovimentoSalvato[]=[];
+              const date=mancanti.map(x=>Date.parse(String(x.booking_date??""))).filter(Number.isFinite);
+              if(conStorico && date.length) {
+                const estremo=(ms:number,delta:number)=>new Date(ms+delta*86400000).toISOString().slice(0,10);
+                const letti=await admin.from("bank_transactions")
+                  .select("id,external_transaction_id,account_id,booking_date,amount,currency,status,description,creditor_name,debtor_name,metadata")
+                  .eq("company_id",companyId).in("account_id",[...new Set(mancanti.map(x=>x.account_id))])
+                  .in("amount",[...new Set(mancanti.map(x=>x.amount))])
+                  .gte("booking_date",estremo(Math.min(...date),-GIORNI_RIEMISSIONE)).lte("booking_date",estremo(Math.max(...date),GIORNI_RIEMISSIONE));
+                if(letti.error) throw new Error("Impossibile verificare i movimenti già importati");
+                simili=(letti.data??[]) as MovimentoSalvato[];
+              }
               for(const row of batch) {
                 const data = String(row.booking_date ?? "").slice(0, 10);
                 if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !Number.isFinite(Date.parse(data)) ||
                     new Date(data).toISOString().slice(0,10)!==data || !Number.isFinite(row.amount))
                   throw new Error("Movimento con data o importo non valido.");
-                const old = esistenti.get(row.external_transaction_id);
+                chiaviViste.add(row.external_transaction_id);
+                const old = esistenti.get(row.external_transaction_id) ?? sospesi.get(row.external_transaction_id)?.row;
                 if (old?.status === "booked") {
                   if (row.status !== "booked") continue;
                   if (Number(old.amount)!==row.amount || old.currency!==row.currency)
@@ -508,9 +568,14 @@ serveConMetricheRapida("bank-distyra", async (req) => {
                 }
                 if (!row.metadata.enrichment && old?.metadata?.enrichment)
                   row.metadata={...row.metadata,enrichment:old.metadata.enrichment};
+                const prima = primaData.get(row.account_id);
+                if (!prima || data < prima) primaData.set(row.account_id, data);
+                if (!esistenti.has(row.external_transaction_id)) {
+                  const candidati = simili.filter(x => puoEssereRiemesso(x, row));
+                  if (candidati.length) { sospesi.set(row.external_transaction_id, { row, candidati }); continue; }
+                  nuovi++;
+                }
                 uniche.push(row);
-                if (data <= inizioGiro && data > (finoA.get(row.account_id) ?? ""))
-                  finoA.set(row.account_id, data);
               }
             }
             if (uniche.length) {
@@ -529,6 +594,24 @@ serveConMetricheRapida("bank-distyra", async (req) => {
           if (continuazione) tokenVisti.add(continuazione);
         } while (continuazione && tokenVisti.size < 200);
         if(continuazione) throw new Error("Importazione parziale: la banca richiede ulteriori pagine. Riprova al prossimo aggiornamento.");
+        if (troncato) throw new DistyraError(502, "history_truncated", "La banca ha restituito solo una parte dei movimenti. Quelli ricevuti sono salvati: riprova più tardi.");
+        // Solo ora si sa quali movimenti salvati non sono tornati: quelli hanno cambiato riferimento
+        // (contabilizzati, o corretti dalla banca) e si aggiornano sul posto, con riconciliazioni e note.
+        const inFinestra = (c: MovimentoSalvato) => String(c.booking_date).slice(0, 10) >= (par.date_from ?? primaData.get(c.account_id) ?? "9999");
+        for (const { row, precedente } of abbinaRiemessi([...sospesi.values()], c => !chiaviViste.has(c.external_transaction_id) && inFinestra(c))) {
+          if (precedente) {
+            const arricchimento = precedente.metadata?.enrichment;
+            const { data: aggiornata, error } = await admin.from("bank_transactions")
+              .update(arricchimento ? { ...row, metadata: { ...row.metadata, enrichment: arricchimento } } : row)
+              .eq("company_id", companyId).eq("id", precedente.id).eq("external_transaction_id", precedente.external_transaction_id).select("id");
+            if (error || !aggiornata?.length) throw new Error("Movimento contabilizzato non aggiornato.");
+          } else {
+            const { error } = await admin.from("bank_transactions").upsert([row], { onConflict: "company_id,external_transaction_id", ignoreDuplicates: false });
+            if (error) throw new Error(`Movimenti non salvati: ${error.message}`);
+            nuovi++;
+          }
+          n++;
+        }
         return n;
       };
 
@@ -541,67 +624,61 @@ serveConMetricheRapida("bank-distyra", async (req) => {
        * il conto non avrebbe mai visto un movimento. Quindi si ripiega su finestre
        * piu' corte, e si tiene l'errore del primo tentativo per il registro.
        */
-      const primoScarico = async (arricchisciSePossibile: boolean) => {
-        const tentativi: Array<{ par: Record<string, string>; arricchisci: boolean }> = [
-          { par: { history: "all" }, arricchisci: arricchisciSePossibile },
-          { par: { date_from: giorno(inizioGiro, -90) }, arricchisci: arricchisciSePossibile },
-          { par: { date_from: giorno(inizioGiro, -30) }, arricchisci: false },
+      const primoScarico = async () => {
+        const tentativi: Record<string, string>[] = [
+          { history: "all" }, { date_from: giorno(inizioGiro, -90) }, { date_from: giorno(inizioGiro, -30) },
         ];
         let primoErrore: unknown = null;
-        for (const t of tentativi) {
-          try { return await scarica(t.par, t.arricchisci); }
+        for (const par of tentativi) {
+          try { return await scarica(par); }
           catch (e) {
             if (!erroreDaRiprovare(e)) throw e;
             primoErrore ??= e;
-            console.error("[bank-distyra] primo scarico rifiutato", { par: t.par, messaggio: e instanceof Error ? e.message : String(e) });
+            console.error("[bank-distyra] primo scarico rifiutato", { par, messaggio: e instanceof Error ? e.message : String(e) });
           }
         }
         throw primoErrore;
       };
 
-      let scritti = 0;
-      if (scheduled) {
-        // Two scheduled rounds fit the four automatic reads: one balances call
-        // and one transaction window per round (pagination remains provider-controlled).
-        scritti = ultimoGiorno
-          ? await scarica({ date_from: giorno(ultimoGiorno, -GIORNI_DI_SICUREZZA) }, false)
-          : await primoScarico(false);
-      } else if (!ultimoGiorno) {
-        // Primo scarico: tutto lo storico che la banca concede. Distyra arricchisce da se'
-        // solo gli ultimi 90 giorni se non si chiede `enrich_history=all`, quindi il tetto
-        // mensile non se ne va in una volta su anni di movimenti.
-        scritti = await primoScarico(true);
-      } else {
-        // I giorni nuovi, arricchiti una volta sola.
-        scritti = await scarica({ date_from: giorno(ultimoGiorno, 1) }, true);
-        // I ritardatari: le banche registrano in ritardo, quindi si ripassa la finestra
-        // già vista, aggiornando anche il passaggio da pendente a contabilizzato.
-        scritti += await scarica(
-          { date_from: giorno(ultimoGiorno, -GIORNI_DI_SICUREZZA), date_to: ultimoGiorno },
-          false,
-        );
-      }
+      // Una lettura sola, uguale per il giro automatico e per il pulsante: lo storico la prima volta,
+      // poi dall'ultima lettura riuscita. I giorni ripassati recuperano i movimenti registrati in
+      // ritardo e il passaggio da «in attesa» a contabilizzato; senza arricchimento non costano.
+      const scritti = ultimoGiorno
+        ? await scarica({ date_from: giorno(ultimoGiorno, -GIORNI_DI_SICUREZZA) })
+        : await primoScarico();
 
-      for (const c of conti ?? []) {
-        const data = finoA.get(c.id);
-        if (!data || (c.distyra_completa_al && data <= c.distyra_completa_al)) continue;
-        const { error } = await admin.from("bank_accounts").update({ distyra_completa_al: data })
+      // Si arriva qui solo a lettura completa. Un primo scarico senza nemmeno una riga non prova
+      // niente: lo storico si richiede al prossimo aggiornamento.
+      if (ultimoGiorno || scaricati > 0) for (const c of conti ?? []) {
+        if (c.distyra_completa_al && inizioGiro <= c.distyra_completa_al) continue;
+        const { error } = await admin.from("bank_accounts").update({ distyra_completa_al: inizioGiro })
           .eq("company_id", companyId).eq("connection_id", conn.id).eq("id", c.id);
         if (error) throw new Error("Movimenti salvati, punto di ripresa non aggiornato.");
       }
       const {error:syncError}=await admin.from("bank_connections").update({ last_sync_at: new Date().toISOString(), error_message:null }).eq("id", conn.id).eq("company_id",companyId);
       if(syncError) throw new Error("Movimenti salvati, ma aggiornamento dello stato non riuscito");
+      // I movimenti sono al sicuro: se l'arricchimento non riesce la sincronizzazione resta valida, e
+      // quelli rimasti indietro passano al prossimo giro.
+      let arricchiti = 0;
+      try {
+        const esito = await arricchisciMaiArricchiti({ admin, chiama: distyra, companyId, connectionId: conn.id, logId: registroSync, entro: inizioLavoro + 60000 });
+        arricchiti = esito.arricchiti;
+        await avvisaQuotaDistyra(esito.usati, avviso => notificaInterna(admin, avviso));
+      } catch (e) {
+        console.error("[bank-distyra] arricchimento rimandato", e instanceof Error ? e.message : String(e));
+      }
       if (registroSync) {
         // Solo una lettura riuscita e senza righe conferma l'assenza di storico.
         let vuoto = false;
         if (scritti === 0) {
           const { data: storico, error } = await admin.from("bank_transactions")
-            .select("id").eq("company_id", companyId).in("account_id", [...perConto.values()]).limit(1);
+            .select("id").eq("company_id", companyId).in("account_id", idConti).limit(1);
           vuoto = !error && storico?.length === 0;
         }
         await admin.from("bank_sync_logs").update({
           status: vuoto ? "empty" : "success",
           transactions_fetched: scritti, accounts_synced: perConto.size,
+          movimenti_scaricati: scaricati, movimenti_nuovi: nuovi, movimenti_arricchiti: arricchiti,
           completed_at: new Date().toISOString(),
         }).eq("id", registroSync);
         registroSync = null;
@@ -610,7 +687,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
         const {error}=await admin.from("bank_sync_runs").update({status:"completed",movements:scritti,finished_at:new Date().toISOString()}).eq("id",scheduledRun);
         if(error) throw new Error("Impossibile salvare l'esito della sincronizzazione");
       }
-      return jsonResponse({ ok: true, movimenti: scritti }, 200, corsH);
+      return jsonResponse({ ok: true, movimenti: scritti, nuovi, arricchiti }, 200, corsH);
     }
 
     // ── 4. Staccare la banca ─────────────────────────────────────────────────
@@ -687,5 +764,7 @@ serveConMetricheRapida("bank-distyra", async (req) => {
     if (msg.startsWith("Non autorizzato")) return errorResponse("Accesso negato ai collegamenti bancari", 403, corsH);
     console.error("[bank-distyra]", msg);
     return errorResponse(msg, 500, getCorsHeaders(req));
+  } finally {
+    if (blocco) await admin.from("bank_saltedge_locks").delete().eq("key", blocco.chiave).eq("token", blocco.token);
   }
 });

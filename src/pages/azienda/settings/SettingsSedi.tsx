@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQueryClient, useMutation } from '@tanstack/react-query'
@@ -422,10 +423,12 @@ export default function SettingsSedi() {
           {t("Showroom, magazzini e uffici dell'azienda. Servono a dividere lead, preventivi e costi per sede e a scegliere il luogo di timbratura. Il controllo GPS delle timbrature si imposta in")}{" "}
           <Link to="/azienda/personale?tab=sedi" className="font-medium underline">{t("Personale → Sedi")}</Link>.
         </p>
-        <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
-          <Plus className="h-4 w-4 mr-1.5" />
-          {t("Nuova sede")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuova sede"), onClick: openCreate, disabled: !canEditSedi }}>
+          <Button onClick={openCreate} size="sm" className="shrink-0" disabled={!canCreateSedi}>
+            <Plus className="h-4 w-4 mr-1.5" />
+            {t("Nuova sede")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {/* Contatori per tipo, ricerca e filtri servono da cinque sedi in su: un'azienda ne ha in media una (09/10/2026). */}

@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
+import { dataCivileValida } from "@/lib/programmazione/assegnazioni";
+import { testoUscite } from "@/lib/programmazione/copie";
 import {
-  agendaPersone, ordina, testoProgramma, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Suggerimento,
+  agendaPersone, giornoBreve, ordina, testoProgramma, type Giornata, type Intervento, type MezzoGiorno, type PersonaGiorno, type Suggerimento,
 } from "@/lib/programmazione/giornata";
 import { InvioWhatsApp } from "@/components/programmazione/InvioWhatsApp";
 import { numeroWhatsApp } from "@/lib/programmazione/invioWhatsApp";
@@ -83,7 +85,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
   const conCapo = ordinati.filter((i) => i.capoId).length;
   return <Dialog open={aperto} onOpenChange={v => !v && onChiudi()}>
     <DialogContent className="flex max-h-[92vh] max-w-3xl flex-col gap-0 overflow-hidden p-0">
-      <DialogHeader className="space-y-2 border-b border-slate-100 bg-gradient-to-b from-orange-50/70 to-white px-4 pb-3 pt-5 text-left sm:space-y-3 sm:px-6 sm:pb-4 sm:pt-6">
+      <DialogHeader className="space-y-2 border-b border-slate-100 bg-white px-4 pb-3 pt-5 text-left sm:space-y-3 sm:px-6 sm:pb-4 sm:pt-6">
         <div>
           <DialogTitle className="text-xs font-semibold uppercase tracking-widest text-orange-600">Riepilogo da condividere</DialogTitle>
           <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-950">{dati.titolo}</p>
@@ -94,10 +96,10 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
             <div key={k} className="flex items-baseline gap-1.5 rounded-full bg-white px-3 py-1 ring-1 ring-slate-200"><dt className="sr-only">{k}</dt><dd className="font-semibold tabular-nums text-slate-900">{v}</dd><span className="text-slate-500">{k}</span></div>
           ))}
         </dl>
-        {dati.avvisoFonti && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">{dati.avvisoFonti}</p>}
+        {dati.avvisoFonti && <p role="status" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 ring-1 ring-orange-200">{dati.avvisoFonti}</p>}
       </DialogHeader>
       <Tabs defaultValue={schedaIniziale} className="flex min-h-0 flex-1 flex-col">
-        <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 rounded-xl bg-slate-100 p-1 sm:mx-6 sm:mt-4">
+        <TabsList className="mx-4 mt-3 grid h-auto grid-cols-4 sm:mx-6 sm:mt-4">
           <TabsTrigger value="anteprima" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><FileText className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Anteprima</TabsTrigger>
           <TabsTrigger value="gruppo" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Users className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Gruppo<span className="hidden sm:inline">&nbsp;WhatsApp</span></TabsTrigger>
           <TabsTrigger value="capi" className="min-w-0 rounded-lg px-1 py-2 text-xs sm:text-sm"><Crown className="mr-1 hidden h-4 w-4 sm:block" aria-hidden="true" />Capi<span className="hidden sm:inline">squadra</span>&nbsp;· {capi.length}</TabsTrigger>
@@ -123,14 +125,14 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
                         <span className="shrink-0 rounded-lg bg-slate-900 px-2.5 py-1 text-sm font-semibold tabular-nums text-white">{r.orario}</span>
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
-                        {capo && <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-sm font-medium text-amber-900 ring-1 ring-amber-200"><Crown className="h-3.5 w-3.5" aria-hidden="true" />{capo}</span>}
+                        {capo && <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-2.5 py-1 text-sm font-medium text-orange-900 ring-1 ring-orange-200"><Crown className="h-3.5 w-3.5" aria-hidden="true" />{capo}</span>}
                         {altri.map((p) => <span key={p} className="rounded-full bg-slate-100 px-2.5 py-1 text-sm text-slate-700">{p}</span>)}
                         {r.esterni.map((e) => <span key={e} className="rounded-full bg-violet-50 px-2.5 py-1 text-sm text-violet-800">{e}</span>)}
-                        {!r.persone.length && !r.esterni.length && <span className="rounded-full bg-amber-50 px-2.5 py-1 text-sm text-amber-800">Da assegnare</span>}
+                        {!r.persone.length && !r.esterni.length && <span className="rounded-full bg-orange-50 px-2.5 py-1 text-sm text-orange-800">Da assegnare</span>}
                       </div>
                       {r.mezzi.length > 0 && <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600"><Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{r.mezzi.join(", ")}</p>}
                       {r.coseDaFare.length > 0 && <p className="mt-2 text-sm text-slate-700"><span className="font-medium">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
-                      {r.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-amber-50/80 px-3 py-2 text-sm text-slate-800">{r.note}</p>}
+                      {r.note && <p className="mt-2 whitespace-pre-wrap rounded-lg bg-orange-50/80 px-3 py-2 text-sm text-slate-800">{r.note}</p>}
                       {r.daVerificare.length > 0 && <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-800 ring-1 ring-rose-100">Sicurezza: {r.daVerificare.join(", ")} con scheda da completare (contratto, documenti, idoneità, formazione).</p>}
                     </div>
                   </div>
@@ -146,7 +148,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
             <option value="">Intera giornata</option>{gruppi.map(x=><option key={x.id} value={x.id}>{x.nome}</option>)}</select>
           </label>
           <p className="text-sm text-slate-600">Controlla l’anteprima. Per ogni intervento selezionato sono inclusi tutti gli assegnati.</p>
-          <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 ring-1 ring-emerald-100">{gruppo}</pre>
+          <pre aria-label="Messaggio per il gruppo" className="whitespace-pre-wrap rounded-2xl bg-[#e7f8e9] p-4 font-sans text-sm text-slate-800 dark:bg-emerald-500/15 dark:text-slate-100 ring-1 ring-emerald-100">{gruppo}</pre>
           <div className="flex flex-wrap gap-2">
             {typeof navigator.share==="function"&&<Button variant="outline" disabled={!gruppo} onClick={async()=>{try{await navigator.share({text:gruppo})}catch(e){if((e as Error).name!=="AbortError")void copiaTesto(gruppo)}}}>Condividi</Button>}
             <Button disabled={!gruppo} variant="outline" onClick={() => void copiaTesto(gruppo)}><Copy className="mr-2 h-4 w-4" aria-hidden="true" />Copia per il gruppo</Button>
@@ -155,7 +157,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         </TabsContent>
         <TabsContent value="capi" className="mt-0 space-y-3 px-4 py-4 sm:px-6 sm:py-5">
           <p className="text-sm text-slate-600">Un messaggio per ogni caposquadra, con i suoi cantieri, chi ha con sé, mezzi e cose da fare.</p>
-          {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-amber-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
+          {senzaCapo.length > 0 && <p role="status" className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-900 ring-1 ring-orange-200">Senza capo: {senzaCapo.map((i) => i.titolo).join(", ")}. Mettilo con la corona sulla carta per includerli qui.</p>}
           {capi.length === 0 ? <p className="rounded-lg bg-slate-50 px-3 py-4 text-center text-sm text-slate-500">Nessun caposquadra nella giornata.</p>
             : <InvioWhatsApp companyId={companyId} giorno={dati.giornata.giorno} puoInviare={puoInviare} onCopia={(t) => void copiaTesto(t)}
                 destinatari={capi.map((c) => ({ personaId: `capo:${c.personaId}`, nome: `${c.nome} · ${c.cantieri} ${c.cantieri === 1 ? "cantiere" : "cantieri"}`, telefono: c.telefono, testo: c.testo }))} />}
@@ -176,7 +178,7 @@ export function RiepilogoGiornata({ squadre=[], aperto, onChiudi, onStampa, onMe
         </div>
         <div className="flex flex-wrap gap-2">
           {onMessaggi && <Button variant="outline" onClick={onMessaggi}><MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />Un messaggio a ciascuno</Button>}
-          <Button onClick={onStampa} className="bg-orange-500 hover:bg-orange-600"><Printer className="mr-2 h-4 w-4" aria-hidden="true" />Stampa / PDF</Button>
+          <Button onClick={onStampa}><Printer className="mr-2 h-4 w-4" aria-hidden="true" />Stampa / PDF</Button>
         </div>
       </div>
       <p className="border-t border-slate-100 px-6 py-2 text-center text-xs text-slate-400">Chi ha l'app riceve la notifica quando premi «Pubblica»; a chi non ce l'ha arriva con questi messaggi.</p>
@@ -245,7 +247,7 @@ export function RiempiBuchi({ aperto, onChiudi, suggerimenti, giornata, personaD
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Chiudi</Button>
           {suggerimenti.length > 0 && (
-            <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={scelti.length === 0} onClick={() => { onApplica(scelti); onChiudi(); }}>
+            <Button size="sm" disabled={scelti.length === 0} onClick={() => { onApplica(scelti); onChiudi(); }}>
               Metti {scelti.length} {scelti.length === 1 ? "persona" : "persone"}
             </Button>
           )}
@@ -295,7 +297,7 @@ export function MessaggiSenzaApp({ aperto, onChiudi, giornata, personaDi, mezzoD
             return (
               <div key={p.id} className="rounded-lg border border-slate-200 p-2">
                 <div className="mb-1 flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-800">{p.nome} {p.cognome}{!p.haApp && <span className="ml-1.5 text-[10px] font-normal text-amber-700">senza app</span>}</span>
+                  <span className="text-xs font-semibold text-slate-800">{p.nome} {p.cognome}{!p.haApp && <span className="ml-1.5 text-[10px] font-normal text-orange-700">senza app</span>}</span>
                   <span className="flex gap-1">
                     <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]" onClick={() => void copiaTesto(testo)}>
                       <Copy className="h-3 w-3" /> Copia
@@ -319,22 +321,33 @@ export function MessaggiSenzaApp({ aperto, onChiudi, giornata, personaDi, mezzoD
 
 // ── Porta a domani ──────────────────────────────────────────────────────────
 
-export function PortaADomani({ aperto, onChiudi, giornata, domaniTesto, onConferma }: {
+export function PortaADomani({ aperto, onChiudi, giornata, prossimo, domani, onConferma }: {
   aperto: boolean;
   onChiudi: () => void;
   giornata: Giornata;
-  domaniTesto: string;
-  onConferma: (interventi: Intervento[]) => void;
+  /** Il prossimo giorno di lavoro: si propone quello, e si può cambiare. */
+  prossimo: string;
+  /** Domani, per chiamarlo così. */
+  domani: string;
+  onConferma: (interventi: Intervento[], giorno: string) => void;
 }) {
   // Di solito si continua sui cantieri e sulle commissioni non fatte; sopralluoghi e assistenze no.
   const [scelti, setScelti] = useState<Set<string>>(() => new Set(giornata.interventi.filter((i) => i.tipo === "commessa").map((i) => i.id)));
+  const [arrivo, setArrivo] = useState(prossimo);
+  const valido = dataCivileValida(arrivo) && arrivo !== giornata.giorno;
+  const quando = !valido ? "…" : arrivo === domani ? "domani" : giornoBreve(arrivo);
+  const uscite = giornata.interventi.filter((i) => i.fonteId && scelti.has(i.id));
   return (
     <Dialog open={aperto} onOpenChange={(v) => !v && onChiudi()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>Porta a {domaniTesto}</DialogTitle>
-          <DialogDescription>Gli interventi scelti, con persone, mezzi e orari, si aggiungono al giorno dopo. Lì si ritoccano.</DialogDescription>
+          <DialogTitle>Porta a {quando}</DialogTitle>
+          <DialogDescription>Gli interventi scelti, con persone, mezzi e orari, si aggiungono a quel giorno. Lì si ritoccano.</DialogDescription>
         </DialogHeader>
+        <label className="flex items-center justify-between gap-3 text-xs text-slate-600">
+          Giorno di arrivo
+          <input type="date" className="min-h-9 rounded-md border px-2 text-sm text-slate-900" value={arrivo} onChange={(e) => setArrivo(e.target.value)} />
+        </label>
         <div className="max-h-[55vh] space-y-1 overflow-y-auto">
           {ordina(giornata.interventi).map((i) => (
             <label key={i.id} className={cn("flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs ring-1", scelti.has(i.id) ? "bg-orange-50 ring-orange-200" : "ring-slate-200")}>
@@ -346,11 +359,14 @@ export function PortaADomani({ aperto, onChiudi, giornata, domaniTesto, onConfer
             </label>
           ))}
         </div>
+        {valido && uscite.length > 0 && (
+          <p className="text-[11px] text-slate-600">{testoUscite(uscite)}: quando pubblichi quel giorno, anche in agenda la data passa a {quando}.</p>
+        )}
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onChiudi}>Annulla</Button>
-          <Button size="sm" className="bg-orange-500 hover:bg-orange-600" disabled={scelti.size === 0}
-            onClick={() => { onConferma(giornata.interventi.filter((i) => scelti.has(i.id))); onChiudi(); }}>
-            Porta {scelti.size} a {domaniTesto}
+          <Button size="sm" disabled={scelti.size === 0 || !valido}
+            onClick={() => { onConferma(giornata.interventi.filter((i) => scelti.has(i.id)), arrivo); onChiudi(); }}>
+            Porta {scelti.size} a {quando}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -398,7 +414,7 @@ export function FoglioStampa({ giornata, titolo, personaDi, mezzoDi, coseDaFare,
             <p>Preparato il {adesso}</p>
           </div>
         </header>
-        {avvisoFonti && <p className="mb-3 rounded border border-amber-300 bg-amber-50 p-2 text-[9pt]">{avvisoFonti}</p>}
+        {avvisoFonti && <p className="mb-3 rounded border border-orange-300 bg-orange-50 p-2 text-[9pt]">{avvisoFonti}</p>}
         <div className="space-y-3">
           {righe.map((r, n) => {
             const i = ordinati[n];
@@ -418,7 +434,7 @@ export function FoglioStampa({ giornata, titolo, personaDi, mezzoDi, coseDaFare,
                       {r.esterni.length > 0 && <p><span className="font-semibold">Subappalto: </span>{r.esterni.join(", ")}</p>}
                       {r.coseDaFare.length > 0 && <p className="col-span-2"><span className="font-semibold">Da fare: </span>{r.coseDaFare.join(" · ")}</p>}
                     </div>
-                    {r.note && <p className="mt-2 rounded bg-amber-50 p-2 text-[9.5pt]"><span className="font-semibold">Note: </span>{r.note}</p>}
+                    {r.note && <p className="mt-2 rounded bg-orange-50 p-2 text-[9.5pt]"><span className="font-semibold">Note: </span>{r.note}</p>}
                     {r.daVerificare.length > 0 && <p className="mt-2 rounded border border-rose-300 p-2 text-[9.5pt]"><span className="font-semibold">Sicurezza da verificare: </span>{r.daVerificare.join(", ")} (scheda incompleta)</p>}
                   </div>
                 </div>

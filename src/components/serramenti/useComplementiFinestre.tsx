@@ -14,12 +14,13 @@ import { toast } from "sonner";
 import type { SupplierProductLine } from "@/features/serramenti-listini/types";
 import type { TipologiaListino } from "@/lib/listino/lineeListino";
 import {
-  accettaComplementi, chiedeProfondita, complementoDaScelta, complementoPerFinestra, conTotale, copiaComplemento,
+  accettaComplementi, eUnaFinestra, chiedeProfondita, complementoDaScelta, complementoPerFinestra, conTotale, copiaComplemento,
   eComplemento, haGiaComplemento, misureCheSeguono, modelloDaRiprendere, nomeBottone, nomeBreve, prezzoComplemento,
   prodottiDellaTipologia, riepilogoComplementi, tipologiaDelComplemento, tipologiaDelProdotto, tipologieComplemento,
   type ModelloRipreso,
 } from "@/lib/serramenti/complementiFinestra";
 import { areaDelPreventivatore, indirizzoNelListino, preferenzeDaRiga, tipologieDaCompletare } from "@/lib/serramenti/pickerListino";
+import { haPrezzoAMano } from "@/lib/serramenti/prezzoAManoRiga";
 import { opzioniGriglia } from "@/lib/serramenti/queries";
 import type { FamilyWithAxes } from "@/types/articleFamily";
 import type { SrAccessorioRow, SrSerramentoRow } from "@/types/serramenti";
@@ -91,6 +92,11 @@ export function useComplementiFinestre({
   // Le posizioni col box dei complementi: le finestre sì, porte e persiane vendute da sole no.
   const idConBox = useMemo(
     () => new Set(serramenti.filter((s) => accettaComplementi(s, tipologieArea ?? [])).map((s) => s.id)),
+    [serramenti, tipologieArea],
+  );
+  // Quelle prese da «su tutte»: un davanzale scritto a mano ha il suo box, ma non riceve la tapparella con le altre.
+  const idFinestre = useMemo(
+    () => new Set(serramenti.filter((s) => eUnaFinestra(s, tipologieArea ?? [])).map((s) => s.id)),
     [serramenti, tipologieArea],
   );
   // Le finestre a cui agganciare un complemento rimasto senza, numerate come nella lista.
@@ -237,7 +243,7 @@ export function useComplementiFinestre({
 
   /** Su tutte le finestre: solo dove manca quella tipologia. */
   const aggiungiATutte = (tipologia: TipologiaListino) => {
-    const senza = serramenti.filter((f) => idConBox.has(f.id) && !haGiaComplemento(perFinestra.get(f.id) ?? [], tipologia));
+    const senza = serramenti.filter((f) => idFinestre.has(f.id) && !haGiaComplemento(perFinestra.get(f.id) ?? [], tipologia));
     if (senza.length === 0) {
       toast.info(tr("{tipologia}: ce l'hanno già tutte le finestre", { tipologia: String(nomeBottone(tipologia) ?? "") }));
       return;
@@ -330,7 +336,8 @@ export function useComplementiFinestre({
 
   /**
    * La finestra cambia misure, pezzi o posa: i suoi complementi la seguono. Una
-   * misura ritoccata a mano sul complemento resta; il prezzo del listino si rifà.
+   * misura ritoccata a mano sul complemento resta; il prezzo del listino si rifà,
+   * quello scritto a mano no (la casella della griglia sì: ci si legge il costo).
    */
   const seguiLaFinestra = async (prima: SrSerramentoRow, dopo: SrSerramentoRow) => {
     const cambiaPosa = (dopo.posa_esclusa ?? false) !== (prima.posa_esclusa ?? false);
@@ -342,6 +349,7 @@ export function useComplementiFinestre({
         ...(cambiaPosa ? { posa_esclusa: dopo.posa_esclusa ?? false } : {}),
       };
       const prossimo = { ...c, ...patch };
+      const prezzoFermo = haPrezzoAMano(c);
       let daPrezzare = false;
       const famiglia = c.family_id ? famiglie.find((f) => f.id === c.family_id) : undefined;
       if (famiglia && famiglia.modalita_prezzo_base !== "misura_libera") {
@@ -360,17 +368,21 @@ export function useComplementiFinestre({
             lineaFornitore: c.supplier_product_line_id,
           });
           if ("errore" in esito) {
-            daPrezzare = true;
-            toast.warning(tr("{nome}: prezzo da controllare", { nome: c.descrizione || nomeBreve(c.tipo) }), { description: esito.errore });
+            if (!prezzoFermo) {
+              daPrezzare = true;
+              toast.warning(tr("{nome}: prezzo da controllare", { nome: c.descrizione || nomeBreve(c.tipo) }), { description: esito.errore });
+            }
           } else {
-            patch.prezzo_unitario = esito.unitario;
+            if (!prezzoFermo) patch.prezzo_unitario = esito.unitario;
             if (esito.voce) patch.listino_voce_id = esito.voce;
           }
         } catch {
-          daPrezzare = true;
-          toast.warning(tr("{nome}: prezzo da controllare", { nome: c.descrizione || nomeBreve(c.tipo) }), {
-            description: tr("Listino non leggibile. Le nuove misure non hanno un prezzo verificato."),
-          });
+          if (!prezzoFermo) {
+            daPrezzare = true;
+            toast.warning(tr("{nome}: prezzo da controllare", { nome: c.descrizione || nomeBreve(c.tipo) }), {
+              description: tr("Listino non leggibile. Le nuove misure non hanno un prezzo verificato."),
+            });
+          }
         }
       }
       salvataggi.aggiorna(c.id, daPrezzare
@@ -410,7 +422,7 @@ export function useComplementiFinestre({
   };
 
   /** La barra «Complementi su tutte le finestre», da due finestre in su. */
-  const barraTutte = idConBox.size >= 2 && tipologie.length > 0
+  const barraTutte = idFinestre.size >= 2 && tipologie.length > 0
     ? {
         tipologie,
         onAggiungi: aggiungiATutte,
@@ -446,6 +458,7 @@ export function useComplementiFinestre({
     perFinestra,
     finestrePerAggancio,
     riepilogo: (finestraId: string) => riepilogoComplementi(perFinestra.get(finestraId) ?? []),
+    importo: (finestraId: string) => (perFinestra.get(finestraId) ?? []).reduce((somma, c) => somma + (Number(c.prezzo_totale) || 0), 0),
     blocco,
     barraTutte,
     picker,

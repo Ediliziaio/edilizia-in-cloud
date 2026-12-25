@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { operativa } from "@/hooks/useModalitaProgrammazione";
 import { toast } from "sonner";
 interface Stato {
@@ -26,18 +27,18 @@ export function MonitorProgrammazione({ company }: { company: string }) {
   const v = q.data;
   return (
     <details
-      className="rounded-lg border p-4 text-sm"
+      className="rounded-xl border bg-card px-3 py-2 text-sm"
       onToggle={(e) => apri(e.currentTarget.open)}
     >
-      <summary className="cursor-pointer font-medium">
+      <summary className="cursor-pointer font-semibold">
         Programmazione operativa
       </summary>
       {q.isError ? (
-        <Button onClick={() => void q.refetch()}>Riprova</Button>
+        <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => void q.refetch()}>Riprova</Button>
       ) : v ? (
         <form
           key={v.versione}
-          className="mt-3 grid gap-3"
+          className="mt-2 grid gap-2"
           onSubmit={async (e) => {
             e.preventDefault();
             const form = new FormData(e.currentTarget);
@@ -66,7 +67,7 @@ export function MonitorProgrammazione({ company }: { company: string }) {
           <label>
             Richieste AI giornaliere (0 disattiva){" "}
             <input
-              className="w-24 rounded border p-2"
+              className="h-8 w-24 rounded-lg border bg-background px-2"
               required
               name="limite"
               type="number"
@@ -77,8 +78,10 @@ export function MonitorProgrammazione({ company }: { company: string }) {
             · {v.richieste} richieste autorizzate oggi
           </label>
           <Button
+            size="sm"
+            variant="outline"
             disabled={pending || q.isFetching}
-            className="justify-self-start"
+            className={`${BOTTONE_SECONDARIO} justify-self-start`}
           >
             Salva limiti
           </Button>

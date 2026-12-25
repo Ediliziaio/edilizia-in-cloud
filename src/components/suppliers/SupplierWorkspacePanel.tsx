@@ -24,7 +24,9 @@ import {
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import { formatCurrency } from "@/lib/formatters";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
@@ -101,29 +103,29 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
     );
   const { contracts, documents } = workspace.query.data;
   return (
-    <div className="space-y-5">
+    <div className="space-y-3">
       <PartnerRoleEditor workspace={workspace} />
-      <section className="space-y-4 rounded-xl border bg-card p-5">
+      <section className="space-y-3 rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="flex items-center gap-2 font-semibold">
-              <FileText className="h-4 w-4 text-primary" />
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)]">
+              <FileText className="h-4 w-4 text-orange-600 dark:text-orange-400" strokeWidth={1.75} aria-hidden="true" />
               {t("Contratti e incarichi")}
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("Forniture, consulenze, servizi e accordi quadro. I contratti di subappalto per commessa restano nella scheda dedicata.")}
+              I contratti di subappalto stanno nella scheda del subappaltatore.
             </p>
           </div>
           {workspace.canEdit && (
-            <Button onClick={() => setEditing(null)}>
-              <Plus className="mr-1 h-4 w-4" />
+            <Button size="sm" onClick={() => setEditing(null)}>
+              <Plus className="h-4 w-4" />
               {t("Aggiungi contratto")}
             </Button>
           )}
         </div>
         {!contracts.length && (
-          <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-            {t("Nessun contratto registrato. Non significa che non esistano accordi esterni.")}
+          <p className="border-t pt-4 pb-2 text-center text-sm text-muted-foreground">
+            Nessun contratto registrato.
           </p>
         )}
         {contracts.map((c) => (
@@ -135,20 +137,21 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
                   {t(KINDS.find(([v]) => v === c.kind)?.[1] ?? c.kind)} ·{" "}
                   {c.amount === null
                     ? t("Importo non indicato")
-                    : t("{amount} · valore contrattuale, IVA da verificare", { amount: formatCurrency(c.amount) })}
+                    : `${formatCurrency(c.amount)} · IVA da verificare`}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <Badge variant="secondary">
+                <Badge variant="outline" className={`border-transparent font-normal ${c.status === "attivo" ? "bg-emerald-50 text-emerald-700" : c.status === "risolto" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-700"}`}>
                   {t(STATUSES.find(([v]) => v === c.status)?.[1] ?? c.status)}
                 </Badge>
                 {workspace.canEdit && (
                   <Button
                     size="sm"
                     variant="outline"
+                    aria-label={t("Modifica contratto")}
                     onClick={() => setEditing(c)}
                   >
-                    {t("Modifica contratto")}
+                    {t("Modifica")}
                   </Button>
                 )}
               </div>
@@ -171,7 +174,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
             </dl>
             {c.automatic_renewal && (
               <p className="text-xs text-amber-800">
-                {t("Rinnovo automatico dichiarato: il gestionale non rinnova il contratto e non invia disdette.")}
+                Si rinnova da solo: la disdetta va mandata a mano.
               </p>
             )}
             {c.conditions && (
@@ -185,7 +188,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
               </details>
             )}
             <div className="space-y-2 border-t pt-3">
-              <p className="text-xs font-medium">{t("Contratto e allegati")}</p>
+              <p className="text-xs text-muted-foreground">{t("Contratto e allegati")}</p>
               {documents
                 .filter((d) => d.contract_id === c.id)
                 .map((d) => (
@@ -205,7 +208,7 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
                       variant="ghost"
                       onClick={() => void workspace.download(d).catch(fail)}
                     >
-                      <Download className="mr-1 h-4 w-4" />
+                      <Download className="h-4 w-4" />
                       {t("Scarica")}
                     </Button>
                   </div>
@@ -242,9 +245,11 @@ export function SupplierWorkspacePanel({ supplierId }: { supplierId: string }) {
             </div>
           </article>
         ))}
-        <p className="text-xs text-muted-foreground">
-          {t("File privati, fino a 20 MB. Gli allegati confermati restano nello storico: carica nuove versioni senza sovrascriverli. Nessuna firma, disdetta o notifica automatica.")}
-        </p>
+        {contracts.length > 0 && workspace.canEdit && (
+          <p className="text-xs text-muted-foreground">
+            File fino a 20 MB, visibili solo a chi ha il permesso. Una versione nuova non cancella la precedente.
+          </p>
+        )}
       </section>
       {editing !== undefined && (
         <ContractEditor
@@ -291,21 +296,18 @@ function PartnerRoleEditor({ workspace: w }: { workspace: Workspace }) {
     }
   };
   return (
-    <section className="space-y-4 rounded-xl border bg-card p-5">
+    <section className="space-y-3 rounded-xl border bg-card p-4">
       <div>
-        <h3 className="font-semibold">{t("Tipologie del partner")}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {t("Più ruoli per la stessa anagrafica. La categoria merceologica rimane distinta e modificabile nei dati del fornitore.")}
-        </p>
+        <h3 className="text-sm font-semibold text-[color:var(--blu)]">{t("Tipologie del partner")}</h3>
       </div>
       <fieldset
         disabled={!w.canEdit || w.saveRelation.isPending}
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+        className="grid grid-cols-2 gap-2 lg:grid-cols-3"
       >
         {PARTNER_ROLES.map(([value, label]) => (
           <Label
             key={value}
-            className="flex items-center gap-2 rounded-lg border p-3"
+            className="flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-normal"
           >
             <Checkbox
               checked={state.roles.includes(value)}
@@ -335,7 +337,7 @@ function PartnerRoleEditor({ workspace: w }: { workspace: Workspace }) {
                 to={`/azienda/subappaltatori/${relation.subappaltatore_id}`}
               >
                 {t("Apri scheda subappaltatore")}
-                <ArrowUpRight className="ml-1 h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4" />
               </Link>
             </Button>
           )}
@@ -398,25 +400,26 @@ function PartnerRoleEditor({ workspace: w }: { workspace: Workspace }) {
           )}
         </div>
       )}
-      {w.canEdit && (
-        <div className="flex flex-wrap items-center gap-3">
+      {/* «Salva» compare quando c'è qualcosa da salvare. */}
+      {w.canEdit && draft && (
+        <div className="flex flex-wrap items-center gap-2">
           <Button
-            disabled={!draft || w.saveRelation.isPending}
+            size="sm"
+            disabled={ w.saveRelation.isPending}
             onClick={() => void save()}
           >
             {w.saveRelation.isPending
               ? t("Salvataggio…")
               : t("Salva ruoli e collegamento")}
           </Button>
-          {draft && (
-            <Button
-              variant="ghost"
-              disabled={w.saveRelation.isPending}
-              onClick={() => setDraft(null)}
-            >
-              {t("Annulla modifiche")}
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={w.saveRelation.isPending}
+            onClick={() => setDraft(null)}
+          >
+            {t("Annulla modifiche")}
+          </Button>
         </div>
       )}
       <Dialog
@@ -485,6 +488,7 @@ function ContractEditor({
     value: ContractDraft[K],
   ) => setDraft((prev) => ({ ...prev, [key]: value }));
   const save = async () => {
+    if (Number.isNaN(draft.amount)) { toast.error(t("Scrivi un importo valido, per esempio 1.234,50.")); return; }
     try {
       await w.saveContract.mutateAsync({ draft, existing });
       toast.success(t("Contratto salvato"));
@@ -597,18 +601,7 @@ function ContractEditor({
             </Label>
             <Label className="space-y-2">
               {t("Importo contrattuale (€)")}
-              <Input
-                type="number"
-                min={0}
-                step="0.01"
-                value={draft.amount ?? ""}
-                onChange={(e) =>
-                  set(
-                    "amount",
-                    e.target.value === "" ? null : Number(e.target.value),
-                  )
-                }
-              />
+              <CampoDecimale value={draft.amount} leggi={numeroScritto} onCommit={(n, illeggibile) => set("amount", illeggibile ? Number.NaN : n)} />
               <span className="block text-xs font-normal text-muted-foreground">
                 {t("Facoltativo. Specifica nelle condizioni se IVA inclusa/esclusa e periodicità.")}
               </span>

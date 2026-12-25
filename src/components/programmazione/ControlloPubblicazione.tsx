@@ -1,5 +1,6 @@
 import {useState} from "react";
 import { operativa } from "@/hooks/useModalitaProgrammazione";
+import { oggiRoma } from "@/hooks/useOperai";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -14,12 +15,14 @@ import { siSovrappongono,type Intervento,type MezzoGiorno,type Giornata } from "
 import {
   etichettaProblema,
   type AnteprimaGiornate,
+  type NomeDi,
 } from "@/lib/programmazione/salvataggi";
 export function ControlloPubblicazione(p: {
   cambio?: ReturnType<
     typeof import("@/lib/programmazione/sostituzioni").suggerisciCambio
   >;
   sostituisci?: (id: string) => void;
+  nomeDi?: NomeDi;
   letture?:{id:string;nome:string;visto?:string;app?:boolean}[];
   materiali?:Intervento[];
   mezzi?:MezzoGiorno[];
@@ -71,8 +74,9 @@ export function ControlloPubblicazione(p: {
   });
   const controlli: Controllo[] = [
     ...p.controlli,
-    ...(q.data?.problemi ?? []).map((x) => ({
-      testo: etichettaProblema(x),
+    // L'orario sbagliato di una scheda è già fra i controlli della pagina, con la stessa regola del server.
+    ...(q.data?.problemi ?? []).filter((x) => !(x.tipo === "orario_non_valido" && p.controlli.some((c) => c.blocco && c.id === x.interventoId))).map((x) => ({
+      testo: etichettaProblema(x, p.nomeDi),
       blocco: x.bloccante,
       id: x.interventoId,
     })),
@@ -96,10 +100,10 @@ export function ControlloPubblicazione(p: {
         <DialogTitle>Controlla la giornata del {p.g.giorno.split("-").reverse().join("/")}</DialogTitle>
         <DialogDescription>
           {p.g.interventi.length} {p.g.interventi.length===1?"intervento":"interventi"} ·{" "}
-          {persone} {persone===1?"persona":"persone"}. La
-          pubblicazione aggiorna Campo e avvisa chi è interessato dalle
-          variazioni. Per WhatsApp scegli i destinatari nel passaggio
-          successivo.
+          {persone} {persone===1?"persona":"persone"}.{" "}
+          {p.g.giorno<oggiRoma()
+            ? "La giornata è passata: la pubblicazione aggiorna Campo senza avvisare nessuno."
+            : "La pubblicazione aggiorna Campo e avvisa chi è interessato dalle variazioni. Per WhatsApp scegli i destinatari nel passaggio successivo."}
         </DialogDescription>
         <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg bg-slate-50 p-3 text-sm">
           <span>{mezzi} {mezzi===1?"mezzo":"mezzi"}</span>
@@ -117,7 +121,7 @@ export function ControlloPubblicazione(p: {
             </li>)}
           </ol>)}
         </details>}
-        {!!p.materiali?.length && <details className="rounded-lg border border-amber-200 p-3 text-sm"><summary className="cursor-pointer">Materiali da verificare · {p.materiali.length}</summary>
+        {!!p.materiali?.length && <details className="rounded-lg border border-orange-200 p-3 text-sm"><summary className="cursor-pointer">Materiali da verificare · {p.materiali.length}</summary>
           {p.materiali.map(i=><button type="button" className="block py-1 underline" key={i.id} onClick={()=>p.apri(i.id)}>{i.titolo}</button>)}
         </details>}
         {!!p.letture?.length && <details className="rounded-lg border p-3 text-sm">
@@ -181,7 +185,7 @@ export function ControlloPubblicazione(p: {
                   className="flex items-center justify-between gap-2 py-2"
                 >
                   <span
-                    className={x.blocco ? "text-destructive" : "text-amber-800"}
+                    className={x.blocco ? "text-destructive" : "text-orange-800"}
                   >
                     <strong>{x.blocco ? "Bloccante" : "Da verificare"}</strong>{" "}
                     · {x.testo}

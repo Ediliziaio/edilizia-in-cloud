@@ -683,6 +683,13 @@ verify_jwt = false
 [functions.gbp-oauth]
 verify_jwt = false
 
+# Il ritorno da Google arriva senza accesso; le altre azioni controllano da sé amministratore o segreto del cron.
+[functions.google-drive]
+verify_jwt = false
+
+[functions.gps-mezzi]
+verify_jwt = false
+
 [functions.gbp-sync-reviews]
 verify_jwt = true
 
@@ -871,6 +878,10 @@ verify_jwt = false
 # ancora un JWT. La funzione non espone dati — risponde solo se il tentativo
 # può procedere — e registra ogni esito in login_attempts.
 [functions.check-login-security]
+verify_jwt = false
+
+# esporta-tutto: amministratore dalla pagina (JWT, controllato nel codice) o chiamata interna.
+[functions.esporta-tutto]
 verify_jwt = false
 
 # company-backup gira dal cron con x-cron-secret, non da un utente autenticato.

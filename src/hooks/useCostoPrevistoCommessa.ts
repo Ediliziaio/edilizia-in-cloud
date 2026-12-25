@@ -16,7 +16,8 @@ import { economiaFasi } from "@/lib/orders/economiaFasi";
  * consuntivo della commessa lo dà v_ordine_marginalita.
  */
 export function useCostoPrevistoCommessa(orderId: string, abilitato: boolean) {
-  const { phases, materials, allAssignments, isLoading, isError } = useOrderWorkPhases(abilitato ? orderId : undefined);
+  // Qui servono solo i numeri: gli elenchi di operai e squadre li chiede la scheda Lavorazioni, dove si scelgono.
+  const { phases, materials, allAssignments, isLoading, isError } = useOrderWorkPhases(abilitato ? orderId : undefined, false, false, false);
   const voci = useVociPrevisteFasi(orderId, abilitato);
   const perm = usePermissions();
   const leggi = abilitato && tariffePersonaleVisibili(perm) && perm.canViewEmployees;

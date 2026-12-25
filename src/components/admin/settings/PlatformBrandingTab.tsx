@@ -42,7 +42,7 @@ function SEOPreview({
   url: string;
 }) {
   return (
-    <div className="border rounded-lg p-4 bg-white dark:bg-card max-w-xl space-y-0.5">
+    <div className="space-y-0.5 rounded-lg border bg-white p-3 dark:bg-card">
       <p className="text-xs text-muted-foreground">{url}</p>
       <p className="text-blue-600 dark:text-blue-400 text-base font-medium leading-tight">
         {title || "Titolo pagina"}
@@ -161,7 +161,7 @@ export function PlatformBrandingTab() {
 
   if (isLoading || seoLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-3">
         <Skeleton className="h-48 w-full" />
         <Skeleton className="h-48 w-full" />
       </div>
@@ -169,18 +169,18 @@ export function PlatformBrandingTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-2">
       {/* Branding */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-2">
             <Palette className="h-4 w-4" />
             Identità Visiva
           </CardTitle>
           <CardDescription>Nome app, logo e colori della piattaforma</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Nome Applicazione</Label>
               <Input
@@ -202,7 +202,7 @@ export function PlatformBrandingTab() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>URL Logo</Label>
               <div className="flex gap-2">
@@ -245,7 +245,7 @@ export function PlatformBrandingTab() {
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Colore Primario</Label>
               <div className="flex gap-2 items-center">
@@ -312,7 +312,7 @@ export function PlatformBrandingTab() {
       {/* SEO */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle className="flex items-center gap-2">
             <Search className="h-4 w-4" />
             SEO & Metadati
           </CardTitle>
@@ -320,7 +320,7 @@ export function PlatformBrandingTab() {
             Configura come la piattaforma appare sui motori di ricerca
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-3">
           <div className="space-y-1.5">
             <Label>Titolo SEO</Label>
             <Input

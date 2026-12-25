@@ -76,7 +76,7 @@ export default function QuotePlanningChat({ ownerId, companyId, sessionId, scope
     if (commit(next, scope)) reply.current('Ho copiato le voci incluse in uno scenario separato, con sequenza iniziale seriale da rivedere. Completa ore, competenze, attese e consegne. Nessun prezzo, quantità, totale o cronoprogramma modificato.');
   };
   return <div className="my-3" data-testid="planning-chat-local">
-    {state.issue && <div role="alert" className="mb-2 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm"><p>{state.issue}</p><button type="button" className="mt-2 text-blue-700 underline" onClick={() => setState(initialState(key, scope, t))}>{t("Rileggi scenario locale")}</button></div>}
+    {state.issue && <div role="alert" className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"><p>{state.issue}</p><button type="button" className="mt-2 text-blue-700 underline" onClick={() => setState(initialState(key, scope, t))}>{t("Rileggi scenario locale")}</button></div>}
     <QuotePlanningScenarioPanel value={state.record.scenario} onChange={next => { commit(next); }} disabled={disabled || !!state.issue} stale={stale}
       onClose={onClose} onRebase={() => { if (commit(state.record.scenario, scope)) reply.current('Ambito riletto. Ore, fasi e disponibilità restano ipotesi da controllare; nessuna correzione automatica delle quantità.'); }}
       onImport={importWork} importable={document.lines.some(line => line.included && !line.supersededBy?.length)} />

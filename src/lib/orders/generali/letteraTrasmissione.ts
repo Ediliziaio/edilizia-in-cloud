@@ -6,6 +6,8 @@
 // (PDF dal browser) e il file Word: lo stesso HTML per tutti e tre.
 import DOMPurify from "dompurify";
 import { arrotonda } from "./contratto";
+import { accentoDocumento, evidenzaDocumento } from "../../../../supabase/functions/_shared/stileDocumenti";
+import { marchioScelto, normalizzaHex, schiarisci } from "../../../../supabase/functions/_shared/temaColori";
 
 /**
  * Il SAL come lo legge la lettera: vale per il SAL di contratto della generale e per il SAL di
@@ -79,6 +81,8 @@ export interface AziendaLettera {
   telefono: string | null;
   logoUrl: string | null;
   colore: string | null;
+  /** Il secondario dell'azienda, se scelto: il filetto della testata. */
+  coloreSecondario?: string | null;
 }
 
 export interface CommessaLettera {
@@ -282,7 +286,11 @@ export interface OpzioniHtml {
 export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: AziendaLettera | null, opzioni: OpzioniHtml = {}): string {
   const word = opzioni.formato === "word";
   const pubblico = opzioni.pubblico !== false;
-  const colore = /^#[0-9a-f]{6}$/i.test(azienda?.colore ?? "") ? azienda!.colore! : "#1f2937";
+  // I due colori del verbale, con la stessa regola (coloreMarchioAzienda): il blu di fabbrica non è una scelta dell'azienda.
+  const secondario = normalizzaHex(azienda?.coloreSecondario);
+  const coloreAzienda = secondario ? normalizzaHex(azienda?.colore) : marchioScelto(azienda?.colore);
+  const colore = accentoDocumento({ coloreAzienda });
+  const filetto = evidenzaDocumento({ coloreAzienda, secondarioAzienda: secondario });
   const intestazione = azienda ? [
     `<b>${esc(azienda.nome)}</b>`,
     azienda.indirizzo ? esc(azienda.indirizzo) : null,
@@ -337,19 +345,20 @@ export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: A
   const luogoData = [l.luogo.trim(), dataLettera(l.data)].filter(Boolean).join(", ");
 
   const css = `
+    ${word ? "" : "@media screen { body { margin: 0; padding: 14px 18px; } }"}
     ${word ? "@page Section1 { size: 595.3pt 841.9pt; margin: 50pt 56pt 50pt 56pt; } div.Section1 { page: Section1; }" : "@page { size: A4; margin: 16mm 18mm 18mm; }"}
     body { font-family: Helvetica, Arial, sans-serif; font-size: ${word ? "10.5pt" : "10pt"}; line-height: 1.4; color: #111; }
     .testata td { vertical-align: middle; }
-    .testata { width: 100%; border-collapse: collapse; border-bottom: 1.5pt solid ${colore}; margin-bottom: 14pt; }
+    .testata { width: 100%; border-collapse: collapse; border-bottom: 1.5pt solid ${filetto}; margin-bottom: 14pt; }
     .testata .dati { text-align: right; font-size: 8.5pt; line-height: 1.35; color: #333; padding-bottom: 6pt; }
     .destinatario { margin: 4pt 0 14pt 52%; }
-    .oggetto { font-weight: bold; margin: 12pt 0; }
+    .oggetto { font-weight: bold; margin: 12pt 0; text-align: left; }
     p { margin: 0 0 7pt; text-align: justify; }
     h2 { font-size: 10.5pt; color: ${colore}; margin: 12pt 0 5pt; }
     table.importi { width: 100%; border-collapse: collapse; margin-bottom: 6pt; }
     table.importi td { padding: 3pt 4pt; border-bottom: 0.5pt solid #ddd; }
     table.importi td.num { text-align: right; white-space: nowrap; width: 32%; }
-    table.importi tr.forte td { font-weight: bold; background: #f1f5f1; }
+    table.importi tr.forte td { font-weight: bold; background: ${schiarisci(colore, 0.92)}; }
     .nota { font-size: 8.5pt; color: #555; }
     .allegati { margin-top: 10pt; }
     .allegati ol, .allegati ul { margin: 3pt 0 0 0; }
@@ -361,7 +370,7 @@ export function htmlLettera(l: LetteraTrasmissione, n: NumeriLettera, azienda: A
     <table class="testata"><tr><td>${logo}</td><td class="dati">${intestazione}</td></tr></table>
     <div class="destinatario">${righe(l.destinatario)}</div>
     ${luogoData ? `<p>${esc(luogoData)}</p>` : ""}
-    <p class="oggetto">Oggetto: ${esc(l.oggetto.trim())}</p>
+    <p class="oggetto">Oggetto: ${esc(l.oggetto.trim()).replace(/\bn\. (?=\d)/g, "n.&nbsp;")}</p>
     ${pulito(l.apertura)}
     ${quadro}
     ${importi}

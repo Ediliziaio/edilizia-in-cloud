@@ -3,14 +3,16 @@
  * Puri: lavorano sulle righe già caricate (poche centinaia per azienda).
  */
 import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { chiaveSimile, tipoUscita, TIPI_USCITA } from "@/lib/costi/tipiUscita";
 import { costruisciCsv } from "@/lib/csv";
 
+export const SOGLIA_PICCOLE = 5;
 export const SENZA_COMMESSA = "__senza_commessa__";
 
-export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome";
+export type OrdineUscite = "data_desc" | "data_asc" | "importo_desc" | "importo_asc" | "nome" | "protocollo";
 
 export interface FiltriUscite {
-  fornitore?: string; mezzo?: string; doppioni?: boolean;
+  fornitore?: string; mezzo?: string; doppioni?: boolean; verifica?: boolean;
   cerca: string;
   /** «2026» oppure vuoto = tutti gli anni. */
   anno: string;
@@ -22,12 +24,18 @@ export interface FiltriUscite {
   origine: "" | "banca" | "mano";
   pagamento: "" | "pagate" | "da_pagare";
   soloDaClassificare: boolean;
+  /** Solo le uscite fino a `SOGLIA_PICCOLE`: le commissioni da pochi centesimi. */
+  piccole?: boolean;
+  /** Il tipo di spesa riconosciuto dal nome: commissioni su bonifici, bolli… (chiave di `tipiUscita`). */
+  tipo?: string;
   ordine: OrdineUscite;
 }
 
 export const FILTRI_VUOTI: FiltriUscite = { cerca: "", anno: "", mese: "", conto: "", commessa: "", origine: "", pagamento: "", soloDaClassificare: false, ordine: "data_desc" };
 
 export interface RigaUscitaFiltrabile {
+  riscontro?: ReturnType<typeof import("./riscontroUscite").verificaUscita>;
+  payment_method?: string | null; vat_rate?: number | null; paid_date?: string | null; mese_competenza?: string | null;
   name: string; amount: number; category: string | null; documento_data: string | null; due_date: string; is_paid: boolean; notes: string | null;
   order_id: string | null; allocations: Array<{ order_id: string }> | null; documento_riferimento: string | null;
   suppliers?: { name: string } | null; orders?: { order_code: string | null } | null; mezzi?: { nome: string } | null;
@@ -37,7 +45,7 @@ const giorno = (r: RigaUscitaFiltrabile) => r.documento_data ?? r.due_date;
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 export function filtriAttivi(f: FiltriUscite): number {
-  return [f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
+  return [f.tipo, f.piccole, f.verifica, f.fornitore, f.mezzo, f.doppioni, f.cerca.trim(), f.anno, f.mese, f.conto, f.commessa, f.origine, f.pagamento, f.soloDaClassificare ? "x" : ""].filter(Boolean).length;
 }
 
 export function commesseDellaRiga(r: RigaUscitaFiltrabile): string[] {
@@ -63,14 +71,18 @@ export function filtraUscite<T extends RigaUscitaFiltrabile>(righe: readonly T[]
     if (f.origine === "mano" && daBanca) return false;
     if (f.pagamento === "pagate" && !r.is_paid) return false;
     if (f.pagamento === "da_pagare" && r.is_paid) return false;
+    if (f.verifica && !r.riscontro?.verifica) return false;
+    if (f.tipo && tipoUscita(r)?.chiave !== f.tipo) return false;
+    if (f.piccole && Number(r.amount) > SOGLIA_PICCOLE) return false;
     if (f.soloDaClassificare && !daClassificare(r.category)) return false;
     if (parole.length) {
-      const testo = norm([r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
+      const testo = norm([r.riscontro?.protocollo, r.riscontro?.cantiere, r.payment_method, r.riscontro?.scritture, r.name, r.documento_riferimento, r.category, r.suppliers?.name, r.mezzi?.nome, r.orders?.order_code, leggiNoteUscita(r.notes).testo, ...commesseDellaRiga(r).map(nomeCommessa)].filter(Boolean).join(" "));
       if (!parole.every((p) => testo.includes(p))) return false;
     }
     return true;
   });
   const cmp: Record<OrdineUscite, (a: T, b: T) => number> = {
+    protocollo: (a, b) => (b.riscontro?.protocollo ?? "").localeCompare(a.riscontro?.protocollo ?? "", "it", { numeric: true }),
     data_desc: (a, b) => giorno(b).localeCompare(giorno(a)),
     data_asc: (a, b) => giorno(a).localeCompare(giorno(b)),
     importo_desc: (a, b) => b.amount - a.amount,
@@ -89,6 +101,8 @@ export function opzioniUscite(righe: readonly RigaUscitaFiltrabile[]) {
     conti: [...new Set(righe.map((r) => r.category ?? "").filter(Boolean))].sort((a, b) => a.localeCompare(b, "it")),
     commesse: [...new Set(righe.flatMap(commesseDellaRiga))],
     daClassificare: righe.filter((r) => daClassificare(r.category)).length,
+    tipi: TIPI_USCITA.map((x) => ({ ...x, n: righe.filter((r) => tipoUscita(r)?.chiave === x.chiave).length })).filter((x) => x.n > 0),
+    piccole: righe.filter((r) => Number(r.amount) <= SOGLIA_PICCOLE).length,
     senzaCommessa: righe.filter((r) => commesseDellaRiga(r).length === 0).length,
   };
 }
@@ -107,15 +121,25 @@ export function csvUscite(righe: readonly RigaUscitaFiltrabile[], nomeCommessa: 
     { label: "Riferimento", valore: (r) => r.documento_riferimento },
     { label: "Origine", valore: (r) => (leggiNoteUscita(r.notes).movimentoBancaId ? "Banca" : "A mano") },
     { label: "Pagamento", valore: (r) => (r.is_paid ? "Pagata" : "Da pagare") },
+    { label: "Protocollo interno", valore: r => r.riscontro?.protocollo },
+    { label: "IVA", valore: r => euro(totaleConIva(r.amount, r.vat_rate).iva) },
+    { label: "Totale", valore: r => euro(totaleConIva(r.amount, r.vat_rate).totale) },
+    { label: "Scadenza", valore: r => r.due_date },
+    { label: "Pagata il", valore: r => r.paid_date },
+    { label: "Competenza", valore: r => r.mese_competenza },
+    { label: "Prima nota", valore: r => r.riscontro?.prima },
+    { label: "Saldo prima nota", valore: r => r.riscontro?.netto == null ? "" : euro(Number(r.riscontro.netto)) },
+    { label: "Contabilità generale", valore: r => r.riscontro?.contabile },
+    { label: "Prot. cantiere", valore: r => r.riscontro?.cantiere },
+    { label: "Pagato", valore: r => r.riscontro?.pagato == null ? "" : euro(Number(r.riscontro.pagato)) },
+    { label: "Residuo", valore: r => r.riscontro?.residuo == null ? "" : euro(Number(r.riscontro.residuo)) },
+    { label: "Modalità", valore: r => r.payment_method },
+    { label: "Stato", valore: r => r.riscontro?.stato },
+    { label: "Lettura", valore: r => r.riscontro?.letta == null ? "" : r.riscontro.letta ? "Letta" : "Non letta" },
+    { label: "Verifica", valore: r => r.riscontro?.esito },
+    { label: "Allegati", valore: r => r.riscontro?.allegati?.toString() },
+    { label: "Scritture", valore: r => r.riscontro?.scritture },
   ]);
-}
-
-/**
- * Le commissioni di banca nascono a decine con lo stesso nome e un codice diverso in coda
- * («Comm. richiesta incasso SEPA B2C · e4369482»): la chiave toglie il codice e le cifre.
- */
-export function chiaveSimile(nome: string): string {
-  return nome.split(" · ")[0].toLowerCase().replace(/\b[0-9a-f]{6,}\b/g, "").replace(/[0-9]+/g, "").replace(/\s+/g, " ").trim();
 }
 
 /** Le altre uscite con lo stesso nome-tipo e ancora da classificare: candidate a prendere lo stesso conto. */
@@ -123,34 +147,6 @@ export function usciteSimili<T extends RigaUscitaFiltrabile & { id: string }>(ri
   const chiave = chiaveSimile(base.name);
   if (!chiave) return [];
   return righe.filter((r) => r.id !== base.id && daClassificare(r.category) && chiaveSimile(r.name) === chiave);
-}
-
-/**
- * Il conto che di solito prendono le uscite come questa: il più usato tra quelle già classificate
- * con lo stesso nome-tipo. Niente tabella di regole da mantenere: la regola è la storia dell'azienda.
- */
-export function suggerisciConto<T extends RigaUscitaFiltrabile & { id: string }>(righe: readonly T[], base: T): { conto: string; volte: number } | null {
-  const chiave = chiaveSimile(base.name);
-  if (!chiave || !daClassificare(base.category)) return null;
-  const conteggio = new Map<string, number>();
-  for (const r of righe) {
-    if (r.id === base.id || daClassificare(r.category) || chiaveSimile(r.name) !== chiave) continue;
-    const c = String(r.category).trim();
-    conteggio.set(c, (conteggio.get(c) ?? 0) + 1);
-  }
-  let migliore: { conto: string; volte: number } | null = null;
-  for (const [conto, volte] of conteggio) if (!migliore || volte > migliore.volte) migliore = { conto, volte };
-  return migliore;
-}
-
-/** I suggerimenti per tutte le uscite da classificare, raggruppati per conto (un solo aggiornamento a conto). */
-export function suggerimentiPerConto<T extends RigaUscitaFiltrabile & { id: string }>(tutte: readonly T[], daSistemare: readonly T[]): Map<string, string[]> {
-  const perConto = new Map<string, string[]>();
-  for (const r of daSistemare) {
-    const s = suggerisciConto(tutte, r);
-    if (s) perConto.set(s.conto, [...(perConto.get(s.conto) ?? []), r.id]);
-  }
-  return perConto;
 }
 
 export type PerConfronto = { fornitore_id?: string | null; numero_fattura: string; data_fattura: string; totale_documento: number | null; tipo_documento: string; stato: string };

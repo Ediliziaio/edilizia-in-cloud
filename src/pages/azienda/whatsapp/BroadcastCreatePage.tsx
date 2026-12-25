@@ -4,6 +4,8 @@
 // Step 3: segmento destinatari (tipo + stato + exclude_opt_out) con preview count
 // Step 4: schedulazione (now / data/ora) + finestra oraria + riepilogo
 
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Fragment, useState, useMemo, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,7 @@ const CONTACT_FIELD_OPTIONS = [
 
 export default function BroadcastCreatePage() {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const { base: waBase } = useWhatsAppBase();
   const companyId = useEffectiveCompanyId();
@@ -178,11 +181,11 @@ export default function BroadcastCreatePage() {
   ];
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6 p-4 md:p-6">
-      <div>
+    <div className="max-w-3xl mx-auto space-y-6 max-md:space-y-3 md:p-6">
+      {telefono ? <TestataScheda titolo={tr("Nuova campagna broadcast")} icona={Send} sotto={tr("Step {step} di 4 — {nome}", { step, nome: headerSteps[step - 1] })} /> : <div>
         <h1 className="text-2xl font-semibold">{tr("Nuova campagna broadcast")}</h1>
         <p className="text-sm text-muted-foreground">{tr("Step {step} di 4 — {nome}", { step, nome: headerSteps[step - 1] })}</p>
-      </div>
+      </div>}
 
       <div className="flex gap-2">
         {headerSteps.map((label, i) => {
@@ -416,14 +419,14 @@ export default function BroadcastCreatePage() {
                 <div className="flex gap-2">
                   <Button
                     type="button"
-                    variant={scheduleMode === "now" ? "default" : "outline"}
+                    variant={scheduleMode === "now" ? "scelta" : "outline"}
                     onClick={() => setScheduleMode("now")}
                   >
                     {tr("Subito")}
                   </Button>
                   <Button
                     type="button"
-                    variant={scheduleMode === "later" ? "default" : "outline"}
+                    variant={scheduleMode === "later" ? "scelta" : "outline"}
                     onClick={() => setScheduleMode("later")}
                   >
                     {tr("Programma")}

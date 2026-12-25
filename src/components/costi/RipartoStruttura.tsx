@@ -1,7 +1,7 @@
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useCompanyStructure } from "@/hooks/controlloGestione/useCompanyStructure";
-import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
+import { leggiEconomiaCommesse } from "@/lib/economiaCommesse";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency as euro } from "@/lib/formatters";
@@ -10,7 +10,14 @@ import {
   ripartisciStruttura,
   type CriterioStruttura,
 } from "@/lib/controlloGestione/ripartoStruttura";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { Button } from "@/components/ui/button";
+import { Building2, Search } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { MesiStruttura } from "./MesiStruttura";
 
 export default function RipartoStruttura({
   company,
@@ -19,25 +26,87 @@ export default function RipartoStruttura({
   company: string;
   puoFatture: boolean;
 }) {
-  return <RipartoAzienda key={company} company={company} puoFatture={puoFatture}/>;
+  return (
+    <RipartoAzienda key={company} company={company} puoFatture={puoFatture} />
+  );
 }
 
-function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boolean}) {
+function RipartoAzienda({
+  company,
+  puoFatture,
+}: {
+  company: string;
+  puoFatture: boolean;
+}) {
   const chiave = "eic:riparto-simulato:" + company;
   const [selezione, scegli] = useState<CriterioStruttura>(() => {
     try {
       const dato = localStorage.getItem(chiave);
-      if (dato && Object.hasOwn(criteriStruttura,dato) && dato !== "manuale") return dato as CriterioStruttura;
-    } catch { /* preferenze facoltative */ }
+      if (dato && Object.hasOwn(criteriStruttura, dato) && dato !== "manuale")
+        return dato as CriterioStruttura;
+    } catch {
+      /* preferenze facoltative */
+    }
     return "uniforme";
   });
-  const criterio = selezione === "fatturato" && !puoFatture ? "uniforme" : selezione;
+  const criterio =
+    selezione === "fatturato" && !puoFatture ? "uniforme" : selezione;
   const [quota, setQuota] = useState(50);
-  const [manuale, cambia] = useState<Record<string,string>>({});
+  const [manuale, cambia] = useState<Record<string, string>>({});
   const [ricerca, cerca] = useState("");
   const struttura = useCompanyStructure();
   const dati = struttura.data;
-  const lavori = useMarginalitaCommesse(null, null, !!dati?.activeOrders);
+  const servonoConsuntivi =
+    criterio === "ore" || criterio === "diretti" || criterio === "misto";
+  const lavori = useQuery({
+    queryKey: [
+      "economics",
+      "riparto-attivi",
+      company,
+      criterio,
+      dati?.activeOrderIds,
+    ],
+    enabled: servonoConsuntivi && !!dati?.activeOrders,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const ids = dati!.activeOrderIds;
+      const valori = new Map<string, number>();
+      for (let i = 0; i < ids.length; i += 20) {
+        const blocco = ids.slice(i, i + 20);
+        if (criterio === "ore") {
+          const righe = await leggiTutteLeRighe((da, a) =>
+            supabase
+              .from("order_employees")
+              .select(
+                "id,order_id,hours_worked,orders!inner(company_id,deleted_at)",
+                { count: "exact" },
+              )
+              .eq("orders.company_id", company)
+              .is("orders.deleted_at", null)
+              .in("order_id", blocco)
+              .order("id")
+              .range(da, a)
+              .abortSignal(signal),
+          );
+          for (const id of blocco) valori.set(id, 0);
+          for (const r of righe)
+            if (r.order_id)
+              valori.set(
+                r.order_id,
+                (valori.get(r.order_id) ?? 0) + Number(r.hours_worked ?? 0),
+              );
+        } else {
+          const righe = await leggiEconomiaCommesse<{
+            id: string;
+            consuntivo: number | null;
+          }>(blocco, { companyId: company, signal, colonne: "id,consuntivo" });
+          for (const r of righe)
+            if (r.consuntivo != null) valori.set(r.id, Number(r.consuntivo));
+        }
+      }
+      return valori;
+    },
+  });
   const usaRicavi = criterio === "fatturato" && puoFatture;
   const ricavi = useQuery({
     queryKey: ["riparto-fatturato", company, dati?.today],
@@ -67,18 +136,20 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
     },
   });
   const base = useMemo(() => {
-    const ids = new Set(dati?.activeOrderIds);
-    return (lavori.data?.righe ?? [])
-      .filter((r) => ids.has(r.id))
-      .map((r) => ({
-        id: r.id,
-        nome: [r.order_code, r.description].filter(Boolean).join(" · ") || r.id,
-        fatturato: usaRicavi ? (ricavi.data?.get(r.id) ?? 0) : 0,
-        ore: r.ore_manodopera,
-        diretti: r.consuntivo,
+    return (dati?.activeOrderIds ?? [])
+      .filter((id) => !servonoConsuntivi || lavori.data?.has(id))
+      .map((id) => ({
+        id,
+        nome: dati?.nomiAttivi?.[id] ?? id,
+        ore: criterio === "ore" ? (lavori.data?.get(id) ?? 0) : 0,
+        diretti:
+          criterio === "diretti" || criterio === "misto"
+            ? (lavori.data?.get(id) ?? 0)
+            : 0,
+        fatturato: usaRicavi ? (ricavi.data?.get(id) ?? 0) : 0,
       }));
-  }, [dati, lavori.data, ricavi.data, usaRicavi]);
-  if (struttura.isError || lavori.isError)
+  }, [dati, lavori.data, ricavi.data, usaRicavi, servonoConsuntivi, criterio]);
+  if (struttura.isError)
     return (
       <div role="alert">
         Dati incompleti.{" "}
@@ -86,7 +157,6 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
           type="button"
           onClick={() => {
             void struttura.refetch();
-            if (lavori.isError) void lavori.refetch();
           }}
         >
           Riprova
@@ -94,8 +164,16 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
       </div>
     );
   if (!dati) return <p role="status">Calcolo della struttura…</p>;
-  const pesi = Object.fromEntries(base.map(r=>[r.id, manuale[r.id] === "" ? NaN : Number(manuale[r.id] ?? 1)]));
-  const riparto = ripartisciStruttura(dati.monthlyStructure, base, criterio, {percentualeDiretti: quota, pesi});
+  const pesi = Object.fromEntries(
+    base.map((r) => [
+      r.id,
+      manuale[r.id] === "" ? NaN : Number(manuale[r.id] ?? 1),
+    ]),
+  );
+  const riparto = ripartisciStruttura(dati.monthlyStructure, base, criterio, {
+    percentualeDiretti: quota,
+    pesi,
+  });
   const uniformi = new Map(
     ripartisciStruttura(dati.monthlyStructure, base, "uniforme")?.map((r) => [
       r.id,
@@ -105,13 +183,10 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
   const visibili = riparto
     ?.filter((r) => r.nome.toLowerCase().includes(ricerca.trim().toLowerCase()))
     .sort((a, b) => b.quota - a.quota);
-  const esclusi = riparto?.filter(r=>r.peso === 0).length ?? 0;
+  const esclusi = riparto?.filter((r) => r.peso === 0).length ?? 0;
   return (
-    <section className="space-y-4 rounded-2xl border bg-card p-4">
-      <h2 className="font-semibold">
-        Ripartizione mensile sui cantieri attivi
-      </h2>
-      <div className="grid gap-3 sm:grid-cols-3">
+    <>
+      <OperationalSummary compatto fascia label="Struttura" title="Riepilogo" icon={Building2}>
         {(
           [
             ["Fissi non imputati", dati.fixedCostsMonthly],
@@ -119,98 +194,154 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
             ["Struttura al mese", dati.monthlyStructure],
           ] as const
         ).map(([nome, n]) => (
-          <div key={nome} className="rounded-xl bg-muted/50 p-3 text-sm">
-            {nome}
-            <strong className="block text-lg tabular-nums">{euro(n)}</strong>
-          </div>
+          <OperationalSummaryMetric key={nome} label={nome} value={euro(n)} tone="blue" />
         ))}
+      </OperationalSummary>
+      <BarraElenco
+        label="Criterio di riparto"
+        destra={
+          <VisteElenco
+            label="Criterio di riparto"
+            className="max-sm:flex-wrap"
+            valore={criterio}
+            onCambia={(k) => {
+              scegli(k);
+              try {
+                if (k !== "manuale" && k !== "misto")
+                  localStorage.setItem(chiave, k);
+                else localStorage.removeItem(chiave);
+              } catch {
+                /* browser senza memoria locale */
+              }
+            }}
+            viste={(Object.keys(criteriStruttura) as CriterioStruttura[])
+              .filter((k) => k !== "fatturato" || puoFatture)
+              .map((k) => ({ id: k, nome: criteriStruttura[k] }))}
+          />
+        }
+      >
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            aria-label="Cerca cantiere nel riparto"
+            placeholder="Cerca cantiere"
+            className="h-8 pl-8 text-xs"
+            value={ricerca}
+            onChange={(e) => cerca(e.target.value)}
+          />
+        </div>
+        <OperationalHelp>
+          Simulazione su {dati.activeOrders} cantieri attivi oggi. I pesi usano i
+          valori cumulati di ogni cantiere. Non modifica contratti, contabilità o
+          cassa.
+        </OperationalHelp>
+      </BarraElenco>
+      <section className="space-y-3 rounded-xl border bg-card p-3">
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-sm font-semibold">
+          Ripartizione mensile sui cantieri attivi
+        </h2>
+        {dati.daAttribuire.righe > 0 && (
+          <AvvisoInRiga testo={<>{dati.daAttribuire.righe} spese da attribuire</>}>
+            <p>
+              {dati.daAttribuire.righe} spese da attribuire ai cantieri per{" "}
+              {euro(dati.daAttribuire.totale)}, escluse dalla struttura.
+            </p>
+          </AvvisoInRiga>
+        )}
+        {esclusi > 0 && (
+          <AvvisoInRiga testo={<>{esclusi} cantieri senza base</>}>
+            <p>
+              {esclusi} cantieri senza base positiva ricevono quota zero.
+              Controlla i dati prima di usare la simulazione.
+            </p>
+          </AvvisoInRiga>
+        )}
       </div>
-      <p className="text-sm">
-        Simulazione su {dati.activeOrders} cantieri attivi oggi. I pesi usano i
-        valori cumulati di ogni cantiere. Non modifica contratti, contabilità o
-        cassa.
-      </p>
-      {dati.daAttribuire.righe > 0 && (
-        <p className="text-sm text-amber-800">
-          {dati.daAttribuire.righe} spese da attribuire ai cantieri per{" "}
-          {euro(dati.daAttribuire.totale)}, escluse dalla struttura.
+      {!!dati.fissiInPartenza && (
+        <p className="rounded-lg bg-muted/50 p-3 text-sm">
+          <strong>
+            {euro(dati.fissiInPartenza)} al mese di costi fissi in partenza
+            entro fine mese.
+          </strong>{" "}
+          Il riparto di oggi li esclude fino alla data del documento o, se
+          manca, alla scadenza.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(criteriStruttura) as CriterioStruttura[])
-          .filter((k) => k !== "fatturato" || puoFatture)
-          .map((k) => (
-            <Button
-              type="button"
-              size="sm"
-              key={k}
-              aria-pressed={criterio === k}
-              variant={criterio === k ? "default" : "outline"}
-              onClick={() => {
-                scegli(k);
-                try {
-                  if (k !== "manuale" && k !== "misto") localStorage.setItem(chiave,k);
-                  else localStorage.removeItem(chiave);
-                } catch { /* browser senza memoria locale */ }
-              }}
-            >
-              {criteriStruttura[k]}
-            </Button>
-          ))}
-      </div>
-      {criterio === "misto" && <label className="block text-sm">
-        {quota}% per costi diretti · {100-quota}% in quote uguali
-        <input type="range" min="0" max="100" step="1" className="ml-3 align-middle" value={quota} onChange={e=>setQuota(Number(e.target.value))}/>
-      </label>}
-      {criterio === "manuale" && base.length === dati.activeOrders && <div>
-        <p className="text-sm">Pesi relativi temporanei. Imposta zero per escludere un cantiere.</p>
-        <div className="grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">
-          {base.map(r=><label key={r.id} className="flex items-center justify-between gap-2 text-sm">{r.nome}
-            <input type="number" step="any" min="0" className="w-24 rounded border p-1 text-right"
-              value={manuale[r.id] ?? "1"} onChange={e=>cambia({...manuale,[r.id]:e.target.value})}/>
-          </label>)}
+      <MesiStruttura dati={dati} />
+      {criterio === "misto" && (
+        <label className="block text-sm">
+          {quota}% per costi diretti · {100 - quota}% in quote uguali
+          <input
+            type="range"
+            min="0"
+            max="100"
+            step="1"
+            className="ml-3 align-middle"
+            value={quota}
+            onChange={(e) => setQuota(Number(e.target.value))}
+          />
+        </label>
+      )}
+      {criterio === "manuale" && base.length === dati.activeOrders && (
+        <div>
+          <p className="text-sm">
+            Pesi relativi temporanei. Imposta zero per escludere un cantiere.
+          </p>
+          <div className="grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">
+            {base.map((r) => (
+              <label
+                key={r.id}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                {r.nome}
+                <input
+                  type="number"
+                  step="any"
+                  min="0"
+                  className="w-24 rounded border p-1 text-right"
+                  value={manuale[r.id] ?? "1"}
+                  onChange={(e) =>
+                    cambia({ ...manuale, [r.id]: e.target.value })
+                  }
+                />
+              </label>
+            ))}
+          </div>
         </div>
-      </div>}
+      )}
       {usaRicavi && (
-        <p className="text-sm">
+        <p className="text-xs text-muted-foreground">
           Imponibili collegati alla commessa, al netto delle note di credito.
           Gli incassi non modificano il peso.
         </p>
       )}
       {!dati.activeOrders ? (
-        <p>Nessun cantiere attivo.</p>
+        <p className="text-sm text-muted-foreground">Nessun cantiere attivo.</p>
       ) : usaRicavi && ricavi.isError ? (
         <Button type="button" onClick={() => void ricavi.refetch()}>
           Fatturato non disponibile. Riprova
         </Button>
-      ) : lavori.isPending || (usaRicavi && ricavi.isPending) ? (
-        <p role="status">Leggo i valori delle commesse…</p>
+      ) : servonoConsuntivi && lavori.isError ? (
+        <Button type="button" onClick={() => void lavori.refetch()}>
+          Consuntivi non disponibili. Riprova
+        </Button>
+      ) : (servonoConsuntivi && lavori.isPending) ||
+        (usaRicavi && ricavi.isPending) ? (
+        <p role="status" className="text-sm text-muted-foreground">Leggo i valori delle commesse…</p>
       ) : base.length !== dati.activeOrders ? (
-        <p role="alert">
+        <p role="alert" className="text-sm">
           Visibili {base.length} cantieri su {dati.activeOrders}. Ripartizione
           sospesa per evitare di sovraccaricare le sole commesse visibili.
         </p>
       ) : !riparto ? (
-        <p role="alert">
+        <p role="alert" className="text-sm">
           Manca la struttura mensile o una base positiva per questo criterio.
           Scegli un altro criterio o verifica le registrazioni.
         </p>
       ) : (
         <>
-          {esclusi > 0 && (
-            <p role="status" className="text-sm text-amber-800">
-              {esclusi} cantieri senza base positiva ricevono quota zero.
-              Controlla i dati prima di usare la simulazione.
-            </p>
-          )}
-          <input
-            type="search"
-            aria-label="Cerca cantiere nel riparto"
-            placeholder="Cerca cantiere"
-            className="w-full rounded-md border bg-background p-2 text-sm sm:max-w-sm"
-            value={ricerca}
-            onChange={(e) => cerca(e.target.value)}
-          />
           <div className="max-h-[55vh] overflow-auto">
             <table className="w-full text-right text-sm tabular-nums">
               <thead className="sticky top-0 bg-muted">
@@ -235,13 +366,23 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
                       {r.nome}
                     </th>
                     <td className="p-2">
-                      {criterio === "manuale" ? pesi[r.id] : criterio === "misto" ? euro(r.diretti) : criterio === "uniforme"
-                        ? "1"
-                        : criterio === "ore"
-                          ? r.ore.toLocaleString("it-IT") + " h"
-                          : euro(r[criterio])}
+                      {criterio === "manuale"
+                        ? pesi[r.id]
+                        : criterio === "misto"
+                          ? euro(r.diretti)
+                          : criterio === "uniforme"
+                            ? "1"
+                            : criterio === "ore"
+                              ? r.ore.toLocaleString("it-IT") + " h"
+                              : euro(r[criterio])}
                     </td>
-                    <td className="p-2">{(100 * r.peso).toLocaleString("it-IT", {minimumFractionDigits: 2, maximumFractionDigits: 2})}%</td>
+                    <td className="p-2">
+                      {(100 * r.peso).toLocaleString("it-IT", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                      %
+                    </td>
                     <td className="whitespace-nowrap p-2 font-semibold">
                       {euro(r.quota)}
                     </td>
@@ -261,6 +402,7 @@ function RipartoAzienda({company, puoFatture}: {company: string; puoFatture: boo
           </p>
         </>
       )}
-    </section>
+      </section>
+    </>
   );
 }

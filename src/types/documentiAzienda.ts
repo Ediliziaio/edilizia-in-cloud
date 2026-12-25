@@ -113,6 +113,20 @@ export interface CartaDaLeggere {
   categoria: CategoriaDocumento;
   /** Il titolo viene dal nome del file: uno letto dal documento è meglio. */
   titoloDalNome: boolean;
+  /**
+   * Il file è la versione rinnovata di una carta: è già nell'archivio ma non è ancora di nessuno.
+   * Il rinnovo si registra solo con la data confermata; fino ad allora la carta resta com'è.
+   */
+  rinnovo?: {
+    scadenzaAttuale: string | null;
+    fileAttuale: string | null;
+    /** `updated_at` della carta quando si è scelto il file. */
+    vistaIl: string;
+    /** Il numero della versione di adesso: se sul file nuovo non si legge, si parte da questo. */
+    numeroAttuale: string | null;
+    /** Falso per una carta che non è mai scaduta: si rinnova anche senza data. */
+    serveScadenza: boolean;
+  };
 }
 
 /**

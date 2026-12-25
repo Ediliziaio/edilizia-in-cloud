@@ -1,3 +1,4 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { SafetyWorkflow } from "@/components/sicurezza/SafetyWorkflow";
 /**
@@ -564,7 +565,7 @@ export function DocumentiSicurezza({
         </div>
       )}
       <Select value={filtroTipo} onValueChange={setFiltroTipo}>
-        <SelectTrigger aria-label={tr("Tipo di documento")} className={TENDINA_STATO_BARRA}>
+        <SelectTrigger aria-label={tr("Tipo di documento")} className={workflow ? "h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" : TENDINA_STATO_BARRA}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -596,16 +597,17 @@ export function DocumentiSicurezza({
         </Select>
       )}
       <Button
-        variant={soloScadenze ? "default" : "outline"}
+        variant={soloScadenze ? "scelta" : "outline"}
         size="sm"
-        className={BOTTONE_SECONDARIO}
+        className={`${BOTTONE_SECONDARIO} sm:max-lg:px-2.5`}
+        title={tr("Scaduti o in scadenza")}
         aria-pressed={soloScadenze}
         onClick={() => setSoloScadenze((v) => !v)}
       >
         <CalendarClock className="h-3.5 w-3.5" />
-        {tr("Scaduti o in scadenza")}{daGuardare ? ` (${daGuardare})` : ""}
+        <span className="sm:max-lg:sr-only">{tr("Scaduti o in scadenza")}</span>{daGuardare ? ` (${daGuardare})` : ""}
       </Button>
-      {!sola && (
+      {!sola && !workflow && (
         <Button
           size="sm"
           className={`ml-auto ${BOTTONE_NUOVO}`}
@@ -621,9 +623,9 @@ export function DocumentiSicurezza({
   return (
     <div className="space-y-3">
       {/* Nella scheda di Sicurezza cantiere i filtri stanno nella barra del flusso, su una riga sola. */}
-      {(!workflow || isLoading || isError) && (
-        <div className="flex flex-wrap items-center gap-2">{controlli}</div>
-      )}
+      {workflow
+        ? <ComandiPagina nuovo={sola ? undefined : { etichetta: tr("Carica documenti"), breve: tr("Carica"), onClick: () => setCarica(true) }} />
+        : <div className="flex flex-wrap items-center gap-2">{controlli}</div>}
 
       {isLoading ? (
         <div className="flex justify-center py-8">

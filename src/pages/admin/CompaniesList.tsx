@@ -1,20 +1,23 @@
 import { useAdminClientOwners } from "@/hooks/useAdminClientOwners";
-import { ClientListViews } from "@/components/admin/company/ClientListViews";
-import { changeClientView, clientDetailHref } from "@/lib/admin/clientNavigation";
+import { ClientListViews, type ConteggiViste } from "@/components/admin/company/ClientListViews";
+import { MenuColonne } from "@/components/admin/MenuColonne";
+import { VisteSalvate } from "@/components/admin/company/VisteSalvate";
+import { useAndamentoCanoni } from "@/hooks/superadmin/useAndamentoCanoni";
+import { changeClientView, clientDetailHref, clientView, type ClientView } from "@/lib/admin/clientNavigation";
 import { decodeCompanyOrders, decodeCompanyAccess, loadCompanyUserCounts } from "@/lib/admin/companySecondaryReads";
 import { CompanyDeleteDialog } from "@/components/admin/company/CompanyDeleteDialog";
 import { requestCompanyDeletion, refreshAfterCompanyDeletion } from "@/lib/admin/companyDeletion";
 import { CompanyReadNotice } from "@/components/admin/company/CompanyReadNotice";
 import { AdminReadPanel } from "@/components/admin/AdminReadPanel";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
-import { readCompanySegments, withCompanySegments, readSavedCompanyViews, type SavedCompanyView as SavedView } from "@/lib/admin/savedCompanyViews";
+import { readCompanySegments, withCompanySegments, readSavedCompanyViews, indirizzoVista, type SavedCompanyView as SavedView } from "@/lib/admin/savedCompanyViews";
 import { AssignCompanyGroup } from "@/components/admin/company/AssignCompanyGroup";
 import { useCompanyGroups } from "@/hooks/superadmin/useCompanyGroups";
 import React, { useState, useMemo, useCallback } from "react";
 import { getSubdomainUrl } from "@/utils/subdomainNav";
 import { safeRedirect } from "@/utils/safeRedirect";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Building2, Plus, Search, LogIn, ExternalLink, Download, ChevronDown, RefreshCw, AlertCircle, Clock, Users, ArrowUpDown, ArrowUp, ArrowDown, LayoutList, Kanban, Heart, AlertTriangle, CreditCard, UserX, ChevronLeft, ChevronRight, SlidersHorizontal, X, ChevronRight as ChevronRightIcon, Filter } from "lucide-react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowUpDown, Building2, Plus, LogIn, Download, ChevronDown, RefreshCw, AlertCircle, LayoutList, Kanban, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter, SheetClose } from "@/components/ui/sheet";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { escapeCsvCell } from "@/lib/csvExport";
@@ -30,7 +33,8 @@ import { formatCurrency } from "@/lib/formatters";
 import { useAuth, getCachedTokens } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+import { DIVIDI_PER, leggiDividiPer } from "@/components/admin/company/pipelineGroups";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -39,69 +43,43 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { format, differenceInDays, isValid } from "date-fns";
 import { it } from "date-fns/locale";
-import { sectorLabels, statusConfig, sectors } from "@/lib/companyUtils";
+import { sectorLabels, sectors } from "@/lib/companyUtils";
 import type { CompanyStatus } from "@/types/auth";
 import type { CompanyHealthData } from "@/types/adminRpc";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { useDebounce } from "@/hooks/useDebounce";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { CompanyPipelineView } from "@/components/admin/company/CompanyPipelineView";
+import { COLONNE_CLIENTI, minimaTabella, useColonneClienti, type ColKey } from "@/components/admin/company/clientColumns";
+import { CanoneCliente, DataCliente, LogoCliente, PianoCliente, SaluteCliente, StatoCliente, TitoloColonna } from "@/components/admin/company/ClientCells";
 import { CompanyTagsCell } from "@/components/admin/company/CompanyTagsCell";
 import { CompanyQuickActions } from "@/components/admin/company/CompanyQuickActions";
 import { CompanyExpandedRow } from "@/components/admin/company/CompanyExpandedRow";
 import { BulkActionsBar } from "@/components/admin/company/BulkActionsBar";
-import { CompanyFilterPresets, type FilterPreset } from "@/components/admin/company/CompanyFilterPresets";
-import { CompanyActiveFilters } from "@/components/admin/company/CompanyActiveFilters";
 import { CompanySegmentFilters } from "@/components/admin/company/CompanySegmentFilters";
 import { EMPTY_FILTERS, applyFiltersToQuery, countActiveFilters, type CompanyFilters } from "@/hooks/superadmin/useCompanyFilters";
-import { getCompanyMonthlyRevenue, isRevenueEligibleCompany, getAdminRevenueState, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueState } from "@/lib/adminRevenue";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+import { getCompanyMonthlyRevenue, isRevenueEligibleCompany, getAdminRevenueState, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
+import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { FiltriAttivi } from "@/components/admin/FiltriAttivi";
+import { PULSANTE_BARRA } from "@/components/admin/vistePronteStile";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
-
-const TrialBadge = React.forwardRef<HTMLDivElement, { company: { status: string; trial_ends_at: string | null; created_at: string } }>(
-  ({ company, ...props }, ref) => {
-    if (company.status === "free") {
-      return (
-        <div ref={ref} {...props} className="flex items-center gap-1.5">
-          <Badge variant="outline" className="border-teal-500 text-teal-700 bg-teal-50 text-xs">
-            Piano Scopri
-          </Badge>
-        </div>
-      );
-    }
-    if (company.status === "trial" && company.trial_ends_at && isValid(new Date(company.trial_ends_at))) {
-      const daysLeft = differenceInDays(new Date(company.trial_ends_at), new Date());
-      const color = daysLeft > 7 ? "text-green-600" : daysLeft >= 3 ? "text-yellow-600" : "text-red-600";
-      return (
-        <div ref={ref} {...props} className="flex items-center gap-1.5">
-          <Clock className={`h-3.5 w-3.5 ${color}`} />
-          <span className={`text-sm font-medium ${color}`}>
-            {daysLeft > 0 ? `${daysLeft}gg rimasti` : daysLeft === 0 ? "Scade oggi" : "Scaduto"}
-          </span>
-        </div>
-      );
-    }
-    return (
-      <span ref={ref as React.Ref<HTMLSpanElement>} {...props} className="text-sm text-muted-foreground">
-        {isValid(new Date(company.created_at)) ? format(new Date(company.created_at), "dd/MM/yyyy", { locale: it }) : "Data non disponibile"}
-      </span>
-    );
-  }
-);
-TrialBadge.displayName = "TrialBadge";
 
 const LastAccessBadge = ({ lastAccess }: { lastAccess: string | null }) => {
   if (!lastAccess) return <span className="text-xs text-muted-foreground">Mai</span>;
   if (!isValid(new Date(lastAccess))) return <span className="text-xs text-muted-foreground">Data non disponibile</span>;
   const days = differenceInDays(new Date(), new Date(lastAccess));
-  const color = days <= 7 ? "text-green-600" : days <= 30 ? "text-yellow-600" : "text-red-600";
-  const dotColor = days <= 7 ? "bg-green-500" : days <= 30 ? "bg-yellow-500" : "bg-red-500";
+  const color = days <= 7 ? "text-green-700 dark:text-green-400" : days <= 30 ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-400";
+  const dotColor = days <= 7 ? "bg-green-500" : days <= 30 ? "bg-orange-500" : "bg-red-500";
   return (
-    <div className="flex items-center gap-1.5">
-      <span className={`h-2 w-2 rounded-full ${dotColor}`} />
+    <div className="flex items-center gap-1.5 whitespace-nowrap" title={format(new Date(lastAccess), "d MMMM yyyy, HH:mm", { locale: it })}>
+      <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
       <span className={`text-xs font-medium ${color}`}>
-        {days === 0 ? "Oggi" : `${days}gg fa`}
+        {days <= 0 ? "Oggi" : `${days}gg fa`}
       </span>
     </div>
   );
@@ -110,10 +88,6 @@ const LastAccessBadge = ({ lastAccess }: { lastAccess: string | null }) => {
 type SortKey = "name" | "sector" | "plan" | "mrr" | "status" | "orders" | "trial" | "users" | "customers" | "lastAccess";
 type SortDir = "asc" | "desc";
 
-function SortIcon({ col, sortKey, sortDir }: { col: SortKey; sortKey: SortKey | null; sortDir: SortDir }) {
-  if (sortKey !== col) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-40" />;
-  return sortDir === "asc" ? <ArrowUp className="h-3 w-3 ml-1" /> : <ArrowDown className="h-3 w-3 ml-1" />;
-}
 // "attenzione" = at_risk + critical insieme: è il filtro applicato dal preset
 // e dal KPI "A rischio", che contano entrambe le fasce.
 type HealthFilter = "all" | "healthy" | "at_risk" | "critical" | "attenzione";
@@ -135,31 +109,15 @@ const REVENUE_LABELS_MAP: Record<RevenueFilter, string> = {
   stripe_issue: "Stripe non attivo",
   nopay: "Non paganti",
 };
-type ColKey = "sector" | "plan" | "mrr" | "users" | "customers" | "orders" | "lastAccess" | "trial" | "health" | "tags";
 type CompanyHealthMap = ReturnType<typeof buildCompanyHealthMap>;
 
-const ALL_COLUMNS: { key: ColKey; label: string }[] = [
-  { key: "sector", label: "Settore" },
-  { key: "plan", label: "Piano" },
-  { key: "mrr", label: "MRR pagante" },
-  { key: "users", label: "Staff" },
-  { key: "customers", label: "Clienti" },
-  { key: "orders", label: "Ordini" },
-  { key: "lastAccess", label: "Ultimo Accesso" },
-  { key: "trial", label: "Trial / Scadenza" },
-  { key: "health", label: "Attività" },
-  { key: "tags", label: "Tag" },
-];
-const DEFAULT_COLS: ColKey[] = ["plan", "lastAccess", "health"];
-const PREVIOUS_DEFAULT_COLS: ColKey[] = ["plan", "mrr", "users", "lastAccess", "health"];
-const VALID_COLS = new Set<ColKey>(ALL_COLUMNS.map((column) => column.key));
 // Valori che indicano "azienda attiva/trial SENZA metodo di pagamento reale"
 // (segnale di billing da rivedere). NB: i metodi "regalo" (comped + sinonimi
 // legacy, vedi GIFTED_EXEMPT_METHODS in src/lib/paymentStatus.ts) NON sono qui:
 // sono gratuiti per policy, non un problema di incasso — quindi non vanno segnalati.
 const NO_PAYMENT_METHODS = new Set(["", "none", "free", "trial"]);
 const STATUS_LABELS_MAP: Record<string, string> = {
-  trial: "Trial",
+  trial: "In prova",
   active: "Attivo",
   suspended: "Sospeso",
   expired: "Scaduto",
@@ -193,9 +151,26 @@ function csvCell(value: unknown): string {
   return escapeCsvCell(value as string | number | null | undefined, ",");
 }
 
+const largo = (key: ColKey) => COLONNE_CLIENTI.find((c) => c.key === key)?.larghezza;
+
+/** Una tendina del pannello dei filtri: tutte larghe uguale. */
+const TENDINA = "h-9 w-full";
+
+/** Ordini della vista a colonne, dove non ci sono titoli da cliccare. */
+const ORDINI_COLONNE: { label: string; sort: SortKey | null; dir: SortDir }[] = [
+  { label: "Clienti da più tempo", sort: null, dir: "asc" },
+  { label: "Clienti più recenti", sort: null, dir: "desc" },
+  { label: "Nome, dalla A alla Z", sort: "name", dir: "asc" },
+  { label: "Canone più alto", sort: "mrr", dir: "desc" },
+  { label: "Non entrano da più tempo", sort: "lastAccess", dir: "asc" },
+  { label: "Prova che finisce prima", sort: "trial", dir: "asc" },
+  { label: "Più commesse", sort: "orders", dir: "desc" },
+];
+
 export default function CompaniesList() {
   const { permissions } = useSuperAdminPermissions();
   const [searchParams, setSearchParams] = useSearchParams();
+  const indirizzoLista = useLocation().search.slice(1);
   const { impersonateCompany, profile, role, company, user } = useAuth();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -217,6 +192,7 @@ export default function CompaniesList() {
   const sortDir = (searchParams.get("dir") || "asc") as SortDir;
   const noPaymentFilter = searchParams.get("noPayment") === "1";
   const revenueFilter = (searchParams.get("revenue") || "all") as RevenueFilter;
+  const dividiPer = leggiDividiPer(searchParams.get("per"));
   const viewMode = (searchParams.get("view") || "list") as "list" | "pipeline";
 
   // URL is the single source of truth. Only the read is debounced: a timer
@@ -244,58 +220,31 @@ export default function CompaniesList() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletionTarget, setDeletionTarget] = useState<{ id: string; name: string } | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [activePreset, setActivePreset] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
-  // Configurable columns
-  const [visibleCols, setVisibleCols] = useState<ColKey[]>(() => {
-    try {
-      const saved = localStorage.getItem("companies_visible_cols");
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved);
-        const valid = Array.isArray(parsed)
-          ? parsed.filter((key: unknown): key is ColKey => typeof key === "string" && VALID_COLS.has(key as ColKey))
-          : [];
-        // Aggiorna solo la vecchia selezione predefinita, rispettando le colonne scelte dall'utente.
-        if (JSON.stringify(valid) === JSON.stringify(PREVIOUS_DEFAULT_COLS)) return DEFAULT_COLS;
-        return valid.length ? valid : DEFAULT_COLS;
-      }
-    } catch { /* storage non disponibile — silenzioso */ }
-    return DEFAULT_COLS;
-  });
-  const toggleCol = useCallback((key: ColKey) => {
-    setVisibleCols((prev) => {
-      const next = prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key];
-      try { localStorage.setItem("companies_visible_cols", JSON.stringify(next)); } catch { /* Safari Private Browsing */ }
-      return next;
-    });
-  }, []);
-  const col = useCallback((key: ColKey) => visibleCols.includes(key), [visibleCols]);
+  const colonne = useColonneClienti();
+  // Il responsabile lo vede solo il super admin completo.
+  const visibleCols = colonne.visibili.filter((key) => key !== "owner" || permissions.super_admin);
+  const col = (key: ColKey) => visibleCols.includes(key);
 
   // Saved views (localStorage)
   const [savedViews, setSavedViews] = useState<SavedView[]>(() => {
     try { return readSavedCompanyViews(localStorage.getItem("companies_saved_views")); } catch { return []; }
   });
-  const [saveViewName, setSaveViewName] = useState("");
-  const [saveViewOpen, setSaveViewOpen] = useState(false);
 
-  const saveCurrentView = useCallback(() => {
-    if (!saveViewName.trim()) return;
-    const view: SavedView = { name: saveViewName.trim(), params: searchParams.toString(), segments: segmentFilters };
+  const saveCurrentView = useCallback((name: string) => {
+    const view: SavedView = { name, params: searchParams.toString(), segments: segmentFilters };
     setSavedViews((prev) => {
-      const next = [...prev.filter((v) => v.name !== view.name), view];
+      const next = [...prev.filter((v) => v.name !== name), view];
       try { localStorage.setItem("companies_saved_views", JSON.stringify(next)); } catch { /* Safari Private Browsing */ }
       return next;
     });
-    setSaveViewName("");
-    setSaveViewOpen(false);
-  }, [saveViewName, searchParams, segmentFilters, setSaveViewName, setSaveViewOpen]);
+  }, [searchParams, segmentFilters]);
 
   const loadView = useCallback((view: SavedView) => {
-    setSearchParams(withCompanySegments(new URLSearchParams(view.params), view.segments ?? readCompanySegments(new URLSearchParams(view.params).get("segments")) ?? EMPTY_FILTERS), { replace: true });
+    setSearchParams(indirizzoVista(view), { replace: true });
     setCurrentPage(1);
-    setActivePreset(null);
-  }, [setSearchParams, setCurrentPage, setActivePreset]);
+  }, [setSearchParams, setCurrentPage]);
 
   const deleteView = useCallback((name: string) => {
     setSavedViews((prev) => {
@@ -323,7 +272,11 @@ export default function CompaniesList() {
     );
   }, [sortKey, sortDir, setFilter]);
 
-  const SERVER_PAGE_SIZE = 50;
+  const ordina = (campo: SortKey) => ({ campo, attivo: sortKey, verso: sortDir, onOrdina: toggleSort });
+
+  // A colonne si vedono tutte insieme (fino al limite di una risposta): a pagine da
+  // 50 ogni colonna mostrava solo un pezzo, e i totali valevano per quel pezzo.
+  const SERVER_PAGE_SIZE = viewMode === "pipeline" ? 1000 : 50;
 
   // Derive server-side sort column and direction
   const serverSortColumn = useMemo((): string => {
@@ -366,6 +319,11 @@ export default function CompaniesList() {
     staleTime: 5 * 60 * 1000,
   });
 
+  // La classifica del database conta come canone solo chi paga con Stripe, e non
+  // conosce settore, tipo e segmenti. Finché le aziende entrano in una risposta
+  // sola (1.000 righe) si ordina qui, sugli stessi valori che la tabella mostra.
+  const ordineNelBrowser = isClientSort && allCompaniesSummary.length > 0 && allCompaniesSummary.length < 1000;
+
   /**
    * Calcolo degli ID che matchano il filtro revenue corrente, partendo dal
    * summary already-loaded. Restituisce:
@@ -378,14 +336,7 @@ export default function CompaniesList() {
     if (revenueFilter === "all") return null;
     return allCompaniesSummary
       .filter((c) => {
-        const state: AdminRevenueState = getAdminRevenueState({
-          status: c.status,
-          payment_method: c.payment_method,
-          stripe_customer_id: c.stripe_customer_id,
-          stripe_subscription_status: c.stripe_subscription_status,
-          is_platform_admin_company: c.is_platform_admin_company,
-          subscription_plans: c.subscription_plans as { price_monthly: number | null; price_yearly?: number | null } | null,
-        });
+        const state = getAdminRevenueState(c as AdminRevenueCompanyLike);
         switch (revenueFilter) {
           case "paying":
             return state === "paying";
@@ -605,6 +556,7 @@ export default function CompaniesList() {
       serverSortColumn,
       sortDir,
       isClientSort,
+      ordineNelBrowser,
       permissions.allowed_company_ids,
       segmentFilters,
       user?.id,
@@ -706,6 +658,11 @@ export default function CompaniesList() {
       // Ora l'ordinamento avviene sul database (mv_company_metrics, aggiornata
       // ogni 15 minuti) e torna solo la pagina richiesta: 50 id invece di 5.000
       // righe, corretti a qualunque numero di aziende.
+      if (ordineNelBrowser) {
+        const { data: tutte, error: errTutte, count: quante } = await query.limit(1000);
+        if (errTutte) throw errTutte;
+        return { data: applyPlanPriceOverride(tutte ?? []), totalCount: quante ?? 0, ordinatoDalServer: false };
+      }
       if (isClientSort) {
         const { data: ordinati, error: errOrd } = await supabase.rpc(
           "admin_order_companies" as never,
@@ -809,7 +766,7 @@ export default function CompaniesList() {
 
   // Adjust before committing children: an effect briefly exposed a new filter
   // with the previous page. Setters stay stable for existing event callbacks.
-  const pageScope = JSON.stringify([debouncedSearch, groupFilter, statusFilter, sectorFilter, planFilter, tipoFilter, healthFilter, noPaymentFilter, inactiveFilter, revenueFilter, sortKey, sortDir, segmentFilters]);
+  const pageScope = JSON.stringify([viewMode, debouncedSearch, groupFilter, statusFilter, sectorFilter, planFilter, tipoFilter, healthFilter, noPaymentFilter, inactiveFilter, revenueFilter, sortKey, sortDir, segmentFilters]);
   const [previousPageScope, setPreviousPageScope] = useState(pageScope);
   if (previousPageScope !== pageScope) {
     setPreviousPageScope(pageScope);
@@ -860,12 +817,12 @@ export default function CompaniesList() {
     const from = (currentPage - 1) * SERVER_PAGE_SIZE;
     return sorted.slice(from, from + SERVER_PAGE_SIZE);
   }, [ordinatoDalServer, filteredCompanies, sortKey, sortDir, orderStats,
-      userCounts, customerCounts, lastAccessData, currentPage]);
-  const clientOwnerLabel = useAdminClientOwners(pagedCompanies.map(company => company.id), permissions.super_admin);
+      userCounts, customerCounts, lastAccessData, currentPage, SERVER_PAGE_SIZE]);
+  const clientOwnerLabel = useAdminClientOwners(viewMode === "pipeline" ? [] : pagedCompanies.map(company => company.id), permissions.super_admin);
 
   // ID della PAGINA visibile (dopo sort/paginazione client): tags e note
   // vengono caricate solo per queste righe.
-  const pageCompanyIds = useMemo(() => pagedCompanies.map((c) => c.id), [pagedCompanies]);
+  const pageCompanyIds = viewMode === "pipeline" ? [] : pagedCompanies.map((c) => c.id);
   const pageCompanyIdsKey = pageCompanyIds.join(",");
 
   // Company tags
@@ -955,110 +912,71 @@ export default function CompaniesList() {
     setSelectedIds(new Set());
   }
 
-  // Smart filter presets — use allCompaniesSummary so counts reflect the full dataset, not just the current page
-  const filterPresets: FilterPreset[] = useMemo(() => {
-    const trialExpiring = allCompaniesSummary.filter((c) => {
-      if (c.status !== "trial" || !c.trial_ends_at) return false;
-      const days = differenceInDays(new Date(c.trial_ends_at), new Date());
-      return days >= 0 && days <= 7;
-    }).length;
-
-    const atRiskCount = allCompaniesSummary.filter((company) => {
-      const health = healthData[company.id]?.health;
-      return health === "at_risk" || health === "critical";
-    }).length;
-
-    const noPayment = allCompaniesSummary.filter(isNoPaymentAccessCompany).length;
-
-    // Aziende con Stripe configurato ma sub non attiva — segnale di billing failure
-    // (canceled / past_due / unpaid / null su payment_method=stripe).
-    const stripeIssue = allCompaniesSummary.filter((c) => {
-      const method = String(c.payment_method ?? "").toLowerCase();
-      const stripe = String(c.stripe_subscription_status ?? "").toLowerCase();
-      return method === "stripe" && stripe !== "active";
-    }).length;
-
-    // Inattive = attive senza accesso da 14+ giorni O mai loggate (le più
-    // inattive di tutte: prima erano escluse dal conteggio).
-    const inactive = allCompaniesSummary.filter((c) => {
-      if (c.status !== "active") return false;
-      const la = lastAccessData[c.id];
-      return !la || differenceInDays(new Date(), new Date(la)) > 14;
-    }).length;
-
-    const applyPreset = (params: Record<string, string>, presetKey: string, segments?: CompanyFilters) => {
-      // I preset descrivono un insieme preciso: azzera i filtri di segmento
-      // residui così le righe corrispondono sempre al conteggio del badge.
-      setSearchParams(withCompanySegments(new URLSearchParams(params), segments ?? EMPTY_FILTERS), { replace: true });
-      setActivePreset(presetKey);
+  // Numeri delle viste pronte: sull'insieme intero, non sulla pagina. Un dato non
+  // ancora letto resta senza numero, mai uno zero inventato.
+  const conteggiViste = useMemo((): ConteggiViste => {
+    if (summaryError || summaryLoading) return {};
+    const oggi = new Date();
+    const conta = (vale: (company: (typeof allCompaniesSummary)[number]) => boolean) => allCompaniesSummary.filter(vale).length;
+    return {
+      all: allCompaniesSummary.length,
+      trial: conta(c => c.status === "trial"),
+      trial_expiring: conta(c => {
+        if (c.status !== "trial" || !c.trial_ends_at) return false;
+        const giorni = differenceInDays(new Date(c.trial_ends_at), oggi);
+        return giorni >= 0 && giorni <= 7;
+      }),
+      no_payment: conta(isNoPaymentAccessCompany),
+      paying: conta(c => getAdminRevenueState(c as AdminRevenueCompanyLike) === "paying"),
+      complimentary: conta(c => getAdminRevenueState(c as AdminRevenueCompanyLike) === "complimentary"),
+      free_plan: conta(c => getAdminRevenueState(c as AdminRevenueCompanyLike) === "free_plan"),
+      suspended: conta(c => c.status === "suspended"),
+      expired: conta(c => c.status === "expired"),
+      stripe_issue: conta(c => String(c.payment_method ?? "").toLowerCase() === "stripe" && String(c.stripe_subscription_status ?? "").toLowerCase() !== "active"),
+      ...(isServerHealthError || isServerHealthLoading ? {} : {
+        follow: conta(c => ["at_risk", "critical"].includes(healthData[c.id]?.health ?? "")),
+      }),
+      ...(accessAvailable ? {
+        inactive: conta(c => c.status === "active" && (!lastAccessData[c.id] || differenceInDays(oggi, new Date(lastAccessData[c.id]!)) > 14)),
+      } : {}),
     };
+  }, [allCompaniesSummary, healthData, lastAccessData, summaryError, summaryLoading, accessAvailable, isServerHealthError, isServerHealthLoading]);
 
-    const presets: FilterPreset[] = [
-      {
-        key: "trial_expiring",
-        label: "Trial in scadenza",
-        icon: Clock,
-        description: "Trial che scadono entro 7 giorni",
-        color: "amber",
-        count: trialExpiring,
-        // trialExpiringDays=7 applica la stessa finestra [oggi, +7gg] del
-        // conteggio: prima mostrava TUTTI i trial, non solo quelli in scadenza.
-        apply: () => applyPreset(
-          { status: "trial", sort: "trial", dir: "asc" },
-          "trial_expiring",
-          { ...EMPTY_FILTERS, trialExpiringDays: 7 },
-        ),
-      },
-      {
-        key: "at_risk",
-        label: "A rischio",
-        icon: AlertTriangle,
-        description: "Aziende con health score basso",
-        color: "red",
-        count: atRiskCount,
-        // "attenzione" = at_risk + critical, coerente col conteggio qui sopra.
-        apply: () => applyPreset({ health: "attenzione" }, "at_risk"),
-      },
-      {
-        key: "no_payment",
-        label: "Senza pagamento",
-        icon: CreditCard,
-        description: "Aziende attive/trial senza metodo di pagamento",
-        color: "orange",
-        count: noPayment,
-        apply: () => applyPreset({ noPayment: "1" }, "no_payment"),
-      },
-      {
-        key: "stripe_issue",
-        label: "Stripe non attivo",
-        icon: AlertCircle,
-        description: "Aziende con Stripe configurato ma sub non attiva (canceled / past_due / unpaid)",
-        color: "red",
-        count: stripeIssue,
-        apply: () => applyPreset({ revenue: "stripe_issue" }, "stripe_issue"),
-      },
-      {
-        key: "inactive",
-        label: "Inattive",
-        icon: UserX,
-        description: "Aziende attive senza accesso da 14+ giorni (o mai)",
-        color: "gray",
-        count: inactive,
-        // ?inactive=1 filtra davvero (attive con 14+ giorni senza accesso o
-        // mai loggate): prima mostrava TUTTE le attive, solo riordinate.
-        apply: () => applyPreset({ inactive: "1", sort: "lastAccess", dir: "asc" }, "inactive"),
-      },
-    ];
+  // Lo storico è di tutta la piattaforma: chi vede solo alcune aziende non lo confronta.
+  const { data: andamento } = useAndamentoCanoni(readEnabled && !scopeIds);
+
+  /** Numeri di tutte le aziende per la testata: ognuno compare solo quando è certo. */
+  const numeriTestata = useMemo((): NumeroPagina[] => {
     if (summaryError || summaryLoading) return [];
-    return presets.filter(preset => preset.key !== "inactive" || accessAvailable).filter(preset => preset.key !== "at_risk" || (!isServerHealthError && !isServerHealthLoading));
-  }, [allCompaniesSummary, healthData, lastAccessData, setSearchParams, setActivePreset, summaryError, summaryLoading, accessAvailable, isServerHealthError, isServerHealthLoading]);
+    const paganti = allCompaniesSummary.filter(c => isRevenueEligibleCompany(c as AdminRevenueCompanyLike));
+    const canone = paganti.reduce((s, c) => s + getCompanyMonthlyRevenue(c as AdminRevenueCompanyLike), 0);
+    const somma = (valori: number[]) => valori.reduce((a, b) => a + b, 0).toLocaleString("it-IT");
+    const variazione = (quanto: number | undefined, testo: (n: number) => string) =>
+      quanto ? { variazione: { testo: `${quanto > 0 ? "+" : "−"}${testo(Math.abs(quanto))}`, su: quanto > 0 } } : {};
+    const confronto = scopeIds ? "" : andamento?.dal
+      ? ` Variazione dal ${format(new Date(`${andamento.dal}T00:00:00`), "dd/MM/yyyy")}, a prezzi di listino.`
+      : " Il confronto col mese scorso compare quando ci sono 30 giorni di storico.";
+    const vista = clientView(searchParams);
+    // Un clic mostra quelle aziende, un secondo torna a tutte.
+    const apre = (id: ClientView) => ({ attivo: vista === id, onClick: () => { setSearchParams(p => changeClientView(p, vista === id ? "all" : id)); setCurrentPage(1); } });
+    return [
+      { nome: "Aziende", valore: allCompaniesSummary.length.toLocaleString("it-IT"), ...apre("all") },
+      { nome: "Canone al mese", valore: formatCurrency(canone), spiega: `Quello che entra davvero, senza regalati e piani gratuiti.${confronto}`, ...variazione(andamento?.canone, formatCurrency) },
+      { nome: "Pagano", valore: String(paganti.length), spiega: `Aziende che pagano davvero.${confronto}`, ...variazione(andamento?.paganti, String), ...apre("paying") },
+      { nome: "Canone medio", valore: paganti.length ? formatCurrency(canone / paganti.length) : "—", spiega: "Per ogni azienda che paga" },
+      ...(conteggiViste.trial == null ? [] : [{ nome: "In prova", valore: String(conteggiViste.trial), ...apre("trial") }]),
+      ...(conteggiViste.follow == null ? [] : [{ nome: "Da seguire", valore: String(conteggiViste.follow), tono: "attenzione" as const, spiega: "Attività a rischio o critica", ...apre("follow") }]),
+      ...(conteggiViste.no_payment == null ? [] : [{ nome: "Senza pagamento", valore: String(conteggiViste.no_payment), tono: "attenzione" as const, spiega: "Attive o in prova senza metodo di pagamento", ...apre("no_payment") }]),
+      ...(splitCountsAvailable ? [{ nome: "Staff", valore: somma(allCompaniesSummary.map(c => userCounts[c.id] ?? 0)) }] : []),
+      ...(ordersAvailable ? [{ nome: "Commesse", valore: somma(allCompaniesSummary.map(c => orderStats[c.id]?.count ?? 0)) }] : []),
+    ];
+  }, [allCompaniesSummary, summaryError, summaryLoading, splitCountsAvailable, ordersAvailable, userCounts, orderStats, andamento, scopeIds, conteggiViste, searchParams, setSearchParams]);
 
   const clearAllFilters = useCallback(() => {
     setSearchParams(new URLSearchParams(), { replace: true });
-    setActivePreset(null);
-  }, [setSearchParams, setActivePreset]);
+  }, [setSearchParams]);
 
-  const activeFiltersList = useMemo(() => [
+  const activeFiltersList = [
     { key: "group", label: "Gruppo", value: groupFilter, onClear: () => setFilter({ group: null }) },
     { key: "search", label: "Cerca", value: inputSearch, onClear: () => setInputSearch("") },
     { key: "status", label: "Stato", value: statusFilter === "all" ? "all" : (STATUS_LABELS_MAP[statusFilter] || statusFilter), onClear: () => setFilter({ status: null }) },
@@ -1070,7 +988,15 @@ export default function CompaniesList() {
     { key: "inactive", label: "Inattive", value: inactiveFilter ? "14+ giorni senza accesso" : "all", onClear: () => setFilter({ inactive: null }) },
     { key: "revenue", label: "Tipo cliente", value: revenueFilter === "all" ? "all" : REVENUE_LABELS_MAP[revenueFilter], onClear: () => setFilter({ revenue: null }) },
     { key: "segments", label: "Segmenti", value: segmentActiveCount > 0 ? `${segmentActiveCount} attivi` : "all", onClear: () => setSegmentFilters(EMPTY_FILTERS) },
-  ], [groupFilter, inputSearch, statusFilter, sectorFilter, planFilter, tipoFilter, healthFilter, noPaymentFilter, inactiveFilter, revenueFilter, uniquePlans, setFilter, segmentActiveCount, setInputSearch, setSegmentFilters]);
+  ];
+  // La vista scelta e il testo cercato si vedono già: qui restano solo gli altri filtri.
+  const vista = clientView(searchParams);
+  const giaVisibili = new Set(["search", ...({
+    follow: ["health"], trial: ["status"], trial_expiring: segmentActiveCount === 1 ? ["status", "segments"] : ["status"],
+    no_payment: ["noPayment"], stripe_issue: ["revenue"], paying: ["revenue"], complimentary: ["revenue"], free_plan: ["revenue"],
+    suspended: ["status"], expired: ["status"], inactive: ["inactive"], all: [],
+  }[vista ?? "all"])]);
+  const altriFiltri = activeFiltersList.filter(({ key, value }) => value !== "all" && value !== "" && !giaVisibili.has(key));
 
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => {
@@ -1100,7 +1026,7 @@ export default function CompaniesList() {
       });
       return;
     }
-    const headers = ["Nome", "Email", "Settore", "Piano", "Stato", "Ordini", "Staff", "Clienti", "MRR", "Stripe Customer ID", "Data Creazione", "Fine Trial"];
+    const headers = ["Nome", "Email", "Settore", "Piano", "Stato", "Ordini", "Staff", "Clienti", "MRR", "Stripe Customer ID", "Data Creazione", "Fine prova"];
     const exportList = selectedIds.size > 0
       ? pagedCompanies.filter((c) => selectedIds.has(c.id))
       : pagedCompanies;
@@ -1248,13 +1174,11 @@ export default function CompaniesList() {
   if (!permissions.can_manage_companies) return <AccessDenied />;
   if (scopeIds?.length === 0) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Il tuo accesso non include aziende.</CardContent></Card>;
 
+  const nuova = permissions.super_admin ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined;
+
   if (isError && !filtersError && !filtersLoading && !searchPending) {
     return (
-      <div className="space-y-4 md:space-y-6">
-        <div>
-          <h1 className="text-xl font-bold md:text-2xl">Clienti</h1>
-          <p className="text-muted-foreground">Gestisci le aziende registrate</p>
-        </div>
+      <PaginaAzienda titolo="Clienti" icona={Building2} nuovo={nuova}>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Errore di caricamento</AlertTitle>
@@ -1266,253 +1190,179 @@ export default function CompaniesList() {
             </Button>
           </AlertDescription>
         </Alert>
-      </div>
+      </PaginaAzienda>
     );
   }
 
-  return (
-    <div className="space-y-4 md:space-y-6">
-      {/* ─── Hero header in stile Commesse (icona arancio + actions a destra) ─ */}
-      <AdminHeroHeader
-        icon={Building2}
-        title="Clienti"
-        subtitle="Trova un’azienda, controlla il suo stato e apri le azioni."
-        inlineBadge={
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-            {summaryError ? "Riepilogo non disponibile" : summaryLoading ? "Caricamento…" : `${allCompaniesSummary.length} ${allCompaniesSummary.length === 1 ? "azienda" : "aziende"}`}
-          </Badge>
-        }
-        actions={
-          permissions.super_admin && <Button asChild className="gap-2 bg-orange-500 hover:bg-orange-600 text-white">
-            <Link to="/admin/aziende/nuova">
-              <Plus className="h-4 w-4" />
-              Nuova Azienda
-            </Link>
-          </Button>
-        }
+  const filtriAttivi = altriFiltri.length;
+  // Le stesse tendine nel pannello del computer e in quello del telefono.
+  const filterSelects = (
+    <>
+      <Select value={groupFilter} onValueChange={v => { setFilter({ group: v }); }}>
+        <SelectTrigger aria-label="Gruppo aziendale" className={TENDINA}><SelectValue placeholder="Gruppo aziendale" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i gruppi</SelectItem>
+          {groups.map(g => <SelectItem key={g.name} value={g.name}>{g.name} · {g.companyIds.length} aziende</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={statusFilter} onValueChange={(v) => { setFilter({ status: v }); }}>
+        <SelectTrigger aria-label="Stato" className={TENDINA}><SelectValue placeholder="Stato" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti gli stati</SelectItem>
+          {Object.entries(STATUS_LABELS_MAP).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={sectorFilter} onValueChange={(v) => { setFilter({ sector: v }); }}>
+        <SelectTrigger aria-label="Settore" className={TENDINA}><SelectValue placeholder="Settore" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i settori</SelectItem>
+          {sectors.map((s) => (
+            <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={planFilter} onValueChange={(v) => { setFilter({ plan: v }); }}>
+        <SelectTrigger aria-label="Piano" className={TENDINA}><SelectValue placeholder="Piano" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i piani</SelectItem>
+          {uniquePlans.map((p) => (
+            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={tipoFilter} onValueChange={(v) => { setFilter({ tipo: v }); }}>
+        <SelectTrigger aria-label="Tipo" className={TENDINA}><SelectValue placeholder="Tipo" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutte le aziende</SelectItem>
+          <SelectItem value="diretta">Solo dirette</SelectItem>
+          <SelectItem value="rivenditore">Solo rivenditori</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select value={healthFilter} onValueChange={(v) => { setFilter({ health: v }); }}>
+        <SelectTrigger aria-label="Attività" className={TENDINA}><SelectValue placeholder="Attività" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Attività: tutte</SelectItem>
+          {Object.entries(HEALTH_LABELS_MAP).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={revenueFilter} onValueChange={(v) => { setFilter({ revenue: v === "all" ? null : v, noPayment: null }); }}>
+        <SelectTrigger aria-label="Tipo cliente" className={TENDINA} title="Filtra per tipo di rapporto economico"><SelectValue placeholder="Tipo cliente" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i tipi</SelectItem>
+          <SelectItem value="paying">Paganti</SelectItem>
+          <SelectItem value="complimentary">Regalate</SelectItem>
+          <SelectItem value="free_plan">Piano gratuito</SelectItem>
+          <SelectItem value="nopay">Non paganti (tutti)</SelectItem>
+          <SelectItem value="stripe_issue">Stripe non attivo</SelectItem>
+        </SelectContent>
+      </Select>
+      <CompanySegmentFilters
+        filters={segmentFilters}
+        onFiltersChange={(f) => { setSegmentFilters(f); setCurrentPage(1); }}
+        activeCount={segmentActiveCount}
       />
+    </>
+  );
+  const pulsanteFiltri = (
+    <Button type="button" variant="outline" className={PULSANTE_BARRA} aria-label={`Filtri aziende${filtriAttivi > 0 ? `, ${filtriAttivi} attivi` : ""}`}>
+      <SlidersHorizontal aria-hidden="true" />Filtri
+      {filtriAttivi > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 text-white">{filtriAttivi}</span>}
+    </Button>
+  );
 
-      <ClientListViews params={searchParams} onChange={view => { setSearchParams(previous => changeClientView(previous, view)); setActivePreset(null); setCurrentPage(1); }} />
+  const ordineAttuale = ORDINI_COLONNE.find(o => o.sort === sortKey && o.dir === sortDir) ?? ORDINI_COLONNE[0];
+  const nomeDivisione = DIVIDI_PER.find(d => d.id === dividiPer)!.label.toLowerCase();
+  const ordinePipeline = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" className={PULSANTE_BARRA} title="Scegli le colonne e l’ordine delle schede" aria-label={`Colonne per ${nomeDivisione}, ordine: ${ordineAttuale.label}`}>
+          <ArrowUpDown aria-hidden="true" />Per {nomeDivisione}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Colonne per</DropdownMenuLabel>
+        {DIVIDI_PER.map(d => (
+          <DropdownMenuCheckboxItem key={d.id} checked={d.id === dividiPer} onCheckedChange={() => setFilter({ per: d.id === "stato" ? null : d.id })}>{d.label}</DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Ordina le schede</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {ORDINI_COLONNE.map(o => (
+          <DropdownMenuCheckboxItem key={o.label} checked={o === ordineAttuale} onCheckedChange={() => setFilter({ sort: o.sort, dir: o.dir })}>{o.label}</DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
-      {/* Ricerca sempre visibile; i filtri aggiuntivi si aprono senza spostare l'elenco. */}
-      {(() => {
-        const activeFilterCount =
-          (groupFilter !== "all" ? 1 : 0) +
-          (statusFilter !== "all" ? 1 : 0) +
-          (sectorFilter !== "all" ? 1 : 0) +
-          (planFilter !== "all" ? 1 : 0) +
-          (tipoFilter !== "all" ? 1 : 0) +
-          (healthFilter !== "all" ? 1 : 0) +
-          (revenueFilter !== "all" ? 1 : 0) +
-          (noPaymentFilter ? 1 : 0) +
-          (inactiveFilter ? 1 : 0) +
-          segmentActiveCount;
+  const viste = (
+    <VisteElenco label="Vista dei clienti" valore={viewMode} onCambia={v => setFilter({ view: v === "pipeline" ? v : null })}
+      viste={[{ id: "list", nome: "Elenco", icona: LayoutList, aria: "Vista a elenco" }, { id: "pipeline", nome: "Pipeline", icona: Kanban, aria: "Vista a colonne" }]} />
+  );
 
-        // I 5 Select renderizzati identici sia in toolbar desktop che dentro lo Sheet mobile.
-        const filterSelects = (
-          <>
-            <Select value={groupFilter} onValueChange={v => { setFilter({ group: v }); setActivePreset(null); }}>
-              <SelectTrigger aria-label="Gruppo aziendale" className="w-full sm:w-[200px]"><SelectValue placeholder="Gruppo aziendale" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i gruppi</SelectItem>
-                {groups.map(g => <SelectItem key={g.name} value={g.name}>{g.name} · {g.companyIds.length} aziende</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={(v) => { setFilter({ status: v }); setActivePreset(null); }}>
-              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue placeholder="Stato" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti gli stati</SelectItem>
-                <SelectItem value="trial">Trial</SelectItem>
-                <SelectItem value="active">Attivo</SelectItem>
-                <SelectItem value="suspended">Sospeso</SelectItem>
-                <SelectItem value="expired">Scaduto</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sectorFilter} onValueChange={(v) => { setFilter({ sector: v }); setActivePreset(null); }}>
-              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Settore" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i settori</SelectItem>
-                {sectors.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={planFilter} onValueChange={(v) => { setFilter({ plan: v }); setActivePreset(null); }}>
-              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue placeholder="Piano" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i piani</SelectItem>
-                {uniquePlans.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={tipoFilter} onValueChange={(v) => { setFilter({ tipo: v }); setActivePreset(null); }}>
-              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Tipo" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutte le aziende</SelectItem>
-                <SelectItem value="diretta">Solo dirette</SelectItem>
-                <SelectItem value="rivenditore">Solo rivenditori</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={healthFilter} onValueChange={(v) => { setFilter({ health: v }); setActivePreset(null); }}>
-              <SelectTrigger className="w-full sm:w-[130px]"><SelectValue placeholder="Attività" /></SelectTrigger>
-              <SelectContent>
-                {/* "Tutti" da solo era ambiguo nel trigger chiuso (5 select in fila) */}
-                <SelectItem value="all">Attività: tutte</SelectItem>
-                <SelectItem value="healthy">In salute</SelectItem>
-                <SelectItem value="at_risk">A rischio</SelectItem>
-                <SelectItem value="critical">Critico</SelectItem>
-                <SelectItem value="attenzione">A rischio + critico</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
-              value={revenueFilter}
-              onValueChange={(v) => {
-                setFilter({ revenue: v === "all" ? null : v, noPayment: null });
-                setActivePreset(null);
-              }}
-            >
-              <SelectTrigger className="w-full sm:w-[160px]" title="Filtra per tipo di rapporto economico"><SelectValue placeholder="Tipo cliente" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i tipi</SelectItem>
-                <SelectItem value="paying">💰 Paganti</SelectItem>
-                <SelectItem value="complimentary">🎁 Regalate</SelectItem>
-                <SelectItem value="free_plan">🆓 Piano gratuito</SelectItem>
-                <SelectItem value="nopay">⚪ Non paganti (tutti)</SelectItem>
-                <SelectItem value="stripe_issue">⚠️ Stripe non attivo</SelectItem>
-              </SelectContent>
-            </Select>
-            <CompanySegmentFilters
-              filters={segmentFilters}
-              onFiltersChange={(f) => { setSegmentFilters(f); setCurrentPage(1); }}
-              activeCount={segmentActiveCount}
-            />
-          </>
-        );
+  return (
+    <PaginaAzienda
+      titolo="Clienti"
+      icona={Building2}
+      nuovo={nuova}
+      // Da telefono le due viste stanno accanto al titolo: nella barra dei filtri prendevano una riga da sole.
+      azioni={isMobile ? viste : (
+        // Regola: niente export/download su mobile (feedback_no_mobile_export).
+        <Button variant="outline" className={BOTTONE_SECONDARIO} onClick={handleExportCSV} disabled={listBlocked || isFetching}
+          title={selectedIds.size > 0 ? `Esporta le ${selectedIds.size} selezionate` : "Esporta pagina"}>
+          <Download aria-hidden="true" />{selectedIds.size > 0 ? `Esporta ${selectedIds.size}` : "Esporta"}
+        </Button>
+      )}
+    >
+      <NumeriPagina titolo="Clienti" icona={Building2} numeri={numeriTestata} errore={!!summaryError} />
 
-        const exportBtn = (
-          // Regola: niente export/download su mobile (feedback_no_mobile_export).
-          <Button variant="outline" className="gap-2 hidden sm:inline-flex sm:w-auto" onClick={handleExportCSV} disabled={listBlocked || isFetching} title="Esporta CSV">
-            <Download className="h-4 w-4" />
-            <span>
-              {selectedIds.size > 0 ? `Esporta ${selectedIds.size}` : "Esporta pagina"}
-            </span>
-          </Button>
-        );
-
-        const columnsBtn = (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="w-full sm:w-auto sm:size-default gap-2" title="Colonne visibili">
-                <SlidersHorizontal className="h-4 w-4" />
-                <span className="sm:hidden">Colonne visibili</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Colonne visibili</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {ALL_COLUMNS.map(({ key, label }) => (
-                <DropdownMenuCheckboxItem
-                  key={key}
-                  checked={col(key)}
-                  onCheckedChange={() => toggleCol(key)}
-                >
-                  {label}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-
-        const viewToggle = (
-          <div className="flex border rounded-md shrink-0">
-            <Button variant={viewMode === "list" ? "secondary" : "ghost"} size="icon" onClick={() => setFilter({ view: null })} title="Vista Lista">
-              <LayoutList className="h-4 w-4" />
-            </Button>
-            <Button variant={viewMode === "pipeline" ? "secondary" : "ghost"} size="icon" onClick={() => setFilter({ view: "pipeline" })} title="Vista Pipeline">
-              <Kanban className="h-4 w-4" />
-            </Button>
-          </div>
-        );
-
-        return (
-          <>
-            {/* Search bar — sempre visibile in cima */}
-            <div className="flex gap-2">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label="Cerca azienda per nome o email"
-                  placeholder="Cerca per nome o email..."
-                  value={inputSearch}
-                  onChange={(e) => { setInputSearch(e.target.value); setActivePreset(null); }}
-                  className="pl-10"
-                />
+      <BarraElenco
+        label="Ricerca e filtri clienti"
+        classeFiltri={FILTRI_A_CAPO}
+        destra={<>
+          {viewMode === "pipeline" ? ordinePipeline : (
+            <MenuColonne className="max-md:hidden" colonne={COLONNE_CLIENTI.filter(({ key }) => key !== "owner" || permissions.super_admin)} scelta={colonne} />
+          )}
+          {!isMobile && viste}
+        </>}
+        sotto={(filtriAttivi > 0 || inputSearch) && (
+          <FiltriAttivi
+            conteggio={listBlocked || isLoading ? "Risultati in aggiornamento" : summaryError || summaryLoading ? `${serverTotalCount} aziende nei risultati` : `${serverTotalCount} di ${allCompaniesSummary.length} aziende`}
+            filtri={altriFiltri.map(f => ({ chiave: f.key, testo: `${f.label}: ${f.value}`, togli: f.onClear }))}
+            onAzzera={clearAllFilters}
+          />
+        )}
+      >
+        <CampoRicerca rigaIntera etichetta="Cerca azienda per nome o email" placeholder="Cerca per nome o email…" valore={inputSearch} onCambia={setInputSearch} />
+        <ClientListViews params={searchParams} conteggi={conteggiViste} onChange={view => { setSearchParams(previous => changeClientView(previous, view)); setCurrentPage(1); }} />
+        <VisteSalvate viste={savedViews} params={searchParams} onApri={loadView} onSalva={saveCurrentView} onElimina={deleteView} />
+        {isMobile ? (
+          <Sheet>
+            <SheetTrigger asChild>{pulsanteFiltri}</SheetTrigger>
+            <SheetContent side="bottom" className="h-[85vh] flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Filtri aziende</SheetTitle>
+              </SheetHeader>
+              <div className="flex-1 overflow-y-auto py-4 space-y-3">{filterSelects}</div>
+              <SheetFooter className="flex-row gap-2">
+                <Button variant="outline" className="flex-1" onClick={clearAllFilters}>Azzera filtri</Button>
+                <SheetClose asChild><Button className="flex-1">Mostra risultati</Button></SheetClose>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        ) : (
+          <Popover>
+            <PopoverTrigger asChild>{pulsanteFiltri}</PopoverTrigger>
+            <PopoverContent align="start" className="w-[720px] max-w-[calc(100vw-2rem)] space-y-4">
+              <div className="text-sm font-semibold">Filtra le aziende</div>
+              <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto p-0.5 md:grid-cols-3">{filterSelects}</div>
+              <div className="flex items-center justify-between border-t pt-3">
+                <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters} disabled={!hasActiveFilters}>Azzera ricerca e filtri</Button>
+                <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
               </div>
-
-              {/* MOBILE: bottone "Filtri" che apre Sheet, sostituisce gli 8 Select inline */}
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" className="sm:hidden gap-1 shrink-0" title="Filtri">
-                    <Filter className="h-4 w-4" />
-                    Filtri
-                    {activeFilterCount > 0 && (
-                      <Badge className="ml-0.5 h-5 min-w-[20px] px-1.5 text-[10px]" variant="default">
-                        {activeFilterCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="bottom" className="h-[85vh] flex flex-col">
-                  <SheetHeader>
-                    <SheetTitle>Filtri aziende</SheetTitle>
-                  </SheetHeader>
-                  <div className="flex-1 overflow-y-auto py-4 space-y-3">
-                    {filterSelects}
-                  </div>
-                  <SheetFooter className="flex-row gap-2">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => {
-                        clearAllFilters();
-                      }}
-                    >
-                      Reset filtri
-                    </Button>
-                    <SheetClose asChild>
-                      <Button className="flex-1">Applica</Button>
-                    </SheetClose>
-                  </SheetFooter>
-                </SheetContent>
-              </Sheet>
-
-              <div className="hidden sm:flex items-center gap-2">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="gap-2" aria-label={`Filtri aziende${activeFilterCount > 0 ? `, ${activeFilterCount} attivi` : ""}`}>
-                      <Filter className="h-4 w-4" />Filtri
-                      {activeFilterCount > 0 && <Badge variant="secondary" className="ml-1">{activeFilterCount}</Badge>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-[720px] max-w-[calc(100vw-2rem)] space-y-4">
-                    <div className="text-sm font-semibold">Filtra le aziende</div>
-                    <div className="flex max-h-[60vh] flex-wrap gap-3 overflow-y-auto">{filterSelects}</div>
-                    <div className="flex items-center justify-between border-t pt-3">
-                      <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters} disabled={!hasActiveFilters}>Azzera ricerca e filtri</Button>
-                      <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                {columnsBtn}{exportBtn}
-              </div>
-              {viewToggle}
-            </div>
-
-            {/* Mobile: niente esportazione o colonne nella vista a card. */}
-          </>
-        );
-      })()}
+            </PopoverContent>
+          </Popover>
+        )}
+      </BarraElenco>
 
       <CompanyReadNotice sources={secondarySources} legacyUsers={!usersError && !usersLoading && userCountsData.mode === "total-only"} />
       {/* Bulk Actions Bar */}
@@ -1524,67 +1374,11 @@ export default function CompaniesList() {
 
       {permissions.bulk_actions && <AssignCompanyGroup companyIds={[...selectedIds]} />}
 
-      {/* Saved Views */}
-      {(savedViews.length > 0 || hasActiveFilters) && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {savedViews.map((view) => (
-            <div key={view.name} className="flex items-center gap-0.5">
-              <Button variant="outline" size="sm" className="h-7 text-xs rounded-r-none border-r-0" onClick={() => loadView(view)}>
-                {view.name}
-              </Button>
-              <Button variant="outline" size="sm" className="h-7 w-7 px-0 rounded-l-none text-muted-foreground hover:text-destructive" onClick={() => deleteView(view.name)} aria-label={`Rimuovi vista ${view.name}`}>
-                <X className="h-3 w-3" />
-              </Button>
-            </div>
-          ))}
-          {hasActiveFilters && (
-            saveViewOpen ? (
-              <div className="flex items-center gap-1">
-                <Input
-                  autoFocus
-                  className="h-7 text-xs w-36"
-                  placeholder="Nome vista..."
-                  aria-label="Nome della vista aziende"
-                  value={saveViewName}
-                  onChange={(e) => setSaveViewName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") saveCurrentView(); if (e.key === "Escape") setSaveViewOpen(false); }}
-                />
-                <Button size="sm" className="h-7 text-xs" onClick={saveCurrentView} disabled={!saveViewName.trim()}>Salva</Button>
-                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSaveViewOpen(false)}>Annulla</Button>
-              </div>
-            ) : (
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSaveViewOpen(true)}>
-                + Salva vista
-              </Button>
-            )
-          )}
-        </div>
-      )}
-
-      <CompanyFilterPresets activePreset={activePreset} onClearPreset={clearAllFilters} presets={filterPresets} />
-
-      <div className="flex flex-col gap-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-        <span>
-          {filtersError ? "Risultati non disponibili per i filtri selezionati" : isLoading || filtersLoading || searchPending
-            ? "Caricamento aziende..."
-            : `Mostro ${Math.min((currentPage - 1) * SERVER_PAGE_SIZE + 1, serverTotalCount)}-${Math.min(currentPage * SERVER_PAGE_SIZE, serverTotalCount)} di ${serverTotalCount} aziende`}
-        </span>
-        {selectedIds.size > 0 && (
-          <Badge variant="secondary" className="w-fit">
-            {selectedIds.size} selezionate nella pagina
-          </Badge>
-        )}
-      </div>
-
-      {/* Active Filter Chips */}
-      {hasActiveFilters && !isLoading && (
-        <CompanyActiveFilters
-          filters={activeFiltersList}
-          totalCount={summaryError || summaryLoading ? null : allCompaniesSummary.length}
-          filteredCount={listBlocked || isLoading ? null : serverTotalCount}
-          onClearAll={clearAllFilters}
-        />
-      )}
+      <p role="status" className="sr-only">
+        {filtersError ? "Risultati non disponibili per i filtri selezionati" : isLoading || filtersLoading || searchPending
+          ? "Caricamento aziende..."
+          : `${serverTotalCount} aziende nell'elenco`}
+      </p>
 
       {filtersError ? (
         <div className="space-y-3"><AdminReadPanel title="Dati necessari ai filtri" error={true} fetching={secondarySources.some(source => source.fetching)} onRetry={retrySecondary} /><Button type="button" variant="outline" onClick={clearAllFilters}>Rimuovi filtri e mostra le aziende</Button></div>
@@ -1639,76 +1433,52 @@ export default function CompaniesList() {
         <CompanyPipelineView
           companies={pagedCompanies.map((c) => ({
             ...c,
-            subscription_plans: c.subscription_plans as { name: string; price_monthly: number } | null,
+            subscription_plans: c.subscription_plans as { id: string; name: string; price_monthly: number; price_yearly?: number | null } | null,
           }))}
+          totale={serverTotalCount}
+          per={dividiPer}
+          accessi={accessAvailable ? lastAccessData : null}
           healthScores={isServerHealthError ? {} : healthData}
+          staff={id => (splitCountsAvailable ? userCounts[id] ?? 0 : null)}
+          commesse={id => (ordersAvailable ? orderStats[id]?.count ?? 0 : null)}
+          accesso={id => (accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[id] ?? null} /> : <span className="text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>)}
+          indirizzo={id => clientDetailHref(id, indirizzoLista)}
+          azioni={company => (
+            <>
+              <CompanyQuickActions company={company} permissions={permissions} onDelete={permissions.super_admin ? () => setDeletionTarget({ id: company.id, name: company.name }) : undefined} />
+              <Button variant="ghost" size="icon" className="h-7 w-7 text-primary dark:text-blue-300" aria-label={`Accedi come ${company.name}`}
+                onClick={(e) => handleImpersonate(e, company.id, company.name)} disabled={!permissions.impersonation} title="Accedi come questa azienda">
+                <LogIn className="h-4 w-4" />
+              </Button>
+            </>
+          )}
         />
       ) : isMobile ? (
         /* ─── Mobile Card View ─── */
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           {pagedCompanies.map((company) => {
-            const status = (company.status || "trial") as CompanyStatus;
-            const cfg = statusConfig[status] || statusConfig.trial;
             const plan = company.subscription_plans as { id: string; name: string; price_monthly: number } | null;
-            const countsAsRevenue = isRevenueEligibleCompany(company);
-            const monthlyRevenue = getCompanyMonthlyRevenue(company);
-            const hd = !isServerHealthError && !isServerHealthLoading ? healthData[company.id] : undefined;
             return (
-              <Card
+              <Link
                 key={company.id}
-                className="active:scale-[0.99] transition-transform cursor-pointer"
-                role="link"
-                tabIndex={0}
-                aria-label={`Apri azienda ${company.name}`}
-                onKeyDown={(event) => { if (event.key === "Enter") navigate(clientDetailHref(company.id, searchParams.toString())); }}
-                onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}
+                to={clientDetailHref(company.id, indirizzoLista)}
+                className="flex items-center gap-2.5 rounded-lg border bg-card px-2.5 py-2 active:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <CardContent className="p-3">
-                  <div className="flex items-start gap-3">
-                    {company.logo_url ? (
-                      <img width={40} height={40} loading="lazy" src={company.logo_url} alt={company.name} className="h-10 w-10 rounded-xl object-cover shrink-0" />
-                    ) : (
-                      <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                        <Building2 className="h-5 w-5 text-primary" />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="font-semibold text-sm truncate">{company.name}</p>
-                        <ChevronRightIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-                      </div>
-                      <p className="text-xs text-muted-foreground truncate">{company.email}</p>
-                        {permissions.super_admin && <p className="text-xs text-muted-foreground truncate">Responsabile: {clientOwnerLabel(company.id)}</p>}
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <Badge variant={cfg.variant} className="text-[10px] px-1.5 py-0">{cfg.label}</Badge>
-                        {resellerIdSet.has(company.id) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 bg-violet-50 text-violet-700">Rivenditore{parentNameByChild[company.id] ? ` · ${parentNameByChild[company.id]}` : ""}</Badge>}
-                        {producerIdSet.has(company.id) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-violet-300 bg-violet-50 text-violet-700">Produttore</Badge>}
-                        {accountantIdSet.has(company.id) && <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-teal-300 bg-teal-50 text-teal-700">Studio{accountantFirmByCompany[company.id] ? ` · ${accountantFirmByCompany[company.id]}` : ""}</Badge>}
-                        {plan && <Badge variant="outline" className="text-[10px] px-1.5 py-0">{plan.name}</Badge>}
-                        {plan && (
-                          <span className={`text-xs font-semibold ${countsAsRevenue ? "text-emerald-600" : "text-muted-foreground"}`}>
-                            {countsAsRevenue ? `${formatCurrency(monthlyRevenue)}/m` : "MRR escluso"}
-                          </span>
-                        )}
-                        {hd && (
-                          <Badge variant="outline" className={`text-[10px] px-1.5 py-0 ${
-                            hd.health === "healthy" ? "border-green-500/30 text-green-700 bg-green-50" :
-                            hd.health === "at_risk" ? "border-amber-500/30 text-amber-700 bg-amber-50" :
-                            "border-red-500/30 text-red-700 bg-red-50"
-                          }`}>
-                            {HEALTH_LABELS_MAP[hd.health]} · {hd.score}
-                          </Badge>
-                        )}
-                      </div>
-                      {/* Ultimo accesso — info chiave per "ferme da X giorni" check rapido */}
-                      <div className="flex items-center gap-2 text-xs text-muted-foreground mt-2">
-                        <span>Ultimo accesso</span>
-                        {accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] ?? null} /> : <span className="text-xs text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+                <LogoCliente azienda={company} grande />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">{company.name}</span>
+                    <StatoCliente stato={company.status || "trial"} />
+                  </span>
+                  <span className="mt-1 flex items-center justify-between gap-2 text-xs">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <PianoCliente piano={plan} />
+                      <span className="shrink-0"><CanoneCliente azienda={company} importo={getCompanyMonthlyRevenue(company)} conta={isRevenueEligibleCompany(company)} /></span>
+                    </span>
+                    {accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] ?? null} /> : <span className="text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}
+                  </span>
+                </span>
+              </Link>
             );
           })}
           {totalPages > 1 && (
@@ -1731,168 +1501,40 @@ export default function CompaniesList() {
         </div>
       ) : (
         <>
-          {/* MOBILE VIEW (<md): card list — la tabella a 13 colonne è impraticabile
-              su mobile anche con scroll orizzontale. Mostriamo le info essenziali
-              in card cliccabili + checkbox + kebab azioni. */}
-          <div className="md:hidden space-y-2">
-            {pagedCompanies.map((company) => {
-              const status = (company.status || "trial") as CompanyStatus;
-              const cfg = statusConfig[status] || statusConfig.trial;
-              const plan = company.subscription_plans as { id: string; name: string; price_monthly: number; price_yearly?: number | null } | null;
-              const monthlyRevenue = getCompanyMonthlyRevenue(company);
-              const countsAsRevenue = isRevenueEligibleCompany(company);
-              const isSelected = selectedIds.has(company.id);
-              return (
-                <Card
-                  key={company.id}
-                  className={`cursor-pointer active:scale-[0.99] transition-transform ${isSelected ? "border-primary/50 bg-primary/5" : ""}`}
-                  onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}
-                >
-                  <CardContent className="p-3 space-y-2">
-                    <div className="flex items-start gap-3">
-                      <div onClick={(e) => e.stopPropagation()} className="pt-1">
-                        <Checkbox
-                          checked={isSelected}
-                          onCheckedChange={() => toggleSelect(company.id)}
-                          aria-label={`Seleziona ${company.name}`}
-                        />
-                      </div>
-                      {company.logo_url ? (
-                        <img width={40} height={40} loading="lazy" src={company.logo_url} alt={company.name} className="h-10 w-10 rounded-lg object-cover shrink-0" />
-                      ) : (
-                        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                          <Building2 className="h-5 w-5 text-primary" />
-                        </div>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <p className="font-medium truncate">{company.name}</p>
-                          {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
-                          {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-teal-300 bg-teal-50 text-teal-700" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
-                          {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
-                        </div>
-                        <p className="text-xs text-muted-foreground truncate">{company.email}</p>
-                        {permissions.super_admin && <p className="text-xs text-muted-foreground truncate">Responsabile: {clientOwnerLabel(company.id)}</p>}
-                      </div>
-                      <div onClick={(e) => e.stopPropagation()}>
-                        <Select
-                          value={status}
-                          disabled={updateStatusMutation.isPending || !permissions.bulk_actions}
-                          onValueChange={(v) => updateStatusMutation.mutate({ id: company.id, status: v })}
-                        >
-                          <SelectTrigger className="h-7 w-auto text-xs border-0 shadow-none px-1.5">
-                            <Badge variant={cfg.variant} className="text-[10px]">{cfg.label}</Badge>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="trial">Trial</SelectItem>
-                            <SelectItem value="active">Attivo</SelectItem>
-                            <SelectItem value="suspended">Sospeso</SelectItem>
-                            <SelectItem value="expired">Scaduto</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-xs pl-12">
-                      {plan && (
-                        <span className="inline-flex items-center gap-1">
-                          <Badge variant="outline" className="text-[10px]">{plan.name}</Badge>
-                          {countsAsRevenue && (
-                            <span className="font-medium tabular-nums">{formatCurrency(monthlyRevenue)}/m</span>
-                          )}
-                        </span>
-                      )}
-                      {splitCountsAvailable && (userCounts[company.id] ?? 0) > 0 && (
-                        <span className="text-muted-foreground inline-flex items-center gap-0.5">
-                          <Users className="h-3 w-3" /> {userCounts[company.id]}
-                        </span>
-                      )}
-                      {ordersAvailable && (orderStats[company.id]?.count ?? 0) > 0 && (
-                        <span className="text-muted-foreground tabular-nums">
-                          {orderStats[company.id]?.count} ordini
-                        </span>
-                      )}
-                      {accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] || null} /> : <span className="text-xs text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 pt-1 border-t" onClick={(e) => e.stopPropagation()}>
-                      <CompanyQuickActions company={company} permissions={permissions} onDelete={permissions.super_admin ? () => setDeletionTarget({ id: company.id, name: company.name }) : undefined} />
-                      <div className="flex items-center gap-1">
-                        <Button variant="ghost" size="sm" className="h-8 px-2" onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}>
-                          <ExternalLink className="h-3.5 w-3.5 mr-1" />
-                          <span className="text-xs">Apri</span>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-8 px-2"
-                          onClick={(e) => handleImpersonate(e, company.id, company.name)}
-                          disabled={!permissions.impersonation}
-                        >
-                          <LogIn className="h-3.5 w-3.5 mr-1" />
-                          <span className="text-xs">Accedi</span>
-                        </Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            {totalPages > 1 && (
-              <div className="flex items-center justify-between px-2 py-2 text-xs text-muted-foreground">
-                <span className="tabular-nums">
-                  {(currentPage - 1) * SERVER_PAGE_SIZE + 1}–{Math.min(currentPage * SERVER_PAGE_SIZE, serverTotalCount)} / {serverTotalCount}
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} disabled={currentPage === 1}>
-                    <ChevronLeft className="h-4 w-4" />
-                  </Button>
-                  <span className="px-1 tabular-nums">{currentPage}/{totalPages}</span>
-                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>
-                    <ChevronRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* DESKTOP VIEW (>=md): tabella completa con scroll orizzontale */}
-          <Card className="hidden md:block">
+          {/* Da 768 px: ogni cliente su una riga sola. Scorre di lato solo se la persona aggiunge colonne che non entrano. */}
+          <Card>
           <CardContent className="p-0 overflow-x-auto">
-            <Table aria-label="Elenco aziende" className="min-w-[760px]">
-              <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 dark:bg-slate-900/70 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-500 dark:[&_th]:text-slate-400">
+            <Table aria-label="Elenco aziende" wrapperClassName="[container-type:inline-size]" style={{ minWidth: minimaTabella(visibleCols) }} className="table-fixed [&_tr[data-cliente]>td]:whitespace-nowrap [&_tr[data-cliente]>td]:px-2 [&_tr[data-cliente]>td]:py-1 [&_th]:h-9 [&_th]:whitespace-nowrap [&_th]:px-2">
+              <TableHeader className="sticky top-0 z-10 bg-slate-50/95 backdrop-blur supports-[backdrop-filter]:bg-slate-50/80 dark:bg-slate-900/70 [&_th]:text-[11px] [&_th]:font-semibold [&_th]:uppercase [&_th]:tracking-wide [&_th]:text-slate-600 dark:[&_th]:text-slate-400">
                 <TableRow className="border-b-2 border-slate-200 hover:bg-transparent dark:border-slate-700">
-                  <TableHead className="w-10 px-2">
+                  <TableHead className="w-9">
                     <Checkbox
                       checked={pagedCompanies.length > 0 && pagedCompanies.every((c) => selectedIds.has(c.id))}
                       onCheckedChange={toggleSelectAll}
                       title={`Seleziona tutte le ${pagedCompanies.length} aziende in questa pagina`}
                     />
                   </TableHead>
-                  <TableHead className="w-10"><span className="sr-only">Espandi dettagli</span></TableHead>
-                  <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("name")}>
-                    <span className="inline-flex items-center">Azienda<SortIcon col="name" sortKey={sortKey} sortDir={sortDir} /></span>
-                  </TableHead>
-                  {col("sector") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("sector")}><span className="inline-flex items-center">Settore<SortIcon col="sector" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("plan") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("plan")}><span className="inline-flex items-center">Piano<SortIcon col="plan" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("mrr") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("mrr")}><span className="inline-flex items-center">MRR pagante<SortIcon col="mrr" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("status")}>
-                    <span className="inline-flex items-center">Stato<SortIcon col="status" sortKey={sortKey} sortDir={sortDir} /></span>
-                  </TableHead>
-                  {col("users") && <TableHead className="text-center cursor-pointer select-none" onClick={() => toggleSort("users")} title="Utenti staff dell'azienda (admin, dipendenti, operai, venditori, subappaltatori)"><span className="inline-flex items-center"><Users className="h-3 w-3 mr-1" />Staff<SortIcon col="users" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("customers") && <TableHead className="text-center cursor-pointer select-none" onClick={() => toggleSort("customers")} title="Clienti finali registrati nel portale dell'azienda"><span className="inline-flex items-center"><Users className="h-3 w-3 mr-1" />Clienti<SortIcon col="customers" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("orders") && <TableHead className="text-center cursor-pointer select-none" onClick={() => toggleSort("orders")}><span className="inline-flex items-center">Ordini<SortIcon col="orders" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("lastAccess") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("lastAccess")}><span className="inline-flex items-center">Ultimo Accesso<SortIcon col="lastAccess" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("trial") && <TableHead className="cursor-pointer select-none" onClick={() => toggleSort("trial")}><span className="inline-flex items-center">Trial / Scadenza<SortIcon col="trial" sortKey={sortKey} sortDir={sortDir} /></span></TableHead>}
-                  {col("health") && <TableHead className="text-center"><span className="inline-flex items-center"><Heart className="h-3 w-3 mr-1" />Attività</span></TableHead>}
-                  {col("tags") && <TableHead>Tag</TableHead>}
-                  <TableHead className="text-right">Azioni</TableHead>
+                  <TableHead className="w-8"><span className="sr-only">Espandi dettagli</span></TableHead>
+                  <TitoloColonna {...ordina("name")} className="sticky left-0 z-[2] bg-slate-50 dark:bg-slate-900">Azienda</TitoloColonna>
+                  {col("plan") && <TitoloColonna {...ordina("plan")} larghezza={largo("plan")}>Piano</TitoloColonna>}
+                  {col("mrr") && <TitoloColonna {...ordina("mrr")} larghezza={largo("mrr")} title="Quanto paga al mese (MRR)">Canone</TitoloColonna>}
+                  <TitoloColonna {...ordina("status")} larghezza={104}>Stato</TitoloColonna>
+                  {col("users") && <TitoloColonna {...ordina("users")} larghezza={largo("users")} centro title="Persone dell'azienda: amministratori, dipendenti, operai, venditori, subappaltatori">Staff</TitoloColonna>}
+                  {col("customers") && <TitoloColonna {...ordina("customers")} larghezza={largo("customers")} centro title="Clienti finali registrati nel portale dell'azienda">Clienti</TitoloColonna>}
+                  {col("orders") && <TitoloColonna {...ordina("orders")} larghezza={largo("orders")} centro title="Commesse create dall'azienda">Commesse</TitoloColonna>}
+                  {col("lastAccess") && <TitoloColonna {...ordina("lastAccess")} larghezza={largo("lastAccess")} title="Ultimo accesso di una persona dell'azienda">Accesso</TitoloColonna>}
+                  {col("trial") && <TitoloColonna {...ordina("trial")} larghezza={largo("trial")} title="Cliente dal, oppure giorni di prova rimasti. L'ordine segue la scadenza della prova">Dal / prova</TitoloColonna>}
+                  {col("health") && <TitoloColonna larghezza={largo("health")} title="Punteggio di utilizzo dell'azienda">Attività</TitoloColonna>}
+                  {col("owner") && <TitoloColonna larghezza={largo("owner")}>Responsabile</TitoloColonna>}
+                  {col("email") && <TitoloColonna larghezza={largo("email")}>Email</TitoloColonna>}
+                  {col("sector") && <TitoloColonna {...ordina("sector")} larghezza={largo("sector")}>Settore</TitoloColonna>}
+                  {col("tags") && <TitoloColonna larghezza={largo("tags")}>Etichette</TitoloColonna>}
+                  <TableHead style={{ width: 76 }}><span className="sr-only">Azioni</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {pagedCompanies.map((company) => {
                   const status = (company.status || "trial") as CompanyStatus;
-                  const cfg = statusConfig[status] || statusConfig.trial;
                   const plan = company.subscription_plans as { id: string; name: string; price_monthly: number; price_yearly?: number | null } | null;
                   const monthlyRevenue = getCompanyMonthlyRevenue(company);
                   const countsAsRevenue = isRevenueEligibleCompany(company);
@@ -1901,108 +1543,66 @@ export default function CompaniesList() {
 
                   return (
                     <React.Fragment key={company.id}>
-                       <TableRow className={`cursor-pointer ${selectedIds.has(company.id) ? "bg-primary/5" : ""}`} onClick={() => navigate(clientDetailHref(company.id, searchParams.toString()))}>
-                        <TableCell className="w-10 px-2" onClick={(e) => e.stopPropagation()}>
+                       <TableRow data-cliente={company.id} className={`group cursor-pointer ${selectedIds.has(company.id) ? "bg-primary/5" : ""}`} onClick={() => navigate(clientDetailHref(company.id, indirizzoLista))}>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedIds.has(company.id)}
                             aria-label={`Seleziona ${company.name}`}
                             onCheckedChange={() => toggleSelect(company.id)}
                           />
                         </TableCell>
-                        <TableCell className="w-10 px-2">
+                        <TableCell className="!px-0">
                           <Button variant="ghost" size="icon" aria-label={`${isExpanded ? "Comprimi" : "Espandi"} dettagli ${company.name}`} aria-expanded={isExpanded} className="h-7 w-7" onClick={(e) => { e.stopPropagation(); setExpandedId(isExpanded ? null : company.id); }}>
                             <ChevronDown className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? "rotate-180" : ""}`} />
                           </Button>
                         </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            {company.logo_url ? (
-                              <img width={32} height={32} loading="lazy" src={company.logo_url} alt={company.name} className="h-8 w-8 rounded-lg object-cover" />
-                            ) : (
-                              <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center">
-                                <Building2 className="h-4 w-4 text-primary" />
-                              </div>
-                            )}
-                            <div>
-                              <div className="flex items-center gap-1.5">
-                                <p className="font-medium">{company.name}</p>
-                                {groups.filter(g => g.companyIds.includes(company.id)).map(g => <button key={g.name} onClick={e => { e.stopPropagation(); setFilter({ group: g.name }); }} title={`Mostra le aziende del gruppo ${g.name}`}><Badge variant="secondary">{g.name}</Badge></button>)}
-                                {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
-                                {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-teal-300 bg-teal-50 text-teal-700" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
-                                {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
-                              </div>
-                              <p className="text-xs text-muted-foreground">{company.email}</p>
-                              {permissions.super_admin && <p className="text-xs text-muted-foreground">Responsabile: {clientOwnerLabel(company.id)}</p>}
-                            </div>
+                        {/* Il nome resta fermo quando si scorre di lato: serve un fondo pieno, senza trasparenze. */}
+                        <TableCell className={cn("sticky left-0 z-[1] bg-card group-hover:[background-image:linear-gradient(hsl(var(--muted)/0.5),hsl(var(--muted)/0.5))]", selectedIds.has(company.id) && "[background-image:linear-gradient(hsl(var(--primary)/0.05),hsl(var(--primary)/0.05))]")}>
+                          <div className="flex min-w-0 items-center gap-2">
+                            <span className="shrink-0 max-[899px]:hidden"><LogoCliente azienda={company} /></span>
+                            <Link to={clientDetailHref(company.id, indirizzoLista)} onClick={(e) => e.stopPropagation()} title={[company.name, company.email, ...groups.filter(g => g.companyIds.includes(company.id)).map(g => `Gruppo ${g.name}`)].filter(Boolean).join(" · ")}
+                              className="truncate rounded font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{company.name}</Link>
+                            {groups.filter(g => g.companyIds.includes(company.id)).map(g => <button key={g.name} type="button" className="hidden max-w-24 min-[1600px]:block shrink-0 truncate rounded bg-slate-200 px-1 text-[10px] font-medium leading-4 text-slate-800 dark:bg-slate-700 dark:text-slate-100" onClick={e => { e.stopPropagation(); setFilter({ group: g.name }); }} title={`Mostra le aziende del gruppo ${g.name}`}>{g.name}</button>)}
+                            {resellerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title={`Rivenditore di ${parentNameByChild[company.id] || "—"}`}>Riv.</Badge>}
+                            {accountantIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-teal-300 bg-teal-50 text-teal-700" title={`Studio: ${accountantFirmByCompany[company.id] || "—"}`}>Studio</Badge>}
+                            {producerIdSet.has(company.id) && <Badge variant="outline" className="h-4 shrink-0 px-1 text-[10px] border-violet-300 bg-violet-50 text-violet-700" title="Fabbrica white-label (accessi da produttore)">Prod.</Badge>}
                           </div>
                         </TableCell>
-                        {col("sector") && <TableCell><Badge variant="secondary">{sectorLabels[company.sector] || company.sector}</Badge></TableCell>}
-                        {col("plan") && <TableCell>{plan ? <Badge variant="outline">{plan.name}</Badge> : <span className="text-sm text-muted-foreground">—</span>}</TableCell>}
-                        {col("mrr") && (
-                          <TableCell>
-                            {plan ? (
-                              <div className="flex flex-col gap-1">
-                                <span className={`text-sm font-medium ${countsAsRevenue ? "" : "text-muted-foreground"}`}>
-                                  {countsAsRevenue ? formatCurrency(monthlyRevenue) : "Escluso"}
-                                </span>
-                                {!countsAsRevenue && monthlyRevenue > 0 && (
-                                  <span className="text-[10px] text-muted-foreground">
-                                    Piano {formatCurrency(monthlyRevenue)}
-                                  </span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-sm text-muted-foreground">—</span>
-                            )}
-                          </TableCell>
-                        )}
+                        {col("plan") && <TableCell><PianoCliente piano={plan} /></TableCell>}
+                        {col("mrr") && <TableCell><CanoneCliente azienda={company} importo={monthlyRevenue} conta={countsAsRevenue} /></TableCell>}
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           <Select
                             value={status}
                             disabled={updateStatusMutation.isPending || !permissions.bulk_actions}
                             onValueChange={(v) => updateStatusMutation.mutate({ id: company.id, status: v })}
                           >
-                            <SelectTrigger className="h-7 w-[110px] text-xs border-0 shadow-none px-1">
-                              <Badge variant={cfg.variant}>{cfg.label}</Badge>
+                            <SelectTrigger aria-label={`Stato di ${company.name}`} className="h-7 w-auto gap-1 border-0 bg-transparent px-0 text-xs shadow-none">
+                              <StatoCliente stato={status} />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="trial">Trial</SelectItem>
+                              <SelectItem value="trial">In prova</SelectItem>
                               <SelectItem value="active">Attivo</SelectItem>
                               <SelectItem value="suspended">Sospeso</SelectItem>
                               <SelectItem value="expired">Scaduto</SelectItem>
                             </SelectContent>
                           </Select>
                         </TableCell>
-                        {col("users") && <TableCell className="text-center"><span className="text-sm font-medium">{splitCountsAvailable ? userCounts[company.id] ?? 0 : usersLoading ? "…" : "N/D"}</span></TableCell>}
-                        {col("customers") && <TableCell className="text-center"><span className="text-sm font-medium">{splitCountsAvailable ? customerCounts[company.id] ?? 0 : usersLoading ? "…" : "N/D"}</span></TableCell>}
-                        {col("orders") && <TableCell className="text-center"><span className="text-sm font-medium">{ordersAvailable ? orderStats[company.id]?.count ?? 0 : ordersLoading ? "…" : "N/D"}</span></TableCell>}
+                        {col("users") && <TableCell className="text-center font-medium tabular-nums" title={splitCountsAvailable ? `${userCounts[company.id] ?? 0} staff, ${customerCounts[company.id] ?? 0} clienti del portale` : undefined}>{splitCountsAvailable ? userCounts[company.id] ?? 0 : usersLoading ? "…" : "N/D"}</TableCell>}
+                        {col("customers") && <TableCell className="text-center font-medium tabular-nums">{splitCountsAvailable ? customerCounts[company.id] ?? 0 : usersLoading ? "…" : "N/D"}</TableCell>}
+                        {col("orders") && <TableCell className="text-center font-medium tabular-nums" title={ordersAvailable && orderStats[company.id] ? `Valore totale ${formatCurrency(orderStats[company.id].totalValue)}` : undefined}>{ordersAvailable ? orderStats[company.id]?.count ?? 0 : ordersLoading ? "…" : "N/D"}</TableCell>}
                         {col("lastAccess") && <TableCell>{accessAvailable ? <LastAccessBadge lastAccess={lastAccessData[company.id] || null} /> : <span className="text-xs text-muted-foreground">{isLastAccessLoading ? "…" : "N/D"}</span>}</TableCell>}
-                        {col("trial") && <TableCell><TrialBadge company={company} /></TableCell>}
-                        {col("health") && <TableCell className="text-center">
-                          {(() => {
-                            if (isServerHealthError || isServerHealthLoading) return <span className="text-xs text-muted-foreground">{isServerHealthLoading ? "…" : "N/D"}</span>;
-                            const hd = !isServerHealthError && !isServerHealthLoading ? healthData[company.id] : undefined;
-                            if (!hd) return <span className="text-xs text-muted-foreground">—</span>;
-                            const colors: Record<string, string> = { healthy: "bg-green-500/10 text-green-700 border-green-500/30", at_risk: "bg-amber-500/10 text-amber-700 border-amber-500/30", critical: "bg-red-500/10 text-red-700 border-red-500/30" };
-                            const labels: Record<string, string> = { healthy: "In salute", at_risk: "A rischio", critical: "Critico" };
-                            return <Badge variant="outline" className={`text-xs ${colors[hd.health]}`}>{labels[hd.health]} {hd.score}</Badge>;
-                          })()}
-                        </TableCell>}
-                        {col("tags") && <TableCell><CompanyTagsCell companyId={company.id} tags={companyTags[company.id] || []} /></TableCell>}
-                        <TableCell className="text-right">
+                        {col("trial") && <TableCell><DataCliente azienda={company} /></TableCell>}
+                        {col("health") && <TableCell>{isServerHealthError || isServerHealthLoading ? <span className="text-xs text-muted-foreground">{isServerHealthLoading ? "…" : "N/D"}</span> : <SaluteCliente salute={healthData[company.id]} />}</TableCell>}
+                        {col("owner") && <TableCell><p className={`truncate text-xs ${clientOwnerLabel(company.id) === "Non assegnato" ? "text-muted-foreground" : "font-medium"}`} title={clientOwnerLabel(company.id)}>{clientOwnerLabel(company.id)}</p></TableCell>}
+                        {col("email") && <TableCell><p className="truncate text-xs text-muted-foreground" title={company.email}>{company.email || "—"}</p></TableCell>}
+                        {col("sector") && <TableCell><p className="truncate text-xs">{sectorLabels[company.sector] || company.sector}</p></TableCell>}
+                        {col("tags") && <TableCell className="overflow-hidden"><CompanyTagsCell companyId={company.id} tags={companyTags[company.id] || []} /></TableCell>}
+                        <TableCell>
                           <div className="flex items-center justify-end gap-1">
                             <CompanyQuickActions company={company} permissions={permissions} onDelete={permissions.super_admin ? () => setDeletionTarget({ id: company.id, name: company.name }) : undefined} />
-                            <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigate(clientDetailHref(company.id, searchParams.toString())); }}>
-                              <ExternalLink className="h-4 w-4 mr-1" />Apri
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={(e) => handleImpersonate(e, company.id, company.name)}
-                              disabled={!permissions.impersonation}
-                              title="Accedi come azienda con conferma di sicurezza"
-                            >
-                              <LogIn className="h-4 w-4 mr-1" />Accedi
+                            <Button variant="ghost" size="icon" className="h-7 w-7 text-primary dark:text-blue-300" aria-label={`Accedi come ${company.name}`}
+                              onClick={(e) => handleImpersonate(e, company.id, company.name)} disabled={!permissions.impersonation} title="Accedi come questa azienda">
+                              <LogIn className="h-4 w-4" />
                             </Button>
                           </div>
                         </TableCell>
@@ -2016,13 +1616,17 @@ export default function CompaniesList() {
                         } | null;
                         return (
                           <TableRow className="bg-muted/30 hover:bg-muted/30">
-                            <TableCell colSpan={5 + visibleCols.length} className="p-4">
+                            <TableCell colSpan={5 + visibleCols.length} className="p-0">
+                              {/* Largo quanto si vede, non quanto la tabella: così non si scorre di lato per leggerlo. */}
+                              <div className="sticky left-0 w-[100cqw] border-l-4 border-blue-400 p-3">
                               <CompanyExpandedRow
                                 company={company}
+                                lista={indirizzoLista}
                                 orderStats={orderStats[company.id]}
                                 ordersAvailable={ordersAvailable}
                                 activityAvailable={activityAvailable && rawHealthRows.some(row => row.company_id === company.id)}
                                 staffCount={splitCountsAvailable ? userCounts[company.id] ?? 0 : null}
+                                portalCount={splitCountsAvailable ? customerCounts[company.id] ?? 0 : null}
                                 healthData={!isServerHealthError && !isServerHealthLoading ? healthData[company.id] : undefined}
                                 planLimits={expandedPlan ? { max_orders: expandedPlan.max_orders, max_users: expandedPlan.max_users } : undefined}
                                 planInfo={expandedPlan ? {
@@ -2034,6 +1638,7 @@ export default function CompaniesList() {
                                 latestNote={latestNotes[company.id]}
                                 tags={companyTags[company.id] || []}
                               />
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -2076,6 +1681,6 @@ export default function CompaniesList() {
         </>
       )}
       {deletionTarget && <CompanyDeleteDialog key={deletionTarget.id} companyId={deletionTarget.id} companyName={deletionTarget.name} open onOpenChange={open => { if (!open) setDeletionTarget(null); }} onDelete={deleteSelectedCompany} />}
-    </div>
+    </PaginaAzienda>
   );
 }

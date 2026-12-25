@@ -117,7 +117,17 @@ await run("set app.who='staff'");
 await add("no", "reject", "admin", "second");
 await run("set app.who='admin'");
 await assert.rejects(close());
-await add("withdraw", "cancel", "admin", "second");
+const resend = (key,recipient) => run(`insert into task_actions(id,task_id,kind,recipient,reference_id,subject) values
+(md5('${key}')::uuid,md5('parent')::uuid,'review',md5('${recipient}')::uuid,null,'Misura'),
+(md5('withdraw')::uuid,md5('parent')::uuid,'cancel',md5('admin')::uuid,md5('second')::uuid,null)`);
+await assert.rejects(resend("bad-review","admin"));
+await assert.rejects(close());
+await resend("resubmitted","staff");
+await assert.rejects(resend("duplicate","staff"));
+await assert.rejects(close());
+await run("set app.who='staff'");
+await add("confirmed","approve","admin","resubmitted");
+await run("set app.who='admin'");
 await add("evidence", "photo", "admin");
 await assert.rejects(close());
 await run(

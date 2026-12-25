@@ -1,3 +1,8 @@
+import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { colonneEssenziali, leggiColonneUscite } from "@/lib/costi/colonneUscite";
+import { MarginiUscita, RevisioneUscita } from "./RevisioneUscita";
+import { ExpensePaymentDialog } from "@/components/orders/ExpensePaymentDialog";
 import { usePianoUscite } from "@/hooks/usePianoUscite";
 import { assegnaConto, nomeConto, risolviConto, type ContoUscita } from "@/lib/costi/contoUscita";
 import { SelettoreContoPiano } from "./SelettoreContoPiano";
@@ -5,17 +10,21 @@ import { SelettoreContoPiano } from "./SelettoreContoPiano";
  * Le uscite senza fattura: bollo, tassa, F24 di un cantiere. Stanno accanto alle fatture dei fornitori con
  * un'etichetta chiara, ma non sono fatture: fuori dal registro IVA e dai totali dei documenti.
  */
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, ChevronRight, Download, Paperclip, SlidersHorizontal, Plus, Receipt, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, Check, ChevronDown, Landmark, ChevronLeft, ChevronRight, Columns3, Download, Paperclip, Pencil, Search, SlidersHorizontal, Plus, Receipt, X } from "lucide-react";
 import { toast } from "sonner";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { erroreUscita, formDaUscita, meseMostrato, partiUguali, quoteInEuro, quoteInPercentuale, rigaUscita, type FormUscita } from "@/lib/costi/usciteSenzaFattura";
 import { scaricaCsv } from "@/lib/csv";
-import { confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, suggerisciConto, suggerimentiPerConto, SENZA_COMMESSA, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
-import { daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
+import { confrontaDocumenti, totaliVista, type PerConfronto, FILTRI_VUOTI, csvUscite, usciteSimili, SENZA_COMMESSA, SOGLIA_PICCOLE, filtraUscite, filtriAttivi, opzioniUscite, totaleUscite, type FiltriUscite, type OrdineUscite } from "@/lib/costi/filtriUscite";
+import { verificaUscita, type Riscontro } from "@/lib/costi/riscontroUscite";
+import { creaProposte } from "@/lib/costi/tipiUscita";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
+import { totaleConIva, daClassificare, leggiNoteUscita } from "@/lib/costi/dettaglioUscita";
 import { DettaglioUscitaSenzaFattura } from "@/components/fatturazione/DettaglioUscitaSenzaFattura";
 import { caricaAllegati, dimensioneLeggibile } from "@/components/fatturazione/AllegatiFattura";
 
@@ -39,11 +48,13 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const db = supabase as any;
 const NESSUNO = "__nessuno__";
+const ChiudiSpeseBancarie = lazy(() => import("@/components/tesoreria/ChiudiSpeseBancarie").then(m => ({ default: m.ChiudiSpeseBancarie })));
 class AggiornamentoParziale extends Error {}
 
 const VOCE_NUOVO_CONTO = "__nuovo_conto__";
 
 interface Uscita {
+  payment_method: string | null; paid_date: string | null;
   updated_at: string;
   conto_generale_id?: string | null;
   category: string | null;
@@ -58,12 +69,16 @@ interface Uscita {
  * conteggio e totale; l'elenco e «Nuova uscita» si aprono in una finestra.
  */
 export function UsciteSenzaFattura(props: PropsUscite) {
-  return <UsciteAzienda key={props.companyId} {...props} />;
+  const {user} = useAuth();
+  const chiave = "uscite-colonne-v1:" + props.companyId + ":" + (user?.id ?? "");
+  return <UsciteAzienda key={chiave} chiave={chiave} {...props} />;
 }
 type PropsUscite = { fatture?: PerConfronto[]; periodo?: string; moduloAperto?: boolean; onModuloChange?: (open: boolean) => void; companyId: string; puoModificare: boolean; variante?: "fascia" | "pillola" };
-function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: PropsUscite) {
+function UsciteAzienda({ chiave, fatture, periodo, companyId, puoModificare, variante = "fascia", moduloAperto, onModuloChange }: PropsUscite & {chiave:string}) {
   const t = useT();
   const qc = useQueryClient();
+  const permessi = usePermissions();
+  const [pagamento, setPagamento] = useState<string | null>(null);
   const [aperto, setAperto] = useState(false);
   const [dialogoLocale, setDialogoLocale] = useState(false);
   const dialogo = moduloAperto ?? dialogoLocale;
@@ -79,12 +94,16 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   // Un'uscita già registrata si riapre nella stessa finestra e si corregge (12/11/2026).
   const [inModifica, setInModifica] = useState<string | null>(null);
   const [scelta, scegli] = useState<ContoUscita>();
+  // Finché nessuno sceglie il conto, vale quello proposto dalla descrizione.
+  const [contoDeciso, setContoDeciso] = useState(false);
+  const campoImporto = useRef<HTMLInputElement>(null);
+  const [daBanca, setDaBanca] = useState(false);
   const piano = usePianoUscite(companyId, aperto || dialogo || !!dettaglio);
   // Il trigger accetta l’ID solo con la contabilità attiva. In modalità categorie
   // conserva codice e descrizione insieme, anche per conti con nomi uguali.
   const contiPiano = piano.isError || !piano.data ? undefined : piano.data.attiva ? piano.data.conti : null;
   const statoPiano = piano.isError ? <Button type="button" variant="outline" size="sm" onClick={() => void piano.refetch()}>{t("Piano dei conti non caricato")} · {t("Riprova")}</Button> : <span>{t("Caricamento…")}</span>;
-  const chiudi = () => { scegli(undefined); setDialogo(false); setForm(vuoto); setFile([]); setInModifica(null); };
+  const chiudi = () => { scegli(undefined); setContoDeciso(false); setDialogo(false); setForm(vuoto); setFile([]); setInModifica(null); };
   const apriModifica = (u: Uscita) => { scegli(undefined); setForm(formDaUscita(u)); setFile([]); setInModifica(u.id); setDialogo(true); };
   const cambiaCommessa = (i: number, id: string) => set("commesse", form.commesse.map((c, j) => (j === i ? { ...c, id } : c)));
   const inEuro = form.modoQuota === "euro";
@@ -100,7 +119,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const { data: uscite = [], isLoading: caricaUscite, isError: erroreUscite, refetch: rileggiUscite } = useQuery({
     queryKey: ["uscite-senza-fattura", companyId],
     queryFn: () => tutteLePagine<Uscita>((from, to) => db.from("company_costs")
-      .select("id, updated_at, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
+      .select("id, updated_at, name, category, conto_generale_id, amount, vat_rate, documento_data, due_date, paid_date, payment_method, documento_riferimento, mese_competenza, is_paid, notes, allocations, supplier_id, order_id, mezzo_id, suppliers(name), orders(order_code), mezzi(nome)")
       .eq("company_id", companyId).eq("senza_fattura", true).is("annullato_il", null).order("due_date", { ascending: false }).order("id").range(from, to)),
   });
   const { data: scelte } = useQuery({
@@ -121,8 +140,10 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
     }
   };
   const salva = useMutation({
-    mutationFn: async () => {
-      const riga: Record<string, unknown> = { ...rigaUscita(form, companyId), ...(scelta ? assegnaConto(scelta) : {}) };
+    mutationFn: async (_altra: boolean) => {
+      const proposto = contoProposto && contiPiano ? risolviConto(contiPiano, contoProposto.conto) : undefined;
+      const conto = scelta ?? proposto;
+      const riga: Record<string, unknown> = { ...rigaUscita(form, companyId), ...(conto ? assegnaConto(conto) : contoProposto ? { category: contoProposto.conto } : {}) };
       if (inModifica && contiPiano && !scelta) delete riga.category;
       const { data, error } = inModifica
         ? await db.from("company_costs").update(riga).eq("id", inModifica).eq("company_id", companyId).eq("senza_fattura", true).select("id").single()
@@ -137,11 +158,16 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
       }
       return { id, erroreFile, conFile: file.length, modificata: !!inModifica };
     },
-    onSuccess: ({ id, erroreFile, conFile, modificata }) => {
+    onSuccess: ({ id, erroreFile, conFile, modificata }, altra) => {
       const fatto = modificata ? t("Uscita aggiornata") : t("Uscita registrata");
       if (erroreFile) toast.warning(t("{fatto}, ma un documento non è stato caricato", { fatto }), { description: `${erroreFile} ${t("Riallegalo qui sotto.")}` });
       else toast.success(conFile ? t(conFile === 1 ? "{fatto} con il documento" : "{fatto} con {n} documenti", { fatto, n: conFile }) : fatto);
-      chiudi(); setAperto(true); setDettaglio(id);
+      // «Salva e aggiungi un'altra»: resta tutto tranne l'importo, che è la sola cosa che cambia tra
+      // due commissioni dello stesso tipo. Con un documento non caricato si va invece a riallegarlo.
+      if (altra && !erroreFile) {
+        setForm(f => ({ ...f, imponibile: "", riferimento: "", note: "", commesse: f.commesse.map(c => ({ id: c.id, pct: c.pct })) }));
+        setFile([]); campoImporto.current?.focus();
+      } else { chiudi(); setAperto(true); setDettaglio(id); }
       aggiornaCosti();
       void qc.invalidateQueries({ queryKey: ["fattura-allegati"] });
       void qc.invalidateQueries({ queryKey: ["fattura-allegati-conteggi"] });
@@ -192,7 +218,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
       }
       return gia ?? nome.trim();
     },
-    onSuccess: (nome) => { setNuovoConto(null); set("categoria", nome); },
+    onSuccess: (nome) => { setNuovoConto(null); set("categoria", nome); setContoDeciso(true); },
     onError: (e) => toast.error(t("Conto non aggiunto"), {
       description: e instanceof Error && /permission|policy|row-level/i.test(e.message)
         ? t("Per creare un conto di costo serve il permesso Costi o Gestione acquisti.")
@@ -209,13 +235,42 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
     }));
   }, [scelte]);
   const costo = costoAperto;
-  const contoForm = scelta ?? (contiPiano && risolviConto(contiPiano, form.categoria, uscite.find(u => u.id === inModifica)?.conto_generale_id));
-  const classificate = useMemo(() => contiPiano ? uscite.map(u => {
-    const conto = risolviConto(contiPiano, u.category, u.conto_generale_id);
-    return conto ? { ...u, category: nomeConto(conto) } : u;
-  }) : uscite, [uscite, contiPiano]);
+  const controlli = useQuery({
+    queryKey: ["uscite-senza-fattura", companyId, "riscontro", uscite.map(u => [u.id, u.updated_at])],
+    enabled: (aperto || !!dettaglio) && !!uscite.length,
+    retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async () => {
+      const risultato = new Map<string, Riscontro>();
+      for (let i = 0; i < uscite.length; i += 200) {
+        const ids = uscite.slice(i, i + 200).map(u => u.id);
+        const { data, error } = await db.rpc("riscontro_uscite", { p_company: companyId, p_ids: ids });
+        if (error) throw error;
+        for (const r of data as Riscontro[]) risultato.set(r.costo, r);
+        if (ids.some(id => !risultato.has(id))) throw new Error("Riscontro incompleto");
+      }
+      return risultato;
+    },
+  });
+  const riscontri = controlli.isError ? undefined : controlli.data;
+  const classificate = useMemo(() => uscite.map(u => {
+    const conto = contiPiano && risolviConto(contiPiano, u.category, u.conto_generale_id);
+    return { ...u, category: conto ? nomeConto(conto) : u.category, riscontro: verificaUscita(u, riscontri?.get(u.id), piano.data?.attiva) };
+  }), [uscite, contiPiano, riscontri, piano.data?.attiva]);
+  const nomiConti = conti.join("\n");
+  const proponi = useMemo(() => creaProposte(classificate, contiPiano, nomiConti.split("\n")), [classificate, contiPiano, nomiConti]);
+  const contoProposto = !inModifica && !contoDeciso && !scelta && daClassificare(form.categoria) && form.descrizione.trim() ? proponi({ name: form.descrizione, notes: null }) : null;
+  const contoForm = scelta ?? (contiPiano && contoProposto && risolviConto(contiPiano, contoProposto.conto)) ?? (contiPiano && risolviConto(contiPiano, form.categoria, uscite.find(u => u.id === inModifica)?.conto_generale_id));
+  const controllo = classificate.find(u => u.id === dettaglio)?.riscontro;
+  const apriUscita = async (id: string) => {
+    setDettaglio(id);
+    if (!puoModificare || riscontri?.get(id)?.letta !== false) return;
+    const { error } = await db.from("uscite_lette").insert({company_id: companyId, costo: id});
+    if (error && error.code !== "23505") toast.error(t("Controlli non disponibili"));
+    else await qc.invalidateQueries({ queryKey: ["uscite-senza-fattura", companyId, "riscontro"] });
+  };
+  const daVerificare = classificate.filter(u => u.riscontro.verifica).length;
   const nomiCommesse = useMemo(() => new Map((scelte?.commesse ?? []).map((r) => [r.id, [eGenerale(r) ? "Macrocommessa" : "Commessa", r.order_code, r.description].filter(Boolean).join(" · ")])), [scelte]);
-  const totale = uscite.reduce((s, u) => s + Number(u.amount ?? 0), 0);
+  const totale = totaliVista(uscite).totale;
   // Filtri, ricerca e ordinamento (11/12/2026): sulle righe già caricate.
   const [filtri, setFiltri] = useState<FiltriUscite>(FILTRI_VUOTI);
   const imposta = <K extends keyof FiltriUscite>(k: K, v: FiltriUscite[K]) => setFiltri((f) => ({ ...f, [k]: v }));
@@ -231,8 +286,6 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
   const tutteSelezionate = idVisibili.length > 0 && idVisibili.every((id) => selezionate.has(id));
   const attivaSelezione = (id: string) => setSelezionate((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [bloccoCommessa, setBloccoCommessa] = useState("");
-  const [altriFiltri, setAltriFiltri] = useState(false);
-  const filtriAltri = [filtri.fornitore, filtri.mezzo,filtri.anno, filtri.mese, filtri.origine, filtri.pagamento, filtri.ordine !== "data_desc" ? "x" : ""].filter(Boolean).length;
   // In blocco: a lotti da 100, sempre dentro l'azienda e solo uscite senza fattura.
   type Ripristino = { id: string; versione: string; prima: Record<string, unknown> };
   const [ultime, setUltime] = useState<Ripristino[]>([]);
@@ -255,7 +308,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
     onSettled: () => { setUltime([]); aggiornaCosti(); },
   });
   const applicaInBlocco = useMutation({
-    mutationFn: async ({ patch, ids: idsScelti }: { patch: Record<string, unknown>; ids?: string[] }) => {
+    mutationFn: async ({ patch, ids: idsScelti, accoda }: { patch: Record<string, unknown>; ids?: string[]; accoda?: boolean }) => {
       if (typeof patch.category === "string" && contiPiano !== null) {
         const c = contiPiano && risolviConto(contiPiano, patch.category, typeof patch.conto_generale_id === "string" ? patch.conto_generale_id : null);
         if (!c) throw new Error(t("Nessun conto trovato."));
@@ -264,8 +317,8 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
       if (ripristina.isPending) throw new Error(t("Attendi il ripristino in corso."));
       const ids = idsScelti ?? selezioneVisibile;
       const prima = new Map(uscite.map(u => [u.id, u]));
-      const ripristini: Ripristino[] = [];
-      setUltime([]);
+      // Più conti in un colpo solo sono UNA assegnazione: «Annulla» le riporta indietro tutte.
+      if (!accoda) setUltime([]);
       let fatte = 0;
       const passo = 30;
       for (let i = 0; i < ids.length; i += passo) {
@@ -279,13 +332,14 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           if (!i) throw error;
           throw new AggiornamentoParziale(t("Uscite aggiornate {n} su {tot}. Controlla l’elenco prima di riprovare.", { n: fatte, tot: ids.length }));
         }
+        const ripristini: Ripristino[] = [];
         for (const r of data ?? []) {
           const u = prima.get(r.id);
           if (!u?.updated_at || !r.updated_at || r.updated_at === u.updated_at) continue;
           ripristini.push({ id: u.id, versione: r.updated_at, prima: Object.fromEntries(
             Object.keys(patch).map(k => [k, u[k as keyof Uscita] ?? null])) });
         }
-        setUltime([...ripristini]);
+        setUltime(p => [...p, ...ripristini]);
         fatte += data?.length ?? 0;
       }
       if (fatte === 0) throw new Error(t("Uscite cambiate o non modificabili. Rileggi prima di riprovare."));
@@ -300,102 +354,208 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
       toast.error(t("Aggiornamento incompleto"), { description: e instanceof AggiornamentoParziale ? e.message : userErrorMessage(e, t("Controlla le uscite e riprova.")) });
     },
   });
-  // «Conti di solito»: le uscite ancora da classificare prendono il conto che le simili hanno già.
+  // Le uscite senza conto prendono quello delle simili o, per le spese di banca, quello che dice il nome.
   const suggerimenti = useMemo(() => {
-    const m = suggerimentiPerConto(classificate, visibili.filter(u => daClassificare(u.category)));
-    if (contiPiano !== null) for (const nome of m.keys()) {
-      if (!contiPiano || !risolviConto(contiPiano, nome)) m.delete(nome);
+    const m = new Map<string, string[]>();
+    for (const u of visibili) {
+      const conto = daClassificare(u.category) && proponi(u)?.conto;
+      if (conto) m.set(conto, [...(m.get(conto) ?? []), u.id]);
     }
     return m;
-  }, [classificate, visibili, contiPiano]);
+  }, [visibili, proponi]);
   const nSuggeriti = [...suggerimenti.values()].reduce((n, ids) => n + ids.length, 0);
   const applicaSuggerimenti = async () => {
-    for (const [conto, ids] of suggerimenti) { try { await applicaInBlocco.mutateAsync({ patch: { category: conto }, ids }); } catch { return; } }
+    let accoda = false;
+    for (const [conto, ids] of suggerimenti) { try { await applicaInBlocco.mutateAsync({ patch: { category: conto }, ids, accoda }); accoda = true; } catch { return; } }
   };
+  const contiBanca = useQuery({
+    queryKey: ["uscite-senza-fattura-conti-banca", companyId],
+    enabled: daBanca,
+    queryFn: async () => {
+      const { data, error } = await db.rpc("tesoreria_conti", { p_company: companyId });
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; nome: string; attivo: boolean }>;
+    },
+  });
   const campoSel = "h-8 rounded-md border bg-background px-2 text-xs";
   const MESI = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
   const nomeMese = (m: string) => new Date(2000, Number(m) - 1, 1).toLocaleDateString(intlCampo(), { month: "long" });
   const somme = totaliVista(visibili);
-  const titoli = ["Descrizione", "Fornitore o ente", "Conto di costo", "Commessa", "Data", "Imponibile", "Pagamento"];
-  const [ordine, cambiaOrdine] = useState([0,1,2,3,4,5,6]);
-  const [nascoste, nascondi] = useState<number[]>([]);
+  const sommaRiscontro = (campo: "netto" | "pagato" | "residuo") => {
+    if (!visibili.length || visibili.some(u => u.riscontro[campo] == null)) return "—";
+    return formatCurrency(visibili.reduce((acc,u) => acc + Math.round(100 * u.riscontro[campo]!), 0) / 100);
+  };
+  const titoli = ["Descrizione", "Fornitore o ente", "Conto di costo", "Collegata a", "Emessa il", "Imponibile", "Pagamento", "Protocollo interno", "IVA", "Totale", "Prima nota", "Stato", "Prossima scadenza", "Pagata il", "Competenza", "Numero", "Mezzo", "Prot. cantiere", "Pagato", "Residuo", "Modalità", "Lettura", "Verifica", "Allegati"];
+  const [{ordine, nascoste}, setColonne] = useState(() => leggiColonneUscite(chiave));
+  const salvaColonne = (prossimo: {ordine:number[]; nascoste:number[]}) => {
+    setColonne(prossimo);
+    try { localStorage.setItem(chiave, JSON.stringify(prossimo)); } catch { /* Solo sessione */ }
+  };
+  const nascondi = (v:number[]) => salvaColonne({ordine,nascoste:v});
+  const cambiaOrdine = (v:number[]) => salvaColonne({ordine:v,nascoste});
   const attive = ordine.filter(i => !nascoste.includes(i));
-  const colonne = "grid min-w-0 flex-1 grid-cols-2 items-center gap-x-3 gap-y-1 lg:[grid-template-columns:var(--uscite)]";
-  const griglia = { "--uscite": attive.map(i => ["2fr","1.3fr","1.4fr","1fr","7rem","7rem","8rem"][i]).join(" ") } as React.CSSProperties;
+  // Una riga sola per uscita: quello che non ci sta si taglia coi puntini, e per intero sta nel dettaglio.
+  const colonne = "grid min-w-0 flex-1 items-center gap-x-2 whitespace-nowrap bg-inherit text-xs [&>span]:truncate";
+  // Casella e azioni restano ferme mentre le colonne scorrono: fondo pieno, o ci si legge sotto.
+  const fermaSinistra = "flex w-8 shrink-0 items-center self-stretch bg-inherit pl-2 sm:sticky sm:left-0 sm:z-[2]";
+  // Con le colonne di base entra tutto e non si ferma niente; accendendone altre si scorre, e la descrizione resta.
+  const larga = attive.some(i => !colonneEssenziali.includes(i));
+  const primaColonna = "min-w-0 self-stretch bg-inherit" + (larga ? ` border-r pr-2 sm:sticky sm:z-[1] ${puoModificare ? "sm:left-8" : "sm:left-0"}` : "");
+  const fermaDestra = "flex shrink-0 items-center justify-end gap-1 self-stretch bg-inherit px-2 sm:sticky sm:right-0 sm:z-[2]" + (larga ? " border-l" : "");
+  const larghezzaAzioni = (permessi.canViewCosts ? 1.75 : 0) + (puoModificare ? 1.75 : 0) + 1;
+  const conAzioni = permessi.canViewCosts || puoModificare;
+  // Minimo in rem e quota dello spazio che avanza: sul grande i nomi si allungano, sul piccolo non si taglia una colonna.
+  const larghezze: Array<[number, number]> = [[larga ? 16 : 9.5,8],[4.5,2],[7,1],[5.5,1],[5.25,0],[6,0],[6.5,0],[8,0],[5,0],[5.5,0],[10,0],[9,0],[8,0],[6,0],[6,0],[6,0],[7,0],[8,0],[7,0],[7,0],[7,0],[5,0],[8,0],[4,0]];
+  const griglia = { gridTemplateColumns: attive.map(i => larghezze[i][1] ? `minmax(${larghezze[i][0]}rem,${larghezze[i][1]}fr)` : larghezze[i][0] + "rem").join(" ") };
+  const minimo = { minWidth: (attive.reduce((n,i) => n + larghezze[i][0] + 0.5, 0) + (puoModificare ? 2 : 0) + larghezzaAzioni) + "rem" };
+  // Le intestazioni che ordinano: un clic il verso naturale, il secondo quello opposto.
+  const ordinaPer: Record<number, [OrdineUscite, OrdineUscite?]> = { 0: ["nome"], 4: ["data_desc", "data_asc"], 5: ["importo_desc", "importo_asc"], 7: ["protocollo"], 9: ["importo_desc", "importo_asc"] };
   const cella = (i: number) => ({ order: attive.indexOf(i), display: attive.includes(i) ? undefined : "none" });
+  const rigaElenco = (u: (typeof visibili)[number]) => (
+      <div key={u.id} style={minimo} className="flex h-9 items-center bg-background text-sm hover:bg-muted">
+        {puoModificare && <span className={fermaSinistra}><Checkbox checked={selezionate.has(u.id)} onCheckedChange={() => attivaSelezione(u.id)} aria-label={t("Seleziona {name}", { name: u.name })} /></span>}
+        <button type="button" style={griglia} className={colonne + " h-full text-left"} aria-haspopup="dialog" onClick={() => void apriUscita(u.id)}>
+          <span style={cella(0)} className={primaColonna + " flex items-center gap-2"}>
+            {leggiNoteUscita(u.notes).movimentoBancaId ? <Landmark role="img" aria-label={t("Da banca")} className="size-3.5 shrink-0 text-muted-foreground"><title>{t("Da banca")}</title></Landmark>
+              : <Pencil role="img" aria-label={t("Inserita a mano")} className="size-3.5 shrink-0 text-muted-foreground"><title>{t("Inserita a mano")}</title></Pencil>}
+            <span className="truncate font-medium" title={u.name}>{u.name}</span>
+            {u.riscontro.verifica && <span className="min-w-0 shrink-[4] truncate text-amber-800">{t("Da verificare")} · {t(u.riscontro.prima === "Registrata" ? u.riscontro.contabile : u.riscontro.prima)}</span>}
+            {confronti.has(u.id) && <span className="min-w-0 shrink-[4] truncate text-amber-800" title={t("Stesso fornitore, data e importo")}>{t("Verifica fattura")} {confronti.get(u.id)?.join(", ")}</span>}
+            <span className="ml-auto min-w-0 shrink-[4] truncate text-muted-foreground">{[attive.includes(16) ? null : u.mezzi?.nome, attive.includes(15) ? null : u.documento_riferimento].filter(Boolean).join(" · ")}</span>
+          </span>
+          <span style={cella(1)} title={u.suppliers?.name}>{u.suppliers?.name || "—"}</span>
+          <span style={cella(2)} title={u.category ?? undefined} className={daClassificare(u.category) ? "text-amber-800" : ""}>{daClassificare(u.category) ? t("Conto da scegliere") : u.category}</span>
+          <span style={cella(3)} className="text-xs">{u.allocations?.length ? t("{n} commesse", { n: u.allocations.length }) : u.orders?.order_code || (u.order_id ? "—" : t("Spese generali"))}</span>
+          <span style={cella(4)} className="text-xs">{formatDateShort(u.documento_data ?? u.due_date)}</span>
+          <span style={cella(5)} className="text-right font-medium tabular-nums">{formatCurrency(u.amount)}</span>
+          <span style={cella(6)} className={`text-xs ${u.is_paid && !u.riscontro.verifica ? "text-emerald-600" : "text-amber-700"}`}>{!u.is_paid ? t("Da pagare") : u.paid_date ? <><Check role="img" aria-label={t("Pagata")} className="mr-1 inline size-3" />{formatDateShort(u.paid_date)}</> : t("Pagata")}</span>
+          <span style={cella(7)} className="font-mono">{u.riscontro.protocollo ?? (riscontri ? t("Da verificare") : "—")}</span>
+          <span style={cella(8)} className="text-right tabular-nums">{formatCurrency(totaleConIva(u.amount,u.vat_rate).iva)}</span>
+          <span style={cella(9)} className="text-right font-semibold tabular-nums">{formatCurrency(totaleConIva(u.amount,u.vat_rate).totale)}</span>
+          <span style={cella(10)} className={u.riscontro.verifica ? "text-amber-800" : ""}>{t(u.riscontro.prima)}
+            {u.riscontro.netto != null && <span className="tabular-nums"> · {formatCurrency(u.riscontro.netto)}</span>}</span>
+          <span style={cella(11)} title={t("Contabilità generale")}><span className={u.riscontro.stato === "Contabilizzata" ? "rounded-full bg-primary px-2 py-0.5 text-primary-foreground" : "text-muted-foreground"}>{t(u.riscontro.stato)}</span>{u.riscontro.scritture && <span className="text-muted-foreground"> {u.riscontro.scritture}</span>}</span>
+          <span style={cella(12)}>{u.is_paid ? "—" : formatDateShort(u.due_date)}</span>
+          <span style={cella(13)}>{u.paid_date ? formatDateShort(u.paid_date) : "—"}</span>
+          <span style={cella(14)}>{u.mese_competenza || "—"}</span>
+          <span style={cella(15)}>{u.documento_riferimento || "—"}</span>
+          <span style={cella(16)}>{u.mezzi?.nome || "—"}</span>
+          <span style={cella(17)} className="font-mono">{u.riscontro.cantiere || "—"}</span>
+          <span style={cella(18)} className="text-right tabular-nums">{u.riscontro.pagato == null ? "—" : formatCurrency(u.riscontro.pagato)}</span>
+          <span style={cella(19)} className="text-right tabular-nums">{u.riscontro.residuo == null ? "—" : formatCurrency(u.riscontro.residuo)}</span>
+          <span style={cella(20)} className="capitalize">{u.payment_method?.replaceAll("_"," ") || "—"}</span>
+          <span style={cella(21)}>{u.riscontro.letta == null ? "—" : u.riscontro.letta ? t("Letta") : t("Non letta")}</span>
+          <span style={cella(22)} className={u.riscontro.verifica ? "w-fit rounded-full bg-amber-100 px-2 py-0.5 text-amber-900" : ["Approvata","Verificata"].includes(u.riscontro.esito) ? "w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : ""}>{t(u.riscontro.esito)}</span>
+          <span style={cella(23)} className="flex items-center gap-1"><Paperclip className="size-3" />{u.riscontro.allegati ?? "—"}</span>
+        </button>
+        {conAzioni && <span className={fermaDestra} style={{ width: `${larghezzaAzioni}rem` }}>
+          {permessi.canViewCosts && <button className="grid size-7 place-items-center rounded text-primary hover:bg-background" type="button" title={t("Movimenti")} aria-label={t("Movimenti")} aria-description={u.name}
+            onClick={() => setPagamento(u.id)}><ArrowLeftRight className="size-3.5" aria-hidden="true" /></button>}
+          {puoModificare && <button className="grid size-7 place-items-center rounded text-primary hover:bg-background" type="button" title={t("Modifica")} aria-label={t("Modifica uscita")} aria-description={u.name}
+            onClick={() => apriModifica(uscite.find(r => r.id === u.id) ?? u)}><Pencil className="size-3.5" aria-hidden="true" /></button>}
+        </span>}
+      </div>
+  );
+  const rapido = (acceso: boolean) => `h-8 shrink-0 gap-1 px-2.5 text-xs font-medium ${acceso ? "border-primary bg-primary/10 text-primary hover:bg-primary/20 hover:text-primary" : ""}`;
+  const nomiUnici = (v: Array<string | null | undefined>) => [...new Set(v.filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, "it")).map((x): [string, string] => [x, x]);
+  const campiFiltro: Array<{ campo: "conto" | "commessa" | "fornitore" | "mezzo" | "anno" | "mese" | "pagamento" | "origine"; nome: string; tutti: string; voci: Array<[string, string]> }> = [
+    { campo: "conto", nome: "Conto di costo", tutti: "Tutti i conti", voci: opzioni.conti.map(c => [c, c]) },
+    { campo: "commessa", nome: "Commessa", tutti: "Tutte le commesse", voci: [[SENZA_COMMESSA, `${t("Senza commessa")} (${opzioni.senzaCommessa})`], ...opzioni.commesse.map((id): [string, string] => [id, nomeCommessaCorto(id) || id])] },
+    { campo: "fornitore", nome: "Fornitore", tutti: "Tutti i fornitori", voci: nomiUnici(uscite.map(u => u.suppliers?.name)) },
+    { campo: "mezzo", nome: "Mezzo", tutti: "Tutti i mezzi", voci: nomiUnici(uscite.map(u => u.mezzi?.nome)) },
+    { campo: "anno", nome: "Anno", tutti: "Tutti gli anni", voci: opzioni.anni.map(a => [a, a]) },
+    { campo: "mese", nome: "Mese", tutti: "Tutti i mesi", voci: MESI.map(m => [m, nomeMese(m)]) },
+    { campo: "pagamento", nome: "Pagamento", tutti: "Pagate e da pagare", voci: [["pagate", t("Pagata")], ["da_pagare", t("Da pagare")]] },
+    { campo: "origine", nome: "Origine", tutti: "Ogni origine", voci: [["banca", t("Da banca")], ["mano", t("Inserite a mano")]] },
+  ];
+  const accesi = campiFiltro.filter(c => filtri[c.campo]);
   const elenco = erroreUscite ? (
     <div role="alert" className="flex items-center gap-2 text-sm">
       {t("Non riesco a caricare le uscite.")}
       <Button variant="outline" size="sm" onClick={() => void rileggiUscite()}>{t("Riprova")}</Button>
     </div>
   ) : caricaUscite ? <p role="status">{t("Caricamento…")}</p> : (
-    <div className="mt-3 space-y-2">
+    <div className="min-w-0 space-y-2">
       {uscite.length > 0 && (
         <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Input aria-label={t("Cerca nelle uscite")} className="h-8 min-w-[14rem] flex-1 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
-            <select aria-label={t("Conto di costo")} className={campoSel + " max-w-[16rem]"} value={filtri.conto} onChange={(e) => imposta("conto", e.target.value)}>
-              <option value="">{t("Tutti i conti")}</option>{opzioni.conti.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <select aria-label={t("Commessa")} className={`${campoSel} max-w-[13rem]`} value={filtri.commessa} onChange={(e) => imposta("commessa", e.target.value)}>
-              <option value="">{t("Tutte le commesse")}</option>
-              <option value={SENZA_COMMESSA}>{t("Senza commessa")} ({opzioni.senzaCommessa})</option>
-              {opzioni.commesse.map((id) => <option key={id} value={id}>{nomeCommessaCorto(id) || id}</option>)}
-            </select>
-            <Button type="button" size="sm" variant={filtri.soloDaClassificare ? "secondary" : "outline"} className="h-8 gap-1 px-2 text-xs" aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
-              {t("Da classificare")} · {t("Senza conto")} <span className="tabular-nums text-muted-foreground">{opzioni.daClassificare}</span>
-            </Button>
-            {puoModificare && nSuggeriti > 0 && <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" disabled={applicaInBlocco.isPending} title={t("Dà a ogni uscita il conto che hanno già le uscite simili.")} onClick={() => void applicaSuggerimenti()}>
-              {t("Classifica come le simili")} <span className="tabular-nums text-muted-foreground">{nSuggeriti}</span>
-            </Button>}
-            <Button type="button" size="sm" variant="outline" className="h-8 gap-1 px-2 text-xs" aria-expanded={altriFiltri} onClick={() => setAltriFiltri((v) => !v)}>
-              <SlidersHorizontal className="h-3.5 w-3.5" />{t("Altri filtri")}{filtriAltri > 0 && <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{filtriAltri}</span>}
-            </Button>
-          </div>
-          {altriFiltri && (
-            <div className="flex flex-wrap items-center gap-2">
-              <select aria-label={t("Anno")} className={campoSel} value={filtri.anno} onChange={(e) => imposta("anno", e.target.value)}>
-                <option value="">{t("Tutti gli anni")}</option>{opzioni.anni.map((a) => <option key={a} value={a}>{a}</option>)}
-              </select>
-              <select aria-label={t("Mese")} className={campoSel} value={filtri.mese} onChange={(e) => imposta("mese", e.target.value)}>
-                <option value="">{t("Tutti i mesi")}</option>{MESI.map((m) => <option key={m} value={m}>{nomeMese(m)}</option>)}
-              </select>
-              <select aria-label={t("Origine")} className={campoSel} value={filtri.origine} onChange={(e) => imposta("origine", e.target.value as FiltriUscite["origine"])}>
-                <option value="">{t("Ogni origine")}</option><option value="banca">{t("Da banca")}</option><option value="mano">{t("Inserite a mano")}</option>
-              </select>
-              <select aria-label={t("Pagamento")} className={campoSel} value={filtri.pagamento} onChange={(e) => imposta("pagamento", e.target.value as FiltriUscite["pagamento"])}>
-                <option value="">{t("Pagate e da pagare")}</option><option value="pagate">{t("Pagata")}</option><option value="da_pagare">{t("Da pagare")}</option>
-              </select>
-              {(["fornitore","mezzo"] as const).map(k => <select key={k} className={campoSel + " max-w-[16rem]"} aria-label={t(k === "mezzo" ? "Filtra mezzo" : "Filtra fornitore")} value={filtri[k] ?? ""} onChange={e => imposta(k, e.target.value)}>
-                <option value="">{t(k === "mezzo" ? "Tutti i mezzi" : "Tutti i fornitori")}</option>
-                {[...new Set(uscite.map(u => k === "mezzo" ? u.mezzi?.nome : u.suppliers?.name))].sort().map(v => v && <option key={v}>{v}</option>)}
-              </select>)}
-              <select aria-label={t("Ordina per")} className={campoSel} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
-                <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
-                <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option><option value="nome">{t("Nome")}</option>
-              </select>
+          {/* Sempre a vista quello che si usa ogni giorno; il resto sta in «Filtri», e se è acceso si vede qui sotto. */}
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
+            <div className="relative min-w-0 grow basis-full sm:basis-40">
+              <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" aria-hidden="true" />
+              <Input aria-label={t("Cerca nelle uscite")} title={t("Protocollo interno") + " · " + t("Cerca descrizione, fornitore, commessa, mezzo…")} className="h-8 pl-8 text-xs" placeholder={t("Cerca descrizione, fornitore, commessa, mezzo…")} value={filtri.cerca} onChange={(e) => imposta("cerca", e.target.value)} />
             </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span role="status">{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
-            <span>{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>
-            <span title={t("Importi interi per stato, inclusi eventuali acconti nelle aperte")}>{t("Saldate")} {formatCurrency(somme.saldate)} · {t("Aperte al lordo degli acconti")} {formatCurrency(somme.aperte)}</span>
+            {opzioni.tipi.length > 0 && <select aria-label={t("Tipo di spesa")} className={`${campoSel} w-48 min-w-0 shrink ${filtri.tipo ? "border-primary bg-primary/5 font-medium text-primary" : ""}`} value={filtri.tipo ?? ""} onChange={(e) => imposta("tipo", e.target.value)}>
+              <option value="">{t("Tutti i tipi di spesa")}</option>{opzioni.tipi.map((x) => <option key={x.chiave} value={x.chiave}>{t(x.etichetta)} ({x.n})</option>)}
+            </select>}
+            <Button type="button" size="sm" variant="outline" className={rapido(filtri.soloDaClassificare)} title={t("Senza conto")} aria-pressed={filtri.soloDaClassificare} onClick={() => imposta("soloDaClassificare", !filtri.soloDaClassificare)}>
+              {t("Da classificare")} <span className="tabular-nums opacity-70">{opzioni.daClassificare}</span>
+            </Button>
+            {opzioni.piccole > 0 && <Button type="button" size="sm" variant="outline" className={rapido(!!filtri.piccole)} aria-pressed={!!filtri.piccole} onClick={() => imposta("piccole", !filtri.piccole)}>
+              {t("Fino a {soglia} €", { soglia: SOGLIA_PICCOLE })} <span className="tabular-nums opacity-70">{opzioni.piccole}</span>
+            </Button>}
+            <Popover>
+              <PopoverTrigger asChild><Button type="button" size="sm" variant="outline" className={rapido(accesi.length > 0)}>
+                <SlidersHorizontal className="h-3.5 w-3.5" />{t("Filtri")}{accesi.length > 0 && <span className="tabular-nums">{accesi.length}</span>}
+              </Button></PopoverTrigger>
+              <PopoverContent align="end" className="max-h-[70vh] w-[min(92vw,32rem)] overflow-auto p-3" onWheel={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()}>
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                  {campiFiltro.map(c => <label key={c.campo} className="min-w-0 space-y-1 text-xs text-muted-foreground"><span>{t(c.nome)}</span>
+                    <select className={campoSel + " w-full text-foreground"} value={filtri[c.campo] ?? ""} onChange={e => imposta(c.campo, e.target.value as never)}>
+                      <option value="">{t(c.tutti)}</option>{c.voci.map(([v, testo]) => <option key={v} value={v}>{testo}</option>)}
+                    </select></label>)}
+                  <label className="min-w-0 space-y-1 text-xs text-muted-foreground"><span>{t("Ordina per")}</span>
+                    <select className={campoSel + " w-full text-foreground"} value={filtri.ordine} onChange={(e) => imposta("ordine", e.target.value as OrdineUscite)}>
+                      <option value="data_desc">{t("Più recenti")}</option><option value="data_asc">{t("Più vecchie")}</option>
+                      <option value="importo_desc">{t("Importo più alto")}</option><option value="importo_asc">{t("Importo più basso")}</option>
+                      <option value="nome">{t("Nome")}</option><option value="protocollo">{t("Protocollo interno")}</option>
+                    </select></label>
+                </div>
+              </PopoverContent>
+            </Popover>
+          </div>
+          {accesi.length > 0 && <div className="flex flex-wrap gap-1.5">
+            {accesi.map(c => <button key={c.campo} type="button" aria-label={t("Togli {nome}", { nome: t(c.nome) })} onClick={() => imposta(c.campo, "" as never)}
+              className="inline-flex h-6 max-w-[18rem] items-center gap-1 rounded-full bg-primary/10 px-2.5 text-xs text-primary hover:bg-primary/20">
+              <span className="truncate">{t(c.nome)}: {c.voci.find(([v]) => v === filtri[c.campo])?.[1] ?? filtri[c.campo]}</span><X className="size-3 shrink-0" aria-hidden="true" />
+            </button>)}
+          </div>}
+          {/* Una riga sola: compare solo ciò che ha un numero da dire. */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span role="status" title={t("Imponibile")}>{t("{n} di {tot} uscite · {totale}", { n: visibili.length, tot: uscite.length, totale: formatCurrency(totaleUscite(visibili)) })}</span>
+            {somme.iva !== 0 && <span className="tabular-nums">{t("IVA")} {formatCurrency(somme.iva)} · {t("Totale")} {formatCurrency(somme.totale)}</span>}
+            {(["netto", "pagato", "residuo"] as const).map(c => sommaRiscontro(c) !== "—" && <span key={c} className="tabular-nums">{t(c === "netto" ? "Prima nota" : c === "pagato" ? "Pagato" : "Residuo")} <b className="font-medium text-foreground">{sommaRiscontro(c)}</b></span>)}
             {(confronti.size > 0 || filtri.doppioni) && <button className="text-amber-800 underline" aria-pressed={!!filtri.doppioni} onClick={() => imposta("doppioni", !filtri.doppioni)}>{t("Possibili doppioni con fatture")} · {periodo} ({confronti.size})</button>}
-            <details><summary className="cursor-pointer text-primary">{t("Colonne")}</summary>
-              {ordine.map((i, j) => <div key={i} className="flex items-center gap-2 p-1">
-                <label><input disabled={i === 0} type="checkbox" checked={attive.includes(i)} onChange={() => nascondi(attive.includes(i) ? [...nascoste,i] : nascoste.filter(n => n !== i))} /> {t(titoli[i])}</label>
-                {j > 0 && <button aria-label={t("Sposta a sinistra") + " " + t(titoli[i])} onClick={() => {
-                  const copia = [...ordine]; copia.splice(j,1); copia.splice(j-1,0,i); cambiaOrdine(copia);
-                }}>←</button>}
-              </div>)}
-            </details>
+            {controlli.isFetching ? <span aria-live="polite">{t("Caricamento…")}</span> : controlli.isError ?
+              <span role="alert">{t("Controlli non disponibili")} <button className="underline" onClick={() => void controlli.refetch()}>{t("Riprova")}</button></span> :
+              <button className="rounded border px-2 py-1 aria-pressed:bg-amber-100" aria-pressed={!!filtri.verifica} onClick={() => imposta("verifica", !filtri.verifica)}>{t("Da verificare")} ({daVerificare})</button>}
             {nFiltri > 0 && <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => setFiltri(FILTRI_VUOTI)}>{t("Azzera i filtri")}</button>}
-            {visibili.length > 0 && <button type="button" className="ml-auto inline-flex items-center gap-1 hover:text-foreground" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(visibili, nomeCommessaCorto))}><Download className="h-3.5 w-3.5" />{t("Esporta CSV")}</button>}
+            <div className="ml-auto flex flex-wrap items-center gap-1">
+              {puoModificare && nSuggeriti > 0 && <Button type="button" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs" disabled={applicaInBlocco.isPending} title={[...suggerimenti].map(([c, ids]) => `${c}: ${ids.length}`).join("\n")} onClick={() => void applicaSuggerimenti()}>
+                {t("Assegna i conti proposti")} <span className="tabular-nums text-muted-foreground">{nSuggeriti}</span>
+              </Button>}
+              {puoModificare && ultime.length > 0 && <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={applicaInBlocco.isPending || ripristina.isPending}
+                onClick={() => ripristina.mutate()}>{t("Annulla ultima assegnazione")} ({ultime.length})</Button>}
+              <Popover>
+                <PopoverTrigger asChild><Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs"><Columns3 className="h-3.5 w-3.5" />{t("Colonne")}</Button></PopoverTrigger>
+                {/* La finestra blocca rotella e dito fuori da sé, e questo menu è fuori: senza fermare l'evento la lista non scorre. */}
+                <PopoverContent align="end" className="max-h-80 w-60 overflow-auto p-2 text-xs" onWheel={e => e.stopPropagation()} onTouchMove={e => e.stopPropagation()}>
+                  <div className="mb-1 flex gap-3 border-b pb-1">
+                    <button type="button" onClick={() => nascondi([])} className="text-primary">{t("Seleziona tutto")}</button>
+                    <button type="button" className="text-primary" onClick={() => nascondi(ordine.filter(i => !colonneEssenziali.includes(i)))}>{t("Compatta")}</button>
+                  </div>
+                  {ordine.map((i, j) => <div key={i} className="flex items-center justify-between gap-2 p-1">
+                    <label className="flex items-center gap-2"><input disabled={i === 0} type="checkbox" checked={attive.includes(i)} onChange={() => nascondi(attive.includes(i) ? [...nascoste,i] : nascoste.filter(n => n !== i))} />{t(titoli[i])}</label>
+                    {j > 0 && <button type="button" aria-label={t("Sposta a sinistra") + " " + t(titoli[i])} onClick={() => {
+                      const copia = [...ordine]; copia.splice(j,1); copia.splice(j-1,0,i); cambiaOrdine(copia);
+                    }}>←</button>}
+                  </div>)}
+                </PopoverContent>
+              </Popover>
+              {visibili.length > 0 && <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={() => scaricaCsv(`uscite-senza-fattura-${oggi}`, csvUscite(visibili, nomeCommessaCorto))}><Download className="h-3.5 w-3.5" />{t("Esporta CSV")}</Button>}
+            </div>
           </div>
         </div>
       )}
-      {puoModificare && ultime.length > 0 && <Button variant="outline" size="sm" disabled={applicaInBlocco.isPending || ripristina.isPending}
-        onClick={() => ripristina.mutate()}>{t("Annulla ultima assegnazione")} ({ultime.length})</Button>}
       {puoModificare && selezioneVisibile.length > 0 && (
         <div className="sticky top-0 z-10 flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 p-2 text-xs shadow-sm backdrop-blur" role="region" aria-label={t("Azioni sulle uscite selezionate")}>
           <strong>{t("{n} selezionate", { n: selezioneVisibile.length })}</strong>
@@ -417,48 +577,37 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
         </div>
       )}
       {filtri.soloDaClassificare && <p className="text-xs text-muted-foreground">{t("Uscite senza un conto di costo specifico. Apri una riga per assegnarlo.")}</p>}
-      <div className="max-h-[55vh] overflow-y-auto divide-y rounded-md border">
-        {!uscite.length && <p className="p-3 text-sm text-muted-foreground">{t("Bollo, tasse, spese senza fattura: registrale qui, con i documenti. Non entrano nel registro IVA.")}</p>}
+      <div className={`max-h-[56vh] divide-y overflow-auto rounded-md border ${puoModificare && selezioneVisibile.length > 0 ? "sm:max-h-[calc(94vh-15.5rem)]" : "sm:max-h-[calc(94vh-12rem)]"}`}>
+        {!uscite.length && <p className="p-3 text-sm text-muted-foreground">{permessi.canReconcileBankTransactions ? t("Ancora nessuna uscita. Scrivine una a mano, oppure prendi commissioni, canoni e bolli dai movimenti della banca.") : t("Ancora nessuna uscita.")}</p>}
         {uscite.length > 0 && !visibili.length && <p className="p-3 text-sm text-muted-foreground">{t("Nessuna uscita con questi filtri.")}</p>}
-        {puoModificare && visibili.length > 0 && (
-          <label className="flex items-center gap-2 bg-muted/30 px-2 py-1 text-xs text-muted-foreground">
+        {visibili.length > 0 && <div style={minimo} className="sticky top-0 z-10 flex h-8 items-center bg-muted text-xs font-medium">
+          {puoModificare && <span className={fermaSinistra} title={t("Seleziona tutte ({n})", { n: visibili.length })}>
             <Checkbox checked={tutteSelezionate} onCheckedChange={(v) => setSelezionate(v === true ? new Set(idVisibili) : new Set())} aria-label={t("Seleziona tutte le uscite filtrate")} />
-            {t("Seleziona tutte ({n})", { n: visibili.length })}
-          </label>
-        )}
-        {visibili.length > 0 && <div aria-hidden="true" className="sticky top-0 z-10 hidden items-center gap-2 bg-muted p-2 text-xs font-medium lg:flex">
-          {puoModificare && <span className="w-4" />}
-          <div className={colonne} style={griglia}>
-            {titoli.map((label, i) =>
-              <span style={cella(i)} key={label} className={i === 5 ? "text-right" : ""}>{t(label)}</span>)}
+          </span>}
+          <div className={colonne + " h-full"} style={griglia}>
+            {titoli.map((label, i) => {
+              const versi = ordinaPer[i], attivo = !!versi?.includes(filtri.ordine);
+              const Freccia = filtri.ordine.endsWith("_asc") || filtri.ordine === "nome" ? ArrowUp : ArrowDown;
+              return <span style={cella(i)} key={label} title={t(label)} className={i === 0 ? primaColonna + " flex items-center" : [5,8,9,18,19].includes(i) ? "text-right" : ""}>
+                {versi ? <button type="button" aria-label={t("Ordina per") + " " + t(label)} aria-pressed={attivo} className="inline-flex items-center gap-0.5 hover:text-primary"
+                  onClick={() => imposta("ordine", versi[1] && filtri.ordine === versi[0] ? versi[1] : versi[0])}>{t(label)}{attivo && <Freccia className="size-3" aria-hidden="true" />}</button> : t(label)}
+              </span>;
+            })}
           </div>
-          {puoModificare && <span className="w-16" />}
+          {conAzioni && <span className={fermaDestra} style={{ width: `${larghezzaAzioni}rem` }} />}
         </div>}
-        {visibili.map((u) => (
-          <div key={u.id} className="flex items-center gap-2 p-2 text-sm">
-            {puoModificare && <Checkbox checked={selezionate.has(u.id)} onCheckedChange={() => attivaSelezione(u.id)} aria-label={t("Seleziona {name}", { name: u.name })} />}
-            <button type="button" style={griglia} className={colonne + " text-left hover:bg-muted/50"} aria-haspopup="dialog" onClick={() => setDettaglio(u.id)}>
-              <span style={cella(0)} className="min-w-0 break-words font-medium">{u.name}
-                {confronti.has(u.id) && <span className="block text-xs text-amber-800">{t("Verifica fattura")} {confronti.get(u.id)?.join(", ")} · {t("Stesso fornitore, data e importo")}</span>}
-                <span className="block text-xs font-normal text-muted-foreground">{[leggiNoteUscita(u.notes).movimentoBancaId ? t("Da banca") : t("Inserita a mano"), u.mezzi?.nome, u.documento_riferimento].filter(Boolean).join(" · ")}</span>
-              </span>
-              <span style={cella(1)} className="break-words">{u.suppliers?.name || "—"}</span>
-              <span style={cella(2)} className="break-words text-xs">{daClassificare(u.category) ? t("Conto da scegliere") : u.category}</span>
-              <span style={cella(3)} className="break-words text-xs">{u.allocations?.length ? t("{n} commesse", { n: u.allocations.length }) : u.orders?.order_code || t("Senza commessa")}</span>
-              <span style={cella(4)} className="text-xs">{formatDateShort(u.documento_data ?? u.due_date)}</span>
-              <span style={cella(5)} className="text-right font-medium tabular-nums">{formatCurrency(u.amount)}</span>
-              <span style={cella(6)} className={`text-xs ${u.is_paid ? "text-emerald-600" : "text-amber-700"}`}>{u.is_paid ? t("Pagata") : t("Scadenza {data}", { data: formatDateShort(u.due_date) })}</span>
-            </button>
-            {puoModificare && <button className="w-16 shrink-0 text-xs text-primary" type="button" aria-label={t("Modifica uscita")} aria-description={u.name}
-              onClick={() => apriModifica(uscite.find(r => r.id === u.id) ?? u)}>{t("Modifica")}</button>}
-          </div>
-        ))}
+        {visibili.map(rigaElenco)}
       </div>
     </div>
   );
 
   const dialoghi = (
     <>
+      {daBanca && <Suspense fallback={null}><ChiudiSpeseBancarie companyId={companyId} accounts={contiBanca.data ?? []} open onOpenChange={setDaBanca}
+        onFatto={() => { aggiornaCosti(); refreshFinancialQueries(qc); }} /></Suspense>}
+      {pagamento && permessi.canViewCosts && <ExpensePaymentDialog costId={pagamento} onClose={() => {
+        setPagamento(null); aggiornaCosti();
+      }} />}
       {costo && <Dialog open={!dialogo} onOpenChange={open => { if (!open) setDettaglio(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto w-[96vw] sm:max-w-[min(96vw,94rem)]">
           <DialogHeader>
@@ -479,10 +628,18 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           </DialogHeader>
           {puoModificare && <a className="text-xs text-primary underline" target="_blank" rel="noopener noreferrer"
             href={"/azienda/costi?tab=spese-fisse&costo=" + encodeURIComponent(costo.id)}>{t("Gestisci ricorrenza in Costi")}</a>}
+          {controllo && <div className="rounded-md border bg-muted/30 p-3 text-sm">
+            <strong>{t("Protocollo interno")} {controllo.protocollo || "—"}</strong> · {t("Prot. cantiere")} {controllo.cantiere || "—"} · {t("Prima nota")} {t(controllo.prima)} {controllo.netto != null && formatCurrency(controllo.netto)} · {t("Contabilità generale")} {t(controllo.contabile)} {controllo.scritture}
+            <p className="mt-1">{t("Mese di competenza")} · {(costo.mese_competenza || costo.documento_data || costo.due_date)?.slice(0,7) || "—"} · {t("Imponibile")} {formatCurrency(costo.amount)} · {t(controllo.esito)}</p>
+            {permessi.canViewCosts && permessi.canViewMargins && <MarginiUscita companyId={companyId} costo={costo} />}
+            {riscontri?.get(costo.id) && <RevisioneUscita companyId={companyId} versione={costo.updated_at} r={riscontri.get(costo.id)!}
+              coerente={!controllo.verifica && controllo.esito !== "Non disponibile"} aggiorna={aggiornaCosti} />}
+            {controllo.verifica && <p className="text-amber-800">{t("Verifica movimenti, acconti e storni prima di registrare altri pagamenti.")}</p>}
+          </div>}
           <DettaglioUscitaSenzaFattura key={costo.id} piano={contiPiano} statoPiano={statoPiano} costo={costo} companyId={companyId} puoModificare={puoModificare} conti={conti} opzioniCommesse={opzioniCommesse} nomiCommesse={nomiCommesse}
             mezzi={(scelte?.mezzi ?? []).map((x) => ({ value: x.id, label: x.targa ? `${x.nome} · ${x.targa}` : x.nome }))}
             onModifica={() => apriModifica(costo)} onElimina={() => setDaEliminare(costo)} onChiudi={() => setDettaglio(null)} aggiorna={aggiornaCosti}
-            simili={usciteSimili(uscite, costo)} suggerimento={suggerisciConto(classificate, costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
+            simili={usciteSimili(uscite, costo)} suggerimento={proponi(costo)} onApplicaASimili={(ids, conto) => applicaInBlocco.mutate({ patch: { category: conto }, ids })} />
         </DialogContent>
       </Dialog>}
       <Dialog open={dialogo} onOpenChange={(v) => (v ? setDialogo(true) : chiudi())}>
@@ -493,13 +650,14 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           </DialogHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1 sm:col-span-2"><Label htmlFor="us-desc">{t("Cos'è")}</Label><Input id="us-desc" value={form.descrizione} maxLength={200} onChange={(e) => set("descrizione", e.target.value)} placeholder={t("Bollo, tassa comunale…")} /></div>
-            <div className="space-y-1"><Label htmlFor="us-imp">{t("Importo €")}</Label><Input id="us-imp" inputMode="decimal" value={form.imponibile} onChange={(e) => set("imponibile", e.target.value)} /></div>
+            <div className="space-y-1"><Label htmlFor="us-imp">{t("Importo €")}</Label><Input id="us-imp" ref={campoImporto} inputMode="decimal" value={form.imponibile} onChange={(e) => set("imponibile", e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="us-iva">{t("IVA %")}</Label><Input id="us-iva" inputMode="decimal" value={form.aliquota} onChange={(e) => set("aliquota", e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="us-data">{t("Data")}</Label><Input id="us-data" type="date" value={form.data} onChange={(e) => set("data", e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="us-mese">{t("Mese di competenza")}</Label><Input id="us-mese" type="month" value={meseMostrato(form)} onChange={(e) => set("mese", e.target.value)} /></div>
             <div className="space-y-1"><Label htmlFor="us-scadenza">{t("Scadenza pagamento")}</Label><Input id="us-scadenza" type="date" required value={form.scadenza ?? form.data} onChange={e => set("scadenza", e.target.value)} /></div>
             <div className="space-y-1">
               <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.pagata} onCheckedChange={v => set("pagata", v === true)} />{t("Già pagata")}</label>
+              {form.pagata && <p className="text-xs text-muted-foreground">{t("La spunta non crea un movimento di prima nota.")}</p>}
               <Label htmlFor="us-pagamento" className="sr-only">{t("Pagata il")}</Label>
               <Input id="us-pagamento" type="date" disabled={!form.pagata} required={form.pagata} value={form.pagata ? (form.dataPagamento ?? "") : ""} onChange={e => set("dataPagamento", e.target.value)} />
             </div>
@@ -545,7 +703,7 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
               {contiPiano === undefined ? statoPiano : contiPiano ?
                 <SelettoreContoPiano conti={contiPiano} corrente={contoForm?.id}
                   etichetta={contoForm ? nomeConto(contoForm) : inModifica && form.categoria ? form.categoria : t("Da scegliere")}
-                  scegli={scegli} /> : nuovoConto !== null ? (
+                  scegli={c => { scegli(c); setContoDeciso(true); }} /> : nuovoConto !== null ? (
                 <div className="flex flex-wrap items-center gap-2">
                   <Input autoFocus value={nuovoConto} onChange={(e) => setNuovoConto(e.target.value)} placeholder={t("Nome del conto, per esempio Leasing")}
                     aria-label={t("Nome del conto di costo nuovo")}
@@ -557,10 +715,11 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
                 </div>
               ) : (
                 <ViaggioSelect label={t("Conto di costo")}
-                  value={form.categoria ?? ""} onValueChange={v => v === VOCE_NUOVO_CONTO ? setNuovoConto("") : set("categoria", v)}
+                  value={contoProposto?.conto ?? form.categoria ?? ""} onValueChange={v => { if (v === VOCE_NUOVO_CONTO) setNuovoConto(""); else { set("categoria", v); setContoDeciso(true); } }}
                   options={[...conti.map(c => ({ value: c, label: c })), { value: VOCE_NUOVO_CONTO, label: t("+ Nuovo conto di costo…") }]}
                   emptyMessage={t("Nessun conto trovato.")} />
               )}
+              {contoProposto && <p className="text-xs text-muted-foreground">{t("Proposto dalla descrizione: puoi cambiarlo.")}</p>}
             </div>
             <Scelta etichetta={t("Mezzo")} valore={form.mezzoId} cambia={(v) => set("mezzoId", v)} opzioni={(scelte?.mezzi ?? []).map((x) => [x.id, x.targa ? `${x.nome} · ${x.targa}` : x.nome])} />
             <div className="space-y-1 sm:col-span-2"><Label htmlFor="us-note">{t("Note")}</Label><Textarea id="us-note" rows={2} maxLength={2000} value={form.note} onChange={(e) => set("note", e.target.value)} placeholder={t("A cosa si riferisce, chi l'ha pagata…")} /></div>
@@ -581,7 +740,8 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           {errore && form.descrizione && <p className="text-xs text-muted-foreground">{errore}</p>}
           <DialogFooter>
             <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
-            <Button disabled={!!errore || salva.isPending || contiPiano === undefined} onClick={() => salva.mutate()}>{inModifica ? t("Salva modifiche") : t("Salva")}</Button>
+            {!inModifica && <Button variant="outline" disabled={!!errore || salva.isPending || contiPiano === undefined} title={t("Resta tutto com'è tranne l'importo.")} onClick={() => salva.mutate(true)}>{t("Salva e aggiungi un'altra")}</Button>}
+            <Button disabled={!!errore || salva.isPending || contiPiano === undefined} onClick={() => salva.mutate(false)}>{inModifica ? t("Salva modifiche") : t("Salva")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -614,14 +774,15 @@ function UsciteAzienda({ fatture, periodo, companyId, puoModificare, variante = 
           <span className="tabular-nums text-muted-foreground">{uscite.length}</span>
         </button>
         <Dialog open={aperto} onOpenChange={open => { setAperto(open); if (!open) { setSelezionate(new Set()); setBloccoCommessa(""); } }}>
-          <DialogContent className="max-h-[90vh] overflow-auto w-[96vw] sm:max-w-[min(96vw,94rem)]">
-            <DialogHeader>
-              <DialogTitle>{t("Uscite senza fattura · {n}", { n: uscite.length })}{uscite.length > 0 ? ` · ${formatCurrency(totale)}` : ""}</DialogTitle>
-              <DialogDescription>{t("Bollo, tasse, spese senza fattura, con i loro documenti. Non entrano nel registro IVA.")}</DialogDescription>
-            </DialogHeader>
-            {puoModificare && (
-              <div><Button size="sm" variant="outline" onClick={() => setDialogo(true)}><Plus className="mr-1.5 h-3.5 w-3.5" />{t("Nuova uscita")}</Button></div>
-            )}
+          <DialogContent className="max-h-[94vh] min-w-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-auto w-[97vw] sm:max-w-[min(97vw,118rem)] sm:p-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-8">
+              <DialogTitle className="text-base">{t("Uscite senza fattura · {n}", { n: uscite.length })}{uscite.length > 0 ? ` · ${formatCurrency(totale)}` : ""}</DialogTitle>
+              <DialogDescription className="min-w-0 flex-1 basis-40 truncate text-xs" title={t("Bollo, tasse, spese senza fattura, con i loro documenti. Non entrano nel registro IVA.")}>{t("Bollo, tasse, spese senza fattura, con i loro documenti. Non entrano nel registro IVA.")}</DialogDescription>
+              {puoModificare && <div className="flex flex-wrap gap-2">
+                {permessi.canReconcileBankTransactions && <Button size="sm" variant="outline" className="h-8 text-xs" title={t("Commissioni, canoni e bolli già nei movimenti: si registrano tutti insieme, già pagati.")} onClick={() => setDaBanca(true)}><Landmark className="mr-1.5 h-3.5 w-3.5" />{t("Prendi dalla banca")}</Button>}
+                <Button size="sm" className="h-8 text-xs" onClick={() => setDialogo(true)}><Plus className="mr-1.5 h-3.5 w-3.5" />{t("Nuova uscita")}</Button>
+              </div>}
+            </div>
             {elenco}
           </DialogContent>
         </Dialog>

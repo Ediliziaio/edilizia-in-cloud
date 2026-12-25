@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { format } from "date-fns";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,6 +14,7 @@ import {
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -80,31 +81,9 @@ export function CostFormDialog({
   const annullato = costoVero && costoAnnullato(editingCost as unknown as CostoForseAnnullato);
   const [categorySearch, setCategorySearch] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
-  const [allocations, setAllocations] = useState<Array<{ order_id: string; pct: number }>>(
-    formData.allocations || []
-  );
-
-  // Sync allocations to formData — usa callback per evitare stale closure su formData
-  useEffect(() => {
-    setFormData(prev => ({ ...prev, allocations }));
-  }, [allocations, setFormData]);
-
-  // Load allocations from editingCost
-  useEffect(() => {
-    if (editingCost) {
-      const raw = (editingCost as any).allocations;
-      if (raw) {
-        try {
-          setAllocations(typeof raw === "string" ? JSON.parse(raw) : raw);
-        } catch {
-          setAllocations([]);
-        }
-      }
-    } else {
-      setAllocations([]);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [editingCost?.id]);
+  const allocations = formData.allocations ?? [];
+  const setAllocations = (change: (rows: typeof allocations) => typeof allocations) =>
+    setFormData(prev => ({ ...prev, allocations: change(prev.allocations ?? []) }));
 
   const addAlloc = () => setAllocations(prev => [...prev, { order_id: "", pct: 0 }]);
   const removeAlloc = (i: number) => setAllocations(prev => prev.filter((_, idx) => idx !== i));
@@ -173,30 +152,28 @@ export function CostFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); onOpenChange(o); }}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent struttura="scorrevole" className="sm:w-[95vw] sm:max-w-[960px] sm:max-h-[92dvh] sm:rounded-2xl">
+        <DialogHeader className="border-b pb-3 pr-7">
           <DialogTitle>{editingCost ? t("Modifica Costo") : t("Nuovo Costo")}</DialogTitle>
           <DialogDescription className="max-sm:sr-only">
-            {editingCost ? t("Aggiorna i dettagli del costo") : t("Inserisci i dettagli del nuovo costo aziendale")}
+            {editingCost ? t("Aggiorna i dettagli del costo") : t("Indica importo e scadenza. Puoi assegnare il costo a una o più commesse.")}
           </DialogDescription>
         </DialogHeader>
-        {/* Mobile: via titoletti di sezione, anteprima IVA, termini di
-            pagamento, generazione automatica, note e allocazione a commesse
-            (restano i valori predefiniti). */}
         {annullato && (
           <div role="status" className="rounded-md border border-amber-300 bg-amber-50/70 p-3 text-sm dark:bg-amber-950/20">
             <p className="font-medium">{t("Costo annullato · era {valore}", { valore: formatCurrency(importoOriginale(editingCost as unknown as CostoForseAnnullato)) })}</p>
             <p className="text-muted-foreground">{(editingCost as unknown as CostoForseAnnullato).annullato_motivo ?? ""} {t("Non conta in controllo di gestione, commesse e cassa. Per cambiarlo, prima ripristinalo.")}</p>
           </div>
         )}
-        <div className="space-y-5 max-sm:space-y-3">
+        <div className="grid gap-5 md:grid-cols-2 [&>div]:min-w-0 [&_input]:min-w-0 [&_button[role=combobox]]:truncate">
+          <div className="space-y-4">
           {/* Basic Info */}
           <div className="space-y-3">
             <div>
               <Label>{t("Nome *")}</Label>
               <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder={t("es. Affitto ufficio")} />
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>{t("Tipo")}</Label>
                 <Select value={formData.cost_type} onValueChange={(v) => setFormData({ ...formData, cost_type: v })}>
@@ -273,7 +250,7 @@ export function CostFormDialog({
 
           {/* Fiscal Section */}
           <div className="space-y-3">
-            <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground max-sm:hidden">
+            <h4 className="text-sm font-semibold flex items-center gap-2 text-primary">
               <Calculator className="h-4 w-4" /> {t("Dati Fiscali")}
             </h4>
             <div>
@@ -290,7 +267,7 @@ export function CostFormDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>{t("Aliquota IVA")}</Label>
                 <Select value={formData.vat_rate} onValueChange={(v) => setFormData({ ...formData, vat_rate: v })}>
@@ -303,8 +280,8 @@ export function CostFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>{t("Importo (€) *")}</Label>
-                <Input type="number" inputMode="decimal" step="0.01" value={formData.amount} onChange={(e) => setFormData({ ...formData, amount: e.target.value })} placeholder="0.00" />
+                <Label htmlFor="costo-azienda-importo">{t("Importo (€) *")}</Label>
+                <CampoNumeroIT id="costo-azienda-importo" testo={formData.amount} onTesto={(amount) => setFormData({ ...formData, amount })} placeholder="0,00" />
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -314,14 +291,14 @@ export function CostFormDialog({
               </Label>
             </div>
             {formData.amount && formVatPreview.grossAmount > 0 && (
-              <div className="p-3 rounded-lg bg-violet-50 dark:bg-violet-900/10 border border-violet-200 dark:border-violet-800 text-sm space-y-1 max-sm:hidden">
+              <div className="p-3 rounded-lg bg-primary/5 border border-primary/15 text-sm space-y-1">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{t("Imponibile")}</span>
                   <span className="font-medium">{formatCurrency(formVatPreview.netAmount)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{t("IVA ({vat_rate}%)", { vat_rate: String(formData.vat_rate ?? "") })}</span>
-                  <span className="font-medium text-violet-600">{formatCurrency(formVatPreview.vatAmount)}</span>
+                  <span className="font-medium text-primary">{formatCurrency(formVatPreview.vatAmount)}</span>
                 </div>
                 <Separator />
                 <div className="flex justify-between font-semibold">
@@ -344,14 +321,13 @@ export function CostFormDialog({
             )}
           </div>
 
-          <Separator className="max-sm:hidden" />
-
-          {/* Planning Section */}
-          <div className="space-y-3">
-            <h4 className="text-sm font-semibold flex items-center gap-2 text-muted-foreground max-sm:hidden">
+          </div>
+          <div className="space-y-4">
+          <div className="space-y-3 rounded-xl border bg-muted/25 p-4">
+            <h4 className="text-sm font-semibold flex items-center gap-2 text-primary">
               <Clock className="h-4 w-4" /> {t("Pianificazione")}
             </h4>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label>{t("Ricorrenza")}</Label>
                 <Select
@@ -377,7 +353,7 @@ export function CostFormDialog({
                 </Select>
               </div>
               <div>
-                <Label>{aTermine ? t("Data prevista") : t("Data scadenza *")}</Label>
+                <Label>{aTermine ? t("Data prevista *") : t("Data scadenza *")}</Label>
                 <Input type="date" value={formData.due_date || ""} onChange={(e) => setFormData({ ...formData, due_date: e.target.value })} />
               </div>
             </div>
@@ -385,13 +361,13 @@ export function CostFormDialog({
             {/* Termini di pagamento come si dicono davvero: "30 gg data fattura",
                 "60 gg fine mese". Scritti così la scadenza si ricalcola quando la
                 fattura del fornitore arriva, invece di restare quella digitata. */}
-            <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 p-2.5 max-sm:hidden">
-              <span className="text-xs text-muted-foreground">{t("Si paga")}</span>
+            <div className="flex flex-wrap items-center gap-2 border-y py-3">
+              <span className="text-xs text-muted-foreground">{t("Termini di pagamento")}</span>
               <Select
                 value={formData.trigger_evento || "data_fissa"}
                 onValueChange={(v) => setFormData({ ...formData, trigger_evento: v })}
               >
-                <SelectTrigger className="h-8 w-auto min-w-[190px] text-xs" aria-label={t("Da cosa si conta la scadenza")}>
+                <SelectTrigger className="h-9 w-full bg-background text-sm" aria-label={t("Da cosa si conta la scadenza")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -418,7 +394,7 @@ export function CostFormDialog({
               )}
 
               <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                {t("· avvisami")}
+                {t("Promemoria")}
                 <Input
                   type="number"
                   min={0}
@@ -442,7 +418,7 @@ export function CostFormDialog({
 
             {formData.recurrence !== "once" && (
               <div className="space-y-2">
-                <Label>{t("Data fine contratto *")}</Label>
+                <Label>{t("Fine contratto (facoltativa)")}</Label>
                 <Input
                   type="date"
                   value={formData.end_date || ""}
@@ -451,7 +427,7 @@ export function CostFormDialog({
                 />
                 {periodsPreview ? (
                   <p className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Repeat className="h-3 w-3" /> {editingCost ? t("Verranno creati {count} nuovi costi aggiuntivi", { count: String(periodsPreview.count ?? "") }) : t("Verranno creati {count} costi da {from} a {to}", { count: String(periodsPreview.count ?? ""), from: String(periodsPreview.from ?? ""), to: String(periodsPreview.to ?? "") })}
+                    <Repeat className="h-3 w-3" /> {editingCost ? t("Verranno creati {count} nuovi costi aggiuntivi", { count: String(periodsPreview.count ?? "") }) : periodsPreview.count === 1 ? t("Verrà creato un solo costo") : t("Verranno creati {count} costi da {from} a {to}", { count: String(periodsPreview.count ?? ""), from: String(periodsPreview.from ?? ""), to: String(periodsPreview.to ?? "") })}
                   </p>
                 ) : formData.due_date && !formData.end_date && !formData.recurrence_auto ? (
                   <p className="text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1">
@@ -460,19 +436,25 @@ export function CostFormDialog({
                 ) : null}
 
                 {/* Auto-generation toggle */}
-                <div className="flex items-center gap-3 pt-1 max-sm:hidden">
+                <div className="flex items-center gap-3 pt-1">
                   <Switch
-                    checked={formData.recurrence_auto || false}
+                    aria-label={t("Generazione automatica")} checked={formData.recurrence_auto || false}
                     onCheckedChange={(v) => setFormData({ ...formData, recurrence_auto: v })}
                   />
                   <Label className="text-sm cursor-pointer" onClick={() => setFormData({ ...formData, recurrence_auto: !formData.recurrence_auto })}>
-                    {t("Auto-generazione ricorrente")}
+                    {t("Generazione automatica")}
                   </Label>
                 </div>
-                {formData.recurrence_auto && (
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 max-sm:hidden">
-                    <Repeat className="h-3 w-3" /> {t("I costi futuri verranno generati automaticamente in base alla ricorrenza")}
-                  </p>
+                <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
+                  {formData.recurrence_auto
+                    ? t("Il sistema genera le scadenze successive entro la fine del contratto, se indicata.")
+                    : t("La generazione futura è disattivata. Le scadenze indicate nel riepilogo vengono comunque create al salvataggio.")}
+                </p>
+                {!editingCost && periodsPreview && formVatPreview.grossAmount > 0 && (
+                  <div className="flex flex-wrap justify-between gap-2 eic-riepilogo px-3 py-2 text-sm">
+                    <span>{t("Totale del periodo IVA inclusa")}</span>
+                    <strong>{formatCurrency(Math.round(formVatPreview.grossAmount * 100) * periodsPreview.count / 100)}</strong>
+                  </div>
                 )}
               </div>
             )}
@@ -511,7 +493,7 @@ export function CostFormDialog({
             )}
           </div>
 
-          <div className="max-sm:hidden">
+          <div>
             <Label>{t("Note")}</Label>
             <Textarea value={formData.notes} onChange={(e) => setFormData({ ...formData, notes: e.target.value })} placeholder={t("Note aggiuntive...")} rows={2} maxLength={200} />
             {formData.notes && (
@@ -519,17 +501,18 @@ export function CostFormDialog({
             )}
           </div>
 
+          </div>
           {/* Centro di Costo — Allocazioni per commessa (solo costi fissi) */}
           {formData.cost_type === "fixed" && (
-            <div className="space-y-2 max-sm:hidden">
+            <div className="space-y-2 border-t pt-3 md:col-span-2">
               <div className="flex items-center justify-between">
-                <Label className="text-sm">{t("Alloca a commesse (opzionale)")}</Label>
+                <Label className="text-sm">{t("Destinazione del costo")}</Label>
                 <Button type="button" size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={addAlloc}>
-                  <Plus className="h-3 w-3" /> {t("Aggiungi")}
+                  <Plus className="h-3 w-3" /> {t("Assegna a commessa")}
                 </Button>
               </div>
               {allocations.length === 0 ? (
-                <p className="text-[10px] text-muted-foreground">{t("Nessuna allocazione — il costo è considerato generale.")}</p>
+                <p className="text-xs text-muted-foreground">{t("Costo generale aziendale. Assegna una quota solo se riguarda un cantiere specifico.")}</p>
               ) : (
                 <div className="space-y-2">
                   {allocations.map((alloc, i) => (
@@ -556,7 +539,7 @@ export function CostFormDialog({
                       </Button>
                     </div>
                   ))}
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {t("Totale allocato: {pct}%", { pct: allocations.reduce((s, a) => s + a.pct, 0) })}
                   </p>
                 </div>
@@ -564,7 +547,7 @@ export function CostFormDialog({
             </div>
           )}
         </div>
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-2 border-t pt-3">
           {costoVero && (
             <Button variant="ghost" className="text-destructive sm:mr-auto" onClick={() => setAnnulloAperto(true)}>
               {annullato ? t("Ripristina costo") : t("Annulla costo")}
@@ -573,9 +556,9 @@ export function CostFormDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} className="max-sm:hidden">{t("Chiudi")}</Button>
           <Button
             onClick={handleSubmit}
-            disabled={annullato || !formData.name.trim() || !formData.amount || (!formData.due_date && !aTermine) || isSaving}
+            disabled={annullato || !formData.name.trim() || !formData.amount || (!formData.due_date || (!!formData.end_date && formData.end_date < formData.due_date)) || isSaving}
           >
-            {isSaving ? t("Salvataggio...") : editingCost ? t("Aggiorna") : periodsPreview ? t("Crea {count} costi", { count: String(periodsPreview.count ?? "") }) : t("Aggiungi")}
+            {isSaving ? t("Salvataggio...") : editingCost ? t("Aggiorna") : periodsPreview?.count === 1 ? t("Crea costo") : periodsPreview ? t("Crea {count} costi", { count: String(periodsPreview.count ?? "") }) : t("Salva costo")}
           </Button>
         </DialogFooter>
         {costoVero && (

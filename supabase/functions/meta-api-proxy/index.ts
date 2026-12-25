@@ -1,3 +1,4 @@
+import { PREFISSO_LEAD_DI_PROVA } from "../_shared/leadDiProva.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decrypt, getEncryptionKey } from "../_shared/encryption.ts";
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -1017,13 +1018,15 @@ Deno.serve(async (req) => {
           });
         }
 
-        const testLeadId = `test_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
-        const defaultTestData = {
-          full_name: "Mario Rossi",
+        const testLeadId = `${PREFISSO_LEAD_DI_PROVA}${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+        // Le risposte arrivano dalle domande vere del modulo: aggiungerne altre
+        // nasconderebbe proprio la mappatura sbagliata che la prova deve mostrare.
+        const datiRicevuti = (test_data ?? {}) as Record<string, string>;
+        const defaultTestData: Record<string, string> = Object.keys(datiRicevuti).length > 0 ? datiRicevuti : {
+          full_name: "Mario Rossi (TEST)",
           email: "mario.test@example.com",
-          phone_number: "+39 333 1234567",
+          phone_number: "+39 333 0000000",
           city: "Milano",
-          ...((test_data as Record<string, string>) || {}),
         };
 
         const { error: insertErr } = await adminClient
@@ -1038,7 +1041,8 @@ Deno.serve(async (req) => {
               leadgen_id: testLeadId,
               form_id: testFormId,
               page_id: null,
-              created_time: Math.floor(Date.now() / 1000),
+              // Data scritta come la manda Meta: in secondi finiva così com'è nelle note del contatto.
+              created_time: new Date().toISOString(),
               is_test: true,
               // Simula field_data come se venisse da Meta
               _test_field_data: Object.entries(defaultTestData).map(([name, value]) => ({

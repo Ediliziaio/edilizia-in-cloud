@@ -30,7 +30,7 @@ function ImpostazioniPerAzienda() {
   const dati = useProgrammazioneImpostazioni(open);
   const cfg = dati.query.data;
   return <>
-    <Button variant="outline" size="sm" aria-label="Impostazioni" className="max-sm:px-2" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4 sm:mr-2" /><span className="max-sm:hidden">Impostazioni</span></Button>
+    <Button variant="outline" size="icon" aria-label="Impostazioni" title="Impostazioni della programmazione" className="h-8 w-8" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /></Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="border-b px-5 py-4 text-left">
@@ -113,14 +113,14 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <nav ref={pillole} aria-label="Sezioni" className="flex gap-1 overflow-x-auto border-b px-3 py-2 md:hidden">
-      {SEZIONI.map(s => <button key={s.id} type="button" data-sezione={s.id} onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-primary text-primary-foreground" : "bg-muted")}>{s.nome}</button>)}
+      {SEZIONI.map(s => <button key={s.id} type="button" data-sezione={s.id} onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("shrink-0 rounded-full px-3 py-1 text-xs", attiva === s.id ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted")}>{s.nome}</button>)}
     </nav>
     <div className="grid min-h-0 flex-1 md:grid-cols-[190px_minmax(0,1fr)]">
       <nav aria-label="Sezioni" className="hidden space-y-1 border-r bg-muted/30 p-3 md:block">
         {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left", attiva === s.id ? "bg-background shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background/60")}>
           <s.icona className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1"><span className={cn("block text-sm", attiva === s.id && "font-medium text-foreground")}>{s.nome}</span><span className="block truncate text-[11px] text-muted-foreground">{stato[s.id]}</span></span>
-          {modificata[s.id] && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" title="Modifiche non salvate" aria-label="Modifiche non salvate" />}
+          {modificata[s.id] && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" title="Modifiche non salvate" aria-label="Modifiche non salvate" />}
         </button>)}
         {ro && <p className="px-2.5 pt-3 text-xs text-muted-foreground">Sola lettura: le impostazioni aziendali le cambia chi gestisce la programmazione.</p>}
       </nav>
@@ -137,7 +137,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
               <div className="flex flex-wrap items-center gap-2">
                 <input type="time" aria-label="Orario promemoria" className="h-9 rounded-md border bg-background px-2 text-sm" disabled={ro} value={prom.ora} onChange={e => setProm({ ...prom, ora: e.target.value })} />
                 <div className="flex gap-1">{GIORNI.map((g, i) => <button key={g} type="button" aria-pressed={prom.giorni.includes(i + 1)} aria-label={g} disabled={ro} onClick={() => toggleGiorno(i + 1)}
-                  className={cn("h-9 w-10 rounded-md border text-xs font-medium", prom.giorni.includes(i + 1) ? "border-primary bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>{g}</button>)}</div>
+                  className={cn("h-9 w-10 rounded-md border text-xs font-medium", prom.giorni.includes(i + 1) ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "bg-background text-muted-foreground")}>{g}</button>)}</div>
                 {!ro && <div className="flex gap-1 text-xs"><button type="button" className="rounded px-2 py-1 text-primary hover:bg-primary/5" onClick={() => setProm({ ...prom, giorni: [1, 2, 3, 4, 5] })}>Lun–Ven</button><button type="button" className="rounded px-2 py-1 text-primary hover:bg-primary/5" onClick={() => setProm({ ...prom, giorni: [1, 2, 3, 4, 5, 6] })}>Lun–Sab</button></div>}
               </div></div>
             <div className="space-y-1.5"><p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Su quali canali</p>
@@ -202,7 +202,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
       </div>
     </div>
     {cfg.modificabile && <div className="flex items-center justify-between gap-2 border-t bg-background px-4 py-3">
-      <span className={cn("text-xs", sporco ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{sporco ? "Modifiche non salvate" : "Tutto salvato"}</span>
+      <span className={cn("text-xs", sporco ? "font-medium text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>{sporco ? "Modifiche non salvate" : "Tutto salvato"}</span>
       <Button disabled={dati.salva.isPending} onClick={salva}>Salva impostazioni</Button>
     </div>}
   </div>;

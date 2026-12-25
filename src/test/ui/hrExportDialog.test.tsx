@@ -18,6 +18,7 @@ vi.mock("@/hooks/usePermissions", () => ({
     canViewOrders: app.sites, canViewEmployees: app.sites, canViewGiornaleLavori: app.giornale,
   }),
 }));
+vi.mock("@/hooks/useHrFestivita", () => ({ useHrFestivita: () => ({ data: [{ data: "2026-09-19", descrizione: "Santo patrono", ricorrente: true }], isLoading: false }) }));
 vi.mock("@/hooks/useHrMonthClosure", () => ({
   useHrMonthClosure: () => ({ query: { isSuccess: true, data: { company_id: app.company, mese: "2026-09-01", stato: "aperto", revisione: 2 } } }),
 }));

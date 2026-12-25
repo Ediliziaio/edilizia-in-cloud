@@ -36,21 +36,21 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
   {
     id: "crm",
     label: "CRM",
-    description: "Accesso a contatti e opportunità",
+    description: "Contatti, conversazioni, assistenza e opportunità",
     scopes: [
-      { id: "contacts:read", label: "Leggi contatti", description: "Visualizza lista e dettaglio contatti" },
-      { id: "contacts:write", label: "Modifica contatti", description: "Crea, aggiorna ed elimina contatti" },
+      { id: "contacts:read", label: "Leggi contatti", description: "Contatti, conversazioni WhatsApp, ticket di assistenza e automazioni" },
+      { id: "contacts:write", label: "Modifica contatti", description: "Crea, modifica e toglie contatti; prepara automazioni, ticket e bozze marketing" },
       { id: "opportunities:read", label: "Leggi opportunità", description: "Visualizza opportunità e pipeline" },
-      { id: "opportunities:write", label: "Modifica opportunità", description: "Crea, aggiorna ed elimina opportunità" },
+      { id: "opportunities:write", label: "Modifica opportunità", description: "Crea, sposta, assegna e chiude opportunità" },
     ],
   },
   {
     id: "orders",
     label: "Commesse",
-    description: "Accesso alle commesse/cantieri",
+    description: "Commesse, clienti, documenti di trasporto e ordini d'acquisto",
     scopes: [
-      { id: "orders:read", label: "Leggi commesse", description: "Riepiloghi, flusso, cantieri a rischio, dove sono mezzi e attrezzi" },
-      { id: "orders:write", label: "Crea commesse", description: "Crea commesse via assistente AI" },
+      { id: "orders:read", label: "Leggi commesse", description: "Commesse con conto economico, clienti, rapportini, DDT e ordini d'acquisto" },
+      { id: "orders:write", label: "Modifica commesse", description: "Crea e aggiorna commesse e clienti, registra DDT, prepara ordini e bozze di fattura" },
     ],
   },
   {
@@ -58,6 +58,7 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Preventivi",
     description: "Preventivi e follow-up",
     scopes: [
+      { id: "quotes:write", label: "Modifica preventivi", description: "Crea e modifica preventivi, importa computi, genera render" },
       { id: "quotes:read", label: "Leggi preventivi", description: "Riepiloghi, da ricontattare, probabilità di chiusura" },
     ],
   },
@@ -67,7 +68,7 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     description: "Scorte, stockout, fornitori, proposte d'ordine",
     scopes: [
       { id: "warehouse:read", label: "Leggi magazzino", description: "Stato scorte, stockout, fornitori" },
-      { id: "warehouse:write", label: "Proposte d'ordine", description: "Crea proposte di ordine a fornitore (bozze)" },
+      { id: "warehouse:write", label: "Modifica magazzino", description: "Proposte d'ordine ai fornitori, rientri dal cantiere e matricole ricevute" },
     ],
   },
   {
@@ -93,7 +94,7 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     description: "Accesso ad appuntamenti e disponibilità",
     scopes: [
       { id: "appointments:read", label: "Leggi appuntamenti", description: "Visualizza appuntamenti e disponibilità" },
-      { id: "appointments:write", label: "Modifica appuntamenti", description: "Crea e cancella appuntamenti" },
+      { id: "appointments:write", label: "Modifica appuntamenti", description: "Fissa appuntamenti e sopralluoghi" },
     ],
   },
   {
@@ -102,7 +103,7 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     description: "Accesso alle attività",
     scopes: [
       { id: "tasks:read", label: "Leggi task", description: "Visualizza task assegnate" },
-      { id: "tasks:write", label: "Modifica task", description: "Crea, aggiorna e completa task" },
+      { id: "tasks:write", label: "Modifica task", description: "Crea attività e promemoria" },
     ],
   },
   {
@@ -119,9 +120,8 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Report",
     description: "Accesso alle statistiche",
     scopes: [
-      { id: "reports:read", label: "Leggi report", description: "Accedi a statistiche e KPI" },
       // stats:read è lo scope che lo strumento MCP «statistiche_azienda» controlla.
-      { id: "stats:read", label: "Statistiche azienda", description: "KPI, fatturato e conteggi via assistente AI" },
+      { id: "stats:read", label: "Statistiche azienda", description: "Fatturato, fatture, incassi, scadenze e previsioni di cassa" },
     ],
   },
   {
@@ -129,8 +129,8 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Comunicazione",
     description: "Posta in arrivo e invio email",
     scopes: [
-      { id: "email:read", label: "Leggi posta da lavorare", description: "Email in arrivo che richiedono risposta/azione" },
-      { id: "email:send", label: "Invia email", description: "Invio REALE di email — dallo strumento AI o via API" },
+      { id: "email:read", label: "Leggi posta", description: "Email ricevute e conversazioni" },
+      { id: "email:send", label: "Invia email", description: "Spedisce davvero email e preventivi da firmare" },
     ],
   },
   {
@@ -138,17 +138,15 @@ export const API_SCOPE_GROUPS: ApiScopeGroup[] = [
     label: "Azioni con invio o costo",
     description: "Strumenti dell'assistente che inviano davvero o hanno un costo AI",
     scopes: [
-      { id: "actions:sensitive", label: "Invii e strumenti a pagamento", description: "Invia messaggi/solleciti reali, strumenti con costo AI — spento di serie" },
-    ],
-  },
-  {
-    id: "advanced",
-    label: "Avanzate",
-    description: "Permessi speciali",
-    scopes: [
-      { id: "webhooks:manage", label: "Gestisci webhook", description: "Crea e gestisci webhook via API" },
+      { id: "actions:sensitive", label: "Invii e strumenti a pagamento", description: "Invia davvero WhatsApp e solleciti, emette fatture, attiva automazioni, programma post" },
     ],
   },
 ];
+
+/** Permessi che nessuno strumento del server controlla: tolti dalla scelta il 22/12/2026, ma le chiavi vecchie li hanno ancora. */
+export const PERMESSI_SENZA_EFFETTO = new Set(["reports:read", "webhooks:manage"]);
+
+/** Permessi con cui la chiave manda messaggi veri o emette documenti. */
+export const PERMESSI_SENSIBILI = new Set(["actions:sensitive", "email:send"]);
 
 export const ALL_SCOPE_IDS = API_SCOPE_GROUPS.flatMap((g) => g.scopes.map((s) => s.id));

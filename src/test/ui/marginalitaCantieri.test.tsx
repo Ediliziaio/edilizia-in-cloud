@@ -8,6 +8,7 @@ const stato = vi.hoisted(() => ({
   tabelle: {} as Record<string, Record<string, unknown>[]>,
   chiamate: [] as { tabella: string; metodo: string; args: unknown[] }[],
   companyId: "azienda",
+  struttura: null as unknown,
   timeoutConteggio: false,
   structureError: null as unknown,
   impostazioni: null as unknown,
@@ -34,7 +35,7 @@ vi.mock("@/lib/orders/archivedOrderScope", () => ({
   excludeArchivedOrders: <T,>(q: T) => q,
 }));
 vi.mock("@/hooks/controlloGestione/useCompanyStructure", () => ({
-  useCompanyStructure: () => ({ data: null as unknown, error: stato.structureError, refetch: stato.refetchStruttura }),
+  useCompanyStructure: () => ({ data: stato.struttura, error: stato.structureError, refetch: stato.refetchStruttura }),
 }));
 vi.mock("@/hooks/controlloGestione/useMarginalitaCommesse", () => ({
   useMarginalitaCommesse: () => ({ data: { righe: stato.cdg }, refetch: stato.refetchCdg }),
@@ -51,16 +52,17 @@ vi.mock("@/integrations/supabase/client", () => {
     let da = 0, a = Infinity;
     let conteggioEsatto = false;
     const b: Record<string, unknown> = {};
-    for (const metodo of ["select", "eq", "is", "order", "limit", "range", "in", "or", "not"]) {
+    for (const metodo of ["select", "eq", "is", "order", "limit", "range", "in", "or", "not", "returns"]) {
       b[metodo] = (...args: unknown[]) => { stato.chiamate.push({ tabella, metodo, args }); if (metodo === "select") conteggioEsatto = (args[1] as {count?:string} | undefined)?.count === "exact"; if (metodo === "range") { da = Number(args[0]); a = Number(args[1]); } return b; };
     }
     b.maybeSingle = async () => ({ data: stato.impostazioni, error: stato.errori[tabella] ?? null });
-    b.then = (ok: (r: unknown) => unknown) => ok(tabella === "v_ordine_marginalita" && stato.timeoutConteggio && conteggioEsatto ? { data: null, error: {code:"57014",message:"canceling statement due to statement timeout"}, count:null } : stato.errori[tabella] ? {data:null,error:stato.errori[tabella]} : tabella === "v_ordine_marginalita" && stato.errore
+    b.then = (ok: (r: unknown) => unknown) => ok(tabella === "economia_commesse_azienda" && stato.timeoutConteggio && conteggioEsatto ? { data: null, error: {code:"57014",message:"canceling statement due to statement timeout"}, count:null } : stato.errori[tabella] ? {data:null,error:stato.errori[tabella]} : tabella === "economia_commesse_azienda" && stato.errore
       ? { data: null, error: stato.errore, count: null }
       : { data: righe().slice(da, a + 1), error: null, count: righe().length });
     return b;
   };
-  return { supabase: { from: costruttore } };
+  const rpc = (nome: string, args: unknown) => { stato.chiamate.push({ tabella: nome, metodo: "rpc", args: [args] }); return costruttore(nome); };
+  return { supabase: { from: costruttore, rpc } };
 });
 
 import MarginalitaCantieri from "@/pages/azienda/MarginalitaCantieri";
@@ -92,6 +94,7 @@ const codici = () => within(tabella()).getAllByRole("row").slice(1).map((r) => w
 beforeEach(() => {
   stato.companyId = "azienda";
   stato.timeoutConteggio = false;
+  stato.struttura = null;
   stato.structureError = null;
   stato.chiamate = [];
   stato.errore = null;
@@ -104,7 +107,7 @@ beforeEach(() => {
   stato.cdg = [];
   // Senza struttura né percentuale dell'azienda le fasce seguono il margine diretto.
   stato.tabelle = {
-    v_ordine_marginalita: [
+    economia_commesse_azienda: [
       riga("VUOTA", { preventivo_totale: 0, preventivo_contratto: 0, margine: 0, margine_perc: 0, cliente_nome: "" }),
       riga("PERDITA", { consuntivo: 1100, costo_manodopera: 1100, margine: -100, margine_perc: -10 }),
       riga("SOTTO", { consuntivo: 750, costo_acquisti: 750, margine: 50, margine_perc: 5 }),
@@ -118,11 +121,18 @@ beforeEach(() => {
   };
 });
 
+/** Lo stato del margine è una tendina della barra (24/12/2026): si apre e si sceglie la voce. */
+async function scegliStato(nome: string) {
+  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Stato del margine" }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: nome }));
+}
+
 describe("Marginalità cantieri", () => {
   it("distingue i due margini e mostra i dettagli costi soltanto quando richiesti", async () => {
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
-    expect(screen.getByRole("columnheader", {name:"Margine diretto €"})).toBeVisible();
+    expect(screen.getByRole("columnheader", {name:"Contratto − costi €"})).toBeVisible();
     expect(screen.getByRole("columnheader", {name:"Dopo struttura"})).toBeVisible();
     expect(screen.queryByRole("columnheader", {name:"Materiali"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", {name:"Dettagli costi"}));
@@ -132,7 +142,7 @@ describe("Marginalità cantieri", () => {
     expect(screen.queryByRole("columnheader", {name:"Errori"})).not.toBeInTheDocument();
   });
 
-  it("carica i dati anche quando il conteggio esatto della vista va in timeout", async () => {
+  it("carica i dati anche quando farsi contare le righe manderebbe la lettura in timeout", async () => {
     stato.timeoutConteggio = true;
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
@@ -150,7 +160,7 @@ describe("Marginalità cantieri", () => {
       ["Dati incompleti", ["VUOTA", "SENZACOSTI"]],
     ];
     for (const [filtro, attesi] of attese) {
-      fireEvent.click(screen.getByRole("button", { name: filtro }));
+      await scegliStato(filtro);
       expect(codici().sort()).toEqual([...attesi].sort());
     }
   });
@@ -174,8 +184,10 @@ describe("Marginalità cantieri", () => {
     ];
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
-    expect(within(tabella()).getByText("Avanzamento 40% · proiezione a fine lavori 12.5%")).toBeTruthy();
-    expect(within(tabella()).queryByText(/Avanzamento 36%/)).toBeNull();
+    // Una colonna per dato (24/12/2026): prima stavano in una frase sotto lo stato.
+    expect(within(tabella()).getByText("40%")).toBeTruthy();
+    expect(within(tabella()).getByText("12,5%")).toBeTruthy();
+    expect(within(tabella()).queryByText("36%")).toBeNull();
   });
 
   it("non inventa la quota di struttura se l'azienda non ha dati né percentuale", async () => {
@@ -227,7 +239,7 @@ describe("Marginalità cantieri", () => {
   });
 
   it("se i dati non arrivano non dice che le commesse sono sopra il target", async () => {
-    stato.tabelle.v_ordine_marginalita = [];
+    stato.tabelle.economia_commesse_azienda = [];
     stato.errore = { message: "canceling statement due to statement timeout" };
     apri();
     await waitFor(() => expect(screen.getByText(/Dati non caricati: premi Aggiorna dati/)).toBeTruthy());
@@ -304,8 +316,8 @@ describe("Audit pulsanti e stati limite marginalità", () => {
     expect(screen.getByRole("columnheader",{name:"Ricavi"}).getAttribute("aria-sort")).toBe("ascending");
     fireEvent.click(screen.getByRole("button",{name:"Ricavi"}));
     expect(screen.getByRole("columnheader",{name:"Ricavi"}).getAttribute("aria-sort")).toBe("descending");
-    fireEvent.click(screen.getByRole("button",{name:"Sani"}));
-    expect(screen.getByRole("button",{name:"Sani"}).getAttribute("aria-pressed")).toBe("true");
+    await scegliStato("Sani");
+    expect(screen.getByRole("combobox",{name:"Stato del margine"}).textContent).toContain("Sani");
     expect(screen.getByRole("button",{name:"Dettaglio margine SANA"})).toBeTruthy();
   });
   it("il dettaglio mantiene la perdita e un'anomalia non caricata non diventa assente", async () => {
@@ -389,7 +401,7 @@ it("completa il cliente anche quando la sua anagrafica è oltre mille commesse",
 describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
  it("le commesse da monitorare compaiono anche tra le azioni da controllare",async()=>{
   apri();await waitFor(()=>expect(codici()).toHaveLength(6));
-  fireEvent.click(screen.getByRole("button",{name:"Da monitorare"}));
+  await scegliStato("Da monitorare");
   expect(codici()).toEqual(["MEDIA"]);
   fireEvent.click(screen.getByText("Mostra priorità").closest("summary")!);
   expect(screen.getByText(/1 commessa richiede attenzione/)).toBeTruthy();
@@ -397,7 +409,7 @@ describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
   expect(screen.getByRole("button",{name:/#MEDIA · Cliente Margine/})).toBeTruthy();
  });
  it("un prelievo con costo mancante o provvisorio non viene classificato come sano",async()=>{
-  stato.tabelle.v_ordine_marginalita=[riga("PARZIALE",{consuntivo:100,margine:900,margine_perc:90,movimenti_magazzino_senza_costo:2})];
+  stato.tabelle.economia_commesse_azienda=[riga("PARZIALE",{consuntivo:100,margine:900,margine_perc:90,movimenti_magazzino_senza_costo:2})];
   apri();await waitFor(()=>expect(codici()).toHaveLength(1));
   expect(within(tabella()).getByText("Dati incompleti")).toBeTruthy();
   expect(within(tabella()).queryByText("Sano")).toBeNull();
@@ -408,7 +420,7 @@ describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
   expect(within(dialog).queryByText("90.0%")).toBeNull();
  });
  it("suggerisce una causa aperta e non una anomalia già risolta",async()=>{
-  stato.tabelle.v_ordine_marginalita=[riga("PERDITA",{consuntivo:1100,margine:-100,margine_perc:-10})];
+  stato.tabelle.economia_commesse_azienda=[riga("PERDITA",{consuntivo:1100,margine:-100,margine_perc:-10})];
   stato.tabelle.order_errors=[{id:"risolta",order_id:"PERDITA",amount:9000,detailed_cause:"Problema risolto",review_status:"risolta"},{id:"aperta",order_id:"PERDITA",amount:10,detailed_cause:"Consegna da verificare",review_status:"aperta"}];
   apri();await waitFor(()=>expect(screen.getAllByText(/Prima causa da chiudere: Consegna da verificare/).length).toBeGreaterThan(0));
   expect(screen.queryByText(/Prima causa da chiudere: Problema risolto/)).toBeNull();
@@ -476,13 +488,13 @@ describe("Coerenza per aziende con target e struttura differenti",()=>{
   {azienda:"struttura-alta",target:10,struttura:100,margine:500,stato:"In perdita",filtro:"In perdita"},
  ])("$azienda: badge, filtro e target leggono le impostazioni della stessa azienda",async(caso)=>{
   stato.companyId=caso.azienda;stato.impostazioni={overhead_percentuale:caso.struttura,margine_target_default:caso.target};
-  stato.tabelle.v_ordine_marginalita=[riga("VERIFICA",{company_id:caso.azienda,consuntivo:1000-caso.margine,margine:caso.margine,margine_perc:caso.margine/10})];
+  stato.tabelle.economia_commesse_azienda=[riga("VERIFICA",{company_id:caso.azienda,consuntivo:1000-caso.margine,margine:caso.margine,margine_perc:caso.margine/10})];
   apri();await waitFor(()=>expect(codici()).toHaveLength(1));
   await waitFor(()=>expect((screen.getByLabelText("Target dopo struttura %") as HTMLInputElement).value).toBe(String(caso.target)));
   expect(within(tabella()).getAllByText(caso.stato).length).toBeGreaterThan(0);
-  fireEvent.click(within(screen.getByRole("group",{name:"Stato del margine"})).getByRole("button",{name:caso.filtro}));
+  await scegliStato(caso.filtro);
   expect(codici()).toEqual(["VERIFICA"]);
-  expect(stato.chiamate.filter(c=>c.tabella==="v_ordine_marginalita"&&c.metodo==="eq"&&c.args[0]==="company_id").every(c=>c.args[1]===caso.azienda)).toBe(true);
+  expect(stato.chiamate.filter(c=>c.metodo==="rpc").map(c=>c.args[0])).toEqual([{p_company_id:caso.azienda,p_interne:false}]);
  });
 });
 
@@ -510,4 +522,20 @@ it("un errore sui collegamenti lascia visibili le stime e permette di riprovare"
   const d = await screen.findByRole("dialog");
   expect(await within(d).findByRole("button", {name:"Riprova costi"})).toBeTruthy();
   expect(within(d).getByText(/Costi collegati non disponibili/)).toBeTruthy();
+});
+
+it("il riepilogo non somma la stima percentuale allo storico già assorbito",async()=>{
+  stato.tabelle.economia_commesse_azienda=[
+    riga("A",{preventivo_totale:30000,preventivo_contratto:30000,consuntivo:25000,costo_acquisti:25000,margine:5000,margine_perc:16.67,work_start_date:"2026-04-01"}),
+    riga("B",{preventivo_totale:20000,preventivo_contratto:20000,consuntivo:10000,costo_acquisti:10000,margine:10000,margine_perc:50})
+  ];
+  stato.struttura={today:"2026-04-30",monthlyStructure:9000,monthlyPerActiveOrder:4500,
+    activeOrders:2,daAttribuire:{totale:0,righe:0},giaContati:{totale:0,righe:0},
+    storico:{perOrdine:new Map([["A",{totale:9000,mesi:1,righe:[]}]]),esclusi:1}};
+  stato.impostazioni={overhead_percentuale:10,margine_target_default:10};
+  apri();
+  expect(await screen.findByText(/Storico 1 · Stime escluse 1/)).toHaveTextContent("8.000,00");
+  fireEvent.change(screen.getByPlaceholderText("Cerca ordine, cliente..."), {target:{value:"lavori A"}});
+  await waitFor(()=>expect(within(tabella()).getAllByRole("row")).toHaveLength(2));
+  expect(tabella().textContent).toContain("9.000,00");
 });

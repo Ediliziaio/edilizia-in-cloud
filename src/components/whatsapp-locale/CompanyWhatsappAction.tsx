@@ -178,7 +178,7 @@ function CompanyWhatsappActionInner(
       setFile(null);
       generatedRecipient.current = null;
       setOpen(false);
-      toast.success("Messaggio accettato da WhatsApp Locale");
+      toast.success("Messaggio accettato da WhatsApp QR Code");
       onSent?.();
     } catch (e) {
       if (mounted.current) toast.error((e as Error).message);
@@ -214,11 +214,11 @@ function CompanyWhatsappActionInner(
   if (embedded) return content;
   return <>
     <Button type="button" variant="outline" size={compact ? "sm" : "default"} onClick={() => setOpen(true)}>
-      <MessageCircle className="mr-2 h-4 w-4" />{canSendNow ? "WhatsApp Locale" : "Storico WhatsApp Locale"}
+      <MessageCircle className="mr-2 h-4 w-4" />{canSendNow ? "WhatsApp QR Code" : "Storico WhatsApp QR Code"}
     </Button>
     <Dialog open={open} onOpenChange={v => { if (!busy) setOpen(v); }}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>{canSendNow ? "Scrivi con WhatsApp Locale" : "Storico WhatsApp Locale"}</DialogTitle>
+        <DialogHeader><DialogTitle>{canSendNow ? "Scrivi con WhatsApp QR Code" : "Storico WhatsApp QR Code"}</DialogTitle>
           <DialogDescription>Invio dal numero aziendale collegato. Il destinatario viene verificato sulla scheda salvata.</DialogDescription>
         </DialogHeader>
         {content}

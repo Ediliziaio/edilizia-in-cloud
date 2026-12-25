@@ -2,8 +2,8 @@
  * Catalogo dei collegamenti P1 dei moduli economici (Automation Coverage 2.0).
  *
  * NON è un secondo motore e non è ancora collegato al costruttore dei flussi: è l'elenco,
- * verificabile dai test, degli eventi che la bozza
- * `docs/automazioni/bozze-database/automazioni_economia_p1_eventi.sql` emette verso la coda
+ * verificabile dai test, degli eventi che la migrazione
+ * `supabase/migrations/20291222104000_automazioni_economia_eventi.sql` emette verso la coda
  * `automation_trigger_events`. Il motore generico (catalogo `flow-node-catalog.ts`, mappa
  * id → evento in `process-automation`, tipi di entità ammessi) si aggancia leggendo questo file.
  *
@@ -148,7 +148,7 @@ export function sogliaBudgetDaSegnalare(consumoPerc: number, giaAvvisate: readon
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Seconda parte: docs/automazioni/bozze-database/automazioni_economia_p1b_fatture_banca_solleciti.sql
+// Seconda parte: supabase/migrations/20291222105000_automazioni_economia_fatture_banca.sql
 // ─────────────────────────────────────────────────────────────────────────────
 const FATTURA = ["documento_id", "numero", "tipo", "stato", "data_emissione", "data_scadenza", "totale_documento",
   "totale_da_pagare", "importo_pagato", "residuo", "order_id", "anagrafica_id"] as const;

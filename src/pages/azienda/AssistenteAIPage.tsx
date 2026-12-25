@@ -13,6 +13,7 @@
  *   4. Storia salvata in ai_persona_sessions + ai_persona_messages
  */
 
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -394,9 +395,11 @@ export default function AssistenteAIPage({ embedded = false }: AssistenteAIPageP
       {embedded && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold tracking-tight">{t("Chat con gli assistenti")}</h2>
-          <Button variant="outline" size="sm" onClick={handleNewChat} className="gap-2">
-            <Plus className="h-4 w-4" /> {t("Nuova chat")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: t("Nuova chat"), onClick: handleNewChat }}>
+            <Button variant="outline" size="sm" onClick={handleNewChat} className="gap-2">
+              <Plus className="h-4 w-4" /> {t("Nuova chat")}
+            </Button>
+          </NuovoInTestata>
         </div>
       )}
 
@@ -791,7 +794,7 @@ function MessageBubble({ message, persona }: { message: ChatMessage; persona: Pe
         {message.role==="assistant" && !isError && Number(message.metadata?.persona_memory_count)>0 &&
           <div className="mt-2 flex flex-wrap gap-2">
             {[true,false].map(value=><Button type="button" className="min-h-11" key={String(value)}
-              variant={message.metadata?.memory_helpful===value?"default":"outline"} size="sm"
+              variant={message.metadata?.memory_helpful===value?"scelta":"outline"} size="sm"
               aria-pressed={message.metadata?.memory_helpful===value} disabled={voto.isPending}
               onClick={()=>voto.mutate(value)}>{value?t("Memoria utile"):t("Memoria non utile")}</Button>)}
           </div>}

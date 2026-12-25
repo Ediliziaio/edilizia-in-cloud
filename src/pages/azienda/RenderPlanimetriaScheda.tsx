@@ -27,7 +27,7 @@ import { ambitoGeometriaDelPiano } from "../../../shared/planimetrie/materialiPr
  */
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { Building2, ClipboardList, Download, Ellipsis, FileText, History, ImageIcon, Layers2, MapPin, PenLine, Ruler, Sparkles, Trees, Wand2, Wind } from "lucide-react";
+import { Building2, ChevronDown, ClipboardList, Download, Ellipsis, Film, History, House, ImageIcon, Layers2, MapPin, PenLine, Ruler, Sparkles, Trees, Wand2, Wind } from "lucide-react";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -55,6 +55,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { renderAiAuthorization } from "@/lib/authorization/renderAiAccess";
 import { usePermissions } from "@/hooks/usePermissions";
 import { percorsiPlanimetrie, ritornoProgettoValido } from "@/lib/planimetrie/render/percorsi";
+import { chiaveVista, vistaRicordata } from "@/lib/planimetrie/vistaRicordata";
 import { useRenderDellaPianta } from "@/lib/planimetrie/render/renderDallaPianta";
 import { ambitiDi, eAmbienteInterno, type Planimetria } from "../../../shared/planimetrie/modello.ts";
 import { statoPerAmbito, vincoliDellaStanza } from "../../../shared/render-planimetria/vincoli.ts";
@@ -130,8 +131,13 @@ export default function RenderPlanimetriaScheda() {
   const bozzaInterni = bozza3D?.id === id && bozza3D.versione === data?.versione.numero ? bozza3D.documento : null;
   const daDwg=/\.dwg\b/i.test(documento?.riferimenti?.note ?? "");
   const livelloId = params.get("livello");
-  const richiesto = params.get("ambito") ?? "fatto";
-  const ambito = documento && ambitiDi(documento).some((a) => a.chiave === richiesto) ? richiesto : "fatto";
+  const richiesto = params.get("ambito");
+  // Il collegamento non dice quale disegno aprire: si riparte da quello su cui si lavorava nell'editor.
+  const vistaEditor = useMemo(() => vistaRicordata(effectiveCompany?.id ? chiaveVista(effectiveCompany.id, id) : undefined), [effectiveCompany?.id, id]);
+  const pianoRipreso = !richiesto && vistaEditor === "progetto"
+    ? documento?.livelli.find((l) => livelloId ? l.id === livelloId : l.proposte.length > 0) : undefined;
+  const ambito = richiesto && documento && ambitiDi(documento).some((a) => a.chiave === richiesto) ? richiesto
+    : pianoRipreso?.proposte[0] ? `progetto:${pianoRipreso.proposte[0].id}` : "fatto";
   const parametriVerifica = new URLSearchParams(params);
   parametriVerifica.delete("studio");
   parametriVerifica.set("sezione","verifica");
@@ -200,6 +206,7 @@ export default function RenderPlanimetriaScheda() {
 
   // Senza un piano scelto si apre il primo con delle stanze (una cantina vuota non dice niente).
   const livello = documento?.livelli.find((l) => l.id === livelloId)
+    ?? pianoRipreso
     ?? documento?.livelli.find((l) => l.fatto.locali.length || l.proposte.some((p) => p.locali.length))
     ?? documento?.livelli[0];
   const percorsoTavola = percorsoTavolaOriginale(data?.riga.company_id,livello,documento);
@@ -278,7 +285,7 @@ export default function RenderPlanimetriaScheda() {
   const ambienteAttivo=interniPiano.find(s=>s.id===selezionato);
   const obiettivo=obiettivi.find(o=>o===params.get("obiettivo")) ?? "progetto";
   const conVariante=ambito.startsWith("progetto:");
-  const scegliVariante=(v:string)=>setParams(p=>{
+  const versoVariante=(p:URLSearchParams,v:string)=>{
           const n=new URLSearchParams(p);
           const destinazione=[livello,...documento.livelli].find(l=>l.proposte.some(proposta=>proposta.id===v));
           if(destinazione)n.set("livello",destinazione.id);
@@ -288,7 +295,15 @@ export default function RenderPlanimetriaScheda() {
           const conservaAmbiente=destinazione?.id===livello.id && destinazione.proposte.find(pr=>pr.id===v)?.locali.some(l=>l.id===ambienteAttivo?.id);
           if(!conservaAmbiente)n.delete("locale");
           return n;
-        },{replace:true});
+        };
+  const scegliVariante=(v:string)=>setParams(p=>versoVariante(p,v),{replace:true});
+  // I costi si calcolano su una variante: se ce n'è una sola non c'è niente da chiedere.
+  const varianti=[...new Set(documento.livelli.flatMap(l=>l.proposte.map(v=>v.id)))];
+  const cambiaObiettivo=(o:string)=>setParams(p=>{
+    const n=o==="costi" && !conVariante && varianti.length===1 ? versoVariante(p,varianti[0]) : new URLSearchParams(p);
+    n.set("obiettivo",o);
+    return n;
+  },{replace:true});
   const pianoConfronto=conVariante ? [livello,...documento.livelli].find(l=>l.proposte.some(v=>"progetto:"+v.id===ambito)) : undefined;
   const queryConfronto=new URLSearchParams(params);
   queryConfronto.delete("studio");
@@ -323,14 +338,12 @@ export default function RenderPlanimetriaScheda() {
             {azioni.genera && <Button asChild size="sm" variant="outline" className="gap-2"><Link to={percorsoEditor}><PenLine className="h-4 w-4"/>{storico ? t("Editor versione corrente") : t("Apri editor")}</Link></Button>}
             {storico && puoRipristinare && <Button size="sm" variant={confermaRipristino ? "default" : "outline"} className="gap-2" disabled={ripristino.isPending}
               onClick={() => void ripristina()}><History className="h-4 w-4"/>{confermaRipristino ? t("Conferma: torna alla versione {n}", { n: data.versione.numero }) : t("Ripristina questa versione")}</Button>}
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><FileText className="h-4 w-4"/>{t("PDF progetto")}</Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEsporta(true)}><Download className="h-4 w-4"/>{t("Esporta")}</Button>
             {puoChat && <Button size="sm" className="gap-2 bg-blue-700 text-white hover:bg-blue-800" onClick={()=>chatAperta ? chiudiSilvio() : apriSilvio()} aria-pressed={chatAperta}><Sparkles className="h-4 w-4"/>{t("Chiedi a Silvio")}</Button>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Altre azioni della planimetria")}><Ellipsis className="h-5 w-5"/></Button></DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={()=>primaDi("3d",()=>setProspetti(true))}><Building2 className="mr-2 h-4 w-4"/>{t("Prospetti e sezioni")}</DropdownMenuItem>
-                {!storico && <DropdownMenuItem disabled={!stanze.length} onSelect={()=>primaDi("render",()=>setEsterni(true))}><Trees className="mr-2 h-4 w-4"/>{t("Render esterni")}</DropdownMenuItem>}
-                <DropdownMenuItem onSelect={()=>setEsporta(true)}><Download className="mr-2 h-4 w-4"/>{t("Esporta")}</DropdownMenuItem>
                 {permessi.canViewSopralluoghi && data.riga.survey_id && <DropdownMenuItem asChild>
                   <Link to={`/azienda/sopralluoghi/${data.riga.survey_id}`}><ClipboardList className="mr-2 h-4 w-4" />{t("Apri il sopralluogo")}</Link>
                 </DropdownMenuItem>}
@@ -378,6 +391,7 @@ export default function RenderPlanimetriaScheda() {
         prontoSelezionato={ambienteAttivo && !!copertura && (copertura.attuali.has(chiaveStanza(livello.id,ambienteAttivo.id))||copertura.inCorso.has(chiaveStanza(livello.id,ambienteAttivo.id)))}
         documento={documento} obiettivo={obiettivo} piano={livello.nome} nomeAmbito={nomeAmbito}
         modello={puoAprire3D} editor={sola || !azioni.genera ?undefined:percorsoEditor}
+        progetta={sola?undefined:percorsiPlanimetrie.modifica(id,livello.id,ambito==="fatto"?"progetto":ambito)}
         variante={conVariante} scegliVariante={scegliVariante}
         costi={!!permessi.canViewPreventivi} media={!!puoChat} bozza={!!bozzaInterni}
         interni={interniPiano} locale={ambienteAttivo?.id}
@@ -385,7 +399,7 @@ export default function RenderPlanimetriaScheda() {
           pronti:interniPiano.filter(s=>copertura.attuali.has(chiaveStanza(livello.id,s.id))).length,
           attivi:interniPiano.filter(s=>copertura.inCorso.has(chiaveStanza(livello.id,s.id))).length,
         }:undefined}
-        cambia={o=>setParams(p=>{const n=new URLSearchParams(p);n.set("obiettivo",o);return n;},{replace:true})}
+        cambia={cambiaObiettivo}
         seleziona={localeId=>cambiaVistaPianta(vistaPianta,{livelloId:livello.id,localeId})}
         azione={passo=>{
           switch(passo){
@@ -403,7 +417,7 @@ export default function RenderPlanimetriaScheda() {
           documento={documento} variante={ambito.slice(9)} livello={pianoConfronto.id}
           locale={pianoConfronto.id===livello.id ? ambienteAttivo?.id : undefined}
           titolo={data.riga.titolo} versione={data.versione.numero} pianta={id} cliente={data.riga.contact_id}
-          mostraMargini={permessi.canViewCosts && permessi.canViewMargins}
+          mostraMargini={permessi.canViewCosts && permessi.canViewMargins} companyId={data.riga.company_id}
           modifica={!!permessi.canEditPreventivi && !sola} verificato={!!controlloViste?.ok}
           verifica={()=>vaiAllaScheda("verifica")} scegli={scegliVariante} />
       )}
@@ -423,11 +437,17 @@ export default function RenderPlanimetriaScheda() {
         </label>}
         {scheda === "pianta" && <AccessoAbachiPianta documento={documento} livelloId={livello.id} ambito={ambitoGeometria}
           nomeContesto={`${livello.nome} · ${ambitoGeometria === "fatto" ? "Stato di fatto" : nomeAmbito}`} />}
-        {puoRenderLocale && <Button type="button" variant="outline" size="sm" className="gap-1.5" disabled={!!bozzaInterni} onClick={() => primaDi("render",()=>apriRenderStanze(true))}>
-          <ImageIcon className="size-4" />{t("Render tutte le stanze")}
-        </Button>}
-        {puoRenderLocale && <Button type="button" variant="outline" size="sm" disabled={!!bozzaInterni} onClick={()=>primaDi("render",()=>apriRenderStanze(true,true))}>{t("Render intera casa")}</Button>}
-        {puoChat && !storico && stanzeEdificio.some(eAmbienteInterno) && <Button type="button" size="sm" disabled={!!bozzaInterni} onClick={()=>primaDi("3d",()=>apriVideoCasa(true))}>{t("Video della casa")}</Button>}
+        {(puoRenderLocale || !storico) && <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="sm" className="h-9 gap-1.5" disabled={!!bozzaInterni}>
+            <ImageIcon className="size-4" />{t("Render e video")}<ChevronDown className="size-4 opacity-60" />
+          </Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {puoRenderLocale && <DropdownMenuItem onSelect={()=>primaDi("render",()=>apriRenderStanze(true))}><ImageIcon className="mr-2 size-4"/>{t("Render tutte le stanze")}</DropdownMenuItem>}
+            {puoRenderLocale && <DropdownMenuItem onSelect={()=>primaDi("render",()=>apriRenderStanze(true,true))}><House className="mr-2 size-4"/>{t("Render intera casa")}</DropdownMenuItem>}
+            {!storico && <DropdownMenuItem disabled={!stanze.length} onSelect={()=>primaDi("render",()=>setEsterni(true))}><Trees className="mr-2 size-4"/>{t("Render esterni")}</DropdownMenuItem>}
+            {puoChat && !storico && stanzeEdificio.some(eAmbienteInterno) && <DropdownMenuItem onSelect={()=>primaDi("3d",()=>apriVideoCasa(true))}><Film className="mr-2 size-4"/>{t("Video della casa")}</DropdownMenuItem>}
+          </DropdownMenuContent>
+        </DropdownMenu>}
         {(elencoVersioni.data?.length ?? 0)>1 && <UniformSelect className="ml-auto h-9" aria-label={t("Versione della planimetria")} value={data.versione.numero} onChange={e=>apriVersione(e.target.value)}>
           {elencoVersioni.data?.map(v=><option key={v.numero} value={v.numero}>{t("Versione {n}", { n: v.numero })}{v.numero===corrente.data?.versione.numero ? ` ${t("· corrente")}` : ""}</option>)}
         </UniformSelect>}

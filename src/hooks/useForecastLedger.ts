@@ -26,7 +26,7 @@ export async function loadForecastDataset(companyId: string, today: string, clie
   return caricaPrevisionale(companyId, today, client, 365, true);
 }
 
-export function useForecastLedger() {
+export function useForecastLedger(enabled=true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const [today, setToday] = useState(() => dayKey(new Date()));
@@ -57,7 +57,7 @@ export function useForecastLedger() {
   );
   return useQuery({
     queryKey: ["cashflow", "ledger", companyId, today],
-    enabled: !!companyId,
+    enabled: enabled && !!companyId,
     queryFn: () => loadForecastDataset(companyId!, today),
     // Diciotto fonti: si ricarica con «Aggiorna» o quando un'altra pagina invalida i dati, non a
     // ogni ritorno sulla finestra.

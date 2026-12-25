@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useId, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Ellipsis, Pencil, Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -178,7 +179,7 @@ export function DailyHoursLedger({
         : anonymous.length ? t("Nessuna registrazione nominativa nel mese selezionato.") : t("Nessuna ora nel mese selezionato.")}
     </div> : <>
       <div className="min-w-0 lg:overflow-x-auto lg:border-y lg:border-slate-200">
-        <table className="block w-full text-sm lg:table">
+        <TabellaASchede className="block w-full text-sm lg:table">
           <caption className="sr-only">{t("Registro delle ore per cantiere, pagina {currentPage} di {pages}", { currentPage, pages })}</caption>
           <thead className="sr-only bg-slate-50 text-left text-xs font-medium text-slate-700 lg:not-sr-only lg:table-header-group">
             <tr>
@@ -198,7 +199,7 @@ export function DailyHoursLedger({
               canEdit={r.office && c.canEdit} showCosts={c.showCosts} selected={selected.has(r.key)} busy={busy}
               onSelect={onCorrect ? toggleRow : undefined} onCorrect={onCorrect} onCancel={onCancel} />)}
           </tbody>
-        </table>
+        </TabellaASchede>
       </div>
       <nav aria-label={t("Paginazione registro ore")} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="text-xs tabular-nums text-slate-600">{t("{first}–{last} di {n} registrazioni", { first, last, n: filtered.length })}</p>

@@ -368,13 +368,13 @@ export function calcolaFvEconomicsGuard(input: FvEconomicsGuardInput): FvEconomi
     issues.push({
       code: "missing_margin_target",
       level: "warning",
-      message: "Margine target non configurato nel template FV.",
+      message: "Margine obiettivo non impostato nel modello fotovoltaico.",
     });
   } else if (marginePct != null && marginePct < targetPct) {
     issues.push({
       code: "margin_below_target",
       level: targetPct - marginePct >= 0.05 ? "critical" : "warning",
-      message: `Margine ${(marginePct * 100).toFixed(1)}% sotto target ${(targetPct * 100).toFixed(1)}%.`,
+      message: `Margine ${(marginePct * 100).toFixed(1)}% sotto l'obiettivo del ${(targetPct * 100).toFixed(1)}%.`,
     });
   }
 
@@ -382,13 +382,13 @@ export function calcolaFvEconomicsGuard(input: FvEconomicsGuardInput): FvEconomi
     issues.push({
       code: "missing_cpl_limit",
       level: "warning",
-      message: "CPL massimo sostenibile non impostato: non collegare questa offerta alle campagne.",
+      message: "Spesa massima per un contatto non impostata: si scrive nel modello fotovoltaico.",
     });
   } else if (cplToMarginRatio != null && cplToMarginRatio > 0.25) {
     issues.push({
       code: "cpl_too_high_for_margin",
       level: "critical",
-      message: "Il CPL massimo assorbe oltre il 25% del margine lordo: rischio scala non sostenibile.",
+      message: "La spesa massima per un contatto supera il 25% del margine lordo: la pubblicità costerebbe troppo.",
     });
   }
 
@@ -396,7 +396,7 @@ export function calcolaFvEconomicsGuard(input: FvEconomicsGuardInput): FvEconomi
     issues.push({
       code: "weak_payback",
       level: "warning",
-      message: "Payback oltre 12 anni: offerta fragile in trattativa e retargeting.",
+      message: "La spesa rientra in più di 12 anni: il cliente può esitare.",
     });
   }
 
@@ -404,7 +404,7 @@ export function calcolaFvEconomicsGuard(input: FvEconomicsGuardInput): FvEconomi
     issues.push({
       code: "monthly_cashflow_gap",
       level: costoNettoMensile > 400 ? "critical" : "warning",
-      message: "La rata resta molto piu alta del risparmio mensile: prepara gestione obiezione prezzo.",
+      message: "La rata resta molto più alta del risparmio mensile: prepara la risposta al cliente.",
     });
   }
 
@@ -415,10 +415,10 @@ export function calcolaFvEconomicsGuard(input: FvEconomicsGuardInput): FvEconomi
   const score = Math.max(0, 100 - critical * 35 - warnings * 10);
   const nextAction =
     status === "blocked"
-      ? "Blocca emissione o scala budget finche' margine, CPL e payback non tornano."
+      ? "Rivedi prezzo o costi prima di emettere: così il margine non torna."
       : status === "review"
-        ? "Rivedi offerta, finanziamento o messaggio commerciale prima di aumentare budget."
-        : "Puoi scalare campagne e inviare l'offerta con controllo economico coerente.";
+        ? "Controlla i punti qui sotto prima di emettere."
+        : "Il margine è in linea: puoi inviare l'offerta.";
 
   return {
     status,
@@ -464,7 +464,7 @@ export function calcolaFvNoleggioOperativo(
       manutenzione_inclusa_mensile: manutenzioneMensile,
       costo_effettivo_mensile: 0,
       copertura_canone_pct: 0,
-      nextAction: "Il noleggio operativo e' pensato per aziende, condomini o comunita energetiche: per privati usa cash, tasso zero o finanziamento.",
+      nextAction: "Il noleggio operativo è pensato per aziende, condomini o comunità energetiche: per un privato usa pagamento immediato, tasso zero o finanziamento.",
     };
   }
 
@@ -486,7 +486,7 @@ export function calcolaFvNoleggioOperativo(
       ? "Scenario adatto a proposta aziendale: zero anticipo, canone coperto da risparmio e beneficio fiscale stimato."
       : status === "review"
         ? "Scenario da rivedere: confronta durata, canone e consumi prima di proporlo come alternativa principale."
-        : "Noleggio poco sostenibile con questi numeri: il canone non e' coperto da risparmio e beneficio fiscale.";
+        : "Noleggio poco sostenibile con questi numeri: il canone non è coperto da risparmio e beneficio fiscale.";
 
   return {
     eligible: true,

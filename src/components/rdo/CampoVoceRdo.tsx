@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
 import { opzioniUnita, unitaNormalizzata } from "@/lib/orders/rigaAcquisto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 
 type Props = {
   campo: "descrizione" | "quantita" | "unita_misura";
@@ -54,23 +55,24 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
     />;
   }
 
+  const mostra = (v: string | number) => numerico ? testoDelNumero(Number(v)) : String(v);
   const salva = async (input: HTMLInputElement | HTMLTextAreaElement) => {
     if (saving.current || disabled) return;
     const raw = input.value.trim();
-    const next = numerico ? Number(raw) : raw;
-    if ((numerico && (!raw || !Number.isFinite(next) || Number(next) <= 0)) || (!numerico && !raw)) {
-      input.value = String(valore);
+    const next = numerico ? numeroScritto(raw) ?? 0 : raw;
+    if (numerico ? !(Number(next) > 0) : !raw) {
+      input.value = mostra(valore);
       toast.error(numerico ? t("Indica una quantità maggiore di zero.") : campo === "descrizione" ? t("Inserisci la descrizione dell’articolo.") : t("Inserisci l’unità di misura."));
       return;
     }
-    if (String(next) === String(valore)) { input.value = String(valore); return; }
+    if (mostra(next) === mostra(valore)) { input.value = mostra(valore); return; }
     saving.current = true;
     setBusy(true);
     try {
       await onSave(next);
-      input.value = String(next);
+      input.value = mostra(next);
     } catch {
-      input.value = String(valore);
+      input.value = mostra(valore);
       toast.error(t("Voce non salvata. Ho ripristinato il valore precedente: riprova."));
     } finally {
       saving.current = false;
@@ -85,7 +87,7 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
       defaultValue={valore}
       disabled={disabled || busy}
       rows={1}
-      className="min-h-9 min-w-0 flex-1 resize-y py-2 text-sm"
+      className="min-h-9 min-w-0 flex-1 resize-y py-2 text-sm max-sm:basis-[calc(100%-2rem)]"
       onBlur={async e => salva(e.currentTarget)}
     />;
   }
@@ -93,12 +95,11 @@ function Cella({ campo, valore, disabled, onSave }: Props) {
   return <Input
     aria-label={label}
     aria-busy={busy}
-    type={numerico ? "number" : "text"}
-    min={numerico ? "0.01" : undefined}
-    step={numerico ? "any" : undefined}
-    defaultValue={valore}
+    type="text"
+    inputMode={numerico ? "decimal" : undefined}
+    defaultValue={mostra(valore)}
     disabled={disabled || busy}
-    className={numerico ? "w-20 text-right" : "w-16"}
+    className={numerico ? "w-20 text-right tabular-nums max-sm:ml-7" : "w-16"}
     onBlur={async e => salva(e.currentTarget)}
   />;
 }

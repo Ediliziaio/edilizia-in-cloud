@@ -28,7 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "@/components/orders/SezioneCommessa";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -657,34 +658,15 @@ export function OrderErrors({ orderId }: OrderErrorsProps) {
     .sort((a, b) => b.count - a.count);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 pb-3">
-        <CardTitle className="flex items-center gap-2 min-w-0">
-          <AlertTriangle className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
-          <span className="truncate">{tr("Errori / Perdite")}</span>
-        </CardTitle>
-        <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)} className="shrink-0">
-          <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline ml-1">{tr("Aggiungi")}</span>
-        </Button>
+    <Card className="rounded-2xl shadow-none">
+      <CardHeader className="p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<AlertTriangle />} titolo={tr("Errori / Perdite")} azioni={(
+          <Button size="sm" variant="outline" onClick={() => setDialogOpen(true)}>
+            <Plus className="h-4 w-4" />{tr("Aggiungi")}
+          </Button>
+        )} />
       </CardHeader>
-      <CardContent className="space-y-3">
-        {registroAnnuale && registroAnnuale.conteggio > 0 && (
-          <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-            {tr("In azienda, ultimi 12 mesi:")} <span className="font-semibold text-foreground">{tr(registroAnnuale.conteggio === 1 ? "{n} errore" : "{n} errori", { n: registroAnnuale.conteggio })}</span> {tr("per")}{" "}
-            <span className="font-semibold text-destructive">{formatCurrency(registroAnnuale.totale)}</span>
-            {registroAnnuale.top && registroAnnuale.top.costo > 0 && (
-              <>
-                {" "}{tr("— nascono soprattutto da")}{" "}
-                <span className="font-medium text-foreground">
-                  {tr(PROCESS_ORIGINS.find((o) => o.value === registroAnnuale.top!.origine)?.label ?? registroAnnuale.top.origine)}
-                </span>{" "}
-                ({formatCurrency(registroAnnuale.top.costo)})
-              </>
-            )}
-            {tr(". Prima lo scopri, meno costa: da 0 € al ricontrollo del rilievo al 67% del margine sul reclamo.")}
-          </p>
-        )}
+      <CardContent className="space-y-3 p-3 pt-0 sm:px-4 sm:pb-4">
         {errors.length === 0 ? (
           <p className="text-sm text-muted-foreground">{tr("Nessun errore registrato")}</p>
         ) : (
@@ -754,7 +736,7 @@ export function OrderErrors({ orderId }: OrderErrorsProps) {
                   <span className="text-destructive">{formatCurrency(totalEsecuzione)}</span>
                 </div>
               )}
-              <div className="flex justify-between font-semibold">
+              <div className="flex justify-between text-sm font-semibold">
                 <span>{tr("Totale Perdite")}</span>
                 <span className="text-destructive">-{formatCurrency(totalErrors)}</span>
               </div>
@@ -778,6 +760,22 @@ export function OrderErrors({ orderId }: OrderErrorsProps) {
               </div>
             )}
           </>
+        )}
+        {registroAnnuale && registroAnnuale.conteggio > 0 && (
+          <p className="border-t pt-3 text-xs text-muted-foreground">
+            {tr("In azienda, ultimi 12 mesi:")} <span className="font-semibold text-foreground">{tr(registroAnnuale.conteggio === 1 ? "{n} errore" : "{n} errori", { n: registroAnnuale.conteggio })}</span> {tr("per")}{" "}
+            <span className="font-semibold text-destructive">{formatCurrency(registroAnnuale.totale)}</span>
+            {registroAnnuale.top && registroAnnuale.top.costo > 0 && (
+              <>
+                {" "}{tr("— nascono soprattutto da")}{" "}
+                <span className="font-medium text-foreground">
+                  {tr(PROCESS_ORIGINS.find((o) => o.value === registroAnnuale.top!.origine)?.label ?? registroAnnuale.top.origine)}
+                </span>{" "}
+                ({formatCurrency(registroAnnuale.top.costo)})
+              </>
+            )}
+            {tr(". Prima lo scopri, meno costa: da 0 € al ricontrollo del rilievo al 67% del margine sul reclamo.")}
+          </p>
         )}
       </CardContent>
 

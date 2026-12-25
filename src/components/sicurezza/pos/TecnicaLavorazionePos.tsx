@@ -63,7 +63,7 @@ export function TecnicaLavorazionePos({
   const errori = erroriTecnicaPos(t);
   return (
     <section
-      className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2"
+      className="space-y-3 rounded-lg border bg-white p-3 sm:col-span-2 dark:bg-white/5"
       aria-label={tr("Dettaglio tecnico della lavorazione {n}", { n: n + 1 })}
     >
       <div>
@@ -314,7 +314,7 @@ export function TecnicaLavorazionePos({
           </Button>
         )}
       </details>
-      <label className="flex items-start gap-2 rounded-md bg-slate-50 p-3 text-sm">
+      <label className="flex items-start gap-2 rounded-md bg-slate-50 p-3 text-sm dark:bg-white/5">
         <input
           type="checkbox"
           className="mt-1"

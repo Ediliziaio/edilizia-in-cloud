@@ -15,15 +15,15 @@ import { cn } from "@/lib/utils";
 import { dataBreve, eur, numero } from "./formato";
 import type { RigaInserzione } from "./useSchedaCliente";
 
-const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap";
-const tdc = "px-2 py-1.5 tabular-nums whitespace-nowrap";
+const th = "whitespace-nowrap px-3 py-2 text-left text-xs font-medium text-muted-foreground";
+const tdc = "px-3 py-2 tabular-nums whitespace-nowrap";
 
 const TONO: Record<RigaInserzione["verdetto"], string> = {
-  "da spegnere": "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
-  "da capire": "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  "da guardare": "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  "va bene": "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  "troppo presto": "bg-muted text-muted-foreground",
+  "da spegnere": "text-rose-700 dark:text-rose-400",
+  "da capire": "text-orange-700 dark:text-orange-300",
+  "da guardare": "text-orange-700 dark:text-orange-300",
+  "va bene": "text-emerald-700 dark:text-emerald-400",
+  "troppo presto": "text-muted-foreground",
 };
 
 /** Meta chiama ACTIVE quello che sta girando: il resto è già fermo. */
@@ -69,7 +69,7 @@ export function CampagneCliente({
       ) : (
         <>
           {daCapire.length > 0 && (
-            <p className="flex items-start gap-2 border-b bg-sky-50 px-3 py-2 text-[11px] text-sky-900 dark:bg-sky-950/40 dark:text-sky-300">
+            <p className="flex items-start gap-2 border-b bg-orange-50 px-3 py-2 text-[11px] text-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
               <span>
                 {daCapire.map((r) => r.nome).join(", ")}: Meta dichiara molte più richieste di quelle entrate nel CRM.
@@ -123,7 +123,7 @@ export function CampagneCliente({
                         </div>
                       )}
                     </td>
-                    <td className="px-2 py-1.5">
+                    <td className="px-3 py-2">
                       <span className={cn("inline-flex items-center gap-1 text-[11px]",
                         acceso(r.stato) ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
                         <span className={cn("h-1.5 w-1.5 rounded-full", acceso(r.stato) ? "bg-emerald-500" : "bg-muted-foreground/40")} />
@@ -141,13 +141,13 @@ export function CampagneCliente({
                     <td className={cn(tdc, "text-right font-medium")}>{numero(r.lead)}</td>
                     <td className={cn(tdc, "text-right font-medium",
                       r.verdetto === "da spegnere" ? "text-rose-700 dark:text-rose-400"
-                        : r.verdetto === "da guardare" ? "text-amber-700 dark:text-amber-400" : "")}>
+                        : r.verdetto === "da guardare" ? "text-orange-700 dark:text-orange-300" : "")}>
                       {r.cpl != null ? eur(r.cpl, 2) : "—"}
                     </td>
                     <td className={cn(tdc, "text-right")}>{r.vendite > 0 ? numero(r.vendite) : "—"}</td>
                     <td className={cn(tdc, "text-right")}>{r.valore > 0 ? eur(r.valore) : "—"}</td>
-                    <td className="px-2 py-1.5">
-                      <span className={cn("inline-block rounded-full px-2 py-0.5 text-[10.5px] font-medium", TONO[r.verdetto])}
+                    <td className="px-3 py-2">
+                      <span className={cn("text-xs font-medium", TONO[r.verdetto])}
                         title={r.perche}>
                         {r.verdetto}
                       </span>

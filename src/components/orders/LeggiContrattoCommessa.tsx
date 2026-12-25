@@ -62,20 +62,26 @@ interface Lettura {
 
 const euro = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(Number(n)));
 
-export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, etichetta }: {
+export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, etichetta, aperto, onAperto }: {
   orderId: string;
   companyId: string;
   perCommittente: boolean;
   etichetta?: string;
+  /** Con `onAperto` il comando sta fuori (menu «Importa» delle varianti): qui resta solo la finestra. */
+  aperto?: boolean;
+  onAperto?: (aperto: boolean) => void;
 }) {
   const t = useT();
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [lettore, setLettore] = useState(false);
+  const [lettoreMio, setLettoreMio] = useState(false);
+  const lettore = onAperto ? !!aperto : lettoreMio;
+  const setLettore = onAperto ?? setLettoreMio;
   const [preparo, setPreparo] = useState(false);
   const [lettura, setLettura] = useState<Lettura | null>(null);
   const [scelte, setScelte] = useState({ importi: true, voci: true, rate: true, fasi: true, documento: true, note: true });
-  const { chiusure } = useCalendarioCantiere();
+  // Le chiusure dell'azienda servono solo alle date delle fasi: si leggono quando si comincia col contratto.
+  const { chiusure, chiusureInLettura } = useCalendarioCantiere(undefined, lettore || preparo || !!lettura);
   const [salvo, setSalvo] = useState(false);
 
   /** Il contratto è letto: si legge com'è la commessa adesso e si prepara l'anteprima. */
@@ -216,9 +222,10 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
   const sommaRate = (r: { amount: number }[]) => r.reduce((s, x) => s + Number(x.amount || 0), 0);
   return (
     <>
-      <Button size="sm" variant="outline" className="gap-1.5" disabled={preparo} onClick={() => setLettore(true)}>
-        {preparo ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanText className="h-4 w-4" />} {etichetta ?? t("Leggi contratto con l'AI")}
-      </Button>
+      {onAperto ? preparo && <p role="status" className="mb-2 flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> {t("Preparo l'anteprima…")}</p>
+        : <Button size="sm" variant="outline" className="gap-1.5" disabled={preparo} onClick={() => setLettore(true)}>
+          {preparo ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanText className="h-4 w-4" />} {etichetta ?? t("Leggi contratto con l'AI")}
+        </Button>}
       {lettore && (
         <Suspense fallback={<p role="status">{t("Apertura lettore…")}</p>}>
           <ContractImportDialog open companyId={companyId} orderId={orderId} destinazione={perCommittente ? "appaltatore" : "cliente"}
@@ -333,7 +340,7 @@ export function LeggiContrattoCommessa({ orderId, companyId, perCommittente, eti
           )}
           <DialogFooter>
             <Button variant="outline" disabled={salvo} onClick={() => setLettura(null)}>{t("Annulla")}</Button>
-            <Button disabled={salvo || !lettura || !Object.values(scelte).some(Boolean)} onClick={() => void applica()}>
+            <Button disabled={salvo || !lettura || !!chiusureInLettura || !Object.values(scelte).some(Boolean)} onClick={() => void applica()}>
               {salvo && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />} {t("Applica")}
             </Button>
           </DialogFooter>

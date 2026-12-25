@@ -58,7 +58,7 @@ const apri = (cerca = "?tab=subappaltatori&vista=lavoro") =>
     <MemoryRouter initialEntries={[`/azienda/manodopera${cerca}`]}>
       <Routes>
         <Route path="/azienda/subappaltatori/s2" element={<h1>Scheda Elettrica Futura</h1>} />
-        <Route path="/azienda/manodopera" element={<TooltipProvider><SubappaltatoriPage incorporata /><Indirizzo /></TooltipProvider>} />
+        <Route path="/azienda/manodopera" element={<TooltipProvider><SubappaltatoriPage /><Indirizzo /></TooltipProvider>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -115,8 +115,8 @@ describe("Subappaltatori in gruppi", () => {
 
   it("i riquadri contano e filtrano: al lavoro chi ha un contratto attivo, DURC scaduti o mancanti", () => {
     apri();
-    // i riquadri sono «bottoni» (role=button), e «DURC da controllare» c'è anche nei riquadri da telefono
-    const riquadro = (nome: string) => screen.getAllByText(nome).map((x) => x.closest('[role="button"]')).find(Boolean) as HTMLElement;
+    // i numeri sono pulsanti che filtrano, e «DURC da controllare» c'è anche nei riquadri da telefono
+    const riquadro = (nome: string) => screen.getAllByText(nome).map((x) => x.closest('button[aria-pressed]')).find(Boolean) as HTMLElement;
     expect(riquadro("Al lavoro")).toHaveTextContent("1");
     expect(riquadro("DURC da controllare")).toHaveTextContent("2");
     expect(riquadro("Fascicolo da completare")).toHaveTextContent("3");

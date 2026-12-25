@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import VerticalWizardAiDialog from "@/components/quotes/VerticalWizardAiDialog";
+import { luogoENoteAi } from "@/lib/preventivi/schedaLavoroAi";
 import { useFamilies } from "@/hooks/useFamilies";
 import { useDiscountRules } from "@/hooks/useDiscountRules";
 import { useImmaginiModelloFirmate } from "@/hooks/useFileRiservati";
@@ -18,6 +19,7 @@ import { prodottoExtraConversazioneFv } from "@/lib/fotovoltaico/catalogoConvers
 import { wizardDraftFingerprint } from "@/lib/preventivi/wizardAiDraft";
 import type { WizardData } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/types";
 import type { FvPdfTemplateData } from "../../../supabase/functions/_shared/fvHtmlTemplate";
+import { coloriFotovoltaico } from "../../../supabase/functions/_shared/temaColori";
 import { nativeCatalogueCandidates } from "../../../supabase/functions/_shared/quoteNative";
 import { useAziendaPerPdf } from "@/lib/serramenti/queries";
 import { useGoogleMapsDocumentoFv } from "@/hooks/useGoogleMapsDocumentoFv";
@@ -83,21 +85,21 @@ function Preview({
     rules.isError,
   ]);
   return (
-    <section className="overflow-hidden rounded-2xl border bg-white">
+    <section className="flex flex-col overflow-hidden rounded-2xl border bg-white lg:h-full">
       <header className="border-b p-3">
         <h2 className="font-semibold">{t("Anteprima del modello Fotovoltaico")}</h2>
         <p className="mt-1 text-xs text-slate-500">{t("Configurazione corrente · IVA {valore}% inclusa. Rata, detrazioni e risparmi verranno ricalcolati nel passo finanziario.", { valore: (data.iva_aliquota * 100).toLocaleString(intlCampo()) })}</p>
       </header>
       {mappe.errore && <p role="alert" className="bg-amber-50 px-3 py-2 text-xs">{mappe.errore}</p>}
       {error || rules.isError ? (
-        <p role="alert" className="p-3 text-orange-800">
+        <p role="alert" className="p-3 text-amber-800">
           {error ||
             t("Regole economiche non disponibili: anteprima non aggiornata.")}
         </p>
       ) : (
         <div
           ref={previewRef}
-          className="h-[65dvh] overflow-hidden bg-slate-100"
+          className="h-[65dvh] overflow-hidden bg-slate-100 lg:h-auto lg:min-h-0 lg:flex-1"
         >
           {view ? (
             <iframe
@@ -108,7 +110,7 @@ function Preview({
               className="border-0"
               style={{
                 width: LARGHEZZA_A4_PX,
-                height: `calc(65dvh / ${Math.max(0.2, scala)})`,
+                height: `${100 / Math.max(0.2, scala)}%`,
                 transform: `scale(${scala})`,
                 transformOrigin: "top left",
               }}
@@ -122,7 +124,7 @@ function Preview({
       )}
       <footer className="border-t p-3 text-right font-semibold">
         {view
-          ? t("{total} IVA inclusa", { total: view.total.toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) })
+          ? t("{total} IVA inclusa", { total: view.total.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }) })
           : t("Nessun importo confermato")}
       </footer>
     </section>
@@ -136,7 +138,7 @@ export default function FotovoltaicoConversationalAiDialog({
   numero,
   createdAt,
   projectVersion,
-  modelTitle = "Fotovoltaico · configurazione impianto",
+  modelTitle = "Fotovoltaico",
   template,
   catalogue: source,
   onApply,
@@ -176,8 +178,9 @@ export default function FotovoltaicoConversationalAiDialog({
     () => ({
       ...template,
       logo_url: template.logo_url ?? company.data?.logo_url,
+      ...coloriFotovoltaico(template, company.data),
     }),
-    [template, company.data?.logo_url],
+    [template, company.data],
   );
   const catalogue = useMemo<FvNativeCatalogue>(
     () => ({
@@ -239,7 +242,16 @@ export default function FotovoltaicoConversationalAiDialog({
   return (
     <VerticalWizardAiDialog
       title={modelTitle}
+      esempi={[
+        t("Impianto da 6 kWp con accumulo da 10 kWh"),
+        t("Aggiungi la wallbox e gli ottimizzatori"),
+        t("Togli l'accumulo e metti 14 pannelli"),
+      ]}
+      giaNelPreventivo={`${t("{kwp} kWp · {pannelli} pannelli", {
+        kwp: (data.potenza_kwp ?? 0).toLocaleString(intlCampo()), pannelli: data.numero_pannelli_scelti ?? 0 })} · ${
+        data.con_accumulo ? t("accumulo {kwh} kWh", { kwh: (data.capacita_accumulo_kwh ?? 0).toLocaleString(intlCampo()) }) : t("Senza accumulo")}`}
       companyId={companyId}
+      datiLavoro={luogoENoteAi({ via: data.indirizzo, cap: data.cap, citta: data.comune, provincia: data.provincia })}
       current={data}
       fingerprint={wizardDraftFingerprint([
         data,
@@ -283,7 +295,7 @@ export default function FotovoltaicoConversationalAiDialog({
           <li>{t("{prima} → {dopo} kWp · {pannelli} pannelli · accumulo {accumulo} kWh", { prima: String(data.potenza_kwp ?? ""), dopo: String(draft.potenza_kwp ?? ""), pannelli: String(draft.numero_pannelli_scelti ?? ""), accumulo: String(draft.capacita_accumulo_kwh ?? "") })}</li>
           <li>{t("{prodotti} prodotti extra · {manodopera} righe di manodopera · {servizi} servizi", { prodotti: draft.prodotti_extra.length, manodopera: draft.manodopera_righe.length, servizi: draft.servizi_righe.length })}</li>
           <li>
-            {t("Cliente, tetto, IVA, sconti e modello invariati. Le modifiche sono trasferite alla Fase 5: il salvataggio avviene con «Salva e continua», in un’unica transazione sul preventivo.")}
+            {t("Cliente, tetto, IVA, sconti e modello invariati. Le modifiche sono trasferite alla Fase 4: il salvataggio avviene con «Salva e continua», in un’unica transazione sul preventivo.")}
           </li>
         </ul>
       )}

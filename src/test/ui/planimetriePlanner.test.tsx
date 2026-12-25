@@ -66,6 +66,7 @@ function apri(senzaPrezzo=false) {
             ],
             totale: senzaPrezzo ? 0 : 962.5,
             righe: 1,
+            daCompletare: senzaPrezzo ? 1 : 0,
           }}
         />
       </QueryClientProvider>

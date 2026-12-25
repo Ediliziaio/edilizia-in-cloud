@@ -9,6 +9,7 @@ import type { WizardAiCommercialDraft } from "@/lib/preventivi/wizardAiCommercia
 import type { QuoteItemPro } from "@/types/quoteItem";
 import { QUOTE_LISTINO_SOURCES } from "../../../supabase/functions/_shared/quoteListinoSource";
 import { calcolaVoce, numeroEditor, rettificaQuantitaMisurata, voceVuota, type BozzaComputo, type VoceEditor } from "@/lib/computo/editorNativo";
+import { riepilogoElencoComputo } from "@/lib/computo/totaleComputo";
 import { unitaCompatibili } from "@/lib/prezzario/confronto";
 import type { WizardAiSnapshot } from "@/lib/preventivi/wizardAiMemory";
 import { AnteprimaComputoSilvio, type RendiPdfComputo } from "./AnteprimaComputoSilvio";
@@ -112,7 +113,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
       return { base: [] as NativeComputoRow[], documento: { revision: 0, title: titolo, lines: [] } as ChatDocument, errore: (e as Error).message };
     }
   });
-  if (seme.errore) return presentation === "main-chat" ? <p role="alert" className="p-4 text-sm text-orange-800">{seme.errore}</p> : <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
+  if (seme.errore) return presentation === "main-chat" ? <p role="alert" className="p-4 text-sm text-amber-800">{seme.errore}</p> : <QuoteWizardAiIssue open={open} onOpenChange={onOpenChange} message={seme.errore} />;
 
   const aliquota = bozza.ivaModalita === "applicata" && /^\d+(?:[.,]\d+)?$/.test(bozza.ivaAliquota.trim()) ? Number(bozza.ivaAliquota.replace(",", ".")) : null;
   const progetto: QuoteProject = { ...emptyQuoteProject(), address: bozza.indirizzo, notes: [bozza.oggetto, bozza.condizioni].filter(s => s.trim()).join("\n\n"),
@@ -169,15 +170,20 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
     }
   };
 
+  const totali = (bozzaChat: ChatDocument, capitoli: Record<string, string>) => {
+    const { voci } = preparaAnteprima(bozzaChat, capitoli);
+    return voci?.length ? riepilogoElencoComputo({ ...bozza, voci }) : null;
+  };
+
   const anteprima = (bozzaChat: ChatDocument, capitoli: Record<string, string>, visibile = true) => {
     const { voci, errore, modifiche } = preparaAnteprima(bozzaChat, capitoli);
-    if (errore) return <p role="alert" className="p-3 text-sm text-orange-800">{errore}</p>;
+    if (errore) return <p role="alert" className="p-3 text-sm text-amber-800">{errore}</p>;
     return <AnteprimaComputoSilvio renderPdf={renderPdf} chiave={chiavePdf} visibile={visibile}
       proposta={modifiche && voci ? { voci } : undefined} />;
   };
   const anteprimaCosti = (bozzaChat: ChatDocument, capitoli: Record<string, string>, controlli: ControlliCostiSilvio) => {
     const proposta = preparaAnteprima(bozzaChat, capitoli);
-    if (proposta.errore) return <p role="alert" className="p-3 text-sm text-orange-800">{proposta.errore}</p>;
+    if (proposta.errore) return <p role="alert" className="p-3 text-sm text-amber-800">{proposta.errore}</p>;
     return <Suspense fallback={<p role="status" className="p-4 text-sm">{t("Carico l’analisi costi…")}</p>}>
       <AnalisiCostiSilvio companyId={companyId} draftId={draftId} bozza={bozza} proposta={proposta.modifiche ? proposta.voci : undefined}
         puoModificare={modificaAnalisiCosti} {...controlli} />
@@ -192,7 +198,7 @@ export default function ComputoSilvioAi({ bozza, companyId, draftId, renderPdf, 
     commercial={{ draft: commerciale, defaultVat: aliquota, module: MODULO }} chapters chapterMaxLength={MAX_NOME_CAPITOLO}
     computo={Object.fromEntries(bozza.voci.map(voce => [voce.id, { capitolo: voce.capitolo, codice: voce.tariffa, detrazione: voce.detrazione }]))}
     initialInput={initialInput ?? (capitoloIniziale ? `Aiutami a preparare le lavorazioni del capitolo «${capitoloIniziale}». Mantieni le voci già inserite e segnala le quantità e i prezzi da verificare.` : undefined)}
-    preview={anteprima} costPreview={mostraAnalisiCosti ? anteprimaCosti : undefined}
+    preview={anteprima} totali={totali} costPreview={mostraAnalisiCosti ? anteprimaCosti : undefined}
     costEditable={mostraAnalisiCosti && modificaAnalisiCosti}
     review={(bozzaChat, capitoli) => riconcilia(bozzaChat, capitoli)} listinoSourceId={QUOTE_LISTINO_SOURCES[MODULO].id} preferredSourceId={priceSourceId} onPriceSourceChange={onPriceSourceChange} initialFile={fileIniziale} initialFiles={fileIniziali}
     onApply={async (bozzaChat, capitoli) => {

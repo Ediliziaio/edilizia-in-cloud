@@ -78,16 +78,22 @@ export function righeExport(p: PrevisioneAFinire, mostraMargini: boolean) {
     c.finale,
     c.delta,
   ];
+  // Con stime mancanti il finale resta vuoto: accanto va il limite già certo, o la perdita sparisce.
+  const limite = (label: string, c: typeof p.ricavi, valore: number | null) =>
+    c.finale == null && valore != null ? [[label, null, null, null, valore, null]] : [];
   return [
     ["Voce (€ senza IVA)", "Budget", "Ad oggi", "A finire", "Finale", "Δ finale / budget"],
     riga("Ricavi", p.ricavi),
     ...p.voci.map((v) => riga(v.label, v)),
     riga("Costi diretti", p.costiDiretti),
+    ...limite("Costi diretti · minimo già certo", p.costiDiretti, p.costiFinaliNoti),
     ...(mostraMargini
       ? [
           riga("Margine diretto", p.margineDiretto),
+          ...limite("Margine diretto · massimo possibile", p.margineDiretto, p.margineDirettoMassimo),
           riga("Quota struttura", p.struttura),
           riga("Margine dopo struttura", p.margineDopoStruttura),
+          ...limite("Margine dopo struttura · massimo possibile", p.margineDopoStruttura, p.margineDopoStrutturaMassimo),
         ]
       : []),
   ];

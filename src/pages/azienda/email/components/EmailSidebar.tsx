@@ -304,7 +304,7 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
                 <div
                   className={cn(
                     "group flex items-center rounded-xl transition-colors",
-                    activeAllAccounts ? "bg-blue-600 text-white shadow-sm shadow-blue-100" : "text-slate-700 hover:bg-blue-50/70",
+                    activeAllAccounts ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-700 hover:bg-blue-50/70",
                   )}
                 >
                   <button
@@ -313,7 +313,7 @@ export function EmailSidebar({ filter, onFilterChange, onCompose, connections, s
                     onClick={() => setOpenFolders((current) => ({ ...current, [f.key]: !current[f.key] }))}
                     className={cn(
                       "flex h-9 w-7 shrink-0 items-center justify-center rounded-l-xl transition-colors",
-                      activeAllAccounts ? "text-white/90" : "text-slate-400 group-hover:text-blue-700",
+                      activeAllAccounts ? "text-current" : "text-slate-400 group-hover:text-blue-700",
                     )}
                   >
                     {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}

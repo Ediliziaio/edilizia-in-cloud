@@ -268,7 +268,7 @@ export default function VideoCasaDialog({
                 <Button
                   key={p.id}
                   size="sm"
-                  variant={p.id === piano.id ? "default" : "outline"}
+                  variant={p.id === piano.id ? "scelta" : "outline"}
                   onClick={() => cambia(p.id)}
                 >
                   {p.nome}

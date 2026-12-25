@@ -1,6 +1,7 @@
 // src/hooks/useModelliFasi.ts
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { userErrorMessage } from "@/lib/userErrorMessage";
@@ -35,15 +36,16 @@ export function messaggioModello(e: unknown, cosa = "i modelli di fasi"): string
   return userErrorMessage(e);
 }
 
-/** I modelli di fasi dell'azienda. */
-export function useModelliFasi() {
+/** I modelli di fasi dell'azienda. `abilitato`: chi li mostra solo in una finestra li chiede quando la finestra serve. */
+export function useModelliFasi(abilitato = true) {
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
+  const t = useT();
 
   const query = useQuery({
     queryKey: chiaveModelliFasi(companyId),
-    enabled: !!companyId,
+    enabled: !!companyId && abilitato,
     staleTime: 60_000,
     queryFn: async (): Promise<ModelliAzienda> => {
       // Una lettura fallita deve restare distinguibile dall'assenza di modelli.
@@ -63,7 +65,7 @@ export function useModelliFasi() {
   });
 
   const riparti = () => qc.invalidateQueries({ queryKey: chiaveModelliFasi(companyId) });
-  const onError = (e: unknown) => toast.error(messaggioModello(e));
+  const onError = (e: unknown) => toast.error(t(messaggioModello(e)));
 
   const salva = useMutation({
     mutationFn: async (modello: PayloadModello): Promise<string> => {

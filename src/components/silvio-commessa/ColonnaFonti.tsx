@@ -357,7 +357,7 @@ export function ColonnaFonti({
             {t(daConfermare.length === 1 ? "1 documento da leggere con l'AI:" : "{n} documenti da leggere con l'AI:", { n: daConfermare.length })}
             {" "}<strong>{t("circa {stima}", { stima: euroAI(stima) })}</strong>{stima >= 0.01 ? ` ${t("(di più se sono scansioni)")}` : ""}.
           </p>
-          <Button type="button" size="sm" className="mt-2 h-11 w-full bg-orange-700 hover:bg-orange-800 lg:h-9" onClick={onConferma}>
+          <Button type="button" size="sm" className="mt-2 h-11 w-full lg:h-9" onClick={onConferma}>
             {daConfermare.length === 1 ? t("Leggi il documento") : t("Leggi i documenti")}
           </Button>
         </div>

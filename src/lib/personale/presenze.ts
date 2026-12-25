@@ -20,6 +20,9 @@ export const STATI_PRESENZA: Record<
   paternita: { label: "Paternità", className: "bg-violet-50 text-violet-700" },
   lutto: { label: "Lutto", className: "bg-slate-100 text-slate-700" },
   rol: { label: "ROL", className: "bg-violet-50 text-violet-700" },
+  legge_104: { label: "Legge 104", className: "bg-violet-50 text-violet-700" },
+  sciopero: { label: "Sciopero", className: "bg-slate-100 text-slate-700" },
+  congedo_studio: { label: "Congedo studio", className: "bg-violet-50 text-violet-700" },
   non_lavorativo: {
     label: "Non lavorativo",
     className: "bg-slate-100 text-slate-600",
@@ -72,7 +75,7 @@ export function filtraPresenze<T extends GiornataWithProfilo>(
           .toLocaleLowerCase("it-IT")
           .includes(query)) &&
       (!reparto || (g.profilo_reparto?.trim() || "Non indicato") === reparto) &&
-      (!stato || g.stato === stato) &&
+      (!stato || g.stato === stato || (g as { causale?: string }).causale === stato) &&
       (!anomalie || giornataDaVerificare(g, oggi)),
   );
 }

@@ -18,7 +18,7 @@ export function QuoteTaxPanel({ settings = emptyQuoteTax(), total, rows, onChang
       {singleRate && <p className="w-full text-xs text-slate-500">{t("Il modulo Bagni usa l’aliquota unica del suo computo; non converto silenziosamente un’IVA mista in aliquota unica.")}</p>}
     </fieldset>
     <dl className="mt-3 flex flex-wrap gap-5"><div><dt>{t("Imponibile netto")}</dt><dd className="font-semibold">{formatCurrency(total.net)}</dd></div><div><dt>{t("IVA")}</dt><dd>{total.tax == null ? t("Da definire") : formatCurrency(total.tax)}</dd></div><div><dt>{t("Totale IVA compresa")}</dt><dd className="font-semibold">{total.gross == null ? t("Non ancora calcolabile") : formatCurrency(total.gross)}</dd></div></dl>
-    {total.pending.length > 0 && <p role="status" className="mt-2 text-xs text-orange-800">{t("{n} voci incluse senza aliquota: il netto non viene presentato come totale IVA compresa.", { n: total.pending.length })}</p>}
+    {total.pending.length > 0 && <p role="status" className="mt-2 text-xs text-amber-800">{t("{n} voci incluse senza aliquota: il netto non viene presentato come totale IVA compresa.", { n: total.pending.length })}</p>}
     <p className="mt-2 text-xs text-slate-500">{t("Aliquote dichiarate dall’utente, requisiti fiscali da verificare. Nessuna aliquota scelta dall’AI. Lo 0% richiede di verificare anche il regime e gli altri dati fiscali prima dell’emissione.")}</p>
   </section>;
 }

@@ -30,6 +30,14 @@ describe('sconto finale ordine',()=>{
   draw();fireEvent.change(screen.getByLabelText('Sconto finale'),{target:{value:'amount'}});fireEvent.change(screen.getByLabelText('Valore sconto'),{target:{value:'101'}});
   expect(screen.getByRole('alert')).toBeInTheDocument();expect(screen.getByRole('button',{name:'Applica sconto'})).toBeDisabled();expect(mocks.rpc).not.toHaveBeenCalled();
  });
+ it('«Nessuno» toglie lo sconto anche col valore cancellato',async()=>{
+  draw();fireEvent.change(screen.getByLabelText('Sconto finale'),{target:{value:'amount'}});
+  fireEvent.change(screen.getByLabelText('Valore sconto'),{target:{value:''}});
+  expect(screen.getByRole('button',{name:'Applica sconto'})).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('Sconto finale'),{target:{value:'none'}});
+  fireEvent.click(screen.getByRole('button',{name:'Applica sconto'}));
+  await waitFor(()=>expect(mocks.rpc).toHaveBeenCalledWith('oda_sconto_finale_salva',{p_id:'oda',p_tipo:'none',p_valore:0,p_updated_at:order.updated_at}));
+ });
  it('non permette modifiche quando la merce è già ricevuta',()=>{draw(true,[{...items[0],quantity_received:1}]);expect(screen.queryByLabelText('Sconto finale')).not.toBeInTheDocument();});
  it('con prezzi pendenti non presenta un totale definitivo',()=>{draw(false,[{...items[0],price_pending:true,unit_price:0}]);expect(screen.getByText('Totale parziale:',{exact:false})).toBeInTheDocument();expect(screen.getByRole('status')).toHaveTextContent('Da confermare: 1');});
  it('rispetta la modalità sola lettura',()=>{draw(false);expect(screen.queryByRole('button')).not.toBeInTheDocument();});

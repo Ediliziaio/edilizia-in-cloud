@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import type { DocumentoFiscale, RigaDocumento } from "@/types/fatturazione";
 import { calcolaTotaliDocumento } from "./calcoli";
 
@@ -7,14 +8,16 @@ const NOTA_CONVERTITO = "Convertito in fattura: la trovi tra le bozze, prende il
 async function segnaConvertito(proformaId: string, noteEsistenti: string | null): Promise<void> {
   // Le note della proforma restano: la frase si aggiunge una volta sola.
   const note = noteEsistenti?.includes(NOTA_CONVERTITO) ? noteEsistenti : [noteEsistenti, NOTA_CONVERTITO].filter(Boolean).join("\n");
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("documenti_fiscali" as never)
     .update({ stato: "annullata", note_interne: note, updated_at: new Date().toISOString() } as never)
-    .eq("id", proformaId);
+    .eq("id", proformaId)
+    .select("id");
   if (error) {
     console.error("[proforma] Errore aggiornamento stato proforma originale:", error.message, error.code);
     throw new Error(`Impossibile aggiornare lo stato del documento originale: ${error.message}`);
   }
+  pretendiRigheToccate(data);
 }
 
 /**

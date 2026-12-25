@@ -3,15 +3,16 @@ import { toast } from "sonner";
 import { lazy, Suspense, useState } from "react";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { agganciaSopralluogo, createSurvey, listSurveysByOrder, sopralluoghiDaAgganciare, updateSurvey } from "@/lib/api/surveys";
 import { MODELLO_SU_CARTA, eSuCarta } from "@/lib/surveys/suCarta";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { supabase } from "@/integrations/supabase/client";
-import { ClipboardCheck, Plus, CalendarDays, Loader2, ArrowRightLeft, Link2, Search, Paperclip } from "lucide-react";
+import { ClipboardCheck, Plus, CalendarDays, Loader2, ArrowRightLeft, Link2, Paperclip } from "lucide-react";
+import { EmptyRow } from "./EmptyRow";
 import { OfficeSelect } from "./OfficeSelect";
+import { BarraSezione, CercaSezione, FiltriSezione } from "./SezioneCommessa";
 import { RiquadroCommessa, StatoPill, TabellaCommessa, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { orderVisits, VISIT_GROUPS, type OrderVisit, type VisitGroup, type OrderSurveyContext } from "@/lib/surveys/orderVisits";
 import type { AppointmentData } from "@/components/appointments/AppointmentDialog";
@@ -39,6 +40,7 @@ export function OrderSurveysCard({orderId, orderCode, clientId, clientName, addr
   const companyId = effectiveCompany?.id;
   const qc = useQueryClient();
   const writable = !solaLettura && !!companyId;
+  const [adesso] = useState(() => Date.now());
   const [selected, setSelected] = useState<{id:string;edit:boolean}|null>(null);
   const [daPortare, setDaPortare] = useState<string|null>(null);
   const [daPianificare, setDaPianificare] = useState<SurveyRow|null>(null);
@@ -86,28 +88,38 @@ export function OrderSurveysCard({orderId, orderCode, clientId, clientName, addr
   if(sort==="prossimi") visible.sort((a,b)=>String(a.when||"9999").localeCompare(String(b.when||"9999")));
   const openVisit = (v:OrderVisit) => v.survey ? setSelected({id:v.survey.id,edit:false}) : setCalendar({appointment:v.appointment!});
   const columns:ColonnaTabella<OrderVisit>[] = [
-    {titolo:t("Sopralluogo"),principale:true,cella:v=><div><button type="button" aria-haspopup="dialog" className="text-left font-medium text-primary hover:underline" onClick={()=>openVisit(v)}>{v.code}</button><p className="mt-1 text-xs text-muted-foreground">{v.survey ? (eSuCarta(v.survey) ? t("Rilievo su carta") : v.survey.tipo === "commerciale" ? t("Sopralluogo commerciale") : t("Rilievo tecnico")) : t("Appuntamento · rilievo da compilare")}</p></div>},
-    {titolo:t("Stato"),cella:v=><div><StatoPill tono={TONES[v.group]}>{t(LABELS[v.group])}</StatoPill>{v.survey?.status==="signed" && <p className="mt-1 text-xs text-muted-foreground">{t("Firmato")}</p>}</div>},
-    {titolo:t("Data e tecnico"),cella:v=><div className="space-y-1"><p>{giorno(v.when,v.appointment ? !!v.appointment.appointment_time : !!v.survey?.scheduled_at,t)}</p>{v.survey?.completed_at && <p className="text-xs text-muted-foreground">{t("Effettuato il {data}", { data: giorno(v.survey.completed_at,false,t) })}</p>}<p className="text-xs text-muted-foreground">{v.technicianId ? people.get(v.technicianId)||t("Tecnico assegnato") : t("Tecnico da assegnare")}</p></div>},
+    {titolo:t("Sopralluogo"),principale:true,cella:v=><div className="flex items-baseline gap-2 whitespace-nowrap max-sm:flex-wrap"><button type="button" aria-haspopup="dialog" className="text-left font-medium text-primary hover:underline" onClick={()=>openVisit(v)}>{v.code}</button><p className="text-xs text-muted-foreground">{v.survey ? (eSuCarta(v.survey) ? t("Rilievo su carta") : v.survey.tipo === "commerciale" ? t("Sopralluogo commerciale") : t("Rilievo tecnico")) : t("Appuntamento · rilievo da compilare")}</p></div>},
+    {titolo:t("Stato"),cella:v=><div className="flex items-center gap-1.5 whitespace-nowrap"><StatoPill tono={TONES[v.group]}>{t(LABELS[v.group])}</StatoPill>{v.survey?.status==="signed" && <p className="text-xs text-muted-foreground">{t("Firmato")}</p>}</div>},
+    {titolo:t("Data"),cella:v=><div className="flex items-baseline gap-2 whitespace-nowrap max-sm:flex-col max-sm:items-end max-sm:gap-0"><p>{giorno(v.when,v.appointment ? !!v.appointment.appointment_time : !!v.survey?.scheduled_at,t)}</p>{v.survey?.completed_at && giorno(v.survey.completed_at,false,t) !== giorno(v.when,false,t) && <p className="text-xs text-muted-foreground">{t("Effettuato il {data}", { data: giorno(v.survey.completed_at,false,t) })}</p>}</div>},
+    {titolo:t("Tecnico"),cella:v=>v.technicianId ? <span className="whitespace-nowrap">{people.get(v.technicianId)||t("Tecnico assegnato")}</span> : <span className="whitespace-nowrap text-xs font-medium text-orange-800 dark:text-orange-300">{t("Tecnico da assegnare")}</span>},
     {titolo:t("Cantiere"),cella:v=><span className="text-xs text-muted-foreground">{v.address || address || t("Indirizzo da completare")}</span>},
     {titolo:t("Misure"),cella:v=>v.survey ? <OfficeSelect label={t("Tipo di misure del sopralluogo {codice}", { codice: v.code })} className="h-9 w-[118px] min-w-[118px] px-2 text-xs" disabled={!writable || ruolo.isPending} value={v.survey.ruolo_misure??""} onValueChange={value=>ruolo.mutate({id:v.survey!.id,ruolo:(value||null) as "preliminare"|"definitivo"|null})} options={[{value:"",label:t("Non indicate")},{value:"preliminare",label:t("Preliminari")},{value:"definitivo",label:t("Definitive")}]} /> : <span className="text-xs text-muted-foreground">{t("Da rilevare")}</span>},
-    {titolo:t("Azioni"),destra:true,cella:v=><div className="flex flex-wrap justify-end gap-1.5">
+    {titolo:t("Azioni"),destra:true,cella:v=><div className="flex justify-end gap-1.5 max-sm:flex-wrap">
       <Button size="sm" variant="outline" onClick={()=>openVisit(v)}>{v.survey ? t("Apri") : writable && canEditOrders ? t("Appuntamento") : t("Dettagli")}</Button>
       {writable && v.group!=="annullati" && v.group!=="archiviati" && <Button size="sm" variant="outline" onClick={()=>v.survey ? setSelected({id:v.survey.id,edit:!eSuCarta(v.survey)}) : setCreation({...context,appointment:v.appointment})}>{v.survey ? (eSuCarta(v.survey) ? t("Carica fogli") : t("Compila")) : t("Compila rilievo")}</Button>}
       {writable && canEditOrders && v.survey && ["da_fissare","fissati"].includes(v.group) && <Button size="sm" variant="ghost" onClick={()=>setDaPianificare(v.survey!)}>{v.when ? t("Sposta") : t("Pianifica")}</Button>}
       {writable && canEditOrders && v.survey && <Button size="sm" variant="ghost" title={t("Porta le misure in commessa")} aria-label={t("Porta le misure di {codice} in commessa", { codice: v.code })} onClick={()=>setDaPortare(v.survey!.id)}><ArrowRightLeft className="h-4 w-4" /></Button>}
     </div>},
   ];
+  const prossima = visits.filter(v => v.group === "fissati" && v.when && new Date(v.when).getTime() >= adesso)
+    .sort((x, y) => new Date(x.when!).getTime() - new Date(y.when!).getTime())[0];
   if(!canViewSopralluoghi) return <p className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">{t("Per consultare i rilievi serve il permesso «Sopralluoghi».")}</p>;
-  return <RiquadroCommessa icona={<ClipboardCheck className="h-4 w-4 text-orange-500" />} titolo={t("Rilievi e sopralluoghi")} conteggio={visits.length}
+  return <RiquadroCommessa vista icona={<ClipboardCheck />} titolo={t("Rilievi e sopralluoghi")} conteggio={visits.length}
+    riassunto={prossima ? `${t("Fissato")} · ${giorno(prossima.when, true, t)}` : t("Fissa una visita in agenda o crea il rilievo per compilare misure, foto e note.")}
     azioni={<><Button size="sm" variant="outline" disabled={!writable || !canEditOrders} onClick={()=>setCalendar({appointment:null})}><CalendarDays className="mr-1.5 h-4 w-4" />{t("Fissa sopralluogo")}</Button><Button size="sm" variant="outline" disabled={!writable || suCarta.isPending} onClick={()=>suCarta.mutate()} title={t("Foto o PDF del foglio, senza compilare il modulo")}>{suCarta.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Paperclip className="mr-1.5 h-4 w-4" />}{t("Rilievo su carta")}</Button><Button size="sm" disabled={!writable} onClick={()=>setCreation(context)}><Plus className="mr-1.5 h-4 w-4" />{t("Nuovo sopralluogo")}</Button></>}>
-    <div className="space-y-4">
-      <div className="flex flex-wrap gap-1" role="group" aria-label={t("Stato dei sopralluoghi")}>{VISIT_GROUPS.map(([key,label])=><Button key={key} size="sm" variant={filter===key ? "default" : "ghost"} aria-pressed={filter===key} aria-label={t(counts[key] === 1 ? "{stato}: {n} sopralluogo" : "{stato}: {n} sopralluoghi", { stato: t(label), n: counts[key] })} onClick={()=>setFilter(key)}>{t(label)}<span className="ml-2 text-xs opacity-70">{counts[key]}</span></Button>)}</div>
-      <div className="flex flex-wrap gap-2"><div className="relative min-w-48 flex-1"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label={t("Cerca sopralluoghi della commessa")} placeholder={t("Cerca codice, cantiere o tecnico…")} className="pl-9" value={search} onChange={e=>setSearch(e.target.value)} /></div><OfficeSelect label={t("Ordina sopralluoghi")} className="w-full shrink-0 sm:w-48" value={sort} onValueChange={setSort} options={[{value:"recenti",label:t("Più recenti")},{value:"prossimi",label:t("Prima i meno recenti")}]} /></div>
+    <div className="space-y-3">
+      {visits.length > 0 && <BarraSezione>
+        <CercaSezione valore={search} onCambia={setSearch} etichetta={t("Cerca sopralluoghi della commessa")} suggerimento={t("Cerca codice, cantiere o tecnico…")} />
+        <FiltriSezione etichetta={t("Stato dei sopralluoghi")} scelto={filter} onScegli={setFilter}
+          voci={VISIT_GROUPS.filter(([key]) => key === "tutti" || counts[key] > 0 || filter === key).map(([key, label]) => ({
+            valore: key, nome: t(label), n: key === "tutti" ? null : counts[key],
+            voce: t(counts[key] === 1 ? "{stato}: {n} sopralluogo" : "{stato}: {n} sopralluoghi", { stato: t(label), n: counts[key] }) }))} />
+        <OfficeSelect label={t("Ordina sopralluoghi")} className="h-9 w-full shrink-0 text-xs sm:ml-auto sm:h-8 sm:w-44" value={sort} onValueChange={setSort} options={[{value:"recenti",label:t("Più recenti")},{value:"prossimi",label:t("Prima i meno recenti")}]} />
+      </BarraSezione>}
       {(surveys.isLoading || agenda.isLoading) && <p role="status" className="flex items-center gap-2 py-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Carico agenda e rilievi…")}</p>}
-      {(surveys.isError || agenda.isError) && <div role="alert" className="flex flex-wrap items-center gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900">{surveys.isError ? t("Rilievi non disponibili.") : t("Agenda non disponibile.")} {t("L'elenco potrebbe essere incompleto.")}<Button size="sm" variant="outline" onClick={()=>{void surveys.refetch();void agenda.refetch();}}>{t("Riprova")}</Button></div>}
+      {(surveys.isError || agenda.isError) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm font-medium text-orange-800 dark:text-orange-300">{surveys.isError ? t("Rilievi non disponibili.") : t("Agenda non disponibile.")} {t("L'elenco potrebbe essere incompleto.")}<Button size="sm" variant="outline" onClick={()=>{void surveys.refetch();void agenda.refetch();}}>{t("Riprova")}</Button></div>}
       {visible.length>0 && <TabellaCommessa etichetta={t("Sopralluoghi della commessa")} colonne={columns} righe={visible} chiave={v=>v.id} />}
-      {!surveys.isLoading && !agenda.isLoading && visible.length===0 && <div className="rounded-lg border border-dashed p-6 text-center"><p className="text-sm font-medium">{visits.length || search || filter!=="tutti" ? t("Nessun sopralluogo con questi filtri") : surveys.isError || agenda.isError ? t("Nessun sopralluogo nei dati disponibili") : t("Non ci sono ancora sopralluoghi")}</p><p className="mt-1 text-xs text-muted-foreground">{t("Fissa una visita in agenda o crea il rilievo per compilare misure, foto e note.")}</p>{(search || filter!=="tutti") && <Button variant="link" size="sm" onClick={()=>{setSearch("");setFilter("tutti");}}>{t("Azzera filtri")}</Button>}</div>}
+      {!surveys.isLoading && !agenda.isLoading && visible.length===0 && <EmptyRow icon={ClipboardCheck} action={(search || filter!=="tutti") ? <Button variant="link" size="sm" onClick={()=>{setSearch("");setFilter("tutti");}}>{t("Azzera filtri")}</Button> : undefined}>{visits.length || search || filter!=="tutti" ? t("Nessun sopralluogo con questi filtri") : surveys.isError || agenda.isError ? t("Nessun sopralluogo nei dati disponibili") : t("Non ci sono ancora sopralluoghi")}</EmptyRow>}
       {canEditOrders && writable && !!daAgganciare.data?.length && <details className="rounded-lg border border-dashed p-3"><summary className="cursor-pointer text-sm font-medium">{t("Sopralluoghi del cliente da collegare ({n})", { n: daAgganciare.data.length })}</summary><div className="mt-3 space-y-2">{daAgganciare.data.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{s.code || t("Sopralluogo")} · {giorno(s.completed_at??s.created_at,false,t)}</span><Button size="sm" variant="outline" disabled={aggancia.isPending} onClick={()=>aggancia.mutate(s.id)}><Link2 className="mr-1 h-3.5 w-3.5" />{t("Collega")}</Button></div>)}</div></details>}
     </div>
     <Suspense fallback={<p role="status" className="p-4 text-sm text-muted-foreground">{t("Apro la finestra…")}</p>}>

@@ -1,3 +1,6 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { StatoSaldoDocumento } from "@/components/fatturazione/StatoSaldoDocumento";
 import { proiezioneSaldoDocumento, importataSaldoDaVerificare } from "@/lib/fatturazione/saldoDocumento";
 import { useIdDocumento, useNavigaDocumento } from "@/lib/orders/documentoPopup";
@@ -43,6 +46,7 @@ import type { EditorState } from "./editor/useEditorState";
 import { useBillingAuthorization } from "@/hooks/useBillingAuthorization";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 /**
  * Il dettaglio di una fattura emessa con un altro programma e importata. Stessa
@@ -107,6 +111,7 @@ function documentoPerAnteprima(riga: DocumentoFiscale, f: FatturaImportata): Doc
 
 export default function DettaglioFatturaImportata() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id: idIndirizzo } = useParams();
   const id = useIdDocumento(idIndirizzo);
   const navigate = useNavigaDocumento();
@@ -114,6 +119,8 @@ export default function DettaglioFatturaImportata() {
   const permessi = usePermissions();
   const billing = useBillingAuthorization(true);
   const exportAllowed = !billing.scoped || billing.export;
+  // Lo studio delegato consulta: incassi, riaperture e note di credito restano dell'azienda.
+  const soloConsultazione = permessi.studioDelegato === true;
   const companyId = effectiveCompany?.id;
   const { data: azienda } = useAnagraficaAzienda();
   const [incasso, setIncasso] = useState<DocumentoFiscale | null>(null);
@@ -198,27 +205,7 @@ export default function DettaglioFatturaImportata() {
     }
   };
 
-  return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto max-sm:space-y-3 max-sm:p-0">
-      {/* Titolo e ritorno ai documenti, come nel dettaglio nativo. */}
-      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-        <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
-        </Button>
-        <div className="sm:text-right">
-          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
-            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
-            <StatoSaldoDocumento documento={doc} />
-          </div>
-          <p className="text-sm text-muted-foreground max-sm:text-xs">
-            {doc.cliente_snapshot?.ragione_sociale} — {formatDateShort(doc.data_emissione)}
-            {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
-          </p>
-        </div>
-      </div>
-
-      {/* Le azioni: solo quelle che non creano né modificano il documento. */}
-      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2 max-sm:gap-1.5 max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs">
+  const azioniDocumento = <>
         <AzioniInvioImportata
           nomeAzienda={effectiveCompany?.name}
           senzaRighe={(f.invoice_lines ?? []).length === 0}
@@ -235,17 +222,18 @@ export default function DettaglioFatturaImportata() {
             </Button>
           </>
         )}
-        {importataPagabile(doc) && (
+        <NuovaAttivitaCollegata kind="invoices" id={f.id} />
+        {!soloConsultazione && importataPagabile(doc) && (
           <Button variant="outline" size="sm" onClick={() => setIncasso(doc)} className="gap-1.5">
             <CreditCard className="h-4 w-4" /> {t("Segna pagata")}
           </Button>
         )}
-        {siRiportaDaIncassare(doc) && (
+        {!soloConsultazione && siRiportaDaIncassare(doc) && (
           <Button variant="outline" size="sm" onClick={() => setDaRiaprire(true)} className="gap-1.5">
             <RotateCcw className="h-4 w-4" /> {t("Riporta da incassare")}
           </Button>
         )}
-        {!esterna && !permessi.solaLettura && ncImportataDisponibile(doc) && (
+        {!esterna && !soloConsultazione && !permessi.solaLettura && ncImportataDisponibile(doc) && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" size="sm" disabled={ncLoading} className="gap-1.5">
@@ -271,7 +259,31 @@ export default function DettaglioFatturaImportata() {
             </AlertDialogContent>
           </AlertDialog>
         )}
-      </div>
+  </>;
+
+  return (
+    <div className="space-y-6 p-6 max-w-7xl mx-auto max-md:space-y-3 max-md:p-0">
+      {/* Titolo e ritorno ai documenti, come nel dettaglio nativo. */}
+      {telefono ? <TestataScheda titolo={t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })} icona={FileCode} azioni={azioniDocumento}
+        sotto={<><StatoSaldoDocumento documento={doc} /><span dir="auto">{nomeCliente(doc.cliente_snapshot as never)}</span><span>{formatDateShort(doc.data_emissione)}</span>
+          {doc.data_scadenza && <span>{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}</>} /> : <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
+        <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
+          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
+        </Button>
+        <div className="sm:text-right">
+          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
+            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
+            <StatoSaldoDocumento documento={doc} />
+          </div>
+          <p className="text-sm text-muted-foreground max-sm:text-xs">
+            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
+            {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
+          </p>
+        </div>
+      </div>}
+
+      {/* Le azioni: solo quelle che non creano né modificano il documento. */}
+      {!telefono && <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2">{azioniDocumento}</div>}
 
       {/* Mobile: al posto dell'anteprima A4 le righe e i due numeri che contano. */}
       <div className="space-y-2 sm:hidden">
@@ -305,7 +317,7 @@ export default function DettaglioFatturaImportata() {
           </p>
         </div>
         <div className="mx-auto flex max-w-4xl justify-center overflow-x-auto rounded-xl border bg-muted/30 p-6 shadow-inner">
-          <PreviewFattura documento={doc as unknown as EditorState} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} scale={0.9} />
+          <PreviewFattura documento={doc as unknown as EditorState} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={0.9} />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">
           {(doc.righe ?? []).length === 0
@@ -323,7 +335,7 @@ export default function DettaglioFatturaImportata() {
             <div className="flex justify-between"><span className="text-muted-foreground">{t("Numero")}</span><span className="font-mono">{doc.numero}</span></div>
             <div className="flex justify-between"><span className="text-muted-foreground">{t("Data emissione")}</span><span>{formatDateShort(doc.data_emissione)}</span></div>
             {doc.data_scadenza && <div className="flex justify-between"><span className="text-muted-foreground">{t("Data scadenza")}</span><span>{formatDateShort(doc.data_scadenza)}</span></div>}
-            <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{doc.cliente_snapshot?.ragione_sociale || "—"}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{nomeCliente(doc.cliente_snapshot as never) || "—"}</span></div>
             {doc.cliente_snapshot?.partita_iva && <div className="flex justify-between"><span className="text-muted-foreground">P.IVA</span><span className="font-mono">{doc.cliente_snapshot.partita_iva}</span></div>}
           </CardContent>
         </Card>
@@ -346,9 +358,10 @@ export default function DettaglioFatturaImportata() {
               {/* Lo storico degli incassi registrati qui, con «Annulla»: lo stesso pannello delle native. */}
               <IncassiFatturaImportata
                 invoiceId={f.id}
+                soloLettura={soloConsultazione}
                 stato={doc.stato === "pagata" ? "pagata" : doc.importo_pagato > 0.005 ? "parziale" : "altro"}
               />
-              {importataPagabile(doc) && (
+              {!soloConsultazione && importataPagabile(doc) && (
                 <Button variant="outline" size="sm" className="w-full" onClick={() => setIncasso(doc)}>
                   <CreditCard className="h-4 w-4 mr-1" /> {t("Registra incasso")}
                 </Button>

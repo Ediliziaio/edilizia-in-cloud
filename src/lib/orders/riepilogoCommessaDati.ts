@@ -8,7 +8,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { importoConSegno, isDocumentoEmesso, isDocumentoScartatoSdi, isNotaCredito, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
 import { importoDocumentoValido, incassoQuotaCommessa } from "@/lib/fatturazione/incassoQuotaCommessa";
-type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => PromiseLike<{ data: unknown; error: unknown }>; storage?: any };
+import { ETICHETTA_STATO_MATERIALE, statoMateriale, type RigaPerStato } from "@/lib/distinta/statoMateriale";
+import { coperturaPerArticolo, fornitoreDellaRiga, planMaterial, type ProcurementCoverage, type ProcurementItem } from "@/lib/orders/materialProcurement";
+import { readAllOrderRows } from "@/lib/orders/listScope";
+type Db = { from: (tabella: string) => any; rpc?: (nome: string, args: any) => { setHeader: (nome: string, valore: string) => PromiseLike<{ data: unknown; error: unknown }> }; storage?: any };
 type Riga = Record<string, any>;
 
 /** Le parti del documento che si possono togliere prima di scaricarlo. */
@@ -35,6 +38,8 @@ export interface AziendaRiepilogo {
   logo: string | null;
   /** Il colore principale: l'accento dello stile unico dei documenti (10/11/2026). */
   colore?: string | null;
+  /** Il secondario, se scelto: filetto e totale (22/12/2026). */
+  coloreSecondario?: string | null;
 }
 
 export interface PermessiRiepilogo {
@@ -71,6 +76,8 @@ export interface DatiRiepilogo {
   permessi: PermessiRiepilogo;
   azienda: AziendaRiepilogo | null;
   fornitoriArticoli: Record<string, string>;
+  /** Lo stato di ogni materiale secondo i suoi ordini; una riga assente è «non letto», mai «da ordinare». */
+  statiArticoli?: Record<string, string>;
   fasi: Riga[];
   fatture: FatturaRiepilogo[];
   fattureAnnullate: number;
@@ -475,7 +482,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     if (!permessi.vedeFatture) return null;
     try {
       if (!db.rpc || !opzioni.companyId) throw new Error("Azienda non disponibile");
-      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId });
+      const { data, error } = await db.rpc("fattura_documenti_commessa_protetti", { p_company: opzioni.companyId, p_order: orderId }).setHeader("x-azienda-scheda", opzioni.companyId);
       if (error) throw error;
       return fattureProtettePerRiepilogo(data);
     } catch (e) {
@@ -489,7 +496,7 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
 
   const [articoli, fasi, fattureProtette, contratti, salSub, verbaliSub, ddt, uscite, attivita, appuntamenti, sopralluoghi, ticket,
     rapportini, mezzi, foto, allegati, pos, duvri, verbali, firme, storico, segnalazioni, errori, note] = await Promise.all([
-    seInterno("Fornitori degli articoli", () => db.from("order_items").select("id, supplier:suppliers(name)").eq("order_id", orderId)),
+    seInterno("Fornitori degli articoli", () => db.from("order_items").select("id, name, quantity, quantity_received, stock_item_id, warehouse_supply_quantity, status, unita_misura, supplier_id, supplier_rfq_item_id, supplier:suppliers(name)").eq("order_id", orderId)),
     leggi("Fasi di lavorazione", db.from("order_work_phases").select("id, name, position, status, start_date, end_date, percentuale, notes").eq("order_id", orderId).order("position")),
     leggiFattureProtette(),
     seInterno("Contratti di subappalto", () => db.from("contratti_subappalto").select("id, numero_contratto, descrizione_lavori, importo_contrattuale, ritenuta_garanzia_pct, data_inizio, data_fine_prevista, stato, firmato_il, subappaltatore:subappaltatori_sicurezza(ragione_sociale)").eq("order_id", orderId), permessi.vedeSubappalti),
@@ -518,21 +525,36 @@ export async function caricaDatiRiepilogo(db: Db, orderId: string, permessi: Per
     seInterno("Note di cantiere", () => db.from("note_cantiere").select("testo, importante, created_at").eq("order_id", orderId).order("created_at")),
   ]);
 
+  // Se gli ordini non si leggono la colonna «Stato» resta vuota e il PDF lo dichiara: «Da ordinare» sarebbe un'invenzione.
+  const ordiniLetti = interno && articoli.length > 0 && await readAllOrderRows((da, a) => db.from("purchase_order_items")
+    .select("id, order_item_id, quantity, quantity_received, unit_of_measure, purchase_orders!inner(id, oda_number, status, supplier_id, suppliers(name)), order_items!inner(order_id)")
+    .eq("order_items.order_id", orderId).neq("purchase_orders.status", "annullato").order("id").range(da, a) as PromiseLike<{ data: ProcurementCoverage[] | null; error: unknown }>)
+    .catch((e): null => { console.error("[Riepilogo commessa] Stato degli articoli:", e); nonLette.push("Stato degli articoli"); return null; });
+  const ordiniDi = coperturaPerArticolo(ordiniLetti || []);
+  /** Chi l'ha venduto davvero: l'offerta può averla vinta un altro (stessa regola della scheda Materiali). */
+  const venditore = (a: Riga): string | undefined => {
+    const righe = ordiniDi.get(a.id) ?? [];
+    const id = righe.length ? fornitoreDellaRiga(a.supplier_id, righe, planMaterial(a as ProcurementItem, righe).remaining) : a.supplier_id;
+    const ordine = id !== a.supplier_id && righe.map((r) => r.purchase_orders as Riga).find((o) => o.supplier_id === id);
+    return (ordine && ordine.suppliers?.name) || a.supplier?.name;
+  };
+
   // Le sottofasi si leggono dopo le fasi: stanno sotto di loro, non sulla commessa.
   const idFasi = fasi.map((f) => f.id).filter(Boolean);
   const sottofasi = idFasi.length > 0
     ? await leggi("Fasi di lavorazione", db.from("order_work_subphases").select("id, phase_id, name, position, data_inizio, data_fine, fatta").in("phase_id", idFasi).order("position"))
     : [];
   const [aziendaRiga] = opzioni.companyId
-    ? await leggi("Dati dell'azienda", db.from("companies").select("name, logo_url, brand_primary_color, vat_number, phone, email, pec, legal_address, legal_city, legal_province, legal_postal_code").eq("id", opzioni.companyId).limit(1))
+    ? await leggi("Dati dell'azienda", db.from("companies").select("name, logo_url, brand_primary_color, brand_secondary_color, vat_number, phone, email, pec, legal_address, legal_city, legal_province, legal_postal_code").eq("id", opzioni.companyId).limit(1))
     : [];
 
   const { fatture, annullate, soloNative } = fattureProtette ?? { fatture: [], annullate: 0, soloNative: false };
   const accettazioni = new Map(verbaliSub.map((v) => [v.sal_id, v]));
   return {
     permessi,
-    azienda: aziendaRiga ? { nome: aziendaRiga.name ?? null, righe: righeAzienda(aziendaRiga), logo: await logoPerPdf(aziendaRiga.logo_url), colore: aziendaRiga.brand_primary_color ?? null } : null,
-    fornitoriArticoli: Object.fromEntries(articoli.filter((a) => a.supplier?.name).map((a) => [a.id, a.supplier.name])),
+    azienda: aziendaRiga ? { nome: aziendaRiga.name ?? null, righe: righeAzienda(aziendaRiga), logo: await logoPerPdf(aziendaRiga.logo_url), colore: aziendaRiga.brand_primary_color ?? null, coloreSecondario: aziendaRiga.brand_secondary_color ?? null } : null,
+    fornitoriArticoli: Object.fromEntries(articoli.flatMap((a) => { const nome = venditore(a); return nome ? [[a.id, nome]] : []; })),
+    statiArticoli: ordiniLetti ? Object.fromEntries(articoli.map((a) => [a.id, ETICHETTA_STATO_MATERIALE[statoMateriale(a as RigaPerStato, ordiniDi.get(a.id) ?? []).stato]])) : {},
     fasi: fasi.map((f) => ({ ...f, sottofasi: sottofasi.filter((s) => s.phase_id === f.id) })),
     fatture,
     fattureAnnullate: annullate,

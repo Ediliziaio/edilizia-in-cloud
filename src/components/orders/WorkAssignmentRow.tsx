@@ -19,10 +19,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { conIva, origineCostoDitta } from "@/lib/orders/costoDitta";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { OfficeSelect } from "./OfficeSelect";
 
 export type AssignmentPatch = Partial<Pick<PhaseAssignment,
-  "cost_preventivo" | "cost_consuntivo" | "hours" | "is_paid" | "paid_date" | "phase_id" | "notes" | "costo_origine">>;
+  "cost_preventivo" | "cost_consuntivo" | "hours" | "is_paid" | "paid_date" | "phase_id" | "notes" | "costo_origine" | "ce_contratto_id">>;
 
 // «1.140,00 €» come nel resto della commessa (formatCurrency), non «1140,00 €».
 const eur = { format: formatCurrency };
@@ -36,7 +38,7 @@ export function ElencoAssegnazioni({ children, compact = false }: { children: Re
   const t = useT();
   const { canEditOrders, canViewCosts } = usePermissions();
   return (
-    <div className="divide-y overflow-hidden rounded-lg border bg-background">
+    <div className="divide-y overflow-hidden rounded-xl border">
       {canViewCosts && !compact && (
         <div aria-hidden="true" className="flex items-center gap-3 bg-muted/40 px-3 py-1.5 text-[11px] font-medium text-muted-foreground max-sm:hidden">
           <span className="flex-1 pl-10">{t("Persona o ditta")}</span>
@@ -68,7 +70,7 @@ interface Props {
 export function WorkAssignmentRow({ assignment: a, employees, externalTeams, phases, onUpdate, onDelete, compact = false, previstoVoci = 0 }: Props) {
   const tr = useT();
   const permessi = usePermissions();
-  const { canEditOrders, canViewCosts: costiGenerali, canManagePayments, canManagePurchasing, canViewPersone } = permessi;
+  const { canEditOrders, canViewCosts: costiGenerali, canManagePayments, canManagePurchasing, canViewPersone, canViewSubappaltatori, canViewSubappaltatoriAmministrazione } = permessi;
   const canViewEmployees = dipendentiCosti(permessi, "tariffe");
   const internal = a.executor_type === "interno";
   const canViewCosts = costiGenerali && (!internal || !consultazioneNegata(permessi, "can_view_costs.3"));
@@ -87,10 +89,11 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const initial = useRef(a);
-  const [draft, setDraft] = useState({ phase: "", notes: "", hours: "", budget: "", cost: "", paid: false });
+  const abilitaContratti = !internal && canViewCosts && canViewSubappaltatori && canViewSubappaltatoriAmministrazione;
+  const [draft, setDraft] = useState({ contratto: "", phase: "", notes: "", hours: "", budget: "", cost: "", paid: false });
   const startEditing = () => {
     initial.current = a;
-    setDraft({ phase: a.phase_id ?? "", notes: a.notes ?? "", hours: a.hours == null ? "" : String(a.hours),
+    setDraft({ contratto: a.ce_contratto_id ?? "", phase: a.phase_id ?? "", notes: a.notes ?? "", hours: a.hours == null ? "" : String(a.hours),
       budget: String(a.cost_preventivo), cost: String(a.cost_consuntivo), paid: a.is_paid });
     setError("");
     setOpen(true);
@@ -111,12 +114,15 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
     if ((draft.phase || null) !== base.phase_id) patch.phase_id = draft.phase || null;
     if (puoDatiEconomici && (draft.notes.trim() || null) !== base.notes) patch.notes = draft.notes.trim() || null;
     const newHours = draft.hours.trim() ? hours : null;
+    if (abilitaContratti && a.commessaDitta && draft.contratto !== (base.ce_contratto_id ?? "")) {
+      patch.ce_contratto_id = draft.contratto || null;
+    }
     if (internal && newHours !== base.hours) patch.hours = newHours;
     if (puoDatiEconomici && canViewCosts && budget !== base.cost_preventivo) patch.cost_preventivo = budget!;
     if (puoDatiEconomici && canViewCosts && cost !== base.cost_consuntivo) patch.cost_consuntivo = cost!;
     if (puoDatiEconomici && canViewCosts && canManagePayments && draft.paid !== base.is_paid) {
       patch.is_paid = draft.paid;
-      patch.paid_date = draft.paid ? new Date().toISOString().slice(0, 10) : null;
+      patch.paid_date = draft.paid ? new Date().toLocaleDateString("en-CA") : null;
     }
     if (!Object.keys(patch).length) { setOpen(false); return; }
     setBusy(true);
@@ -145,12 +151,12 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
   };
   // Una riga dell'elenco (ElencoAssegnazioni): chi è, che cosa fa, i due costi
   // nelle colonne dell'intestazione, la matita per gestirla.
-  return <div className="flex items-start gap-3 px-3 py-2.5">
-    <span aria-hidden="true" className={cn("mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md", internal ? "bg-blue-50 text-blue-700" : "bg-violet-50 text-violet-700")}>
+  return <div className="flex items-start gap-3 px-3 py-2 sm:py-1.5">
+    <span aria-hidden="true" className={"mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground"}>
       {internal ? <UserRound className="h-3.5 w-3.5" /> : <Building2 className="h-3.5 w-3.5" />}
     </span>
-    <div className="min-w-0 flex-1">
-      <p className="break-words text-sm font-medium">{name}
+    <div className="min-w-0 flex-1 sm:flex sm:min-h-8 sm:flex-wrap sm:items-center sm:gap-x-3 [&>*:nth-child(n+3)]:basis-full">
+      <p className="break-words text-[13px] font-medium">{name}
         {diversoDalleVoci && <Popover>
           <PopoverTrigger asChild>
             <button type="button" aria-label={tr("Il costo previsto è diverso dalle voci della lavorazione")} title={tr("Diverso dalle voci della lavorazione")}
@@ -177,11 +183,11 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
         <span>{internal ? tr("Dipendente") : (a.executor_kind ?? externalTeams.find(t => t.id === a.external_team_id)?.kind) === "interna" ? tr("Squadra interna") : tr("Ditta esterna")}</span>
         {a.executor_inactive && <span> · {tr("storico, non attivo")}</span>}
         {internal && <> · <span>{compact && a.hours == null ? tr("Ore da rilevare") : tr("{n} h registrate", { n: a.hours ?? 0 })}</span></>}
-        {senzaApp && <> · <span className="font-medium text-amber-700"><span className="sm:hidden">{tr("senza app")}</span><span className="max-sm:hidden">{tr("senza app: non vede la commessa")}</span></span></>}
+        {senzaApp && <> · <span className="font-medium text-orange-800 dark:text-orange-300"><span className="sm:hidden">{tr("senza app")}</span><span className="max-sm:hidden">{tr("senza app: non vede la commessa")}</span></span></>}
         {!internal && canViewCosts && <span className="max-sm:hidden"> · {a.is_paid ? tr("pagamento registrato") : tr("pagamento da registrare")}</span>}
       </p>
       {!internal && canViewCosts && origineCostoDitta(a) && <p className="mt-0.5 text-[11px] text-muted-foreground">{origineCostoDitta(a)}</p>}
-      {propostaVoci && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-amber-800">
+      {propostaVoci && <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-orange-800 dark:text-orange-300">
         <span>{tr("Senza costo previsto: le voci della lavorazione valgono {importo}.", { importo: eur.format(previstoVoci) })}</span>
         {canEditOrders && <Button size="sm" variant="outline" className="tap-compact h-7 px-2 text-xs" disabled={busy} onClick={usaVoci}>
           {busy && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{tr("Usa {importo}", { importo: eur.format(previstoVociSalvato) })}{ivaDitta > 0 ? ` ${tr("(IVA {aliquota}% inclusa)", { aliquota: ivaDitta })}` : ""}
@@ -191,10 +197,10 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
       {a.notes && (compact ? <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{tr("Note assegnazione")}</summary><p className="mt-1 whitespace-pre-wrap break-words">{a.notes}</p></details> : <p className="mt-0.5 whitespace-pre-wrap break-words text-xs text-muted-foreground">{a.notes}</p>)}
     </div>
     {canViewCosts && !compact && <>
-      <span className="w-28 shrink-0 pt-0.5 text-right text-sm tabular-nums max-sm:hidden">
+      <span className="w-28 shrink-0 self-start text-right text-[13px] leading-8 tabular-nums max-sm:hidden">
         <span className="sr-only">{tr("Costo previsto")} </span>{eur.format(a.cost_preventivo)}
       </span>
-      <span className={cn("w-28 shrink-0 pt-0.5 text-right text-sm tabular-nums max-sm:hidden", sforato && "font-medium text-rose-700")}>
+      <span className={cn("w-28 shrink-0 self-start text-right text-[13px] leading-8 tabular-nums max-sm:hidden", sforato && "font-medium text-rose-700")}>
         <span className="sr-only">{tr("Costo consuntivo")} </span>{eur.format(a.cost_consuntivo)}
       </span>
     </>}
@@ -209,6 +215,10 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
             <OfficeSelect label={tr("Lavorazione assegnata")} value={draft.phase} onValueChange={v => setDraft({ ...draft, phase: v })} disabled={busy}
               options={[{ value: "", label: tr("Intera commessa · senza fase") }, ...phases.map(p => ({ value: p.id, label: p.name }))]} />
           </label>
+          {open && abilitaContratti && a.commessaDitta && (
+            <ContrattoIncarico contesto={a.commessaDitta} value={draft.contratto} disabled={busy}
+              onChange={contratto => setDraft({ ...draft, contratto })} />
+          )}
           {puoDatiEconomici ? <div className="space-y-1.5"><Label htmlFor={`notes-${a.id}`}>{tr("Attività e accordi")}</Label>
             <Textarea id={`notes-${a.id}`} value={draft.notes} disabled={busy} rows={3} onChange={e => setDraft({ ...draft, notes: e.target.value })} />
           </div> : <p className="text-xs text-muted-foreground">{tr("Note e costi della persona li scrive chi ha il permesso «Costi e Personale».")}</p>}
@@ -243,4 +253,44 @@ export function WorkAssignmentRow({ assignment: a, employees, externalTeams, pha
       </DialogContent>
     </Dialog>
   </div>;
+}
+
+// Montato solo nel dialogo della ditta. Un unico candidato non implica
+// che il consuntivo della squadra e i SAL descrivano lo stesso lavoro.
+function ContrattoIncarico({ contesto, value, disabled, onChange }: {
+  contesto: NonNullable<PhaseAssignment["commessaDitta"]>;
+  value: string;
+  disabled: boolean;
+  onChange: (id: string) => void;
+}) {
+  const { azienda, ordine, ditta } = contesto;
+  const contratti = useQuery({
+    queryKey: ["contratti-incarico", azienda, ordine, ditta],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("contratti_subappalto")
+        .select("id,numero_contratto,descrizione_lavori,stato,scheda:subappaltatori_sicurezza!inner(campo_subappaltatore_id)")
+        .eq("company_id", azienda).eq("order_id", ordine).neq("stato", "annullato")
+        .eq("scheda.company_id", azienda).eq("scheda.order_id", ordine)
+        .eq("scheda.campo_subappaltatore_id", ditta).order("numero_contratto");
+      if (error) throw error;
+      return data;
+    },
+  });
+  if (contratti.isPending) return <p role="status">Verifica contratti…</p>;
+  if (contratti.isError) return <p role="alert">Contratti non disponibili. Il collegamento resta invariato.</p>;
+  if (!contratti.data.length && !value) return null;
+  const opzioni = contratti.data.map(c => ({
+    value: c.id, label: [c.numero_contratto, c.descrizione_lavori, c.stato].filter(Boolean).join(" · "),
+  }));
+  if (value && !opzioni.some(o => o.value === value)) opzioni.push({ value, label: "Contratto da verificare" });
+  return (
+    <label className="block space-y-1.5 text-sm">
+      Contratto di subappalto
+      <OfficeSelect label="Contratto di subappalto" value={value} onValueChange={onChange} disabled={disabled}
+        options={[{ value: "", label: "Nessun collegamento manuale" }, ...opzioni]} />
+      <span className="block text-xs text-muted-foreground">
+        Collega solo se la squadra svolge lo stesso lavoro dei SAL. Il costo comune verrà contato una sola volta.
+      </span>
+    </label>
+  );
 }

@@ -74,6 +74,11 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   return {
     supabase: {
+      rpc: async (_fn: string, { p_ids }: { p_ids: string[] }) => ({
+        data: p_ids.map((costo,i) => ({ costo, cantiere: "SG-USF-"+(i+1), saldo: {pagato:i?10:0,residuo:i?0:10,verifica:!i}, allegati: 0, letta: true, protocollo: "USF-2026-0000"+(i+1), netto: i ? 10 : 0,
+          movimenti: i ? 1 : 0, contabile: true, mancanti: 0, anomalie: 0, scritture: i ? "2026/"+i : null })),
+        error: null as unknown,
+      }),
       from: (t: string) => risposta(t),
       storage: {
         from: () => ({
@@ -92,7 +97,7 @@ class RO { observe() {} unobserve() {} disconnect() {} }
 (globalThis as unknown as { ResizeObserver: typeof RO }).ResizeObserver ??= RO;
 Element.prototype.scrollIntoView ??= () => {};
 
-beforeEach(() => { stato.rispostaCompleta = false; stato.gruppi = []; stato.piano = false; stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; vi.clearAllMocks(); });
+beforeEach(() => { localStorage.clear(); stato.rispostaCompleta = false; stato.gruppi = []; stato.piano = false; stato.inseriti = []; stato.caricati = []; stato.erroreUpload = null; stato.uscite = []; stato.aggiornati = []; stato.eliminati = []; vi.clearAllMocks(); });
 afterEach(cleanup);
 
 function apri() {
@@ -370,6 +375,22 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     return screen;
   };
 
+  it("cerca il protocollo e isola il pagamento senza prima nota", async () => {
+    const popup = await apriElenco();
+    fireEvent.click(await popup.findByRole("button", { name: "Da verificare (1)" }));
+    // Protocollo, prima nota e stato si accendono dal menu delle colonne.
+    fireEvent.click(popup.getByRole("button", { name: "Colonne" }));
+    fireEvent.click(await popup.findByRole("button", { name: "Seleziona tutto" }));
+    expect(popup.getByText("Manca movimento")).toBeVisible();
+    expect(popup.getByText("SG-USF-1")).toBeVisible();
+    expect(popup.getByText("Disattivata")).toBeVisible();
+    expect(popup.queryByText("Commissioni bonifico")).toBeNull();
+    fireEvent.click(popup.getByText("Azzera i filtri"));
+    fireEvent.change(popup.getByLabelText("Cerca nelle uscite"), {target: {value:"usf-2026-00002"}});
+    expect(popup.getByText("Commissioni bonifico")).toBeVisible();
+    expect(popup.queryByText("Bollo furgone")).toBeNull();
+  });
+
   it("la ricerca e «da classificare» restringono l'elenco e il totale", async () => {
     const popup = await apriElenco();
     expect(await popup.findByRole("status")).toHaveTextContent("3 di 3 uscite");
@@ -435,13 +456,112 @@ describe("Elenco delle uscite senza fattura: filtri e azioni in blocco", () => {
     cleanup();
     render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
     fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 3/ }));
-    const blocco = await screen.findByRole("button", { name: /Classifica come le simili/ });
-    expect(blocco).toHaveTextContent("1");
+    const blocco = await screen.findByRole("button", { name: /Assegna i conti proposti/ });
+    // La commissione segue la sua simile; il bollo lo dice il nome.
+    expect(blocco).toHaveTextContent("2");
     fireEvent.click(await screen.findByRole("button", { name: /Commissione SEPA · 2222/ }));
     const dettaglio = within(await screen.findByRole("dialog", { name: "Commissione SEPA · 2222" }));
     expect(dettaglio.getByRole("status")).toHaveTextContent("spese_bancarie");
     fireEvent.click(dettaglio.getByRole("button", { name: /Usa «spese_bancarie»/ }));
     await waitFor(() => expect(stato.aggiornati).toEqual([{ category: "spese_bancarie" }]));
     expect(popup).toBeDefined();
+  });
+});
+
+describe("Uscite piccole e ripetute", () => {
+  const riga = (id: string, name: string, category: string, amount = 1): Record<string, unknown> => ({ id, updated_at: "2026-12-14T10:00:00Z", name, category, amount, vat_rate: 0, documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, allocations: null, supplier_id: null, order_id: null, mezzo_id: null, suppliers: null, orders: null, mezzi: null });
+  const apriElenco = async () => {
+    stato.rispostaCompleta = true;
+    stato.uscite = [riga("a", "Commissioni bonifico rif. A1", "altro"), riga("b", "Affitto", "affitti", 900), riga("c", "Commissioni su bonifico", "affitti"), riga("d", "Comm. bonifico istantaneo", "altro"), riga("e", "Imposta di bollo", "altro")];
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><UsciteSenzaFattura companyId="c1" puoModificare /></QueryClientProvider></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: /Uscite senza fattura · 5/ }));
+    return screen.findByText("Affitto");
+  };
+
+  const titoliInOrdine = () => screen.getAllByRole("button", { name: /Ordina per/ }).map(b => b.textContent);
+
+  it("l'elenco è uno solo: una riga per uscita, nome intero al passaggio, data per prima", async () => {
+    await apriElenco();
+    for (const u of stato.uscite as Array<{ name: string }>) expect(screen.getByText(u.name)).toBeVisible();
+    const nome = screen.getByText("Commissioni bonifico rif. A1");
+    expect(nome).toHaveAttribute("title", "Commissioni bonifico rif. A1");
+    const riga = nome.closest("button")!;
+    expect(riga).toHaveClass("whitespace-nowrap");
+    expect(riga.querySelector(".block, .break-words")).toBeNull();
+    const data = [...riga.children].find(x => (x as HTMLElement).style.order === "0")!;
+    expect(data).toHaveTextContent(/10 dic/);
+    expect(screen.getByRole("button", { name: "Esporta CSV" })).toBeVisible();
+  });
+
+  it("scegli il tipo, seleziona tutte e dai il conto: tocca solo quelle", async () => {
+    await apriElenco();
+    fireEvent.change(screen.getByLabelText("Tipo di spesa"), { target: { value: "tipo:bonifici" } });
+    expect(screen.getByRole("status")).toHaveTextContent("3 di 5 uscite");
+    expect(screen.queryByText("Affitto")).toBeNull();
+    fireEvent.click(screen.getByLabelText("Seleziona tutte le uscite filtrate"));
+    fireEvent.change(await screen.findByLabelText("Assegna conto di costo"), { target: { value: "spese_bancarie" } });
+    await waitFor(() => expect(stato.gruppi).toEqual([["a", "c", "d"]]));
+    fireEvent.click(screen.getByRole("button", { name: "Azzera i filtri" }));
+    expect(screen.getByText("Affitto")).toBeVisible();
+  });
+
+  it("i filtri del menu si vedono come etichette e si tolgono con un clic", async () => {
+    await apriElenco();
+    fireEvent.click(screen.getByRole("button", { name: "Filtri" }));
+    fireEvent.change(await screen.findByLabelText("Conto di costo"), { target: { value: "affitti" } });
+    fireEvent.change(screen.getByLabelText("Mese"), { target: { value: "12" } });
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("2 di 5 uscite");
+    const togli = screen.getByRole("button", { name: "Togli Conto di costo", hidden: true });
+    expect(togli).toHaveTextContent("Conto di costo: affitti");
+    fireEvent.click(togli);
+    expect(screen.getByRole("status", { hidden: true })).toHaveTextContent("5 di 5 uscite");
+    expect(screen.queryByRole("button", { name: "Togli Conto di costo", hidden: true })).toBeNull();
+    expect(screen.getByRole("button", { name: "Togli Mese", hidden: true })).toHaveTextContent(/dicembre/i);
+  });
+
+  it("un clic sull'intestazione ordina, il secondo rovescia", async () => {
+    await apriElenco();
+    expect(titoliInOrdine()).toContain("Totale");
+    const primo = () => screen.getAllByRole("checkbox", { name: /^Seleziona / })[1].getAttribute("aria-label");
+    fireEvent.click(screen.getByRole("button", { name: "Ordina per Totale" }));
+    expect(primo()).toBe("Seleziona Affitto");
+    fireEvent.click(screen.getByRole("button", { name: "Ordina per Totale" }));
+    expect(primo()).not.toBe("Seleziona Affitto");
+  });
+
+  it("«Assegna i conti proposti» si annulla tutta insieme, anche con più conti", async () => {
+    await apriElenco();
+    fireEvent.click(await screen.findByRole("button", { name: /Assegna i conti proposti.*3/ }));
+    expect(await screen.findByRole("button", { name: "Annulla ultima assegnazione (3)" })).toBeVisible();
+    expect(stato.gruppi).toEqual([["a", "d"], ["e"]]);
+    expect(stato.aggiornati).toEqual([{ category: "affitti" }, { category: "tasse_imposte" }]);
+  });
+
+  it("scrivendo una commissione il conto si propone da solo; «Salva e aggiungi un'altra» svuota solo l'importo", async () => {
+    const finestra = within(apri());
+    fireEvent.change(finestra.getByLabelText("Cos'è"), { target: { value: "Commissioni bonifico" } });
+    expect(await finestra.findByText(/Proposto dalla descrizione/)).toBeVisible();
+    expect(finestra.getByRole("combobox", { name: "Conto di costo" })).toHaveTextContent("spese_bancarie");
+    fireEvent.change(finestra.getByLabelText("Importo €"), { target: { value: "0,50" } });
+    fireEvent.click(finestra.getByRole("button", { name: "Salva e aggiungi un'altra" }));
+    await waitFor(() => expect(finestra.getByLabelText("Importo €")).toHaveValue(""));
+    expect(finestra.getByLabelText("Cos'è")).toHaveValue("Commissioni bonifico");
+    expect(finestra.getByRole("button", { name: "Salva e aggiungi un'altra" })).toBeDisabled();
+    fireEvent.change(finestra.getByLabelText("Importo €"), { target: { value: "0,75" } });
+    fireEvent.click(finestra.getByRole("button", { name: "Salva e aggiungi un'altra" }));
+    await waitFor(() => expect(stato.inseriti).toHaveLength(2));
+    expect(stato.inseriti.map(i => [i.riga.amount, i.riga.category])).toEqual([[0.5, "spese_bancarie"], [0.75, "spese_bancarie"]]);
+  });
+
+  it("la proposta non torna sopra un conto scelto a mano", async () => {
+    const finestra = within(apri());
+    fireEvent.change(finestra.getByLabelText("Cos'è"), { target: { value: "Commissioni bonifico" } });
+    await finestra.findByText(/Proposto dalla descrizione/);
+    fireEvent.click(finestra.getByRole("combobox", { name: "Conto di costo" }));
+    fireEvent.click(await screen.findByRole("option", { name: "altro" }));
+    expect(finestra.queryByText(/Proposto dalla descrizione/)).toBeNull();
+    fireEvent.change(finestra.getByLabelText("Importo €"), { target: { value: "1" } });
+    fireEvent.click(finestra.getByRole("button", { name: "Salva" }));
+    await waitFor(() => expect(stato.inseriti[0].riga.category).toBe("altro"));
   });
 });

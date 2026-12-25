@@ -33,6 +33,15 @@ export function getRoleHomePath(role: AppRole | null | undefined): string {
 }
 
 /**
+ * Dove va chi apre una pagina non sua. L'avviso «Richiesta approvata» porta tutti a `/campo/ferie`, che è
+ * degli operai: chi lavora in ufficio trova le stesse cose in «Il mio stato», e finiva invece sulle Attività.
+ */
+export function destinazioneSenzaAccesso(role: AppRole | null | undefined, pagina: string): string {
+  const casa = getRoleHomePath(role);
+  return casa === COMPANY_APP_HOME && pagina.replace(/\/$/, "") === "/campo/ferie" ? `${casa}?stato=ferie` : casa;
+}
+
+/**
  * Dove mandare chi ha una sessione valida e arriva dall'app Lavori (23/11/2026).
  *
  * L'ingresso «nudo» su lavori.ediliziaincloud.com è degli operai e dei

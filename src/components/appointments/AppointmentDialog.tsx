@@ -464,7 +464,9 @@ export function AppointmentDialog({
   // così l'admin (anche se lui non ha Google) può creare un appointment
   // per un posatore connesso. La edge function risolve il push verso il
   // Google del posatore via assigned_to.
-  const { hasAnyCompanyGoogleConnection, pushEvent: gcalPush, updateEvent: gcalUpdate, deleteEvent: gcalDelete } = useGoogleCalendarSync();
+  // 24/12/2026: la finestra legge quando si apre. Finché la risposta manca si prova lo stesso: è l'invio ad aspettarla.
+  const { hasAnyCompanyGoogleConnection: aziendaCollegata, collegamentoInLettura, pushEvent: gcalPush, updateEvent: gcalUpdate, deleteEvent: gcalDelete } = useGoogleCalendarSync();
+  const hasAnyCompanyGoogleConnection = aziendaCollegata || !!collegamentoInLettura;
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -1176,7 +1178,7 @@ export function AppointmentDialog({
                 onChange={(value) => setAssignedTo(value === "none" ? "" : value)}
               />
               {REQUIRES_TECHNICIAN.has(appointmentType) && !assignedTo && (
-                <p className="flex items-center gap-1 text-xs text-amber-700">
+                <p className="flex items-center gap-1 text-xs text-allerta-700">
                   <AlertTriangle className="h-3.5 w-3.5" />
                   {tr("Questo tipo richiede un tecnico")}
                 </p>
@@ -1247,7 +1249,7 @@ export function AppointmentDialog({
           </div>
 
           {conflitti.length > 0 && (
-            <p className="flex items-start gap-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <p className="flex items-start gap-1.5 rounded-md bg-allerta-50 px-2.5 py-1.5 text-xs text-allerta-900">
               <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>{tr("{persona} ha già: {elenco}.", { persona: String(persona ?? ""), elenco: conflitti.map((c) => `${toTimeValue(c.appointment_time)} ${c.title}`).join(", ") })}</span>
             </p>
@@ -1267,7 +1269,7 @@ export function AppointmentDialog({
                     title={tr("Libero {start}-{end}", { start: String(slot.start ?? ""), end: String(slot.end ?? "") })}
                     aria-pressed={appointmentTime === slot.start}
                     onClick={() => { setAppointmentTime(slot.start); setAppointmentEndTime(slot.end); }}
-                    className={cn("rounded border px-1.5 py-0.5 text-xs tabular-nums transition-colors", appointmentTime === slot.start ? "border-primary bg-primary text-primary-foreground" : "bg-white hover:border-slate-400")}
+                    className={cn("rounded border px-1.5 py-0.5 text-xs tabular-nums transition-colors", appointmentTime === slot.start ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-white hover:border-slate-400")}
                   >
                     {slot.start}
                   </button>
@@ -1364,7 +1366,7 @@ export function AppointmentDialog({
               </div>
 
               {assigneeTeamWarning && (
-                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                <div className="mt-3 rounded-md border border-allerta-200 bg-allerta-50 px-3 py-2 text-sm text-allerta-900">
                   <div className="flex gap-2">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div>

@@ -6,7 +6,8 @@ import { queryKeys } from "@/lib/queryKeys";
 export interface BrandSettings {
   white_label_enabled: boolean;
   brand_primary_color: string;
-  brand_secondary_color: string;
+  /** Colore dei bottoni e delle evidenze. null = ricavato dal colore del marchio. */
+  brand_secondary_color: string | null;
   brand_accent_color: string;
   brand_text_on_primary: string;
   brand_platform_name: string | null;
@@ -20,7 +21,8 @@ export interface BrandSettings {
 
 export interface EffectiveBrand {
   primaryColor: string;
-  secondaryColor: string;
+  /** null = ricavato dal colore del marchio. */
+  secondaryColor: string | null;
   accentColor: string;
   textOnPrimary: string;
   platformName: string | null;
@@ -33,7 +35,7 @@ export interface EffectiveBrand {
 
 const DEFAULTS = {
   primaryColor: "#1E40AF",
-  secondaryColor: "#3B82F6",
+  secondaryColor: null as string | null,
   accentColor: "#DBEAFE",
   textOnPrimary: "#FFFFFF",
 };
@@ -44,7 +46,7 @@ export function useBrandSettings(companyId?: string) {
   const queryClient = useQueryClient();
   const settingsKey = [...queryKeys.branding.settings(id), effectiveCompany?.subscription_plan_id] as const;
 
-  const { data: brand, isLoading, isError, refetch } = useQuery({
+  const { data: brand, isLoading, isLoadingError: isError, refetch } = useQuery({
     queryKey: settingsKey,
     queryFn: async () => {
       const { data, error } = await supabase
@@ -82,15 +84,17 @@ export function useBrandSettings(companyId?: string) {
 
   const uploadBrandFile = async (file: File, path: string) => {
     if (!id) throw new Error("No company");
-    const filePath = `${id}/${path}`;
+    // Un file nuovo ogni volta: in questa cartella l'azienda può aggiungere ma non sovrascrivere. Con il nome fisso
+    // («logo-dark») la prima immagine si caricava e ogni «Cambia» veniva rifiutato, anche dopo averla rimossa.
+    const filePath = `${id}/${path}-${Date.now()}`;
     const { error } = await supabase.storage
       .from("white-label-assets")
-      .upload(filePath, file, { upsert: true });
+      .upload(filePath, file, { contentType: file.type || undefined });
     if (error) throw error;
     const { data: urlData } = supabase.storage
       .from("white-label-assets")
       .getPublicUrl(filePath);
-    return `${urlData.publicUrl}?t=${Date.now()}`;
+    return urlData.publicUrl;
   };
 
   const effectiveBrand: EffectiveBrand = {

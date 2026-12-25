@@ -2,19 +2,16 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { AlarmClock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { cn } from "@/lib/utils";
+import { AlarmClock } from "lucide-react";
 
 /**
  * Follow-up scaduti — opportunità aperte con next_action_date nel passato.
  * Disciplina di vendita: ogni mattina lavora prima questi. Su
  * marketing_opportunities (esistente), nessuna migrazione.
- *
- * Linguaggio visivo Instantly/Smartlead: card pulita con header a chip, righe
- * "opportunità" con dot priorità (severità = giorni di ritardo), valore € e
- * accent warning (ambra → rosso). Solo presentazione, query invariata.
  */
 
 interface Overdue { id: string; name: string; next_action: string | null; next_action_date: string; value: number | null; }
@@ -52,82 +49,38 @@ export function OutreachOverdueFollowups({ companyId }: { companyId: string }) {
   const has = rows.length > 0;
   const daysOverdue = (d: string) => Math.max(0, Math.floor((todayMs - new Date(d).getTime()) / 86400000));
 
-  // Severità per ritardo: ≥7g rosso (urgente), 3-6g ambra, <3g neutro. Guida il dot
-  // priorità e il colore del badge — l'accent warning richiesto dal target CRM.
-  const sev = (days: number) => (days >= 7 ? "high" : days >= 3 ? "mid" : "low");
   const totalValue = rows.reduce((s, o) => s + (o.value ?? 0), 0);
 
   return (
-    <Card className={has ? "border-amber-200" : ""}>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b border-border pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <span className={`flex h-7 w-7 items-center justify-center rounded-md ${has ? "bg-amber-50" : "bg-primary/10"}`}>
-            <AlarmClock className={`h-4 w-4 ${has ? "text-amber-600" : "text-primary"}`} />
-          </span>
-          Follow-up scaduti
-          <span className="text-xs font-normal text-muted-foreground">dall'outreach</span>
-          {has && <Badge className="border-transparent bg-amber-500 text-white hover:bg-amber-500">{total}</Badge>}
-        </CardTitle>
-        {has && totalValue > 0 && (
-          <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-            {capped ? "≥ " : ""}{eur(totalValue)} a rischio{capped ? ` · primi ${rows.length}` : ""}
-          </span>
-        )}
-      </CardHeader>
-      <CardContent className="pt-4">
-        {q.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">Caricamento dei follow-up…</p>
-        ) : q.isError ? (
-          <div role="alert" className="flex items-center gap-3 text-sm">
-            <span>I follow-up sono momentaneamente indisponibili.</span>
-            <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Riprova</Button>
-          </div>
-        ) : !has ? (
-          // In pari: una riga, non un riquadro vuoto che spinge giù il resto.
-          <div className="flex items-center gap-2.5 py-1">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <p className="text-sm text-foreground">Nessun follow-up scaduto <span className="text-muted-foreground">— sei in pari con le opportunità.</span></p>
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {(tutti ? rows : rows.slice(0, 6)).map((o) => {
-              const days = daysOverdue(o.next_action_date);
-              const s = sev(days);
-              const dot = s === "high" ? "bg-red-500" : s === "mid" ? "bg-amber-500" : "bg-muted-foreground/40";
-              const badge = s === "high"
-                ? "border-transparent bg-red-500 text-white"
-                : s === "mid"
-                  ? "border-transparent bg-amber-500 text-white"
-                  : "border-border bg-muted text-muted-foreground";
-              return (
-                <Link
-                  key={o.id}
-                  to={`/admin/marketing/opportunita?apri=${encodeURIComponent(o.id)}`}
-                  className="group flex items-center gap-3 rounded-lg border border-border bg-card p-3 transition-colors hover:border-primary/30 hover:bg-muted/40"
-                >
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${dot}`} aria-hidden />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-foreground">{o.name}</div>
-                    {o.next_action
-                      ? <div className="truncate text-xs text-muted-foreground">{o.next_action}</div>
-                      : <div className="truncate text-xs text-muted-foreground/70">Nessuna azione descritta</div>}
-                  </div>
-                  {o.value != null && o.value > 0 && (
-                    <span className="hidden shrink-0 text-xs font-semibold tabular-nums text-foreground sm:block">{eur(o.value)}</span>
-                  )}
-                  <Badge variant="outline" className={`shrink-0 text-[10px] tabular-nums ${badge}`}>{days}g fa</Badge>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground/40 transition-colors group-hover:text-primary" />
-                </Link>
-              );
-            })}
-            {rows.length > 6 && (
-              <Button size="sm" variant="ghost" className="w-full" aria-expanded={tutti} onClick={() => setTutti(!tutti)}>
-                {tutti ? "Mostra meno" : `Mostra altri ${rows.length - 6}`}
-              </Button>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo={<>Follow-up scaduti{has && <span className="tabular-nums text-orange-700 dark:text-orange-300">({total})</span>}</>} icona={AlarmClock} nota="dall'outreach" tabella inAttesa={q.isPending}
+      errore={q.isError && <>I follow-up sono momentaneamente indisponibili. <Button size="sm" variant="outline" className="ml-2" onClick={() => void q.refetch()}>Riprova</Button></>}
+      vuoto={!has && "Nessun follow-up scaduto: sei in pari con le opportunità."}
+      destra={has && totalValue > 0 && <span className="text-xs text-muted-foreground">{capped ? "≥ " : ""}{eur(totalValue)} a rischio{capped ? ` · primi ${rows.length}` : ""}</span>}>
+      <Table>
+        <TableHeader>
+          <TableRow><TableHead>Opportunità</TableHead><TableHead className="max-sm:hidden">Prossima azione</TableHead><TableHead className="text-right">Valore</TableHead><TableHead className="text-right">Ritardo</TableHead></TableRow>
+        </TableHeader>
+        <TableBody>
+          {(tutti ? rows : rows.slice(0, 6)).map((o) => {
+            const giorni = daysOverdue(o.next_action_date);
+            return (
+              <TableRow key={o.id}>
+                <TableCell className="w-1/2 max-w-0 truncate font-medium" title={o.name}>
+                  <Link to={`/admin/marketing/opportunita?apri=${encodeURIComponent(o.id)}`} className="hover:text-primary hover:underline">{o.name}</Link>
+                </TableCell>
+                <TableCell className="w-1/2 max-w-0 truncate text-muted-foreground max-sm:hidden" title={o.next_action ?? undefined}>{o.next_action || "Nessuna azione descritta"}</TableCell>
+                <TableCell className="text-right tabular-nums">{o.value ? eur(o.value) : "—"}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", giorni >= 7 ? "font-medium text-destructive" : giorni >= 3 && "text-orange-700 dark:text-orange-300")}>{giorni} {giorni === 1 ? "giorno" : "giorni"}</TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+      {rows.length > 6 && (
+        <Button size="sm" variant="ghost" className="w-full rounded-none border-t text-xs" aria-expanded={tutti} onClick={() => setTutti(!tutti)}>
+          {tutti ? "Mostra meno" : `Mostra altri ${rows.length - 6}`}
+        </Button>
+      )}
+    </Riquadro>
   );
 }

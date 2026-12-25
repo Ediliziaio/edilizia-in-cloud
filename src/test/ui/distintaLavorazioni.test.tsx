@@ -24,7 +24,7 @@ const mostra = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>>
     chiDi={chiDi} squadre={[{ id: "s1", nome: "Squadra A" }]} persone={[{ id: "p1", nome: "Mario" }]} ditte={[]} puoSquadre assegnaInCorso={false}
     vedeVenduto vedeCosti vedeMargini puoModificare oggi="2026-11-04" {...azioni} {...extra} />,
 );
-const riepilogo = () => screen.getByText("Avanzamento").closest("dl")!;
+const riepilogo = () => screen.getByText("Avanzamento", { selector: "dt" }).closest("dl")!;
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Tabella delle lavorazioni", () => {
@@ -90,7 +90,7 @@ describe("Tabella delle lavorazioni", () => {
     expect(azioni.onElimina).toHaveBeenCalledExactlyOnceWith("s1");
   });
 
-  const elenco = () => within(screen.getByRole("navigation", { name: "Fasi" }));
+  const tendinaFase = () => screen.getByRole("combobox", { name: "Fase da vedere" });
   const apriImpianti = () => fireEvent.click(screen.getByRole("button", { name: "Apri le voci di Impianti" }));
   it("una fase si apre sulle sue voci: quelle in corso partono aperte", () => {
     mostra();
@@ -99,17 +99,16 @@ describe("Tabella delle lavorazioni", () => {
     apriImpianti();
     expect(screen.getByRole("button", { name: /^Tubazione/ })).toBeInTheDocument();
   });
-  it("dall'elenco a lato si vede una fase sola", () => {
+  it("dalla tendina si vede una fase sola", async () => {
     mostra();
-    fireEvent.click(elenco().getByRole("button", { name: /^Impianti/ }));
+    await scegliNelMenu("Fase da vedere", "Impianti · 0%");
     expect(screen.getByRole("button", { name: /^Tubazione/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Controparete/ })).toBeNull();
   });
   it("con tante voci si parte dalla fase in corso", () => {
     const tante = Array.from({ length: 31 }, (_, i): Sottofase => ({ ...sottofase, id: `x${i}`, name: `Voce ${i}`, position: i }));
     mostra({ sottofasiDi: new Map([["f1", tante]]), voci: [] });
-    expect(screen.queryByText("Tutte le fasi")?.closest("button")).not.toHaveAttribute("aria-current");
-    expect(elenco().getByRole("button", { name: /^Murature/ })).toHaveAttribute("aria-current", "true");
+    expect(tendinaFase()).toHaveTextContent(/^Murature/);
   });
   it("sulla riga della fase ci sono chi la fa, venduto, previsto e consuntivo", () => {
     mostra();
@@ -118,11 +117,11 @@ describe("Tabella delle lavorazioni", () => {
     expect(screen.getAllByText("400,00 €").length).toBeGreaterThan(0);
     expect(screen.getAllByText("77,00 €").length).toBeGreaterThan(0);
   });
-  it("margine di ogni fase in colonna; il consuntivo si accende da «Colonne»", () => {
+  it("margine di ogni fase in colonna; il consuntivo si spegne da «Colonne»", () => {
     localStorage.clear();
     mostra();
     const testata = () => within(screen.getByText("Voce").parentElement!);
-    expect(testata().queryByText("Consuntivo")).toBeNull();
+    expect(testata().getByText("Consuntivo")).toBeInTheDocument();
     // Murature: aperta, 900 venduti su 400 previsti → margine sul previsto.
     expect(testata().getByText("Margine")).toBeInTheDocument();
     expect(screen.getByText("55,6%")).toBeInTheDocument();
@@ -131,7 +130,7 @@ describe("Tabella delle lavorazioni", () => {
     fireEvent.click(screen.getByRole("button", { name: "Colonne" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Consuntivo" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Margine" }));
-    expect(testata().getByText("Consuntivo")).toBeInTheDocument();
+    expect(testata().queryByText("Consuntivo")).toBeNull();
     expect(testata().queryByText("Margine")).toBeNull();
     expect(screen.queryByText("55,6%")).toBeNull();
   });
@@ -147,8 +146,8 @@ describe("Tabella delle lavorazioni", () => {
   });
   it("selezionando più fasi si assegna a tutte", () => {
     mostra();
-    fireEvent.click(elenco().getByRole("checkbox", { name: "Seleziona Murature" }));
-    fireEvent.click(elenco().getByRole("checkbox", { name: "Seleziona Impianti" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Murature" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Seleziona Impianti" }));
     fireEvent.click(within(screen.getByRole("group", { name: "Azioni sulle righe scelte" })).getByRole("button", { name: "Assegna" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Chi fa 2 fasi");
   });
@@ -176,7 +175,8 @@ describe("Tabella delle lavorazioni", () => {
     mostra();
     fireEvent.click(screen.getByRole("button", { name: /^In ritardo/ }));
     expect(screen.getByRole("button", { name: /^Controparete/ })).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Impianti/ }).every((b) => b.closest("nav"))).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Impianti/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Tubazione/ })).toBeNull();
   });
   it("si spunta dalla riga, solo se c'è una sottofase", () => {
     mostra();

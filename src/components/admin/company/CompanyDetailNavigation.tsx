@@ -1,56 +1,36 @@
 import { useEffect, useRef } from "react";
-import { Button } from "@/components/ui/button";
-import { TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { BarChart3, ClipboardList, CreditCard, Gauge, LifeBuoy, Users, type LucideIcon } from "lucide-react";
+import { AccantoPagina, type SchedePagina } from "@/components/shared/PaginaAzienda";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { COMPANY_AREAS, companyAreaFor } from "@/lib/companyDetailNavigation";
 
-export function CompanyDetailNavigation({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (section: string) => void;
-}) {
+type Scelta = { value: string; onChange: (section: string) => void };
+
+const ICONE: Record<(typeof COMPANY_AREAS)[number]["id"], LucideIcon> = {
+  riepilogo: Gauge, relazione: LifeBuoy, azienda: Users, piano: CreditCard, consumi: BarChart3, registro: ClipboardList,
+};
+
+/** Le sei aree nella barra delle schede: tornando su un'area si riapre l'ultima sezione vista. */
+export function useAreeAzienda({ value, onChange }: Scelta): SchedePagina {
   const area = companyAreaFor(value);
-  const lastSection = useRef<Record<string, string>>({});
-  useEffect(() => { lastSection.current[area.id] = value; }, [area.id, value]);
+  const ultima = useRef<Record<string, string>>({});
+  useEffect(() => { ultima.current[area.id] = value; }, [area.id, value]);
+  return {
+    label: "Aree della scheda azienda",
+    voci: COMPANY_AREAS.map(({ id, label, description }) => ({ id, label, title: description, icon: ICONE[id] })),
+    scelta: area.id,
+    onCambia: (id) => onChange(ultima.current[id] ?? COMPANY_AREAS.find((a) => a.id === id)!.sections[0].id),
+  };
+}
+
+/** Le sezioni dell'area aperta, accanto al titolo. */
+export function CompanyDetailNavigation({ value, onChange }: Scelta) {
+  const area = companyAreaFor(value);
   return (
-    <div className="space-y-3">
-      <nav
-        aria-label="Aree della scheda azienda"
-        className="flex flex-wrap gap-1 border-b pb-2"
-      >
-        {COMPANY_AREAS.map((item) => (
-          <Button
-            key={item.id}
-            type="button"
-            variant={item.id === area.id ? "secondary" : "ghost"}
-            className="h-9 whitespace-nowrap px-3 text-sm"
-            aria-current={item.id === area.id ? "page" : undefined}
-            onClick={() =>
-              onChange(lastSection.current[item.id] ?? item.sections[0].id)
-            }
-          >
-            {item.label}
-          </Button>
-        ))}
-      </nav>
-      <div className="space-y-2">
-        <p className="text-sm text-muted-foreground">{area.description}</p>
-        <TabsList
-          aria-label={`Sezioni: ${area.label}`}
-          className="flex h-auto w-fit max-w-full flex-wrap justify-start gap-1 bg-muted/50"
-        >
-          {area.sections.map((section) => (
-            <TabsTrigger
-              key={section.id}
-              value={section.id}
-              className="whitespace-normal"
-            >
-              {section.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </div>
-    </div>
+    <AccantoPagina>
+      <VisteElenco comeSchede label={`Sezioni: ${area.label}`} valore={value} onCambia={onChange}
+        viste={area.sections.map(({ id, label }) => ({ id: id as string, nome: label }))}
+        className="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" />
+    </AccantoPagina>
   );
 }

@@ -2,7 +2,7 @@
 // (scripts/planimetrie-banco/): il punteggio si salva a ogni versione.
 import { TIPI_ELEMENTO_AI } from "./rispostaAI.ts";
 
-export const VERSIONE_PROMPT = "p16";
+export const VERSIONE_PROMPT = "p18";
 
 const DESTINAZIONI_TESTO =
   "soggiorno, cucina, camera, bagno, disimpegno, ingresso, ripostiglio, studio, lavanderia, balcone, terrazzo, garage, cantina, altro";
@@ -69,10 +69,11 @@ Le stanze vicine si TOCCANO (ignora lo spessore dei muri): il lato in comune ha 
 
 const APERTURE_METRI = `APERTURE — da, a: i due estremi del vano, sul lato della stanza dove sta (per una porta fra due stanze, sul lato in comune). tipo: "porta", "finestra" (sui lati esterni), "portafinestra" (verso balconi e terrazzi) o "varco" (passaggio senza serramento, portone carrabile). Larghezze tipiche se non scritte: porta 0,80 m, portoncino 0,90 m, finestra 1,20 m, portafinestra 1,40 m. Se le stanze hanno il campo piano, ogni apertura ha lo stesso campo piano della sua stanza.`;
 
-const GLOSSARIO_CANTIERE = `SIGLE DI CANTIERE — servono a capire una scritta che C'È, non a immaginare ciò che non è scritto:
-- "LVC", "LVT", "LV", "lavatr." = attacco della lavatrice (carico e scarico), NON un WC. "WC" è scritto "WC" o "W.C.".
+const glossarioCantiere = (lettere: string) => `SIGLE DI CANTIERE — servono a capire una scritta che C'È, non a immaginare ciò che non è scritto:
+- "WC" scritto a mano con la W larga sembra spesso "LVC" o "LUC": confrontalo con gli altri "WC" del foglio e, se la forma è la stessa, è un WC. "LVT", "lavatr." = attacco della lavatrice (carico e scarico). Se non sai decidere fra WC e lavatrice scrivi "LVC" in nota e lascia il dubbio: non scegliere tu.
+- Un asse quotato di un sanitario ("31,5" con il trattino "WC") sta DENTRO il tratto di parete che lo contiene: non è un altro pezzo di muro e non si somma alla catena.
 - "A/R", "A-R", "A.R." accanto a due tubi o a un rettangolo stretto sul muro = andata e ritorno del termosifone (o dello scaldasalviette, se è scritto).
-- "F" = finestra, "PF" = portafinestra, "P" = porta, "D" o "D." = doccia, "B" = bidet, "L" o "Lav." = lavabo, "V" = vasca.
+- "F" = finestra, "PF" = portafinestra, "P" = porta, ${lettere}
 - "a ribalta", "rib.", "vasistas", "anta ribalta", "scorr." descrivono come si apre il serramento accanto a cui sono scritte: vanno nel campo sistema dell'apertura.
 - "H sotto fin.", "H sotto finestra", "H dav.", "parapetto" = altezza del DAVANZALE da terra (davanzale_m di quella finestra), non l'altezza della finestra né del soffitto.
 - "H piastrelle", "H rivestimento", "H riv.", "piastrelle fino a" = altezza del rivestimento ESISTENTE sulle pareti (altezza_rivestimento_m del locale), non il soffitto.
@@ -80,15 +81,20 @@ const GLOSSARIO_CANTIERE = `SIGLE DI CANTIERE — servono a capire una scritta c
 - "col.", "colonna", "braga", "Ø110" = colonna o braga di scarico. "sar.", "saracinesca", "rub. arresto", "valv." = valvola d'arresto. "asp." = aspiratore. "scat. deriv." = scatola di derivazione.
 - "H" seguito da un numero accanto a un attacco o a uno scarico è la sua quota da pavimento.`;
 
+// In pianta una lettera sola su un riquadro non basta (23/12/2026: «D.» letta come doccia in un bagno che non l'aveva).
+// Nel prospetto l'oggetto è disegnato di fronte e si riconosce: lì la lettera fa solo da etichetta.
+const GLOSSARIO_PIANTA = glossarioCantiere(`"Lav." = lavabo. Una lettera sola dentro o accanto a un riquadro ("D", "D.", "V", "B", "L") è un promemoria di chi ha misurato: la stessa "D." sta su una doccia in un bagno e su tutt'altro in quello accanto. Dal foglio non si decide: non tradurla tu in un sanitario.`);
+const GLOSSARIO_PROSPETTO = glossarioCantiere(`"D" o "D." = doccia, "B" = bidet, "L" o "Lav." = lavabo, "V" = vasca.`);
+
 const CATENA_PORTA = `CATENA DI QUOTE DI UNA PARETE CON UNA PORTA (o finestra) — in cantiere si scrive così: "70 / 8 / 83 / 8 / 23". I due numeri piccoli (5–15 cm) ai lati del vano sono gli STIPITI (il telaio) e nella maggior parte dei rilievi stanno DENTRO la misura del vano: 83 è il vano lordo nel muro, la luce netta di passaggio è 83 − 8 − 8 = 67, e la parete è lunga 70 + 83 + 23 = 176. Non sommarli due volte: 70 + 8 + 83 + 8 + 23 = 192 è la lettura sbagliata se la parete è quotata 175. Quando la somma semplice non torna con la lunghezza della parete, prova a togliere gli stipiti prima di segnalare un'incoerenza.
-Per ogni parete con una catena scritta restituisci catene_quote: {"locale_nome":"Bagno","parete":"basso","valori_cm":[70,8,83,8,23],"apertura_indice":1} — i numeri ESATTAMENTE come scritti e nell'ordine in cui si leggono da sinistra a destra (pareti alto e basso) o dall'alto al basso (pareti sinistra e destra); parete è il lato del locale sul foglio; apertura_indice è la posizione (da 1) della porta o finestra di quella catena nell'array aperture. Il riscontro con la lunghezza della parete lo fa il programma: tu trascrivi. Nell'apertura metti il vano LORDO nel segmento da–a e, se si ricava, luce_netta_cm.`;
+Per ogni parete con una catena scritta, anche senza porte né finestre (allora apertura_indice è null) e anche quando corre lungo più tratti rientrati, restituisci catene_quote. Se sono quotate sia la parete destra sia la sinistra, trascrivile tutte e due: il programma confronta le somme. Il formato: {"locale_nome":"Bagno","parete":"basso","valori_cm":[70,8,83,8,23],"apertura_indice":1} — i numeri ESATTAMENTE come scritti e nell'ordine in cui si leggono da sinistra a destra (pareti alto e basso) o dall'alto al basso (pareti sinistra e destra); parete è il lato del locale sul foglio; apertura_indice è la posizione (da 1) della porta o finestra di quella catena nell'array aperture. Il riscontro con la lunghezza della parete lo fa il programma: tu trascrivi. Nell'apertura metti il vano LORDO nel segmento da–a e, se si ricava, luce_netta_cm.`;
 
 const PUNTI_IMPIANTO = `PUNTI IMPIANTO (punti_impianto) — termosifoni e attacchi quotati sullo schizzo, solo quelli scritti o disegnati: {"tipo":"termosifone","posizione":[x,y],"distanza_angolo_cm":9,"riferimento":"bordo","larghezza_cm":35,"quota_pavimento_cm":null,"nota":"A/R"}.
 - tipo fra: termosifone, scaldasalviette, colonna_scarico, scarico, punto_acqua, attacco_lavatrice, valvola_arresto, aspiratore, scatola_derivazione, presa, interruttore, punto_luce.
 - posizione: il punto SUL MURO dove sta, in metri, coerente col contorno (se è a 31 cm dall'angolo in basso a sinistra lungo la parete di sinistra, è lì e non a metà parete).
 - distanza_angolo_cm: la distanza dall'angolo più vicino COME È SCRITTA; null se non è scritta (allora la posizione è stimata dal disegno). riferimento: "bordo" se la quota arriva al bordo dell'oggetto (tipico di un termosifone), "asse" se arriva al centro (tipico di un attacco o di uno scarico).
 - larghezza_cm: solo se scritta (termosifone "35"). quota_pavimento_cm: l'altezza da terra solo se scritta accanto ("H 60", "h. 110").
-- nota: la sigla o la scritta originale ("LVC", "A/R", "col. Ø110").
+- nota: la sigla o la scritta originale ("lavatr.", "A/R", "col. Ø110").
 Gli attacchi di un sanitario già riportato negli elementi (lo scarico del WC, l'acqua del lavabo) non si ripetono, salvo che abbiano una loro quota scritta.`;
 
 export const PROMPT_SCHIZZO = `Sei un geometra italiano. Ricevi la foto di uno schizzo a mano di una pianta, fatto in cantiere, con le misure scritte a penna. Lo schizzo NON è in scala: contano le misure scritte, non le proporzioni del disegno. Trasformalo in JSON.
@@ -100,12 +106,12 @@ PRIMA DI DISEGNARE:
 - Leggi "194,5" come 1,945 m quando la quota è in cm. Controlla che le catene di quote tornino; una nota "int. 81 cm" può essere un interasse di impianti, non la larghezza del locale.
 - Distingui l'altezza del soffitto da "H piastrelle", "H rivestimento", altezza lavabo, quota scarico o attacco dell'acqua. Solo "H soffitto" o una quota esplicitamente riferita al locale va in altezza_m; non attribuire 2,06 m al soffitto perché è la quota delle piastrelle.
 - Porte e finestre SOLO se un simbolo o una scritta con posizione inequivocabile le identifica. Frecce di quota, scarichi, attacchi e riquadri di sanitari non sono aperture. Un dubbio non autorizza ad aggiungerne una.
-- "WC", "B" (bidet), vasca, lavabo o doccia, con una freccia che ne identifica la posizione, vanno negli elementi, con ingombro stimato se non quotato. "Vasca 69×169" indica l'ingombro del sanitario, non le dimensioni del bagno. Una nota su lavori futuri ("fare", "spostare", "togliere") non prova che l'elemento esista già: segnala il dubbio.
+- Un sanitario scritto per esteso o con la sua sigla intera ("WC", "bidet", "vasca", "lavabo", "doccia"), con una freccia che ne identifica la posizione, va negli elementi, con ingombro stimato se non quotato. "Vasca 69×169" indica l'ingombro del sanitario, non le dimensioni del bagno. Una nota su lavori futuri ("fare", "spostare", "togliere") non prova che l'elemento esista già: segnala il dubbio.
 - Nel campo avvisi elenca in frasi brevi le scritte ambigue, le quote non conciliabili e le dimensioni dedotte. Non risolvere un numero illeggibile presentando un valore inventato come letto.
 - Una "H piastrelle 220" o "H rivestimento" scritta nel locale va in altezza_rivestimento_m di quel locale (2,20), e NON in altezza_m. Una "H sotto fin. 147" va in davanzale_m della finestra (1,47) anche se è alta: è una finestra alta di un bagno, non un errore.
-- Prima trascrivi mentalmente le quote principali di larghezza, profondità e rientri, poi chiudi il perimetro. Non trasformare gli interassi dei sanitari in nicchie del muro. Non aggiungere lavabo o doccia perché il locale è un bagno: una vasca indicata a parole resta una vasca.
+- Prima trascrivi mentalmente le quote principali di larghezza, profondità e rientri, poi chiudi il perimetro. Non trasformare gli interassi dei sanitari in nicchie del muro. Non aggiungere lavabo o doccia perché il locale è un bagno: una vasca indicata a parole resta una vasca, e il riquadro accanto che porta solo una lettera non diventa per questo una doccia.
 
-${GLOSSARIO_CANTIERE}
+${GLOSSARIO_PIANTA}
 
 ${CATENA_PORTA}
 
@@ -122,11 +128,13 @@ ${APERTURE_METRI}
 
 Per ogni apertura riporta anche altezza_m e davanzale_m SOLO se la relativa quota è leggibile e si riferisce chiaramente a quel serramento, altrimenti null. Per le aperture a battente conserva il numero di ante riconoscibili in ante (intero 1–6); cardine indica lo stipite «da» o «a» dove è disegnata la cerniera; apertura_verso indica verso quale parte del foglio si apre l’anta («alto», «basso», «sinistra», «destra»). Per due ante scegli uno dei cardini laterali; il secondo è sull’altro stipite. Se un dettaglio non si legge, ometti il relativo campo e segnala il dubbio, senza sceglierlo per abitudine. Una nota su scarichi non è l'altezza della finestra. La larghezza scritta va rispettata nel segmento da–a: non sostituirla con una misura tipica. sistema: come si apre, SOLO se scritto o disegnato: "battente", "anta_ribalta", "vasistas" (a ribalta), "scorrevole", "fisso"; altrimenti ometti. luce_netta_cm: per una porta, il passaggio netto fra gli stipiti solo se scritto o ricavato dalla catena.
 
-ELEMENTI: tipo fra wc, bidet, lavabo, doccia, vasca, lavatrice, caldaia; riquadro [x0,y0,x1,y1] in METRI, lato_muro "alto" | "basso" | "sinistra" | "destra". Riporta soltanto ciò che è chiaramente indicato nel disegno, non l'arredo tipico di un bagno. Una sigla "D." dentro un riquadro è una doccia; "LVC" NON è un wc: è un attacco_lavatrice nei punti_impianto (e una lavatrice negli elementi solo se è disegnato il suo ingombro).
+ELEMENTI: tipo fra wc, bidet, lavabo, doccia, vasca, lavatrice, caldaia; riquadro [x0,y0,x1,y1] in METRI, lato_muro "alto" | "basso" | "sinistra" | "destra". Riporta soltanto ciò che è chiaramente indicato nel disegno, non l'arredo tipico di un bagno; la lavatrice va negli elementi solo se è disegnato il suo ingombro, altrimenti è un attacco_lavatrice nei punti_impianto.
+- scritta: la parola o la sigla che identifica l'oggetto, come sta sul foglio ("vasca 70×160", "WC", "D."); null se l'hai riconosciuto solo dal disegno. Esempio: {"tipo":"vasca","scritta":"vasca 70×160","riquadro":[1.5,0,2.2,1.6],"lato_muro":"destra"}.
+- UNA LETTERA SOLA ("D.", "V", "B", "L") non dice quale sanitario è: non scegliere tu. Scrivi la lettera sia in tipo sia in scritta e riporta il riquadro disegnato con le sue misure: {"tipo":"D.","scritta":"D.","riquadro":[...],"lato_muro":"alto"}. Se attorno alla lettera non c'è un riquadro, mettine uno di 0,80 × 0,80 m nel punto in cui sta. Il programma tiene il posto e chiede a chi ha misurato.
 
 ${PUNTI_IMPIANTO}
 
-MURETTI (facoltativi): le pareti DENTRO un locale disegnate sullo schizzo, che non sono il suo perimetro: il divisorio fra doccia e vasca, il muretto di una doccia, un gradino, un setto. Per ognuno {"da":[x,y],"a":[x,y],"spessore_m":null,"altezza_m":null,"nota":"..."} in METRI, sull'asse del muretto. altezza_m solo se scritta ("H 17" → 0.17, "gradino 17" → 0.17); null se arriva al soffitto. Una linea fra due sanitari accostati che li separa è un muretto: non fondere doccia e vasca in un unico blocco. Non inventare muretti che non sono disegnati.
+MURETTI (facoltativi): le pareti DENTRO un locale disegnate sullo schizzo, che non sono il suo perimetro: un divisorio fra due sanitari, il muretto di una doccia, un gradino, un setto. Per ognuno {"da":[x,y],"a":[x,y],"spessore_m":null,"altezza_m":null,"nota":"..."} in METRI, sull'asse del muretto. altezza_m solo se scritta ("H 17" → 0.17, "gradino 17" → 0.17); null se arriva al soffitto. Una linea fra due sanitari accostati che li separa è un muretto. Quando sono scritte tutte e due, non fondere doccia e vasca in un unico blocco. Non inventare muretti che non sono disegnati.
 
 CONTROLLI DA CONFERMARE — restituisci anche verifiche_documento, un elenco strutturato delle quote e dei dettagli dubbi, separato dalle note impiantistiche. Ogni voce: {"descrizione":"...", "locale_nome":"nome esatto del locale oppure null", "apertura_indice":null, "ambito_misura":"totale_locale|vano_apertura|segmento|dettaglio", "campo":"larghezza|profondita|altezza|verso|posizione|contorno", "valori_cm":[]}. ambito_misura è obbligatorio: totale_locale SOLO per l’intera larghezza, profondità o altezza della stanza; vano_apertura SOLO per larghezza/altezza dell’intero vano; segmento per spalle, distanze parziali, nicchie e singoli tratti; dettaglio per verso o altre note. Una spalla o l’ultimo tratto di una catena NON è la larghezza dell’intera stanza. Non usare totale_locale per rendere una quota applicabile al disegno. Per una porta/finestra usa apertura_indice da 1 nell'ordine dell'array aperture, e locale_nome null. valori_cm contiene TUTTE le letture numeriche alternative, in centimetri, senza preferenze né scelta automatica. Conserva anche le quote discordanti che non hai usato nel contorno. Per cardine o verso incerto aggiungi sempre una voce dedicata, con valori_cm vuoto. I riferimenti numerici di una catena di quote non sono tutti larghezze alternative: spiega quali sono quote scritte e quali calcoli dedotti. Non aggiungere verifiche per un dato chiaramente leggibile e coerente. Non risolvere un dubbio con misure tipiche: segnala che la geometria è provvisoria. L'utente sceglierà la misura dopo aver verificato il documento o il rilievo.
 
@@ -175,7 +183,7 @@ COME LEGGERE GLI APPUNTI:
 - Un'altezza detta una volta vale per tutti i locali (altezza_m); detta per una stanza va in altezza_scritta_m.
 - "piastrelle fino a 2,20", "rivestimento a 2 metri" detti per una stanza vanno in altezza_rivestimento_m di quel locale, non nell'altezza. "davanzale a 1,47", "sotto finestra 147" vanno in davanzale_m di quella finestra.
 
-${GLOSSARIO_CANTIERE}
+${GLOSSARIO_PIANTA}
 
 ${CATENA_PORTA}
 
@@ -187,7 +195,7 @@ ${LOCALE_CAMPI}
 
 ${APERTURE_METRI}
 
-ELEMENTI (facoltativi): tipo fra wc, bidet, lavabo, doccia, vasca, lavatrice, cucina, frigorifero, letto_matrimoniale, letto_singolo, armadio, divano, tavolo, caldaia; riquadro [x0,y0,x1,y1] in metri; lato_muro "alto" | "basso" | "sinistra" | "destra".
+ELEMENTI (facoltativi): tipo fra wc, bidet, lavabo, doccia, vasca, lavatrice, cucina, frigorifero, letto_matrimoniale, letto_singolo, armadio, divano, tavolo, caldaia; riquadro [x0,y0,x1,y1] in metri; lato_muro "alto" | "basso" | "sinistra" | "destra"; scritta: la parola o la sigla letta sullo schizzo, null se l'oggetto viene dagli appunti o dalle foto. Sullo schizzo UNA LETTERA SOLA ("D.", "V", "B", "L") non dice quale sanitario è: se lo dicono gli appunti o le foto metti quel tipo e scritta null, altrimenti non scegliere tu e scrivi la lettera sia in tipo sia in scritta.
 
 ${PUNTI_IMPIANTO}
 Nel rilievo valgono anche i punti DETTI negli appunti ("termosifone da 35 a 9 dall'angolo", "attacco lavatrice a 31 dall'angolo, alto 60"). Un punto visto soltanto in una foto, senza misura, NON va qui: va nello stato di fatto.
@@ -218,10 +226,10 @@ COME LEGGERE:
 - Le quote a penna sono vere; il disegno può non essere in scala. Una misura scritta vale più della proporzione del disegno. Una misura che non è scritta puoi stimarla dal disegno in proporzione a una quota scritta, ma devi dichiararla stimata.
 - Per OGNI numero che restituisci di' se l'hai LETTO o STIMATO: nei campi misure_lette metti true solo se quel numero è scritto sul foglio e si riferisce chiaramente a quella cosa. Un numero illeggibile non si inventa: metti null, misure_lette false, e scrivi il dubbio.
 - Le distanze orizzontali restituiscile COME SONO SCRITTE: da_spigolo dice da quale spigolo della parete è presa la misura ("sinistra" o "destra") e distanza_cm è il numero. Non convertire tu: lo fa il programma.
-- "H", "h." accanto a un attacco è la sua quota da pavimento. "H piastrelle", "H riv." è l'altezza del rivestimento. "int." è l'interasse fra due attacchi (per esempio calda e fredda). "A/R" andata e ritorno del termosifone. "LVC"/"LVT" lavatrice. "sc." scarico. "AF"/"AC" acqua fredda/calda.
+- "H", "h." accanto a un attacco è la sua quota da pavimento. "H piastrelle", "H riv." è l'altezza del rivestimento. "int." è l'interasse fra due attacchi (per esempio calda e fredda). "A/R" andata e ritorno del termosifone. "LVT" lavatrice. "sc." scarico. "AF"/"AC" acqua fredda/calda.
 - Il titolo del foglio ("Parete A", "Prospetto lato finestra") va in titolo.
 
-${GLOSSARIO_CANTIERE}
+${GLOSSARIO_PROSPETTO}
 
 COSA RESTITUIRE:
 - parete: larghezza_cm, altezza_cm (pavimento–soffitto), altezza_rivestimento_cm, ognuna con il suo misure_lette.

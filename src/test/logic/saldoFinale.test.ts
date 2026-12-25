@@ -143,9 +143,9 @@ describe("rate da incassare con la regola della scheda commessa (come public.rat
   it("il cruscotto legge le rate dalla regola del database, e il venduto conta le varianti", () => {
     const codice = readFileSync(resolve(process.cwd(), "src/hooks/useCruscottoData.ts"), "utf8");
     expect(codice).toContain('rpc("cruscotto_rate_da_incassare", { p_company_id: companyId })');
-    // Dal 14/11/2026 i margini delle commesse del periodo arrivano per id (economia_commesse).
-    expect(codice).toContain("leggiEconomiaCommesse<RigaMargineCommessa>(orders.map(o => o.id))");
-    expect(codice).toContain("margini.reduce((s, m) => s + safeNumber(m.variazioni_approvate), 0)");
+    // 23/12/2026: il venduto è quello della pagina Commesse, varianti approvate comprese
+    // (la formula è provata in vendutoCommesse.test.ts).
+    expect(codice).toContain("leggiVendutoCommesse(companyId!, dalVenduto)");
     expect(codice).not.toContain('.select("amount, expected_date, order:orders!inner(company_id)")');
   });
 });

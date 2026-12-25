@@ -1,8 +1,9 @@
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import {AndamentoAI} from "./AndamentoAI";
 import {useCompanyAiSpendStats} from "@/hooks/ai-provider";
 import {giorniAI,importoAI,scaricaDatiAI,tassoAI} from "@/lib/agentMeasures";
-import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,30 +36,10 @@ const TIPO_LABELS: Record<string, string> = {
 export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:number;cambiaPeriodo?:(n:number)=>void;apriCrediti?:()=>void}={}) {
   const t = useT();
   const companyId = useEffectiveCompanyId();
-  const queryClient = useQueryClient();
   const [locale, scegli] = useState(30);
   const giorni=String(periodo??locale);
   const setGiorni=(s:string)=>(cambiaPeriodo??scegli)(Number(s));
   const consumi=useCompanyAiSpendStats({days:Number(giorni)});
-
-  // Realtime subscription: invalida le query stats ad ogni nuova conversazione
-  useEffect(() => {
-    if (!companyId) return;
-    // Nome nuovo a ogni apertura: supabase-js restituisce il canale già esistente con lo
-    // stesso nome e, se è ancora iscritto (riapertura veloce della scheda), `.on()` lancia
-    // un errore che fa cadere la pagina. Stesso guasto corretto in useFinancialLive.
-    let channel = supabase.channel(`ai-stats-realtime:${companyId}:${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
-    for (const table of ["ai_agent_conversations", "ai_conversations_v2", "ai_chat_sessions", "public_chat_sessions", "ai_credit_usage", "ai_credit_transactions", "ai_agents_v2"]) {
-      channel = channel.on("postgres_changes", {
-        event: "*", schema: "public", table, filter: `company_id=eq.${companyId}`,
-      }, () => {
-        queryClient.invalidateQueries({ queryKey: ["ai-analytics", companyId] });
-        queryClient.invalidateQueries({ queryKey: ["ai-company-stats", companyId] });
-      });
-    }
-    channel.subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [companyId, queryClient]);
 
   const { data: analytics, isLoading, isError, refetch, dataUpdatedAt, isFetching } = useQuery({
     queryKey: ["ai-analytics", companyId, giorni],
@@ -107,12 +88,12 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
   const complete=analytics.chiamate.completate;
   const durata=Math.round(analytics.chiamate.durata_media_sec);
   const kpis = [
-    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
-    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
-    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard, color: "text-blue-600", bg: "bg-blue-50 ring-1 ring-inset ring-blue-100" },
-    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot, color: "text-orange-600", bg: "bg-orange-50 ring-1 ring-inset ring-orange-100" },
+    { label: t("Chiamate"), value: analytics.chiamate.totali, icon: Phone, colore: "blu" },
+    { label: t("Completamento"), value: tassoAI(analytics.chiamate.completate,analytics.chiamate.totali), icon: TrendingUp, colore: "blu" },
+    { label: t("Chat"), value: analytics.chat.totali, icon: MessageSquare, colore: "arancio" },
+    { label: t("Durata media chiamate"), value: analytics.chiamate.totali ? `${Math.floor(durata/60)} min ${durata%60} s` : "—", icon: Clock, colore: "arancio" },
+    { label: t("Costo addebitato"), value: importoAI(analytics.crediti.totale_consumato), icon: CreditCard, colore: "blu" },
+    { label: t("Agenti attivi ora"), value: analytics.agenti.reduce((s, a) => s + a.count, 0), icon: Bot, colore: "arancio" },
   ];
 
   const agentiAttivi = analytics.agenti.map((a) => ({
@@ -158,17 +139,9 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <Card key={kpi.label}>
-              <CardContent className="p-3 flex flex-wrap items-center gap-2">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${kpi.bg}`}>
-                  <Icon className={`h-4 w-4 ${kpi.color}`} />
-                </div>
-                <div>
-                  <p className="text-lg font-bold text-foreground leading-tight">{kpi.value}</p>
-                  <p className="text-[11px] text-muted-foreground">{kpi.label}</p>
-                </div>
-              </CardContent>
-            </Card>
+            <div key={kpi.label} className="eic-numero" data-colore={kpi.colore}>
+              <ContenutoNumero icon={Icon} valore={kpi.value} etichetta={kpi.label} />
+            </div>
           );
         })}
       </div>
@@ -188,8 +161,8 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
                   <YAxis allowDecimals={false} tick={{fontSize:11}}/>
                   <Tooltip contentStyle={{backgroundColor:"hsl(var(--card))",borderRadius:8}}/>
                   <Legend/>
-                  <Bar dataKey="telefonate" name={t("Chiamate")} fill="#2563eb" maxBarSize={28} radius={[3,3,0,0]}/>
-                  <Bar dataKey="sessioni" name={t("Chat")} fill="#ea580c" maxBarSize={28} radius={[3,3,0,0]}/>
+                  <Bar dataKey="telefonate" name={t("Chiamate")} fill="var(--blu)" maxBarSize={28} radius={[3,3,0,0]}/>
+                  <Bar dataKey="sessioni" name={t("Chat")} fill="rgb(var(--brand-orange-600, 234 88 12))" maxBarSize={28} radius={[3,3,0,0]}/>
                 </BarChart>
               </ResponsiveContainer>
               <p className="my-3 text-sm">{t("Giorno più attivo")} <b>{picco.giorno}</b> · {picco.telefonate} {t("chiamate")} · {picco.sessioni} {t("chat")}</p>

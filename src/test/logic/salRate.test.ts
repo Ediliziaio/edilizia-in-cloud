@@ -63,8 +63,10 @@ describe("rataDaAllineareAlSal", () => {
     expect(rataDaAllineareAlSal({ ...base, importoMostrato: 12200 })).toBeNull();
     expect(rataDaAllineareAlSal({ ...base, importoMostrato: 12199.5 })).toBeNull();
   });
-  it("non propone per una rata incassata, per il saldo finale, senza rata o senza importo da fatturare", () => {
+  it("non propone per una rata incassata o fatturata, per il saldo finale, senza rata o senza importo da fatturare", () => {
     expect(rataDaAllineareAlSal({ ...base, rata: { is_paid: true } })).toBeNull();
+    // 22/12/2026: la fattura è uscita con quell'importo, la rata non si tocca più.
+    expect(rataDaAllineareAlSal({ ...base, rata: { is_paid: false, documento_fiscale_id: "f1" } })).toBeNull();
     expect(rataDaAllineareAlSal({ ...base, saldoFinale: true })).toBeNull();
     expect(rataDaAllineareAlSal({ ...base, rata: null })).toBeNull();
     expect(rataDaAllineareAlSal({ ...base, nettoDaFatturare: 0 })).toBeNull();

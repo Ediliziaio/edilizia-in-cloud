@@ -5,6 +5,7 @@ import type { DDTRigaNuova } from "@/hooks/useDDTRicezione";
 import { applicaCorrezione, chiaveCorrezione, correzioniDaRicordare, proposteCorrezioni, type RegolaCorrezione } from "@/lib/ddt/memoriaCorrezioni";
 import { leggiMemoriaCorrezioni, salvaMemoriaCorrezione, togliMemoriaCorrezione } from "@/lib/ddt/memoriaCorrezioniApi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 
 const NOMI = { codice_articolo: "Codice", descrizione: "Descrizione", unita_misura: "Unità" };
 const NESSUNA_REGOLA: RegolaCorrezione[] = [];
@@ -40,7 +41,7 @@ export function MemoriaCorrezioniBolla({ companyId, supplierId, righe, onRigheCh
     } finally { setAzione(null); }
   };
   return <details className="rounded-lg border p-3 text-sm">
-    <summary className="cursor-pointer font-medium">{t("Correzioni ricordate per questo fornitore")}{proposte.length ? ` · ${proposte.length} ${t("proposte")}` : ""}</summary>
+    <RigaApribile className="font-medium">{t("Correzioni ricordate per questo fornitore")}{proposte.length ? ` · ${proposte.length} ${t("proposte")}` : ""}</RigaApribile>
     <p className="mt-2 text-xs text-muted-foreground">{t("Ricorda solo codici, descrizioni e unità che hai corretto. Quantità e prezzi restano quelli del documento. Ogni proposta si applica con un clic.")}</p>
     {memoria.isPending && <p role="status" className="mt-2 text-xs">{t("Carico le regole…")}</p>}
     {memoria.isError && <div className="mt-2 text-xs"><p role="alert">{t(documento === "ordine" ? "Memoria non disponibile: puoi continuare a verificare l’ordine." : "Memoria non disponibile: puoi continuare a verificare la bolla.")}</p><Button type="button" variant="outline" size="sm" onClick={() => void memoria.refetch()}>{t("Riprova")}</Button></div>}

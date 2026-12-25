@@ -1,3 +1,5 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { ContestoSchedaCommessa } from "@/components/sicurezza/ContestoSchedaCommessa";
 /**
  * /azienda/mezzi/:id — scheda del mezzo o dell'attrezzatura: foto, dati e chi
@@ -15,7 +17,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -31,6 +35,7 @@ import {
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
 import { MezzoDocumentiSection } from "@/components/mezzi/MezzoDocumentiSection";
 import { MezzoManutenzioniSection } from "@/components/mezzi/MezzoManutenzioniSection";
+import { PedaggiCarburanteMezzo } from "@/components/mezzi/PedaggiCarburanteMezzo";
 import { MezzoFattureSection } from "@/components/mezzi/MezzoFattureSection";
 import { MezzoCostoOrario } from "@/components/mezzi/MezzoCostoOrario";
 import { MezzoFotoSection } from "@/components/mezzi/MezzoFotoSection";
@@ -83,6 +88,7 @@ export default function MezzoDetail() {
   const [etichetta, setEtichetta] = useState(false);
   // Finché non si sceglie un tab, si apre sulle segnalazioni se ce n'è una da
   // vedere (ci si arriva dalla campanella), anche se arrivano dopo la scheda.
+  const telefono = useIsMobile();
   const [tabScelto, setTabScelto] = useState<string | null>(null);
 
   const allarmi = useMemo(
@@ -161,41 +167,46 @@ export default function MezzoDetail() {
 
   const cella = "flex items-center gap-2 rounded-lg bg-white/70 px-3 py-2 max-sm:border max-sm:bg-card max-sm:px-2.5 max-sm:py-1.5";
 
-  return (
-    <div className="space-y-3 sm:space-y-4">
-      {/* Mobile no: la freccia indietro è già nella barra in alto. */}
-      {!schedaCommessa && <Link to={elenco} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{attrezzo ? t("Attrezzature") : t("Mezzi")}
-      </Link>}
+  const schedaAperta = tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale);
 
-      {daQr && (
-        <div className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 max-sm:flex-wrap max-sm:gap-2">
-          <ScanLine className="h-5 w-5 shrink-0 text-orange-600" aria-hidden="true" />
-          <p className="min-w-0 flex-1 text-sm text-orange-950">
-            <span className="font-semibold">{t("Letto dal QR.")}</span>{" "}
-            {aQuantita ? t("Segna qui sotto i montaggi e i rientri.") : t("Risulta {dove}.", { dove: String(dove ?? "") })}
-          </p>
-          {puoSpostare && !inMagazzino && (
-            <Button
-              size="sm"
-              className="shrink-0 gap-1.5 max-sm:flex-1"
-              disabled={azione.isPending}
-              onClick={() => azione.mutate({ mezzoId: mezzo.id, azione: "magazzino" }, { onSuccess: () => refetch() })}
-            >
-              {azione.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Warehouse className="h-4 w-4" />}
-              {t("È in magazzino")}
-            </Button>
-          )}
-          {puoSpostare && (
-            <Button size="sm" variant="outline" className="shrink-0 bg-white" onClick={() => setModificaAperta(true)}>{t("Sposta…")}</Button>
-          )}
-          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={chiudiBannerQr} aria-label={t("Chiudi")}>
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-      )}
+  const targaEStato = <>
+                {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700 dark:bg-card dark:text-muted-foreground">{mezzo.targa}</span>}
+                {mezzo.codice && (
+                  <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-500 dark:bg-card dark:text-muted-foreground" title={t("Codice dell'etichetta QR")}>{mezzo.codice}</span>
+                )}
+                <Badge variant="outline" className={`text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
+  </>;
+  const caricatoSu = <>
+              {mezzo.su_mezzo_id && mezzo.su_mezzo_nome && (
+                <p className="mt-1 text-sm">
+                  {t("Caricato su")}{" "}
+                  <Link to={`/azienda/mezzi/${mezzo.su_mezzo_id}`} className="font-medium text-orange-700 hover:underline dark:text-orange-300">{mezzo.su_mezzo_nome}</Link>
+                </p>
+              )}
+  </>;
+  const azioniMezzo = <>
+            <NuovaAttivitaCollegata kind="mezzi" id={mezzo.id} className="max-sm:h-8" />
+            {puoModificare && <>
+              {mezzo.codice && (
+                <Button size="sm" variant="outline" onClick={() => setEtichetta(true)}>
+                  <QrCode className="mr-1 h-4 w-4" />{t("Etichetta")}
+                </Button>
+              )}
+              <Button size="sm" variant="outline" className="max-md:hidden" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
+                <Pencil className="mr-1 h-4 w-4 " /><span>{t("Modifica")}</span>
+              </Button>
+              <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </>}
+  </>;
 
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 p-3 shadow-sm sm:p-5">
+  // Da telefono sta sotto la barra delle schede: la barra è allo stesso posto in tutte le pagine.
+  const riepilogo = (
+      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 p-3 shadow-sm sm:p-5 dark:border-border">
+        {telefono ? (
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{targaEStato}<span>{sottotitolo}</span>{caricatoSu}</div>
+        ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-start gap-3 max-sm:flex-1 max-sm:basis-0 max-sm:gap-2.5">
             {fotoCopertina ? (
@@ -211,38 +222,18 @@ export default function MezzoDetail() {
             )}
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-2xl">{mezzo.nome}</h1>
-                {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700">{mezzo.targa}</span>}
-                {mezzo.codice && (
-                  <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-500" title={t("Codice dell'etichetta QR")}>{mezzo.codice}</span>
-                )}
-                <Badge variant="outline" className={`text-[11px] ${stato.cls}`}>{t(stato.label)}</Badge>
+                <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground sm:text-xl">{mezzo.nome}</h1>
+                {targaEStato}
               </div>
-              <p className="mt-0.5 text-sm text-slate-500 max-sm:text-xs">{sottotitolo}</p>
-              {mezzo.su_mezzo_id && mezzo.su_mezzo_nome && (
-                <p className="mt-1 text-sm">
-                  {t("Caricato su")}{" "}
-                  <Link to={`/azienda/mezzi/${mezzo.su_mezzo_id}`} className="font-medium text-orange-700 hover:underline">{mezzo.su_mezzo_nome}</Link>
-                </p>
-              )}
+              <p className="mt-0.5 text-sm text-slate-500 max-sm:text-xs dark:text-muted-foreground">{sottotitolo}</p>
+              {caricatoSu}
             </div>
           </div>
-          {puoModificare && (
-            <div className="flex shrink-0 gap-2 max-sm:gap-1">
-              {mezzo.codice && (
-                <Button size="sm" variant="outline" className="max-sm:hidden" onClick={() => setEtichetta(true)}>
-                  <QrCode className="mr-1 h-4 w-4" />{t("Etichetta")}
-                </Button>
-              )}
-              {azioniMezzi.modifica && <Button size="sm" variant="outline" className="max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Modifica")} onClick={() => setModificaAperta(true)}>
-                <Pencil className="mr-1 h-4 w-4 max-sm:mr-0" /><span className="max-sm:hidden">{t("Modifica")}</span>
-              </Button>}
-              {azioniMezzi.archivia && <Button size="sm" variant="ghost" className="text-destructive max-sm:h-8 max-sm:w-8 max-sm:p-0" onClick={() => setConfermaElimina(true)} aria-label={t("Elimina")}>
-                <Trash2 className="h-4 w-4" />
-              </Button>}
-            </div>
-          )}
+          <div className="flex shrink-0 gap-2 max-sm:gap-1">
+            {azioniMezzo}
+          </div>
         </div>
+        )}
 
         {/* Mobile: quattro dati in due colonne, senza icone. */}
         <dl className="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4 max-sm:mt-2 max-sm:grid-cols-2 max-sm:gap-1.5 max-sm:text-[13px]">
@@ -269,7 +260,7 @@ export default function MezzoDetail() {
                 <Warehouse className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />
                 <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("In magazzino")}</dt>
-                  <dd className="truncate font-medium text-emerald-700">{formatQuantita(disp?.disponibile ?? mezzo.quantita_totale, mezzo.unita_misura)}</dd>
+                  <dd className="truncate font-medium text-emerald-700 dark:text-emerald-300">{formatQuantita(disp?.disponibile ?? mezzo.quantita_totale, mezzo.unita_misura)}</dd>
                 </div>
               </div>
             </>
@@ -312,7 +303,7 @@ export default function MezzoDetail() {
                   <dt className="text-xs text-muted-foreground">{t("Cantiere")}</dt>
                   <dd className="truncate font-medium">
                     {mezzo.assegnato_order_id && mezzo.assegnato_commessa ? (
-                      <Link to={`/azienda/ordini/${mezzo.assegnato_order_id}`} className="text-orange-700 hover:underline">
+                      <Link to={`/azienda/ordini/${mezzo.assegnato_order_id}`} className="text-orange-700 hover:underline dark:text-orange-300">
                         {mezzo.assegnato_commessa}
                       </Link>
                     ) : attrezzo && inMagazzino ? t("In magazzino") : t("Nessuno")}
@@ -350,7 +341,7 @@ export default function MezzoDetail() {
               <Package className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" aria-hidden="true" />{t("A bordo:")}
             </span>
             {aBordo.map((a) => (
-              <Link key={a.id} to={`/azienda/mezzi/${a.id}`} className="tap-compact rounded-full border bg-white px-2.5 py-0.5 text-sm hover:border-orange-300 max-sm:text-xs">
+              <Link key={a.id} to={`/azienda/mezzi/${a.id}`} className="tap-compact rounded-full border bg-white px-2.5 py-0.5 text-sm hover:border-orange-300 max-sm:text-xs dark:bg-card dark:hover:border-orange-500/30">
                 {a.nome}
               </Link>
             ))}
@@ -370,25 +361,62 @@ export default function MezzoDetail() {
           </ul>
         )}
       </div>
+  );
 
-      <Tabs value={tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale)} onValueChange={setTabScelto}>
-        {/* Documenti e manutenzioni restano raggiungibili anche da telefono. */}
-        <div className="-mx-1 overflow-x-auto px-1 max-sm:mx-0 max-sm:px-0">
-          <TabsList className="inline-flex w-max">
-            {aQuantita && <TabsTrigger value="montaggi">{t("Montaggi")}</TabsTrigger>}
-            <TabsTrigger value="scadenze">{attrezzo ? t("Documenti") : t("Scadenze")}</TabsTrigger>
-            {haViaggi && <TabsTrigger value="viaggi">{t("Viaggi e tratte")}</TabsTrigger>}
-            <TabsTrigger value="manutenzioni">{attrezzo ? t("Manutenzioni") : t("Tagliandi")}</TabsTrigger>
-            {perms.canViewCosts && <TabsTrigger value="fatture">{t("Fatture")}</TabsTrigger>}
-            <TabsTrigger value="foto">{t("Foto")}</TabsTrigger>
-            {!aQuantita && <TabsTrigger value="uso" className="max-sm:hidden">{attrezzo ? t("Cantieri") : t("Cantieri e km")}</TabsTrigger>}
-            <TabsTrigger value="storico" className="max-sm:hidden">{t("Assegnazioni e QR")}</TabsTrigger>
-            <TabsTrigger value="segnalazioni" className="gap-1.5">
-              {t("Segnalazioni")}
-              {aperte > 0 && <span className="rounded-full bg-red-500 px-1.5 text-[11px] font-semibold text-white">{aperte}</span>}
-            </TabsTrigger>
-          </TabsList>
+  return (
+    <div className="space-y-3 sm:space-y-4">
+      {telefono && <TestataScheda titolo={mezzo.nome} azioni={azioniMezzo}
+        nuovo={puoModificare ? { etichetta: t("Modifica"), icona: Pencil, onClick: () => setModificaAperta(true) } : undefined} />}
+      {/* Mobile no: la freccia indietro è già nella barra in alto. */}
+      {!schedaCommessa && <Link to={elenco} className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />{attrezzo ? t("Attrezzature") : t("Mezzi")}
+      </Link>}
+
+      {daQr && (
+        <div className="flex items-center gap-3 rounded-2xl border border-orange-200 bg-orange-50 p-3 max-sm:flex-wrap max-sm:gap-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <ScanLine className="h-5 w-5 shrink-0 text-orange-600 dark:text-orange-300" aria-hidden="true" />
+          <p className="min-w-0 flex-1 text-sm text-orange-950 dark:text-orange-200">
+            <span className="font-semibold">{t("Letto dal QR.")}</span>{" "}
+            {aQuantita ? t("Segna qui sotto i montaggi e i rientri.") : t("Risulta {dove}.", { dove: String(dove ?? "") })}
+          </p>
+          {puoSpostare && !inMagazzino && (
+            <Button
+              size="sm"
+              className="shrink-0 gap-1.5 max-sm:flex-1"
+              disabled={azione.isPending}
+              onClick={() => azione.mutate({ mezzoId: mezzo.id, azione: "magazzino" }, { onSuccess: () => refetch() })}
+            >
+              {azione.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Warehouse className="h-4 w-4" />}
+              {t("È in magazzino")}
+            </Button>
+          )}
+          {puoSpostare && (
+            <Button size="sm" variant="outline" className="shrink-0 bg-white dark:bg-card" onClick={() => setModificaAperta(true)}>{t("Sposta…")}</Button>
+          )}
+          <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" onClick={chiudiBannerQr} aria-label={t("Chiudi")}>
+            <X className="h-4 w-4" />
+          </Button>
         </div>
+      )}
+
+      {!telefono && riepilogo}
+
+      <Tabs value={schedaAperta} onValueChange={setTabScelto} className="eic-workspace">
+        {/* La stessa barra delle altre pagine; documenti e manutenzioni restano raggiungibili anche da telefono. */}
+        <div className={telefono ? "eic-barra-fissa" : "eic-barra-fitta"}>
+        <WorkspaceTabs label={t("Sezioni della scheda")} selected={schedaAperta} items={[
+          ...(aQuantita ? [{ id: "montaggi", label: t("Montaggi") }] : []),
+          { id: "scadenze", label: attrezzo ? t("Documenti") : t("Scadenze") },
+          ...(haViaggi ? [{ id: "viaggi", label: t("Viaggi e tratte") }] : []),
+          { id: "manutenzioni", label: attrezzo ? t("Manutenzioni") : t("Tagliandi") },
+          ...(perms.canViewCosts ? [{ id: "fatture", label: t("Fatture") }] : []),
+          { id: "foto", label: t("Foto") },
+          ...(!aQuantita ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
+          { id: "storico", label: t("Assegnazioni e QR") },
+          { id: "segnalazioni", label: t("Segnalazioni"), badge: aperte > 0 ? aperte : undefined },
+        ]} onCambia={setTabScelto} />
+        </div>
+        {telefono && <div className="mt-3">{riepilogo}</div>}
         {aQuantita && (
           <TabsContent value="montaggi" className="mt-3">
             <MezzoMontaggiSection
@@ -415,7 +443,8 @@ export default function MezzoDetail() {
           />
         </TabsContent>
         {perms.canViewCosts && (
-          <TabsContent value="fatture" className="mt-3">
+          <TabsContent value="fatture" className="mt-3 space-y-3">
+            <PedaggiCarburanteMezzo mezzoId={mezzo.id} />
             <MezzoCostoOrario mezzoId={mezzo.id} puoModificare={puoModificare} />
             <MezzoFattureSection mezzoId={mezzo.id} puoModificare={puoModificare} ripartoCarburante={haViaggi && perms.canViewMezzi} />
           </TabsContent>

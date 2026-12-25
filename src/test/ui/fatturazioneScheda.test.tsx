@@ -14,6 +14,7 @@ import { MemoryRouter, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ImpostazioniFatturazione from "@/pages/azienda/fatturazione/ImpostazioniFatturazione";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
+import { IMPORTI_BATTUTI, riscrivi } from "../helpers/battiTasti";
 
 /** Le colonne di anagrafica_azienda: un database che rifiuta le altre le segnala con un errore. */
 const COLONNE = new Set("id company_id ragione_sociale partita_iva codice_fiscale forma_giuridica indirizzo_via indirizzo_numero_civico indirizzo_cap indirizzo_comune indirizzo_provincia indirizzo_nazione codice_sdi pec codice_rea capitale_sociale numero_iscr_registro_imprese regime_fiscale iban_principale bic_swift intestatario_conto nome_banca logo_url colore_primario font_fattura telefono email sito_web ultimo_numero_fattura ultimo_numero_nc ultimo_numero_ddt ultimo_numero_preventivo prefisso_fattura prefisso_nc prefisso_ddt prefisso_preventivo anno_corrente reset_numeratore_annuale note_fattura_default condizioni_pagamento_default sdi_provider sdi_api_key sdi_configurato created_at updated_at ultimo_numero_proforma sdi_progressivo_anno sdi_progressivo_invio sdi_firma_provider sdi_firma_api_key sdi_firma_username split_payment_pa socio_unico anno_corrente_proforma prefisso_proforma anno_corrente_preventivo durc_expiry_date anno_corrente_fattura bollo_virtuale_auto iva_per_cassa rivalsa_inps ritenuta_acconto_default ritenuta_aliquota_default ritenuta_causale_default ritenuta_tipo_default cassa_previdenziale_default cassa_tipo_default cassa_aliquota_default metodo_pagamento_default termini_pagamento_default testo_intro_default testo_conclusivo_default tipo_documento_default rea_ufficio stato_liquidazione conservazione_ade_aderito_il formato_numero nc_serie_condivisa conti_fatturazione".split(" "));
@@ -253,6 +254,43 @@ describe("il «Salva» manda solo colonne che esistono", () => {
   });
 });
 
+describe("il capitale sociale scritto a mano (va nell'XML e nel piè dei documenti)", () => {
+  const campo = () => screen.getByLabelText("Capitale sociale versato (€)");
+
+  it.each([...IMPORTI_BATTUTI, ["10.000", 10_000], ["1.500.000,00", 1_500_000]] as Array<[string, number]>)("battuto «%s» si salva %s", async (scritto, letto) => {
+    vai("/x?sezione=fiscale");
+    riscrivi(campo(), scritto);
+    expect(campo()).toHaveValue(scritto);
+    salva();
+    await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
+    expect(stato.aggiornamenti[0].capitale_sociale).toBe(letto);
+  });
+
+  it("se non si legge resta scritto, si vede e «Salva» dice perché non salva", async () => {
+    vai("/x?sezione=fiscale");
+    riscrivi(campo(), "10.00o");
+    expect(campo()).toHaveValue("10.00o");
+    expect(campo()).toBeInvalid();
+    salva();
+    await waitFor(() => expect(stato.messaggi.some((m) => m.tipo === "errore")).toBe(true));
+    expect(stato.messaggi.find((m) => m.tipo === "errore")!.descrizione).toMatch(/Capitale sociale/);
+    expect(stato.aggiornamenti).toEqual([]);
+    riscrivi(campo(), "10.000");
+    salva();
+    await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
+    expect(stato.aggiornamenti[0].capitale_sociale).toBe(10_000);
+  });
+
+  it("svuotato non c'è più", async () => {
+    stato.riga = { ...RIGA_COMPLETA, capitale_sociale: 10000 };
+    vai("/x?sezione=fiscale");
+    fireEvent.change(campo(), { target: { value: "" } });
+    salva();
+    await waitFor(() => expect(stato.aggiornamenti).toHaveLength(1));
+    expect(stato.aggiornamenti[0].capitale_sociale).toBeNull();
+  });
+});
+
 describe("la pagina ha solo impostazioni che le fatture leggono", () => {
   it("scheda Dati fiscali: via ritenuta d'acconto e cassa previdenziale; il DURC non promette avvisi", () => {
     vai("/x?sezione=fiscale");
@@ -369,7 +407,8 @@ describe("senza la scheda dell'azienda", () => {
     vai();
     expect(screen.getByText("Non riesco a leggere i dati dell'azienda")).toBeInTheDocument();
     expect(screen.queryByText("La scheda dell'azienda non è ancora stata creata")).toBeNull();
-    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
+    // niente da salvare: il pulsante non c'è proprio
+    expect(screen.queryByRole("button", { name: /Salva modifiche|Crea la scheda e salva/ })).toBeNull();
   });
 });
 

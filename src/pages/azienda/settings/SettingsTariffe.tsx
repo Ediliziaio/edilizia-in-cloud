@@ -23,6 +23,7 @@ import {
   Library,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
@@ -79,6 +80,7 @@ import { CostoLavorazioneEditor, type DipendenteCostoLavorazione } from "@/compo
 import { calcolaCostoLavorazione, campiConCostoLavorazione, costoLavorazioneModificato, GRUPPI_LAVORAZIONE, gruppoLavorazione, leggiCostoLavorazione, MODALITA_COSTO_LABEL, numeroCosto, oggettoCampi, type GruppoLavorazione } from "@/lib/tariffe/costoLavorazione";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { testoErrore } from "@/lib/impostazioni/testoErrore";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { parametroDaScheda, schedaDaParametro } from "./SettingsTariffe/schede";
 import { NotaMargine } from "./SettingsTariffe/NotaMargine";
 import { campiConCapitoloListino, capitoloDellaTariffa, LISTINI_MODULO, listinoModuloDellaTariffa, moduloDiArea } from "@/lib/tariffe/listinoModulo";
@@ -87,6 +89,8 @@ import { dipendentePerCostoLavorazione } from "@/lib/tariffe/costoDipendente";
 import { leggiParametriCosto } from "@/hooks/useParametriCostoPersonale";
 import { useRegolePrezzo } from "@/hooks/useRegolePrezzo";
 import { arrotondaPercento, costoPieno, formatRicarico, margineDaRicarico, prezzoDaRiallineare, prezzoDaRicarico, RICARICO_MASSIMO, ricaricoDaMargine, ricaricoDaPrezzo } from "@/lib/tariffe/prezzoDalCosto";
+import { useCostoUfficiale } from "@/lib/prezzario/manodopera";
+import type { CostoUfficiale } from "@/lib/prezzario/manodoperaPerProvincia";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 
@@ -214,11 +218,11 @@ function tipoBadgeClass(tipo: string) {
     posa: "bg-green-100 text-green-700",
     manodopera: "bg-emerald-100 text-emerald-700",
     trasporto: "bg-blue-100 text-blue-700",
-    tiro_piano: "bg-purple-100 text-purple-700",
+    tiro_piano: "bg-tinta-purple-100 text-tinta-purple-700",
     smaltimento: "bg-orange-100 text-orange-700",
     nolo: "bg-yellow-100 text-yellow-700",
     sopralluogo: "bg-cyan-100 text-cyan-700",
-    progettazione: "bg-indigo-100 text-indigo-700",
+    progettazione: "bg-tinta-indigo-100 text-tinta-indigo-700",
     ponteggio: "bg-amber-100 text-amber-700",
     lattoneria: "bg-slate-100 text-slate-700",
     sigillatura: "bg-rose-100 text-rose-700",
@@ -409,7 +413,7 @@ const CAMPO_DA_DITO = "max-md:h-11";
  * Tipo e unità partono come sempre da «Posa» e «pz».
  */
 export function TariffaDialog({
-  open, onClose, editing, companyId, isAdmin, currentVertical, onSaved, squadre = [], dipendenti = [], erroreDipendenti = false, gruppoIniziale = "posa", sogliaMinima = 15,
+  open, onClose, editing, companyId, isAdmin, currentVertical, onSaved, squadre = [], dipendenti = [], erroreDipendenti = false, costoUfficiale, mancaProvincia = false, gruppoIniziale = "posa", sogliaMinima = 15,
   speseGenerali = 0, ricaricoObiettivo = 33.33, regolePronte = true,
 }: {
   open: boolean; onClose: () => void; editing: Tariffa | null;
@@ -420,6 +424,8 @@ export function TariffaDialog({
   squadre?: Array<{ id: string; name: string | null }>;
   dipendenti?: DipendenteCostoLavorazione[];
   erroreDipendenti?: boolean;
+  costoUfficiale?: CostoUfficiale | null;
+  mancaProvincia?: boolean;
   gruppoIniziale?: GruppoLavorazione;
   sogliaMinima?: number;
   /** spese generali % di «Prezzo e margini»: costo pieno = costo × (1 + sg) */
@@ -459,7 +465,7 @@ export function TariffaDialog({
       ? (unitaTariffa(editing, UM_DEFAULT_BY_TIPO[editing.tipo] ?? "pz") as UnitaFatturazione)
       : (UM_DEFAULT_BY_TIPO.posa ?? "pz"),
   );
-  const [prezzoVendita, setPrezzoVendita] = useState(String(editing?.prezzo_vendita ?? ""));
+  const [prezzoVendita, setPrezzoVendita] = useState(testoDelNumero(editing?.prezzo_vendita));
   // Come nasce il prezzo. Le voci esistenti restano come sono (libero, salvo
   // chi le ha già portate «dal costo»); una voce nuova parte dal costo, con il
   // ricarico del margine obiettivo. Chi non vede i costi non può farlo.
@@ -470,18 +476,16 @@ export function TariffaDialog({
     editing ? (editing.prezzo_modo === "dal_costo" ? "dal_costo" : "libero") : isAdmin ? "dal_costo" : "libero",
   );
   const ricaricoIniziale = editing?.ricarico_pct != null ? Number(editing.ricarico_pct) : ricaricoObiettivo;
-  const [ricaricoTesto, setRicaricoTesto] = useState(String(arrotondaPercento(ricaricoIniziale)));
+  const [ricaricoTesto, setRicaricoTesto] = useState(testoDelNumero(arrotondaPercento(ricaricoIniziale)));
   // Il ricarico ESATTO per il calcolo; il campo ne mostra due decimali. Da un
   // margine del 40% il ricarico è 66,666…%: arrotondato a 66,67 il prezzo di
   // 60 € di costo veniva 100,002 € invece di 100 €.
   const [ricaricoEsatto, setRicaricoEsatto] = useState<number | null>(ricaricoIniziale);
-  const [margineTesto, setMargineTesto] = useState(String(arrotondaPercento(margineDaRicarico(ricaricoIniziale) ?? 0)));
+  const [margineTesto, setMargineTesto] = useState(testoDelNumero(arrotondaPercento(margineDaRicarico(ricaricoIniziale) ?? 0)));
   // costoTariffa, non costo_interno ?? prezzo_costo: costo_interno nasce a 0
   // (DEFAULT) e nascondeva il costo vero rimasto in prezzo_costo; salvando,
   // quello 0 finiva su tutte e tre le colonne e il costo andava perso (05/10/2026).
-  const [costoInterno, setCostoInterno] = useState(
-    String(costoTariffaConosciuto(editing) ?? ""),
-  );
+  const [costoInterno, setCostoInterno] = useState(testoDelNumero(costoTariffaConosciuto(editing)));
   const [verticalAssociato, setVerticalAssociato] = useState<string>(
     editing ? (editing.vertical_associato ?? "") : (currentVertical ?? ""),
   );
@@ -507,13 +511,13 @@ export function TariffaDialog({
     return () => { annullato = true; };
   }, [open, moduloDellArea, companyId]);
   const [pianoBase, setPianoBase] = useState(String(editing?.piano_base ?? "1"));
-  const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(String(editing?.prezzo_piano_aggiuntivo ?? ""));
+  const [prezzoPianoAgg, setPrezzoPianoAgg] = useState(testoDelNumero(editing?.prezzo_piano_aggiuntivo));
   const [fonte, setFonte] = useState(editing?.fonte ?? "");
   // Due decimali, non l'intero: l'analisi prezzi salva p.es. 0,3162 e
   // riaprire-e-salvare non deve arrotondarla a 32% (05/10/2026).
   const [incidenzaMdoPct, setIncidenzaMdoPct] = useState(
     editing?.incidenza_manodopera_pct != null
-      ? String(Math.round(editing.incidenza_manodopera_pct * 10000) / 100)
+      ? testoDelNumero(Math.round(editing.incidenza_manodopera_pct * 10000) / 100)
       : "",
   );
   const [attivo, setAttivo] = useState<boolean>(editing?.attivo !== false);
@@ -565,23 +569,23 @@ export function TariffaDialog({
     const r = esatto ?? numeroCosto(v);
     setRicaricoEsatto(r);
     const m = r != null ? margineDaRicarico(r) : null;
-    setMargineTesto(m != null ? String(arrotondaPercento(m)) : "");
+    setMargineTesto(m != null ? testoDelNumero(arrotondaPercento(m)) : "");
   };
   const cambiaMargine = (v: string) => {
     setMargineTesto(v);
     const m = numeroCosto(v);
     const r = m != null ? ricaricoDaMargine(m) : null;
     setRicaricoEsatto(r);
-    setRicaricoTesto(r != null ? String(arrotondaPercento(r)) : "");
+    setRicaricoTesto(r != null ? testoDelNumero(arrotondaPercento(r)) : "");
   };
   const passaAModo = (modo: "libero" | "dal_costo") => {
     if (modo === prezzoModo) return;
     if (modo === "libero") {
       // il prezzo calcolato diventa il punto di partenza del prezzo libero
-      if (prezzoCalcolato != null) setPrezzoVendita(String(prezzoCalcolato));
+      if (prezzoCalcolato != null) setPrezzoVendita(testoDelNumero(prezzoCalcolato));
     } else if (ricaricoDiFatto != null && ricaricoDiFatto >= 0) {
       // da un prezzo libero: si parte dal ricarico che ha già, il prezzo non salta
-      cambiaRicarico(String(arrotondaPercento(ricaricoDiFatto)), ricaricoDiFatto);
+      cambiaRicarico(testoDelNumero(arrotondaPercento(ricaricoDiFatto)), ricaricoDiFatto);
     }
     setPrezzoModo(modo);
   };
@@ -590,11 +594,25 @@ export function TariffaDialog({
   // margine: con le spese generali un prezzo appena sopra il costo diretto è
   // già in perdita (costo 100, spese 10%, prezzo 105: margine −4,8%).
   const conSpeseGenerali = speseGenerali > 0;
+  // Un numero che non si legge ferma il salvataggio, anche quello della modalità di costo non scelta: si salva pure lui.
+  const illeggibile = ([
+    [prezzoModo === "libero" ? numeroScritto(prezzoVendita) : null, tr("Prezzo di vendita")],
+    [tipo === "tiro_piano" ? numeroScritto(prezzoPianoAgg) : null, tr("Prezzo piano aggiuntivo €")],
+    [numeroScritto(incidenzaMdoPct), tr("Incidenza manodopera %")],
+    ...(isAdmin ? [
+      [configCosto.subappalto, tr("Costo subappalto")],
+      [configCosto.altri_costi_interni, tr("Altri costi interni")],
+      ...configCosto.risorse.flatMap((r, i) => [
+        [r.ore, tr("Ore per operatore {index}", { index: i + 1 })],
+        [r.costo_orario, tr("Costo orario operatore {index}", { index: i + 1 })],
+      ]),
+    ] : []),
+  ] as [number | null, string][]).find(([n]) => Number.isNaN(n))?.[1];
   const warnings: string[] = [];
   if (isAdmin && pvNum > 0 && cpNum > 0 && cpNum >= pvNum) warnings.push(conSpeseGenerali
     ? tr("Il costo pieno, con le spese generali, è uguale o più alto del prezzo di vendita: il margine è zero o negativo.")
     : tr("Il costo è uguale o più alto del prezzo di vendita: il margine è zero o negativo."));
-  if (pvNum === 0 && editing) warnings.push(tr("Prezzo di vendita a zero — la voce non genererà importo in preventivo."));
+  if (pvNum === 0 && editing && !illeggibile) warnings.push(tr("Prezzo di vendita a zero — la voce non genererà importo in preventivo."));
 
   // Validazioni HARD — bloccano il submit
   // M1 (audit): evitare di persistere margini negativi o tariffe nuove senza prezzo.
@@ -603,6 +621,7 @@ export function TariffaDialog({
   //   - Gli importi modificati con costo uguale o maggiore del prezzo bloccano;
   //     le correzioni descrittive possono mantenere gli importi esistenti.
   const blockReason: string | null = (() => {
+    if (illeggibile) return tr("{label} deve essere un numero positivo o zero", { label: illeggibile });
     if (isAdmin && configCosto.modalita === "manuale" && costoInterno.trim() && numeroCosto(costoInterno) == null) return tr("Inserisci un costo diretto valido, maggiore o uguale a zero.");
     if (isAdmin && prezzoModo === "dal_costo" && !(costoNoto && ciNum > 0)) return tr("Per un prezzo dal costo serve un costo maggiore di zero: scrivilo sopra, oppure scegli «Prezzo libero».");
     if (isAdmin && prezzoModo === "dal_costo" && !regolePronte) return tr("Le spese generali di «Prezzo e margini» non sono ancora lette: senza, il prezzo verrebbe più basso. Riprova tra un attimo.");
@@ -627,15 +646,6 @@ export function TariffaDialog({
     if (blockReason) { toast.error(blockReason); return; }
     setSaving(true);
     try {
-      const parseNonNegative = (value: string, label: string): number | null => {
-        const trimmed = value.trim();
-        if (!trimmed) return null;
-        const parsed = Number(trimmed.replace(",", "."));
-        if (!Number.isFinite(parsed) || parsed < 0) {
-          throw new Error(tr("{label} deve essere un numero positivo o zero", { label: tr(label) }));
-        }
-        return parsed;
-      };
       const parseNonNegativeInt = (value: string, label: string, fallback: number): number => {
         const trimmed = value.trim();
         if (!trimmed) return fallback;
@@ -651,16 +661,12 @@ export function TariffaDialog({
       // chi non vede i costi non ricalcola: per lui una voce «dal costo» tiene il prezzo salvato
       const prezzoVenditaValue = prezzoModo === "dal_costo"
         ? (isAdmin ? prezzoCalcolato : (editing?.prezzo_vendita ?? null))
-        : parseNonNegative(prezzoVendita, "Il prezzo di vendita");
+        : numeroScritto(prezzoVendita);
       const costoInternoValue = isAdmin ? calcoloCosto.applicato! : (costoTariffa(editing) ?? 0);
-      const prezzoPianoAggValue = parseNonNegative(prezzoPianoAgg, "Il prezzo del piano aggiuntivo");
       const pianoBaseValue = parseNonNegativeInt(pianoBase, "Il piano base", 1);
 
-      // Incidenza manodopera: input in % (0..100) → frazione 0..1 in DB. null se vuoto/non valido.
-      const incidenzaMdo = (() => {
-        const n = Number(incidenzaMdoPct.replace(",", "."));
-        return Number.isFinite(n) && n > 0 ? incidenzaFrazione(n) : null;
-      })();
+      // Incidenza manodopera: input in % (0..100) → frazione 0..1 in DB. null se vuoto o zero.
+      const incidenzaMdo = incidenzaFrazione(numeroScritto(incidenzaMdoPct) ?? 0) || null;
 
       const payload: Record<string, unknown> = {
         company_id: companyId,
@@ -680,7 +686,7 @@ export function TariffaDialog({
         // Listino per squadra: "" = generico (NULL)
         external_team_id: externalTeamId || null,
         piano_base: tipo === "tiro_piano" ? pianoBaseValue : null,
-        prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? prezzoPianoAggValue : null,
+        prezzo_piano_aggiuntivo: tipo === "tiro_piano" ? numeroScritto(prezzoPianoAgg) : null,
         custom_field_values: { ...oggettoCampi(editing?.custom_field_values), _gruppo_lavorazione: gruppo },
       };
       const opzioniCapitolo = {
@@ -899,7 +905,7 @@ export function TariffaDialog({
             </div>
             <div className="min-w-0 space-y-4">
           {/* Prima il costo: il prezzo, di solito, nasce da lì */}
-          {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} />}
+          {isAdmin && <CostoLavorazioneEditor value={configCosto} onChange={setConfigCosto} costoManuale={costoInterno} onCostoManuale={setCostoInterno} unita={umLabel} dipendenti={dipendenti} erroreDipendenti={erroreDipendenti} costoModificato={costoModificato} costoUfficiale={tipo === "posa" || tipo === "manodopera" ? costoUfficiale : null} mancaProvincia={mancaProvincia && (tipo === "posa" || tipo === "manodopera")} />}
 
           {/* Poi il prezzo: dal costo (ricarico o margine) oppure libero */}
           <div className="space-y-3 rounded-lg border p-4">
@@ -935,11 +941,11 @@ export function TariffaDialog({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <Label htmlFor={idDi("ricarico")}>{tr("Ricarico sul costo %")}</Label>
-                  <Input id={idDi("ricarico")} type="number" min="0" step="0.01" value={ricaricoTesto} onChange={(e) => cambiaRicarico(e.target.value)} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
+                  <CampoNumeroIT id={idDi("ricarico")} testo={ricaricoTesto} onTesto={cambiaRicarico} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
                 </div>
                 <div>
                   <Label htmlFor={idDi("margine")}>{tr("oppure margine %")}</Label>
-                  <Input id={idDi("margine")} type="number" min="0" max="99.99" step="0.01" value={margineTesto} onChange={(e) => cambiaMargine(e.target.value)} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
+                  <CampoNumeroIT id={idDi("margine")} testo={margineTesto} onTesto={cambiaMargine} className={`mt-1.5 ${CAMPO_DA_DITO}`} />
                 </div>
                 <div>
                   <Label htmlFor={idDi("prezzo")}>{tr("Prezzo di vendita (€ per {umLabel})", { umLabel: String(umLabel ?? "") })}</Label>
@@ -955,14 +961,11 @@ export function TariffaDialog({
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:items-end">
                 <div>
                   <Label htmlFor={idDi("prezzo")}>{tr("Prezzo di vendita (€ per {umLabel})", { umLabel: String(umLabel ?? "") })}</Label>
-                  <Input
+                  <CampoNumeroIT
                     id={idDi("prezzo")}
-                    type="number"
-                    min="0"
-                    step="0.0001"
-                    value={prezzoVendita}
-                    onChange={(e) => setPrezzoVendita(e.target.value)}
-                    placeholder="0.00"
+                    testo={prezzoVendita}
+                    onTesto={setPrezzoVendita}
+                    placeholder="0,00"
                     className={`mt-1.5 ${CAMPO_DA_DITO}`}
                   />
                 </div>
@@ -1025,9 +1028,9 @@ export function TariffaDialog({
                     {tr("Per il margine minimo del")} {sogliaMinima}%{ricaricoMinimo != null ? tr(" serve un ricarico di almeno {ricaricoMinimo}", { ricaricoMinimo: formatRicarico(ricaricoMinimo) }) : ""}: {formatPrezzoUnitario(prezzoMinimo)} / {umLabel}.
                   </span>
                   {prezzoModo === "dal_costo" && ricaricoMinimo != null ? (
-                    <Button type="button" size="sm" variant="outline" onClick={() => cambiaRicarico(String(Math.ceil(ricaricoMinimo * 100) / 100))}>{tr("Usa il ricarico minimo")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => cambiaRicarico(testoDelNumero(Math.ceil(ricaricoMinimo * 100) / 100))}>{tr("Usa il ricarico minimo")}</Button>
                   ) : (
-                    <Button type="button" size="sm" variant="outline" onClick={() => setPrezzoVendita(String(prezzoMinimo))}>{tr("Usa questo prezzo")}</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setPrezzoVendita(testoDelNumero(prezzoMinimo))}>{tr("Usa questo prezzo")}</Button>
                   )}
                 </div>
               )}
@@ -1061,14 +1064,11 @@ export function TariffaDialog({
                 </div>
                 <div>
                   <Label htmlFor={idDi("piano-extra")}>{tr("Prezzo piano aggiuntivo €")}</Label>
-                  <Input
+                  <CampoNumeroIT
                     id={idDi("piano-extra")}
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={prezzoPianoAgg}
-                    onChange={(e) => setPrezzoPianoAgg(e.target.value)}
-                    placeholder="0.00"
+                    testo={prezzoPianoAgg}
+                    onTesto={setPrezzoPianoAgg}
+                    placeholder="0,00"
                     className={`mt-1.5 ${CAMPO_DA_DITO}`}
                   />
                 </div>
@@ -1078,7 +1078,7 @@ export function TariffaDialog({
                 <div className="mt-2 grid gap-2 sm:grid-cols-3 text-xs">
                   {[1, 3, 5].map((piano) => {
                     const soglia = parseInt(pianoBase || "1", 10);
-                    const extra = parseFloat(prezzoPianoAgg) || 0;
+                    const extra = numeroScritto(prezzoPianoAgg) || 0;
                     const excess = Math.max(0, piano - soglia);
                     const totale = pvNum + excess * extra;
                     return (
@@ -1145,14 +1145,10 @@ export function TariffaDialog({
               )}
               <div>
                 <Label htmlFor={idDi("incidenza")}>{tr("Incidenza manodopera %")}</Label>
-                <Input
+                <CampoNumeroIT
                   id={idDi("incidenza")}
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={incidenzaMdoPct}
-                  onChange={(e) => setIncidenzaMdoPct(e.target.value)}
+                  testo={incidenzaMdoPct}
+                  onTesto={setIncidenzaMdoPct}
                   placeholder={tr("Es. 35")}
                   aria-describedby={idDi("incidenza-aiuto")}
                   className={`mt-1.5 ${CAMPO_DA_DITO}`}
@@ -2091,6 +2087,7 @@ export default function SettingsTariffe() {
   const isAdmin = (role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.modifica;
   const canView = (isAdmin || permissions.canViewSettingsPricing || role === "company_admin" || role === "super_admin" || permissions.canEditSettingsPricing) && azioniListino.read;
   const companyId = effectiveCompany?.id as string | undefined;
+  const { data: confrontoCosto } = useCostoUfficiale(companyId, isAdmin);
   const queryClient = useQueryClient();
 
   // «Margine minimo delle commesse» di Approvazioni (#40): editor, riepilogo,
@@ -2710,7 +2707,7 @@ export default function SettingsTariffe() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={tr("Cerca per nome, tipo, unità o area…")}
               aria-label={tr("Cerca tra le voci")}
-              className="h-9 pl-9 max-md:h-11"
+              className="h-9 pl-9 max-md:h-11 md:h-8 md:text-xs"
             />
           </div>
           <FiltriRipiegabili
@@ -2718,7 +2715,7 @@ export default function SettingsTariffe() {
             attivi={[statoFilter !== "attive", verticalFilter !== "all", lavorazioneFilter !== "all", categoriaRegionaleFilter !== "all", squadraFilter !== "tutte", margineFilter !== "all"].filter(Boolean).length}
           >
           <Select value={statoFilter} onValueChange={(v) => setStatoFilter(v as StatoFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per stato della voce")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -2729,7 +2726,7 @@ export default function SettingsTariffe() {
             </SelectContent>
           </Select>
           <Select value={verticalFilter} onValueChange={(v) => setVerticalFilter(v as VerticalFilter)}>
-            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
+            <SelectTrigger aria-label={tr("Filtra per area di lavoro")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
               <SelectValue placeholder={tr("Filtra per area")} />
             </SelectTrigger>
             <SelectContent>
@@ -2740,18 +2737,18 @@ export default function SettingsTariffe() {
               ))}
             </SelectContent>
           </Select>
-          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[162px] max-md:h-11">
+          <UniformSelect aria-label={tr("Filtra per gruppo di lavorazioni")} value={lavorazioneFilter} onChange={e => { setLavorazioneFilter(e.target.value as GruppoLavorazione | "all"); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:h-8 md:w-[136px] md:px-2 md:text-xs xl:w-[162px] max-md:h-11">
             <option value="all">{tr("Tutte le lavorazioni")}</option>
             {/* Solo i gruppi che l'azienda usa: a un serramentista non servono le strutture. */}
             {GRUPPI_LAVORAZIONE.filter(g => g.id === lavorazioneFilter || tariffe.some(t => gruppoLavorazione(t) === g.id)).map(g => <option key={g.id} value={g.id}>{g.nome}</option>)}
           </UniformSelect>
-          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:w-[140px] max-md:h-11">
+          {tariffe.some(t => capitoloDellaTariffa(t)) && <UniformSelect aria-label={tr("Filtra per capitolo")} value={categoriaRegionaleFilter} onChange={e => { setCategoriaRegionaleFilter(e.target.value); setActiveGroup("all"); }} className="h-9 w-full rounded-md border bg-background px-3 text-sm md:h-8 md:w-[124px] md:px-2 md:text-xs xl:w-[140px] max-md:h-11">
             <option value="all">{tr("Tutti i capitoli")}</option>
             {[...new Set(tariffe.flatMap(t => capitoloDellaTariffa(t) ? [capitoloDellaTariffa(t)!] : []))].sort().map(c => <option key={c} value={c}>{c}</option>)}
           </UniformSelect>}
           {squadre.length > 0 && (
             <Select value={squadraFilter} onValueChange={setSquadraFilter}>
-              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-2 md:w-auto md:max-w-[180px] max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per listino")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Listino")} />
               </SelectTrigger>
               <SelectContent>
@@ -2765,7 +2762,7 @@ export default function SettingsTariffe() {
           )}
           {isAdmin && (
             <Select value={margineFilter} onValueChange={(v) => setMargineFilter(v as MargineFilter)}>
-              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-2 md:w-auto max-md:h-11">
+              <SelectTrigger aria-label={tr("Filtra per redditività")} className="h-9 w-full gap-1 md:h-8 md:w-auto md:max-w-[132px] md:px-2 md:text-xs xl:max-w-[180px] max-md:h-11">
                 <SelectValue placeholder={tr("Redditività")} />
               </SelectTrigger>
               <SelectContent>
@@ -3021,6 +3018,8 @@ export default function SettingsTariffe() {
           regolePronte={!!regole}
           dipendenti={permissions.canViewEmployees && permissions.canViewCosts ? dipendenti : []}
           erroreDipendenti={erroreDipendenti}
+          costoUfficiale={confrontoCosto?.ufficiale}
+          mancaProvincia={confrontoCosto?.mancaProvincia}
           onSaved={() => invalidateAllTariffe(queryClient)}
         />
       )}

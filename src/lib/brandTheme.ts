@@ -6,14 +6,23 @@
  * I colori brand sono salvati in HEX su companies.brand_* — qui avviene
  * la conversione e l'override runtime quando il white-label è attivo.
  *
- * Punto di applicazione UNICO: i layout (CompanyLayout / CustomerLayout).
+ * Punto di applicazione: i layout (CompanyLayout / CustomerLayout) e, prima dell'accesso,
+ * LoginForm sugli indirizzi web delle aziende.
  * Nessun altro hook deve scrivere queste variabili.
+ *
+ * Due colori, due ruoli (piano docs/piano-colori-azienda-20261221.md):
+ *   · principale («Colore del marchio») → blocchi scuri (eic-navy), barra laterale, voci attive;
+ *   · secondario («Colore dei bottoni e delle evidenze») → --primary, anelli di focus e la
+ *     rampa arancione della piattaforma (orange-*, eic-orange).
+ * Secondario vuoto = ricavato dal principale: le variabili sono identiche a prima.
  */
 
-import { garantisciContrasto, rampaBrand, tintaChiara } from "./brandPalette";
+import { garantisciContrasto, rampaBrand, rgbToHsl, tintaChiara } from "./brandPalette";
 
 export interface BrandThemeColors {
   primaryColor: string;
+  /** Bottoni ed evidenze. Vuoto/null/non valido = come il colore principale. */
+  secondaryColor?: string | null;
   accentColor: string;
   textOnPrimary: string;
 }
@@ -57,7 +66,19 @@ export function hexToHslComponents(hex: string): string | null {
   return `${hDeg} ${sPct}% ${lPct}%`;
 }
 
-/** La palette precompilata non è una scelta dell'azienda: resta il tema CSS. */
+/** Il valore che fino al 21/12/2026 riempiva brand_secondary_color senza che nessuno lo scegliesse. */
+export const SECONDARIO_DI_SERIE_STORICO = "#3B82F6";
+
+/** Il secondario scelto davvero (HEX valido), altrimenti null = «come il marchio». */
+export function secondarioScelto(colors: Pick<BrandThemeColors, "secondaryColor">): string | null {
+  return isValidHexColor(colors.secondaryColor) ? colors.secondaryColor.trim() : null;
+}
+
+/**
+ * La palette precompilata non è una scelta dell'azienda: resta il tema CSS.
+ * Conta solo il principale (con sfondo e testo di serie): un secondario scelto sopra i colori
+ * di serie cambia i bottoni e lascia il resto com'è (vedi applyBrandTheme).
+ */
 export function usesPlatformColors(colors: BrandThemeColors): boolean {
   return hexToHslComponents(colors.primaryColor) === hexToHslComponents("#1E40AF")
     && hexToHslComponents(colors.accentColor) === hexToHslComponents("#DBEAFE")
@@ -92,8 +113,11 @@ const THEME_VARS = [
   "--brand-accent-dark",
   "--brand-accent-deep",
   "--brand-accent-soft",
+  "--brand-testo",
+  ...["50", "100", "200", "300", "400", "500", "600", "700", "800", "900", "950"].map((n) => `--brand-blu-${n}`),
   "--brand-navy",
   "--brand-navy-deep",
+  "--brand-navy-tinta",
 ] as const;
 
 /**
@@ -104,27 +128,33 @@ const THEME_VARS = [
  *   · evidenziazione della barra: se non è un fondo chiaro si usa una tinta
  *     delicata del primario, altrimenti le voci attive escono illeggibili;
  *   · testo sulla voce evidenziata: il primario scurito fino a un contrasto alto.
+ *
+ * `primary` è il colore dei BOTTONI (il secondario se scelto, altrimenti il principale);
+ * `marchio` è il principale reso leggibile: da lì i blocchi scuri e la barra laterale.
  */
 export function coloriApplicati(colors: BrandThemeColors): {
   primary: string | null;
+  marchio: string | null;
   textOnPrimary: string;
   sidebarAccent: string | null;
   accentText: string | null;
 } {
   const testo = isValidHexColor(colors.textOnPrimary) ? colors.textOnPrimary : "#FFFFFF";
-  const primary = isValidHexColor(colors.primaryColor)
+  const marchio = isValidHexColor(colors.primaryColor)
     ? garantisciContrasto(colors.primaryColor, testo, 4.5)
     : null;
+  const secondario = secondarioScelto(colors);
+  const primary = secondario ? garantisciContrasto(secondario, testo, 4.5) : marchio;
   let sidebarAccent: string | null = null;
   if (isValidHexColor(colors.accentColor)) {
     sidebarAccent = perceivedLightness(colors.accentColor) >= 0.85
       ? colors.accentColor
-      : (primary ? tintaChiara(primary) : null);
-  } else if (primary) {
-    sidebarAccent = tintaChiara(primary);
+      : (marchio ? tintaChiara(marchio) : null);
+  } else if (marchio) {
+    sidebarAccent = tintaChiara(marchio);
   }
-  const accentText = primary && sidebarAccent ? garantisciContrasto(primary, sidebarAccent, 7) : primary;
-  return { primary, textOnPrimary: testo, sidebarAccent, accentText };
+  const accentText = marchio && sidebarAccent ? garantisciContrasto(marchio, sidebarAccent, 7) : marchio;
+  return { primary, marchio, textOnPrimary: testo, sidebarAccent, accentText };
 }
 
 /**
@@ -136,24 +166,24 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
   // Abilitare il white-label sblocca la personalizzazione, senza imporre
   // la palette blu precompilata. Ripulire prima evita residui tra aziende.
   clearBrandTheme();
-  if (usesPlatformColors(colors)) return;
+  // Colori di serie + un secondario scelto: cambiano solo bottoni ed evidenze.
+  const soloSecondario = usesPlatformColors(colors);
+  // #3B82F6 era il secondario di serie, mai mostrato: accanto ai colori di serie non è una scelta.
+  const sec = secondarioScelto(colors);
+  if (soloSecondario && (!sec || sec.toUpperCase() === SECONDARIO_DI_SERIE_STORICO)) return;
 
   const root = document.documentElement;
   const c = coloriApplicati(colors);
 
   const primary = c.primary ? hexToHslComponents(c.primary) : null;
+  const fg = hexToHslComponents(c.textOnPrimary) ?? "0 0% 100%";
   if (primary) {
     root.style.setProperty("--primary", primary);
     root.style.setProperty("--ring", primary);
-    root.style.setProperty("--sidebar-primary", primary);
-    root.style.setProperty("--sidebar-ring", primary);
-
-    const fg = hexToHslComponents(c.textOnPrimary) ?? "0 0% 100%";
     root.style.setProperty("--primary-foreground", fg);
-    root.style.setProperty("--sidebar-primary-foreground", fg);
   }
 
-  // Arancione e blu scuro della piattaforma → il marchio, in tutta l'applicazione.
+  // Arancione della piattaforma → il colore dei bottoni (secondario, o il marchio se manca).
   const rampa = c.primary ? rampaBrand(c.primary) : null;
   if (rampa) {
     for (const [n, v] of Object.entries(rampa.orange)) root.style.setProperty(`--brand-orange-${n}`, v);
@@ -161,8 +191,29 @@ export function applyBrandTheme(colors: BrandThemeColors): void {
     root.style.setProperty("--brand-accent-dark", rampa.accentDark);
     root.style.setProperty("--brand-accent-deep", rampa.accentDeep);
     root.style.setProperty("--brand-accent-soft", rampa.accentSoft);
-    root.style.setProperty("--brand-navy", rampa.navy);
-    root.style.setProperty("--brand-navy-deep", rampa.navyDeep);
+    // Il testo sui bottoni scelto dall'azienda: su un giallo chiaro il bianco non si legge.
+    root.style.setProperty("--brand-testo", fg);
+  }
+  if (soloSecondario) return;
+
+  // Barra laterale e blu scuro della piattaforma → il colore del marchio.
+  const marchio = c.marchio ? hexToHslComponents(c.marchio) : null;
+  if (marchio) {
+    root.style.setProperty("--sidebar-primary", marchio);
+    root.style.setProperty("--sidebar-ring", marchio);
+    root.style.setProperty("--sidebar-primary-foreground", fg);
+  }
+  const rampaMarchio = c.marchio ? rampaBrand(c.marchio) : null;
+  if (rampaMarchio) {
+    // Tutta la scala del blu (icone, etichette, fondi chiari): i toni del marchio.
+    for (const [n, v] of Object.entries(rampaMarchio.orange)) root.style.setProperty(`--brand-blu-${n}`, v);
+    root.style.setProperty("--brand-navy", rampaMarchio.navy);
+    root.style.setProperty("--brand-navy-deep", rampaMarchio.navyDeep);
+    // Tinta e saturazione («h s%») dello stesso blu scuro: le pagine che lo usano come --primary
+    // scelgono la luminosità, scura nel tema chiaro e chiara in quello scuro.
+    const [r, g, b] = rampaMarchio.navy.split(" ").map(Number);
+    const [h, s] = rgbToHsl([r, g, b]);
+    root.style.setProperty("--brand-navy-tinta", `${Math.round(h)} ${Math.round(s * 100)}%`);
   }
 
   // Le voci evidenziate (barra laterale, hover) restano coerenti con la tinta

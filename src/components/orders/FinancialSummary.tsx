@@ -46,7 +46,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { useT, dateFnsCampo, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { Installment } from "@/lib/orderUtils";
 import {
   GRUPPI_EVENTO, eventiDelGruppo, dataAttesaRata, giorniAllEvento, statoIncassoRata,
@@ -85,7 +85,7 @@ function DatePickerField({ label, date, onDateChange, disabled = false }: {
           )}
           disabled={disabled}
         >
-          <CalendarIcon className="mr-1 h-3 w-3" />
+          <CalendarIcon className="h-3 w-3" />
           {date ? format(date, "dd/MM/yyyy", { locale: dateFnsCampo() }) : label}
         </Button>
       </PopoverTrigger>
@@ -161,12 +161,12 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
   };
 
   return (
-    <div className={`flex flex-col gap-2 p-3 rounded-lg border ${scaduta ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : inPreavviso ? 'bg-amber-50 border-amber-300 dark:bg-amber-950/20 dark:border-amber-900' : 'bg-muted/30'}`}>
+    <div className={`flex flex-col gap-2 p-3 rounded-lg border ${scaduta ? 'bg-red-50 border-red-200 dark:bg-red-950/20 dark:border-red-900' : inPreavviso ? 'border-orange-200 bg-card' : 'bg-muted/30'}`}>
       <div className="flex justify-between items-center gap-2">
         <span className="font-medium flex items-center gap-2 min-w-0">
           <span className="truncate">{label}</span>
           {inPreavviso && (
-            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
+            <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-orange-50 px-2 py-0.5 text-[10px] font-semibold text-orange-800 dark:bg-orange-950/50 dark:text-orange-300">
               <AlertTriangle className="h-3 w-3" />
               {giorni !== null && giorni <= 1 ? t("Domani") : t("Tra {n} giorni", { n: String(giorni) })}
             </span>
@@ -192,7 +192,7 @@ function PaymentStatusRow({ label, amount, paid, paidDate, expectedDate, onPaidC
               onClick={() => handleStatusChange('non_pagato')}
               className={`flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
                 status === 'non_pagato'
-                  ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
+                  ? 'bg-orange-50 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300'
                   : 'text-muted-foreground hover:bg-muted'
               }`}
             >
@@ -601,7 +601,7 @@ export function FinancialSummary({
           value={rawAmountInputs[inst.position] ?? ""}
           onChange={(e) => setRawAmountInputs(prev => ({ ...prev, [inst.position]: e.target.value }))}
           onBlur={() => handleInstallmentAmountBlur(inst.position)}
-          className="pl-8" placeholder="0.00"
+          className="pl-8" placeholder="0,00"
           disabled={readOnly}
         />
       </div>
@@ -810,25 +810,25 @@ export function FinancialSummary({
             const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
             const bankWithholding = ritenutaSuLordo(totalWithVat);
             return (
-              <div className="mt-2 p-2 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 space-y-1">
-                <p className="text-xs font-medium text-amber-800 dark:text-amber-200 flex items-center gap-1">
+              <div className="mt-2 space-y-1 rounded-md border bg-card p-2">
+                <p className="flex items-center gap-1 text-xs font-medium">
                   <Building2 className="h-3 w-3" />
                   {t("Ritenuta Bonus Edilizio")}
                 </p>
                 <div className="flex justify-between text-xs">
-                  <span className="text-amber-700 dark:text-amber-300">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toFixed(2).replace(".", ",") })}</span>
-                  <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankTaxableBase)}</span>
+                  <span className="text-muted-foreground">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toFixed(2).replace(".", ",") })}</span>
+                  <span className="tabular-nums">{formatCurrency(bankTaxableBase)}</span>
                 </div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-amber-700 dark:text-amber-300">{t("Ritenuta 11%")}</span>
-                  <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankWithholding)}</span>
+                  <span className="text-muted-foreground">{t("Ritenuta 11%")}</span>
+                  <span className="tabular-nums">{formatCurrency(bankWithholding)}</span>
                 </div>
                 {/* Il numero che interessa davvero: quanto entra in cassa */}
-                <div className="flex justify-between text-sm font-bold border-t border-amber-200 dark:border-amber-800 pt-1 mt-1">
-                  <span className="text-amber-900 dark:text-amber-100">{t("Incasso netto (dopo ritenuta)")}</span>
-                  <span className="text-amber-900 dark:text-amber-100">{formatCurrency(totalWithVat - bankWithholding)}</span>
+                <div className="mt-1 flex justify-between border-t pt-1 text-sm font-bold">
+                  <span>{t("Incasso netto (dopo ritenuta)")}</span>
+                  <span className="tabular-nums">{formatCurrency(totalWithVat - bankWithholding)}</span>
                 </div>
-                <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                <p className="text-[11px] text-muted-foreground">
                   {t("Ritenuta trattenuta dalla banca — recuperabile in dichiarazione")}
                 </p>
               </div>
@@ -838,7 +838,7 @@ export function FinancialSummary({
 
         {paymentType === 'standard' ? (
           <>
-            {avvisoRateContratto && <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{avvisoRateContratto}</p>}
+            {avvisoRateContratto && <p role="alert" className="rounded-md border border-orange-200 bg-card p-3 text-sm">{avvisoRateContratto}</p>}
             {/* Number of installments selector */}
             {!readOnly && !salPayment && (
               <div className="space-y-2">
@@ -856,13 +856,13 @@ export function FinancialSummary({
                   {/* Una rata alla volta: il menu «numero rate» rifaceva il piano da capo e
                       buttava via nomi, importi ed eventi scritti a mano. */}
                   <Button type="button" variant="outline" size="sm" onClick={aggiungiRata}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />{t("Aggiungi una rata")}
+                    <Plus className="h-3.5 w-3.5" />{t("Aggiungi una rata")}
                   </Button>
                 </div>
                 {invoiceLinksError && <p role="alert" className="text-xs text-destructive">
                   {t("Non riesco a verificare i documenti collegati. Prima di cambiare il piano, controlla le fatture e le bozze in «Fatture al cliente».")}
                 </p>}
-                {hasLinkedInvoices && <p role="status" className="text-xs text-amber-700">
+                {hasLinkedInvoices && <p role="status" className="text-xs text-orange-800">
                   {t("La commessa ha documenti collegati. Cambiando numero o importi delle rate, verifica e riconcilia i collegamenti in «Fatture al cliente»: i documenti restano nell’elenco, ma non vengono ridimensionati automaticamente sul nuovo piano.")}
                 </p>}
                 {(() => {
@@ -948,7 +948,7 @@ export function FinancialSummary({
                     setRawFinancingCostInput(echo);
                     onFinancingCostChange?.(echo);
                   }}
-                  className="pl-8" placeholder="0.00"
+                  className="pl-8" placeholder="0,00"
                   disabled={readOnly}
                 />
               </div>
@@ -978,7 +978,10 @@ export interface ContestoIncassiUnificati {
   /** L'importo della rata come la scheda lo mostra (saldo finale, finanziamento trattenuto…). */
   importoRata?: (rata: Installment) => number;
   comandiBanca: ReactNode;
+  /** Ciò che cambia la lettura del piano: SAL, costo della finanziaria, IVA mista, ritenuta della banca. */
   notePiano: ReactNode;
+  /** «107.583,97 € + IVA 10% 10.758,40 €»: come si compone il totale del contratto. */
+  composizioneContratto?: string;
   incassatoEffettivo?: number;
   daIncassareEffettivo?: number;
   incassatoPiano: number;
@@ -1098,7 +1101,7 @@ export function FinancialSummaryReadOnly({
     const stato = inst.is_paid ? "incassata" : isPartial ? "parziale" : scaduta ? "scaduta" : "da_incassare";
     const STILE = {
       incassata: { punto: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-800 ring-emerald-200", testo: t("Incassata") },
-      da_incassare: { punto: "bg-amber-400", pill: "bg-amber-50 text-amber-800 ring-amber-200", testo: t("Da incassare") },
+      da_incassare: { punto: "bg-orange-400", pill: "bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:ring-orange-900", testo: t("Da incassare") },
       parziale: { punto: "bg-sky-500", pill: "bg-sky-50 text-sky-800 ring-sky-200", testo: t("Incassata in parte") },
       scaduta: { punto: "bg-red-500", pill: "bg-red-50 text-red-800 ring-red-200", testo: t("Scaduta") },
     }[stato];
@@ -1183,7 +1186,7 @@ export function FinancialSummaryReadOnly({
                 title={incassoRegistrato ? t("Per riaprire la rata, elimina l’incasso dalla Prima Nota.") : undefined}
                 onClick={() => inst.is_paid && onInstallmentPaidToggle(inst, false)}
                 className={cn("flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors disabled:opacity-60 sm:px-2.5",
-                  !inst.is_paid ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : "text-muted-foreground hover:bg-muted")}
+                  !inst.is_paid ? "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}
               >
                 <Clock className="h-3 w-3 max-sm:hidden" />{t("Da incassare")}
               </button>
@@ -1239,15 +1242,14 @@ export function FinancialSummaryReadOnly({
 
   const comandiBanca = <>
           {conPrimaNota && orderId && daIncassare.length > 0 && (
-            <button
-              type="button"
+            <Button
+              type="button" variant="outline" size="sm" className="max-sm:hidden"
               onClick={() => setRiconciliaOpen(true)}
-              className="inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-orange-50 hover:text-orange-700 max-sm:hidden"
               title={t("Cerca fra gli accrediti bancari i bonifici che combaciano con le rate da incassare")}
             >
-              <Landmark className="h-3.5 w-3.5" />
+              <Landmark className="h-4 w-4" />
               {t("Riconcilia con banca")}
-            </button>
+            </Button>
           )}
           {conPrimaNota && orderId && (
             <RiconciliaRateBancaDialog
@@ -1261,49 +1263,37 @@ export function FinancialSummaryReadOnly({
             />
           )}
   </>;
-  const notePiano = <div className="space-y-3">
+  const conCostoFinanziaria = paymentType === 'financing' && financingCostValue > 0;
+  const etichettaIva = vatSplit ? t("IVA mista 10% e 22%") : t("IVA {aliquota}%", { aliquota: vatRate });
+  const composizioneContratto = `${formatCurrency(totalAmount)} + ${etichettaIva} ${formatCurrency(vatAmount)}`;
+  /* Il contratto, in fondo e in piccolo: è il riferimento, non la prima cosa da leggere. */
+  const rigaContratto = <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
+          <span>{t("Contratto: imponibile")} <span className="tabular-nums text-foreground">{formatCurrency(totalAmount)}</span> + {etichettaIva} <span className="tabular-nums">{formatCurrency(vatAmount)}</span></span>
+          <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
+        </p>;
+  const notePiano = (salPayment || conCostoFinanziaria || vatSplit || hasBuildingBonus) ? <div className="space-y-3">
         {salPayment && <p role="status" className="rounded-lg border border-blue-200 bg-blue-50/40 p-3 text-sm">{t("{piano}: i pagamenti maturano dai lavori certificati. Il residuo del contratto non è una scadenza da incassare oggi.", { piano: salPayment.mode==="advance_sal"?t("Acconto + SAL"):t("Solo SAL") })}</p>}
-        {paymentType === 'financing' && financingCostValue > 0 && (
+        {conCostoFinanziaria && (
           <p className="flex justify-between text-sm">
             <span className="text-muted-foreground">{t(financingCostMode === "trattenuto" ? "Costo della finanziaria (trattenuto)" : financingCostMode === "separato" ? "Costo della finanziaria (uscita separata)" : "Costo della finanziaria (modalità da verificare)")}</span>
             <span className="font-medium text-destructive">- {formatCurrency(financingCostValue)}</span>
           </p>
         )}
 
-        {/* Il contratto, in fondo e in piccolo: è il riferimento, non la prima cosa da leggere. */}
-        <p className="flex flex-wrap justify-between gap-x-3 gap-y-1 border-t pt-3 text-xs text-muted-foreground">
-          <span>{t("Contratto: imponibile")} <span className="tabular-nums text-foreground">{formatCurrency(totalAmount)}</span> + {vatSplit ? t("IVA mista 10% e 22%") : t("IVA {aliquota}%", { aliquota: vatRate })} <span className="tabular-nums">{formatCurrency(vatAmount)}</span></span>
-          <span>{t("Totale")} <strong className="tabular-nums text-foreground">{formatCurrency(totalWithVat)}</strong> {t("IVA inclusa")}</span>
-        </p>
-
         {vatSplit && <QuoteIvaMista value={vatSplit} readOnly onChange={() => {}} />}
-        {hasBuildingBonus && (() => {
+        {hasBuildingBonus && (
           // Base della banca: lordo scorporato al 22% convenzionale, non con
           // l'aliquota del documento (circolare AdE 40/E/2010).
-          const bankTaxableBase = totalWithVat / (1 + IVA_SCORPORO_BANCA);
-          const bankWithholding = ritenutaSuLordo(totalWithVat);
-          return (
-            <div className="space-y-1 rounded border border-amber-200 bg-amber-50 p-2 dark:border-amber-800 dark:bg-amber-950/30">
-              <p className="flex items-center gap-1 text-xs font-medium text-amber-800 dark:text-amber-200">
-                <Building2 className="h-3 w-3" />
-                {t("Ritenuta Bonus Edilizio")}
-              </p>
-              <div className="flex justify-between text-xs">
-                <span className="text-amber-700 dark:text-amber-300">{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + vatRate / 100).toFixed(2) })}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankTaxableBase)}</span>
-              </div>
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-amber-700 dark:text-amber-300">{t("Ritenuta 11%")}</span>
-                <span className="text-amber-800 dark:text-amber-200">{formatCurrency(bankWithholding)}</span>
-              </div>
-              <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                {t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}
-              </p>
-            </div>
-          );
-        })()}
-  </div>;
-  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), importoRata, comandiBanca, notePiano, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
+          <p className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg border px-3 py-2 text-xs text-orange-800 dark:text-orange-300">
+            <Building2 className="h-3.5 w-3.5 shrink-0 self-center" aria-hidden />
+            <strong className="font-semibold">{t("Ritenuta Bonus Edilizio")}</strong>
+            <span>{t("Ritenuta 11%")} <strong className="tabular-nums">{formatCurrency(ritenutaSuLordo(totalWithVat))}</strong></span>
+            <span>{t("Imponibile bancario (÷ {divisore})", { divisore: (1 + IVA_SCORPORO_BANCA).toLocaleString(intlCampo(), { minimumFractionDigits: 2 }) })} <span className="tabular-nums">{formatCurrency(totalWithVat / (1 + IVA_SCORPORO_BANCA))}</span></span>
+            <span className="basis-full">{t("Importo trattenuto dalla banca — recuperabile in dichiarazione")}</span>
+          </p>
+        )}
+  </div> : null;
+  if (elencoUnificato) return <>{elencoUnificato({rate: ordinate, renderRata: (rata, dettaglio) => renderPaymentRow(rata, importoRata(rata), dettaglio), importoRata, comandiBanca, notePiano, composizioneContratto, incassatoEffettivo: totaliIncassi?.incassato, daIncassareEffettivo: totaliIncassi?.daIncassare, incassatoPiano: collectedAmount, daIncassarePiano: dueAmount, totalePiano: incassabile})}</>;
 
   return (
     <Card className="income-rates-card">
@@ -1335,7 +1325,7 @@ export function FinancialSummaryReadOnly({
             </div>
             <p className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground">
               <span><strong className="text-emerald-700">{formatCurrency(collectedAmount)}</strong> {t("incassati · {pct}%", { pct })}</span>
-              <span>{dueAmount > 0 ? <>{t("da incassare")} <strong className="text-amber-700">{formatCurrency(dueAmount)}</strong></> : t("niente da incassare")}</span>
+              <span>{dueAmount > 0 ? <>{t("da incassare")} <strong className="text-orange-800 dark:text-orange-300">{formatCurrency(dueAmount)}</strong></> : t("niente da incassare")}</span>
             </p>
           </div>
         )}
@@ -1346,10 +1336,11 @@ export function FinancialSummaryReadOnly({
             {ordinate.map(inst => renderPaymentRow(inst, importoRata(inst)))}
           </ul>
         ) : (
-          <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{t("Pagamenti da confermare: nessuna rata o scadenza generata dal contratto.")}</p>
+          <p className="text-sm font-semibold text-orange-800 dark:text-orange-300">{t("Pagamenti da confermare: nessuna rata o scadenza generata dal contratto.")}</p>
         )}
 
         {notePiano}
+        {rigaContratto}
       </CardContent>
     </Card>
   );

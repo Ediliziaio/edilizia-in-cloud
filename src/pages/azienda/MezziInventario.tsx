@@ -12,6 +12,8 @@
  * Il conto vero lo fa il database (mezzi_inventario_conta / _chiudi): qui si
  * mostra lo stesso elenco di attesi per vedere a che punto si è.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -50,6 +52,7 @@ export default function MezziInventario() {
 
 function ElencoInventari() {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const perms = usePermissions();
   const puoModificare = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
@@ -58,10 +61,10 @@ function ElencoInventari() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 max-sm:space-y-3">
-      <Link to="/azienda/manodopera?tab=mezzi&vista=attrezzature" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
+      {!telefono && <Link to="/azienda/manodopera?tab=mezzi&vista=attrezzature" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{t("Attrezzature")}
-      </Link>
-      <div className="flex items-center justify-between gap-3">
+      </Link>}
+      {telefono ? <TestataScheda titolo={t("Inventario")} icona={ScanLine} nuovo={puoModificare ? { etichetta: t("Nuovo giro"), onClick: () => setNuovo(true) } : undefined} /> : <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold tracking-tight max-sm:text-lg">{t("Inventario")}</h1>
           <p className="text-sm text-muted-foreground max-sm:hidden">
@@ -73,7 +76,7 @@ function ElencoInventari() {
             <Plus className="h-4 w-4" />{t("Nuovo giro")}
           </Button>
         )}
-      </div>
+      </div>}
 
       {error && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
@@ -96,7 +99,7 @@ function ElencoInventari() {
                 to={`/azienda/mezzi/inventario/${i.id}`}
                 className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-orange-200 hover:bg-orange-50/30"
               >
-                <ClipboardCheck className={cn("h-5 w-5 shrink-0", i.chiuso_at ? "text-muted-foreground" : "text-orange-600")} />
+                <ClipboardCheck className={cn("h-5 w-5 shrink-0", i.chiuso_at ? "text-muted-foreground" : "text-allerta-600")} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">{i.titolo}</span>
                   <span className="block truncate text-xs text-muted-foreground">
@@ -104,7 +107,7 @@ function ElencoInventari() {
                     {i.dove === "magazzino" ? ` ${t("· in magazzino")}` : ` ${t("· ovunque")}`}
                   </span>
                 </span>
-                <Badge variant="outline" className={cn("shrink-0 text-[11px]", i.chiuso_at ? "" : "border-orange-200 bg-orange-50 text-orange-800")}>
+                <Badge variant="outline" className={cn("shrink-0 text-[11px]", i.chiuso_at ? "" : "border-allerta-200 bg-allerta-50 text-allerta-800")}>
                   {i.chiuso_at ? t("Chiuso") : t("In corso")}
                 </Badge>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -246,6 +249,7 @@ function attesi(
 
 function GiroDiConta({ id }: { id: string }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const perms = usePermissions();
   const puoModificare = (perms.canEditMezzi || perms.isAdmin) && !perms.solaLettura;
   const { data, isLoading, error, refetch } = useInventario(id);
@@ -362,26 +366,31 @@ function GiroDiConta({ id }: { id: string }) {
     );
   }
 
+  const sottotitolo = <>
+    {inv.classe === "attrezzatura" ? tr("Attrezzature") : inv.classe === "mezzo" ? tr("Mezzi") : tr("Mezzi e attrezzature")}
+    {inv.dove === "magazzino" ? ` ${tr("· in magazzino")}` : ` ${tr("· ovunque")}`}
+    {inv.chiuso_at ? tr(" · chiuso il {valore}", { valore: formatData(giornoItaliano(inv.chiuso_at)) }) : ""}
+  </>;
+
   return (
     <div className="mx-auto max-w-4xl space-y-4 pb-24 max-sm:space-y-3">
-      <Link to="/azienda/mezzi/inventario" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-sm:hidden">
+      {!telefono && <Link to="/azienda/mezzi/inventario" className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground max-md:hidden">
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{tr("Inventari")}
-      </Link>
+      </Link>}
 
+      {telefono && <TestataScheda titolo={inv.titolo} icona={ScanLine} altre={aperto ? [{ etichetta: tr("Chiudi il giro"), onSelect: () => setChiusura(true) }] : []} />}
       <div className="rounded-2xl border bg-card p-4 max-sm:p-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+        {telefono ? <p className="text-xs text-muted-foreground">{sottotitolo}</p> : <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-bold tracking-tight max-sm:text-base">{inv.titolo}</h1>
             <p className="text-sm text-muted-foreground max-sm:text-xs">
-              {inv.classe === "attrezzatura" ? tr("Attrezzature") : inv.classe === "mezzo" ? tr("Mezzi") : tr("Mezzi e attrezzature")}
-              {inv.dove === "magazzino" ? ` ${tr("· in magazzino")}` : ` ${tr("· ovunque")}`}
-              {inv.chiuso_at ? tr(" · chiuso il {valore}", { valore: formatData(giornoItaliano(inv.chiuso_at)) }) : ""}
+              {sottotitolo}
             </p>
           </div>
           {aperto && (
             <Button variant="outline" onClick={() => setChiusura(true)} className="shrink-0">{tr("Chiudi il giro")}</Button>
           )}
-        </div>
+        </div>}
         <div className="mt-3 flex items-center gap-3">
           <Progress value={percentuale} className="h-2 flex-1 bg-slate-100" indicatorClassName="bg-emerald-500" aria-label={tr("{percentuale}% trovato", { percentuale: String(percentuale ?? "") })} />
           <span className="shrink-0 text-sm font-medium tabular-nums">{trovati.length} / {attesiMap.size}</span>

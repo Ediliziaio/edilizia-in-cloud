@@ -261,7 +261,9 @@ describe('contratti di integrazione locale', () => {
   });
   it('runner non ripete azioni non supportate e usa la stessa chiave sui retry email', () => {
     const runner = read('supabase/functions/silvio-action-runner/index.ts');
-    expect(runner).toContain('"Idempotency-Key": `silvio-action/${actionId}`');
+    expect(runner).toContain('idempotencyKey: `silvio-action/${actionId}`');
+    // Elastic non riconosce i doppioni: si riprova solo se ha rifiutato per troppe richieste.
+    expect(runner).toContain('retryable: res.status === 429');
     expect(runner).toContain('result.retryable === true');
     expect(runner).toContain('if (savedError) throw savedError');
     expect(runner).not.toContain('Action fallita 3x');

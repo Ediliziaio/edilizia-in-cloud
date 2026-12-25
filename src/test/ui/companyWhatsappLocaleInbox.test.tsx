@@ -94,24 +94,24 @@ describe("Company WhatsApp inbox draft and permissions", () => {
   it("restores separate text and attachments after changing chat and reopening the inbox", async () => {
     const view = mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
-    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp Locale")).not.toBeDisabled());
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Bozza A" } });
+    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp QR Code")).not.toBeDisabled());
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), { target: { value: "Bozza A" } });
     const file = new File(["PDF dimostrativo"], "bozza-a.pdf", { type: "application/pdf" });
     fireEvent.change(screen.getByLabelText("Foto o PDF, massimo 8 MB"), { target: { files: [file] } });
     fireEvent.click(screen.getByRole("button", { name: messages[1].chat_id }));
-    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp Locale")).not.toBeDisabled());
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    await waitFor(() => expect(screen.getByLabelText("Risposta WhatsApp QR Code")).not.toBeDisabled());
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
     expect(screen.queryByText("bozza-a.pdf")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Bozza B" } });
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), { target: { value: "Bozza B" } });
     fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza A");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("Bozza A");
     expect(await screen.findByText("Allegato: bozza-a.pdf")).toBeInTheDocument();
     view.unmount();
     mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[1].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza B");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("Bozza B");
     fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Bozza A");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("Bozza A");
     expect(await screen.findByText("Allegato: bozza-a.pdf")).toBeInTheDocument();
     expect(api.invoke.mock.calls.filter(([action]) => action === "send_text" || action === "send_media")).toHaveLength(0);
   });
@@ -119,39 +119,39 @@ describe("Company WhatsApp inbox draft and permissions", () => {
   it("isolates drafts across companies and signed-in users", async () => {
     let view = mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), { target: { value: "Solo azienda A" } });
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), { target: { value: "Solo azienda A" } });
     view.unmount();
     view = mount(true, "b");
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
     view.unmount();
     identity.id = "another-user";
     view = mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
     view.unmount();
     rights.read = true;
   identity.id = "qa-user";
     mount();
     fireEvent.click(await screen.findByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("Solo azienda A");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("Solo azienda A");
   });
   it("shows inbound previews, the Local provider and the receiving company number",async()=>{
     mount();
     const thread=await screen.findByRole("button",{name:messages[0].chat_id});
     expect(thread).toHaveTextContent("Ricevuto: A");
-    expect(thread).toHaveTextContent("Locale · +393339999999");
+    expect(thread).toHaveTextContent("QR Code · +393339999999");
     fireEvent.click(thread);
-    expect(screen.getByText("Canale: WhatsApp Locale")).toBeInTheDocument();
+    expect(screen.getByText("Canale: WhatsApp QR Code")).toBeInTheDocument();
     expect(screen.getByText("Numero aziendale: +393339999999")).toBeInTheDocument();
-    expect(await screen.findByText(/Ricevuto · WhatsApp Locale/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ricevuto · WhatsApp QR Code/)).toBeInTheDocument();
   });
   it("blocks replies when the provider is suspended even if the caller permits sends",async()=>{
     api.status.suspended=true;
     mount();
     fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"),{target:{value:"Risposta"}});
-    expect(screen.getByRole("button",{name:"Invia con questo numero WhatsApp Locale"})).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"),{target:{value:"Risposta"}});
+    expect(screen.getByRole("button",{name:"Invia con questo numero WhatsApp QR Code"})).toBeDisabled();
     expect(api.invoke.mock.calls.filter(([action])=>action==="send_text")).toHaveLength(0);
   });
 
@@ -170,27 +170,27 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "393331111111@c.us" }),
     );
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), {
       target: { value: "Draft A" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp QR Code" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Invia con questo numero WhatsApp Locale",
+        name: "Invia con questo numero WhatsApp QR Code",
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "393332222222@c.us" }));
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), {
       target: { value: "Draft B" },
     });
     await act(async () => {
       finish();
     });
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue(
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue(
       "Draft B",
     );
     fireEvent.click(screen.getByRole("button", { name: messages[0].chat_id }));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
   });
   it("preserves edits to the current draft made while an older version was sending", async () => {
     let finish: () => void = () => {};
@@ -207,22 +207,22 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "393331111111@c.us" }),
     );
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), {
       target: { value: "Original" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp QR Code" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Invia con questo numero WhatsApp Locale",
+        name: "Invia con questo numero WhatsApp QR Code",
       }),
     );
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), {
       target: { value: "Next message" },
     });
     await act(async () => {
       finish();
     });
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue(
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue(
       "Next message",
     );
   });
@@ -232,10 +232,10 @@ describe("Company WhatsApp inbox draft and permissions", () => {
       await screen.findByRole("button", { name: "393331111111@c.us" }),
     );
     expect(await screen.findByText("A")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Risposta WhatsApp Locale")).toBeNull();
+    expect(screen.queryByLabelText("Risposta WhatsApp QR Code")).toBeNull();
     expect(
       screen.queryByRole("button", {
-        name: "Invia con questo numero WhatsApp Locale",
+        name: "Invia con questo numero WhatsApp QR Code",
       }),
     ).toBeNull();
     expect(screen.getByText(/Stai consultando i messaggi/)).toBeInTheDocument();
@@ -250,17 +250,17 @@ describe("Company WhatsApp inbox draft and permissions", () => {
     fireEvent.click(
       await screen.findByRole("button", { name: "393331111111@c.us" }),
     );
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"), {
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"), {
       target: { value: "Original" },
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp QR Code" })).toBeEnabled());
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Invia con questo numero WhatsApp Locale",
+        name: "Invia con questo numero WhatsApp QR Code",
       }),
     );
     await waitFor(() =>
-      expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("")
+      expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("")
     );
   });
 });
@@ -381,12 +381,12 @@ describe("Company WhatsApp conversation refresh", () => {
     });
     mount();
     fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
-    fireEvent.change(screen.getByLabelText("Risposta WhatsApp Locale"),{target:{value:"Conferma sopralluogo"}});
-    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp Locale" })).toBeEnabled());
-    fireEvent.click(screen.getByRole("button",{name:"Invia con questo numero WhatsApp Locale"}));
+    fireEvent.change(screen.getByLabelText("Risposta WhatsApp QR Code"),{target:{value:"Conferma sopralluogo"}});
+    await waitFor(() => expect(screen.getByRole("button", { name: "Invia con questo numero WhatsApp QR Code" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Invia con questo numero WhatsApp QR Code"}));
     await waitFor(()=>expect(screen.getByRole("log",{name:"Messaggi della conversazione"})).toHaveTextContent("Conferma sopralluogo"));
     await waitFor(()=>expect(screen.getByRole("button",{name:messages[0].chat_id})).toHaveTextContent("In uscita: Conferma sopralluogo"));
-    expect(screen.getByLabelText("Risposta WhatsApp Locale")).toHaveValue("");
+    expect(screen.getByLabelText("Risposta WhatsApp QR Code")).toHaveValue("");
     expect(screen.getByText(/Accettato dal provider/)).toBeInTheDocument();
   });
 });
@@ -413,7 +413,7 @@ it("archivia solo nella scheda e permette il ripristino senza inviare", async()=
 it("incolla un allegato e inserisce un testo rapido solo nella bozza", async()=>{
   mount();
   fireEvent.click(await screen.findByRole("button",{name:messages[0].chat_id}));
-  const field=screen.getByLabelText("Risposta WhatsApp Locale");
+  const field=screen.getByLabelText("Risposta WhatsApp QR Code");
   await waitFor(()=>expect(field).not.toBeDisabled());
   fireEvent.change(field,{target:{value:"/"}});
   fireEvent.click(screen.getByText("Grazie, abbiamo ricevuto il documento."));

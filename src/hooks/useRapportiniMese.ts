@@ -103,14 +103,23 @@ export async function leggiRapportiniMese(companyId: string, periodo: string | I
     cursore = prossimo;
   }
   const [commesse, autori, dipendenti] = await Promise.all([
-    perChiave<{ id: string; deleted_at?: string | null }>(
-      "orders", "id, order_code, client_name, client_email, client_address, description, work_address, deleted_at",
+    perChiave<{ id: string; deleted_at?: string | null; customer_id?: string | null; client_name?: string | null }>(
+      "orders", "id, order_code, customer_id, client_name, client_email, client_address, description, work_address, deleted_at",
       righe.map((r) => r.order_id as string), signal),
     perChiave<{ id: string }>("profiles", "id, first_name, last_name", righe.map((r) => r.user_id ?? ""), signal),
     perChiave<{ id: string }>("employees", "id, first_name, last_name", righe.map((r) => r.ufficio_employee_id ?? ""), signal),
   ]);
+  // Il cliente dalla sua scheda, per le commesse che non ne hanno il nome scritto sopra. Le regole del
+  // database danno la scheda solo a chi può vedere i clienti: per gli altri la colonna resta vuota.
+  const schede = await perChiave<{ id: string; first_name?: string | null; last_name?: string | null; business_name?: string | null }>(
+    "profiles", "id, first_name, last_name, business_name",
+    [...commesse.values()].map((o) => (o.client_name?.trim() ? "" : o.customer_id ?? "")), signal);
   for (const r of righe) {
-    r.order = (commesse.get(r.order_id as string) ?? null) as RapportinoCompleto["order"];
+    const commessa = commesse.get(r.order_id as string);
+    const scheda = commessa?.customer_id ? schede.get(commessa.customer_id) : undefined;
+    r.order = (commessa ? { ...commessa,
+      cliente_scheda: scheda?.business_name?.trim() || [scheda?.first_name, scheda?.last_name].map((v) => v?.trim()).filter(Boolean).join(" ") || null,
+    } : null) as RapportinoCompleto["order"];
     r.operaio = (r.user_id ? autori.get(r.user_id) ?? null : null) as RapportinoCompleto["operaio"];
     r.dipendente = (r.ufficio_employee_id ? dipendenti.get(r.ufficio_employee_id) ?? null : null) as RapportinoCompleto["dipendente"];
   }

@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useWhatsAppAccess } from "@/hooks/useWhatsAppAccess";
 import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 // MP04 + MP-FINAL — Hub WhatsApp con sub-tabs (Numeri/Template/Broadcast/Notifiche).
@@ -9,7 +10,10 @@ import { LinkWhatsAppPersonale } from "@/components/hr/LinkWhatsAppPersonale";
 // Il tenant (/azienda/whatsapp) resta invariato con tutti e 5 i tab.
 
 import { CareInbox } from "@/components/whatsapp/CustomerCareDesk";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
+import { Activity, Bell, Bot, FileText, Headset, Megaphone, Smartphone, Sparkles } from "lucide-react";
+import { WhatsAppSegno } from "@/components/integrations/brand-logos";
 import { WhatsAppMultiNumeroTab } from "@/components/whatsapp-multi/WhatsAppMultiNumeroTab";
 import TemplatesPage from "./TemplatesPage";
 import NotificheConfigPage from "./NotificheConfigPage";
@@ -48,40 +52,45 @@ export default function WhatsAppHubPage() {
   // modelli Meta, invii di massa, notifiche) e si fa da computer o tablet.
   // Le conversazioni si leggono e si rispondono dal CRM, dove stanno.
   const isMobile = useIsMobile();
+  const titolo = isAdminContext ? t("WhatsApp Marketing") : "WhatsApp";
+  const testata = isMobile ? <TestataScheda titolo={titolo} icona={WhatsAppSegno} classeIcona="eic-icona-whatsapp" /> : (
+    <header className="flex min-w-0 items-center gap-2.5">
+      <span className="eic-workspace-icon eic-icona-pagina eic-icona-whatsapp"><WhatsAppSegno /></span>
+      <h1 className="text-xl font-bold leading-tight tracking-tight max-md:text-lg">{titolo}</h1>
+    </header>
+  );
   if (isMobile) {
     return (
-      <div className="space-y-3">
-        <h1 className="text-lg font-bold">{isAdminContext ? t("WhatsApp Marketing") : "WhatsApp"}</h1>
+      <div className="eic-workspace space-y-3">
+        {testata}
         {!isAdminContext && <CareInbox />}
         <AvvisoSoloDaComputer titolo={t("Numeri, regia AI, modelli e invii WhatsApp si impostano da computer o tablet")} />
       </div>
     );
   }
 
-  // Testata come nelle altre pagine: titolo e schede. Via la card bianca che
-  // conteneva tutta la pagina (doppio margine), il bollino «WhatsApp Business»,
-  // le due righe di spiegazione e i tre riquadri «Marketing umano / Cantieri
-  // con AI / Notifiche e ticket», che sembravano bottoni ma non lo erano e a
-  // 1024 andavano a capo. Il nome è «WhatsApp», come nel menu e sul telefono.
-  return (
-    <div>
-      <Tabs value={tab} onValueChange={onChangeTab} className="w-full">
-        <h1 className="mb-4 text-xl font-bold tracking-tight">{isAdminContext ? t("WhatsApp Marketing") : "WhatsApp"}</h1>
-        {/* Schede larghe quanto il testo (erano colonne uguali su 768px). */}
-        <TabsList className="mb-4 flex h-auto flex-wrap justify-start">
-          {/* Parole di tutti i giorni (09/10/2026): «Modelli» e «Invii di massa» al posto di «Template» e «Broadcast».
-              Gli indirizzi (?tab=template, ?tab=broadcast) non cambiano. */}
-          <TabsTrigger value="numeri">{t("Numeri")}</TabsTrigger>
-          {!isAdminContext && <TabsTrigger value="assistenza">Assistenza clienti</TabsTrigger>}
-          {!isAdminContext && <TabsTrigger value="regia" title={t("Regia operativa dei cantieri")}>{t("Regia")}</TabsTrigger>}
-          {!isAdminContext && <TabsTrigger value="automazioni">{t("Automazioni")}</TabsTrigger>}
-          {!isAdminContext && <TabsTrigger value="attivita">{t("Attività AI")}</TabsTrigger>}
-          <TabsTrigger value="template">{t("Modelli")}</TabsTrigger>
-          <TabsTrigger value="broadcast">{t("Invii di massa")}</TabsTrigger>
-          {!isAdminContext && <TabsTrigger value="notifiche">{t("Notifiche")}</TabsTrigger>}
-        </TabsList>
+  // Parole di tutti i giorni (09/10/2026): «Modelli» e «Invii di massa» al posto di «Template» e
+  // «Broadcast». Gli indirizzi (?tab=template, ?tab=broadcast) non cambiano.
+  const voci = [
+    { id: "numeri", label: t("Numeri"), icon: Smartphone },
+    { id: "assistenza", label: "Assistenza clienti", icon: Headset },
+    { id: "regia", label: t("Regia"), title: t("Regia operativa dei cantieri"), icon: Activity },
+    { id: "automazioni", label: t("Automazioni"), icon: Bot },
+    { id: "attivita", label: t("Attività AI"), icon: Sparkles },
+    { id: "template", label: t("Modelli"), icon: FileText },
+    { id: "broadcast", label: t("Invii di massa"), icon: Megaphone },
+    { id: "notifiche", label: t("Notifiche"), icon: Bell },
+  ].filter((voce) => validTabs.includes(voce.id as WhatsAppHubTab));
 
-        {!isAdminContext && <TabsContent value="assistenza"><CareInbox /></TabsContent>}
+  return (
+    <div className="eic-workspace space-y-3">
+      {testata}
+      <Tabs value={tab} onValueChange={onChangeTab} className="w-full">
+        <div className="eic-barra-fissa eic-barra-fitta mb-3">
+          <WorkspaceTabs label="WhatsApp" selected={tab} items={voci} onCambia={onChangeTab} />
+        </div>
+
+        {!isAdminContext && <TabsContent value="assistenza" className="mt-0"><CareInbox /></TabsContent>}
         <TabsContent value="numeri" className="mt-0">
           <fieldset disabled={!isAdminContext && !access.configure}><WhatsAppMultiNumeroTab /></fieldset>
           {!isAdminContext && <LinkWhatsAppPersonale />}

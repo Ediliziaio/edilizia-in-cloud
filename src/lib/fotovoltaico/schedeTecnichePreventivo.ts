@@ -11,6 +11,7 @@
  * Lavora sull'HTML già salvato: non serve rigenerare il preventivo lato edge.
  */
 import {leggiKitFv,unisciSchede} from "../../../supabase/functions/_shared/fvKitSchede";
+import { caricaPdfJsBrowser } from "@/lib/pdfjsBrowser";
 import { supabase } from "@/integrations/supabase/client";
 import { selezionaSchedeProdottoFv } from "../../../supabase/functions/_shared/fvDocumentiProdotto";
 
@@ -23,9 +24,7 @@ async function pdfUrlToImmagini(url: string, scale = 2): Promise<string[]> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Scheda non raggiungibile (${res.status})`);
   const buf = await res.arrayBuffer();
-  const pdfjsLib = await import("pdfjs-dist");
-  const workerUrl = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
-  pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl;
+  const pdfjsLib = await caricaPdfJsBrowser();
   const caricamento = pdfjsLib.getDocument({ data: buf });
   const out: string[] = [];
   try {
@@ -93,8 +92,10 @@ export async function pagineDaSchede(schede:{url:string;nome:string}[]){
             `</div>`,
         );
       }
-    } catch {
-      throw new Error(`Scheda tecnica «${s.nome}» non disponibile. Riprova oppure verifica il PDF e l’opzione Allega nel prodotto.`);
+    } catch (e) {
+      // Il motivo vero resta nel registro: il messaggio dà la colpa al file anche quando il file è sano.
+      console.error("[schede tecniche] pagine non pronte", s.url, e);
+      throw new Error(`Scheda tecnica «${s.nome}» non disponibile. Riprova oppure verifica il PDF e l’opzione Allega nel prodotto.`, { cause: e });
     }
   }
   return pagine.join("");

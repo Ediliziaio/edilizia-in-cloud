@@ -99,7 +99,7 @@ function makeSilvioTool(spec: SilvioSpec): ToolDef {
     if (p.obbligatorio) required.push(p.arg);
   }
   // Le chiavi di piattaforma indicano l'azienda con "company"; per le chiavi
-  // d'azienda è ignorato.
+  // d'azienda la destinazione esplicita deve coincidere con quella vincolata.
   properties["company"] = { type: "string", description: "Nome o UUID azienda (solo chiavi piattaforma)" };
 
   return {

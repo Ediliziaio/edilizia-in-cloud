@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { SrCard } from "@/lib/serramenti/wizardUI";
+import { ExtraRichiudibile } from "@/components/serramenti/ExtraRichiudibile";
 import { ClipboardCheck } from "lucide-react";
 import { LAVORAZIONI_POSA, POSA_STANDARD, PROBLEMI_INFISSI, SCENARI_ESISTENTI, leggiAnalisiIntervento, nuovaAnalisiIntervento, type AnalisiIntervento } from "@/lib/serramenti/analisiIntervento";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -25,9 +25,13 @@ function UwInput({ id, value, onChange }: { id: string; value: number | null; on
 export function AnalisiInterventoEditor({ value, onChange, disabled = false }: { value: unknown; onChange: (next: AnalisiIntervento | null) => void; disabled?: boolean }) {
   const t = useT();
   const id = useId();
+  // Di serie chiusa: la usa un preventivo su settanta. Se è nel preventivo lo dice la targhetta.
+  const [aperto, setAperto] = useState(false);
   const a = leggiAnalisiIntervento(value);
   const set = (patch: Partial<AnalisiIntervento>) => onChange({ ...(a ?? nuovaAnalisiIntervento()), ...patch });
-  return <SrCard title={t("Prima, dopo e posa")} icon={<ClipboardCheck className="h-4 w-4" />}>
+  return <ExtraRichiudibile titolo={t("Prima, dopo e posa")} icona={<ClipboardCheck className="h-4 w-4" />}
+    descrizione={t("Com'è l'infisso di oggi, il confronto nel PDF e le lavorazioni di posa.")}
+    stato={a?.attiva ? t("Nel preventivo") : null} aperto={aperto} onApertoChange={setAperto}>
     {!a?.attiva ? <Button type="button" variant="outline" disabled={disabled} onClick={() => onChange({ ...(a ?? nuovaAnalisiIntervento()), attiva: true })}>{t("Aggiungi valutazione dell'infisso esistente")}</Button> : <fieldset disabled={disabled} className="min-w-0 space-y-5">
       <label className="flex min-h-10 items-center gap-2 text-sm"><Checkbox checked={a.mostraConfronto} onCheckedChange={v => set({ mostraConfronto: v === true })} />{t("Includi confronto nel PDF")}</label>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -55,5 +59,5 @@ export function AnalisiInterventoEditor({ value, onChange, disabled = false }: {
       </div>)}<Button type="button" variant="outline" onClick={() => set({ posa: { ...POSA_STANDARD } })}>{t("Ripristina posa standard")}</Button></div></details>
       <Button type="button" variant="ghost" onClick={() => set({ attiva: false })}>{t("Rimuovi valutazione dal preventivo")}</Button>
     </fieldset>}
-  </SrCard>;
+  </ExtraRichiudibile>;
 }

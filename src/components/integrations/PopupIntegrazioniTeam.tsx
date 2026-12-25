@@ -13,6 +13,7 @@ import { CalendariDelTeam } from "./CompanyCalendarsOverview";
 import { CaselleDelTeam, casellaDaRicollegare, useCaselleDelTeam } from "./CompanyEmailsOverview";
 import { AutenticazioneDomini, useAutenticazioneDomini } from "./EmailDomainAuthPanel";
 import type { PopupComponentProps } from "./IntegrationsCatalog";
+import { useInAreaAdmin, usePercorsoMioProfilo } from "./percorsoMioProfilo";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Intro di una riga + il pulsante per collegare il proprio account dal profilo. */
@@ -28,16 +29,20 @@ function IntroConProfilo({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const mioProfilo = usePercorsoMioProfilo();
   return (
     <div className="flex items-start justify-between gap-3">
-      <p className="text-sm text-muted-foreground">{testo}</p>
+      <p className="text-sm text-muted-foreground">
+        {testo}
+        <span className="md:hidden"> Si collega e si ricollega da computer.</span>
+      </p>
       <Button
         size="sm"
         variant="outline"
-        className="shrink-0"
+        className="shrink-0 max-md:hidden"
         onClick={() => {
           onClose();
-          navigate(`/azienda/impostazioni/mio-profilo?tab=${scheda}`);
+          navigate(`${mioProfilo}?tab=${scheda}`);
         }}
       >
         {etichetta}
@@ -56,7 +61,7 @@ export function CalendariPopup({ onClose }: PopupComponentProps) {
         scheda="calendari"
         onClose={onClose}
       />
-      <CalendariDelTeam />
+      <CalendariDelTeam ricollegaQui />
     </div>
   );
 }
@@ -76,13 +81,14 @@ export function CaselleEmailPopup({ onClose, scheda }: PopupComponentProps) {
   const t = useT();
   const [attiva, setAttiva] = useState(scheda === "dominio" ? "dominio" : "caselle");
   const { righe } = useCaselleDelTeam();
+  const inAdmin = useInAreaAdmin();
   const { daSistemare } = useAutenticazioneDomini();
   const guaste = righe.filter((r) => casellaDaRicollegare(r.status)).length;
 
   return (
     <div className="space-y-4">
       <IntroConProfilo
-        testo={t("Ognuno collega la propria casella dal suo profilo: la posta arriva in Conversazioni e si scrive dal gestionale.")}
+        testo={inAdmin ? "Ognuno collega la propria casella dal suo profilo: la posta arriva in Email." : t("Ognuno collega la propria casella dal suo profilo: la posta arriva in Conversazioni e si scrive dal gestionale.")}
         etichetta={t("Collega la tua")}
         scheda="email"
         onClose={onClose}

@@ -14,6 +14,7 @@ import { caricaProfiliPerId } from "@/lib/profilesLookup";
 import { useAccountantFirm } from "@/hooks/accountant/useAccountantPortalData";
 import { StudioPageHeader } from "@/components/accountant/StudioPageHeader";
 import { InvitiTeamStudio } from "@/components/accountant/InvitiTeamStudio";
+import { CaricoTeam } from "@/components/accountant/area/CaricoTeam";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
 
 interface TeamMemberRow {
@@ -69,11 +70,12 @@ export default function AccountantTeam() {
     <div className="space-y-5">
       <StudioPageHeader title="Team studio" icon={Users} description="Collaboratori e inviti dello studio." />
       {firmId && <InvitiTeamStudio key={firmId} studioId={firmId} />}
+      {firmId && <CaricoTeam />}
 
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Membri dello studio</CardTitle>
-          <CardDescription>{members.length} persone collegate</CardDescription>
+          {!isLoading && !isError && <CardDescription>{members.length === 1 ? "1 persona collegata" : `${members.length} persone collegate`}</CardDescription>}
         </CardHeader>
         <CardContent className="p-0">
           {isLoading && (

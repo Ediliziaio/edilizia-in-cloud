@@ -171,7 +171,7 @@ function FormRapportino({ rapportinoId, orderId, onCorretto, onClose, riga }: Pr
             <DialogHeader><DialogTitle className="max-md:text-base">{t("Correggi il rapportino")}</DialogTitle></DialogHeader>
             {riga.isError ? <p role="alert">{t("Impossibile caricare il rapportino.")} <Button variant="outline" onClick={() => void riga.refetch()}>{t("Riprova")}</Button></p> : !b ? <p role="status" className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" />{t("Carico…")}</p> : (
               <fieldset disabled={salva.isPending} className="space-y-3">
-                {approvato && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">{richiedeApprovazione ? t("Stai correggendo il tuo rapportino approvato: dopo il salvataggio un altro utente dell’ufficio dovrà approvarlo di nuovo.") : t("È già approvato: ore, costi, fasi e rendiconto si aggiornano insieme. I documenti confermati o firmati bloccano la correzione.")}</p>}
+                {approvato && <p className="rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900">{richiedeApprovazione ? t("Stai correggendo il tuo rapportino approvato: dopo il salvataggio un altro utente dell’ufficio dovrà approvarlo di nuovo.") : t("È già approvato: ore, presenze, costi, fasi e rendiconto si aggiornano insieme. I documenti confermati o firmati bloccano la correzione.")}</p>}
                 <div><p className={titolo}>{t("Cosa si è fatto")}</p><Textarea aria-label={t("Lavoro svolto")} rows={3} className="mt-1 text-[13px]" value={b.descrizione} onChange={(e) => setB({ ...b, descrizione: e.target.value })} /></div>
                 {b.conPresenze ? (
                   <div><p className={titolo}>{t("Chi ha lavorato")}</p><ul className="divide-y">

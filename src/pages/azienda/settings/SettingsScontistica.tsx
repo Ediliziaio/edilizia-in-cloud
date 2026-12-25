@@ -16,6 +16,7 @@
  *
  * Responsive: tabella su md+, card view su mobile.
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useEffect } from "react";
 import {
   Plus, Pencil, Trash2, Percent, AlertCircle, Info, Calculator,
@@ -340,10 +341,12 @@ export default function SettingsScontistica() {
               </p>
             </div>
           </div>
-          <Button onClick={openNew} size="sm" className="w-full sm:w-auto" disabled={!scontistica.fasce && !scontistica.limiti}>
-            <Plus className="h-4 w-4 mr-1.5" />
-            {tr("Nuova regola")}
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Nuova regola"), onClick: openNew }}>
+            <Button onClick={openNew} size="sm" className="w-full sm:w-auto" disabled={!scontistica.fasce && !scontistica.limiti}>
+              <Plus className="h-4 w-4 mr-1.5" />
+              {tr("Nuova regola")}
+            </Button>
+          </NuovoInTestata>
         </div>
 
         {/* «Come funziona»: chiuso. Prima erano sei righe che spingevano l'elenco delle regole fuori dalla prima schermata. */}
@@ -380,7 +383,7 @@ export default function SettingsScontistica() {
                 <p className="text-sm text-muted-foreground mt-1">
                   {tr("In assenza di regole il limite è")} <strong>10%</strong> {tr("per tutti.")}
                 </p>
-                <Button onClick={openNew} size="sm" className="mt-4">
+                <Button onClick={openNew} size="sm" variant="outline" className="mt-4">
                   <Plus className="h-4 w-4 mr-1.5" />
                   {tr("Crea la prima regola")}
                 </Button>
@@ -1063,7 +1066,7 @@ function DiscountSimulator({
   const hasActiveRules = rules.some((r) => r.is_active);
 
   return (
-    <Card className="border-l-4 border-l-primary">
+    <Card>
       <CardHeader>
         <CardTitle className="text-base flex items-center gap-2">
           <Calculator className="h-4 w-4 text-primary" />

@@ -15,27 +15,25 @@
  */
 import { Link } from "react-router-dom";
 import {
-  TrendingUp, Target, Banknote, ArrowRight, Sparkles,
+  TrendingUp, Target, Banknote, ArrowRight,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button, Card, CardContent } from "@/components/controllo-gestione/ui/stile";
 
 interface ValueCardProps {
   icon: typeof TrendingUp;
-  iconClass: string;
   title: string;
   desc: string;
 }
 
-function ValueCard({ icon: Icon, iconClass, title, desc }: ValueCardProps) {
+function ValueCard({ icon: Icon, title, desc }: ValueCardProps) {
   return (
-    <Card className="border-2 hover:border-primary/30 transition-colors">
-      <CardContent className="p-5">
-        <div className={`h-10 w-10 rounded-lg flex items-center justify-center mb-3 ${iconClass}`}>
+    <Card className="h-full">
+      <CardContent className="p-4 pt-4">
+        <div className={"mb-2 text-muted-foreground"}>
           <Icon className="h-5 w-5" />
         </div>
-        <h3 className="font-bold text-base mb-1">{title}</h3>
+        <h3 className="mb-1 text-sm font-semibold">{title}</h3>
         <p className="text-sm text-muted-foreground leading-snug">{desc}</p>
       </CardContent>
     </Card>
@@ -48,13 +46,10 @@ export function CogestEmptyState() {
     <div className="max-w-4xl mx-auto py-8 space-y-8">
       {/* Hero */}
       <div className="text-center space-y-3">
-        <div className="inline-flex h-14 w-14 rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber items-center justify-center shadow-sm">
-          <Sparkles className="h-7 w-7 text-white" />
-        </div>
-        <h1 className="text-3xl sm:text-4xl font-black tracking-tight">
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">
           {t("Smetti di guardare il bilancio una volta all'anno.")}
         </h1>
-        <p className="text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+        <p className="text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
           {t("Il Controllo di Gestione ti dice ogni mese quanto stai facendo, su quali cantieri stai perdendo, dove tagliare costi e quanto cash avrai fra 90 giorni.")}
         </p>
       </div>
@@ -63,19 +58,16 @@ export function CogestEmptyState() {
       <div className="grid gap-4 sm:grid-cols-3">
         <ValueCard
           icon={TrendingUp}
-          iconClass="bg-emerald-100 text-emerald-700"
           title={t("Margine cantiere")}
           desc={t("Vedi cantiere per cantiere quanto stai guadagnando davvero, costi inclusi. Smetti di scoprirlo a fine anno.")}
         />
         <ValueCard
           icon={Target}
-          iconClass="bg-blue-100 text-blue-700"
           title={t("Budget vs Actual")}
           desc={t("Imposta il budget annuale e ricevi alert mensili sugli scostamenti. Sai subito dove correggere.")}
         />
         <ValueCard
           icon={Banknote}
-          iconClass="bg-amber-100 text-amber-700"
           title={t("Cash flow 90gg")}
           desc={t("Forecast dei prossimi 90 giorni basato su scadenze attive, passive e payback medio. Niente sorprese.")}
         />
@@ -95,13 +87,13 @@ export function CogestEmptyState() {
       </div>
 
       {/* Footer info */}
-      <Card className="bg-slate-50 border-slate-200">
-        <CardContent className="p-4 text-sm text-slate-600 space-y-2">
+      <Card className="bg-muted/40">
+        <CardContent className="p-4 pt-4 text-sm text-muted-foreground space-y-2">
           <p>
-            <strong className="text-slate-900">{t("Da dove arrivano i dati?")}</strong> {t("Il modulo riclassifica automaticamente i movimenti di prima nota, le fatture attive/passive, i finanziamenti e gli ordini. Non serve inserire nulla a mano se hai già usato Tesoreria e Fatturazione.")}
+            <strong className="text-foreground">{t("Da dove arrivano i dati?")}</strong> {t("Il modulo riclassifica automaticamente i movimenti di prima nota, le fatture attive/passive, i finanziamenti e gli ordini. Non serve inserire nulla a mano se hai già usato Tesoreria e Fatturazione.")}
           </p>
           <p>
-            <strong className="text-slate-900">{t("Quando attivarlo?")}</strong> {t("Quando inizi a fare bilancio mensile (non solo annuale), quando vuoi capire quali cantieri sono realmente profittevoli, o quando devi presentare un pacchetto banca aggiornato.")}
+            <strong className="text-foreground">{t("Quando attivarlo?")}</strong> {t("Quando inizi a fare bilancio mensile (non solo annuale), quando vuoi capire quali cantieri sono realmente profittevoli, o quando devi presentare un pacchetto banca aggiornato.")}
           </p>
         </CardContent>
       </Card>

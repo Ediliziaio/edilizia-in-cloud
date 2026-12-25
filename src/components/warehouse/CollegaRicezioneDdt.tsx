@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { quantitaScritta } from "@/lib/magazzino/quantitaMovimento";
 import { completaRichiestaRicezione, leggiRichiestaRicezione, preparaRichiestaRicezione } from "@/lib/orders/richiestaRicezioneOda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -95,8 +96,8 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
     } finally { setOccupato(false); }
   }
   function collega(c: Candidato) {
-    const q = Number(quantita[`${c.ricezione_id}:${c.riga_id}`]);
-    if (!Number.isFinite(q) || q <= 0 || q > Math.min(Number(c.residuo_ddt), Number(c.residuo_ricezione))) { setMessaggio(t("Inserisci una quantità positiva entro entrambi i residui.")); return; }
+    const q = quantitaScritta(quantita[`${c.ricezione_id}:${c.riga_id}`] ?? "");
+    if (q === null || q > Math.min(Number(c.residuo_ddt), Number(c.residuo_ricezione))) { setMessaggio(t("Inserisci una quantità positiva entro entrambi i residui.")); return; }
     const payload: Payload = { p_ddt: c.ddt_id, p_ddt_riga: c.riga_id, p_ricezione: c.ricezione_id, p_quantita: q, p_residuo_ddt: Number(c.residuo_ddt), p_residuo_ricezione: Number(c.residuo_ricezione) };
     try { const id = preparaRichiestaRicezione(sessionStorage, chiave, JSON.stringify(payload), () => crypto.randomUUID()); setPendente(true); void invia(payload, id); }
     catch { setMessaggio(t("Impossibile salvare la richiesta in questa sessione. Controlla prima i collegamenti esistenti.")); }
@@ -107,7 +108,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
   }
   if (!abilitato || !userId) return null;
   return <section className={aperto ? "mt-4 rounded-lg border p-3 text-sm" : "mt-3 text-sm"} aria-label={t("Collega ricezioni ai DDT")}>
-    <Button type="button" variant={aperto ? "outline" : "ghost"} size="sm" onClick={() => setAperto(!aperto)}>{aperto ? t("Nascondi collegamenti DDT") : t("Collega ricezioni ai DDT")}</Button>
+    <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => setAperto(!aperto)}>{aperto ? t("Nascondi collegamenti DDT") : t("Collega ricezioni ai DDT")}</Button>
     {aperto && <div className="mt-3 space-y-3">
       <p>{t("Collega una ricezione già registrata alla riga della bolla abbinata allo stesso ordine. Il collegamento non genera un altro carico.")}</p>
       <p>{t("Se ricezioni o bolle cambiano, aggiorna dalla prima pagina per vedere tutti i risultati disponibili.")}</p>
@@ -124,7 +125,7 @@ export function CollegaRicezioneDdt({ odaId, companyId, userId, abilitato }: { o
         <p>{t("Residuo ricezione")}: {c.residuo_ricezione} {c.unit_of_measure} · {t("Residuo bolla")}: {c.residuo_ddt} {c.unit_of_measure} · {t("Già collegati")}: {c.collegata}</p>
         {typeof c.unita_da_verificare !== "boolean" ? <p role="alert">{t("Lettura non disponibile. Verifica che il servizio dati sia aggiornato e riprova.")}</p> : (c.unita_da_verificare || !c.compatibile) && <p>{c.unita_da_verificare ? t("Unità storica non verificata: serve una verifica separata.") : t("Per collegare, abbina la riga della bolla allo stesso articolo dell’ordine e verifica fornitore e unità.")}</p>}
         {c.unita_da_verificare === false && !c.compatibile && <Button asChild type="button" variant="outline" size="sm"><Link to={`/azienda/ddt/${c.ddt_id}`}>{t("Apri DDT")}</Link></Button>}
-        {c.compatibile && c.unita_da_verificare === false && !c.esclusa && max > 0 && <div className="flex gap-2"><Input aria-label={t("Quantità da collegare {articolo} DDT {numero}",{articolo:c.description || t("articolo"),numero:c.numero_ddt || t("senza numero")})} type="number" min="0" max={max} step="any" value={quantita[key] ?? ""} onChange={e => setQuantita(v => ({ ...v, [key]: e.target.value }))} /><Button type="button" disabled={occupato || pendente} onClick={() => collega(c)}>{t("Collega")}</Button></div>}
+        {c.compatibile && c.unita_da_verificare === false && !c.esclusa && max > 0 && <div className="flex gap-2"><Input aria-label={t("Quantità da collegare {articolo} DDT {numero}",{articolo:c.description || t("articolo"),numero:c.numero_ddt || t("senza numero")})} type="text" inputMode="decimal" value={quantita[key] ?? ""} onChange={e => setQuantita(v => ({ ...v, [key]: e.target.value }))} /><Button type="button" disabled={occupato || pendente} onClick={() => collega(c)}>{t("Collega")}</Button></div>}
         {c.unita_da_verificare === false && Number(c.residuo_ricezione)>0 && Number(c.collegata)===0 && <VerificaDiversa c={c} companyId={companyId} userId={userId} aggiorna={() => void query.refetch()} />}
       </div>; })}
       <div className="flex gap-2">{cursori.length > 1 && <Button type="button" variant="outline" disabled={occupato} onClick={() => setCursori(v => v.slice(0,-1))}>{t("Pagina precedente")}</Button>}{query.data?.altra_pagina && query.data.dopo_ricezione && query.data.dopo_riga && <Button type="button" variant="outline" disabled={occupato} onClick={() => setCursori(v => [...v,{ricezione:query.data!.dopo_ricezione!,riga:query.data!.dopo_riga!}])}>{t("Altri risultati")}</Button>}</div>

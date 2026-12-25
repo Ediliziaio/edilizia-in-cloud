@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+/** Cosa può fare l'AI in ogni azienda: proporre, agire dopo una conferma, agire da sola o niente (`ai_company_action_permissions`). */
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ShieldCheck, Zap, AlertTriangle, LockKeyhole, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import {
   Select,
   SelectContent,
@@ -14,7 +15,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 type ActionMode = "disabled" | "propose" | "require_confirmation" | "require_strong_confirmation" | "auto_execute";
 type RiskLevel = "green" | "yellow" | "red";
@@ -95,20 +95,27 @@ const ACTIONS: Array<{
 const MODE_LABEL: Record<ActionMode, string> = {
   disabled: "Disabilitata",
   propose: "Solo proposta",
-  require_confirmation: "Conferma click",
+  require_confirmation: "Conferma semplice",
   require_strong_confirmation: "Conferma forte",
-  auto_execute: "Auto-esecuzione",
+  auto_execute: "Da sola",
 };
 
-function riskTone(risk: RiskLevel) {
-  if (risk === "red") return "border-red-200 bg-red-50 text-red-700";
-  if (risk === "yellow") return "border-amber-200 bg-amber-50 text-amber-700";
-  return "border-emerald-200 bg-emerald-50 text-emerald-700";
-}
+const RISCHI: Record<RiskLevel, { nome: string; tono: TonoNumero }> = {
+  green: { nome: "Basso", tono: "buono" },
+  yellow: { nome: "Medio", tono: "attenzione" },
+  red: { nome: "Alto", tono: "critico" },
+};
+
+const RUOLI: Record<string, string> = {
+  super_admin: "Superadmin",
+  company_admin: "Amministratore",
+  company_staff: "Ufficio",
+  salesperson: "Commerciale",
+};
 
 export default function AdminSettingsAIActions() {
   const queryClient = useQueryClient();
-  const [companyId, setCompanyId] = useState<string>("");
+  const [scelta, setScelta] = useState("");
 
   const companiesQuery = useQuery({
     queryKey: ["admin-ai-action-companies"],
@@ -123,11 +130,7 @@ export default function AdminSettingsAIActions() {
     staleTime: 5 * 60 * 1000,
   });
 
-  useEffect(() => {
-    if (!companyId && companiesQuery.data?.[0]?.id) {
-      setCompanyId(companiesQuery.data[0].id);
-    }
-  }, [companyId, companiesQuery.data]);
+  const companyId = scelta || companiesQuery.data?.[0]?.id || "";
 
   const permissionsQuery = useQuery({
     queryKey: ["admin-ai-action-permissions", companyId],
@@ -166,152 +169,59 @@ export default function AdminSettingsAIActions() {
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success("Permesso AI aggiornato");
+      toast.success("Permesso aggiornato");
       queryClient.invalidateQueries({ queryKey: ["admin-ai-action-permissions", companyId] });
     },
     onError: (error: Error) => toast.error(error.message),
   });
 
-  const selectedCompany = companiesQuery.data?.find((company) => company.id === companyId);
-  const overridesCount = permissionsQuery.data?.length ?? 0;
+  const suMisura = permissionsQuery.data?.length ?? 0;
 
   return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader className="space-y-3">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5 text-blue-600" />
-                Permessi azioni AI per azienda
-              </CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Decidi cosa Silvio può proporre, cosa richiede conferma forte e cosa va bloccato azienda per azienda.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Select value={companyId} onValueChange={setCompanyId}>
-                <SelectTrigger className="w-[280px]">
-                  <SelectValue placeholder="Seleziona azienda" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(companiesQuery.data ?? []).map((company) => (
-                    <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                variant="outline"
-                size="icon"
-                onClick={() => permissionsQuery.refetch()}
-                disabled={!companyId || permissionsQuery.isFetching}
-                aria-label="Aggiorna permessi AI"
-              >
-                <RefreshCw className={`h-4 w-4 ${permissionsQuery.isFetching ? "animate-spin" : ""}`} />
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {permissionsQuery.isError ? (
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertTitle>Matrice permessi non disponibile</AlertTitle>
-              <AlertDescription>
-                La migrazione locale `ai_company_action_permissions` non risulta applicata sul database collegato.
-                Applica le migrazioni prima di usare questo pannello.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded-lg border bg-blue-50 p-4 text-blue-950">
-                <p className="text-xs font-semibold uppercase tracking-wide text-blue-700">Azienda</p>
-                <p className="mt-1 text-lg font-bold">{selectedCompany?.name ?? "Seleziona azienda"}</p>
-              </div>
-              <div className="rounded-lg border bg-emerald-50 p-4 text-emerald-950">
-                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Override attivi</p>
-                <p className="mt-1 text-lg font-bold">{overridesCount}</p>
-              </div>
-              <div className="rounded-lg border bg-orange-50 p-4 text-orange-950">
-                <p className="text-xs font-semibold uppercase tracking-wide text-orange-700">Azioni governate</p>
-                <p className="mt-1 text-lg font-bold">{ACTIONS.length}</p>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Azione</TableHead>
-                <TableHead>Rischio</TableHead>
-                <TableHead>Modalità</TableHead>
-                <TableHead>Ruoli</TableHead>
-                <TableHead>Limite</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {ACTIONS.map((action) => {
-                const override = permissionByAction.get(action.action_type);
-                const mode = override?.mode ?? action.defaultMode;
-                const risk = override?.risk_level ?? action.risk;
-                return (
-                  <TableRow key={action.action_type}>
-                    <TableCell>
-                      <div className="flex items-start gap-3">
-                        <div className="rounded-md bg-slate-100 p-2">
-                          {risk === "red" ? <LockKeyhole className="h-4 w-4 text-red-600" /> : <Zap className="h-4 w-4 text-blue-600" />}
-                        </div>
-                        <div>
-                          <p className="font-semibold">{action.label}</p>
-                          <p className="text-xs text-muted-foreground">{action.description}</p>
-                          {override && <p className="mt-1 text-xs text-blue-600">Override aziendale attivo</p>}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant="outline" className={riskTone(risk)}>
-                        {risk}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Select
-                        value={mode}
-                        onValueChange={(value: ActionMode) => updateMutation.mutate({ actionType: action.action_type, mode: value })}
-                        disabled={!companyId || updateMutation.isPending || permissionsQuery.isError}
-                      >
-                        <SelectTrigger className="w-[210px]">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {(Object.keys(MODE_LABEL) as ActionMode[]).map((value) => (
-                            <SelectItem key={value} value={value}>{MODE_LABEL[value]}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex max-w-[260px] flex-wrap gap-1">
-                        {action.roles.map((role) => (
-                          <Badge key={role} variant="secondary" className="font-mono text-[10px]">
-                            {role}
-                          </Badge>
-                        ))}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
-                      {override?.max_daily_executions ?? action.maxDaily ?? "Nessuno"} / giorno
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-    </div>
+    <Riquadro
+      titolo="Permessi per azienda"
+      nota={permissionsQuery.isSuccess ? `${ACTIONS.length} azioni governate, ${suMisura === 1 ? "1 regola" : `${suMisura} regole`} su misura per questa azienda` : undefined}
+      pieno
+      azioni={<>
+        <Select value={companyId} onValueChange={setScelta}>
+          <SelectTrigger aria-label="Azienda dei permessi" className={`${TENDINA_STATO_BARRA} sm:w-56`}><SelectValue placeholder="Scegli l'azienda" /></SelectTrigger>
+          <SelectContent>
+            {(companiesQuery.data ?? []).map((company) => <SelectItem key={company.id} value={company.id}>{company.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <BottoneAggiorna onClick={() => void permissionsQuery.refetch()} inCorso={permissionsQuery.isFetching} />
+      </>}
+    >
+      {(companiesQuery.error || permissionsQuery.error) && (
+        <Avviso critico className="m-3">
+          Non riesco a leggere {companiesQuery.error ? "le aziende" : "i permessi di questa azienda, quindi non si possono cambiare"}: {((companiesQuery.error ?? permissionsQuery.error) as Error).message}
+        </Avviso>
+      )}
+      <ElencoTabella
+        nome="Permessi per azienda"
+        righe={ACTIONS.map((a) => ({ ...a, suMisura: permissionByAction.get(a.action_type) }))}
+        chiave={(a) => a.action_type}
+        colonne={[
+          { titolo: "Azione", cella: (a) => a.label },
+          { titolo: "Rischio", cella: (a) => { const r = RISCHI[a.suMisura?.risk_level ?? a.risk]; return <Stato tono={r.tono}>{r.nome}</Stato>; }, telefono: "destra" },
+          { titolo: "Come agisce", telefono: "intera", cella: (a) => (
+            <Select
+              value={a.suMisura?.mode ?? a.defaultMode}
+              onValueChange={(value: ActionMode) => updateMutation.mutate({ actionType: a.action_type, mode: value })}
+              disabled={!companyId || updateMutation.isPending || permissionsQuery.isError}
+            >
+              <SelectTrigger aria-label={`Come agisce l'AI: ${a.label}`} className="h-8 w-44 text-xs"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(Object.keys(MODE_LABEL) as ActionMode[]).map((value) => <SelectItem key={value} value={value}>{MODE_LABEL[value]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          ) },
+          { titolo: "Cosa fa", cella: (a) => a.description, classe: "max-w-80 truncate", suggerimento: (a) => a.description, telefono: "intera" },
+          { titolo: "Regola", cella: (a) => a.suMisura ? "Su misura" : "Di base" },
+          { titolo: "Chi può", cella: (a) => a.roles.map((r) => RUOLI[r] ?? r).join(", ") },
+          { titolo: "Al giorno", numero: true, cella: (a) => a.suMisura?.max_daily_executions ?? a.maxDaily ?? "Senza limite" },
+        ]}
+      />
+    </Riquadro>
   );
 }

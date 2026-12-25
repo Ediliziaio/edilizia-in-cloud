@@ -65,12 +65,11 @@ const SCOPE_SENSIBILI = [
   "email:send",
 ] as const;
 
-/** Gli scope da assegnare alla chiave per il livello scelto. "proponi" ha gli
- *  stessi scope di "operativo": l'intercettazione che accoda le scritture
- *  invece di eseguirle avviene nel server MCP, non sugli scope. */
+/** Le chiavi non hanno una coda di approvazione. Proponi richiede OAuth. */
 export function scopePerLivello(livello: LivelloConnettore, includiSensibili = false): string[] {
-  const base = livello === "consulente" ? [...SCOPE_LETTURA] : [...SCOPE_LETTURA, ...SCOPE_AZIONI];
-  return includiSensibili && livello !== "consulente" ? [...base, ...SCOPE_SENSIBILI] : base;
+  if (livello === "consulente") return [...SCOPE_LETTURA];
+  if (livello !== "operativo") throw new Error("Per proporre azioni da approvare usa il collegamento OAuth.");
+  return [...SCOPE_LETTURA, ...SCOPE_AZIONI, ...(includiSensibili ? SCOPE_SENSIBILI : [])];
 }
 
 export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: string; esempi: string[] }[] = [
@@ -86,10 +85,10 @@ export const LIVELLI: { id: LivelloConnettore; titolo: string; descrizione: stri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "L'assistente prepara le azioni e le mette in coda: partono solo quando le approvi tu.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro amministratore in «Da approvare». Per le operazioni personali serve il livello Operativo.",
     esempi: [
-      "Propone un contatto per Mario Rossi: resta in attesa finché non approvi",
+      "Propone un contatto per Mario Rossi: resta in attesa fino all’approvazione",
       "Prepara un'opportunità da 12.000 € da aprire con un clic",
       "Mette in coda l'aggiunta a listino di «Piastrella gres» a 28 €/mq",
     ],
@@ -119,8 +118,8 @@ export const LIVELLI_SUPERADMIN: { id: LivelloConnettore; titolo: string; descri
   },
   {
     id: "proponi",
-    titolo: "Propone (ogni azione aspetta un tuo clic)",
-    descrizione: "Come Operativo, ma nessuna azione parte da sola: finisce in «Da approvare» ed esegue una sola volta quando la approvi. Per un agente che lavora senza supervisione diretta.",
+    titolo: "Propone (serve un altro amministratore)",
+    descrizione: "Le azioni delegabili attendono un altro Superadmin in «Da approvare». Non puoi approvare le proposte del tuo collegamento.",
     esempi: ["Propone di prorogare di 14 giorni la prova di Demo Azienda: resta in attesa", "Mette in coda la creazione dell'azienda Rossi Serramenti"],
   },
   {
@@ -144,8 +143,15 @@ export function configClaudeDesktop(chiave: string): string {
   return claudeDesktopConfig(chiave);
 }
 
-/** Le due card di Integrazioni. */
-export type AssistenteAi = "claude" | "chatgpt";
+/** Le card di Integrazioni. */
+export type AssistenteAi = "claude" | "chatgpt" | "gemini";
+
+/**
+ * Gemini accetta server MCP esterni («Custom apps») solo negli Stati Uniti, con account Google personale e in
+ * inglese (support.google.com/gemini/answer/17209137, letto il 22/12/2026). Finché è così la card non si mostra ai
+ * clienti, tranne a chi ha già un collegamento. Quando Google apre l'Italia: `true`, e via la frase sui limiti.
+ */
+export const GEMINI_APERTO_IN_ITALIA = false;
 
 /**
  * A quale card appartiene un collegamento OAuth, dal nome che il client si è
@@ -154,6 +160,7 @@ export type AssistenteAi = "claude" | "chatgpt";
 export function assistenteDelClient(clientName: string | null | undefined): AssistenteAi | null {
   const n = (clientName ?? "").toLowerCase();
   if (n.includes("chatgpt") || n.includes("openai")) return "chatgpt";
+  if (/\bgemini\b|^google\b/.test(n)) return "gemini";
   return n.includes("claude") || n.includes("anthropic") ? "claude" : null;
 }
 
@@ -203,13 +210,13 @@ export const PASSI_CLAUDE_CONNETTORE: string[] = [
   "Fatto: il connettore vale anche nell'app Claude sul telefono e in Claude Desktop.",
 ];
 
-/** ChatGPT: connettore personalizzato in Modalità sviluppatore, accesso OAuth. */
+/** Collegamento personale da ChatGPT. */
 export const PASSI_CHATGPT: string[] = [
-  "Su chatgpt.com apri Impostazioni → Connettori (o «App e connettori») → Avanzate e attiva la «Modalità sviluppatore». Nei piani Business ed Enterprise può doverla abilitare l'amministratore dell'area di lavoro.",
-  "Torna in Connettori e premi «Crea» (o «Aggiungi connettore personalizzato»).",
-  "Nome: «Edilizia in Cloud» · URL del server MCP: quello qui sotto · Autenticazione: OAuth. Conferma che ti fidi dell'app e crea.",
-  "Si apre Edilizia in Cloud: entri con il tuo account e scegli azienda e livello.",
-  "In una nuova chat, dal «+» attiva la Modalità sviluppatore e scegli il connettore «Edilizia in Cloud».",
+  "Su chatgpt.com apri Plugin → Aggiungi → Aggiungi un server MCP personalizzato. Se vedi il menu Connettori, verifica la Modalità sviluppatore nelle impostazioni avanzate.",
+  "Inserisci il nome «Edilizia in Cloud», incolla l’URL qui sotto e scegli OAuth.",
+  "Verifica l’indirizzo del server, scegli «Crea come plugin» e poi «Connetti».",
+  "In Edilizia in Cloud controlla azienda e livello. Lascia disattivati gli invii se vuoi solo preparare i messaggi.",
+  "Apri il plugin e scegli «Prova in chat».",
 ];
 
 /**

@@ -6,7 +6,7 @@ import { funzionePareteDaVerificare } from "../../../../shared/planimetrie/model
 import { direzione, lunghezzaMuro, proiettaSuMuro } from "./geometria";
 
 export type ComandoCad = "taglia" | "estendi" | "offset";
-export const NOMI_COMANDI_CAD: Record<ComandoCad, string> = { taglia: "Taglia", estendi: "Estendi", offset: "Offset" };
+export const NOMI_COMANDI_CAD: Record<ComandoCad, string> = { taglia: "Taglia", estendi: "Estendi", offset: "Parete parallela" };
 
 export type AnteprimaCad =
   | { ok: true; muro: Muro; aggiungi: boolean; taglioEsistenteCm?: number; rimosso?: { p1: Punto; p2: Punto } }

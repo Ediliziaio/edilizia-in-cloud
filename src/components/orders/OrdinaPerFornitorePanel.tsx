@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { TestataSezione } from "./SezioneCommessa";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Package, Loader2, AlertTriangle, HardHat, ArrowRight, FileQuestion } from "lucide-react";
@@ -122,7 +123,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
         // Si atterra DENTRO l'ordine appena creato: il vecchio flusso faceva
         // cosi', e senza questa navigazione il click sembrava non fare nulla
         // (la riga sparisce dal pannello, ma e' un feedback troppo sottile).
-        toast.success(t("Bozza OdA creata per {fornitore} ({n} articoli)", { fornitore: supplierName(supplierId), n }));
+        toast.success(t(n === 1 ? "Bozza OdA creata per {fornitore} ({n} articolo)" : "Bozza OdA creata per {fornitore} ({n} articoli)", { fornitore: supplierName(supplierId), n }));
         navigate(`/azienda/ordini-acquisto/${poId}`);
       }
     },
@@ -236,32 +237,27 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-2xl border bg-card">
       {/* Testata: il quadro e l'azione che risparmia piu' tempo. Prima erano
           quattro bottoni primari identici in colonna: nessuna gerarchia e
           nessun modo di ordinare tutto insieme. */}
       {/* Con niente da comprare la testata direbbe solo «0 articoli · 0 fornitori». */}
-      {(gruppi.length > 0 || senzaFornitore.length > 0) && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/40 px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2 text-sm">
-          <Package className="h-4 w-4 shrink-0 text-blue-600" />
-          <span className="font-semibold">{t("Acquisti per fornitore")}</span>
-          <span className="text-muted-foreground">
-            {t(nArticoli === 1 ? "{n} articolo pronto" : "{n} articoli pronti", { n: nArticoli })} · {t(pronti.length === 1 ? "{n} fornitore" : "{n} fornitori", { n: pronti.length })}{canViewCosts && <> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(totale) })}</span></>}
-          </span>
-        </div>
-        {gruppi.length > 1 && canEditOrders && canViewCosts && !gruppi.some(([sid]) => blockedSuppliers.has(sid)) && (
-          <Button size="sm" className="shrink-0 gap-1.5" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
+      {(gruppi.length > 0 || senzaFornitore.length > 0) && <div className="border-b p-3 sm:px-4">
+        <TestataSezione livello="h3" icona={<Package />} titolo={t("Acquisti per fornitore")}
+          sotto={<>{t(nArticoli === 1 ? "{n} articolo pronto" : "{n} articoli pronti", { n: nArticoli })} · {t(pronti.length === 1 ? "{n} fornitore" : "{n} fornitori", { n: pronti.length })}{canViewCosts && <> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(totale) })}</span></>}</>}
+          azioni={gruppi.length > 1 && canEditOrders && canViewCosts && !gruppi.some(([sid]) => blockedSuppliers.has(sid)) && (
+          <Button size="sm" variant="outline" disabled={creatingAll || creaOda.isPending} onClick={creaTutti}>
             {creatingAll ? <Loader2 className="h-4 w-4 animate-spin" /> : <Package className="h-4 w-4" />}
             {t("Prepara tutte le bozze ({n})", { n: gruppi.length })}
           </Button>
-        )}
+        )} />
       </div>}
 
       {/* Una riga per fornitore: nome, articoli e totale sulla stessa linea,
           azione secondaria a destra. Il dettaglio delle righe sta gia'
           nell'elenco articoli qui sotto: non va ripetuto due volte. */}
       <div className="divide-y">
-        {!!unmapped.data?.length && <div className="p-3 bg-amber-50/60 dark:bg-amber-950/20 space-y-2 text-sm">
+        {!!unmapped.data?.length && <div className="p-3 space-y-2 text-sm">
           <p className="font-medium">{t("Ordini da riconciliare con gli articoli")}</p>
           <p className="text-xs text-muted-foreground">{t("Questi OdA contengono righe non collegate o sono vuoti. Verificali prima di creare altri ordini allo stesso fornitore: le quantità residue potrebbero essere già coperte.")}</p>
           <div className="flex flex-wrap gap-2">{unmapped.data.map(o => <Button key={o.id} size="sm" variant="outline" onClick={() => navigate(`/azienda/ordini-acquisto/${o.id}`)}>{t("Apri {numero}", { numero: o.oda_number })}</Button>)}</div>
@@ -270,7 +266,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
           const tot = gruppo.reduce((s2, i) => s2 + (Number(i.purchase_price) || 0) * (Number(i.quantity) || 0), 0);
           const busy = (creaOda.isPending && creatingFor === sid) || creatingAll;
           return (
-            <div key={sid} className="flex items-center justify-between gap-3 px-3 py-2">
+            <div key={sid} className="flex items-center justify-between gap-3 px-3 py-2 sm:px-4">
               <div className="min-w-0 flex-1 text-sm">
                 <span className="font-medium">{supplierName(sid)}</span>
                 {canViewCosts && <span className="text-muted-foreground"> · <span className="tabular-nums">{t("{importo} + IVA", { importo: eur.format(tot) })}</span></span>}
@@ -298,12 +294,12 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
           );
         })}
         {senzaFornitore.length > 0 && (
-          <div className="flex items-center gap-2 bg-amber-50/60 px-3 py-2 text-xs text-amber-700 dark:bg-amber-950/20 dark:text-amber-300">
+          <div className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-orange-800 dark:text-orange-300">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             {t(senzaFornitore.length === 1 ? "{n} articolo senza fornitore: assegnalo (matita sulla riga) per poterli ordinare." : "{n} articoli senza fornitore: assegnalo (matita sulla riga) per poterli ordinare.", { n: senzaFornitore.length })}
           </div>
         )}
-        {daVerificare.length > 0 && <div className="px-3 py-3 text-sm bg-amber-50/60 dark:bg-amber-950/20">
+        {daVerificare.length > 0 && <div className="px-3 py-3 text-sm">
           <p className="font-medium">{t("Da verificare prima di acquistare")}</p>
           <div className="mt-1 space-y-1">
             {[...perMotivo].map(([motivo, piani]) => (
@@ -313,7 +309,7 @@ export function OrdinaPerFornitorePanel({ orderId, orderCode, items }: PanelProp
                   {piani.map(p => (
                     <li key={p.item.id ?? p.item.name}>
                       {p.item.name}
-                      {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="ml-2 font-mono underline underline-offset-2">{o.oda_number}</Link>)}
+                      {p.ordini.map(o => <Link key={o.id} to={`/azienda/ordini-acquisto/${o.id}`} className="ml-2 underline underline-offset-2">{o.oda_number}</Link>)}
                     </li>
                   ))}
                 </ul>
@@ -494,8 +490,8 @@ export function PosaInLavorazioniBanner({ orderId, items }: BannerProps) {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50/60 px-3 py-2 dark:border-amber-900/50 dark:bg-amber-950/20">
-        <div className="flex min-w-0 items-center gap-2 text-sm text-amber-800 dark:text-amber-200">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-card px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2 text-sm text-orange-800 dark:text-orange-300">
           <HardHat className="h-4 w-4 shrink-0" />
           <span className="line-clamp-2">
             {candidati.length === 1
@@ -503,7 +499,7 @@ export function PosaInLavorazioniBanner({ orderId, items }: BannerProps) {
               : tr("{n} articoli sembrano manodopera: fra gli articoli il loro costo non entra nei conti della manodopera.", { n: candidati.length })}
           </span>
         </div>
-        <Button size="sm" variant="outline" className="shrink-0 gap-1.5 border-amber-400" onClick={() => setOpen(true)}>
+        <Button size="sm" variant="outline" className="shrink-0 gap-1.5 border-orange-400" onClick={() => setOpen(true)}>
           {tr("Sposta nelle Lavorazioni")} <ArrowRight className="h-3.5 w-3.5" />
         </Button>
       </div>

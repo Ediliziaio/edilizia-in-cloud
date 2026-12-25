@@ -55,7 +55,7 @@ function Carta({ c, vedeCosti }: { c: CartaAcquisto; vedeCosti: boolean }) {
       aria-label={c.tipo === "oda" ? t("Ordine {numero}", { numero: c.numero }) : t("Richiesta d'offerta {numero}", { numero: c.numero })}
       className={cn(
         "block rounded-lg border border-slate-200 bg-card p-2 text-xs shadow-sm transition-shadow hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        c.ritardo !== null && "border-orange-300",
+        c.ritardo !== null && "border-orange-200",
       )}
     >
       <PipelineCardHeading>
@@ -63,7 +63,7 @@ function Carta({ c, vedeCosti }: { c: CartaAcquisto; vedeCosti: boolean }) {
         <Link
           to={c.href}
           aria-label={c.tipo === "oda" ? t("Ordine {numero}", { numero: c.numero }) : t("Richiesta d’offerta {numero}", { numero: c.numero })}
-          className="min-w-0 flex-1 truncate font-mono font-semibold"
+          className="min-w-0 flex-1 truncate font-semibold"
           title={c.numero}
         >
           {c.numero}

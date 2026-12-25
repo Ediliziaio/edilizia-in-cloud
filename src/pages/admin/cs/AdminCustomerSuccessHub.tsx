@@ -8,11 +8,12 @@
  * come redirect verso il tab corrispondente.
  */
 import { lazy, Suspense } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import {
   TrendingUp,
   MessageSquare,
   LifeBuoy,
+  Building,
   ListChecks,
   BookOpen,
   HeartHandshake,
@@ -22,7 +23,8 @@ import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { Skeleton } from "@/components/ui/skeleton";
 
-import { AdminHubTabs } from "@/components/admin/AdminHubTabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 import GlobalTickets from "@/pages/admin/GlobalTickets";
 
 const AdminCSDashboard = lazy(() => import("@/pages/admin/AdminCSDashboard"));
@@ -43,6 +45,7 @@ function isValidTab(value: string | null): value is CSTab {
 export default function AdminCustomerSuccessHub() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { permissions, isLoading } = useSuperAdminPermissions();
+  const navigate = useNavigate();
 
   const tabParam = searchParams.get("tab");
   const requestedTab: CSTab = isValidTab(tabParam) ? tabParam : "assistenza";
@@ -115,21 +118,10 @@ export default function AdminCustomerSuccessHub() {
   };
 
   return (
-    <div className="space-y-3 pb-20 sm:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="flex items-center gap-2 text-xl font-semibold"><HeartHandshake className="h-5 w-5 text-primary" />Assistenza Clienti</h1>
-        {permissions.super_admin && <Link to="/admin/aziende" className="text-sm font-medium text-primary hover:underline">Apri elenco clienti</Link>}
-      </div>
-
-      <AdminHubTabs<CSTab>
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Sezioni assistenza clienti"
-        tabs={tabs}
-        className="[&>nav]:[scrollbar-width:thin] sm:[&>nav]:[scrollbar-width:none]"
-      />
-
-      <section role="tabpanel" id={`hub-panel-${activeTab}`} aria-labelledby={`hub-tab-${activeTab}`}>
+    <PaginaAzienda titolo="Assistenza Clienti" icona={HeartHandshake}
+      altre={permissions.super_admin ? [{ etichetta: "Apri elenco clienti", icona: Building, onSelect: () => navigate("/admin/aziende") }] : undefined}
+      schede={{ label: "Sezioni assistenza clienti", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as CSTab) }}>
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
         <Suspense fallback={<HubTabSkeleton />}>
           {activeTab === "cockpit" && <CockpitTab />}
           {activeTab === "dashboard" && <AdminCSDashboard />}
@@ -138,8 +130,8 @@ export default function AdminCustomerSuccessHub() {
           {activeTab === "onboarding" && <CustomerSuccess />}
           {activeTab === "playbook" && <PlaybooksPage />}
         </Suspense>
-      </section>
-    </div>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 

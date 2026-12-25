@@ -264,7 +264,7 @@ export function EmailAiCommandCenter({
           {totale > 0 ? (
             <>
               <span className="font-semibold tabular-nums">{t("{totale} priorità", { totale: String(totale ?? "") })}</span>
-              {metrics.priority > 0 && <span className="tabular-nums text-orange-700">{" "}{t("· {priority} urgenti", { priority: String(metrics.priority ?? "") })}</span>}
+              {metrics.priority > 0 && <span className="tabular-nums text-amber-700">{" "}{t("· {priority} urgenti", { priority: String(metrics.priority ?? "") })}</span>}
             </>
           ) : (
             <span className="font-semibold">{t("Regia email")}</span>

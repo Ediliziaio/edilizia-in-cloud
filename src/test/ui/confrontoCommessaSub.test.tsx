@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, beforeEach } from "vitest";
 import { ConfrontoSubappalto } from "@/components/orders/ConfrontoSubappalto";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
+import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
+setupRadixMenus();
 const stato = vi.hoisted(() => ({ mutate: vi.fn(), errore: false }));
 vi.mock("@/hooks/useConfrontoSubappalto", () => ({
   useConfrontoSubappalto: () => ({
@@ -25,9 +27,9 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canViewCosts: true, canEditOrders: true }),
 }));
 vi.mock("@/hooks/useStimeAFinire", () => ({
-  useStimeAFinire: () => ({
+  useStimeAFinire: (id: string) => ({
     isSuccess: true,
-    data: { companyId: "A", stime: { materiali: 30000 }, quando: {} },
+    data: { companyId: "A", stime: id === "008" ? {} : id === "008-stimata" ? { altri: 0 } : { materiali: 30000 }, quando: {} },
   }),
   useSalvaStimeAFinire: () => ({ mutate: stato.mutate }),
 }));
@@ -73,13 +75,13 @@ it("un errore non diventa un saldo a zero", () => {
   expect(screen.getByRole("alert")).toBeTruthy();
   expect(screen.queryByText("Fatturato netto")).toBeNull();
 });
-it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", () => {
+it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", async () => {
   const view = render(
     <PrevisioneFineLavori
       orderId="C"
       mostraMargini
       maturatoStimato={false}
-      impegniOda={19000}
+      impegniOda={{ materiali: 19000 }}
       subappaltiDaMaturare={0}
       quotaMensile={3000}
       ricavi={{ budget: 120000, maturati: 60000, finali: 120000 }}
@@ -98,11 +100,10 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
   expect(view.container.textContent).toContain("11.000,00");
   const grafico = screen.getByRole("group", { name: "Dal ricavo al risultato" });
   expect(grafico.textContent).toContain("11.000,00");
-  const select = screen.getByRole("combobox", { name: /Simula un ritardo/ });
-  fireEvent.change(select, { target: { value: "1" } });
+  await scegliNelMenu("Simula un ritardo", "Ritardo di 1 mese");
   expect(grafico.textContent).toContain("8.000,00");
   expect(view.container.textContent).toContain("6,67%");
-  fireEvent.change(select, { target: { value: "0" } });
+  await scegliNelMenu("Simula un ritardo", "Nessun ritardo");
   expect(view.container.textContent).toContain("11.000,00");
   expect(stato.mutate).not.toHaveBeenCalled();
 });
@@ -111,7 +112,7 @@ it("apre le lavorazioni nella stessa tabella senza modificare stime o totali", (
   const view = render(
     <PrevisioneFineLavori
       orderId="C" mostraMargini maturatoStimato={false}
-      impegniOda={0} subappaltiDaMaturare={12600}
+      impegniOda={{ materiali: 0 }} subappaltiDaMaturare={12600}
       ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
       struttura={{ budget: null, maturata: null, futura: null }}
       righe={[{ key: "subappalti", label: "Subappalti e ditte", gruppo: "diretti", preventivo: 16500, consuntivo: 5400 }]}
@@ -139,7 +140,7 @@ it("gli ordini aperti non riappaiono tra gli acquisti maturati", () => {
   render(
     <PrevisioneFineLavori
       mostraMargini maturatoStimato={false}
-      impegniOda={19000} subappaltiDaMaturare={0}
+      impegniOda={{ materiali: 19000 }} subappaltiDaMaturare={0}
       ricavi={{ budget: 85000, maturati: 30000, finali: 85000 }}
       struttura={{ budget: null, maturata: null, futura: null }}
       righe={[{ key: "materiali", label: "Materiali", gruppo: "diretti", preventivo: 70000, consuntivo: 67000 }]}
@@ -164,5 +165,76 @@ it("mantiene la bozza passando fra contratto, SAL e lavorazioni senza salvare", 
   expect(screen.getByText("Fatture e note di credito · 0")).toBeTruthy();
   fireEvent.keyDown(scheda("Contratto"), { key: "Enter" });
   expect((screen.getByLabelText("Budget interno (€)") as HTMLInputElement).value).toBe("16500,00");
+  expect(stato.mutate).not.toHaveBeenCalled();
+});
+
+it("008 distingue la perdita già a budget dallo scostamento, anche nella vista ad oggi", () => {
+  const renderizza = (visibile: boolean, orderId = "008-stimata") => <PrevisioneFineLavori key={orderId}
+    orderId={orderId} mostraMargini={visibile} maturatoStimato={false} impegniOda={{ materiali: 11748 }} subappaltiDaMaturare={0}
+    ricavi={{ budget: 15800, maturati: null, finali: 15800 }}
+    struttura={{ budget: null, maturata: null, futura: null }}
+    righe={[
+      { key: "materiali", label: "Materiali", preventivo: 15248, consuntivo: 15248, gruppo: "diretti" },
+      { key: "altri", label: "Altro", preventivo: 1131.33, consuntivo: 1131.33, gruppo: "diretti" },
+    ]} />;
+  const vista = render(renderizza(true));
+  expect(vista.container.textContent).toContain("Perdita diretta prevista · 579,33");
+  fireEvent.click(screen.getByRole("button", { name: "Fine lavori" }));
+  expect(vista.container.textContent).toContain("Perdita a budget");
+  expect(vista.container.textContent).toContain("16.379,33");
+  vista.rerender(renderizza(false));
+  expect(vista.container.textContent).not.toContain("Perdita diretta prevista");
+  expect(vista.container.textContent).not.toContain("Perdita a budget");
+  // Senza la stima, la voce che ha finito il budget a lavori in corso tiene aperto il finale.
+  vista.rerender(renderizza(true, "008"));
+  expect(vista.container.textContent).toContain("Perdita minima sui costi noti · 579,33");
+  expect(vista.container.textContent).toContain("Per chiudere il finale manca la stima di: Altro.");
+  fireEvent.click(screen.getByRole("button", { name: "Fine lavori" }));
+  expect(vista.container.textContent).toContain("Perdita minima sui costi noti · 579,33");
+  const limite = screen.getByRole("cell", { name: /^≤ -?−?579,33/ });
+  expect(limite.className).toContain("text-red-700");
+  expect(vista.container.textContent).toMatch(/≥ 16\.379,33/);
+  fireEvent.click(screen.getByRole("button", { name: "Margine diretto" }));
+  fireEvent.click(screen.getByRole("button", { name: "Come si calcola" }));
+  expect(screen.getByRole("dialog").textContent).toMatch(/≤ .?579,33/);
+});
+
+it("con la struttura nota la perdita minima la comprende, anche se il margine diretto resta positivo", () => {
+  const vista = render(<PrevisioneFineLavori orderId="008" mostraMargini maturatoStimato={false} impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
+    ricavi={{ budget: 1000, maturati: 500, finali: 1000 }} struttura={{ budget: 300, maturata: 100, futura: 200 }}
+    righe={[{ key: "manodopera", label: "Manodopera", preventivo: 900, consuntivo: 900, gruppo: "diretti" }]} />);
+  expect(vista.container.textContent).toContain("Perdita minima dopo struttura · 200,00");
+  expect(vista.container.textContent).toMatch(/≤ .?200,00/);
+});
+
+it("a fine lavori nasconde la stima a zero ma permette di aprirla senza salvare", () => {
+  render(<PrevisioneFineLavori orderId="008" mostraMargini lavoriTerminati maturatoStimato={false}
+    impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0} ricavi={{budget:100,maturati:100,finali:100}}
+    struttura={{budget:0,maturata:0,futura:0}}
+    righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />);
+  fireEvent.click(screen.getByRole("button", {name:"Materiali"}));
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  fireEvent.click(screen.getByRole("button", {name:/Aggiungi spesa a finire/}));
+  expect(screen.getByRole("spinbutton")).toHaveAttribute("placeholder","0");
+  expect(stato.mutate).not.toHaveBeenCalled();
+});
+
+it("mantiene la voce aperta quando il conto si rimonta, senza trasferire stime o aperture ad altre commesse", () => {
+  const commessa = { chiave: "A-008", voci: new Set<string>() };
+  const vista = (aperturaConto: typeof commessa) => <PrevisioneFineLavori aperturaConto={aperturaConto}
+    orderId="008" mostraMargini lavoriTerminati maturatoStimato={false} impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
+    ricavi={{budget:100,maturati:100,finali:100}} struttura={{budget:0,maturata:0,futura:0}}
+    righe={[{key:"materiali",label:"Materiali",preventivo:80,consuntivo:60,gruppo:"diretti"}]} />;
+  const voce = () => screen.getByRole("button", {name:"Materiali"});
+  const prima = render(vista(commessa));
+  fireEvent.click(voce());
+  fireEvent.click(screen.getByRole("button", {name:/Aggiungi spesa a finire/}));
+  prima.unmount();
+  const seconda = render(vista(commessa));
+  expect(voce()).toHaveAttribute("aria-expanded", "true");
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+  seconda.unmount();
+  render(vista({chiave:"B-008",voci:new Set()}));
+  expect(voce()).toHaveAttribute("aria-expanded", "false");
   expect(stato.mutate).not.toHaveBeenCalled();
 });

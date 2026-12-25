@@ -51,7 +51,7 @@ describe('computo creato in chat → salvataggio nativo → nuova apertura della
     await waitFor(()=>expect(review).toBeEnabled());
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     fireEvent.click(review);
-    expect(within(screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'})).getAllByRole('listitem')).toHaveLength(1);
+    expect(within(screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'})).getAllByRole('spinbutton',{name:/^Prezzo voce/})).toHaveLength(1);
     expect(native.voci.map(row=>row.prezzo)).toEqual(incomplete?['','']:['25','80']);
     expect(native.voci[1].quantita).toBe(incomplete?'':'6');
   },30000);

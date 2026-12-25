@@ -326,16 +326,16 @@ export function CappelloAree({
                 (barra.current?.children[destinazione] as HTMLElement | undefined)?.focus({ preventScroll: true });
               }}
               className={cn(
-                "-mb-px flex shrink-0 items-center gap-2.5 border-b-2 px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "flex shrink-0 items-center gap-2.5 rounded-xl border px-3 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 selezionata
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  ? "border-orange-100 bg-orange-50 text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
+                  : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               <span
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-lg",
-                  selezionata ? "bg-primary text-primary-foreground" : "bg-background ring-1 ring-border",
+                  selezionata ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background ring-1 ring-border",
                 )}
               >
                 <Icona className="h-4 w-4" aria-hidden="true" />
@@ -591,7 +591,7 @@ function ContenutoTipologia({
                 className={cn(
                   "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                   selezionata
-                    ? "border-primary bg-primary text-primary-foreground"
+                    ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                     : "bg-background hover:border-primary/50 hover:bg-muted",
                   l.fonte === "altri" && !selezionata && "border-dashed",
                 )}
@@ -601,7 +601,7 @@ function ContenutoTipologia({
                   <span
                     className={cn(
                       "rounded px-1 text-[11px] font-semibold tabular-nums",
-                      selezionata ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground",
+                      selezionata ? "bg-orange-100 dark:bg-orange-500/25" : "bg-muted text-muted-foreground",
                     )}
                   >
                     {scostamento}
@@ -950,7 +950,7 @@ function TabellaProdotti({
         {filtri.map(([key, label]) => (
           <button type="button" key={key} aria-pressed={attivo === key}
             disabled={key === "schede" && !documenti}
-            className="rounded-md px-2.5 py-1.5 hover:bg-muted aria-pressed:bg-primary aria-pressed:text-primary-foreground disabled:opacity-50"
+            className="rounded-md px-2.5 py-1.5 hover:bg-muted aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300 disabled:opacity-50"
             onClick={() => setFiltro(key)}>
             {label} · {key === "schede" && !documenti ? "—" : prodotti.filter(p => passa(p, key)).length}
           </button>
@@ -1399,7 +1399,7 @@ function StatoVuoto({
       <p className="font-medium">{titolo}</p>
       <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">{testo}</p>
       {azione && (
-        <Button size="sm" className="mt-4" onClick={azione.onClick}>
+        <Button size="sm" variant="outline" className="mt-4" onClick={azione.onClick}>
           <Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />
           {azione.etichetta}
         </Button>

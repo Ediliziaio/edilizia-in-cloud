@@ -1,6 +1,7 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { FiscalSourceViewer } from "@/components/fatturazione/FiscalSourceViewer";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -18,14 +19,13 @@ import { formatCurrency } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { FiscalLegacyRedirect } from "@/components/fatturazione/FiscalWorkspace";
 import { FiscalQueryState } from "@/components/fatturazione/FiscalQueryState";
-import {
-  FiscalSectionHeader,
-  FiscalMetric,
-} from "@/components/fatturazione/FiscalSectionLayout";
+import { FiscalSectionHeader } from "@/components/fatturazione/FiscalSectionLayout";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { Button } from "@/components/ui/button";
-import { Printer, FileSpreadsheet } from "lucide-react";
+import { FileSpreadsheet, Percent, Printer } from "lucide-react";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { htmlRegistroIva, righeExcelIva } from "@/lib/contabilita/registroIva";
 import { periodoInLettere } from "@/lib/contabilita/registroPrimaNota";
@@ -142,10 +142,17 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     projectionRows = filtered.length - documentedRows,
     pages = Math.max(1, Math.ceil(filtered.length / 50)),
     current = Math.min(page, pages - 1);
+  // Colonne che servono solo a una parte dei documenti: compaiono quando c'è qualcosa da scriverci.
+  const conRicezione = filtered.some((r) => r.side === "acquisti");
+  const conDetraibile = filtered.some((r) => r.deductible !== undefined);
+  // Vendite e acquisti insieme non si sommano: una è IVA a debito, l'altra a credito.
+  const ivaDeiRisultati = side === "tutti"
+    ? (["vendite", "acquisti"] as const).map((s) => `${tr(s)} ${tr(money(fiscalTotals(filtered.filter((r) => r.side === s)).tax))}`).join(", ")
+    : tr(money(totals.tax));
   const iva = useLiquidazioneIVA();
   // Prima dei return qui sotto: un hook dopo un return anticipato manda in errore la pagina.
   const [stampa, setStampa] = useState<string | null>(null);
-  const anagrafica = useAnagraficaAzienda();
+  const intestazione = useIntestazioneAzienda();
   // La norma del titolo di inapplicabilità sta sui codici IVA dell'azienda (L17):
   // finché non sono caricati, la stampa usa l'insieme standard.
   const ivaCodici = useIvaCodici();
@@ -170,17 +177,6 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
   // Stampa ed Excel del registro (09/11/2026): prima si poteva solo esportare
   // un CSV senza intestazione, e chi porta il trimestre al commercialista si
   // trovava numeri senza di chi sono né di che periodo.
-  const intestazione = {
-    ragione_sociale: anagrafica.data?.ragione_sociale ?? "",
-    partita_iva: anagrafica.data?.partita_iva ?? null,
-    codice_fiscale: anagrafica.data?.codice_fiscale ?? null,
-    indirizzo_via: anagrafica.data?.indirizzo_via ?? null,
-    indirizzo_numero_civico: anagrafica.data?.indirizzo_numero_civico ?? null,
-    indirizzo_cap: anagrafica.data?.indirizzo_cap ?? null,
-    indirizzo_comune: anagrafica.data?.indirizzo_comune ?? null,
-    indirizzo_provincia: anagrafica.data?.indirizzo_provincia ?? null,
-    logo_url: anagrafica.data?.logo_url ?? null,
-  };
   const apriStampa = () =>
     setStampa(htmlRegistroIva({ azienda: intestazione, righe: filtered, lato: side, dal: p.dal, al: p.al, sezionale: registri.perSezionale.get(sezionale)?.nome, codici: ivaCodici.codici.length ? ivaCodici.codici : null }));
   const scaricaExcel = async () => {
@@ -267,7 +263,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {stampa && (
         <PrintPreviewModal
           open
@@ -284,67 +280,55 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           <>{tr("Dal {dal} al {al} · valori delle fatture presenti, non una liquidazione fiscale approvata.", { dal: String(fiscalDate(p.dal) ?? ""), al: String(fiscalDate(p.al) ?? "") })}</>
         }
         actions={
-          // Dentro Contabilità generale la liquidazione è la linguetta accanto: il pulsante era un doppione.
-          dentroContabilita ? undefined : (
-            <Button size="sm" className="h-8 px-2.5 text-xs" onClick={() => p.set({ sezione: "contabilita", vista: "iva" })}>
-              {tr("Vai alla liquidazione IVA")}
+          <>
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" disabled={!filtered.length} onClick={apriStampa}>
+              <Printer className="mr-1.5 h-3.5 w-3.5" />{tr("Stampa")}
             </Button>
-          )
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" disabled={!filtered.length} onClick={() => { void scaricaExcel(); }}>
+              <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5" />Excel
+            </Button>
+            <Button size="sm" variant="outline" className="h-8 px-2.5 text-xs" onClick={exportCsv}
+              disabled={!filtered.length || filtered.some((r) => r.tax === null || r.base === null)}>
+              {tr("Esporta CSV")}
+            </Button>
+            <GestioneSezionaliIva company={company} registri={registri} />
+            {registri.puoScrivere && side !== "tutti" && <AssegnaProtocolliIva righe={filtered} lato={side} registri={registri} />}
+            {/* Niente «Vai alla liquidazione»: è già la voce accanto, in Fiscalità e in Contabilità generale. */}
+          </>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-3">
+      <OperationalSummary compatto fascia label={tr("Registro IVA documentale")} title={tr("Riepilogo")} icon={Percent}>
         {(["vendite", "acquisti"] as const).map((s) => {
           const t = fiscalTotals(rows.filter((r) => r.side === s));
           return (
-            <FiscalMetric
+            <OperationalSummaryMetric
               key={s}
               label={tr("IVA documenti {s}", { s: String(s ?? "") })}
               value={tr(money(t.tax))}
+              hint={tr(t.count === 1 ? "{n} documento · imponibile {imponibile} · proiezioni RC escluse" : "{n} documenti · imponibile {imponibile} · proiezioni RC escluse", { n: t.count, imponibile: tr(money(t.base)) })}
+              tone="blue"
+              active={side === s && !onlyIssues && !selectedGroup}
               onClick={() => {
-                p.set({
-                  registro: s,
-                  filtro_iva: "tutti",
-                  gruppo_iva: "",
-                  q_iva: "",
-                });
+                p.set({ registro: s, filtro_iva: "tutti", gruppo_iva: "", q_iva: "" });
                 setPage(0);
               }}
-              active={side === s && !onlyIssues && !selectedGroup}
-              description={
-                <>
-                  {tr(t.count === 1 ? "{n} documento · imponibile {imponibile} · proiezioni RC escluse" : "{n} documenti · imponibile {imponibile} · proiezioni RC escluse", { n: t.count, imponibile: tr(money(t.base)) })}
-                </>
-              }
             />
           );
         })}
-        <FiscalMetric
-          label={tr("Qualità dei dati")}
-          warning
+        <OperationalSummaryMetric
+          label={tr("Da verificare")}
+          value={issues.length}
+          hint={tr("Gli importi presenti non attestano detraibilità, esigibilità o adempimento.")}
+          tone={issues.length > 0 ? "orange" : "blue"}
+          active={onlyIssues}
           onClick={() => {
-            p.set({
-              registro: "tutti",
-              filtro_iva: "verificare",
-              gruppo_iva: "",
-              q_iva: "",
-            });
+            p.set({ registro: "tutti", filtro_iva: "verificare", gruppo_iva: "", q_iva: "" });
             setPage(0);
           }}
-          active={onlyIssues}
-          value={
-            <>
-              {tr(issues.length === 1 ? "{n} documento da verificare" : "{n} documenti da verificare", { n: issues.length })}
-            </>
-          }
-          description={tr("Gli importi presenti non attestano detraibilità, esigibilità o adempimento.")}
         />
-      </div>
-      {issues.length > 0 && (
-        <details className="rounded-xl border bg-white p-4">
-          <summary className="cursor-pointer text-sm font-medium">
-            {tr("Controlli e dati mancanti")}
-          </summary>
-          <ul className="mt-3 max-h-56 space-y-2 overflow-auto text-sm">
+        {issues.length > 0 && (
+        <AvvisoInRiga testo={tr("Controlli e dati mancanti")}>
+          <ul className="space-y-2">
             {issues.map((r) => (
               <li key={r.id}>
                 <FiscalSourceViewer
@@ -358,64 +342,44 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
               </li>
             ))}
           </ul>
-        </details>
-      )}
-      {/* Due righe (24/11/2026): sopra quello che si usa ogni volta (registro, ricerca, stampa ed export),
-          sotto i filtri e le azioni rare. Prima nove comandi mescolati in una riga sola. */}
+        </AvvisoInRiga>
+        )}
+      </OperationalSummary>
       {(registri.protocolli.isError || registri.sezionali.isError) && <p role="alert" className="text-sm text-destructive">{tr("Protocolli IVA non disponibili.")} <button className="underline" onClick={() => void registri.ricarica()}>{tr("Riprova")}</button></p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label={tr("Registri IVA")} className="flex flex-wrap gap-1">
-          {(["vendite", "acquisti", "tutti"] as const).map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              role="tab"
-              aria-selected={side === s}
-              variant={side === s ? "default" : "outline"}
-              onClick={() => {
-                p.set({ registro: s, gruppo_iva: "" });
-                setSezionale("tutti");
-                setPage(0);
-              }}
-            >
-              {s === "tutti" ? tr("Tutti i documenti") : tr("Registro {s}", { s: String(s ?? "") })}
-            </Button>
-          ))}
+      <BarraElenco
+        label={tr("Filtri")}
+        destra={
+          <VisteElenco
+            comeSchede
+            label={tr("Registri IVA")}
+            valore={side}
+            onCambia={(s) => {
+              p.set({ registro: s, gruppo_iva: "" });
+              setSezionale("tutti");
+              setPage(0);
+            }}
+            viste={(["vendite", "acquisti", "tutti"] as const).map((s) => ({
+              id: s,
+              nome: s === "tutti" ? tr("Tutti i documenti") : tr("Registro {s}", { s: String(s ?? "") }),
+            }))}
+          />
+        }
+      >
+        <div className={RICERCA_ELENCO}>
+          <Input
+            className="h-8 text-xs"
+            aria-label={tr("Cerca nel registro IVA")}
+            placeholder={tr("Numero o controparte…")}
+            value={search}
+            onChange={(e) => {
+              p.set({ q_iva: e.target.value }, true);
+              setPage(0);
+            }}
+          />
         </div>
-        <Input
-          className="h-8 w-72 max-w-full text-xs max-sm:w-full"
-          aria-label={tr("Cerca nel registro IVA")}
-          placeholder={tr("Numero o controparte…")}
-          value={search}
-          onChange={(e) => {
-            p.set({ q_iva: e.target.value }, true);
-            setPage(0);
-          }}
-        />
-        <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={!filtered.length} onClick={apriStampa}>
-          <Printer className="mr-2 h-4 w-4" />{tr("Stampa")}
-        </Button>
-        <Button size="sm" variant="outline" disabled={!filtered.length} onClick={() => { void scaricaExcel(); }}>
-          <FileSpreadsheet className="mr-2 h-4 w-4" />Excel
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={
-            !filtered.length ||
-            filtered.some((r) => r.tax === null || r.base === null)
-          }
-          onClick={exportCsv}
-        >
-          {tr("Esporta CSV")}
-        </Button>
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
         <UniformSelect
           aria-label={tr("Aliquota")}
-          className="h-8 rounded-md border bg-background px-2 text-xs"
+          className="h-8 w-auto rounded-md border bg-background px-2 text-xs"
           value={aliquota}
           onChange={(e) => {
             setAliquota(e.target.value);
@@ -427,14 +391,10 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
             <option key={a} value={a}>{a}</option>
           ))}
         </UniformSelect>
-        <UniformSelect aria-label={tr("Sezionale IVA")} className="h-8 rounded-md border bg-background px-2 text-xs" value={sezionale} onChange={e => { setSezionale(e.target.value); setPage(0); }}>
+        <UniformSelect aria-label={tr("Sezionale IVA")} className="h-8 w-auto rounded-md border bg-background px-2 text-xs" value={sezionale} onChange={e => { setSezionale(e.target.value); setPage(0); }}>
           <option value="tutti">{tr("Tutti i sezionali")}</option><option value="non_assegnato">{tr("Senza protocollo")}</option>{(registri.sezionali.data ?? []).filter(s => side === "tutti" || s.lato === side).map(s => <option key={s.id} value={s.id}>{s.codice} · {s.nome}</option>)}
         </UniformSelect>
-        <span className="ml-auto flex flex-wrap items-center gap-2">
-          <GestioneSezionaliIva company={company} registri={registri} />
-          {registri.puoScrivere && side !== "tutti" && <AssegnaProtocolliIva righe={filtered} lato={side} registri={registri} />}
-        </span>
-      </div>
+      </BarraElenco>
       {(search || onlyIssues || selectedGroup) && (
         <p className="text-xs text-muted-foreground">
           {tr("La ricerca filtra l’elenco; i riepiloghi in alto si riferiscono all’intero periodo.")}{" "}
@@ -513,12 +473,19 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           <thead className="bg-slate-50">
             <tr>
               {[
-                "Documento / controparte",
-                "Protocollo / sezionale",
-                "Data / periodo",
+                "Documento",
+                "Controparte",
+                "Protocollo",
+                "Sezionale",
+                "Registrazione",
+                "Data",
+                "Periodo",
+                ...(conRicezione ? ["Ricezione"] : []),
                 "Imponibile",
                 "IVA",
-                "Aliquota / natura",
+                ...(conDetraibile ? ["IVA detraibile"] : []),
+                "Aliquota",
+                "Natura",
                 "Verifica",
               ].map((h) => (
                 <th key={h} className="p-3 font-medium">
@@ -538,35 +505,20 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
                     date={r.date}
                     origin={r.origin}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {r.counterparty}
-                  </p>
                 </td>
-                <td className="p-3 whitespace-nowrap">{r.synthetic ? <span className="text-xs text-muted-foreground">{tr("Proiezione RC")}</span> : <><AssegnaProtocolliIva righe={[r]} lato={r.side} registri={registri} singolo /><p className="text-xs text-muted-foreground">{r.section}{r.registrationDate ? ` · ${fiscalDate(r.registrationDate)}` : ""}</p></>}</td>
-                <td className="p-3 whitespace-nowrap">
-                  {fiscalDate(r.date)}
-                  {r.periodDate !== r.date && (
-                    <p className="text-xs text-muted-foreground">{tr("Periodo {periodDate}", { periodDate: String(fiscalDate(r.periodDate) ?? "") })}</p>
-                  )}
-                  {r.side === "acquisti" && (
-                    <p className="text-xs text-muted-foreground">
-                      {fiscalReceivedLabel(r)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3 whitespace-nowrap">{tr(money(r.base))}</td>
-                <td className="p-3 whitespace-nowrap">
-                  {tr(money(r.tax))}
-                  {r.deductible !== undefined && <p className="text-xs text-amber-700">{tr("Detraibile {deductible}%", { deductible: String(r.deductible ?? "") })}</p>}
-                </td>
-                <td className="p-3">
-                  {r.rate === null ? tr("Da verificare") : r.rate + "%"}
-                  <p className="text-xs text-muted-foreground">
-                    {r.nature || "—"}
-                    {r.exigibility === "S" ? ` ${tr("· Split payment")}` : ""}
-                  </p>
-                </td>
-                <td className="max-w-xs p-3 text-xs text-muted-foreground">
+                <td className="p-3">{r.counterparty}</td>
+                <td className="px-3 py-1">{r.synthetic ? <span className="text-xs text-muted-foreground">{tr("Proiezione RC")}</span> : <AssegnaProtocolliIva righe={[r]} lato={r.side} registri={registri} singolo />}</td>
+                <td className="p-3 text-muted-foreground">{r.synthetic ? "—" : r.section || "—"}</td>
+                <td className="p-3 text-muted-foreground">{!r.synthetic && r.registrationDate ? fiscalDate(r.registrationDate) : "—"}</td>
+                <td className="p-3">{fiscalDate(r.date)}</td>
+                <td className="p-3 text-muted-foreground">{r.periodDate !== r.date ? fiscalDate(r.periodDate) : "—"}</td>
+                {conRicezione && <td className="p-3 text-xs text-muted-foreground">{r.side === "acquisti" ? fiscalReceivedLabel(r).replace(/^Ricezione /, "") : "—"}</td>}
+                <td className="p-3">{tr(money(r.base))}</td>
+                <td className="p-3">{tr(money(r.tax))}</td>
+                {conDetraibile && <td className="p-3">{r.deductible !== undefined ? `${r.deductible}%` : "—"}</td>}
+                <td className="p-3">{r.rate === null ? tr("Da verificare") : r.rate + "%"}</td>
+                <td className="p-3 text-muted-foreground">{r.nature || "—"}{r.exigibility === "S" ? ` ${tr("· Split payment")}` : ""}</td>
+                <td className="p-3 text-xs text-muted-foreground">
                   {r.synthetic && r.id.startsWith("int-v:")
                     ? tr("Integrazione ricevuta · la stessa IVA è anche a debito (conteggiata nel prospetto)")
                     : r.synthetic
@@ -598,7 +550,7 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
             </>
           )}
           {(search || onlyIssues || selectedGroup) && (
-            <>{" "}{tr("· IVA dei risultati: {tax}", { tax: String(tr(money(totals.tax)) ?? "") })}</>
+            <>{" "}{tr("· IVA dei risultati: {tax}", { tax: ivaDeiRisultati })}</>
           )}
         </p>
         <div className="flex items-center gap-2">

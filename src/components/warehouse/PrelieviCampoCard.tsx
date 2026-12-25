@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { queryKeys } from "@/lib/queryKeys";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -31,7 +32,7 @@ export function PrelieviCampoCard() {
   const companyId = effectiveCompany?.id ?? null;
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  const { data: prelievi = [], isLoading } = useQuery({
+  const { data: prelievi = [], isLoading, isError, refetch } = useQuery({
     queryKey: ["prelievi-campo-attesa", companyId],
     enabled: !!companyId,
     staleTime: 15_000,
@@ -97,67 +98,69 @@ export function PrelieviCampoCard() {
     onSettled: () => setBusyId(null),
   });
 
-  // Nessun prelievo in attesa: card silenziosa (non ingombra la pagina).
-  if (!isLoading && prelievi.length === 0) return null;
+  // Un elenco non letto non è un elenco vuoto.
+  if (isError && prelievi.length === 0) return (
+    <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+      {t("Impossibile caricare i prelievi.")}
+      <Button type="button" size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button>
+    </p>
+  );
+  // Nessun prelievo in attesa, o elenco ancora in arrivo: il riquadro non compare. Aprirsi vuoto e poi sparire
+  // faceva saltare la pagina a ogni ingresso.
+  if (isLoading || prelievi.length === 0) return null;
 
   return (
     <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <PackageCheck className="h-5 w-5 text-amber-600" />
+          <PackageCheck className="h-5 w-5 text-orange-600" />
           {t("Prelievi da cantiere")}
-          <Badge className="bg-amber-100 text-amber-700">{prelievi.length}</Badge>
+          <Badge className="bg-orange-50 text-orange-800">{prelievi.length}</Badge>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        {isLoading ? (
-          <div className="flex justify-center py-4"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
-        ) : (
-          <>
-            {daConfermare.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da confermare")}</p>
-                {daConfermare.map((p) => {
-                  const busy = busyId === p.id && azione.isPending;
-                  return (
-                    <div key={p.id} className="rounded-xl border p-3">
-                      <RigaTesta p={p} operai={operai} commesse={commesse} />
-                      <div className="mt-3 flex gap-2">
-                        <Button size="sm" variant="outline" className="flex-1 gap-1.5 text-destructive" disabled={busy}
-                                onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "rifiuta" }); }}>
-                          <X className="h-4 w-4" /> {t("Rifiuta")}
-                        </Button>
-                        <Button size="sm" className="flex-1 gap-1.5" disabled={busy}
-                                onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva" }); }}>
-                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t("Approva")}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+        {daConfermare.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Da confermare")}</p>
+            {daConfermare.map((p) => {
+              const busy = busyId === p.id && azione.isPending;
+              return (
+                <div key={p.id} className="rounded-xl border p-3">
+                  <RigaTesta p={p} operai={operai} commesse={commesse} />
+                  <div className="mt-3 flex gap-2">
+                    <Button size="sm" variant="outline" className="flex-1 gap-1.5 text-destructive" disabled={busy}
+                            onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "rifiuta" }); }}>
+                      <X className="h-4 w-4" /> {t("Rifiuta")}
+                    </Button>
+                    <Button size="sm" className="flex-1 gap-1.5" disabled={busy}
+                            onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "approva" }); }}>
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {t("Approva")}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
-            {ddtDaGenerare.length > 0 && (
-              <div className="space-y-3">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("DDT richiesti dal cantiere")}</p>
-                {ddtDaGenerare.map((p) => {
-                  const busy = busyId === p.id && azione.isPending;
-                  return (
-                    <div key={p.id} className="rounded-xl border p-3">
-                      <RigaTesta p={p} operai={operai} commesse={commesse} />
-                      <div className="mt-3">
-                        <Button size="sm" className="w-full gap-1.5" disabled={busy}
-                                onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "genera_ddt" }); }}>
-                          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {t("Genera DDT")}
-                        </Button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </>
+        {ddtDaGenerare.length > 0 && (
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("DDT richiesti dal cantiere")}</p>
+            {ddtDaGenerare.map((p) => {
+              const busy = busyId === p.id && azione.isPending;
+              return (
+                <div key={p.id} className="rounded-xl border p-3">
+                  <RigaTesta p={p} operai={operai} commesse={commesse} />
+                  <div className="mt-3">
+                    <Button size="sm" className="w-full gap-1.5" disabled={busy}
+                            onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "genera_ddt" }); }}>
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {t("Genera DDT")}
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         )}
       </CardContent>
     </Card>
@@ -179,7 +182,7 @@ function RigaTesta({ p, operai, commesse }: {
         {(p.righe ?? []).map((r, i) => (
           <li key={i} className="flex items-center justify-between gap-2">
             <span className="min-w-0 truncate">{r.name}</span>
-            <span className="shrink-0 font-semibold tabular-nums">× {r.quantita}</span>
+            <span className="shrink-0 font-semibold tabular-nums">× {formattaQuantitaMovimento(Number(r.quantita))}{r.unita ? ` ${r.unita}` : ""}</span>
           </li>
         ))}
       </ul>

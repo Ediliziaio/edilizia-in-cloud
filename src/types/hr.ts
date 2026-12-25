@@ -4,7 +4,7 @@ export type OrarioTipo = "fisso" | "flessibile" | "turnista" | "standard" | "tur
 export type TimbraturaTipo = "entrata" | "uscita" | "pausa_inizio" | "pausa_fine" | "inizio_pausa" | "fine_pausa" | "missione_start" | "missione_end";
 export type TimbrataFonte = "web" | "app" | "nfc" | "qr" | "manuale" | "badge" | "admin";
 export type GiornataStato = "presente" | "assente" | "ferie" | "permesso" | "malattia" | "smart_working" | "trasferta" | "festivita" | "infortunio" | "maternita" | "paternita" | "lutto" | "rol" | "non_lavorativo" | "missione";
-export type RichiestaTipo = "ferie" | "permesso" | "malattia" | "straordinario" | "cambio_turno" | "rimborso" | "altro" | "rol" | "infortunio" | "maternita" | "paternita" | "lutto" | "smart_working" | "trasferta" | "formazione" | "rettifica_timbratura" | "segnalazione";
+export type RichiestaTipo = "ferie" | "permesso" | "malattia" | "straordinario" | "cambio_turno" | "rimborso" | "altro" | "rol" | "infortunio" | "maternita" | "paternita" | "lutto" | "smart_working" | "trasferta" | "formazione" | "rettifica_timbratura" | "segnalazione" | "legge_104" | "sciopero" | "congedo_studio";
 export type RichiestaStato = "in_attesa" | "approvata" | "rifiutata" | "annullata" | "revocata";
 
 export interface HrSede {
@@ -46,6 +46,8 @@ export interface HrProfilo {
   indirizzo: string | null;
   iban: string | null;
   foto_url: string | null;
+  /** C'è solo dopo la migrazione 20291227090000. */
+  provincia_residenza?: string | null;
   data_assunzione: string | null;
   data_cessazione: string | null;
   tipo_contratto: TipoContratto;
@@ -261,6 +263,13 @@ export interface HrRichiesta {
   approvata_il: string | null;
   note_risposta: string | null;
   allegato_url: string | null;
+  // Dalla migrazione 20291231090000: finché non è applicata queste colonne non arrivano.
+  rettifica_entrata?: string | null;
+  rettifica_uscita?: string | null;
+  proposta_stato?: "in_attesa" | "accettata" | "rifiutata" | null;
+  proposta_inizio?: string | null;
+  proposta_fine?: string | null;
+  proposta_nota?: string | null;
   created_at: string;
   updated_at: string;
   // joined

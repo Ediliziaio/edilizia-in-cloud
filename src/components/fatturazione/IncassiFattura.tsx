@@ -78,7 +78,7 @@ export function IncassiFattura({ doc, pagabile }: Props) {
         puoAbbinare={abbinabile&&(!payments.scoped||payments.link)}
         onSegnaPagata={() => setPagaAperto(true)}
         onAbbina={() => setAbbinaAperto(true)}
-        puoAnnullare={()=>!payments.scoped||payments.reverseReceipt}
+        puoAnnullare={()=>payments.reverseReceipt}
         onAnnulla={(i) => annulla.mutate(i.id)}
         annullaInCorso={annulla.isPending}
       />
@@ -96,8 +96,11 @@ export function IncassiFattura({ doc, pagabile }: Props) {
 export function IncassiFatturaImportata({
   invoiceId,
   stato,
+  soloLettura = false,
 }: {
   invoiceId: string;
+  /** Chi guarda soltanto vede lo storico senza «Annulla». */
+  soloLettura?: boolean;
   /** Dal pagato della fattura: 'pagata', 'parziale' o 'altro'. */
   stato: PannelloIncassiProps["stato"];
 }) {
@@ -114,7 +117,7 @@ export function IncassiFatturaImportata({
       puoAbbinare={false}
       onSegnaPagata={() => undefined}
       onAbbina={() => undefined}
-      puoAnnullare={()=>!payments.scoped||payments.reverseReceipt}
+      puoAnnullare={()=>!soloLettura && (!payments.scoped||payments.reverseReceipt)}
         onAnnulla={(i) => annulla.mutate(i.id)}
       annullaInCorso={annulla.isPending}
     />

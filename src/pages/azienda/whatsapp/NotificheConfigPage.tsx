@@ -147,7 +147,7 @@ export default function NotificheConfigPage() {
   if (notificheNumbers.length === 0) {
     return (
       <div className="p-6 md:p-0">
-        <Card className="p-6 border-dashed">
+        <Card className="p-6">
           <div className="flex items-start gap-3">
             <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
             <div>

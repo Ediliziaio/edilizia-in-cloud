@@ -1,3 +1,6 @@
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { FornitoreEditor } from "@/components/suppliers/FornitoreEditor";
 import { FornitoriDalleFatture } from "@/components/suppliers/FornitoriDalleFatture";
 import {
@@ -7,7 +10,7 @@ import {
 } from "@/lib/suppliers/anagraficaFornitore";
 import { invalidaFornitori } from "@/lib/suppliers/cacheFornitori";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,20 +24,17 @@ import { SuppliersConfig } from "@/components/settings/SuppliersConfig";
 import { SuppliersOperational } from "@/pages/azienda/Suppliers";
 import { AccordiPagamentoPanel } from "@/components/suppliers/AccordiPagamento";
 import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { RigaNumeri, type MemoriaElenco } from "@/components/suppliers/ElencoFornitoriPezzi";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { useConfigurazioneFornitoriAuthorization } from "@/hooks/useConfigurazioneFornitoriAuthorization";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import { userErrorMessage } from "@/lib/userErrorMessage";
+import { confermaNavigazioneImpostazioni, useConfermaIndietro } from "@/hooks/useSettingsDraftGuard";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -43,20 +43,23 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus,
-  HandCoins,
-  Truck,
-  Download,
-  ChevronDown,
-  FileText,
-  FileSpreadsheet,
-  Users,
-  Euro,
   AlertCircle,
   BarChart3,
+  CalendarClock,
+  ChevronDown,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  HandCoins,
   History,
-  Clock,
-  TrendingUp,
+  IdCard,
+  Merge,
+  Package,
+  Pencil,
+  Plus,
+  ShoppingCart,
+  Trash2,
+  type LucideIcon,
 } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -87,7 +90,8 @@ export function SupplierReportsPanel() {
       (sum, supplier) => sum + (supplier.oda_count ?? 0),
       0,
     );
-    const topBySpend = [...suppliers]
+    const topBySpend = suppliers
+      .filter((supplier) => (supplier.oda_count ?? 0) > 0)
       .sort((a, b) => (b.oda_total ?? 0) - (a.oda_total ?? 0))
       .slice(0, 8);
     const withOpenPayments = [...suppliers]
@@ -120,14 +124,6 @@ export function SupplierReportsPanel() {
     };
   }, [suppliers]);
 
-  if (isLoading) {
-    return (
-      <div className="rounded-lg border p-6 text-sm text-muted-foreground">
-        {t("Caricamento report fornitori...")}
-      </div>
-    );
-  }
-
   if (isError) {
     return (
       <Alert variant="destructive">
@@ -142,137 +138,123 @@ export function SupplierReportsPanel() {
     );
   }
 
+  const attesa = (v: string | number) => (isLoading ? "…" : v);
+
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{t("Acquisti OdA")}</CardDescription>
-            <CardTitle>{formatMoney(report.totalOda)}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{t("Scadenze aperte")}</CardDescription>
-            <CardTitle>{formatMoney(report.openPayments)}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{t("Ordini acquisto")}</CardDescription>
-            <CardTitle>{report.totalOrders}</CardTitle>
-          </CardHeader>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{t("Valore medio OdA")}</CardDescription>
-            <CardTitle>{formatMoney(report.avgOrder)}</CardTitle>
-          </CardHeader>
-        </Card>
-      </div>
+    <div className="space-y-3">
+      {isLoading && <p role="status" className="sr-only">{t("Caricamento report fornitori...")}</p>}
+      <RigaNumeri
+        numeri={[
+          { icon: ShoppingCart, valore: attesa(formatMoney(report.totalOda)), etichetta: t("Acquisti OdA") },
+          { icon: CalendarClock, valore: attesa(formatMoney(report.openPayments)), etichetta: t("Scadenze aperte"), attenzione: report.openPayments > 0 },
+          { icon: Package, valore: attesa(report.totalOrders), etichetta: t("Ordini acquisto") },
+          { icon: BarChart3, valore: attesa(formatMoney(report.avgOrder)), etichetta: t("Valore medio OdA") },
+        ]}
+      />
 
-      <div className="grid min-w-0 gap-4 xl:grid-cols-3">
-        <Card className="min-w-0 xl:col-span-2">
-          <CardHeader>
-            {/* I riquadri sono titoli di secondo livello: il primo è quello della pagina. */}
-            <CardTitle
-              aria-level={2}
-              className="flex items-center gap-2 text-base"
-            >
-              <TrendingUp className="h-4 w-4" />
-              {t("Chi compriamo di più")}
-            </CardTitle>
-            <CardDescription>
-              {t("I fornitori con più ordini d'acquisto: utile per trattare i prezzi.")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {report.topBySpend.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("Nessun ordine di acquisto collegato ai fornitori.")}
-              </p>
-            ) : (
-              report.topBySpend.map((supplier, index) => (
-                <div
-                  key={supplier.id}
-                  className="grid min-w-0 grid-cols-[24px_minmax(0,1fr)] items-center gap-x-2 gap-y-1 rounded-md border p-3 sm:grid-cols-[32px_minmax(0,1fr)_auto] sm:gap-3"
-                >
-                  <span className="text-sm font-semibold text-muted-foreground">
-                    #{index + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-medium truncate">{supplier.name}</p>
-                    <p className="break-words text-xs text-muted-foreground">
-                      {categorieFornitore(supplier).join(" · ") || t("Senza categoria")} ·{" "}
-                      {supplier.oda_count ?? 0} {t("OdA")}
-                    </p>
-                  </div>
-                  <p className="col-start-2 text-sm font-semibold sm:col-auto sm:text-base">
-                    {formatMoney(supplier.oda_total ?? 0)}
-                  </p>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle aria-level={2} className="text-base">
-              {t("Scadenze aperte")}
-            </CardTitle>
-            <CardDescription>
-              {t("Fornitori con pagamenti ancora da chiudere.")}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {report.withOpenPayments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                {t("Nessuna scadenza fornitore aperta.")}
-              </p>
-            ) : (
-              report.withOpenPayments.map((supplier) => (
-                <div
-                  key={supplier.id}
-                  className="flex min-w-0 flex-col items-start gap-1 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                >
-                  <div className="min-w-0">
-                    <p className="break-words font-medium">{supplier.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {supplier.scadenze_aperte ?? 0} {t("scadenze")}
-                    </p>
-                  </div>
-                  <p className="shrink-0 text-sm font-semibold sm:text-base">
-                    {formatMoney(supplier.scadenze_importo ?? 0)}
-                  </p>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle aria-level={2} className="text-base">
-            {t("Categorie fornitore")}
-          </CardTitle>
-          <CardDescription>
-            {t("Distribuzione per categoria, con valore OdA aggregato.")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {report.byCategory.map((category) => (
-            <div key={category.category} className="rounded-md border p-3">
-              <p className="font-medium">{category.category === "Senza categoria" ? t("Senza categoria") : category.category}</p>
-              <p className="text-xs text-muted-foreground">{t("{n} fornitori", { n: String(category.count ?? "") })}</p>
-              <p className="mt-2 text-lg font-semibold">
-                {formatMoney(category.spend)}
-              </p>
-            </div>
+      <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+        <Riquadro
+          titolo={t("Chi compriamo di più")}
+          testo={t("I fornitori con più ordini d'acquisto: utile per trattare i prezzi.")}
+          lettura={isLoading}
+          vuoto={report.topBySpend.length === 0 && t("Nessun ordine di acquisto collegato ai fornitori.")}
+        >
+          {report.topBySpend.map((supplier, index) => (
+            <RigaReport
+              key={supplier.id}
+              numero={index + 1}
+              nome={supplier.name}
+              dettaglio={`${categorieFornitore(supplier).join(" · ") || t("Senza categoria")} · ${supplier.oda_count ?? 0} ${t("OdA")}`}
+              valore={supplier.oda_total ?? 0}
+              totale={report.totalOda}
+            />
           ))}
-        </CardContent>
-      </Card>
+        </Riquadro>
+        <Riquadro
+          titolo={t("Scadenze aperte")}
+          testo={t("Fornitori con pagamenti ancora da chiudere.")}
+          lettura={isLoading}
+          vuoto={report.withOpenPayments.length === 0 && t("Nessuna scadenza fornitore aperta.")}
+        >
+          {report.withOpenPayments.map((supplier, index) => (
+            <RigaReport
+              key={supplier.id}
+              numero={index + 1}
+              nome={supplier.name}
+              dettaglio={`${supplier.scadenze_aperte ?? 0} ${t("scadenze")}`}
+              valore={supplier.scadenze_importo ?? 0}
+              totale={report.openPayments}
+            />
+          ))}
+        </Riquadro>
+      </div>
+
+      <Riquadro
+        titolo={t("Categorie fornitore")}
+        testo={t("Distribuzione per categoria, con valore OdA aggregato.")}
+        lettura={isLoading}
+        vuoto={report.byCategory.length === 0 && "Nessun fornitore in rubrica."}
+      >
+        {report.byCategory.map((category, index) => (
+          <RigaReport
+            key={category.category}
+            numero={index + 1}
+            nome={category.category === "Senza categoria" ? t("Senza categoria") : category.category}
+            dettaglio={category.count === 1 ? "1 fornitore" : t("{n} fornitori", { n: String(category.count) })}
+            valore={category.spend}
+            totale={report.totalOda}
+          />
+        ))}
+      </Riquadro>
+    </div>
+  );
+}
+
+/** Il posto delle righe mentre si leggono: quando arrivano, la pagina non salta. */
+const RigheInArrivo = () => (
+  <div className="space-y-2 p-3">
+    {[0, 1, 2].map((i) => <Skeleton key={i} className="h-9 w-full" />)}
+  </div>
+);
+
+/** Riquadro dei report: titolo di secondo livello (il primo è quello della pagina), una frase e le righe. */
+function Riquadro({ titolo, testo, vuoto, lettura, children }: { titolo: string; testo: string; vuoto?: string | false; lettura?: boolean; children: ReactNode }) {
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl border bg-card">
+      <header className="border-b px-3 py-2.5">
+        <h2 className="text-sm font-semibold">{titolo}</h2>
+        <p className="text-xs text-muted-foreground">{testo}</p>
+      </header>
+      {lettura ? (
+        <RigheInArrivo />
+      ) : vuoto ? (
+        <p className="px-3 py-6 text-center text-sm text-muted-foreground">{vuoto}</p>
+      ) : (
+        <div className="divide-y">{children}</div>
+      )}
+    </section>
+  );
+}
+
+/** Una riga dei report: posizione, nome, quota sul totale (barra e percentuale) e importo a destra. */
+function RigaReport({ numero, nome, dettaglio, valore, totale }: { numero: number; nome: string; dettaglio: string; valore: number; totale: number }) {
+  const quota = totale > 0 ? Math.round((valore / totale) * 100) : 0;
+  return (
+    <div className="grid min-w-0 grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-2 px-3 py-2">
+      <span className="text-xs tabular-nums text-muted-foreground">{numero}</span>
+      <div className="min-w-0">
+        <p className="truncate text-sm font-medium" title={nome}>{nome}</p>
+        <p className="truncate text-xs text-muted-foreground">{dettaglio}</p>
+        {quota > 0 && (
+          <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.min(quota, 100)}%` }} />
+          </div>
+        )}
+      </div>
+      <div className="text-right text-sm font-semibold tabular-nums">
+        {formatMoney(valore)}
+        {quota > 0 && <p className="text-xs font-normal text-muted-foreground">{quota}%</p>}
+      </div>
     </div>
   );
 }
@@ -291,8 +273,20 @@ function etichettaAzioneFornitore(azione: string): string {
   return "altro";
 }
 
+/** Le schede della pagina, tutte con la loro icona. */
+const SCHEDE = [
+  { id: "anagrafica", label: "Anagrafica", icon: IdCard },
+  { id: "operativo", label: "Ordini e pagamenti", icon: Package },
+  { id: "accordi", label: "Accordi di pagamento", icon: HandCoins },
+  { id: "report", label: "Acquisti", icon: BarChart3 },
+  { id: "audit", label: "Cosa è cambiato", icon: History },
+];
+
+const LIMITE_REGISTRO = 80;
+
 function SupplierAuditPanel({ companyId }: { companyId?: string }) {
   const t = useT();
+  const [filtro, setFiltro] = useState<string | null>(null);
   const {
     data: logs = [],
     isLoading,
@@ -313,21 +307,13 @@ function SupplierAuditPanel({ companyId }: { companyId?: string }) {
         .eq("company_id", companyId)
         .in("target_type", ["suppliers", "supplier"])
         .order("created_at", { ascending: false })
-        .limit(80);
+        .limit(LIMITE_REGISTRO);
       if (error) throw error;
       return data ?? [];
     },
     enabled: !!companyId,
     staleTime: 60 * 1000,
   });
-
-  if (isLoading) {
-    return (
-      <div className="rounded-lg border p-6 text-sm text-muted-foreground">
-        {t("Caricamento registro…")}
-      </div>
-    );
-  }
 
   if (isError) {
     return (
@@ -344,61 +330,86 @@ function SupplierAuditPanel({ companyId }: { companyId?: string }) {
     );
   }
 
+  const conAzione = logs.map((log) => ({ log, azione: etichettaAzioneFornitore(log.action) }));
+  const quanti = (azione: string) => conAzione.filter((r) => r.azione === azione).length;
+  const visibili = filtro ? conAzione.filter((r) => r.azione === filtro) : conAzione;
+  const numero = (icon: LucideIcon, etichetta: string, azione: string) => ({
+    icon,
+    etichetta,
+    valore: isLoading ? "…" : quanti(azione),
+    premuto: filtro === azione,
+    onClick: () => setFiltro((f) => (f === azione ? null : azione)),
+  });
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle aria-level={2} className="flex items-center gap-2 text-base">
-          <History className="h-4 w-4 text-primary" />
-          {t("Cosa è cambiato")}
-        </CardTitle>
-        <CardDescription>
-          {t("Creazioni, modifiche, eliminazioni e unioni dei fornitori, con la data.")}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {logs.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-            {t("Nessuna attività fornitore registrata.")}
+    <div className="space-y-3">
+      <RigaNumeri
+        numeri={[
+          numero(Plus, "Creati", "creato"),
+          numero(Pencil, "Modificati", "modificato"),
+          numero(Trash2, "Eliminati", "eliminato"),
+          numero(Merge, "Uniti", "unito"),
+        ]}
+      />
+      <section className="overflow-hidden rounded-xl border bg-card">
+        <header className="flex flex-wrap items-end justify-between gap-x-3 border-b px-3 py-2.5">
+          <div>
+            <h2 className="text-sm font-semibold">{t("Cosa è cambiato")}</h2>
+            <p className="text-xs text-muted-foreground">
+              {t("Creazioni, modifiche, eliminazioni e unioni dei fornitori, con la data.")}
+            </p>
           </div>
+          <p className="text-xs text-muted-foreground">
+            {isLoading ? t("Caricamento registro…") : logs.length >= LIMITE_REGISTRO ? `Ultimi ${LIMITE_REGISTRO} cambiamenti` : `${logs.length} ${logs.length === 1 ? "cambiamento" : "cambiamenti"}`}
+          </p>
+        </header>
+        {isLoading ? (
+          <RigheInArrivo />
+        ) : visibili.length === 0 ? (
+          <p className="px-3 py-8 text-center text-sm text-muted-foreground">
+            {logs.length === 0 ? t("Nessuna attività fornitore registrata.") : "Nessun cambiamento di questo tipo."}
+          </p>
         ) : (
-          logs.map((log) => {
-            const details = (log.details ?? {}) as Record<string, unknown>;
-            // Il nome del fornitore sta nel registro stesso: il codice interno (target_id) non serve a chi legge.
-            const supplierName = String(
-              details.name ??
-                details.target_name ??
-                log.target_label ??
-                details.source_name ??
-                "Fornitore",
-            );
-            const azione = etichettaAzioneFornitore(log.action);
-            return (
-              <div
-                key={log.id}
-                className="grid gap-2 rounded-md border p-3 md:grid-cols-[160px_1fr] md:items-center"
-              >
-                <div>
-                  <Badge variant="outline">{t(azione)}</Badge>
-                  <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
-                    <Clock className="h-3 w-3" />
+          <div className="divide-y">
+            {visibili.map(({ log, azione }) => {
+              const details = (log.details ?? {}) as Record<string, unknown>;
+              // Il nome del fornitore sta nel registro stesso: il codice interno (target_id) non serve a chi legge.
+              const supplierName = String(
+                details.name ??
+                  details.target_name ??
+                  log.target_label ??
+                  details.source_name ??
+                  "Fornitore",
+              );
+              return (
+                <div
+                  key={log.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-3 py-2 md:grid-cols-[8.5rem_6.5rem_minmax(0,1fr)_minmax(0,14rem)]"
+                >
+                  <p className="text-xs tabular-nums text-muted-foreground max-md:order-3">
                     {format(new Date(log.created_at), "dd/MM/yyyy HH:mm")}
                   </p>
+                  <div className="max-md:order-2">
+                    <Badge variant="outline" className="font-normal">{t(azione)}</Badge>
+                  </div>
+                  <div className="min-w-0 max-md:order-1">
+                    <p className="truncate text-sm font-medium" title={supplierName}>{supplierName}</p>
+                    {azione === "unito" && (
+                      <p className="text-xs text-muted-foreground">{t("Il doppione «{valore}» è passato a questo fornitore.", { valore: String(details.source_name ?? "senza nome") })}</p>
+                    )}
+                  </div>
+                  <div className="min-w-0 text-right max-md:order-4">
+                    {log.actor_name && (
+                      <p className="truncate text-xs text-muted-foreground">{t("da {nome}", { nome: String(log.actor_name ?? "") })}</p>
+                    )}
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="font-medium truncate">{supplierName}</p>
-                  {azione === "unito" && (
-                    <p className="text-xs text-muted-foreground">{t("Il doppione «{valore}» è passato a questo fornitore.", { valore: String(details.source_name ?? "senza nome") })}</p>
-                  )}
-                  {log.actor_name && (
-                    <p className="text-xs text-muted-foreground">{t("da {nome}", { nome: String(log.actor_name ?? "") })}</p>
-                  )}
-                </div>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </section>
+    </div>
   );
 }
 
@@ -415,6 +426,7 @@ function SupplierAuditPanel({ companyId }: { companyId?: string }) {
  */
 export default function SettingsSuppliers() {
   const t = useT();
+  const telefono = useIsMobile();
   const { role, effectiveCompany } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -436,7 +448,7 @@ export default function SettingsSuppliers() {
     (puoModificare || Boolean(role === "company_admin" || role === "super_admin" || permissions.canEditSettingsSuppliers || permissions.canViewSettingsSuppliers))
     && configurazione.read;
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab = ["anagrafica", "operativo", "report", "audit"].includes(
+  const tab = ["anagrafica", "operativo", "accordi", "report", "audit"].includes(
     searchParams.get("tab") ?? "",
   )
     ? searchParams.get("tab")!
@@ -446,16 +458,43 @@ export default function SettingsSuppliers() {
       const next = new URLSearchParams(previous);
       next.set("tab", value);
       next.delete("fornitore");
+      next.delete("da");
       return next;
     });
+  // Listino e ruoli non salvati: si chiede prima di lasciarli, da qualunque parte si esca.
+  useConfermaIndietro();
+  const cambiaScheda = (value: string) => {
+    if (confermaNavigazioneImpostazioni()) setTab(value);
+  };
+  // Sul telefono le schede scorrono di lato: quella aperta deve restare in vista.
+  useEffect(() => {
+    document
+      .querySelector('.eic-workspace-tab[data-state="active"]')
+      ?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [tab]);
   const vaiFornitore = (id: string | null) =>
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
-      next.set("tab", "operativo");
-      if (id) next.set("fornitore", id);
-      else next.delete("fornitore");
+      if (id) {
+        // Chi apre un fornitore dall'Anagrafica, chiudendolo, torna in Anagrafica.
+        if (tab !== "operativo") next.set("da", tab);
+        next.set("tab", "operativo");
+        next.set("fornitore", id);
+      } else {
+        next.set("tab", next.get("da") === "anagrafica" ? "anagrafica" : "operativo");
+        next.delete("fornitore");
+        next.delete("da");
+      }
       return next;
     });
+  // Ricerca e filtri dei due elenchi, per azienda: restano finché si sta in questa pagina.
+  const [memorie] = useState(() => new Map<string, MemoriaElenco>());
+  const memoria = (elenco: string) => {
+    const chiave = `${effectiveCompany?.id}:${elenco}`;
+    const nota = memorie.get(chiave) ?? new Map<string, unknown>();
+    memorie.set(chiave, nota);
+    return nota;
+  };
   const [nuovoAperto, setNuovoAperto] = useState(false);
   const queryClient = useQueryClient();
   const crea = useMutation({
@@ -521,14 +560,6 @@ export default function SettingsSuppliers() {
     enabled: canView && !!effectiveCompany?.id,
     staleTime: 2 * 60 * 1000,
   });
-
-  const stats = useMemo(() => {
-    const total = suppliers.length;
-    const attivi = suppliers.filter((s) => s.is_active).length;
-    const esteri = suppliers.filter((s) => s.is_foreign).length;
-    const italiani = total - esteri;
-    return { total, attivi, italiani, esteri };
-  }, [suppliers]);
 
   const buildExportRows = useCallback(() => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -719,6 +750,10 @@ export default function SettingsSuppliers() {
 
   if (!canView) return null;
 
+  const nuovoFornitore = () => {
+    // Creato il fornitore si passa alla sua scheda: un listino aperto e non salvato si perderebbe.
+    if (confermaNavigazioneImpostazioni()) setNuovoAperto(true);
+  };
   const menuEsporta = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -728,9 +763,9 @@ export default function SettingsSuppliers() {
           aria-label={t("Esporta fornitori")}
           disabled={suppliersExportIsLoading || suppliersExportIsError}
         >
-          <Download className="h-4 w-4 mr-1.5" />
-          <span className="hidden sm:inline">{t("Esporta")}</span>
-          <ChevronDown className="hidden h-3.5 w-3.5 ml-1 sm:block" />
+          <Download className="h-4 w-4 xl:mr-1.5" />
+          <span className="hidden xl:inline">{t("Esporta")}</span>
+          <ChevronDown className="ml-1 hidden h-3.5 w-3.5 xl:block" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
@@ -749,134 +784,88 @@ export default function SettingsSuppliers() {
   );
 
   return (
-    // flex+gap invece di space-y: la testata nascosta da 768 lasciava lo
-    // spazio sopra i numeri (lo stesso 24px tra i blocchi sul telefono).
-    <div className="flex flex-col gap-6">
+    <div className={cn("flex flex-col gap-3", telefono && "eic-workspace")}>
       {!puoModificare && <AvvisoSolaLetturaImpostazioni permesso={t("Fornitori")} />}
-      {/* Fornitori che in rubrica non ci sono ma hanno fatture ricevute: si creano da qui, scegliendoli. */}
-      {tab === "anagrafica" && puoModificare && effectiveCompany?.id && <FornitoriDalleFatture companyId={effectiveCompany.id} />}
-      {/* KPI quick */}
-      {suppliersExportIsError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{t("Statistiche fornitori non disponibili")}</AlertTitle>
-          <AlertDescription className="flex flex-wrap items-center gap-3 text-xs">
-            {userErrorMessage(
-              suppliersExportError,
-              t("Non è stato possibile caricare i numeri e i dati da esportare."),
+      {/* «manual»: con quella automatica Radix chiede il cambio due volte (pressione e fuoco) e la conferma si ripete. */}
+      <Tabs value={tab} onValueChange={cambiaScheda} activationMode="manual">
+        {/* Schede e comandi stanno sempre qui, uguali in ogni scheda: numeri, avvisi ed elenchi
+            vengono dopo, così passando da una scheda all'altra non si sposta niente. */}
+        <div
+          className={cn("flex min-w-0 items-center justify-between gap-2", telefono && "eic-barra-fissa")}
+          onClick={(e) => {
+            // Con un fornitore aperto, ripremere la scheda già scelta riporta al suo elenco.
+            const scheda = (e.target as HTMLElement).closest('[role="tab"][data-state="active"]');
+            if (scheda && searchParams.get("fornitore")) cambiaScheda(tab);
+          }}
+        >
+          <WorkspaceTabs
+            label={t("Fornitori")}
+            selected={tab}
+            items={SCHEDE.map((s) => ({ ...s, label: t(s.label) }))}
+            onCambia={cambiaScheda}
+            className="min-w-0 md:w-auto md:flex-nowrap md:max-[1359px]:[&_svg]:hidden"
+          />
+          <div className="flex shrink-0 items-center gap-2 max-md:hidden">
+            <div>{menuEsporta}</div>
+            {puoModificare && (
+              <NuovoInTestata dati={{ etichetta: t("Nuovo fornitore"), onClick: nuovoFornitore, disabled: suppliersExportIsLoading || suppliersExportIsError }}>
+                <Button
+                  size="sm"
+                  className="max-xl:px-2.5"
+                  disabled={suppliersExportIsLoading || suppliersExportIsError}
+                  onClick={nuovoFornitore}
+                >
+                  <Plus className="h-4 w-4 xl:mr-1" />
+                  <span className="max-xl:sr-only">{t("Nuovo fornitore")}</span>
+                </Button>
+              </NuovoInTestata>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => void refetchExport()}
-            >
-              {t("Riprova")}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-      {tab === "anagrafica" &&
-        !suppliersExportIsLoading &&
-        !suppliersExportIsError && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="rounded-lg border-l-4 border-l-primary bg-card p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {t("Totale")}
-                </p>
-                <Truck className="h-4 w-4 text-primary" />
-              </div>
-              <p className="text-xl font-bold mt-1">{stats.total}</p>
-            </div>
-            <div className="rounded-lg border-l-4 border-l-emerald-500 bg-card p-3">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {t("Attivi")}
-                </p>
-                <Users className="h-4 w-4 text-emerald-500" />
-              </div>
-              <p className="text-xl font-bold mt-1">{stats.attivi}</p>
-            </div>
-            <div className="hidden rounded-lg border-l-4 border-l-blue-500 bg-card p-3 sm:block">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {t("Italiani")}
-                </p>
-                <Badge variant="outline" className="h-4 text-[9px] px-1">
-                  IT
-                </Badge>
-              </div>
-              <p className="text-xl font-bold mt-1">{stats.italiani}</p>
-            </div>
-            <div className="hidden rounded-lg border-l-4 border-l-amber-500 bg-card p-3 sm:block">
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
-                  {t("Esteri")}
-                </p>
-                <Euro className="h-4 w-4 text-amber-500" />
-              </div>
-              <p className="text-xl font-bold mt-1">{stats.esteri}</p>
-            </div>
           </div>
-        )}
-
-      {tab !== "anagrafica" && puoModificare && (
-        <div className="flex justify-end">
-          <Button
-            size="sm"
-            disabled={suppliersExportIsLoading || suppliersExportIsError}
-            onClick={() => setNuovoAperto(true)}
-          >
-            <Plus className="mr-1 h-4 w-4" />
-            {t("Nuovo fornitore")}
-          </Button>
         </div>
-      )}
-      <Tabs value={tab} onValueChange={setTab}>
-        {/* Un solo comando di export, accanto alle schede anche sul telefono. */}
-        <div className="flex min-w-0 items-start justify-between gap-2 md:items-center md:gap-3">
-          <TabsList className="grid h-auto min-w-0 flex-1 grid-cols-2 sm:grid-cols-3 md:flex md:flex-none [&>button]:whitespace-normal">
-            <TabsTrigger value="anagrafica">{t("Anagrafica")}</TabsTrigger>
-            <TabsTrigger value="operativo">{t("Ordini e pagamenti")}</TabsTrigger>
-            <TabsTrigger value="accordi">
-              <HandCoins className="mr-1.5 hidden h-4 w-4 sm:block" />
-              {t("Accordi di pagamento")}
-            </TabsTrigger>
-            <TabsTrigger value="report">
-              <BarChart3 className="mr-1.5 hidden h-4 w-4 sm:block" />
-              {t("Acquisti")}
-            </TabsTrigger>
-            <TabsTrigger value="audit">
-              <History className="mr-1.5 hidden h-4 w-4 sm:block" />
-              {t("Cosa è cambiato")}
-            </TabsTrigger>
-          </TabsList>
-          <div className="shrink-0">{menuEsporta}</div>
-        </div>
-        <TabsContent value="anagrafica" className="mt-4">
+        <TabsContent value="anagrafica" className="mt-3 space-y-3">
+          {suppliersExportIsError && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>{t("Statistiche fornitori non disponibili")}</AlertTitle>
+              <AlertDescription className="flex flex-wrap items-center gap-3 text-xs">
+                {userErrorMessage(
+                  suppliersExportError,
+                  t("Non è stato possibile caricare i numeri e i dati da esportare."),
+                )}
+                <Button size="sm" variant="outline" onClick={() => void refetchExport()}>
+                  {t("Riprova")}
+                </Button>
+              </AlertDescription>
+            </Alert>
+          )}
           <SuppliersConfig
+            /* Fornitori che in rubrica non ci sono ma hanno fatture ricevute: si creano da qui, scegliendoli. */
+            avviso={puoModificare && effectiveCompany?.id && <FornitoriDalleFatture companyId={effectiveCompany.id} />}
+            memoria={memoria("anagrafica")}
             puoModificare={puoModificare}
             onApriFornitore={vaiFornitore}
+            nuovoDallaPagina
           />
         </TabsContent>
-        <TabsContent value="operativo" className="mt-4">
+        <TabsContent value="operativo" className="mt-3">
           <SuppliersOperational
             puoModificare={puoModificare}
             incorporato
             fornitoreId={searchParams.get("fornitore")}
             onSeleziona={vaiFornitore}
+            memoria={memoria("operativo")}
           />
         </TabsContent>
-        <TabsContent value="accordi" className="mt-4">
+        <TabsContent value="accordi" className="mt-3">
           <AccordiPagamentoPanel
             companyId={effectiveCompany?.id}
             puoModificare={puoModificare}
           />
         </TabsContent>
-        <TabsContent value="report" className="mt-4">
+        <TabsContent value="report" className="mt-3">
           <SupplierReportsPanel />
         </TabsContent>
-        <TabsContent value="audit" className="mt-4">
+        <TabsContent value="audit" className="mt-3">
           <SupplierAuditPanel companyId={effectiveCompany?.id} />
         </TabsContent>
       </Tabs>

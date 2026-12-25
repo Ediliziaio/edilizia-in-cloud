@@ -8,15 +8,11 @@ import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
 import { queryKeys } from "@/lib/queryKeys";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { Trash2, Plus, AlertCircle, Pencil, Search, Users, BriefcaseBusiness, RefreshCw } from "lucide-react";
+import { Trash2, Plus, Pencil, Search } from "lucide-react";
 import { toast } from "sonner";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -29,6 +25,8 @@ import {
   TAG_COLORS,
 } from "@/lib/marketingTags";
 import { leggiUsoTag, tagFuoriElenco, type UsoTag } from "@/lib/impostazioni/usoTag";
+import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
+import { righeToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { userErrorMessage } from "@/lib/userErrorMessage";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -57,6 +55,8 @@ const NOMI_COLORI: Record<string, string> = {
   "#475569": "Grigio",
 };
 const nomeColore = (colore: string) => NOMI_COLORI[colore.toLowerCase()] ?? colore;
+/** Le regole del database lasciano toccare zero righe senza dare errore: `userErrorMessage` lo dice come permesso. */
+const NESSUNA_RIGA = "row-level security: nessuna riga toccata";
 /** 21880 → «21.880». */
 const num = (n: number) => n.toLocaleString(intlCampo());
 
@@ -101,6 +101,32 @@ async function getTagUsageCounts(companyId: string, tagName: string): Promise<Ta
   return trovato ?? { contatti: 0, opportunita: 0 };
 }
 
+function SceltaColore({ etichetta, valore, onScegli, disabled }: { etichetta: string; valore: string; onScegli: (colore: string) => void; disabled?: boolean }) {
+  const t = useT();
+  return (
+    <div className="flex flex-wrap items-center gap-1 max-md:gap-0" role="group" aria-label={etichetta}>
+      {TAG_COLORS.map((color) => (
+        <button
+          key={color}
+          type="button"
+          disabled={disabled}
+          aria-label={t("Colore {color}", { color: t(nomeColore(color)) })}
+          aria-pressed={valore === color}
+          onClick={() => onScegli(color)}
+          // Il pallino è piccolo, ma sul telefono si tocca un'area da 44 px.
+          className="flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-50 max-md:h-11 max-md:w-11"
+        >
+          <span
+            aria-hidden="true"
+            className={cn("h-5 w-5 rounded-full", valore === color && "ring-2 ring-foreground ring-offset-2 ring-offset-background")}
+            style={{ backgroundColor: color }}
+          />
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function TagsConfig() {
   const t = useT();
   const { effectiveCompany } = useAuth();
@@ -108,6 +134,8 @@ export function TagsConfig() {
   const permissions = usePermissions();
   const personalizzazione = usePersonalizzazioneAuthorization();
   const canEdit = !permissions.isLoading && (permissions.isAdmin || permissions.canEditSettingsCustomization) && personalizzazione.tag;
+  // I conteggi passano dalle regole di chi guarda: chi non vede tutto leggerebbe «Non usato» su tag dei colleghi.
+  const vedeTutto = !!permissions.isAdmin || (!!permissions.canViewMarketingContacts && !!permissions.canViewMarketingOpportunities && !permissions.onlyAssigned);
   const queryClient = useQueryClient();
   const [newTag, setNewTag] = useState("");
   const [newColor, setNewColor] = useState<string>(DEFAULT_TAG_COLOR);
@@ -120,7 +148,7 @@ export function TagsConfig() {
   const [mostraTuttiFuori, setMostraTuttiFuori] = useState(false);
   const confermaUscita = useSettingsDraftGuard(canEdit && (!!newTag.trim() || (!!editTag && (editName !== editTag.name || editColor !== (editTag.color || DEFAULT_TAG_COLOR)))));
 
-  const { data: tags = [], isLoading, isError, error, refetch } = useQuery({
+  const { data: tags = [], isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.marketingTags.list(companyId),
     queryFn: async () => {
       if (!companyId) return [];
@@ -141,7 +169,6 @@ export function TagsConfig() {
     data: lettura,
     isLoading: isUsageLoading,
     isError: isUsageError,
-    error: usageError,
     refetch: refetchUsage,
   } = useQuery({
     queryKey: [...queryKeys.marketingTags.list(companyId), "uso"],
@@ -257,16 +284,19 @@ export function TagsConfig() {
       const currentNormalizedName = normalizeTagName(currentName);
       // Solo se il nome cambia serve sapere se il tag è usato; per il solo colore non si legge niente.
       if (normalizedName !== currentNormalizedName) {
-        const usage = usageByName[currentNormalizedName] ?? await getTagUsageCounts(companyId, currentNormalizedName);
+        if (!vedeTutto) throw new UsoNonVerificabileError();
+        const usage = await getTagUsageCounts(companyId, currentNormalizedName);
         if (getUsageTotal(usage) > 0) throw new TagInUseError(usage);
       }
 
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("marketing_tags")
         .update({ name: normalizedName, color })
         .eq("id", id)
-        .eq("company_id", companyId);
+        .eq("company_id", companyId)
+        .select("id");
       if (error) throw error;
+      if (righeToccate(data) === 0) throw new Error(NESSUNA_RIGA);
     },
     onSuccess: () => {
       invalidateTagQueries();
@@ -300,13 +330,15 @@ export function TagsConfig() {
 
       // Letto adesso e per tutta l'azienda (oltre le mille righe di una risposta): è la guardia che impedisce di
       // eliminare un tag che contatti o opportunità hanno ancora.
+      if (!vedeTutto) throw new UsoNonVerificabileError();
       const usage = await getTagUsageCounts(companyId, name);
       if (usage.contatti > 0 || usage.opportunita > 0) {
         throw new TagInUseError(usage);
       }
 
-      const { error } = await supabase.from("marketing_tags").delete().eq("id", id).eq("company_id", companyId);
+      const { data, error } = await supabase.from("marketing_tags").delete().eq("id", id).eq("company_id", companyId).select("id");
       if (error) throw error;
+      if (righeToccate(data) === 0) throw new Error(NESSUNA_RIGA);
     },
     onSuccess: () => {
       invalidateTagQueries();
@@ -348,256 +380,141 @@ export function TagsConfig() {
 
   const editUsage = editTag ? getUsageTotal(usageByName[normalizeTagName(editTag.name)]) : 0;
 
+  /** Solo se si è letto tutto un tag senza conteggio è davvero «non usato». */
+  const usoCompleto = vedeTutto && !lettura?.elencoContattiIncompleto;
+  /** «58 contatti · 4 opportunità»: a parole, gli zeri non si dicono. */
+  const suQuanti = (uso?: TagUsageCounts) => {
+    const { contatti = 0, opportunita = 0 } = uso ?? {};
+    const parti = [
+      contatti > 0 && t(contatti === 1 ? "{n} contatto" : "{n} contatti", { n: num(contatti) }),
+      opportunita > 0 && t("{n} opportunità", { n: num(opportunita) }),
+    ].filter(Boolean);
+    return parti.length ? parti.join(" · ") : usoCompleto ? t("Non usato") : null;
+  };
+  const campi = !companyId || isLoading || isError || addMutation.isPending;
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {!canEdit && (
         <p role="status" className="text-sm text-muted-foreground">
           {t("Stai solo consultando: per cambiare i tag serve il permesso «Personalizzazione» in modifica (o essere amministratore).")}
         </p>
       )}
 
-      {!companyId && (
-        <Alert>
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{t("Azienda non selezionata")}</AlertTitle>
-          <AlertDescription>{t("Seleziona un'azienda per gestire i tag.")}</AlertDescription>
-        </Alert>
-      )}
-
-      {/* Una riga al posto di quattro riquadri: quanti tag e quanti non usati. */}
-      {(isLoading || isError || tags.length > 0 || fuoriElenco.length > 0) && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            {isLoading || (!isError && isUsageLoading) ? (
-              <Skeleton className="h-5 w-48" />
-            ) : (
-              <p className="text-sm text-muted-foreground" aria-live="polite">
-                <span className="font-medium text-foreground">{isError ? "–" : tags.length}</span> {t("tag")}
-                {usageKnown ? (
-                  <> · <span className="font-medium text-foreground">{nonUsati}</span> {t("non usati")}</>
-                ) : (
-                  <> {t("· non riesco a contare quanti sono usati")}</>
-                )}
-              </p>
-            )}
-            {usageKnown && fuoriElenco.length > 0 && (
-              <p className="text-sm text-amber-700 dark:text-amber-400">
-                {t(lettura?.elencoContattiIncompleto ? "Altri {n} (o più) tag sono sui contatti o sulle opportunità ma non in questo elenco." : "Altri {n} tag sono sui contatti o sulle opportunità ma non in questo elenco.", { n: fuoriElenco.length })}
-              </p>
-            )}
+      <SezioneImpostazione
+        id="tag"
+        titolo={t("I tuoi tag")}
+        descrizione={usageKnown && usoCompleto && tags.length > 0 ? t("{n} in elenco · non usati: {m}", { n: tags.length, m: nonUsati }) : undefined}
+        azione={tags.length + fuoriElenco.length > 8 && (
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("Cerca tag…")} aria-label={t("Cerca tag")} className="h-9 pl-8 max-md:h-11" />
           </div>
-          {canEdit && usageKnown && fuoriElenco.length > 0 && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setAddMissingOpen(true)}
-              disabled={!companyId || addMissingMutation.isPending || isLoading || isError}
-              size="sm" className="h-11 gap-2 self-start sm:h-9"
-            >
-              <RefreshCw className={cn("h-4 w-4", addMissingMutation.isPending && "animate-spin")} />
-              {addMissingMutation.isPending ? t("Aggiungo…") : t("Aggiungi i tag mancanti")}
-            </Button>
-          )}
-        </div>
-      )}
-
-      {canEdit && <Card>
-        <CardContent className="pt-6">
-          <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
-            <div className="space-y-2">
-              <Label htmlFor="new-tag">{t("Nuovo tag")}</Label>
-              <Input
-                id="new-tag"
-                placeholder={t("Es. cliente caldo")}
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyDown={handleKeyDown}
-                maxLength={50}
-                aria-describedby="new-tag-aiuto"
-                disabled={!companyId || isLoading || isError || addMutation.isPending}
-              />
-              <p id="new-tag-aiuto" className="text-xs text-muted-foreground">
-                {t("Maiuscole e spazi vengono uniformati: «Cliente caldo» e «cliente  caldo» sono lo stesso tag.")}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Colore del nuovo tag")}>
-              {TAG_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  disabled={isLoading || isError || addMutation.isPending}
-                  aria-label={t("Colore {color}", { color: t(nomeColore(color)) })}
-                  aria-pressed={newColor === color}
-                  onClick={() => setNewColor(color)}
-                  className={cn(
-                    "h-11 w-11 rounded-full border-2 transition sm:h-8 sm:w-8",
-                    newColor === color ? "border-foreground" : "border-transparent",
-                  )}
-                  style={{ backgroundColor: color }}
-                />
-              ))}
-              <Button size="sm" className="h-11 sm:h-9" onClick={handleAdd} disabled={!companyId || !normalizedNewTag || isLoading || isError || addMutation.isPending}>
-                <Plus className="h-4 w-4 mr-1" />
-                {addMutation.isPending ? t("Aggiungo…") : t("Aggiungi")}
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>}
-
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="relative max-w-md md:flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("Cerca tag…")}
-            aria-label={t("Cerca tag")}
-            className="pl-9"
-          />
-        </div>
-        {isUsageError && (
-          <Button type="button" variant="outline" size="sm" onClick={() => refetchUsage()} className="gap-2">
-            <RefreshCw className="h-4 w-4" />
-            {t("Ricalcola utilizzi")}
-          </Button>
         )}
-      </div>
-
-      {isUsageError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{t("Utilizzi non aggiornati")}</AlertTitle>
-          <AlertDescription>
-            {userErrorMessage(usageError, t("Non è stato possibile contare dove sono usati i tag."))}
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {isError ? (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>{t("Tag non disponibili")}</AlertTitle>
-          <AlertDescription className="space-y-3">
-            <p>{userErrorMessage(error, t("Non è stato possibile caricare i tag dell'azienda."))}</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => refetch()}>
-              {t("Riprova")}
+      >
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-2 px-4 py-3">
+            <Input
+              aria-label={t("Nuovo tag")}
+              placeholder={t("Nuovo tag, es. cliente caldo")}
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value)}
+              onKeyDown={handleKeyDown}
+              maxLength={50}
+              disabled={campi}
+              className="h-9 min-w-0 flex-1 basis-56 max-md:h-11"
+            />
+            <SceltaColore etichetta={t("Colore del nuovo tag")} valore={newColor} onScegli={setNewColor} disabled={campi} />
+            <Button size="sm" className="max-md:h-11 max-sm:w-full" onClick={handleAdd} disabled={campi || !normalizedNewTag}>
+              <Plus className="mr-1 h-4 w-4" />
+              {addMutation.isPending ? t("Aggiungo…") : t("Aggiungi")}
             </Button>
-          </AlertDescription>
-        </Alert>
-      ) : isLoading ? (
-        <div className="space-y-2">
-          {Array.from({ length: 5 }).map((_, index) => (
-            <Skeleton key={index} className="h-12 w-full" />
-          ))}
-        </div>
-      ) : tags.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {fuoriElenco.length > 0
-            ? t("L'elenco è vuoto, ma i tuoi contatti hanno già dei tag (sotto).")
-            : t("Nessun tag creato. Aggiungi il primo tag qui sopra.")}
-        </p>
-      ) : (
-        <div className="rounded-lg border">
-          <Table className="block md:table">
-            <TableHeader className="hidden md:table-header-group">
-              <TableRow>
-                <TableHead>{t("Tag")}</TableHead>
-                <TableHead className="w-[180px]">{t("Su quanti")}</TableHead>
-                <TableHead className="w-[120px] text-right">{t("Azioni")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody className="block md:table-row-group">
-              {filteredTags.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={3} className="h-24 text-center text-sm text-muted-foreground">
-                    {t("Nessun tag corrisponde alla ricerca.")}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filteredTags.map((tag) => {
-                  const usage = usageByName[normalizeTagName(tag.name)];
-                  const totalUsage = getUsageTotal(usage);
-                  return (
-                    <TableRow key={tag.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center md:table-row">
-                      <TableCell className="col-span-2 min-w-0 md:w-auto">
-                        <Badge variant="secondary" className="max-w-full break-words whitespace-normal gap-2 px-3 py-1.5 text-sm">
-                          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: tag.color || DEFAULT_TAG_COLOR }} />
-                          {tag.name}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {isUsageError ? <span className="text-xs text-muted-foreground">{t("Utilizzi non disponibili")}</span> : isUsageLoading ? (
-                          <span className="text-sm text-muted-foreground">{t("Calcolo…")}</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-2 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1" title={t("Contatti")}><Users className="h-3 w-3" aria-hidden="true" /> <span className="sr-only">{t("Contatti:")} </span>{num(usage?.contatti ?? 0)}</span>
-                            <span className="inline-flex items-center gap-1" title={t("Opportunità")}><BriefcaseBusiness className="h-3 w-3" aria-hidden="true" /> <span className="sr-only">{t("Opportunità:")} </span>{num(usage?.opportunita ?? 0)}</span>
-                            {totalUsage > 0 && <Badge variant="outline">{t("{totalUsage} tot.", { totalUsage: String(num(totalUsage) ?? "") })}</Badge>}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {canEdit && <>
-                        <Button type="button" variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10" onClick={() => openEdit(tag)} aria-label={t("Modifica tag {name}", { name: String(tag.name ?? "") })}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button type="button" variant="ghost" size="icon" className="h-11 w-11 sm:h-10 sm:w-10" disabled={!usageKnown} onClick={() => setDeleteId(tag.id)} aria-label={t("Elimina tag {name}", { name: String(tag.name ?? "") })}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                        </>}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-      )}
+          </div>
+        )}
+        {canEdit && !vedeTutto && tags.length > 0 && (
+          <p className="px-4 py-2 text-sm text-muted-foreground">{t("Non vedi tutti i contatti e le opportunità: per rinominare o eliminare un tag chiedi a un amministratore.")}</p>
+        )}
+        {isUsageError && !isError && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-2 text-sm">
+            {t("Non riesco a contare dove sono usati i tag: per ora non si possono eliminare.")}
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => refetchUsage()}>{t("Riprova")}</Button>
+          </div>
+        )}
+        {isError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm">
+            {t("Non riesco a leggere i tag. Non è cambiato niente.")}
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => refetch()}>{t("Riprova")}</Button>
+          </div>
+        ) : isLoading ? (
+          <div className="space-y-2 px-4 py-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
+        ) : tags.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-muted-foreground">
+            {fuoriElenco.length > 0
+              ? t("L'elenco è vuoto, ma i tuoi contatti hanno già dei tag (sotto).")
+              : t("Nessun tag creato.")}
+          </p>
+        ) : filteredTags.length === 0 ? (
+          <p className="px-4 py-3 text-sm text-muted-foreground">{t("Nessun tag corrisponde alla ricerca.")}</p>
+        ) : filteredTags.map((tag) => (
+          <div key={tag.id} data-tag={tag.id} className="flex items-center gap-3 px-4 py-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color || DEFAULT_TAG_COLOR }} />
+            <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+              <span className="min-w-0 break-words text-sm font-medium">{tag.name}</span>
+              <span className="text-xs text-muted-foreground">
+                {isUsageError ? null : isUsageLoading ? t("Calcolo…") : suQuanti(usageByName[normalizeTagName(tag.name)])}
+              </span>
+            </div>
+            {canEdit && (
+              <div className="flex shrink-0 items-center">
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 max-md:h-11 max-md:w-11" onClick={() => openEdit(tag)} aria-label={t("Modifica tag {name}", { name: tag.name })}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" className="h-9 w-9 text-muted-foreground hover:text-destructive max-md:h-11 max-md:w-11" disabled={!usageKnown || !vedeTutto} onClick={() => setDeleteId(tag.id)} aria-label={t("Elimina tag {name}", { name: tag.name })}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
+          </div>
+        ))}
+      </SezioneImpostazione>
 
       {/* I tag che i contatti e le opportunità hanno già ma che non sono nell'elenco. */}
       {usageKnown && fuoriElencoFiltrati.length > 0 && (
-        <section aria-labelledby="tag-fuori-elenco" className="space-y-2">
-          <div>
-            <h2 id="tag-fuori-elenco" className="text-base font-semibold">{t("Tag usati ma non in elenco")}</h2>
-            <p className="text-sm text-muted-foreground">
-              {t("Arrivano da importazioni, automazioni e moduli. Aggiungili all'elenco per sceglierli dai selettori e dare loro un colore.")}
-            </p>
-          </div>
-          <ul className="divide-y rounded-lg border">
-            {fuoriElencoMostrati.map((tag) => (
-              <li key={tag.nome} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <Badge variant="outline" className="max-w-full break-words whitespace-normal px-3 py-1 text-sm">{tag.nome}</Badge>
-                  <span className="text-xs text-muted-foreground">{t("Non in elenco")}</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="flex gap-2 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1" title={t("Contatti")}><Users className="h-3 w-3" aria-hidden="true" /> <span className="sr-only">{t("Contatti:")} </span>{num(tag.contatti)}</span>
-                    <span className="inline-flex items-center gap-1" title={t("Opportunità")}><BriefcaseBusiness className="h-3 w-3" aria-hidden="true" /> <span className="sr-only">{t("Opportunità:")} </span>{num(tag.opportunita)}</span>
-                  </div>
-                  {canEdit && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="h-11 sm:h-9"
-                      disabled={addMissingMutation.isPending}
-                      onClick={() => addMissingMutation.mutate([tag.nome])}
-                      aria-label={t("Aggiungi all'elenco il tag {nome}", { nome: String(tag.nome ?? "") })}
-                    >
-                      {t("Aggiungi all'elenco")}
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {!mostraTuttiFuori && fuoriElencoFiltrati.length > FUORI_ELENCO_VISIBILI && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setMostraTuttiFuori(true)}>{t("Mostra tutti ({n})", { n: fuoriElencoFiltrati.length })}</Button>
+        <SezioneImpostazione
+          id="tag-fuori-elenco"
+          titolo={t("Tag usati ma non in elenco")}
+          descrizione={t("Arrivano da importazioni, automazioni e moduli. In elenco si possono scegliere e colorare.")}
+          azione={canEdit && fuoriElenco.length > 1 && (
+            <Button type="button" variant="outline" size="sm" className="max-md:h-11" onClick={() => setAddMissingOpen(true)} disabled={addMissingMutation.isPending}>
+              {addMissingMutation.isPending ? t("Aggiungo…") : t(lettura?.elencoContattiIncompleto ? "Aggiungi tutti ({n} o più)" : "Aggiungi tutti ({n})", { n: fuoriElenco.length })}
+            </Button>
           )}
-        </section>
+        >
+          {fuoriElencoMostrati.map((tag) => (
+            <div key={tag.nome} className="flex items-center gap-3 px-4 py-1.5">
+              <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+                <span className="min-w-0 break-words text-sm">{tag.nome}</span>
+                <span className="text-xs text-muted-foreground">{suQuanti(tag)}</span>
+              </div>
+              {canEdit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0 max-md:h-11"
+                  disabled={addMissingMutation.isPending}
+                  onClick={() => addMissingMutation.mutate([tag.nome])}
+                  aria-label={t("Aggiungi all'elenco il tag {nome}", { nome: tag.nome })}
+                >
+                  <Plus className="mr-1 h-4 w-4" />{t("Aggiungi")}
+                </Button>
+              )}
+            </div>
+          ))}
+          {!mostraTuttiFuori && fuoriElencoFiltrati.length > FUORI_ELENCO_VISIBILI && (
+            <Button type="button" variant="ghost" size="sm" className="w-full max-md:h-11" onClick={() => setMostraTuttiFuori(true)}>{t("Mostra tutti ({n})", { n: fuoriElencoFiltrati.length })}</Button>
+          )}
+        </SezioneImpostazione>
       )}
 
       <Dialog open={!!editTag} onOpenChange={(open) => { if (!open && !updateMutation.isPending && confermaUscita()) setEditTag(null); }}>
@@ -618,6 +535,7 @@ export function TagsConfig() {
                 maxLength={50}
                 aria-describedby={editUsage > 0 ? "edit-tag-bloccato" : undefined}
                 disabled={updateMutation.isPending}
+                className="max-md:h-11"
               />
               {editTag && editUsage > 0 && (
                 <p id="edit-tag-bloccato" className="text-xs text-amber-700 dark:text-amber-400">
@@ -626,30 +544,15 @@ export function TagsConfig() {
               )}
             </div>
             <div className="space-y-2">
-              <Label id="edit-tag-colore">{t("Colore")}</Label>
-              <div className="flex flex-wrap gap-2" role="group" aria-labelledby="edit-tag-colore">
-                {TAG_COLORS.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={t("Colore {color}", { color: t(nomeColore(color)) })}
-                    aria-pressed={editColor === color}
-                    onClick={() => setEditColor(color)}
-                    className={cn(
-                      "h-11 w-11 rounded-full border-2 transition sm:h-8 sm:w-8",
-                      editColor === color ? "border-foreground" : "border-transparent",
-                    )}
-                    style={{ backgroundColor: color }}
-                    disabled={updateMutation.isPending}
-                  />
-                ))}
-              </div>
+              <Label>{t("Colore")}</Label>
+              <SceltaColore etichetta={t("Colore")} valore={editColor} onScegli={setEditColor} disabled={updateMutation.isPending} />
             </div>
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" disabled={updateMutation.isPending} onClick={() => { if (confermaUscita()) setEditTag(null); }}>{t("Annulla")}</Button>
+            <Button type="button" variant="outline" className="max-md:h-11" disabled={updateMutation.isPending} onClick={() => { if (confermaUscita()) setEditTag(null); }}>{t("Annulla")}</Button>
             <Button
               type="button"
+              className="max-md:h-11"
               disabled={!canEdit || !editTag || !normalizeTagName(editName) || updateMutation.isPending}
               onClick={() => {
                 if (!editTag) return;
@@ -675,7 +578,7 @@ export function TagsConfig() {
             <AlertDialogTitle>{t("Eliminare il tag?")}</AlertDialogTitle>
             <AlertDialogDescription>
               {t("Si può eliminare solo un tag che non è su nessun contatto o opportunità.")}
-              {deleteTag && (
+              {deleteTag && (usoCompleto || deleteUsage) && (
                 <span className="mt-2 block">{t("Ora: {valore} contatti, {valore2} opportunità.", { valore: String(num(deleteUsage?.contatti ?? 0) ?? ""), valore2: String(num(deleteUsage?.opportunita ?? 0) ?? "") })}</span>
               )}
             </AlertDialogDescription>
@@ -698,9 +601,9 @@ export function TagsConfig() {
       <AlertDialog open={addMissingOpen} onOpenChange={setAddMissingOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Aggiungere i tag mancanti?")}</AlertDialogTitle>
+            <AlertDialogTitle>{t("Aggiungere tutti i tag?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Alcuni contatti e opportunità hanno tag che non sono in questo elenco (arrivano da importazioni e automazioni). Li aggiungo all'elenco; maiuscole e spazi vengono uniformati. Non cancello nessun tag e non cambio i contatti. Questa operazione modifica i dati dell'azienda.")}
+              {t("Entrano in elenco {n} tag. I contatti e le opportunità restano come sono.", { n: fuoriElenco.length })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

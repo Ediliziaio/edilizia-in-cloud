@@ -1,4 +1,5 @@
-import { normalizzaModelloPdf } from "../_shared/modelliPdfOperativi.ts";
+import { fondoRigaAlternata, normalizzaModelloPdf } from "../_shared/modelliPdfOperativi.ts";
+import { testoDocumento } from "../_shared/testoDocumento.ts";
 import { dimensioniLogo, disponiLogoTestata } from "../_shared/dimensioniLogo.ts";
 import { valoreInTesto, valoriDaStampare, type ValoreCampo } from "../_shared/moduliCantiere.ts";
 import { PDFDocument, rgb, setCharacterSpacing, StandardFonts, type PDFFont, type PDFImage } from "https://esm.sh/pdf-lib@1.17.1";
@@ -7,12 +8,13 @@ import { PDFDocument, rgb, setCharacterSpacing, StandardFonts, type PDFFont, typ
 // fontkit si carica solo quando serve (dentro fontDelPiede): se non arriva, Times; le altre aziende non lo toccano.
 import { fontPiedeBase64, misurePiede, personalizzazioneDocumento, testoRigaPiede } from "../_shared/personalizzazioneDocumenti.ts";
 // Lo stile unico dei documenti (10/11/2026): colori, testata, sezioni, tabelle, riquadri e piè vengono da lì.
-import { accentoDocumento, colore as C, pagina as PG, riquadro as RQ, rgb01, sezione as SZ, tabella as TB, testata as TS } from "../_shared/stileDocumenti.ts";
+import { accentoDocumento, evidenzaDocumento, colore as C, pagina as PG, riquadro as RQ, rgb01, sezione as SZ, tabella as TB, testata as TS } from "../_shared/stileDocumenti.ts";
 import { compilatoDa, bloccoFasi, dayLabel, number, oraBreve, oreBrevi, record, reportSummary, rigaViaggio, rows, text, timestamp, type FaseBlocco, type MaterialeBlocco, type PdfContext } from "./model.ts";
 
 /** Keep paragraph breaks; replace unsupported glyphs explicitly instead of crashing. */
 export function printable(value: string): string {
-  return value.normalize("NFC").replace(/[–—]/g, "-").replace(/\r\n?/g, "\n").replace(/\t/g, " ").replace(/[^\x20-\x7E\xA0-\xFF\n‘’“”…€]/gu, "?");
+  // I pallini e i simboli incollati da WhatsApp uscivano «?»: ora si stampano, o diventano l'equivalente che c'è.
+  return testoDocumento(value.replace(/[–—]/g, "-").replace(/\r\n?/g, "\n").replace(/\t/g, " "));
 }
 export function wrap(value: string, font: PDFFont, size: number, width: number): string[] {
   const result: string[] = [];
@@ -70,6 +72,10 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
   const green = daHex(C.positivo), amber = daHex(C.avviso);
   // L'accento: il colore della veste (Vulcano), poi quello dell'azienda (Modelli PDF o marchio), poi il predefinito.
   const accent = daHex(accentoDocumento({ coloreVeste: veste.piedeColore, coloreAzienda: modello.colore || ctx.branding.primaryColor }));
+  // Il secondario dell'azienda, se c'è: filetto, ore e percentuali. Senza, è l'accento.
+  const evidenza = daHex(evidenzaDocumento({
+    coloreVeste: veste.piedeColore, coloreModello: modello.colore, coloreAzienda: ctx.branding.primaryColor, secondarioAzienda: ctx.branding.secondaryColor,
+  }));
 
   let page = pdf.addPage([W, H]);
   let y = H;
@@ -168,7 +174,8 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
     y -= SZ.spazioDopo;
   };
   const paragraph = (value: string, size: number = PG.corpo, color: Rgb = ink, width = CW, x = M) => {
-    size = modello.dimensioneTesto || size;
+    // La dimensione scelta vale per i testi, non per le note in piccolo.
+    if (size === PG.corpo) size = modello.dimensioneTesto || size;
     const lead = size * PG.interlinea;
     for (const l of wrap(value, regular, size, width)) { ensure(lead + 1); T(l, x, y - size, size, regular, color); y -= lead; }
   };
@@ -221,7 +228,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
         const take = Math.min(count - offset, Math.max(1, Math.floor((y - bottom - 6) / lead)));
         const height = Math.max(TB.altezzaRigaMin, take * lead + 6);
         // Righe alternate solo se l'azienda le ha chieste nei Modelli PDF.
-        if (!grassetto && modello.righeAlternate && indice % 2 === 1) box(x0, y, totaleLarghezza, height, soft);
+        if (!grassetto && modello.righeAlternate && indice % 2 === 1) box(x0, y, totaleLarghezza, height, daHex(fondoRigaAlternata(modello)));
         // Il totale: grassetto, con un filetto scuro sopra.
         if (grassetto) filetto(y, x0, totaleLarghezza, TB.filettoTotale, ink);
         let x = x0;
@@ -363,7 +370,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
     }
   }
   const yFiletto = Math.min(fondoSinistra, fondoDestra) - TS.filettoDistanza;
-  filetto(yFiletto, M, CW, TS.filettoSpessore, accent);
+  filetto(yFiletto, M, CW, TS.filettoSpessore, evidenza);
   y = yFiletto - TS.spazioDopo;
 
   if (modello.introduzione) { paragraph(modello.introduzione); y -= 6; }
@@ -429,7 +436,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
       quadro(x, y, wTessera, hTessera);
       etichetta(etich, x + pad, y - pad - 5.5);
       // Le ore sono il numero che conta: nel colore d'accento.
-      T(valore, x + pad, y - 35, RQ.numeroCorpo, regular, vuoti(valore) ? muted : i === 0 ? accent : ink);
+      T(valore, x + pad, y - 35, RQ.numeroCorpo, regular, vuoti(valore) ? muted : i === 0 ? evidenza : ink);
       if (sotto) T(sotto, x + pad + larghezza(valore, RQ.numeroCorpo) + 5, y - 35, PG.nota, regular, muted);
     });
     y -= hTessera + 6;
@@ -437,7 +444,7 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
 
   // ═════════ Cosa è stato fatto ═════════
   sezione("Cosa è stato fatto", 100);
-  riquadro(null, text(r.descrizione_lavori) || "Descrizione non registrata.");
+  riquadro(null, text(r.descrizione_lavori) || "Descrizione non registrata.", muted, modello.dimensioneTesto || RQ.valoreCorpo);
 
   // ═════════ Lavorazioni: una scheda per fase ═════════
   const gapFoto = 8, interno = CW;
@@ -479,8 +486,8 @@ export async function renderRapportino(ctx: PdfContext, loadImage: (reference: s
     let yy = y - padFase - nomeRighe.length * 14 + 3;
     if (f.percentuale !== null) {
       const testo = `${f.percentuale.toLocaleString("it-IT")}%`;
-      T(testo, M + CW - padFase - wEt - 8 - larghezza(testo, RQ.numeroCorpo), y - padFase - 10.5, RQ.numeroCorpo, regular, completata ? green : accent);
-      barra(M + padFase, yy - 3, CW - padFase * 2, f.percentuale, completata ? green : accent);
+      T(testo, M + CW - padFase - wEt - 8 - larghezza(testo, RQ.numeroCorpo), y - padFase - 10.5, RQ.numeroCorpo, regular, completata ? green : evidenza);
+      barra(M + padFase, yy - 3, CW - padFase * 2, f.percentuale, completata ? green : evidenza);
       yy -= 11;
     }
     if (f.ore !== null) T(`${oreBrevi(f.ore)} dichiarate su questa lavorazione`, M + padFase, yy - 9, PG.nota, regular, muted);

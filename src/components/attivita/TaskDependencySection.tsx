@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Plus, X, Lock, ArrowRight, Search, CheckCircle2 } from "lucide-react";
-import { ChipIcona } from "./SezioneCard";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useTaskStatuses } from "@/hooks/useTaskStatuses";
@@ -14,13 +13,7 @@ import { isTaskDoneStatus } from "@/lib/taskStatuses";
 import { useDebounce } from "@/hooks/useDebounce";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-const PRIORITY_DOT: Record<string, string> = {
-  bassa:   "bg-slate-400",
-  normale: "bg-blue-500",
-  alta:    "bg-orange-500",
-  urgente: "bg-red-500",
-};
+import { PRIORITY_DOT } from "./CampoRapido";
 
 interface DepTask {
   id: string;
@@ -98,7 +91,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
   const observedStatuses = [...blockers, ...blocking, ...allTasks].map((task) => task.status).filter(Boolean);
   const { statuses: statusOptions } = useTaskStatuses(companyId, observedStatuses);
 
-  const addMutation = useMutation({
+  const addMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (dependsOnId: string) => {
       if (solaLettura || permissionsLoading || blockersError || blockingError) throw new Error("Dipendenze non modificabili");
       const { error } = await supabase
@@ -113,7 +106,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
     onError: () => toast.error(tr("Errore aggiunta dipendenza")),
   });
 
-  const removeMutation = useMutation({
+  const removeMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async ({ task_id, depends_on_id }: { task_id: string; depends_on_id: string }) => {
       if (solaLettura || permissionsLoading) throw new Error("Sei in sola lettura");
       const { error } = await supabase
@@ -138,9 +131,8 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
-        <ChipIcona icon={Lock} tono="arancio" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 flex-1">
-          {tr("Dipendenze")}
+        <span className="flex-1 ps-3 text-sm text-muted-foreground">
+          {canShowDependencies && !blockers.length && !blocking.length && tr("Nessuna dipendenza")}
         </span>
         {hasBlockers && (
           <Badge variant="secondary" className="text-[10px] px-1.5 py-0 text-warning">
@@ -149,7 +141,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
         )}
         {!solaLettura && !permissionsLoading && <Popover open={addOpen} onOpenChange={(v) => { setAddOpen(v); if (v) setSearch(""); }}>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 px-2 text-muted-foreground hover:text-foreground" disabled={blockersError || blockingError || blockersPending || blockingPending}>
+            <Button variant="ghost" size="sm" className="h-9 px-2 text-xs text-eic-orange-deep hover:bg-orange-50 hover:text-orange-800 dark:text-orange-300 dark:hover:bg-orange-950" disabled={blockersError || blockingError || blockersPending || blockingPending}>
               <Plus className="h-3.5 w-3.5 mr-1" />
               {tr("Aggiungi")}
             </Button>
@@ -157,7 +149,7 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
           <PopoverContent className="w-72 p-0" align="start">
             <div className="p-2 border-b">
               <p className="text-xs text-muted-foreground mb-1.5 px-1">
-                {tr("Questa task dipende da:")}
+                {tr("Questa attività dipende da:")}
               </p>
               <div className="relative">
                 <Search className="absolute left-2 top-2 h-3.5 w-3.5 text-muted-foreground" />
@@ -187,10 +179,10 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
                     onClick={() => addMutation.mutate(t.id)}
                     disabled={addMutation.isPending}
                   >
-                    <span className={cn("w-2 h-2 rounded-full shrink-0", PRIORITY_DOT[t.priority] ?? "bg-slate-400")} />
+                    <span className={cn("w-2 h-2 rounded-full shrink-0", PRIORITY_DOT[t.priority] ?? PRIORITY_DOT.normale)} />
                     <span dir="auto" className="flex-1 text-sm truncate">{t.title}</span>
                     {isTaskDoneStatus(t.status, statusOptions) && (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                     )}
                   </button>
                 ))
@@ -201,25 +193,23 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
         </Popover>}
       </div>
 
-      {(blockersError || blockingError) ? <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs"><p>{tr("Non riesco a leggere le dipendenze. Non significa che siano assenti.")}</p><Button variant="ghost" size="sm" onClick={() => { void refetchBlockers(); void refetchBlocking(); }}>{tr("Riprova")}</Button></div> : (blockersPending || blockingPending) ? <p role="status" className="pl-7 text-xs text-muted-foreground">{tr("Carico le dipendenze…")}</p> : blockers.length === 0 && blocking.length === 0 && (
-        <p className="text-xs text-muted-foreground/60 italic pl-7">{tr("Nessuna dipendenza")}</p>
-      )}
+      {(blockersError || blockingError) ? <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs"><p>{tr("Non riesco a leggere le dipendenze. Non significa che siano assenti.")}</p><Button variant="ghost" size="sm" onClick={() => { void refetchBlockers(); void refetchBlocking(); }}>{tr("Riprova")}</Button></div> : (blockersPending || blockingPending) ? <p role="status" className="text-xs text-muted-foreground">{tr("Carico le dipendenze…")}</p> : null}
 
       {/* Blockers: tasks this depends on */}
       {canShowDependencies && blockers.length > 0 && (
-        <div className="pl-7 space-y-1">
+        <div className="space-y-1">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{tr("Dipende da")}</p>
           {blockers.map((t) => (
             <div key={t.id} className={cn(
               "flex items-center gap-2 rounded border px-2.5 py-1.5",
               !isTaskDoneStatus(t.status, statusOptions) ? "border-warning/40 bg-warning/5" : "border-border",
             )}>
-              <span className={cn("w-2 h-2 rounded-full shrink-0", PRIORITY_DOT[t.priority] ?? "bg-slate-400")} />
+              <span className={cn("w-2 h-2 rounded-full shrink-0", PRIORITY_DOT[t.priority] ?? PRIORITY_DOT.normale)} />
               <span className={cn("flex-1 text-sm truncate", isTaskDoneStatus(t.status, statusOptions) && "line-through text-muted-foreground")}>
                 {t.title}
               </span>
               {isTaskDoneStatus(t.status, statusOptions)
-                ? <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
                 : <Lock className="h-3 w-3 text-warning shrink-0" />
               }
               {!solaLettura && !permissionsLoading && <button
@@ -237,14 +227,14 @@ export function TaskDependencySection({ taskId, companyId }: TaskDependencySecti
 
       {/* Blocking: tasks that depend on this */}
       {canShowDependencies && blocking.length > 0 && (
-        <div className="pl-7 space-y-1">
+        <div className="space-y-1">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wide">{tr("Sblocca")}</p>
           {blocking.map((t) => (
             <div key={t.id} className="flex items-center gap-2 rounded border px-2.5 py-1.5 border-primary/20 bg-primary/5">
               <ArrowRight className="h-3 w-3 text-primary shrink-0" />
               <span dir="auto" className="flex-1 text-sm truncate">{t.title}</span>
               {isTaskDoneStatus(t.status, statusOptions) && (
-                <CheckCircle2 className="h-3.5 w-3.5 text-green-500 shrink-0" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
               )}
             </div>
           ))}

@@ -8,7 +8,7 @@ import { aggiornaSaldi } from "@/lib/magazzino/aggiornaSaldi";
  *    → RPC create_ddt_from_uscita.
  *  useWarehouseUscite: elenco uscite (per la sezione "Uscite" del magazzino).
  *
- * Destinatario: cliente (customers) | cantiere (orders) | libero (manuale).
+ * Destinatario: cliente (anagrafiche_native) | cantiere (orders) | libero (manuale).
  * I tipi delle nuove tabelle/RPC non sono ancora in types.ts → cast mirati.
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +18,7 @@ import { warehouseResponseVerified, warehouseCapabilities, warehouseRpc, warehou
 import { queryKeys } from "@/lib/queryKeys";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { assicuraAnagraficaAzienda, mancaAnagraficaAzienda } from "@/lib/fatturazione/assicuraAnagrafica";
 import type { ClienteSnapshot } from "@/types/fatturazione";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -32,6 +33,7 @@ export interface UscitaScan {
 
 export interface UscitaDestinatario {
   tipo: "cliente" | "cantiere" | "libero";
+  /** Id di `anagrafiche_native` della stessa azienda, mai di `profiles`: diventa l'anagrafica del DDT. */
   customer_id?: string | null;
   order_id?: string | null;
   /** Per 'libero': dati digitati a mano. */
@@ -58,6 +60,7 @@ export interface UscitaRow {
   righe: Array<{
     descrizione: string;
     quantita: number;
+    unita_misura?: string | null;
     prezzo_unitario?: number | null;
     imponibile?: number | null;
     totale_riga?: number | null;
@@ -132,12 +135,20 @@ export function useRegisterUscita() {
 /** Fase 2 — dall'uscita genera il DDT bozza. */
 export function useCreateDdtFromUscita() {
   const qc = useQueryClient();
+  const companyId = useEffectiveCompanyId();
   return useMutation({
     mutationFn: async (args: { uscitaId: string; ddtExtra?: Record<string, unknown> | null }) => {
-      const { data, error } = await sb.rpc("create_ddt_from_uscita", {
+      const crea = () => sb.rpc("create_ddt_from_uscita", {
         p_uscita_id: args.uscitaId,
         p_ddt_extra: args.ddtExtra ?? null,
       });
+      let { data, error } = await crea();
+      // Se il primo documento dell'azienda è proprio questo DDT, il profilo fiscale non c'è ancora: si crea
+      // dai dati dell'azienda, come per fatture e DDT normali, e si riprova. Il primo tentativo è annullato.
+      if (companyId && mancaAnagraficaAzienda(error)) {
+        await assicuraAnagraficaAzienda(companyId);
+        ({ data, error } = await crea());
+      }
       if (error) throw error;
       const row = Array.isArray(data) ? data[0] : data;
       if (!row || typeof row.documento_id !== "string" || typeof row.numero_ddt !== "string"

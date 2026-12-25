@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -64,7 +66,7 @@ const TIPO_LABELS: Record<string, string> = {
 };
 
 const STATO_COLORS: Record<string, string> = {
-  aperto: "bg-orange-100 text-orange-800",
+  aperto: "bg-amber-100 text-amber-800",
   pagato: "bg-green-100 text-green-800",
   prorogato: "bg-blue-100 text-blue-800",
   non_dovuto: "bg-muted text-muted-foreground",
@@ -132,13 +134,15 @@ export default function AdempimentiFiscali() {
     mutationFn: async () => {
       if (!form.titolo.trim()) throw new Error(t("Titolo obbligatorio"));
       if (!form.scadenza) throw new Error(t("Scadenza obbligatoria"));
+      const importoStimato = numeroScritto(form.importo_stimato);
+      if (Number.isNaN(importoStimato)) throw new Error(t("Numero non valido"));
       const { error } = await supabase.from("adempimenti_fiscali").insert({
         company_id: companyId,
         titolo: form.titolo.trim(),
         descrizione: form.descrizione.trim() || null,
         tipo: form.tipo,
         scadenza: form.scadenza,
-        importo_stimato: form.importo_stimato ? parseFloat(form.importo_stimato) : null,
+        importo_stimato: importoStimato,
         stato: form.stato,
         ricorrente: form.ricorrente,
         ricorrenza_mesi: form.ricorrente && form.ricorrenza_mesi ? parseInt(form.ricorrenza_mesi) : null,
@@ -189,8 +193,8 @@ export default function AdempimentiFiscali() {
           )}
           {inScadenza.length > 0 && (
             <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-orange-50 border border-orange-200 text-sm">
-              <Clock className="h-4 w-4 text-orange-600" aria-hidden="true" />
-              <span className="text-orange-700 font-medium">{t("{n} in scadenza entro 30gg", { n: inScadenza.length })}</span>
+              <Clock className="h-4 w-4 text-amber-600" aria-hidden="true" />
+              <span className="text-amber-700 font-medium">{t("{n} in scadenza entro 30gg", { n: inScadenza.length })}</span>
             </div>
           )}
         </div>
@@ -242,7 +246,7 @@ export default function AdempimentiFiscali() {
                 <TableHead>{t("Titolo")}</TableHead>
                 <TableHead>{t("Tipo")}</TableHead>
                 <TableHead>{t("Scadenza")}</TableHead>
-                <TableHead className="text-right hidden sm:table-cell">{t("Importo stimato")}</TableHead>
+                <TableHead className="text-right">{t("Importo stimato")}</TableHead>
                 <TableHead>{t("Stato")}</TableHead>
                 <TableHead className="w-8" />
               </TableRow>
@@ -269,7 +273,7 @@ export default function AdempimentiFiscali() {
                     <TableCell className={cn("text-sm", isScaduto ? "text-red-600 font-medium" : "")}>
                       {new Date(a.scadenza).toLocaleDateString(intlCampo())}
                     </TableCell>
-                    <TableCell className="text-right text-sm hidden sm:table-cell">
+                    <TableCell className="text-right text-sm">
                       {a.importo_stimato != null ? formatCurrency(a.importo_stimato) : "—"}
                     </TableCell>
                     <TableCell>
@@ -352,8 +356,8 @@ export default function AdempimentiFiscali() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>{t("Importo stimato (€)")}</Label>
-                <Input type="number" min="0" step="0.01" value={form.importo_stimato} onChange={(e) => setForm((p) => ({ ...p, importo_stimato: e.target.value }))} placeholder="0.00" />
+                <Label htmlFor="adempimento-importo">{t("Importo stimato (€)")}</Label>
+                <CampoNumeroIT id="adempimento-importo" testo={form.importo_stimato} onTesto={(importo_stimato) => setForm((p) => ({ ...p, importo_stimato }))} placeholder="0,00" />
               </div>
               <div className="space-y-1">
                 <Label>{t("Stato")}</Label>

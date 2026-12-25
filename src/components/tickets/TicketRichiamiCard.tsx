@@ -67,15 +67,15 @@ export function TicketRichiamiCard({
   });
 
   return (
-    <Card className={insistente ? "border-amber-300" : undefined}>
+    <Card className={insistente ? "border-allerta-300" : undefined}>
       <CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <PhoneCall className={`h-4 w-4 ${insistente ? "text-amber-600" : "text-muted-foreground"}`} />
+            <PhoneCall className={`h-4 w-4 ${insistente ? "text-allerta-600" : "text-muted-foreground"}`} />
             <h3 className="text-sm font-semibold">{t("Richiami del cliente")}</h3>
           </div>
           {conteggio > 0 && (
-            <Badge className={insistente ? "bg-amber-500 text-white" : "bg-muted text-foreground"}>
+            <Badge className={insistente ? "bg-allerta-600 text-white" : "bg-muted text-foreground"}>
               {conteggio} {conteggio === 1 ? t("volta") : t("volte")}
             </Badge>
           )}
@@ -87,7 +87,7 @@ export function TicketRichiamiCard({
           </p>
         ) : (
           <div className="space-y-2">
-            <p className={`text-xs ${insistente ? "text-amber-700" : "text-muted-foreground"}`}>
+            <p className={`text-xs ${insistente ? "text-allerta-700" : "text-muted-foreground"}`}>
               {insistente
                 ? t("Il cliente ha già sollecitato più volte: conviene richiamarlo prima che lo faccia lui.")
                 : t("Il cliente ha già sollecitato.")}

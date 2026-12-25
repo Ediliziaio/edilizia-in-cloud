@@ -1,5 +1,5 @@
 import { act, useState } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -20,6 +20,15 @@ vi.mock("@/components/planimetrie/editor/EditorConSalvataggio", () => ({ EditorC
 } }));
 import RenderPlanimetriaNuova from "@/pages/azienda/RenderPlanimetriaNuova";
 
+// La pagina carica questi pezzi al clic. La prima volta vanno anche tradotti: su una macchina carica
+// superano il secondo di `findBy…`, la prova cade e la chiamata in ritardo fa cadere anche la successiva.
+beforeAll(async () => {
+  await Promise.all([
+    import("@/lib/planimetrie/rilevaAutoRaster"),
+    import("@/components/planimetrie/RitaglioDocumentoPianta"),
+  ]);
+}, 60_000);
+
 beforeEach(() => {
   vi.clearAllMocks();
   const BaseURL = URL;
@@ -35,7 +44,7 @@ afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 async function monta(file = new File(["foto"], "pianta.png", { type: "image/png" })) {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/azienda/planimetrie/nuova?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter></QueryClientProvider>);
   fireEvent.change(screen.getByLabelText("PDF o foto della pianta"), { target: { files: [file] } });
-  const bottone = screen.getByRole("button", { name: "Ricava la pianta" }) as HTMLButtonElement;
+  const bottone = await screen.findByRole("button", { name: "Leggi con l’AI" }) as HTMLButtonElement;
   await waitFor(() => expect(bottone).toBeEnabled());
   return bottone;
 }
@@ -87,11 +96,11 @@ describe("preparazione del documento", () => {
   it("riunisce le quattro origini nella stessa pagina e conserva il contesto della commessa", () => {
     const commessa="11111111-1111-4111-8111-111111111111";
     const query=new URLSearchParams({commessa,titolo:"Appartamento A",torna:`/azienda/ordini/${commessa}`});
-    render(<MemoryRouter initialEntries={[`/azienda/planimetrie/nuova?${query}`]}><RenderPlanimetriaNuova/></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/azienda/planimetrie/nuova?${query}`]}><RenderPlanimetriaNuova/></MemoryRouter></QueryClientProvider>);
     const origini=screen.getByRole("navigation",{name:"Origine della planimetria"});
     expect(screen.getByRole("heading",{name:"Nuova planimetria"})).toBeInTheDocument();
     expect(within(origini).getAllByRole("link")).toHaveLength(4);
-    const link=within(origini).getByRole("link",{name:/Importa tavola/});
+    const link=within(origini).getByRole("link",{name:/Una foto o un PDF/});
     const destinazione=new URL(link.getAttribute("href")!,"https://example.test");
     expect(Object.fromEntries(destinazione.searchParams)).toMatchObject({commessa,titolo:"Appartamento A",da:"documento"});
     fireEvent.click(link);
@@ -227,10 +236,10 @@ describe("preparazione del documento", () => {
   });
   it("un HEIC non decodificabile non avvia l'AI e non consuma un credito", async () => {
     api.normalizza.mockRejectedValue(new Error("HEIC non leggibile"));
-    render(<MemoryRouter initialEntries={["/?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={["/?da=documento"]}><RenderPlanimetriaNuova /></MemoryRouter></QueryClientProvider>);
     fireEvent.change(screen.getByLabelText("PDF o foto della pianta"), { target: { files: [new File(["x"], "bagno.heic", { type: "image/heic" })] } });
     expect(await screen.findByRole("alert")).toHaveTextContent("HEIC non leggibile");
-    expect(screen.getByRole("button", { name: "Ricava la pianta" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Leggi con l’AI" })).not.toBeInTheDocument();
     expect(api.invoke).not.toHaveBeenCalled();
   });
   it("rilegge lo stesso documento con le indicazioni dell'utente e apre la nuova bozza nell'editor", async () => {
@@ -247,6 +256,22 @@ describe("preparazione del documento", () => {
     expect(api.invoke.mock.calls[1][1].body).toMatchObject({ file_base64: "base64", mime: "image/png", larghezza: 1200, ingresso: "documento" });
     expect(api.invoke.mock.calls[1][1].body.nota).toContain("Conserva entrambe le profondità");
     expect(screen.queryByText("Lettura editor: Prima lettura")).not.toBeInTheDocument();
+  });
+  it("mentre rilegge non si salva: la nuova lettura sostituirebbe la pianta appena salvata", async () => {
+    const risposta = (titolo: string) => ({ data: { success: true, planimetria: { ...nuovaPlanimetria(), titolo }, origine_versione: "ai_foto", generazione: { ingresso: "documento", scala: null as number | null, avvisi: [] as string[] } }, error: null as Error | null });
+    const attesa = () => api.editor.mock.lastCall?.[0].bloccoSalvataggio;
+    let finisci!: (r: ReturnType<typeof risposta>) => void;
+    api.prepara.mockResolvedValue({ file: new Blob(["png"], { type: "image/png" }), mime: "image/png", larghezza: 1200, altezza: 1200 });
+    api.invoke.mockResolvedValueOnce(risposta("Prima lettura")).mockImplementationOnce(() => new Promise((r) => { finisci = r; }));
+    fireEvent.click(await monta());
+    await screen.findByText("Lettura editor: Prima lettura");
+    expect(attesa()).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Rileggi il documento · 1 credito" }));
+    await waitFor(() => expect(api.invoke).toHaveBeenCalledTimes(2));
+    expect(attesa()).toBe("Rilettura in corso…");
+    await act(async () => finisci(risposta("Seconda lettura")));
+    await screen.findByText("Lettura editor: Seconda lettura");
+    expect(attesa()).toBeUndefined();
   });
   it("mostra il rimborso della rilettura fallita e conserva la prima bozza", async () => {
     const foto = new File(["jpeg"], "tavola.jpg", { type: "image/jpeg" });

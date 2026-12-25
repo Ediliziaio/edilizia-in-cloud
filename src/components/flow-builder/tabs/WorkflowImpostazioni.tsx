@@ -1,3 +1,4 @@
+import { automationScopeError } from "@/lib/automations/automationScope";
 import { useOperationsApprovers } from "@/hooks/useOperationsApprovers";
 import { OPERATIONS_ACTIONS, operationsActionDecision, readOperationsPolicy } from "../../../../supabase/functions/_shared/operationsAutomationPolicy";
 import { OperationsApprovalsPanel } from "./OperationsApprovalsPanel";
@@ -178,6 +179,10 @@ function WorkflowImpostazioniForm({ flowId, companyId, actorId, authority, permi
     return <p role="alert" className="p-6 text-sm text-destructive">{t("Impostazioni non disponibili. Verifica l’azienda e le autorizzazioni, poi ricarica.")}</p>;
   }
 
+  const scopeWarning = graphReady && graph.data
+    ? automationScopeError(graph.data, get("config_json", {})?.commercial_scope)
+    : null;
+
   return (
     <div className="mx-auto w-full max-w-5xl flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
       {!canEdit && <p role="status" className="text-sm text-muted-foreground">{t("Consultazione soltanto: torna al tuo profilo autorizzato per modificare le impostazioni.")}</p>}
@@ -224,7 +229,8 @@ function WorkflowImpostazioniForm({ flowId, companyId, actorId, authority, permi
       {capabilities.data?.schema_version === 2 && !capabilities.isError && !capabilities.isPending && !capabilities.isFetching && flowId && <OperationsApprovalsPanel key={`${companyId}:${actorId}:${flowId}`} companyId={companyId} actorId={actorId} flowId={flowId} />}
 
       {settings?.company_id && <OperationsPolicyEditor config={get("config_json", {})} disabled={salva.isPending || !canEdit} approvers={approvers.data} approversReady={approvers.ready} multilevelAvailable={capabilities.data?.multilevel_schema_version === 1 && !capabilities.isFetching && !capabilities.isError} approvalModes={!capabilities.isError && !capabilities.isPending && !capabilities.isFetching ? capabilities.data?.modes ?? [] : []} onChange={config => handleChange("config_json", config)} />}
-      <details className="group border-t pt-4"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">{t("Chi può usare il flusso e su quali pipeline")}<ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" /></summary>
+      {scopeWarning && <p role="status" className="text-sm text-destructive">{t(scopeWarning)}</p>}
+      <details className="group border-t pt-4"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-medium">{t("Ambito commerciale del flusso")}<ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" /></summary>
         <div className="pt-4">{settings?.company_id&&<CommercialAutomationScopeEditor companyId={settings.company_id} value={get("config_json",{}).commercial_scope??{pipeline_ids:[],calendar_ids:[],include_public:false}} onChange={commercial_scope=>handleChange("config_json",{...get("config_json",{}),commercial_scope})}/>}</div>
       </details>
       {salva.isError&&<p role="alert" className="text-sm text-destructive">{salva.error instanceof Error ? salva.error.message : t("Salvataggio non riuscito. Verifica le autorizzazioni e riprova.")}</p>}

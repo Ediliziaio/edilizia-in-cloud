@@ -1,32 +1,26 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { ComandiScheda } from "@/components/admin/settings/SchedaAperta";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, RefreshCw, Mail, AlertTriangle, X } from "lucide-react";
+import { RefreshCw, Mail, AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { formatError } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
-const STATUS_COLORS: Record<string, string> = {
-  sent: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  delivered: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  failed: "bg-destructive/10 text-destructive",
-  bounced: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  opened: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200",
-  clicked: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  dropped: "bg-destructive/10 text-destructive",
-  deferred: "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200",
-  spam: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-  unsubscribed: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
-};
+/** Gli esiti in cui l'email non è arrivata o è stata segnalata. */
+const GUASTI = new Set(["failed", "bounced", "dropped", "spam"]);
 
 const STATUS_LABEL_IT: Record<string, string> = {
   sent: "Inviato",
@@ -145,173 +139,72 @@ export function EmailDeliveryLog() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" /> Log Invii Email
-            </CardTitle>
-            <CardDescription>
-              Ultimi 200 invii della piattaforma — la ricerca agisce solo su queste righe
-              {logs.length > 0 && (
-                <span className="ml-1">
-                  · <strong>{filtered.length}</strong>
-                  {filtered.length !== logs.length && ` di ${logs.length}`}
-                </span>
-              )}
-            </CardDescription>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="gap-2"
-          >
-            <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
-            Aggiorna
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Filters */}
-        <div className="flex gap-3 flex-wrap">
-          <div className="relative flex-1 min-w-[220px]">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Cerca destinatario, oggetto, template…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9 pr-8"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-muted text-muted-foreground"
-                aria-label="Pulisci ricerca"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-44">
-              <SelectValue placeholder="Stato" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti gli stati</SelectItem>
-              {(["sent", "delivered", "failed", "bounced", "opened", "clicked", "deferred", "dropped", "spam", "unsubscribed"] as const).map((s) => (
-                <SelectItem key={s} value={s}>
-                  <span className="flex items-center gap-2">
-                    {STATUS_LABEL_IT[s]}
-                    {statusCounts[s] > 0 && (
-                      <Badge variant="secondary" className="text-[10px] h-4 px-1">
-                        {statusCounts[s]}
-                      </Badge>
-                    )}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Table */}
-        {isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <Skeleton key={i} className="h-12 w-full" />
+    <div className="space-y-3">
+      <ComandiScheda azioni={<BottoneAggiorna onClick={() => void refetch()} disabled={isFetching} inCorso={isFetching} />} />
+      <BarraElenco label="Cerca e filtra gli invii"
+        destra={<span className="text-xs tabular-nums text-muted-foreground" title="Ultimi 200 invii della piattaforma: la ricerca agisce solo su queste righe">
+          {filtered.length}{filtered.length !== logs.length && ` di ${logs.length}`} invii (ultimi 200)
+        </span>}>
+        <CampoRicerca etichetta="Cerca destinatario, oggetto, template…" valore={search} onCambia={setSearch} />
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger aria-label="Stato" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Stato" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti gli stati</SelectItem>
+            {(["sent", "delivered", "failed", "bounced", "opened", "clicked", "deferred", "dropped", "spam", "unsubscribed"] as const).map((s) => (
+              <SelectItem key={s} value={s}>{STATUS_LABEL_IT[s]}{statusCounts[s] > 0 && ` (${statusCounts[s]})`}</SelectItem>
             ))}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground">
-            <Mail className="h-10 w-10 mx-auto mb-3 opacity-40" />
-            <p className="font-medium">
-              {logs.length === 0
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-3">
+              {[1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+          ) : filtered.length === 0 ? (
+            <StatoVuoto icona={Mail}
+              titolo={logs.length === 0
                 ? "Nessun log di invio email trovato"
                 : `Nessun risultato per ${search ? `"${search}"` : `stato "${STATUS_LABEL_IT[statusFilter] ?? statusFilter}"`}`}
-            </p>
-            <p className="text-xs mt-1">
-              {logs.length === 0
-                ? "I log appariranno quando la piattaforma invierà email."
-                : "Prova a modificare i filtri o pulire la ricerca."}
-            </p>
-            {(search || statusFilter !== "all") && logs.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="mt-3 h-7 text-xs"
-                onClick={() => { setSearch(""); setStatusFilter("all"); }}
-              >
-                Pulisci filtri
-              </Button>
-            )}
-          </div>
-        ) : (
-          <div className="rounded-md border overflow-auto">
+              testo={logs.length === 0 ? "I log appariranno quando la piattaforma invierà email." : "Prova a modificare i filtri o pulire la ricerca."}
+              azione={(search || statusFilter !== "all") && logs.length > 0 ? (
+                <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => { setSearch(""); setStatusFilter("all"); }}>Pulisci filtri</Button>
+              ) : undefined} />
+          ) : (
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Data</TableHead>
                   <TableHead>Destinatario</TableHead>
+                  <TableHead>Stato</TableHead>
                   <TableHead>Oggetto</TableHead>
+                  <TableHead>Errore</TableHead>
                   <TableHead>Template</TableHead>
                   <TableHead>Provider</TableHead>
-                  <TableHead>Stato</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtered.map((log) => {
                   const errMsg = parseErrorMessage(log.error_message);
                   return (
-                    <TableRow key={log.id}>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {format(new Date(log.sent_at), "dd MMM yy HH:mm", { locale: it })}
-                      </TableCell>
-                      <TableCell className="font-mono text-sm max-w-[220px] truncate" title={log.recipient ?? ""}>
-                        {log.recipient || "—"}
-                      </TableCell>
-                      <TableCell className="max-w-[240px] truncate text-sm" title={log.subject ?? ""}>
-                        {log.subject || "—"}
-                      </TableCell>
-                      <TableCell>
-                        {log.template_type ? (
-                          <Badge variant="outline" className="text-xs">
-                            {log.template_type}
-                          </Badge>
-                        ) : "—"}
-                      </TableCell>
-                      <TableCell className="text-sm text-muted-foreground">
-                        {log.provider || "—"}
-                      </TableCell>
-                      <TableCell>
-                        <span
-                          className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium",
-                            STATUS_COLORS[log.status] || "bg-muted text-muted-foreground"
-                          )}
-                        >
-                          {STATUS_LABEL_IT[log.status] ?? log.status}
-                        </span>
-                        {errMsg && (
-                          <p
-                            className="text-xs text-destructive mt-1 max-w-[260px] truncate"
-                            title={errMsg}
-                          >
-                            {errMsg}
-                          </p>
-                        )}
-                      </TableCell>
+                    <TableRow key={log.id} className="whitespace-nowrap">
+                      <TableCell className="tabular-nums text-muted-foreground">{format(new Date(log.sent_at), "dd MMM yy HH:mm", { locale: it })}</TableCell>
+                      <TableCell className="max-w-56 truncate font-medium" title={log.recipient ?? ""}>{log.recipient || "—"}</TableCell>
+                      <TableCell className={cn(GUASTI.has(log.status) && "font-medium text-destructive")}>{STATUS_LABEL_IT[log.status] ?? log.status}</TableCell>
+                      <TableCell className="max-w-72 truncate" title={log.subject ?? ""}>{log.subject || "—"}</TableCell>
+                      <TableCell className="max-w-56 truncate text-destructive" title={errMsg ?? undefined}>{errMsg || <span className="text-muted-foreground">—</span>}</TableCell>
+                      <TableCell className="max-w-40 truncate text-muted-foreground" title={log.template_type ?? undefined}>{log.template_type || "—"}</TableCell>
+                      <TableCell className="text-muted-foreground">{log.provider || "—"}</TableCell>
                     </TableRow>
                   );
                 })}
               </TableBody>
             </Table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

@@ -36,8 +36,9 @@ const impronteCorpi = (nome: string) =>
   Object.fromEntries([...grezzo(nome).matchAll(/CREATE OR REPLACE FUNCTION public\.(\w+)\([\s\S]*?AS \$function\$([\s\S]*?)\$function\$;/g)]
     .map((m) => [m[1], createHash("md5").update(m[2], "utf8").digest("hex")]));
 /** Coppie [censita, nuova] della guardia: per ogni firma, la seconda impronta. */
+// L'eventuale terza impronta (11/11/2026, ricostruzione del database da zero) è un'altra versione di partenza accettata.
 const impronteNuoveGuardia = (sql: string) =>
-  [...sql.matchAll(/'public\.(\w+)\([^']*\)',\s*jsonb_build_array\('[0-9a-f]{32}', '([0-9a-f]{32})'\)/g)].map((m) => [m[1], m[2]]);
+  [...sql.matchAll(/'public\.(\w+)\([^']*\)',\s*jsonb_build_array\('[0-9a-f]{32}', '([0-9a-f]{32})'(?:, '[0-9a-f]{32}')?\)/g)].map((m) => [m[1], m[2]]);
 
 describe("ogni migrazione non aspetta i lock e si ferma se qualcuno ha cambiato quello che sostituisce", () => {
   it.each([
@@ -60,7 +61,8 @@ describe("kanban delle opportunità", () => {
   });
 
   it("l'impronta «nuova» della guardia è quella del corpo scritto nel file", () => {
-    expect(kanban.match(/'[0-9a-f]{32}'/g)).toHaveLength(8);
+    // Due per funzione, più la seconda versione di partenza accettata per `opportunita_schede` (11/11/2026).
+    expect(kanban.match(/'[0-9a-f]{32}'/g)).toHaveLength(9);
     const corpi = impronteCorpi(FILE_KANBAN);
     const nuove = impronteNuoveGuardia(kanban);
     expect(nuove.map(([n]) => n).sort()).toEqual(["contatti_seguiti_da_me", "opportunita_kanban", "opportunita_ordine_sql", "opportunita_schede"]);

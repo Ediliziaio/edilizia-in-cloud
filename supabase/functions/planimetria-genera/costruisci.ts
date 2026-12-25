@@ -17,6 +17,7 @@ import {
   VERSIONE_SCHEMA,
   type Apertura, type AreaEsterna, type CampoMisura, type Destinazione, type Elemento, type Locale, type Muro, type Origine, type OrigineMisure, type Planimetria, type Punto, type Quota, type Verso,
 } from "../../../shared/planimetrie/modello.ts";
+import { intersezioneAssi } from "../../../shared/planimetrie/geometria.ts";
 import { ricalibraIngombro } from "../../../shared/planimetrie/ricalibraIngombro.ts";
 import { ARREDI_CATALOGO } from "../../../shared/planimetrie/catalogoArredi.ts";
 import { PUNTI_RILIEVO } from "../../../shared/planimetrie/puntiRilievo.ts";
@@ -57,6 +58,13 @@ const SPAZIO_SOPRA_FINESTRA = 20;
 const DISTANZA_MASSIMA_PUNTO = 60;
 
 const arr = (v: number) => Math.round(v * 10) / 10;
+
+/**
+ * Quanto si possono correggere i lati per far tornare i muri (cm). Una pianta ricalcata da
+ * un'immagine ha coordinate approssimate e si raddrizza; uno schizzo quotato o un rilievo no:
+ * lì 200 e 215 sono due misure, e la media delle due è un bagno che non esiste.
+ */
+const SCARTO_MISURATO = 1;
 
 // ── Scala ────────────────────────────────────────────────────────────────────
 
@@ -125,7 +133,7 @@ interface Faccia {
   verticeA: number;
 }
 
-function facceDiLocale(contorno: Punto[], locale: number): { facce: Faccia[]; oblique: Array<[Punto, Punto]> } {
+function facceDiLocale(contorno: Punto[], locale: number, misurato = false): { facce: Faccia[]; oblique: Array<[Punto, Punto]> } {
   const facce: Faccia[] = [];
   const oblique: Array<[Punto, Punto]> = [];
   for (let i = 0; i < contorno.length; i++) {
@@ -135,10 +143,10 @@ function facceDiLocale(contorno: Punto[], locale: number): { facce: Faccia[]; ob
     const dy = Math.abs(b.y - a.y);
     if (dx < 1 && dy < 1) continue;
     const mezzo = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-    if (dy <= dx * 0.09) {
+    if (misurato ? dy <= SCARTO_MISURATO && dx > dy : dy <= dx * 0.09) {
       const lato = puntoDentro({ x: mezzo.x, y: mezzo.y + 2 }, contorno) ? 1 : -1;
       facce.push({ asse: 0, quota: mezzo.y, da: Math.min(a.x, b.x), a: Math.max(a.x, b.x), lato, locale, vertice: i, verticeDa: a.x <= b.x ? i : (i + 1) % contorno.length, verticeA: a.x <= b.x ? (i + 1) % contorno.length : i });
-    } else if (dx <= dy * 0.09) {
+    } else if (misurato ? dx <= SCARTO_MISURATO : dx <= dy * 0.09) {
       const lato = puntoDentro({ x: mezzo.x + 2, y: mezzo.y }, contorno) ? 1 : -1;
       facce.push({ asse: 1, quota: mezzo.x, da: Math.min(a.y, b.y), a: Math.max(a.y, b.y), lato, locale, vertice: i, verticeDa: a.y <= b.y ? i : (i + 1) % contorno.length, verticeA: a.y <= b.y ? (i + 1) % contorno.length : i });
     } else {
@@ -149,7 +157,7 @@ function facceDiLocale(contorno: Punto[], locale: number): { facce: Faccia[]; ob
 }
 
 /** Gruppi di facce parallele, vicine e affiancate: diventano un muro ciascuno. */
-function raggruppa(facce: Faccia[]): Faccia[][] {
+function raggruppa(facce: Faccia[], misurato = false): Faccia[][] {
   const padre = facce.map((_, i) => i);
   const trova = (i: number): number => (padre[i] === i ? i : (padre[i] = trova(padre[i])));
   for (let i = 0; i < facce.length; i++) {
@@ -158,8 +166,10 @@ function raggruppa(facce: Faccia[]): Faccia[][] {
       const g = facce[j];
       if (f.asse !== g.asse || Math.abs(f.quota - g.quota) > TOLLERANZA_MURO) continue;
       const sovrapp = Math.min(f.a, g.a) - Math.max(f.da, g.da);
+      // Due facce opposte dello stesso locale con il locale in mezzo sono i fianchi di una nicchia, non un muro.
+      if (f.locale === g.locale && f.lato !== g.lato && (f.lato === 1 ? f.quota - g.quota : g.quota - f.quota) <= 0) continue;
       // Stessa parte: si uniscono solo se si toccano in fila. Parti opposte: se si affiancano davvero.
-      if (f.lato === g.lato ? sovrapp > -TOLLERANZA_MURO / 2 && Math.abs(f.quota - g.quota) < 12 : sovrapp > 20) {
+      if (f.lato === g.lato ? sovrapp > -TOLLERANZA_MURO / 2 && (misurato ? Math.abs(f.quota - g.quota) <= SCARTO_MISURATO : Math.abs(f.quota - g.quota) < 12) : sovrapp > 20) {
         padre[trova(i)] = trova(j);
       }
     }
@@ -170,6 +180,42 @@ function raggruppa(facce: Faccia[]): Faccia[][] {
     gruppi.set(r, [...(gruppi.get(r) ?? []), f]);
   });
   return [...gruppi.values()];
+}
+
+/**
+ * Due bagni profondi 250 e 242 con la stessa stanza dietro finiscono in un gruppo solo: la stanza
+ * comune li tiene insieme. Un muro unico starebbe alla media; qui se ne fa uno per ogni tratto in cui
+ * le facce hanno la stessa quota.
+ */
+function dividiPerQuota(gruppo: Faccia[]): Faccia[][] {
+  const discorde = ([1, -1] as const).some((lato) => {
+    const q = gruppo.filter((f) => f.lato === lato).map((f) => f.quota);
+    return q.length > 1 && Math.max(...q) - Math.min(...q) > SCARTO_MISURATO;
+  });
+  if (!discorde) return [gruppo];
+  const tagli = [...new Set(gruppo.flatMap((f) => [f.da, f.a]))].sort((x, y) => x - y);
+  const tratti: Array<{ da: number; a: number; facce: Faccia[] }> = [];
+  for (let i = 0; i + 1 < tagli.length; i++) {
+    const [da, a] = [tagli[i], tagli[i + 1]];
+    if (a - da < 0.01) continue;
+    const facce = gruppo.filter((f) => f.da <= da + 0.01 && f.a >= a - 0.01);
+    const prima = tratti[tratti.length - 1];
+    if (!facce.length) continue;
+    const uguali = !!prima && prima.a >= da - 0.01 && ([1, -1] as const).every((lato) => {
+      const x = prima.facce.filter((f) => f.lato === lato), y = facce.filter((f) => f.lato === lato);
+      return !x.length === !y.length && x.every((f) => y.every((g) => Math.abs(f.quota - g.quota) <= SCARTO_MISURATO));
+    });
+    // Il tratto corto fra due stanze è lo spessore del muro che le divide: resta col muro accanto.
+    if (prima && (uguali || (a - da < TOLLERANZA_MURO && prima.a >= da - 0.01 && facce.every((f) => prima.facce.includes(f))))) {
+      prima.a = a;
+      prima.facce = [...new Set([...prima.facce, ...facce])];
+    } else tratti.push({ da, a, facce });
+  }
+  // Ogni tratto porta con sé solo il suo pezzo di faccia; il vertice resta dove la faccia finisce davvero.
+  return tratti.map((t) => t.facce.map((f) => ({
+    ...f, da: Math.max(f.da, t.da), a: Math.min(f.a, t.a),
+    verticeDa: f.da >= t.da - 0.01 ? f.verticeDa : -1, verticeA: f.a <= t.a + 0.01 ? f.verticeA : -1,
+  })));
 }
 
 interface MuroGrezzo {
@@ -243,8 +289,48 @@ function chiudiAngoli(muri: MuroGrezzo[]): void {
   }
 }
 
+/** Un lato quasi dritto (pendenza fino al 9%): è una parete normale, solo fuori squadra. */
+const quasiDritta = (a: Punto, b: Punto) => {
+  const dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y);
+  return Math.min(dx, dy) <= Math.max(dx, dy) * 0.09;
+};
+const fuoriSquadra = (a: Punto, b: Punto) => quasiDritta(a, b) && Math.min(Math.abs(b.x - a.x), Math.abs(b.y - a.y)) > SCARTO_MISURATO;
+
+/** Le pareti fuori squadra hanno spessore e angoli come le altre: l'asse sta fuori dal locale e si chiude su quelle accanto. */
+function aggiungiFuoriSquadra(contorni: Punto[][], muri: MuroGrezzo[]): void {
+  interface Storto { muro: MuroGrezzo; locale: number; da: number; a: number }
+  const storti: Storto[] = [];
+  contorni.forEach((c, locale) => c.forEach((a, i) => {
+    const b = c[(i + 1) % c.length];
+    if (!fuoriSquadra(a, b)) return;
+    const l = distanza(a, b);
+    let n = { x: -(b.y - a.y) / l, y: (b.x - a.x) / l };
+    const mezzo = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (puntoDentro({ x: mezzo.x + n.x * 2, y: mezzo.y + n.y * 2 }, c)) n = { x: -n.x, y: -n.y };
+    const esterno = !contorni.some((o, j) => j !== locale && puntoDentro({ x: mezzo.x + n.x * 20, y: mezzo.y + n.y * 20 }, o));
+    const spessore = esterno ? SPESSORE_ESTERNO : SPESSORE_INTERNO;
+    const p = (v: Punto) => ({ x: v.x + n.x * spessore / 2, y: v.y + n.y * spessore / 2 });
+    const [p1, p2] = [p(a), p(b)];
+    // Fra due stanze la stessa parete arriva due volte.
+    if (muri.some((w) => distanza(w.p1, w.p2) > 0 && proiezione(p1, w.p1, w.p2).distanza < SPESSORE_INTERNO && proiezione(p2, w.p1, w.p2).distanza < SPESSORE_INTERNO)) return;
+    const muro: MuroGrezzo = { asse: null, p1, p2, spessore, esterno, facce: [] };
+    muri.push(muro);
+    storti.push({ muro, locale, da: i, a: (i + 1) % c.length });
+  }));
+  for (const s of storti) for (const [capo, vertice] of [["p1", s.da], ["p2", s.a]] as const) {
+    const accanto = storti.find((o) => o !== s && o.locale === s.locale && (o.da === vertice || o.a === vertice))?.muro
+      ?? muri.find((w) => w.facce.some((f) => f.locale === s.locale && (f.verticeDa === vertice || f.verticeA === vertice)));
+    const angolo = accanto && intersezioneAssi(s.muro, accanto)?.punto;
+    if (!accanto || !angolo || distanza(angolo, s.muro[capo]) > TOLLERANZA_MURO * 1.5) continue;
+    s.muro[capo] = angolo;
+    const vicino = distanza(accanto.p1, angolo) <= distanza(accanto.p2, angolo) ? "p1" : "p2";
+    // Il capo si sposta solo se è quell'angolo: un muro che prosegue oltre resta intero.
+    if (distanza(accanto[vicino], angolo) <= TOLLERANZA_MURO * 1.5) accanto[vicino] = { ...angolo };
+  }
+}
+
 /** Porta i lati dei locali sul filo del loro muro: la pianta torna coerente. */
-function allineaLocali(contorni: Punto[][], muri: MuroGrezzo[]): void {
+function allineaLocali(contorni: Punto[][], muri: MuroGrezzo[], scarto = 0): void {
   for (const w of muri) {
     if (w.asse === null) continue;
     const quota = w.asse === 0 ? w.p1.y : w.p1.x;
@@ -252,6 +338,8 @@ function allineaLocali(contorni: Punto[][], muri: MuroGrezzo[]): void {
     for (const f of w.facce) {
       const filo = quota + (f.lato * w.spessore) / 2;
       const c = contorni[f.locale];
+      // La misura scritta resta com'è: un millimetro di scarto lo assorbe il muro.
+      if (Math.abs(f.quota - filo) <= scarto) continue;
       c[f.vertice][k] = filo;
       c[(f.vertice + 1) % c.length][k] = filo;
     }
@@ -265,20 +353,19 @@ function allineaLocali(contorni: Punto[][], muri: MuroGrezzo[]): void {
  * che sta oltre: le superfici restano quelle scritte.
  */
 function separaStanzeAccostate(contorni: Punto[][]): void {
-  const facce = contorni.flatMap((c, i) => facceDiLocale(c, i).facce);
+  const facce = contorni.flatMap((c, i) => facceDiLocale(c, i, true).facce);
   for (const asse of [0, 1] as const) {
     const k = asse === 0 ? "y" : "x";
     // Lo spazio di una parete riguarda solo le stanze che la condividono.
     // Spostare ogni vertice oltre una linea allungava anche stanze lontane:
     // ad esempio un soggiorno 5×4 diventava 5,10×4 per una parete del bagno.
     const dopo = contorni.map(() => new Set<number>());
-    for (const g of raggruppa(facce.filter((f) => f.asse === asse))) {
+    for (const g of raggruppa(facce.filter((f) => f.asse === asse), true)) {
       const piu = g.filter((f) => f.lato === 1);
       const meno = g.filter((f) => f.lato === -1);
       if (!piu.length || !meno.length) continue;
-      if (Math.max(...g.map((f) => f.quota)) - Math.min(...g.map((f) => f.quota)) >= 4) continue;
       for (const a of meno) for (const b of piu) {
-        if (a.locale !== b.locale && Math.min(a.a, b.a) - Math.max(a.da, b.da) > 20) dopo[a.locale].add(b.locale);
+        if (Math.abs(a.quota - b.quota) < 4 && a.locale !== b.locale && Math.min(a.a, b.a) - Math.max(a.da, b.da) > 20) dopo[a.locale].add(b.locale);
       }
     }
     const ingressi = contorni.map(() => 0);
@@ -341,6 +428,9 @@ function ingombroOrientato(punti: Punto[], a: Punto, b: Punto) {
 // ad esempio una cucina può comprendere molti moduli e un tavolo può essere quadrato.
 const TIPI_A_MISURA = new Set(["armadio", "cucina", "cucina_angolare", "isola_cucina", "divano", "divano_angolare",
   "tavolo", "tavolo_rotondo", "scrivania", "mobile_tv", "libreria", "doccia", "lavabo", "tenda", "quadro", "specchio_parete"]);
+
+/** Altezza di un divisorio interno (doccia/vasca) quando il foglio non la dice, cm. */
+const ALTEZZA_DIVISORIO = 200;
 
 export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): PiantaGenerata {
   if (!r.leggibile) throw new ErroreCostruzione("non_leggibile", r.motivo_non_leggibile ?? "Il documento non si legge.");
@@ -433,23 +523,38 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   });
 
   // Muri
+  const misurato = r.sistema === "metri" && opz.ingresso !== "descrizione";
   const facce: Faccia[] = [];
   const oblique: Array<[Punto, Punto]> = [];
   contorni.forEach((c, i) => {
-    const f = facceDiLocale(c, i);
+    const f = facceDiLocale(c, i, misurato);
     facce.push(...f.facce);
     oblique.push(...f.oblique);
   });
-  const grezzi: MuroGrezzo[] = raggruppa(facce).map(muroDaGruppo);
-  allineaLocali(contorni, grezzi);
+  const gruppi = raggruppa(facce, misurato);
+  const grezzi: MuroGrezzo[] = (misurato ? gruppi.flatMap(dividiPerQuota) : gruppi).map(muroDaGruppo);
+  const primaDeiMuri = contorni.map((c) => c.map((p) => ({ ...p })));
+  allineaLocali(contorni, grezzi, misurato ? SCARTO_MISURATO : 0);
+  // Se per far tornare i muri un lato scritto è cambiato lo stesso, la misura non è più quella scritta.
+  const cambiati = new Set<number>();
+  if (misurato) contorni.forEach((c, i) => c.forEach((p, j) => {
+    const dopo = distanza(p, c[(j + 1) % c.length]), prima = distanza(primaDeiMuri[i][j], primaDeiMuri[i][(j + 1) % c.length]);
+    if (Math.abs(dopo - prima) > SCARTO_MISURATO) cambiati.add(i);
+  }));
+  for (const i of cambiati) avvisi.push(`${locali3[i].nome}: ho dovuto spostare una parete per chiudere la pianta, le sue misure non sono più quelle scritte. Controllale.`);
+  const storti = misurato ? contorni.flatMap((c, i) => c.some((p, j) => fuoriSquadra(p, c[(j + 1) % c.length])) ? [locali3[i].nome] : []) : [];
+  if (storti.length) avvisi.push(`${storti.slice(0, 4).join(", ")}: le misure scritte danno pareti fuori squadra e le ho disegnate così. Se il locale è squadrato, una quota è sbagliata.`);
   for (const [a, b] of oblique) {
+    if (misurato && quasiDritta(a, b)) continue;
     const doppione = grezzi.some((w) => w.asse === null && proiezione(a, w.p1, w.p2).distanza < TOLLERANZA_MURO && proiezione(b, w.p1, w.p2).distanza < TOLLERANZA_MURO);
     if (!doppione) grezzi.push({ asse: null, p1: { ...a }, p2: { ...b }, spessore: SPESSORE_INTERNO, esterno: false, facce: [] });
   }
   chiudiAngoli(grezzi);
-  const muriBuoni = grezzi.filter((w) => distanza(w.p1, w.p2) >= 10);
+  if (misurato) aggiungiFuoriSquadra(contorni, grezzi);
+  // Uno scalino misurato di 6 cm è un muro anche lui: senza, la pianta resta aperta in quel punto.
+  const muriBuoni = grezzi.filter((w) => distanza(w.p1, w.p2) >= (misurato ? 2 : 10));
 
-  const formaLocali = locali3.map(origineForma);
+  const formaLocali = locali3.map((l, i) => cambiati.has(i) ? "stimata" as Origine : origineForma(l));
   const origineMuri: Origine = formaLocali.every((o) => o === "da_documento") ? "da_documento" : "stimata";
   const altezzaMuri = Math.max(...altezze.map((h) => h.valore));
   const origineAltezzaMuri: Origine = altezze.every((h) => h.origine === "da_documento") ? "da_documento" : "stimata";
@@ -457,6 +562,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   // Aperture: segmento del vano → muro più vicino e parallelo
   interface ApInt { muro: number; tipo: Apertura["tipo"]; inizio: number; larghezza: number; sorgente: typeof r.aperture[number] }
   const vani: ApInt[] = [];
+  const capiPrima = muriBuoni.map((w) => ({ p1: { ...w.p1 }, p2: { ...w.p2 }, spessore: w.spessore }));
   let scartate = 0;
   let daRivedere = 0;
   for (const ap of r.aperture) {
@@ -487,8 +593,24 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       continue;
     }
     const { muro, t } = migliore as { muro: number; t: number };
-    const lw = distanza(muriBuoni[muro].p1, muriBuoni[muro].p2);
-    const inizioLetto = t * lw - larghezza / 2;
+    let lw = distanza(muriBuoni[muro].p1, muriBuoni[muro].p2);
+    let inizioLetto = t * lw - larghezza / 2;
+    // A uno spigolo sporgente la faccia della parete comincia prima dell'asse, di mezzo spessore del muro
+    // che gira: una spalletta di 5 cm è una misura buona, è lo spessore a essere stimato. Il muro si allunga
+    // fin lì, invece di perdere la porta (e di contarne i m² come piastrelle).
+    if (misurato) for (const capo of ["p1", "p2"] as const) {
+      const w = muriBuoni[muro], manca = capo === "p1" ? -inizioLetto : inizioLetto + larghezza - lw;
+      if (manca <= 0) continue;
+      const u = { x: (w.p2.x - w.p1.x) / lw, y: (w.p2.y - w.p1.y) / lw }, fine = w[capo], spigolo = capiPrima[muro][capo];
+      // Lo spigolo è quello di prima: un vano dall'altra parte può aver già allungato il muro accanto.
+      const gira = capiPrima.filter((o, i) => i !== muro && Math.min(distanza(o.p1, spigolo), distanza(o.p2, spigolo)) < 1
+        && Math.abs((o.p2.x - o.p1.x) * u.x + (o.p2.y - o.p1.y) * u.y) < 0.1 * distanza(o.p1, o.p2));
+      if (!gira.some((o) => distanza(fine, spigolo) + manca <= o.spessore / 2 + 0.1)) continue;
+      const verso = capo === "p1" ? -manca : manca;
+      w[capo] = { x: fine.x + u.x * verso, y: fine.y + u.y * verso };
+      lw += manca;
+      if (capo === "p1") { inizioLetto += manca; for (const v of vani) if (v.muro === muro) v.inizio = arr(v.inizio + manca); }
+    }
     // Non accorciare un vano né trascinarlo dentro la parete per farlo entrare.
     // Due centimetri coprono solo l'arrotondamento e l'allineamento delle facce.
     if ((ap.quotaScritta && larghezza > lw) || inizioLetto < -2 || inizioLetto + larghezza > lw + 2 || larghezza > lw + 2) {
@@ -537,15 +659,23 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       }
       return p;
     };
-    const p1 = aggancia(su(conv(mt.da))), p2 = aggancia(su(conv(mt.a)));
+    // Se la sua stanza si è spostata per far posto a un muro, il muretto la segue.
+    const g1 = conv(mt.da), g2 = conv(mt.a), sp = traslazionePer({ x: (g1.x + g2.x) / 2, y: (g1.y + g2.y) / 2 });
+    const c1 = su({ x: g1.x + sp.x, y: g1.y + sp.y }), c2 = su({ x: g2.x + sp.x, y: g2.y + sp.y });
+    const p1 = aggancia(c1), p2 = aggancia(c2);
+    // L'aggancio allunga il muretto, non lo inclina: vicino a uno spigolo il punto più vicino è fuori linea.
+    if (Math.abs(c1.y - c2.y) < 1) { p1.y = c1.y; p2.y = c2.y; } else if (Math.abs(c1.x - c2.x) < 1) { p1.x = c1.x; p2.x = c2.x; }
     if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 5) continue;
-    const altezza = mt.altezza_m !== null ? arr(mt.altezza_m * 100) : altezzaMuri;
+    // Senza altezza scritta: con uno spessore è un muro e arriva in alto; una linea fra doccia e vasca
+    // (vetro, muretto) non è una parete fino al soffitto. In tutti e due i casi l'altezza è da verificare.
+    const altezza = mt.altezza_m !== null ? arr(mt.altezza_m * 100) : mt.spessore_m !== null ? altezzaMuri : ALTEZZA_DIVISORIO;
     muri.push({
       id: `m${muri.length + 1}`, p1, p2,
       spessore: mt.spessore_m !== null ? arr(mt.spessore_m * 100) : 8,
       altezza: Math.min(altezza, altezzaMuri), tipo: "tramezzo", stato: "esistente",
-      ...origini("stimata", { spessore: mt.spessore_m !== null ? "da_documento" : "stimata", altezza: mt.altezza_m !== null ? "da_documento" : origineAltezzaMuri }),
+      ...origini("stimata", { spessore: mt.spessore_m !== null ? "da_documento" : "stimata", altezza: mt.altezza_m !== null ? "da_documento" : "stimata" }),
     });
+    if (mt.altezza_m === null) avvisi.push(`Divisorio interno${mt.nota ? ` (${mt.nota})` : ""} senza altezza scritta: l'ho messo alto ${Math.min(altezza, altezzaMuri)} cm. Correggi l'altezza, o toglilo se è solo un vetro.`);
     if (mt.altezza_m !== null && mt.altezza_m < 1.2) avvisi.push(`Muretto alto ${Math.round(mt.altezza_m * 100)} cm${mt.nota ? ` (${mt.nota})` : ""}: verifica posizione e larghezza.`);
   }
   // Più appartamenti sullo stesso foglio: il nome dice di quale («A · Camera»).
@@ -628,6 +758,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   // Arredi, sanitari e pilastri letti dal disegno: riquadro → centro, misure e verso.
   const ROT_LATO = { alto: 0, destra: 90, basso: 180, sinistra: 270 } as const;
   const elementi: Elemento[] = [];
+  const sigle: NonNullable<InfoGenerazione["sigle_da_chiarire"]> = [];
   for (const e of r.elementi ?? []) {
     const daTavola = opz.ingresso === "documento" && r.sistema === "immagine";
     if (daTavola && e.letturaSimbolo === "incerto" && !e.trattiSimbolo) {
@@ -694,8 +825,10 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
       avvisi.push(`Ingombro parziale di ${e.tipo.replace(/_/g, " ")} da verificare sulla tavola.`);
       continue;
     }
+    const id = `e${elementi.length + 1}`;
+    if (e.sigla) sigle.push({ id, ...e.sigla });
     elementi.push({
-      id: `e${elementi.length + 1}`,
+      id,
       tipo: e.tipo,
       posizione: centro,
       // il modello ha gli angoli antiorari, lo schermo orari
@@ -805,6 +938,7 @@ export function costruisciPlanimetria(r: RispostaAI, opz: OpzioniCostruzione): P
   const generazione: InfoGenerazione = {
     ...(["documento", "schizzo"].includes(opz.ingresso) ? { aperture_sorgente: vani.map((v, i) => ({ id: `a${i + 1}`, tipo: v.tipo, da: v.sorgente.da, a: v.sorgente.a, sistema: r.sistema, ...(v.sorgente.quotaScritta ? { larghezzaScrittaCm: v.sorgente.quotaScritta.larghezza } : {}) })) } : {}),
     ...(daRivedere ? { aperture_da_rivedere: daRivedere } : {}),
+    ...(sigle.length ? { sigle_da_chiarire: sigle } : {}),
     ingresso: opz.ingresso,
     scala,
     avvisi,
@@ -868,6 +1002,7 @@ export function costruisciPiani(r: RispostaAI, opz: OpzioniCostruzione): PiantaG
     aperture: r.aperture.filter((a) => pianoDi(a.piano, [a.da, a.a]) === pn),
     elementi: (r.elementi ?? []).filter((e) => pianoDi(e.piano, [[e.riquadro[0], e.riquadro[1]], [e.riquadro[2], e.riquadro[3]]]) === pn),
     punti_impianto: (r.punti_impianto ?? []).filter((q) => pianoDi(q.piano, [q.posizione]) === pn),
+    muretti: (r.muretti ?? []).filter((m) => pianoDi(null, [m.da, m.a]) === pn),
     // il giardino e il lotto stanno al piano terra (o al primo piano del foglio)
     aree: pn === pianoTerra ? r.aree : [],
   }, { ...opz, scalaForzata }));
@@ -896,12 +1031,14 @@ export function costruisciPiani(r: RispostaAI, opz: OpzioniCostruzione): PiantaG
   generate.forEach((g, i) => {
     for (const [k, v] of Object.entries(g.generazione.superfici_scritte)) superfici[(i === 0 ? "" : `p${i + 1}-`) + k] = v;
   });
+  const sigle = generate.flatMap((g, i) => (g.generazione.sigle_da_chiarire ?? []).map((s) => ({ ...s, id: (i === 0 ? "" : `p${i + 1}-`) + s.id })));
   const avvisi = [...new Set(generate.flatMap((g) => g.generazione.avvisi))];
   avvisi.push(`Sul foglio c'erano ${piani.length} piani: li trovi come piani separati (${piani.map((p, i) => p || `Piano ${i + 1}`).join(", ")}). Controlla la quota di ognuno.`);
   return {
     planimetria: { ...generate[0].planimetria, livelli: [...livelli].sort((a, b) => a.quota - b.quota) },
     generazione: { ...generate[0].generazione,
       aperture_sorgente: generate.flatMap((g, i) => (g.generazione.aperture_sorgente ?? []).map((a) => ({ ...a, id: (i === 0 ? "" : `p${i + 1}-`) + a.id }))),
+      sigle_da_chiarire: sigle.length ? sigle : undefined,
       aperture_da_rivedere: generate.reduce((n, g) => n + (g.generazione.aperture_da_rivedere ?? 0), 0), avvisi, superfici_scritte: superfici },
   };
 }

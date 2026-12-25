@@ -10,6 +10,7 @@
  * entità business del cliente — NON c'è una tabella
  * `customer_activities` dedicata, quindi aggrego client-side.
  */
+import { linkDallaScheda } from "@/lib/preventivi/linkPreventivo";
 import { etichettaStatoDocumento, etichettaTipoDocumento } from "@/lib/fatturazione/etichetteDocumento";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -87,7 +88,7 @@ interface CustomerActivityTimelineProps {
   /** Le email partite dal gestionale: area, allegati e il documento che aprono. */
   invii?: InvioEmailScheda[];
   /** I preventivi del cliente: stanno nella scheda, devono stare anche nel filo. */
-  preventivi?: Array<{ id: string; quote_number?: string | null; status?: string | null; total_amount?: number | null; created_at?: string | null; sent_at?: string | null }>;
+  preventivi?: Array<{ id: string; title?: string | null; quote_number?: string | null; status?: string | null; total_amount?: number | null; created_at?: string | null; sent_at?: string | null }>;
   /** Le chiamate registrate sul contatto da cui viene questa anagrafica. */
   chiamate?: Array<{ id: string; outcome?: string | null; notes?: string | null; started_at?: string | null; duration_seconds?: number | null }>;
   customerId: string;
@@ -292,7 +293,7 @@ export function CustomerActivityTimeline({
           p.total_amount != null && !nascondiImporti ? euro(p.total_amount, true) : null,
         ].filter(Boolean).join(" · ") || undefined,
         timestamp: quando,
-        href: `/azienda/marketing/preventivi/${p.id}`,
+        href: linkDallaScheda(p),
       });
     });
 
@@ -467,12 +468,11 @@ export function CustomerActivityTimeline({
           return (
           <Button
             key={opt.key}
-            variant={filter === opt.key ? "default" : "ghost"}
+            variant={filter === opt.key ? "scelta" : "ghost"}
             size="sm"
             className={cn(
               "h-7 text-xs shrink-0",
               soloIcona ? "px-1.5 gap-1" : "px-2.5 gap-1.5",
-              filter === opt.key && opt.key === "all" && "bg-blue-600 text-white hover:bg-blue-700",
             )}
             title={soloIcona ? tr(opt.label) : undefined}
             aria-label={soloIcona ? `${tr(opt.label)} (${counts[opt.key] ?? 0})` : undefined}

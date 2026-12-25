@@ -62,3 +62,32 @@ it('emits cancellation when an order still references its final custom phase',as
  await db.exec(`update webhooks set events=array['order.cancelled','order.completed'];insert into order_statuses(id,company_id,name,position) values('${phase}','${co}','Concluso',5);insert into orders(id,company_id,current_status_id) values('${record}','${co}','${phase}');truncate webhook_deliveries cascade;update orders set status='cancelled' where id='${record}'`);
  expect((await receipts()).map(x=>x.event_type)).toEqual(['order.cancelled']);
 });
+
+it('tells who manages integrations, once, when a webhook stops by itself',async()=>{
+ await db.exec(`create type app_role as enum('company_admin','company_staff','worker');create table user_roles(user_id uuid,role app_role);create table profiles(id uuid primary key,company_id uuid,is_blocked boolean default false);
+  create table notifications(id uuid primary key default gen_random_uuid(),company_id uuid,user_id uuid,type text,title text,body text,entity_type text,entity_id uuid,action_url text);`);
+ await db.exec(readFileSync('supabase/migrations/20291231150000_webhook_avviso_fermo_e_registro.sql','utf8'));
+ const estraneo='20000000-0000-4000-a000-000000000009',bloccato='20000000-0000-4000-a000-000000000008';
+ await db.exec(`insert into profiles values('${admin}','${co}',false),('${viewer}','${co}',false),('${estraneo}','${other}',false),('${bloccato}','${co}',true);insert into user_roles values('${admin}','company_admin'),('${viewer}','company_staff'),('${estraneo}','company_admin'),('${bloccato}','company_admin');
+  update webhooks set max_consecutive_failures=1;insert into marketing_contacts(id,company_id) values('${record}','${co}')`);
+ const [row]=await claim();await db.exec(`select finish_global_webhook_delivery('${row.id}','${row.lease_token}',false,500,1)`);
+ const avvisi=async()=>(await db.query<{user_id:string;title:string;action_url:string}>('select user_id,title,action_url from notifications')).rows;
+ expect(await avvisi()).toEqual([{user_id:admin,title:'Webhook fermato: App esterna',action_url:'/azienda/impostazioni/webhook'}]);
+ // Rinominarlo da fermo o metterlo in pausa a mano non avvisa di nuovo.
+ await db.exec(`update webhooks set name='Altro nome';update webhooks set is_active=true;update webhooks set is_active=false`);
+ expect(await avvisi()).toHaveLength(1);
+ // Se l'avviso non si può scrivere, l'esito della consegna resta registrato lo stesso.
+ await db.exec(`update webhooks set is_active=true;alter table notifications rename to notifications_via;update marketing_contacts set first_name='Ada'`);
+ const [secondo]=await claim();
+ expect((await db.query<{ok:boolean}>(`select finish_global_webhook_delivery('${secondo.id}','${secondo.lease_token}',false,500,1) as ok`)).rows[0].ok).toBe(true);
+ await db.exec('alter table notifications_via rename to notifications');
+});
+it('cleans receipts older than 90 days but never re-notifies an old overdue task',async()=>{
+ await db.exec(`update webhooks set events=array['task.overdue','contact.created'];insert into tasks(id,company_id,due_date) values('${record}','${co}','2020-01-01');insert into marketing_contacts(id,company_id) values(gen_random_uuid(),'${co}'),(gen_random_uuid(),'${co}')`);
+ for(const r of await claim())await db.exec(`select finish_global_webhook_delivery('${r.id}','${r.lease_token}',true,200,1)`);
+ await db.exec(`update webhook_deliveries set created_at=now()-interval '91 days' where event_type='task.overdue' or id=(select id from webhook_deliveries where event_type='contact.created' limit 1)`);
+ expect((await db.query<{n:number}>('select private.pulisci_registro_webhook() n')).rows[0].n).toBe(1);
+ const righe=await receipts();expect(righe.map(r=>r.event_type).sort()).toEqual(['contact.created','task.overdue']);
+ expect(righe.find(r=>r.event_type==='task.overdue')!.payload).toEqual({});
+ expect(await claim()).toEqual([]);
+});

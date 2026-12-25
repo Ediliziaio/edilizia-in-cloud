@@ -17,7 +17,6 @@ import { ConfrontoPreventiviDitte } from "./ConfrontoPreventiviDitte";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronDown, ClipboardList, FileSpreadsheet, FileText, Handshake, Mail, MoreHorizontal, Plus, Upload } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -39,6 +38,8 @@ import type { ComposeContext } from "@/pages/azienda/email/components/EmailCompo
 import { AffidaContrattoDaCommessa, type ComputoDaLavorazioni } from "./AffidaContrattoDialog";
 import { useAffidamentiCommessa } from "@/hooks/useAffidamentiCommessa";
 import { AffidaVociDialog } from "./AffidaVociDialog";
+import { TestataSezione } from "./SezioneCommessa";
+import { StatoPill, type TonoStato } from "./TabellaCommessa";
 import { ComputoSubappaltoAnteprima } from "./ComputoSubappaltoAnteprima";
 import { ContrattiSubappaltoCommessa } from "./ContrattiSubappaltoCommessa";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -48,14 +49,9 @@ const EmailComposeDialog = lazy(() => import("@/pages/azienda/email/components/E
 const misura = { format: (n: number) => new Intl.NumberFormat(intlCampo(), { maximumFractionDigits: 3 }).format(n) };
 const oggi = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome" }).format(new Date());
 const dataIt = (data: string) => data.slice(0, 10).split("-").reverse().join("/");
-const colori: Record<string, string> = {
-  "Da quotare": "border-amber-200 bg-amber-50 text-amber-900",
-  "In attesa di offerta": "border-blue-200 bg-blue-50 text-blue-900",
-  "Offerta ricevuta": "border-teal-200 bg-teal-50 text-teal-900",
-  "Offerta parziale": "border-amber-200 bg-amber-50 text-amber-900",
-  "Prezzo da definire": "border-amber-200 bg-amber-50 text-amber-900",
-  "A contratto": "border-emerald-200 bg-emerald-50 text-emerald-900",
-  "Contratto collegato": "border-emerald-200 bg-emerald-50 text-emerald-900",
+const toni: Record<string, TonoStato> = {
+  "Da quotare": "ambra", "In attesa di offerta": "blu", "Offerta ricevuta": "verde", "Offerta parziale": "ambra",
+  "Prezzo da definire": "ambra", "A contratto": "verde", "Contratto collegato": "verde",
 };
 export type AperturaSubappalto = "lavorazioni" | "nuova-richiesta";
 /** Un'azione del menu «⋯» di una richiesta. */
@@ -206,14 +202,14 @@ function RegistraOfferta({ richiesta, orderId, onSalva, onAnnulla, salvaInCorso 
                   ? t("Zero non è un prezzo: se il lavoro è compreso in un’altra voce lascia il campo in bianco, resta da quotare.")
                   : t("Questo prezzo non si legge: scrivilo come 12,50.")}</span>
                 : riga?.valore == null
-                ? <span className="text-amber-800">{t("Prezzo da definire")}{stima != null && ` · ${t("stima nostra {importo}", { importo: formatCurrency(stima) })}`}</span>
+                ? <span className="text-orange-800 dark:text-orange-300">{t("Prezzo da definire")}{stima != null && ` · ${t("stima nostra {importo}", { importo: formatCurrency(stima) })}`}</span>
                 : <>
                   {nomeFonte[riga.fonte ?? "mano"]}
-                  {riga.scartoPct != null && riga.listino != null && <span className="text-amber-800">
+                  {riga.scartoPct != null && riga.listino != null && <span className="text-orange-800 dark:text-orange-300">
                     {" · "}{t("a listino {importo}", { importo: formatCurrency(riga.listino) })}
                     {" "}({riga.scartoPct > 0 ? "+" : ""}{riga.scartoPct.toLocaleString(intlCampo())}%)
                   </span>}
-                  {sostituiti[r.id] && <span className="text-amber-800">{" · "}{t("sostituito il nostro {prezzo}", { prezzo: sostituiti[r.id] })}</span>}
+                  {sostituiti[r.id] && <span className="text-orange-800 dark:text-orange-300">{" · "}{t("sostituito il nostro {prezzo}", { prezzo: sostituiti[r.id] })}</span>}
                 </>}
             </span>
           </span>
@@ -231,7 +227,7 @@ function RegistraOfferta({ richiesta, orderId, onSalva, onAnnulla, salvaInCorso 
         {t("{n} di {totale} voci quotate", { n: conto.quotate, totale: richiesta.righe.length })}
         {" · "}<strong className="tabular-nums text-foreground">{formatCurrency(conto.totale)}</strong>{" "}
         {conto.parziale ? t("quotato finora, IVA esclusa") : t("IVA esclusa")}
-        {conto.scoperte > 0 && <span className="block text-amber-800">
+        {conto.scoperte > 0 && <span className="block text-orange-800 dark:text-orange-300">
           {t(conto.scoperte === 1 ? "1 voce resta da quotare: il prezzo si può mettere dopo." : "{n} voci restano da quotare: i prezzi si possono mettere dopo.", { n: conto.scoperte })}
         </span>}
         {/* Perché il bottone è spento: la riga che blocca ha già l'avviso suo, qui si dice quante sono. */}
@@ -443,14 +439,14 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
   </div>;
   if (!misurate.data || !affidamenti.data || !datiContratti.data || carica || composizione === "dalla-selezione") return <p role="status" className="text-sm text-muted-foreground">{t("Carico il subappalto…")}</p>;
 
-  const elenco = righe.length > 0 && <ul aria-label={t("Lavorazioni del subappalto")} className="divide-y overflow-hidden rounded-lg border bg-background">
+  const elenco = righe.length > 0 && <ul aria-label={t("Lavorazioni del subappalto")} className="divide-y overflow-hidden rounded-xl border">
     {(apri ? righe.slice(0, 4) : righe).map((r) => {
       const { nome } = r.ambito;
       const breve = nome.length > 85 ? nomeBreve(nome).titolo : nome;
-      return <li key={r.ambito.id} className="grid items-start gap-2.5 px-3 py-2.5 text-sm sm:grid-cols-[minmax(0,1fr)_auto]">
-        <div className="min-w-0">
+      return <li key={r.ambito.id} className="grid items-start gap-2 px-3 py-1.5 text-[13px] sm:min-h-10 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div className="min-w-0 sm:flex sm:flex-wrap sm:items-baseline sm:gap-x-3 [&>details]:basis-full">
           <p className="break-words font-medium">{breve}</p>
-          {r.dettaglio && <p className="mt-0.5 text-xs text-muted-foreground">{r.dettaglio}</p>}
+          {r.dettaglio && <p className="text-xs text-muted-foreground">{r.dettaglio}</p>}
           {!apri && breve !== nome && <details className="group mt-1 text-xs text-muted-foreground">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1 hover:text-foreground [&::-webkit-details-marker]:hidden">
               <ChevronDown className="size-3.5 group-open:rotate-180" aria-hidden="true" />{t("Descrizione")}
@@ -459,30 +455,30 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           </details>}
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-          <Badge variant="outline" className={colori[r.stato]}>{t(r.stato)}</Badge>
-          {!apri && disponibile && r.residua > 0 && <Button size="sm" variant="ghost" className="h-7" disabled={salvaInCorso} onClick={() => {
+          <StatoPill tono={toni[r.stato] ?? "grigio"}>{t(r.stato)}</StatoPill>
+          {!apri && disponibile && r.residua > 0 && <Button size="sm" variant="ghost" className="h-8" disabled={salvaInCorso} onClick={() => {
             void aggiorna({ tipo: "interno", interno: !r.interna, ambito: r.ambito.id }).catch((e: Error) => toast.error(e.message));
           }}>{r.interna ? t("Rimetti da quotare") : t("Lavoro interno")}</Button>}
-          {!apri && disponibile && !r.interna && r.residua > 0 && <Button size="sm" variant="outline" className="h-7" disabled={salvaInCorso} onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
+          {!apri && disponibile && !r.interna && r.residua > 0 && <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => prepara(true, [r])}>{t("Chiedi preventivo")}</Button>}
         </div>
       </li>;
     })}
     {apri && righe.length > 4 && <li className="px-3 py-2 text-xs text-muted-foreground">{t("Altre {n} lavorazioni in Subappalto", { n: righe.length - 4 })}</li>}
   </ul>;
 
-  if (apri) return <section className="space-y-3" aria-label={t("Riepilogo subappalto")}>
-    <header className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3">
-      <div>
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><Handshake className="size-4 text-primary" aria-hidden="true" />{t("Subappalto")}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{righe.length === 0 ? t("Nessuna lavorazione nella selezione")
+  if (apri) return <section className="space-y-2" aria-label={t("Riepilogo subappalto")}>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2">
+        <h3 className="text-sm font-semibold">{t("Subappalto")}</h3>
+        <p className="text-xs text-muted-foreground">{righe.length === 0 ? t("Nessuna lavorazione nella selezione")
           : quotabili.length === 0 ? t("Nessuna lavorazione da quotare")
           : t(quotabili.length === 1 ? "{n} voce da affidare" : "{n} voci da affidare", { n: quotabili.length })}</p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {richiedi && disponibile && quotabili.length>0 && <Button size="sm" onClick={richiedi}>{t("Chiedi preventivo")}</Button>}
-        <Button size="sm" variant="outline" onClick={apri}>{t("Gestisci subappalto")}</Button>
+        {richiedi && disponibile && quotabili.length>0 && <Button size="sm" variant="outline" className="h-8" onClick={richiedi}>{t("Chiedi preventivo")}</Button>}
+        <Button size="sm" variant="outline" className="h-8" onClick={apri}>{t("Gestisci subappalto")}</Button>
       </div>
-    </header>
+    </div>
     {elenco}
   </section>;
 
@@ -493,38 +489,37 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
 
   const daRipartire = misurate.data.filter(v => idsMisurati.has(v.id));
   return <section className="space-y-3" aria-label={t("Subappalto")}>
-        <Button size="sm" variant="outline" disabled={!daRipartire.length || salvaInCorso} onClick={() => setRipartisci(true)}>{t("Ripartisci tra più ditte")}</Button>
-        <p className="text-xs text-muted-foreground">{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}</p>
-        {!!coperte.length && <p className="text-xs text-muted-foreground">{t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</p>}
-        {!!senzaMisura.length && <p role="status" className="text-xs text-amber-700">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
+    <TestataSezione icona={<Handshake className="size-4" aria-hidden="true" />} titolo={t("Subappalto")} livello="h3"
+      sotto={<>{t("Voci del computo nella selezione")} · {daRipartire.length} / {misurate.data.length}{!!coperte.length && <> · {t("Quantità già coperte, escluse dalla nuova richiesta")} · {coperte.length}</>}</>}
+      azioni={<>
+        <Button size="sm" variant="outline" className="h-8" disabled={!daRipartire.length || salvaInCorso} onClick={() => setRipartisci(true)}>{t("Ripartisci tra più ditte")}</Button>
+        {disponibile && <Button size="sm" variant="outline" className="h-8" disabled={!quotabili.length || salvaInCorso} onClick={() => { setManuale(true); prepara(true, quotabili); }}>{t("Inserisci offerta ricevuta")}</Button>}
+        {disponibile && <Button size="sm" className="h-8" disabled={!quotabili.length || salvaInCorso} onClick={() => prepara(true, quotabili)}>
+          <Plus aria-hidden="true" />{t("Nuova richiesta")}
+        </Button>}
+      </>} />
+        {!!senzaMisura.length && <p role="status" className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Completa le quantità nel riepilogo prima di chiedere un preventivo")} · {senzaMisura.length}</p>}
         {ripartisci && <AffidaVociDialog orderId={orderId} companyId={companyId} voci={daRipartire} fasi={datiContratti.data.fasi}
           onChiudi={() => setRipartisci(false)} onCambio={() => { void affidamenti.refetch(); void datiContratti.refetch(); }} />}
 
     <Tabs value={disponibile ? scheda : scheda === "offerte" ? "lavorazioni" : scheda}
       onValueChange={(valore) => { setUltimaBozza(undefined); setScheda(valore as SchedaSubappalto); }} activationMode="manual">
-      <TabsList aria-label={t("Sezioni del subappalto")} className="h-auto w-full flex-wrap justify-start gap-1">
-        {disponibile && <TabsTrigger value="offerte" className="gap-1.5"><Mail className="size-4 shrink-0" aria-hidden="true" />{t("Richieste d’offerta")}
+      <TabsList aria-label={t("Sezioni del subappalto")} className="scelta-modi h-auto w-fit flex-wrap justify-start gap-1 p-0.5">
+        {disponibile && <TabsTrigger value="offerte" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><Mail className="size-3.5 shrink-0" aria-hidden="true" />{t("Richieste d’offerta")}
           {registro.richieste.length > 0 && <span className="text-xs text-muted-foreground">{registro.richieste.length}</span>}</TabsTrigger>}
-        <TabsTrigger value="lavorazioni" className="gap-1.5"><ClipboardList className="size-4 shrink-0" aria-hidden="true" />{t("Lavorazioni")}</TabsTrigger>
-        <TabsTrigger value="contratti" className="gap-1.5"><FileText className="size-4 shrink-0" aria-hidden="true" />{t("Contratti")}</TabsTrigger>
+        <TabsTrigger value="lavorazioni" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><ClipboardList className="size-3.5 shrink-0" aria-hidden="true" />{t("Lavorazioni")}</TabsTrigger>
+        <TabsTrigger value="contratti" className="h-8 gap-1.5 px-2.5 py-0 text-xs"><FileText className="size-3.5 shrink-0" aria-hidden="true" />{t("Contratti")}</TabsTrigger>
       </TabsList>
-      <TabsContent value="lavorazioni">{elenco || <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">{t("Seleziona una fase o una voce per vedere cosa affidare.")}</p>}</TabsContent>
+      <TabsContent value="lavorazioni">{elenco || <p className="rounded-xl border border-dashed px-3 py-2.5 text-[13px] text-muted-foreground">{t("Seleziona una fase o una voce per vedere cosa affidare.")}</p>}</TabsContent>
       {disponibile && <TabsContent value="offerte" className="space-y-3">
-        {/* Una riga sola con i numeri che contano: cosa resta da chiedere, cosa aspetta risposta,
-            cosa è tornato senza prezzo. Prima diceva una cosa sola e occupava lo stesso spazio. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 rounded-lg border bg-muted/30 px-3 py-2 text-sm">
-          <p className="min-w-0 flex-1 basis-56 text-muted-foreground">
-            {quotabili.length > 0
-              ? t(quotabili.length === 1 ? "{n} voce selezionata da quotare" : "{n} voci selezionate da quotare", { n: quotabili.length })
-              : t("Seleziona lavorazioni con quantità disponibili per chiedere un preventivo.")}
-            {inAttesa > 0 && <> · <span className="text-blue-900">{t(inAttesa === 1 ? "1 richiesta in attesa di risposta" : "{n} richieste in attesa di risposta", { n: inAttesa })}</span></>}
-            {daCompletare > 0 && <> · <span className="text-amber-800">{t(daCompletare === 1 ? "1 offerta con prezzi da completare" : "{n} offerte con prezzi da completare", { n: daCompletare })}</span></>}
-          </p>
-          <Button size="sm" variant="outline" disabled={!quotabili.length || salvaInCorso} onClick={() => { setManuale(true); prepara(true, quotabili); }}>{t("Inserisci offerta ricevuta")}</Button>
-          <Button size="sm" variant={registro.richieste.length ? "outline" : "default"} disabled={!quotabili.length || salvaInCorso} onClick={() => prepara(true, quotabili)}>
-            <Plus className="size-4" aria-hidden="true" />{t("Nuova richiesta")}
-          </Button>
-        </div>
+        {/* Una riga sola con i numeri che contano: cosa resta da chiedere, cosa aspetta risposta, cosa è tornato senza prezzo. */}
+        <p className="text-xs text-muted-foreground">
+          {quotabili.length > 0
+            ? t(quotabili.length === 1 ? "{n} voce selezionata da quotare" : "{n} voci selezionate da quotare", { n: quotabili.length })
+            : t("Seleziona lavorazioni con quantità disponibili per chiedere un preventivo.")}
+          {inAttesa > 0 && <> · <span className="font-medium text-primary">{t(inAttesa === 1 ? "1 richiesta in attesa di risposta" : "{n} richieste in attesa di risposta", { n: inAttesa })}</span></>}
+          {daCompletare > 0 && <> · <span className="font-medium text-orange-800 dark:text-orange-300">{t(daCompletare === 1 ? "1 offerta con prezzi da completare" : "{n} offerte con prezzi da completare", { n: daCompletare })}</span></>}
+        </p>
         {!intera && (filtroSelezione || richiesteSelezionate.length < registro.richieste.length) && <label className="inline-flex items-center gap-2 px-1 text-sm text-muted-foreground">
           <input type="checkbox" className="accent-primary" checked={filtroSelezione} onChange={(e) => setFiltroSelezione(e.target.checked)} />
           {t("Solo le lavorazioni selezionate")}
@@ -532,7 +527,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
         {(elencoRichieste.length > 1 || ricerca || statoFiltro) && <div className="flex flex-wrap items-center gap-2">
           <Input type="search" className="h-9 min-w-48 flex-1" aria-label={t("Cerca richieste")} placeholder={t("Ditta, fase, lavorazione o riferimento")} value={ricerca} onChange={e => setRicerca(e.target.value)} />
           {["Bozze", "In attesa", "Da completare", "Pronte", "Con contratto"].map(stato =>
-            <Button key={stato} size="sm" variant={statoFiltro === stato ? "default" : "outline"} aria-pressed={statoFiltro === stato}
+            <Button key={stato} size="sm" variant={statoFiltro === stato ? "scelta" : "outline"} aria-pressed={statoFiltro === stato}
               onClick={() => setStatoFiltro(statoFiltro === stato ? "" : stato)}>{t(stato)}</Button>)}
           {(ricerca || statoFiltro) && <Button size="sm" variant="ghost" onClick={azzeraFiltri}>{t("Azzera filtri")}</Button>}
         </div>}
@@ -553,12 +548,12 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
           occupato={salvaInCorso} apri={r=>usaComputo(r,true)}/>
         {/* Uno stato vuoto che dice la prima mossa, e la rende cliccabile. */}
         {!richieste.length && (ricerca || statoFiltro) && <p role="status">{t("Nessuna richiesta corrisponde ai filtri.")}</p>}
-        {!elencoRichieste.length && !ricerca && !statoFiltro && <div className="space-y-2 rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        {!elencoRichieste.length && !ricerca && !statoFiltro && <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-2.5 text-[13px] text-muted-foreground">
           <p>{filtroSelezione ? t("Nessuna richiesta per le lavorazioni selezionate.") : t("Nessuna richiesta in questa commessa.")}</p>
           {filtroSelezione
             ? <Button size="sm" variant="outline" onClick={() => setFiltroSelezione(false)}>{t("Mostra tutte le richieste della commessa")}</Button>
             : quotabili.length > 0
-              ? <Button size="sm" disabled={salvaInCorso} onClick={() => prepara(true, quotabili)}>
+              ? <Button size="sm" variant="outline" className="h-8" disabled={salvaInCorso} onClick={() => prepara(true, quotabili)}>
                 <Plus className="size-4" aria-hidden="true" />{t(quotabili.length === 1 ? "Chiedi il preventivo per 1 voce" : "Chiedi il preventivo per {n} voci", { n: quotabili.length })}
               </Button>
               : <Button size="sm" variant="outline" onClick={() => setScheda("lavorazioni")}>{t("Scegli le lavorazioni da affidare")}</Button>}
@@ -592,13 +587,13 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
             testo: t("Prepara contratto dal computo"), disabilitata: salvaInCorso,
             esegui: (): void => usaComputo(r, false),
           });
-          return <article key={r.id} className="space-y-3 rounded-lg border bg-background p-3 sm:p-4" aria-label={t("Richiesta per {ditta}", { ditta: r.ditta })}>
+          return <article key={r.id} className="space-y-3 rounded-xl border p-3" aria-label={t("Richiesta per {ditta}", { ditta: r.ditta })}>
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0 flex-1 basis-56 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="break-words text-sm font-semibold" tabIndex={r.id === ultimaBozza ? -1 : undefined}
                     ref={r.id === ultimaBozza ? titoloBozza : undefined}>{r.ditta}</h4>
-                  <Badge variant="outline" className={colori[stato]}>{t(stato)}</Badge>
+                  <StatoPill tono={toni[stato] ?? "grigio"}>{t(stato)}</StatoPill>
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(r.righe.length === 1 ? "{n} voce" : "{n} voci", { n: r.righe.length })}
@@ -609,7 +604,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                   ? <p className="text-sm">{contrattoId && t("Offerta iniziale")} <strong className="tabular-nums">{formatCurrency(conto.totale)}</strong>
                     <span className="text-xs text-muted-foreground"> {conto.parziale ? t("quotato finora, IVA esclusa") : t("IVA esclusa")} · {t("{n} di {totale} voci quotate", { n: conto.quotate, totale: r.righe.length })}</span>
                     {!contrattoId && conto.parziale && <span className="block text-xs">{t("Nel contratto entreranno solo le voci con prezzo.")}</span>}
-                    {conto.scoperte > 0 && <span className="block text-xs text-amber-800">
+                    {conto.scoperte > 0 && <span className="block text-xs text-orange-800 dark:text-orange-300">
                       {t(conto.scoperte === 1 ? "1 voce senza prezzo: resta da quotare." : "{n} voci senza prezzo: restano da quotare.", { n: conto.scoperte })}
                     </span>}</p>
                   : <p className="text-xs text-muted-foreground">
@@ -631,7 +626,7 @@ export function SubappaltoLavorazioni({ orderId, companyId, ambiti, albero, aper
                   {dettagli ? t("Chiudi dettagli") : t("Dettagli")}
                 </Button>
                 {!inModifica && !contrattoId && !r.offerta && (r.pubblicata
-                  ? <Badge variant="outline">{t("Sul portale")}</Badge>
+                  ? <StatoPill tono="grigio">{t("Sul portale")}</StatoPill>
                   : <Button size="sm" variant="outline" disabled={salvaInCorso} onClick={()=>{
                     if (window.confirm(t("Pubblicare il computo sul portale di {ditta}?",{ditta:r.ditta}))) {
                       void aggiorna({tipo:"pubblica",id:r.id}).then(()=>toast.success(t("Richiesta pubblicata sul portale."))).catch((e:Error)=>toast.error(e.message));

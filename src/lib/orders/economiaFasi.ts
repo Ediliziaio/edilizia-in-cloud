@@ -1,3 +1,4 @@
+import { resoAcquisto } from "./costiFaseDdt";
 import type { TotalePrevistoSalvato } from "./previsionaleSalvato";
 
 /**
@@ -31,6 +32,7 @@ import type { TotalePrevistoSalvato } from "./previsionaleSalvato";
  */
 
 export interface RigaContrattoFase {
+  ddt_riga_origine_id?: string | null;
   id: string;
   phase_id: string | null;
   quantity: number;
@@ -72,6 +74,9 @@ export interface RigaAcquisto {
 /** Movimento di magazzino della commessa, col suo costo unitario. */
 export interface MovimentoMagazzino {
   order_item_id: string | null;
+  stock_item_id?: string | null;
+  lot_number?: string | null;
+  costo_provvisorio?: boolean | null;
   /** La lavorazione dichiarata sul rapportino, per il materiale che non ha una riga di contratto. */
   phase_id?: string | null;
   movement_type: string;
@@ -202,6 +207,12 @@ export function vendutoRiga(r: Pick<RigaContrattoFase, "quantity" | "unit_price"
   return numero(r.quantity) * numero(r.unit_price) * (1 - sconto / 100);
 }
 
+// Gli articoli creati alla consegna senza vendita sono consuntivi. Una riga di
+// preventivo ricevuta tramite DDT conserva invece il proprio costo previsto.
+export function extraDaConsegna(r: Pick<RigaContrattoFase, 'ddt_riga_origine_id' | 'unit_price'>) {
+  return !!r.ddt_riga_origine_id && numero(r.unit_price) === 0;
+}
+
 /** Costo previsto della riga: costo d'acquisto, altrimenti costo standard. */
 export function costoPrevistoRiga(r: Pick<RigaContrattoFase, "quantity" | "purchase_price" | "standard_cost">): number {
   const unitario = numero(r.purchase_price) > 0 ? numero(r.purchase_price) : numero(r.standard_cost);
@@ -213,10 +224,53 @@ export function costoPrevistoRiga(r: Pick<RigaContrattoFase, "quantity" | "purch
  * d'acquisto emessi, più gli scarichi di magazzino (meno i resi, mai sotto
  * zero) delle righe che nessun acquisto copre, come in v_ordine_marginalita.
  */
+/**
+ * La merce di un ordine della commessa che passa dal magazzino è già pagata con l'ordine: il suo
+ * prelievo non si ripete. È la regola del margine nel database (20281019360000 e 20300125090000): per
+ * ogni articolo di magazzino si toglie dai prelievi netti quanto è entrato con un carico della
+ * commessa, al costo medio dei prelievi. Un carico iniziale non è mai un ricavo.
+ * Le righe coperte da un ordine restano come sono: il costo è nell'ordine, qui contano solo i resi. Ma
+ * la merce che è uscita su quelle righe È quella dell'ordine, e non copre anche un altro prelievo: 30 mq
+ * ordinati e posati sulla loro riga più 10 presi dalla scorta fanno 40 mq da pagare (20300125090200).
+ */
+function senzaMerceGiaOrdinata(movimenti: ReadonlyArray<MovimentoMagazzino>, coperte: ReadonlySet<string>): MovimentoMagazzino[] {
+  // Il database lo dice sempre (false = arrivo, true = rientro dal cantiere).
+  const iniziale = (m: MovimentoMagazzino) => m.movement_type === "carico" && m.rientro_commessa === false;
+  const coperta = (m: MovimentoMagazzino) => !!m.order_item_id && coperte.has(m.order_item_id);
+  // Passaggio di una quota da una riga all'altra: non è merce che rientra.
+  const divisione = (m: MovimentoMagazzino) => (m.notes ?? "").startsWith("Divisione tra le fasi:");
+  const perArticolo = new Map<string, { netto: number; daOrdine: number }>();
+  for (const m of movimenti) {
+    const chiave = m.stock_item_id ?? "";
+    const g = perArticolo.get(chiave) ?? { netto: 0, daOrdine: 0 };
+    const q = numero(m.quantity);
+    if (coperta(m)) {
+      if (m.movement_type === "scarico") g.daOrdine -= q;
+      else if (iniziale(m) || m.movement_type === "carico" && divisione(m)) g.daOrdine += q;
+    } else if (m.movement_type === "scarico") g.netto += q;
+    else if (iniziale(m)) g.daOrdine += m.order_item_id ? 0 : q;
+    else if (m.movement_type === "carico") g.netto -= q;
+    perArticolo.set(chiave, g);
+  }
+  return movimenti.flatMap((m) => {
+    if (iniziale(m)) return [];
+    if (coperta(m)) return [m];
+    const { netto, daOrdine } = perArticolo.get(m.stock_item_id ?? "") ?? { netto: 0, daOrdine: 0 };
+    if (netto <= 0 || daOrdine <= 0) return [m];
+    return [{ ...m, unit_cost: numero(m.unit_cost) * (1 - Math.min(daOrdine, netto) / netto) }];
+  });
+}
+
 export function costoConsuntivoRighe(
   acquisti: ReadonlyArray<RigaAcquisto>,
   movimenti: ReadonlyArray<MovimentoMagazzino>,
 ): Map<string, number> {
+  return valorizzaRighe(acquisti, movimenti).costo;
+}
+
+export function valorizzaRighe(acquisti: ReadonlyArray<RigaAcquisto>, registrati: ReadonlyArray<MovimentoMagazzino>) {
+  let resiAcquisti = 0;
+  const resiPerArticolo = new Map<string, number>();
   const costo = new Map<string, number>();
   const coperte = new Set<string>();
   const quantitaOda = new Map<string, number>();
@@ -226,25 +280,25 @@ export function costoConsuntivoRighe(
     costo.set(a.order_item_id, (costo.get(a.order_item_id) ?? 0) + numero(a.line_total));
     quantitaOda.set(a.order_item_id, (quantitaOda.get(a.order_item_id) ?? 0) + numero(a.quantity));
   }
-  // Riga coperta da un ordine al fornitore: la merce che rientra in magazzino esce dal costo, in
-  // proporzione a quanto è tornato (la stessa regola di v_ordine_marginalita).
-  const scaricato = new Map<string, number>();
-  const rientrato = new Map<string, number>();
+  const movimenti = senzaMerceGiaOrdinata(registrati, coperte);
+  // Le divisioni tra fasi neutralizzano lo scarico duplicato, non sono veri resi.
+  const dettaglio = new Map<string, MovimentoMagazzino[]>();
   for (const m of movimenti) {
     if (!m.order_item_id || !coperte.has(m.order_item_id)) continue;
-    const q = numero(m.quantity);
-    const divisione = (m.notes ?? "").startsWith("Divisione tra le fasi:");
-    if (m.movement_type === "scarico") scaricato.set(m.order_item_id, (scaricato.get(m.order_item_id) ?? 0) + q);
-    else if (m.movement_type === "carico" && m.rientro_commessa) {
-      if (divisione) scaricato.set(m.order_item_id, (scaricato.get(m.order_item_id) ?? 0) - q);
-      else rientrato.set(m.order_item_id, (rientrato.get(m.order_item_id) ?? 0) + q);
-    }
+    if (m.movement_type !== "scarico" && !(m.movement_type === "carico" && m.rientro_commessa)) continue;
+    const lista = dettaglio.get(m.order_item_id) ?? [];
+    lista.push(m);
+    dettaglio.set(m.order_item_id, lista);
   }
-  for (const [id, tornato] of rientrato) {
-    if (tornato <= 0) continue;
-    const base = Math.max(scaricato.get(id) ?? 0, quantitaOda.get(id) ?? 0, tornato);
+  const resiDaVerificare: string[] = [];
+  for (const [id, lista] of dettaglio) {
     const valore = costo.get(id) ?? 0;
-    costo.set(id, valore - valore * Math.min(1, tornato / base));
+    const { importo, daVerificare } = resoAcquisto(lista, valore, quantitaOda.get(id) ?? 0);
+    if (daVerificare) resiDaVerificare.push(id);
+    if (importo === 0) continue;
+    resiAcquisti += importo;
+    resiPerArticolo.set(id, importo);
+    costo.set(id, valore - importo);
   }
   const magazzino = new Map<string, number>();
   for (const m of movimenti) {
@@ -254,7 +308,7 @@ export function costoConsuntivoRighe(
     magazzino.set(m.order_item_id, (magazzino.get(m.order_item_id) ?? 0) + delta);
   }
   for (const [id, valore] of magazzino) costo.set(id, (costo.get(id) ?? 0) + Math.max(0, valore));
-  return costo;
+  return { costo, resiPerArticolo, resiDaVerificare, resiAcquisti: centesimi(resiAcquisti) };
 }
 
 function chiudi(s: Somme, { venduto: lordo, fonte }: { venduto: number; fonte: FonteVenduto }): EconomiaFase {
@@ -288,6 +342,8 @@ export function economiaFasi(input: {
   righe: ReadonlyArray<RigaContrattoFase>;
   assegnazioni: ReadonlyArray<AssegnazioneFase>;
   acquisti?: ReadonlyArray<RigaAcquisto>;
+  /** Soli costi registrati su ODA privi di articoli di contratto, esclusi gli impegni residui. */
+  registrazioniOda?: ReadonlyArray<{ phase_id: string | null; importo: number }>;
   movimenti?: ReadonlyArray<MovimentoMagazzino>;
   /**
    * Quanto di ogni riga il cantiere ha posato su ogni fase (rapportini
@@ -308,12 +364,16 @@ export function economiaFasi(input: {
   const fuori = vuote();
   const di = (faseId: string | null) => (faseId && somme.get(faseId)) || fuori;
 
+  for (const c of input.registrazioniOda ?? []) di(c.phase_id).consuntivo.materiali += numero(c.importo);
+
   const consuntivoRighe = costoConsuntivoRighe(input.acquisti ?? [], input.movimenti ?? []);
+  const movimenti = senzaMerceGiaOrdinata(input.movimenti ?? [],
+    new Set((input.acquisti ?? []).flatMap((a) => a.order_item_id ? [a.order_item_id] : [])));
   // Quanto di ogni riga è stato comprato (ordini emessi) o preso dal magazzino, e quanto è rientrato:
   // la stessa base di costoConsuntivoRighe e di v_ordine_marginalita, non la quantità scritta sulla riga.
   const rientrati = new Map<string, number>();
   const scaricati = new Map<string, number>();
-  for (const m of input.movimenti ?? []) {
+  for (const m of movimenti) {
     if (!m.order_item_id) continue;
     const divisione = (m.notes ?? "").startsWith("Divisione tra le fasi:");
     if (m.movement_type === "scarico") scaricati.set(m.order_item_id, (scaricati.get(m.order_item_id) ?? 0) + numero(m.quantity));
@@ -332,7 +392,7 @@ export function economiaFasi(input: {
   // sulla commessa e su NESSUNA lavorazione, nemmeno «senza fase»: il totale e la somma delle fasi
   // non tornavano, e niente lo diceva (09/12/2026). La fase è quella che l'operaio ha dichiarato.
   const liberi = new Map<string, number>();
-  for (const m of input.movimenti ?? []) {
+  for (const m of movimenti) {
     if (m.order_item_id) continue;
     const valore = numero(m.quantity) * numero(m.unit_cost);
     const delta = m.movement_type === "scarico" ? valore : m.movement_type === "carico" ? -valore : 0;
@@ -348,10 +408,11 @@ export function economiaFasi(input: {
     const prezzo = vendutoRiga(r);
     s.vendutoRighe += prezzo;
     if (prezzo > 0) s.righePrezzate += 1;
-    const costoArticolo = costoPrevistoRiga(r);
+    const extra = extraDaConsegna(r);
+    const costoArticolo = extra ? 0 : costoPrevistoRiga(r);
     // Una voce venduta può rappresentare solo lavoro. Le righe di solo
     // consumo, invece, richiedono un costo oppure la copertura del computo.
-    if (prezzo === 0 && numero(r.quantity) > 0 && costoArticolo <= 0) s.materialiDaVerificare = true;
+    if (!extra && prezzo === 0 && numero(r.quantity) > 0 && costoArticolo <= 0) s.materialiDaVerificare = true;
     s.previsto.materiali += costoArticolo;
     s.righe += 1;
     const costo = consuntivoRighe.get(r.id) ?? 0;

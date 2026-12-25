@@ -208,7 +208,7 @@ export function SchedaDocumenti({ riepilogo: r, puoModificare }: PropsScheda) {
           const selezionato = s.id === attivo;
           // I filtri a zero non si mostrano (07/12/2026): «Scaduti 0», «In scadenza 0»… non aiutano.
           if (valore === 0 && !selezionato && s.id !== "tutti") return null;
-          return <Button key={s.id} type="button" variant={selezionato ? "default" : "outline"} size="sm"
+          return <Button key={s.id} type="button" variant={selezionato ? "scelta" : "outline"} size="sm"
             aria-pressed={selezionato} className="h-7 gap-1.5 px-2 text-xs"
             onClick={() => cambia(CAMPO_STATO, s.id === "tutti" ? "" : s.id)}>
             {t(s.nome)} <span className={cn("font-semibold tabular-nums", !selezionato && ("colore" in s ? s.colore : "text-muted-foreground"))}>{valore}</span>
@@ -370,6 +370,7 @@ function TabellaRequisiti({ righe, dove, titoloDove, generaleId, descrivi, apriV
           {dove && <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>}
           {primo && <button type="button" className="block max-w-full truncate text-left text-[11px] text-primary hover:underline md:hidden"
             onClick={() => apriOriginale(primo)}>{primo.file_name}</button>}
+          {c.scadenza && <div className="text-[11px] tabular-nums text-muted-foreground md:hidden">{t("scade il {data}", { data: data(c.scadenza) })}</div>}
         </td>,
         dove: <td className="hidden md:table-cell">{c.orderId === generaleId
           ? <span className="text-xs text-muted-foreground" title={descrivi(c.orderId)}>{t("Tutta l'operazione")}</span>
@@ -425,6 +426,7 @@ function TabellaOriginali({ righe, dove, titoloDove, generaleId, vuoto, descrivi
           </button>
           <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
             {[dove ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
+            <span className="sm:hidden">{(dove || nomeCartella(a)) && " · "}{data(a.created_at.slice(0, 10))}</span>
           </span>
         </td>,
         dove: <td className="hidden md:table-cell">{a.order_id === generaleId

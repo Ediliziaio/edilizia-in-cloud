@@ -49,6 +49,7 @@ import {
   LayoutPanelTop,
   BookOpenCheck,
 } from "lucide-react";
+import { WhatsAppSegno } from "@/components/integrations/brand-logos";
 import type { LucideIcon } from "lucide-react";
 import type { ModuleKey } from "@/hooks/useSubscriptionLimits";
 import { gareMacroArea } from "@/modules/gare-appalti/navigation";
@@ -213,25 +214,16 @@ export const macroAreas: MacroArea[] = [
   },
 
   // 4b. Formazione — area a sé, staccata da "Persone" (era annidata lì).
-  // È il portale corsi + fruizione learner. Vision: catalogo corsi vendibili
-  // stile Kajabi (il superadmin li crea e vende in /admin) + community stile Skool.
-  // Tre livelli distinti (permessi separati):
-  //  • "Crea corsi" = builder/authoring (/azienda/corsi) — gated canCreateCourses.
-  //  • "Portale" = libreria dei TUOI corsi (creati + comprati) + assegnazioni/
-  //    report, SENZA builder — gated canManagePortal. Il dipendente NON lo vede.
-  //  • "La mia formazione" = fruizione — gated canViewFormazione (default ON per
-  //    gli staff): vede i corsi assegnati/comprati e i materiali. hideIfPermissionKey
-  //    canManagePortal → NASCOSTA a chi gestisce il Portale (per l'admin sarebbe un
-  //    doppione: il Portale è già la sua superficie corsi). Resta la SOLA superficie
-  //    del dipendente puro, che il Portale non lo vede.
+  //  • "Crea corsi" (/azienda/corsi) — canCreateCourses: i corsi dell'azienda, a chi vanno e a che punto sono.
+  //  • "La mia formazione" (/azienda/formazione) — canViewFormazione: i corsi da seguire, per tutti.
+  // Dal 22/12/2026 non c'è più la voce "Portale": mostrava gli stessi corsi in un altro modo, solo a chi li gestisce.
   {
     id: "area_formazione",
     title: "Formazione",
     icon: GraduationCap,
     items: [
       { title: "Crea corsi", url: "/azienda/corsi", icon: SquarePen, permissionKey: "canCreateCourses", featureKey: "hr_personale" },
-      { title: "Portale", url: "/azienda/personale/portale", icon: GraduationCap, permissionKey: "canManagePortal", featureKey: "hr_personale" },
-      { title: "La mia formazione", url: "/azienda/formazione", icon: BookOpen, permissionKey: "canViewFormazione", hideIfPermissionKey: "canManagePortal", featureKey: "hr_personale" },
+      { title: "La mia formazione", url: "/azienda/formazione", icon: BookOpen, permissionKey: "canViewFormazione", featureKey: "hr_personale" },
     ],
   },
 
@@ -300,8 +292,8 @@ export const macroAreas: MacroArea[] = [
       { title: "Email Marketing", url: "/azienda/marketing/email", icon: Mail, permissionKey: "canViewMarketingEmail", featureKey: "email_marketing", groupLabel: "Comunicazione" },
       // MP-CLN 2026-05-25: unificato in un solo hub /sms con tab Campagne/Singolo/Automazioni.
       { title: "SMS", url: "/azienda/sms", icon: MessageSquare, permissionKey: "canViewSmsMarketing", featureKey: "sms_marketing" },
-      { title: "WhatsApp", url: "/azienda/whatsapp", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", featureKey: "whatsapp" },
-      { title: "WhatsApp Locale", url: "/azienda/whatsapp-locale", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp" },
+      { title: "WhatsApp", url: "/azienda/whatsapp", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", featureKey: "whatsapp" },
+      { title: "WhatsApp QR Code", url: "/azienda/whatsapp-locale", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp" },
       { title: "Centralino", url: "/azienda/centralino", icon: PhoneCall, permissionKey: "canViewMarketingAiAgent", featureKey: "ai_agents" },
       // ─── Altri tool AI ───
       { title: "Agenti AI", url: "/azienda/agenti-ai", icon: Bot, permissionKey: "canViewMarketingAiAgent", featureKey: "ai_agents", groupLabel: "Altri tool AI" },
@@ -344,7 +336,6 @@ export const internalNavItems: NavItem[] = [
   { title: "Silvio AI", url: "/azienda/silvio-ai", icon: Sparkles, isBeta: true, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
   { title: "Gestione del Personale", url: "/azienda/personale", icon: Users, permissionKey: "canViewPersone", category: "internal", subcategory: "gi_team" },
   { title: "Crea corsi", url: "/azienda/corsi", icon: SquarePen, permissionKey: "canCreateCourses", category: "internal", subcategory: "gi_team" },
-  { title: "Portale", url: "/azienda/personale/portale", icon: GraduationCap, permissionKey: "canManagePortal", category: "internal", subcategory: "gi_team" },
   { title: "Automazioni", url: "/azienda/automazioni", icon: Zap, permissionKey: "canViewAutomazioni", category: "internal", subcategory: "gi_automation" },
   { title: "Agenti AI Interni", url: "/azienda/agenti-ai?tipo=platform", icon: Headphones, permissionKey: "canViewSettings", featureKey: "ai_agents_internal", category: "internal", subcategory: "gi_automation" },
 ];
@@ -359,8 +350,8 @@ export const marketingNavItems: NavItem[] = [
 
   { title: "Email Marketing", url: "/azienda/marketing/email", icon: Mail, permissionKey: "canViewMarketingEmail", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "SMS", url: "/azienda/sms", icon: MessageSquare, permissionKey: "canViewSmsMarketing", category: "marketing", subcategory: "mkt_comunicazione" },
-  { title: "WhatsApp", url: "/azienda/whatsapp", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
-  { title: "WhatsApp Locale", url: "/azienda/whatsapp-locale", icon: MessageCircle, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
+  { title: "WhatsApp", url: "/azienda/whatsapp", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
+  { title: "WhatsApp QR Code", url: "/azienda/whatsapp-locale", icon: WhatsAppSegno, permissionKey: "canViewMarketingWhatsapp", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "Centralino", url: "/azienda/centralino", icon: PhoneCall, permissionKey: "canViewMarketingAiAgent", category: "marketing", subcategory: "mkt_comunicazione" },
   { title: "Automazioni", url: "/azienda/automazioni?tab=marketing", icon: Zap, permissionKey: "canViewMarketingAutomations", category: "marketing", subcategory: "mkt_automation" },
   { title: "Agenti AI", url: "/azienda/agenti-ai?tipo=custom", icon: Bot, permissionKey: "canViewMarketingAiAgent", category: "marketing", subcategory: "mkt_automation" },

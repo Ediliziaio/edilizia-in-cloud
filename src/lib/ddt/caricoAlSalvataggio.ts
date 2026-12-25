@@ -265,11 +265,12 @@ export function messaggioCarico(esito: EsitoCarico, numero?: string): {
     : { tipo: "successo", titolo: caricate };
 }
 
-/** Il messaggio a schermo, uguale in tutte le finestre che salvano bolle. */
-export function avvisaEsitoCarico(esito: EsitoCarico, numero?: string): void {
+/** Il messaggio a schermo, uguale in tutte le finestre che salvano bolle. Dice se ha avvisato: chi chiama non ne mette un altro sopra. */
+export function avvisaEsitoCarico(esito: EsitoCarico, numero?: string, azione?: { label: string; onClick: () => void }): boolean {
   const m = messaggioCarico(esito, numero);
-  if (!m) return;
-  const opzioni = m.descrizione ? { description: m.descrizione, duration: 12000 } : undefined;
+  if (!m) return false;
+  const opzioni = { ...(m.descrizione ? { description: m.descrizione, duration: 12000 } : {}), ...(azione ? { action: azione } : {}) };
   if (m.tipo === "successo") toast.success(m.titolo, opzioni);
   else toast.warning(m.titolo, opzioni);
+  return true;
 }

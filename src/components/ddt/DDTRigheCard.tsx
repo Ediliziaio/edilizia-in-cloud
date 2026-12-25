@@ -23,6 +23,7 @@ import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -42,6 +43,7 @@ import { ArrivoPosizioniPanel } from "@/components/ddt/ArrivoPosizioniPanel";
 import { avvisoQuantitaTestata } from "@/lib/ddt/collegamentiBolla";
 import { importoRiga } from "@/lib/ddt/letturaAI";
 import { rigaNonMerce } from "@/lib/ddt/propostaConferma";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -53,7 +55,6 @@ const numero = (v: number | null | undefined, max = 3) =>
 
 /** Il testo è quello che si digita; vuoto vuol dire «non si sa», cioè NULL. */
 const testo = (v: string) => (v.trim() === "" ? null : v.trim());
-const cifra = (v: string) => (v.trim() === "" ? null : Number(v.replace(",", ".")));
 
 type Bozza = {
   codice_articolo: string;
@@ -67,9 +68,12 @@ const bozzaDa = (r: DDTRiga): Bozza => ({
   codice_articolo: r.codice_articolo ?? "",
   descrizione: r.descrizione,
   unita_misura: r.unita_misura ?? "",
-  quantita: r.quantita != null ? String(r.quantita) : "",
-  prezzo_unitario: r.prezzo_unitario != null ? String(r.prezzo_unitario) : "",
+  // Con la virgola: scritto «1.025» un peso di 1,025 t diventerebbe 1025 al primo ritocco.
+  quantita: testoDelNumero(r.quantita),
+  prezzo_unitario: testoDelNumero(r.prezzo_unitario),
 });
+
+const illeggibile = (b: Bozza) => [b.quantita, b.prezzo_unitario].some((v) => Number.isNaN(numeroScritto(v)));
 
 const BOZZA_VUOTA: Bozza = {
   codice_articolo: "",
@@ -116,10 +120,10 @@ function AbbinamentoRiga({ riga, ordine, piuOrdini, modificabile, inCorso, onSce
   return (
     <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
       {abbinata && <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700"><Check className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{piuOrdini && abbinata.oda_number ? `${abbinata.oda_number} · ` : ""}{abbinata.description}</span></span>}
-      {scarto && <span className="text-amber-700">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
+      {scarto && <span className="text-orange-800">{t("ordinati {quantity}, in bolla {quantita}", { quantity: String(numero(abbinata.quantity) ?? ""), quantita: String(numero(riga.quantita) ?? "") })}</span>}
       {esclusa && <span className="text-muted-foreground">{t("Non è di questo ordine")}</span>}
       {riga.arrivo_registrato_il && <span className="rounded-full bg-emerald-50 px-1.5 font-medium text-emerald-800">{t("Arrivo registrato")}</span>}
-      {!abbinata && !esclusa && <span className="font-medium text-amber-700">{t("Non trovata nell'ordine")}</span>}
+      {!abbinata && !esclusa && <span className="font-medium text-orange-800">{t("Non trovata nell'ordine")}</span>}
       {modificabile && (
         <Select value="" disabled={inCorso} onValueChange={(v) => onScegli(v === NON_DI_QUESTO_ORDINE ? null : v)}>
           <SelectTrigger aria-label={t("Abbina {descrizione} a una riga dell'ordine", { descrizione: String(riga.descrizione ?? "") })} className="h-6 w-auto gap-1 border-dashed px-2 text-[11px]">
@@ -204,7 +208,7 @@ export function DDTRigheCard({
   const totaleBolla = totale != null || totaleServizi != null ? (totale ?? 0) + (totaleServizi ?? 0) : null;
   const quantitaRighe = quantitaOmogenea(righe);
   const gruppiQuantita = raggruppaQuantitaPerUnita(righeMerce);
-  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.unita || "UM da indicare", g.quantita]));
+  const quantitaPerUnita = new Map(gruppiQuantita.map(g => [g.scritta || "UM da indicare", g.quantita]));
   const senzaPrezzo = righe.filter((r) => importoRiga(r) == null).length;
   // Scarto fra la quantità in testata e la somma delle righe: una testata a
   // zero è un campo vuoto, non uno scarto (vedi avvisoQuantitaTestata).
@@ -224,8 +228,8 @@ export function DDTRigheCard({
         codice_articolo: testo(bozza.codice_articolo),
         descrizione: bozza.descrizione,
         unita_misura: testo(bozza.unita_misura),
-        quantita: cifra(bozza.quantita),
-        prezzo_unitario: cifra(bozza.prezzo_unitario),
+        quantita: numeroScritto(bozza.quantita),
+        prezzo_unitario: numeroScritto(bozza.prezzo_unitario),
         // Toccata a mano: l'importo del documento non vale più e si ricalcola,
         // e la riga smette di essere «letta dall'AI». `ai_originale` resta.
         importo: null,
@@ -242,8 +246,8 @@ export function DDTRigheCard({
       codice_articolo: testo(nuova.codice_articolo),
       descrizione: nuova.descrizione.trim(),
       unita_misura: testo(nuova.unita_misura),
-      quantita: cifra(nuova.quantita),
-      prezzo_unitario: cifra(nuova.prezzo_unitario),
+      quantita: numeroScritto(nuova.quantita),
+      prezzo_unitario: numeroScritto(nuova.prezzo_unitario),
       importo: null,
       iva_percentuale: null,
       order_item_id: null,
@@ -278,7 +282,7 @@ export function DDTRigheCard({
               </Badge>
             )}
             {ordine.length > 0 && righe.length > 0 && (
-              <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-medium", daScegliere > 0 ? "border-amber-300 bg-amber-50 text-amber-800" : "border-emerald-300 bg-emerald-50 text-emerald-800")}>
+              <Badge variant="outline" className={cn("gap-1 px-2 py-0.5 text-xs font-medium", daScegliere > 0 ? "border-orange-200 bg-orange-50 text-orange-800" : "border-emerald-300 bg-emerald-50 text-emerald-800")}>
                 {daScegliere > 0 ? <AlertTriangle className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                 {abbinate === righe.length ? (righe.length === 1 ? t("Riga trovata nell'ordine") : t("Tutte le {n} righe trovate nell'ordine", { n: righe.length })) : t("{abbinate} righe su {n} trovate nell'ordine", { abbinate: String(abbinate ?? ""), n: righe.length })}{ordiniToccati.length > 1 ? ` ${t("· {n} ordini", { n: ordiniToccati.length })}` : ""}
               </Badge>
@@ -332,7 +336,7 @@ export function DDTRigheCard({
                 tabella era larga il doppio dello schermo e la colonna Codice era quasi sempre «—». */}
             <table className="w-full text-xs">
               <thead className="bg-muted/40 text-muted-foreground">
-                <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:text-left [&>th]:font-medium">
+                <tr className="text-left [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-medium">
                   <th className={cn("w-[15%]", stretta && "max-sm:hidden")}>{t("Codice")}</th>
                   <th>{t("Descrizione")}</th>
                   <th className="w-[10%] text-right">{t("Q.tà")}</th>
@@ -345,7 +349,7 @@ export function DDTRigheCard({
               <tbody className="divide-y">
                 {righe.map((r) =>
                   inModifica === r.id ? (
-                    <tr key={r.id} className="bg-primary/5 [&>td]:px-1.5 [&>td]:py-1.5">
+                    <tr key={r.id} className={cn("bg-primary/5 [&>td]:px-1.5 [&>td]:py-1.5", illeggibile(bozza) && "[&>td]:align-top")}>
                       <td>
                         <Input
                           value={bozza.codice_articolo}
@@ -365,12 +369,8 @@ export function DDTRigheCard({
                         />
                       </td>
                       <td>
-                        <Input
-                          value={bozza.quantita}
-                          onChange={(e) => setBozza({ ...bozza, quantita: e.target.value })}
-                          inputMode="decimal"
-                          className="h-7 text-xs text-right"
-                        />
+                        <CampoNumeroIT testo={bozza.quantita} onTesto={(quantita) => setBozza({ ...bozza, quantita })}
+                          className="h-7 min-w-[4.5rem] px-2 text-right text-xs md:text-xs" />
                       </td>
                       <td>
                         <Input
@@ -380,18 +380,14 @@ export function DDTRigheCard({
                         />
                       </td>
                       <td>
-                        <Input
-                          value={bozza.prezzo_unitario}
-                          onChange={(e) => setBozza({ ...bozza, prezzo_unitario: e.target.value })}
-                          inputMode="decimal"
-                          className="h-7 text-xs text-right"
-                        />
+                        <CampoNumeroIT testo={bozza.prezzo_unitario} onTesto={(prezzo_unitario) => setBozza({ ...bozza, prezzo_unitario })}
+                          className="h-7 min-w-[5.5rem] px-2 text-right text-xs md:text-xs" />
                       </td>
                       <td className="text-right text-muted-foreground">
-                        {cifra(bozza.quantita) != null && cifra(bozza.prezzo_unitario) != null
+                        {numeroScritto(bozza.quantita) != null && numeroScritto(bozza.prezzo_unitario) != null && !illeggibile(bozza)
                           ? euro(
                               Math.round(
-                                cifra(bozza.quantita)! * cifra(bozza.prezzo_unitario)! * 100,
+                                numeroScritto(bozza.quantita)! * numeroScritto(bozza.prezzo_unitario)! * 100,
                               ) / 100,
                             )
                           : "—"}
@@ -402,7 +398,7 @@ export function DDTRigheCard({
                             size="icon"
                             className="h-6 w-6"
                             onClick={salva}
-                            disabled={inCorso || bozza.descrizione.trim() === ""}
+                            disabled={inCorso || bozza.descrizione.trim() === "" || illeggibile(bozza)}
                           >
                             {inCorso ? (
                               <Loader2 className="h-3 w-3 animate-spin" />
@@ -436,12 +432,12 @@ export function DDTRigheCard({
                               className="shrink-0"
                               title={t("Corretta a mano. L'AI aveva letto: {letto}", { letto: lettoDallAI(r) ?? "—" })}
                             >
-                              <PenLine className="h-3 w-3 text-amber-600" />
+                              <PenLine className="h-3 w-3 text-orange-600" />
                             </span>
                           )}
                           {r.origine === "ai" && (
                             <span className="shrink-0" title={t("Letta dall'AI, non ancora controllata")}>
-                              <Sparkles className="h-3 w-3 text-violet-500" />
+                              <Sparkles className="h-3 w-3 text-primary" />
                             </span>
                           )}
                         </span>
@@ -463,8 +459,8 @@ export function DDTRigheCard({
                       </td>
                       <td
                         className={cn(
-                          "text-right tabular-nums font-medium",
-                          importoRiga(r) == null && "text-amber-600",
+                          "whitespace-nowrap text-right tabular-nums font-medium",
+                          importoRiga(r) == null && "text-orange-800",
                         )}
                       >
                         {importoRiga(r) != null ? euro(importoRiga(r)!) : t("da valorizzare")}
@@ -498,7 +494,7 @@ export function DDTRigheCard({
                 )}
 
                 {nuova && (
-                  <tr className="bg-emerald-50/60 [&>td]:px-1.5 [&>td]:py-1.5">
+                  <tr className={cn("bg-emerald-50/60 [&>td]:px-1.5 [&>td]:py-1.5", illeggibile(nuova) && "[&>td]:align-top")}>
                     <td>
                       <Input
                         value={nuova.codice_articolo}
@@ -518,12 +514,8 @@ export function DDTRigheCard({
                       />
                     </td>
                     <td>
-                      <Input
-                        value={nuova.quantita}
-                        onChange={(e) => setNuova({ ...nuova, quantita: e.target.value })}
-                        inputMode="decimal"
-                        className="h-7 text-xs text-right"
-                      />
+                      <CampoNumeroIT testo={nuova.quantita} onTesto={(quantita) => setNuova({ ...nuova, quantita })}
+                        className="h-7 min-w-[4.5rem] px-2 text-right text-xs md:text-xs" />
                     </td>
                     <td>
                       <Input
@@ -534,12 +526,8 @@ export function DDTRigheCard({
                       />
                     </td>
                     <td>
-                      <Input
-                        value={nuova.prezzo_unitario}
-                        onChange={(e) => setNuova({ ...nuova, prezzo_unitario: e.target.value })}
-                        inputMode="decimal"
-                        className="h-7 text-xs text-right"
-                      />
+                      <CampoNumeroIT testo={nuova.prezzo_unitario} onTesto={(prezzo_unitario) => setNuova({ ...nuova, prezzo_unitario })}
+                        className="h-7 min-w-[5.5rem] px-2 text-right text-xs md:text-xs" />
                     </td>
                     <td className="text-right text-muted-foreground">—</td>
                     <td>
@@ -548,7 +536,7 @@ export function DDTRigheCard({
                           size="icon"
                           className="h-6 w-6"
                           onClick={salvaNuova}
-                          disabled={inCorso || nuova.descrizione.trim() === ""}
+                          disabled={inCorso || nuova.descrizione.trim() === "" || illeggibile(nuova)}
                         >
                           {inCorso ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -592,7 +580,7 @@ export function DDTRigheCard({
 
         {/* Quello che non torna, detto invece che lasciato scoprire */}
         {avvisoQuantita && (
-          <p className="flex items-start gap-1.5 text-xs text-amber-700">
+          <p className="flex items-start gap-1.5 text-xs text-orange-800">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             {avvisoQuantita}
           </p>
@@ -608,7 +596,7 @@ export function DDTRigheCard({
             arancione lunga mezza pagina: stanno in un paragrafo solo, tutte in vista. Gli altri avvisi
             restano uno per riga. */}
         {mancantiAI.length > 1 && (
-          <p className="flex items-start gap-1 text-[11px] text-amber-700">
+          <p className="flex items-start gap-1 text-[11px] text-orange-800">
             <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
             <span>
               {t("Non letti sulla bolla ({n}):", { n: mancantiAI.length })}{" "}
@@ -617,7 +605,7 @@ export function DDTRigheCard({
           </p>
         )}
         {altriAvvisiAI.length > 0 && (
-          <ul className="space-y-0.5 text-[11px] text-amber-700">
+          <ul className="space-y-0.5 text-[11px] text-orange-800">
             {altriAvvisiAI.map((a) => (
               <li key={a} className="flex items-start gap-1">
                 <AlertTriangle className="h-3 w-3 shrink-0 mt-0.5" />
@@ -629,7 +617,7 @@ export function DDTRigheCard({
         {consegnaDiretta && <p className="mt-3 text-xs text-emerald-800">{t("Consegna diretta in cantiere: le righe documentano la consegna e non generano carichi di magazzino.")}</p>}
         {modificabile && !consegnaDiretta && !gestioneConsegneEsplicita && daRegistrare.length > 0 && (
           <Button size="sm" className="mt-3" disabled={registraArrivo.isPending} onClick={() => void chiediRegistrazione()}>
-            {registraArrivo.isPending && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+            {registraArrivo.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
             {t("Registra arrivo sugli ordini")}
           </Button>
         )}

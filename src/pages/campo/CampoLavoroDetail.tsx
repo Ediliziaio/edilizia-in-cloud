@@ -118,6 +118,10 @@ type CampoOrderItem = {
   description: string | null;
   name: string | null;
   quantity: number | null;
+  /** Quello che è arrivato senza ordine o c'è già a magazzino: per statoInCantiere. */
+  quantity_received?: number | null;
+  stock_item_id?: string | null;
+  warehouse_supply_quantity?: number | null;
   status: string | null;
   unita_misura: string | null;
   inCantiere: StatoInCantiere;
@@ -498,7 +502,7 @@ export default function CampoLavoroDetail() {
       // vede cosa è già arrivato e cosa no (statoInCantiere).
       const { data, error } = await supabase
         .from("order_items")
-        .select("id, description, name, quantity, status, unita_misura, natura_riga")
+        .select("id, description, name, quantity, quantity_received, stock_item_id, warehouse_supply_quantity, status, unita_misura, natura_riga")
         .eq("order_id", orderId!);
       if (error) throw error;
       const righe = ((data ?? []) as (Omit<CampoOrderItem, "inCantiere"> & { natura_riga: string | null })[])

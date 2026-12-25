@@ -15,6 +15,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { ContatoreTesto } from "@/components/programmazione/ContatoreTesto";
+import { MAX_NOTA, MAX_TITOLO } from "@/lib/programmazione/limitiTesto";
 import type { Intervento, TipoIntervento } from "@/lib/programmazione/giornata";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +83,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
             <button key={g.chiave} type="button" onClick={() => setGenere(g.chiave)}
               aria-pressed={genere === g.chiave}
               className={cn("flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[11px] leading-tight",
-                genere === g.chiave ? "bg-orange-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-orange-50",
+                genere === g.chiave ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-orange-50",
                 g.chiave === "altro" && "col-span-2 justify-center")}>
               <g.Icona className="h-3 w-3 shrink-0" aria-hidden="true" /> {g.nome}
             </button>
@@ -93,6 +95,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
         <Label htmlFor="il-titolo" className="text-[10px] font-semibold text-slate-500">Cosa fare</Label>
         <Input id="il-titolo" autoFocus value={titolo} onChange={(e) => setTitolo(e.target.value)}
           placeholder={scelto.predefinito} className="h-8 text-xs" />
+        <ContatoreTesto testo={titolo} max={MAX_TITOLO} />
       </div>
 
       <div>
@@ -115,7 +118,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
             <button key={etichetta} type="button" onClick={() => { setMomento(m); setInizio(""); setFine(""); }}
               aria-pressed={!inizio && momento === m}
               className={cn("rounded px-1 py-1 text-[10px] leading-tight",
-                !inizio && momento === m ? "bg-amber-500 font-semibold text-white" : "bg-slate-50 text-slate-700 hover:bg-amber-50")}>
+                !inizio && momento === m ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 font-semibold" : "bg-slate-50 text-slate-700 hover:bg-orange-50")}>
               {etichetta}
             </button>
           ))}
@@ -133,6 +136,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
           <Label htmlFor="il-note" className="text-[10px] font-semibold text-slate-500">Cosa sapere</Label>
           <Textarea id="il-note" rows={2} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="Chiedere di Luca, bancale 3…" className="min-h-0 resize-none text-xs" />
+          <ContatoreTesto testo={note} max={MAX_NOTA} />
         </div>
         <div>
           <Label htmlFor="il-servono" className="text-xs font-semibold text-slate-500">Persone necessarie</Label>
@@ -141,7 +145,7 @@ export function NuovoInterventoLibero({ genere: genereIniziale, testo, onAggiung
         </div>
       </div>
 
-      <Button type="submit" size="sm" className="min-h-10 w-full gap-1.5 bg-orange-500 text-sm hover:bg-orange-600">
+      <Button type="submit" size="sm" className="min-h-10 w-full gap-1.5">
         {submitLabel}
       </Button>
     </form>

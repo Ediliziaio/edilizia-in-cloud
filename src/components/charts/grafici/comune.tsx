@@ -19,8 +19,16 @@ export const COLORI_GRAFICO = {
 
 export const TESTO_ASSE = { fontSize: 11, fill: "hsl(var(--muted-foreground))" } as const;
 
-/** Etichette brevi sugli assi: «−200k €», «1,2M €». */
-export const euroAsse = (v: number) => formatCurrencyCompact(v);
+/**
+ * Etichette brevi sugli assi: «-200k €», «1,2M €». Sotto i centomila tiene un decimale quando serve:
+ * con gli arrotondamenti a mille, 1.800 e 2.400 erano tutti e due «2k €» sullo stesso asse.
+ */
+export const euroAsse = (v: number) => {
+  const centinaia = Math.round(Math.abs(v) / 100);
+  return centinaia >= 10 && centinaia < 1_000 && centinaia % 10 !== 0
+    ? `${v < 0 ? "-" : ""}${(centinaia / 10).toFixed(1).replace(".", ",")}k €`
+    : formatCurrencyCompact(v);
+};
 
 /**
  * Il colore di una serie per il pallino del tooltip: le barre hanno per colore la
@@ -171,10 +179,10 @@ export function PillolaVariazione({
       className={cn(
         "inline-flex items-center gap-0.5 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums leading-none",
         !suScuro && buona === true && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-        !suScuro && buona === false && "bg-rose-500/10 text-rose-700 dark:text-rose-400",
+        !suScuro && buona === false && "bg-red-500/10 text-red-700 dark:text-red-400",
         !suScuro && buona === null && "bg-muted text-muted-foreground",
         suScuro && buona === true && "bg-emerald-400/15 text-emerald-300",
-        suScuro && buona === false && "bg-rose-400/15 text-rose-300",
+        suScuro && buona === false && "bg-red-400/15 text-red-300",
         suScuro && buona === null && "bg-white/10 text-white/70",
         className,
       )}
@@ -200,7 +208,7 @@ export function StatGrafico({
         className={cn(
           "text-sm font-bold tabular-nums leading-tight sm:text-base",
           tono === "buono" && "text-emerald-600 dark:text-emerald-400",
-          tono === "cattivo" && "text-rose-600 dark:text-rose-400",
+          tono === "cattivo" && "text-red-600 dark:text-red-400",
         )}
       >
         {valore}

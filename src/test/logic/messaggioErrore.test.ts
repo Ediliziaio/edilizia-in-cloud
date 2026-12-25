@@ -32,6 +32,25 @@ describe("messaggioErrore", () => {
       .toBe("Fattura già chiusa.");
   });
 
+  it("non aggiunge i suggerimenti in inglese del database", () => {
+    const inglesi = [
+      "Perhaps you meant to call the function public.contabilita_chiudi(p_company)",
+      "The result contains 2 rows",
+      "Searched for the function public.x with parameters p_a, p_b but no matches were found in the schema cache.",
+      "You will need to rewrite or cast the expression.",
+    ];
+    for (const hint of inglesi)
+      expect(messaggioErrore({ message: "Scrittura non trovata.", code: "P0002", details: null, hint })).toBe("Scrittura non trovata.");
+    // Un nome proprio con una parola inglese non basta a buttare via una frase utile.
+    expect(messaggioErrore({ message: "Fornitore già presente", code: "P0001", details: "È collegato a The Building Store srl.", hint: null }))
+      .toBe("Fornitore già presente. È collegato a The Building Store srl.");
+  });
+
+  it("il profilo fiscale mancante dice cosa fare, senza il codice interno dell'azienda", () => {
+    const testo = messaggioErrore({ message: "Anagrafica azienda non trovata per company_id: d2000000-0000-4000-a000-000000000002", code: "P0001", details: null, hint: null });
+    expect(testo).toBe("Mancano i dati fiscali della tua azienda: completali in Impostazioni → Fatturazione → Azienda.");
+  });
+
   it("un Error dà il suo messaggio", () => {
     expect(messaggioErrore(new Error("Commessa non trovata"))).toBe("Commessa non trovata");
   });

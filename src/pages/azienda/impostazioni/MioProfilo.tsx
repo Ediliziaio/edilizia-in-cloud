@@ -18,13 +18,19 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { format } from "date-fns";
 import {
-  Camera, User, Save, Loader2, Phone, Mail, Lock, Eye, EyeOff,
-  Shield, Check, X, CalendarDays, RefreshCw, Unlink, Clock, Bell,
-  Settings2, AlertTriangle, Languages,
+  Camera, User, Loader2, Mail, Lock, Eye, EyeOff,
+  Shield, Check, X, CalendarDays, RefreshCw, Bell, Languages,
 } from "lucide-react";
 import GoogleCalendarSyncPrefsDialog from "@/components/settings/GoogleCalendarSyncPrefsDialog";
 import OutlookCalendarConnectionTab from "@/components/settings/OutlookCalendarConnectionTab";
 import AppleCalendarConnectionTab from "@/components/settings/AppleCalendarConnectionTab";
+import { AvvisoDaSistemare, EtichettaStato, SchedaCollegamento } from "@/components/settings/SchedaCollegamento";
+import { CalendarBrand } from "@/components/integrations/CalendarBrand";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +39,6 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { AssistenteAiPersonale } from "@/components/integrations/AssistenteAiDipendenti";
 import { SceltaLinguaCampo } from "@/components/campo/SceltaLinguaCampo";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 import { EmailOAuthConnectionsCard } from "@/components/integrations/EmailOAuthConnectionsCard";
@@ -66,19 +71,7 @@ function isProfileTab(tab: string | null): tab is ProfileTab {
   return PROFILE_TABS.includes(tab as ProfileTab);
 }
 
-// ── Calendar Icons ──
-function GoogleIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill="none">
-      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4" />
-      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
-      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
-    </svg>
-  );
-}
-
-export default function MioProfilo() {
+export default function MioProfilo({ schedeInTestata }: { /** Le schede le disegna la pagina sopra (area superadmin): qui restano solo i contenuti. */ schedeInTestata?: boolean } = {}) {
   const t = useT();
   const { user, role, refreshAuth, effectiveCompany, profile: authProfile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -182,7 +175,8 @@ export default function MioProfilo() {
       if (uploadError) throw uploadError;
       const { data: { publicUrl } } = supabase.storage.from("avatars").getPublicUrl(path);
       const urlWithCache = `${publicUrl}?t=${Date.now()}`;
-      await supabase.from("profiles").update({ avatar_url: urlWithCache }).eq("id", user.id);
+      const { error: erroreProfilo } = await supabase.from("profiles").update({ avatar_url: urlWithCache }).eq("id", user.id);
+      if (erroreProfilo) throw erroreProfilo;
       queryClient.invalidateQueries({ queryKey: ["my-profile"] });
       queryClient.invalidateQueries({ queryKey: ["chat-profiles"] });
       refreshAuth();
@@ -275,13 +269,14 @@ export default function MioProfilo() {
   };
 
   // ── Calendar connections ──
-  const { data: googleConn } = useQuery({
+  const { data: googleConn, isLoading: googleCaricamento, isError: googleNonLetto, refetch: rileggiGoogle } = useQuery({
     queryKey: ["google-calendar-connection", companyId, user?.id],
     enabled: !!companyId && !!user?.id,
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("google_calendar_connections").select("id, company_id, user_id, google_account_email, google_sub, token_expires_at, status, last_sync_at, last_error, created_at, updated_at, webhook_channel_id, webhook_resource_id, webhook_expiry_at, last_webhook_processed_at, last_sync_source")
         .eq("company_id", companyId!).eq("user_id", user!.id).maybeSingle();
+      if (error) throw error;
       return data;
     },
   });
@@ -318,6 +313,7 @@ export default function MioProfilo() {
 
   const [connectingGoogle, setConnectingGoogle] = useState(false);
   const [privateGoogle, setPrivateGoogle] = useState(false);
+  const [scollegaGoogle, setScollegaGoogle] = useState(false);
   const connectGoogle = async () => {
     if (!companyId || !user?.id) return;
     setConnectingGoogle(true);
@@ -496,7 +492,7 @@ export default function MioProfilo() {
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
 
       {/* ── Header con avatar ── */}
-      <div className="flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3">
+      {(!schedeInTestata || activeTab === "profilo") && <div className="flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3">
         <div className="relative group">
           <Avatar className="h-20 w-20 ring-4 ring-primary/10 max-sm:h-14 max-sm:w-14 max-sm:ring-2">
             <AvatarImage src={avatarUrl ?? undefined} />
@@ -520,9 +516,9 @@ export default function MioProfilo() {
             </div>
           )}
         </div>
-        <div>
-          <h2 className="text-lg font-semibold max-sm:text-base max-sm:leading-tight">{firstName} {lastName}</h2>
-          <p className="text-sm text-muted-foreground max-sm:text-xs">{user?.email}</p>
+        <div className="min-w-0">
+          <h2 className="break-words text-lg font-semibold max-sm:text-base max-sm:leading-tight">{profile?.first_name} {profile?.last_name}</h2>
+          <p className="break-all text-sm text-muted-foreground max-sm:text-xs">{user?.email}</p>
           <div className="flex items-center gap-2 mt-1">
             <Badge variant="secondary" className="text-[10px] h-5">
               {ROLE_LABELS[role ?? ""] ? t(ROLE_LABELS[role ?? ""]) : role}
@@ -530,16 +526,16 @@ export default function MioProfilo() {
             {profile?.avatar_url && (
               <button
                 type="button"
-                onClick={removeAvatar}
+                onClick={() => { if (window.confirm(t("Togliere la foto dal profilo?"))) void removeAvatar(); }}
                 disabled={isRemovingAvatar}
-                className="tap-compact text-xs text-destructive hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed"
+                className="tap-compact relative text-xs text-muted-foreground underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3 after:content-[''] hover:text-foreground hover:underline disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isRemovingAvatar ? t("Rimozione…") : t("Rimuovi foto")}
               </button>
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── Tabs ── */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
@@ -549,9 +545,9 @@ export default function MioProfilo() {
         {/* Mobile: le schede visibili riempiono la riga. Calendari ed Email si collegano dal computer (sotto i
             768 px sono nascoste, come il contenuto); Notifiche c'è solo fuori dall'ufficio (campo e team della
             piattaforma), dove non esiste la pagina Notifiche. */}
-        <div className="relative mb-6 max-sm:mb-3">
+        {!schedeInTestata && <div className="relative mb-6 max-sm:mb-3">
           <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:mx-0 max-sm:px-0">
-            <TabsList className={`inline-flex h-auto min-w-max w-max justify-start gap-0.5 sm:gap-1 bg-muted/50 p-1 max-sm:grid max-sm:w-full max-sm:min-w-0 ${nelCampo || schedaNotifiche ? "max-sm:grid-cols-4" : "max-sm:grid-cols-3"}`}>
+            <TabsList className={`inline-flex h-auto min-w-max w-max justify-start gap-0.5 sm:gap-1 bg-muted/50 text-foreground/75 p-1 max-sm:grid max-sm:w-full max-sm:min-w-0 ${nelCampo || schedaNotifiche ? "max-sm:grid-cols-4" : "max-sm:grid-cols-3"}`}>
               <TabsTrigger value="profilo" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
                 <User className="h-3.5 w-3.5" /> {t("Profilo")}
               </TabsTrigger>
@@ -576,124 +572,125 @@ export default function MioProfilo() {
             </TabsList>
           </div>
 
-        </div>
+        </div>}
 
         {/* ════════════ TAB PROFILO ════════════ */}
-        {/* v8.6.37 — Grid 2 colonne su lg+: dati personali (2/3) + cronologia (1/3).
-            Riempie meglio lo spazio della pagina che era troppo vuoto a destra. */}
+        {/* Gli assistenti AI (Claude, ChatGPT) si collegano solo da Integrazioni: qui non ci sono (22/12/2026). */}
         <TabsContent value="profilo" className="mt-0">
-          <div className="grid gap-5 lg:grid-cols-3">
-          <div className="lg:col-span-2 space-y-5">
-          <Card>
+          <div className="grid items-start gap-5 lg:grid-cols-3">
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-3 max-sm:p-4 max-sm:pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <User className="h-4 w-4" /> {t("Dati personali")}
               </CardTitle>
               <CardDescription className="max-sm:hidden">{t("Le informazioni che vengono mostrate nella chat, calendario e nel team.")}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4 max-sm:space-y-3 max-sm:p-4 max-sm:pt-0">
-              <div className="grid gap-4 sm:grid-cols-2 max-sm:grid-cols-2 max-sm:gap-3">
+            <CardContent className="max-sm:p-4 max-sm:pt-0">
+              <form
+                className="space-y-4 max-sm:space-y-3"
+                onSubmit={(e) => { e.preventDefault(); if (profileDirty && !updateProfile.isPending) updateProfile.mutate(); }}
+              >
+              <div className="grid grid-cols-2 gap-4 max-sm:gap-3">
                 <div className="space-y-1.5">
                   <Label htmlFor="fn">{t("Nome")}</Label>
-                  <Input id="fn" value={firstName} onChange={(e) => editProfile("first_name", e.target.value)} />
+                  <Input id="fn" autoComplete="given-name" value={firstName} onChange={(e) => editProfile("first_name", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
                   <Label htmlFor="ln">{t("Cognome")}</Label>
-                  <Input id="ln" value={lastName} onChange={(e) => editProfile("last_name", e.target.value)} />
+                  <Input id="ln" autoComplete="family-name" value={lastName} onChange={(e) => editProfile("last_name", e.target.value)} />
                 </div>
               </div>
-              {/* v8.6.39 M7 — Input email rimosso: era duplicato dell'header
-                  avatar in cima alla pagina + l'input era disabled (no modifica
-                  diretta possibile). Per cambiare email: contatta admin (info
-                  spostata nel testo informativo del Telefono). */}
               <div className="space-y-1.5">
-                <Label htmlFor="phone" className="flex items-center gap-1.5"><Phone className="h-3.5 w-3.5" /> {t("Telefono")}</Label>
-                <Input id="phone" value={phone} onChange={(e) => editProfile("phone", e.target.value)} placeholder="+39 333 1234567" />
+                <Label htmlFor="phone">{t("Telefono")}</Label>
+                <Input id="phone" type="tel" autoComplete="tel" value={phone} onChange={(e) => editProfile("phone", e.target.value)} placeholder="+39 333 1234567" />
               </div>
-              <div className="flex items-center justify-between pt-2">
-                {profileDirty ? (
-                  <p className="text-xs text-amber-600 flex items-center gap-1.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
-                    {t("Modifiche non salvate")}
-                  </p>
-                ) : (
-                  <span />
-                )}
-                <Button
-                  onClick={() => updateProfile.mutate()}
-                  disabled={updateProfile.isPending || !profileDirty}
-                >
-                  {updateProfile.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-                  {t("Salva modifiche")}
-                </Button>
-              </div>
-              {/* v8.6.39 M7 — nota separata in fondo: info su modifica email
-                  che prima era sotto l'input email duplicato. */}
-              <p className="text-xs text-muted-foreground border-t pt-3 max-sm:hidden">
-                {role === "super_admin"
-                  ? t("L'email di accesso del super admin si gestisce dal pannello Supabase (Auth → Users).")
-                  : t("Per modificare l'email contatta l'amministratore della tua azienda.")}
-              </p>
+              {/* I pulsanti compaiono quando c'è qualcosa da salvare: prima «Salva modifiche» stava lì, spento, per sempre. */}
+              {(profileDirty || updateProfile.isPending) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                  <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("Modifiche non salvate")}</p>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="ghost" onClick={() => setDraft(null)} disabled={updateProfile.isPending}>{t("Annulla")}</Button>
+                    <Button type="submit" disabled={updateProfile.isPending}>
+                      {updateProfile.isPending && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
+                      {t("Salva modifiche")}
+                    </Button>
+                  </div>
+                </div>
+              )}
+              </form>
             </CardContent>
           </Card>
-          </div>
 
-          {/* Colonna laterale: cronologia account (mobile no: dato d'archivio) */}
-          <div className="space-y-5 max-sm:hidden">
-          <Card>
+          {/* Con cosa si entra (mobile no: l'email è già in cima, il resto è un dato d'archivio). */}
+          <Card className="max-sm:hidden">
             <CardHeader className="pb-3">
               <CardTitle className="text-base flex items-center gap-2">
-                <Clock className="h-4 w-4" /> {t("Cronologia account")}
+                <Lock className="h-4 w-4" /> {t("Il tuo accesso")}
               </CardTitle>
-              <CardDescription>{t("Informazioni di utilizzo del tuo account.")}</CardDescription>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-4 text-sm">
+            <CardContent className="space-y-4">
+              <dl className="space-y-3 text-sm">
                 <div>
-                  <p className="text-muted-foreground text-xs">{t("Account creato")}</p>
-                  <p className="font-medium">
-                    {profile?.created_at ? format(new Date(profile.created_at), "d MMMM yyyy", { locale: dateFnsCampo() }) : "—"}
-                  </p>
+                  <dt className="text-muted-foreground">{t("Email con cui entri")}</dt>
+                  <dd className="break-all font-medium">{user?.email}</dd>
                 </div>
                 <div>
-                  <p className="text-muted-foreground text-xs">{t("Ultimo accesso")}</p>
-                  <p className="font-medium">
+                  <dt className="text-muted-foreground">{t("Ultimo accesso")}</dt>
+                  <dd className="font-medium">
                     {(() => {
                       // profiles.last_login_at non viene popolato per tutti gli
                       // utenti (es. super admin): fallback al dato auth nativo.
                       const lastAccess = profile?.last_login_at ?? user?.last_sign_in_at;
                       return lastAccess ? format(new Date(lastAccess), "d MMM yyyy, HH:mm", { locale: dateFnsCampo() }) : "—";
                     })()}
-                  </p>
+                  </dd>
                 </div>
-              </div>
+                <div>
+                  <dt className="text-muted-foreground">{t("Account creato")}</dt>
+                  <dd className="font-medium">
+                    {profile?.created_at ? format(new Date(profile.created_at), "d MMMM yyyy", { locale: dateFnsCampo() }) : "—"}
+                  </dd>
+                </div>
+              </dl>
+              {/* All'amministratore si dà la strada, non «contatta l'amministratore»: è lui. */}
+              {inUfficio && role === "company_admin" ? (
+                <Button asChild variant="outline" className="h-auto min-h-10 w-full whitespace-normal">
+                  <Link to={`/azienda/impostazioni/utenti/${user?.id}`}>{t("Cambia l'email di accesso")}</Link>
+                </Button>
+              ) : (
+                <p className="border-t pt-3 text-sm text-muted-foreground">
+                  {role === "super_admin"
+                    ? t("L'email di accesso del super admin si gestisce dal pannello Supabase (Auth → Users).")
+                    : t("Per modificare l'email contatta l'amministratore della tua azienda.")}
+                </p>
+              )}
             </CardContent>
           </Card>
           </div>
-          </div>
-          {/* Collegamenti personali, separati dalla gestione di tutta l’azienda. */}
-          <div className="mt-5"><AssistenteAiPersonale /></div>
         </TabsContent>
 
         {/* ════════════ TAB SICUREZZA ════════════ */}
         {/* v8.6.37 — Grid 2 colonne su lg+: cambio password + privacy GDPR */}
         <TabsContent value="sicurezza" className="mt-0">
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid items-start gap-5 lg:grid-cols-2">
           <Card>
-            <CardHeader className="pb-3">
+            <CardHeader className="pb-3 max-sm:p-4 max-sm:pb-2">
               <CardTitle className="text-base flex items-center gap-2">
                 <Lock className="h-4 w-4" /> {t("Cambia password")}
               </CardTitle>
               <CardDescription className="max-sm:hidden">{t("Scegli una password sicura con almeno 8 caratteri.")}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="max-sm:p-4 max-sm:pt-0">
+              <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void handleChangePassword(); }}>
+              {/* Dice al gestore di password di quale account si tratta. */}
+              <input type="email" autoComplete="username" value={user?.email ?? ""} readOnly hidden />
               <div className="space-y-1.5">
                 <Label htmlFor="new-pw">{t("Nuova password")}</Label>
                 <div className="relative">
-                  <Input id="new-pw" type={showPw ? "text" : "password"} value={newPw}
+                  <Input id="new-pw" className="pr-11" autoComplete="new-password" type={showPw ? "text" : "password"} value={newPw}
                     onChange={(e) => setNewPw(e.target.value)} placeholder={t("Minimo 8 caratteri")} />
                   <button onClick={() => setShowPw(!showPw)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="tap-compact absolute inset-y-0 right-0 grid w-11 place-items-center rounded-md text-muted-foreground hover:text-foreground"
                     type="button" aria-label={showPw ? t("Nascondi password") : t("Mostra password")}>
                     {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -715,7 +712,7 @@ export default function MioProfilo() {
                       <p className="text-xs text-muted-foreground">
                         {t("Sicurezza:")} <span className="font-medium">{t(labels[Math.max(0, pwStrength - 1)] ?? "Troppo debole")}</span>
                         {pwStrength < 3 && newPw.length >= 8 && (
-                          <span className="ml-2 text-amber-600">· {t("aggiungi maiuscole, numeri o simboli")}</span>
+                          <span className="ml-2 text-amber-800 dark:text-amber-300">· {t("aggiungi maiuscole, numeri o simboli")}</span>
                         )}
                       </p>
                     </div>
@@ -724,7 +721,7 @@ export default function MioProfilo() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="confirm-pw">{t("Conferma password")}</Label>
-                <Input id="confirm-pw" type={showPw ? "text" : "password"} value={confirmPw}
+                <Input id="confirm-pw" autoComplete="new-password" type={showPw ? "text" : "password"} value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)} placeholder={t("Ripeti la password")} />
                 {newPw && confirmPw && newPw !== confirmPw && (
                   <p className="text-xs text-destructive flex items-center gap-1">
@@ -732,232 +729,157 @@ export default function MioProfilo() {
                   </p>
                 )}
                 {newPw && confirmPw && newPw === confirmPw && newPw.length >= 8 && (
-                  <p className="text-xs text-green-600 flex items-center gap-1">
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                     <Check className="h-3 w-3" /> {t("Le password coincidono")}
                   </p>
                 )}
               </div>
               <div className="flex justify-end pt-2">
-                <Button onClick={handleChangePassword}
+                <Button type="submit"
                   /* v8.6.39 M5 — guard score>=2: prima "aaaaaaaa" (8x 'a',
                      score=1) passava il check. Ora richiede almeno 2 criteri
                      soddisfatti (es. lunghezza + numero/maiuscole/simbolo). */
                   disabled={changingPw || !newPw || newPw !== confirmPw || newPw.length < 8 || pwStrength < 2}>
-                  {changingPw ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Shield className="h-4 w-4 mr-2" />}
+                  {changingPw ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
                   {t("Aggiorna password")}
                 </Button>
               </div>
+              </form>
             </CardContent>
           </Card>
 
           <TwoFactorSetup />
 
-          {/* v8.6.36 — Card "Privacy" pulita: rimosso duplicato date
-              account (già nella tab Profilo). Focus su GDPR + sicurezza.
-              Mobile no: è un testo informativo, non un'azione. */}
-          <Card className="max-sm:hidden">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Shield className="h-4 w-4" /> {t("Privacy e dati personali")}
-              </CardTitle>
-              <CardDescription>{t("Esercita i tuoi diritti GDPR sui dati conservati dalla piattaforma.")}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {/* v8.6.36 — Card 'Privacy' pulita: rimosso duplicato date account (già nella tab Profilo) */}
-              <div className="rounded-md border border-muted bg-muted/30 p-3 text-sm text-muted-foreground">
-                <p>
-                  Per richiedere la <strong>cancellazione</strong> del tuo account o l'<strong>esportazione</strong> dei tuoi dati
-                  personali (Regolamento UE 2016/679, art. 15-17), contatta l'amministratore della tua azienda
-                  o scrivi a <a href={`mailto:${EMAIL_PRIVACY}`} className="text-primary hover:underline">{EMAIL_PRIVACY}</a>.
-                </p>
-              </div>
-            </CardContent>
-          </Card>
-          {canManageCompanySecurity && !!companyId && (
+          {canManageCompanySecurity && !!companyId && (inUfficio ? (
             // Mobile no: le regole di sicurezza dell'azienda si impostano al computer.
-            <div className="lg:col-span-2 max-sm:hidden">
-              {inUfficio ? <Card id="regole-azienda">
-                <CardHeader>
-                  <CardTitle className="text-base">{t("Sicurezza dell’azienda")}</CardTitle>
-                  <CardDescription>{t("Blocco dei tentativi e reti autorizzate si gestiscono insieme alle altre regole aziendali.")}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button asChild variant="outline"><Link to="/azienda/impostazioni/sicurezza-privacy?tab=regole#regole-azienda">{t("Apri le regole aziendali")}</Link></Button>
-                </CardContent>
-              </Card> : <CompanySecuritySettings />}
+            <Card id="regole-azienda" className="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:hidden lg:col-span-2">
+              <div className="min-w-0 flex-1 basis-72 space-y-1">
+                <CardTitle className="text-base">{t("Sicurezza dell’azienda")}</CardTitle>
+                <CardDescription>{t("Blocco dei tentativi e reti autorizzate si gestiscono insieme alle altre regole aziendali.")}</CardDescription>
+              </div>
+              <Button asChild variant="outline"><Link to="/azienda/impostazioni/sicurezza-privacy?tab=regole#regole-azienda">{t("Apri le regole aziendali")}</Link></Button>
+            </Card>
+          ) : (
+            <div className="max-sm:hidden lg:col-span-2"><CompanySecuritySettings /></div>
+          ))}
+
+          {/* Mobile no: è un testo informativo, non un'azione. */}
+          <Card className="flex flex-wrap items-center justify-between gap-4 p-5 max-sm:hidden lg:col-span-2">
+            <div className="min-w-0 flex-1 basis-72 space-y-1">
+              <CardTitle className="text-base">{t("Privacy e dati personali")}</CardTitle>
+              <CardDescription>{t("Puoi chiedere una copia dei tuoi dati o la cancellazione del tuo account: scrivici a {email}.", { email: EMAIL_PRIVACY })}</CardDescription>
             </div>
-          )}
+            <Button asChild variant="outline"><a href={`mailto:${EMAIL_PRIVACY}`}>{t("Scrivi una email")}</a></Button>
+          </Card>
           </div>
         </TabsContent>
 
         {/* ════════════ TAB CALENDARI ════════════ */}
-        {/* v8.6.37 — Grid 2 colonne su lg+: Google (con dettagli) span 2,
-            Outlook + Apple side-by-side. Riempie meglio orizzontalmente. */}
-        <TabsContent value="calendari" className="mt-0">
-          <div className="grid gap-5 lg:grid-cols-2">
-          <div className="lg:col-span-2">
-          {/* Google Calendar */}
-          <Card>
-            <CardHeader className="pb-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-lg bg-white border shadow-sm flex items-center justify-center">
-                    <GoogleIcon className="h-6 w-6" />
-                  </div>
-                  <div>
-                    <CardTitle className="text-base">Google Calendar</CardTitle>
-                    <CardDescription>{t("Sincronizza eventi e disponibilità")}</CardDescription>
-                  </div>
-                </div>
-                {/* 2026-05-27: badge stato accurato — verde solo se status="connected".
-                    token_expired/error → giallo "Da rinnovare" per non mentire all'utente. */}
-                {googleConn ? (
-                  googleConn.status === "connected" ? (
-                    <Badge variant="default" className="bg-green-100 text-green-700 border-green-200 gap-1">
-                      <Check className="h-3 w-3" /> {t("Connesso")}
-                    </Badge>
-                  ) : (
-                    <Badge variant="default" className="bg-amber-100 text-amber-700 border-amber-200 gap-1">
-                      <AlertTriangle className="h-3 w-3" /> {t("Da rinnovare")}
-                    </Badge>
-                  )
-                ) : (
-                  <Badge variant="secondary">{t("Non connesso")}</Badge>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {googleConn ? (
-                <div className="space-y-4">
-                  {/* 2026-05-27: stato connessione differenziato.
-                      - status=connected → card verde con email reale
-                      - status=token_expired/error → card amber con prompt
-                        "Riconnetti" e mostra last_error se presente.
-                      - email NULL = connessione legacy bug encrypt (vedi commit
-                        189ae73e3): mostra hint chiaro all'utente. */}
-                  {(() => {
-                    const isHealthy = googleConn.status === "connected";
-                    const email = googleConn.google_account_email;
-                    const hasEmail = !!email && email.trim() !== "";
-                    return (
-                      <div className={`rounded-lg border p-4 ${
-                        isHealthy
-                          ? "bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900"
-                          : "bg-amber-50 dark:bg-amber-950/20 border-amber-300 dark:border-amber-900"
-                      }`}>
-                        <div className="flex items-center gap-2 mb-2">
-                          {isHealthy ? (
-                            <Check className="h-4 w-4 text-green-600" />
-                          ) : (
-                            <AlertTriangle className="h-4 w-4 text-amber-600" />
-                          )}
-                          <span className={`font-medium text-sm ${
-                            isHealthy
-                              ? "text-green-800 dark:text-green-300"
-                              : "text-amber-800 dark:text-amber-300"
-                          }`}>
-                            {isHealthy ? t("Calendario collegato") : t("Connessione da rinnovare")}
-                          </span>
-                        </div>
-                        <p className={`text-xs ${
-                          isHealthy
-                            ? "text-green-700 dark:text-green-400"
-                            : "text-amber-700 dark:text-amber-400"
-                        }`}>
-                          {t("Account:")} <strong>{hasEmail ? email : t("non rilevato")}</strong>
-                          {!hasEmail && (
-                            <span className="ml-1 italic text-amber-700/80">
-                              {t("(l'indirizzo email non è stato salvato bene: scollega e ricollega il calendario)")}
-                            </span>
-                          )}
-                        </p>
-                        {!isHealthy && googleConn.last_error && (
-                          <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-2 leading-snug">
-                            <strong>{t("Errore:")}</strong> {googleConn.last_error}
-                          </p>
-                        )}
-                        {googleConn.last_sync_at ? (
-                          <p className={`text-xs mt-1 ${
-                            isHealthy ? "text-green-600/70" : "text-amber-600/70"
-                          }`}>
-                            {t("Ultimo aggiornamento: {data}", { data: format(new Date(googleConn.last_sync_at), "d MMM yyyy, HH:mm", { locale: dateFnsCampo() }) })}
-                          </p>
-                        ) : (
-                          <p className={`text-xs mt-1 italic ${
-                            isHealthy ? "text-green-600/70" : "text-amber-600/70"
-                          }`}>
-                            {t("Mai aggiornato: premi «Aggiorna ora» per la prima importazione.")}
-                          </p>
-                        )}
-                      </div>
-                    );
-                  })()}
-                  {googleSettings && (
-                    <div className="text-sm space-y-1">
-                      <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">{t("Come funziona il collegamento")}</p>
-                      <div className="flex items-center gap-2">
-                        <CalendarDays className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span>{t("Calendario:")} <strong dir="auto">{nomeCalendarioScelto}</strong></span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <RefreshCw className="h-3.5 w-3.5 text-muted-foreground" />
-                        <span>{t("Modalità:")} <strong>{t(etichettaDirezione(direzioneCalendario))}</strong></span>
-                      </div>
-                      <div className="flex items-start gap-2">
-                        <Eye className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                        <span>{googleSettings?.event_privacy === "busy_only" ? "Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili." : t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}</span>
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" onClick={syncGoogle} disabled={syncing} className="gap-2">
-                      {syncing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                      {t("Aggiorna ora")}
-                    </Button>
-                    <Button size="sm" variant="outline" onClick={() => setSyncPrefsOpen(true)} className="gap-2">
-                      <Settings2 className="h-3.5 w-3.5" />
-                      {t("Preferenze del calendario")}
-                    </Button>
-                    <Button size="sm" variant="ghost" onClick={disconnectGoogle} className="gap-2 text-destructive hover:text-destructive">
-                      <Unlink className="h-3.5 w-3.5" /> {t("Scollega")}
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                /* v8.6.38 — Onboarding compresso: 3 bullet inline invece di
-                    card colorata che occupava tutto lo spazio. CTA primaria
-                    subito visibile. */
-                <div className="space-y-4">
-                  <ul className="text-sm text-muted-foreground space-y-1.5">
-                    <li className="flex items-start gap-2"><Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-600" /> {t("Appuntamenti sincronizzati automaticamente")}</li>
-                    <li className="flex items-start gap-2"><Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-600" /> {t("Il team vede la tua disponibilità")}</li>
-                    <li className="flex items-start gap-2"><Check className="h-3.5 w-3.5 shrink-0 mt-0.5 text-green-600" /> {t("Evita sovrapposizioni con appuntamenti personali")}</li>
-                  </ul>
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={privateGoogle} onChange={event=>setPrivateGoogle(event.target.checked)} />
-            Mostra solo «Occupato» per gli eventi Google
-          </label>
-                  <Button onClick={connectGoogle} disabled={connectingGoogle} className="gap-2 w-full sm:w-auto">
-                    {connectingGoogle ? <Loader2 className="h-4 w-4 animate-spin" /> : <GoogleIcon className="h-4 w-4" />}
-                    {t("Collega Google Calendar")}
-                  </Button>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-          </div>
+        {/* Tre schede uguali (SchedaCollegamento). Outlook e Apple sono gli stessi componenti di
+            Impostazioni → Calendari → Collegamenti. */}
+        <TabsContent value="calendari" className="mt-0 space-y-4">
+          <p className="text-sm text-muted-foreground">
+            {t("Collega il calendario che usi già: gli appuntamenti si aggiornano da soli e nessuno ti prenota quando sei occupato.")}
+          </p>
 
-          {/* Outlook e Apple: gli stessi componenti di Impostazioni → Calendari →
-              Collegamenti. Fino al 2026-09-08 qui c'erano due schede
-              "Prossimamente" scritte a mano, mentre edge function, tabelle e
-              componenti erano pronti da mesi: il profilo diceva il falso. */}
-          <div>
-            <OutlookCalendarConnectionTab />
-          </div>
-          <div>
-            <AppleCalendarConnectionTab />
-          </div>
-          </div>
+          <SchedaCollegamento
+            icona={<CalendarBrand provider="google" />}
+            titolo="Google Calendar"
+            descrizione={googleConn ? googleConn.google_account_email?.trim() : t("Per chi usa Gmail o un calendario Google.")}
+            caricamento={googleCaricamento}
+            stato={googleNonLetto
+              ? <EtichettaStato tono="attenzione">{t("Stato non disponibile")}</EtichettaStato>
+              : !googleConn
+                ? <EtichettaStato tono="spento">{t("Non collegato")}</EtichettaStato>
+                : googleConn.status === "connected"
+                  ? <EtichettaStato tono="attivo">{t("Collegato")}</EtichettaStato>
+                  : <EtichettaStato tono="attenzione">{t("Da ricollegare")}</EtichettaStato>}
+            azione={googleNonLetto
+              ? <Button variant="outline" onClick={() => void rileggiGoogle()}>{t("Riprova")}</Button>
+              : googleConn
+                ? (
+                  <>
+                    {googleConn.status === "connected" ? (
+                      <Button variant="outline" onClick={syncGoogle} disabled={syncing}>
+                        <RefreshCw className={`mr-2 h-4 w-4 ${syncing ? "animate-spin" : ""}`} /> {t("Aggiorna ora")}
+                      </Button>
+                    ) : (
+                      <Button onClick={connectGoogle} disabled={connectingGoogle}>
+                        {connectingGoogle && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("Ricollega")}
+                      </Button>
+                    )}
+                    <Button variant="ghost" className="text-muted-foreground" onClick={() => setScollegaGoogle(true)}>{t("Scollega")}</Button>
+                  </>
+                )
+                : (
+                  <Button onClick={connectGoogle} disabled={connectingGoogle}>
+                    {connectingGoogle && <Loader2 className="mr-2 h-4 w-4 animate-spin" />} {t("Collega")}
+                  </Button>
+                )}
+          >
+            {googleNonLetto ? null : googleConn ? (
+              <>
+                {googleConn.status !== "connected" && (
+                  <AvvisoDaSistemare titolo={t("Google non ci fa più leggere questo calendario.")}>
+                    {t("Succede quando cambi la password. Premi «Ricollega» e conferma: ci vuole un minuto.")}
+                  </AvvisoDaSistemare>
+                )}
+                {googleSettings && (
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="min-w-0 flex-1 basis-72 text-sm">
+                      <h4 className="font-medium">{t("Come funziona il collegamento")}</h4>
+                      <dl className="mt-2 space-y-1.5">
+                        <div className="flex flex-wrap gap-x-2">
+                          <dt className="text-muted-foreground">{t("Calendario:")}</dt>
+                          <dd className="font-medium" dir="auto">{nomeCalendarioScelto}</dd>
+                        </div>
+                        <div className="flex flex-wrap gap-x-2">
+                          <dt className="text-muted-foreground">{t("Modalità:")}</dt>
+                          <dd className="font-medium">{t(etichettaDirezione(direzioneCalendario))}</dd>
+                        </div>
+                      </dl>
+                      <p className="mt-2 text-muted-foreground">
+                        {googleSettings.event_privacy === "busy_only"
+                          ? t("Gli impegni occupati non mostrano il titolo. Gli appuntamenti CRM restano visibili.")
+                          : t("Per ora i colleghi dell'azienda vedono il titolo degli eventi di Google nel calendario.")}
+                      </p>
+                    </div>
+                    <Button variant="outline" onClick={() => setSyncPrefsOpen(true)}>{t("Preferenze del calendario")}</Button>
+                  </div>
+                )}
+                <p className="text-sm text-muted-foreground">
+                  {googleConn.last_sync_at
+                    ? t("Ultimo aggiornamento: {data}", { data: format(new Date(googleConn.last_sync_at), "d MMM yyyy, HH:mm", { locale: dateFnsCampo() }) })
+                    : googleConn.status === "connected"
+                      ? t("Mai aggiornato: premi «Aggiorna ora» per la prima importazione.")
+                      : null}
+                </p>
+              </>
+            ) : (
+              <label className="flex cursor-pointer items-start gap-3 text-sm">
+                <Checkbox className="mt-0.5" checked={privateGoogle} onCheckedChange={(v) => setPrivateGoogle(v === true)} />
+                <span>{t("Ai colleghi mostra solo «Occupato», senza il titolo dei miei impegni")}</span>
+              </label>
+            )}
+          </SchedaCollegamento>
+
+          <OutlookCalendarConnectionTab />
+          <AppleCalendarConnectionTab />
+
+          <AlertDialog open={scollegaGoogle} onOpenChange={setScollegaGoogle}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Scollegare Google Calendar?")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("Si spengono anche i calendari di appuntamenti di cui sei responsabile e quelli delle squadre collegate a questo account. Gli impegni nel tuo Google restano dove sono.")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("Annulla")}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => void disconnectGoogle()}>{t("Scollega")}</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Preferenze del collegamento con Google Calendar: verso degli appuntamenti e importazione degli eventi. */}
           <GoogleCalendarSyncPrefsDialog
@@ -978,20 +900,7 @@ export default function MioProfilo() {
         </TabsContent>
 
         {/* ════════════ TAB EMAIL — connessioni personali ════════════ */}
-        {/* v8.6.38 — Rimossa card info blu duplicata: il titolo era
-            ripetuto nella card EmailOAuthConnectionsCard sotto. Il
-            messaggio "ogni utente collega il proprio" è ora compresso
-            in piccolo testo sopra (subtitle) — niente più sezione
-            colorata che ruba spazio. */}
-        <TabsContent value="email" className="mt-0 space-y-3">
-          {/* v8.6.39 M6 — subtitle ora in mini-card neutra (border-dashed)
-              per coerenza visiva con le altre tab che iniziano con una Card. */}
-          <div className="rounded-lg border border-dashed bg-muted/20 px-4 py-2.5 text-xs text-muted-foreground flex items-start gap-2">
-            <Mail className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-            <span>
-              {t("Ogni utente collega il proprio Gmail o Outlook. Vedi solo le tue connessioni; le email di altri membri del team non sono visibili.")}
-            </span>
-          </div>
+        <TabsContent value="email" className="mt-0">
           <EmailOAuthConnectionsCard />
         </TabsContent>
 
@@ -1008,12 +917,9 @@ export default function MioProfilo() {
           </TabsContent>
         )}
         <TabsContent value="lingua" className="mt-0">
-          <SceltaLinguaCampo />
-          {!nelCampo && (
-            <p className="mt-2 px-1 text-sm text-muted-foreground">
-              {t("Nell'app dell'ufficio le traduzioni arrivano a blocchi: prima rumeno e albanese. Le pagine non ancora tradotte restano in italiano.")}
-            </p>
-          )}
+          <SceltaLinguaCampo
+            nota={nelCampo ? undefined : t("Nell'app dell'ufficio le traduzioni arrivano a blocchi: prima rumeno e albanese. Le pagine non ancora tradotte restano in italiano.")}
+          />
         </TabsContent>
       </Tabs>
     </div>

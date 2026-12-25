@@ -1,11 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { DocumentoInvioDialog } from "./DocumentoInvioDialog";
 import { titoloDocumento, type DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 import { preparaRendicontoTrasporti } from "@/lib/documentiOperativi/rendicontoTrasporti";
 import type { RapportinoCompleto } from "@/hooks/useRapportiniMese";
-import { nomeCantiere, statoDi } from "@/lib/orders/rapportiniMese";
+import { codiceAccanto, nomeCantiere, statoDi } from "@/lib/orders/rapportiniMese";
 import { campoWorkDay } from "@/lib/campo/workDay";
 import { toast } from "sonner";
 import type { QuadroPerRapporto } from "@/lib/documentiOperativi/rapporti";
@@ -186,14 +187,15 @@ function RapportiPeriodo({
       <div className="flex flex-wrap items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" disabled={busy || !companyId} className={classeBottone ?? (compatto ? "h-8 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" : undefined)}>
+            <Button size="sm" variant="outline" title={compatto ? t("Crea documento PDF") : undefined} disabled={busy || !companyId} className={classeBottone ?? (compatto ? "h-8 px-2.5 text-xs [&_svg]:h-3.5 [&_svg]:w-3.5" : undefined)}>
               {busy ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
               ) : (
-                <FileText className="mr-1.5 h-4 w-4" />
+                <FileText className={cn("mr-1.5 h-4 w-4", compatto && "comando-icona lg:max-[1439px]:mr-0")} />
               )}
-              {t("Crea documento PDF")}
-              <ChevronDown className="ml-2 h-4 w-4" />
+              {/* Nella testata, sugli schermi medi, resta l'icona: così i comandi stanno su una riga. */}
+              <span className={compatto ? "testo-documento lg:max-[1439px]:sr-only" : undefined}>{t("Crea documento PDF")}</span>
+              <ChevronDown className={cn("ml-2 h-4 w-4", compatto && "comando-freccia lg:max-[1439px]:ml-1")} />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
@@ -293,14 +295,14 @@ function RapportiPeriodo({
               { value: "", label: t("Scegli il cantiere") },
               ...cantieri
                 .filter((r) =>
-                  [r.order?.order_code, nomeCantiere(r)]
+                  [codiceAccanto(r.order), nomeCantiere(r)]
                     .join(" ")
                     .toLocaleLowerCase("it")
                     .includes(cercaCantiere.trim().toLocaleLowerCase("it")),
                 )
                 .map((r) => ({
                   value: r.order_id,
-                  label: [r.order?.order_code, nomeCantiere(r)]
+                  label: [codiceAccanto(r.order), nomeCantiere(r)]
                     .filter(Boolean)
                     .join(" · "),
                 })),

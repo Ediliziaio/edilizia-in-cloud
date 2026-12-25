@@ -38,15 +38,15 @@ it('il campo apre la pagina corretta anche se la riga ha cambiato posizione',asy
 });
 it('le proposte restano esplicite e non sostituiscono la modifica manuale',()=>{
  render(<Prova/>);
- const q=screen.getByLabelText('Quantità riga 1');expect(q).toHaveValue(1);
+ const q=screen.getByLabelText('Quantità riga 1');expect(q).toHaveValue("1");
  fireEvent.change(q,{target:{value:'7'}});
  expect(screen.getByRole('button',{name:'Applica proposta'})).toBeDisabled();
- expect(q).toHaveValue(7);
+ expect(q).toHaveValue("7");
 });
 it('una proposta confermata cambia la riga preservando il riferimento originale',()=>{
  render(<Prova/>);
  fireEvent.click(screen.getByRole('button',{name:'Applica proposta'}));
- expect(screen.getByLabelText('Quantità riga 1')).toHaveValue(12);
+ expect(screen.getByLabelText('Quantità riga 1')).toHaveValue("12");
  expect(screen.getByRole('button',{name:'Applica proposta'})).toBeDisabled();
 });
 it('distingue il testo PDF trovato dalla posizione dichiarata dal modello',async()=>{

@@ -11,7 +11,7 @@ const m = vi.hoisted(() => ({ update: vi.fn(), rpc: vi.fn(), attiva: true }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (tabella: string) => {
-    const lettura = (data: unknown) => { const q: Record<string, unknown> = {}; for (const k of ["select", "eq", "order"]) q[k] = () => q; q.maybeSingle = () => Promise.resolve({ data, error: null }); q.then = (r: (x: unknown) => unknown) => Promise.resolve({ data, error: null }).then(r); return q; };
+    const lettura = (data: unknown) => { const q: Record<string, unknown> = {}; for (const k of ["select", "eq", "order", "range"]) q[k] = () => q; q.maybeSingle = () => Promise.resolve({ data, error: null }); q.then = (r: (x: unknown) => unknown) => Promise.resolve({ data, error: null }).then(r); return q; };
     if (tabella === "cost_categories") return lettura([]);
     if (tabella === "companies") return lettura({ contabilita_generale_attiva: m.attiva });
     if (tabella === "contabilita_conti") return lettura([

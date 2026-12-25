@@ -67,9 +67,9 @@ export function ChangelogDrawer() {
           className="relative h-9 w-9 shrink-0"
           aria-label={unreadCount > 0 ? t("{unreadCount} aggiornamenti non letti", { unreadCount: String(unreadCount ?? "") }) : t("Cosa c'è di nuovo")}
         >
-          <Megaphone className={cn("h-4 w-4", unreadCount > 0 && "text-amber-500")} />
+          <Megaphone className="h-[18px] w-[18px]" />
           {unreadCount > 0 && (
-            <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-amber-500 text-white text-[9px] font-bold flex items-center justify-center">
+            <span className="absolute -top-0.5 -right-0.5 h-4 min-w-[16px] px-1 rounded-full bg-primary text-primary-foreground text-[9px] font-bold flex items-center justify-center">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}

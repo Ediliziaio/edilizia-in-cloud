@@ -31,6 +31,7 @@ import { applicaMisuraLocale } from "../../supabase/functions/planimetria-genera
 import { VERSIONE_PROMPT } from "../../supabase/functions/planimetria-genera/prompt.ts";
 import type { PiantaGenerata } from "../../supabase/functions/planimetria-genera/generazione.ts";
 import { leggiProspetto } from "../../supabase/functions/planimetria-genera/prospetto.ts";
+import { siglaSanitario } from "../../shared/planimetrie/puntiRilievo.ts";
 import { MASSIMO_CORREZIONI, punteggio, type Punteggio } from "./punteggio.ts";
 
 const QUI = dirname(fileURLToPath(import.meta.url));
@@ -102,7 +103,8 @@ function rispostaOracolo(v: Verita): string {
         catene_quote: v.catene.map((c: Verita) => ({ locale_nome: v.locali[0].nome, ...c })),
         punti_impianto: v.punti.map((q: Verita) => ({ tipo: q.tipo, posizione: m(q.posizione_cm), distanza_angolo_cm: q.distanza_angolo_cm, riferimento: q.riferimento,
           ...(q.larghezza_cm ? { larghezza_cm: q.larghezza_cm } : {}), ...(q.quota_cm !== undefined ? { quota_pavimento_cm: q.quota_cm } : {}), nota: q.nota })),
-        elementi: v.sanitari.map((x: Verita) => ({ tipo: x.tipo, riquadro: x.riquadro_cm.map((n: number) => n / 100), lato_muro: x.lato_muro })),
+        // una lettera sola resta una lettera, come chiede il prompt
+        elementi: v.sanitari.map((x: Verita) => ({ tipo: siglaSanitario(x.scritta) ? x.scritta : x.tipo, scritta: x.scritta ?? null, riquadro: x.riquadro_cm.map((n: number) => n / 100), lato_muro: x.lato_muro })),
       } : {}),
     });
   }
@@ -268,7 +270,7 @@ async function main() {
     if (pt.bagno) {
       const b = pt.bagno;
       const voce = (x: { veri: number; giusti: number; in_piu?: number } | null) => (x ? `${x.giusti}/${x.veri}${x.in_piu ? ` +${x.in_piu}` : ""}` : "-");
-      console.log(`${"".padEnd(30)}     bagno: perimetro ${voce(b.perimetro)}  porta ${voce(b.porta)}  finestra ${voce(b.finestra)}  davanzale ${voce(b.davanzale)}  rivestimento ${voce(b.rivestimento)}  impianti ${voce(b.impianti)}  sanitari ${voce(b.sanitari)}${b.avviso_foto_piccola === null ? "" : `  avviso foto ${b.avviso_foto_piccola ? "ok" : "NO"}`}`);
+      console.log(`${"".padEnd(30)}     bagno: perimetro ${voce(b.perimetro)}  porta ${voce(b.porta)}  finestra ${voce(b.finestra)}  davanzale ${voce(b.davanzale)}  rivestimento ${voce(b.rivestimento)}  impianti ${voce(b.impianti)}  sanitari ${voce(b.sanitari)}${b.sanitari?.da_chiarire ? ` (${b.sanitari.da_chiarire} da chiarire)` : ""}${b.avviso_foto_piccola === null ? "" : `  avviso foto ${b.avviso_foto_piccola ? "ok" : "NO"}`}`);
     }
   }
   const corrette = risultati.filter((r) => r.corretta).length;

@@ -13,7 +13,6 @@ import {
   type Reparto,
 } from "@/lib/centralinoInterni";
 import { useSoftphoneOptional } from "./SoftphoneProvider";
-import { DisponibilitaOperatore } from "./DisponibilitaOperatore";
 
 export function CentralinoInterni({
   canVerify = false,
@@ -90,9 +89,129 @@ export function CentralinoInterni({
         .includes(text.trim().toLowerCase()),
   );
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(18rem,1fr)]">
-      <div className="min-w-0 space-y-4">
-        <section className="space-y-3 rounded-xl border bg-card p-4">
+    <div className="grid items-start gap-3">
+      <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[1.2fr_1fr]">
+        <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="flex items-center gap-2 font-semibold">
+              <Users className="size-4" />
+              Rubrica aziendale
+            </h2>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                void aggiorna();
+                void agents.refetch();
+              }}
+            >
+              <RefreshCw className="mr-1 size-4" />
+              Aggiorna
+            </Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Input
+              className="min-w-40 flex-1"
+              aria-label="Cerca interno"
+              placeholder="Nome, interno o telefono"
+              value={text}
+              onChange={(e) => {
+                search(e.target.value);
+                setConfirm("");
+              }}
+            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={onlyFree}
+                onChange={(e) => filter(e.target.checked)}
+              />
+              Solo liberi
+            </label>
+          </div>
+          {errore ? (
+            <p role="alert">
+              Non riesco a verificare la disponibilità. Riprova.
+            </p>
+          ) : inAttesa ? (
+            <p>Caricamento…</p>
+          ) : !rows.length ? (
+            <p className="text-sm text-muted-foreground">
+              {team.length
+                ? "Nessun risultato."
+                : "Registra il tuo recapito. Ogni collega aggiunge il proprio numero e sceglie quando ricevere chiamate."}
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {rows.map((c) => {
+                const token = c.user_id + ":" + c.telefono;
+                return (
+                  <li
+                    key={c.user_id}
+                    className="flex flex-wrap items-center gap-2 py-1.5 text-sm"
+                  >
+                    <div className="min-w-36 flex-1 break-words">
+                      <b>{c.nome}</b>
+                      {mioId === c.user_id ? " (tu)" : ""}
+                      <p className="text-xs text-muted-foreground">
+                        {codes[c.user_id]
+                          ? "Interno " + codes[c.user_id] + " · "
+                          : ""}
+                        {c.telefono || "Controlla il recapito"}
+                      </p>
+                    </div>
+                    <span
+                      className={
+                        c.libero
+                          ? "font-medium text-emerald-700 dark:text-emerald-300"
+                          : "text-muted-foreground"
+                      }
+                    >
+                      {c.stato}
+                    </span>
+                    {c.libero && mioId !== c.user_id && phone && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={phone.status !== "idle" || phone.listening}
+                        onClick={() =>
+                          setConfirm(confirm === token ? "" : token)
+                        }
+                      >
+                        <Phone className="mr-1 size-4" />
+                        {confirm === token ? "Annulla" : "Chiama"}
+                      </Button>
+                    )}
+                    {confirm === token && c.libero && phone && (
+                      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded bg-muted p-2">
+                        <p>
+                          Chiamata esterna al recapito {c.telefono}. Si applica
+                          la tariffa della linea.
+                        </p>
+                        <Button
+                          size="sm"
+                          disabled={phone.status !== "idle" || phone.listening}
+                          onClick={() => {
+                            setConfirm("");
+                            phone.startCall(c.telefono, { name: c.nome });
+                          }}
+                        >
+                          Conferma chiamata
+                        </Button>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-xs text-muted-foreground">
+            L’interno è il codice da dire all’assistente per farsi passare quel
+            collega. Il tuo numero e la tua disponibilità si impostano in{" "}
+            <Link to="?tab=telefono" className="underline">Telefono</Link>.
+          </p>
+        </section>
+        <section className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 font-semibold">
               <Headphones className="size-4" />
@@ -100,7 +219,7 @@ export function CentralinoInterni({
             </h2>
             {agent && (
               <Link
-                className="text-sm font-medium underline"
+                className="text-sm font-medium underline max-md:hidden"
                 to={"/azienda/agenti-ai/" + agent.id + "?tab=strumenti"}
               >
                 Configura interni e orari
@@ -125,13 +244,13 @@ export function CentralinoInterni({
               ))}
             </select>
           ) : (
-            <Link to="?tab=linee" className="text-sm underline">
+            <Link to="?tab=linee" className="text-sm underline max-md:hidden">
               Apri Linee e AI
             </Link>
           )}
           <div className="space-y-1 rounded-lg bg-muted/50 p-3 text-sm">
             {agent && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 {pool
                   ? (cfg.routing_department || "Reparto") +
                     " · " +
@@ -209,9 +328,8 @@ export function CentralinoInterni({
             {!pool && direct && !order.length && !inAttesa && !errore && (
               <p>Nessun operatore ha registrato il numero fisso.</p>
             )}
-            <p className="pt-1 text-xs text-muted-foreground">
-              Anteprima senza chiamata. Il passaggio richiede una linea attiva e
-              il numero pubblicato. Dopo un cambio di recapito sincronizza e
+            <p className="pt-1 text-xs text-slate-600 dark:text-slate-300">
+              È solo un’anteprima, nessuno viene chiamato. Se cambi un recapito,
               ripubblica l’assistente.
             </p>
           </div>
@@ -223,127 +341,7 @@ export function CentralinoInterni({
             />
           )}
         </section>
-        <section className="space-y-3 rounded-xl border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 font-semibold">
-              <Users className="size-4" />
-              Rubrica aziendale
-            </h2>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                void aggiorna();
-                void agents.refetch();
-              }}
-            >
-              <RefreshCw className="mr-1 size-4" />
-              Aggiorna
-            </Button>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Input
-              className="min-w-40 flex-1"
-              aria-label="Cerca interno"
-              placeholder="Nome, interno o telefono"
-              value={text}
-              onChange={(e) => {
-                search(e.target.value);
-                setConfirm("");
-              }}
-            />
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={onlyFree}
-                onChange={(e) => filter(e.target.checked)}
-              />
-              Solo liberi
-            </label>
-          </div>
-          {errore ? (
-            <p role="alert">
-              Non riesco a verificare la disponibilità. Riprova.
-            </p>
-          ) : inAttesa ? (
-            <p>Caricamento…</p>
-          ) : !rows.length ? (
-            <p className="text-sm text-muted-foreground">
-              {team.length
-                ? "Nessun risultato."
-                : "Registra il tuo recapito. Ogni collega aggiunge il proprio numero e sceglie quando ricevere chiamate."}
-            </p>
-          ) : (
-            <ul className="divide-y">
-              {rows.map((c) => {
-                const token = c.user_id + ":" + c.telefono;
-                return (
-                  <li
-                    key={c.user_id}
-                    className="flex flex-wrap items-center gap-2 py-3 text-sm"
-                  >
-                    <div className="min-w-36 flex-1 break-words">
-                      <b>{c.nome}</b>
-                      {mioId === c.user_id ? " (tu)" : ""}
-                      <p className="text-xs text-muted-foreground">
-                        {codes[c.user_id]
-                          ? "Interno " + codes[c.user_id] + " · "
-                          : ""}
-                        {c.telefono || "Controlla il recapito"}
-                      </p>
-                    </div>
-                    <span
-                      className={
-                        c.libero
-                          ? "font-medium text-emerald-700"
-                          : "text-muted-foreground"
-                      }
-                    >
-                      {c.stato}
-                    </span>
-                    {c.libero && mioId !== c.user_id && phone && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={phone.status !== "idle" || phone.listening}
-                        onClick={() =>
-                          setConfirm(confirm === token ? "" : token)
-                        }
-                      >
-                        <Phone className="mr-1 size-4" />
-                        {confirm === token ? "Annulla" : "Chiama"}
-                      </Button>
-                    )}
-                    {confirm === token && c.libero && phone && (
-                      <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded bg-muted p-2">
-                        <p>
-                          Chiamata esterna al recapito {c.telefono}. Si applica
-                          la tariffa della linea.
-                        </p>
-                        <Button
-                          size="sm"
-                          disabled={phone.status !== "idle" || phone.listening}
-                          onClick={() => {
-                            setConfirm("");
-                            phone.startCall(c.telefono, { name: c.nome });
-                          }}
-                        >
-                          Conferma chiamata
-                        </Button>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          <p className="text-xs text-muted-foreground">
-            Gli interni sono codici vocali del reparto selezionato. “Chiama”
-            avvia una nuova telefonata al numero registrato.
-          </p>
-        </section>
       </div>
-      <DisponibilitaOperatore soloProfilo key={companyId + ":" + mioId} />
     </div>
   );
 }

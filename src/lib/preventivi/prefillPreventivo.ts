@@ -1,4 +1,6 @@
 import { separaVoci, contrattoPreventivo } from "../../../supabase/functions/_shared/destinazioneVocePreventivo";
+import { normalizzaStatoPreventivo } from "../../../supabase/functions/_shared/statoPreventivo";
+import { mapClassicoStato } from "@/lib/preventivi/statoUnificato";
 import type { OrderItem } from "@/components/orders/OrderItemsList";
 import type { Installment } from "@/lib/orderUtils";
 import { parseQuotePaymentPhases } from "@/lib/preventivi/paymentTerms";
@@ -45,6 +47,19 @@ export function righePreventivoPerCommessa(rows: Array<Record<string, unknown>>)
   }));
 }
 
+/** Bozza, inviato o validità passata: «scaduto» non è un esito, il preventivo resta aperto. */
+export function preventivoAperto(stato: string): boolean {
+  return ["bozza", "in_corso"].includes(mapClassicoStato(stato)) || normalizzaStatoPreventivo(stato) === "scaduta";
+}
+
+/** Aperto e convertibile da «Nuova commessa»: gli altri preventivatori hanno la loro strada. */
+export function diventaVintoConLaCommessa(stato: unknown, source: unknown): boolean {
+  const origine = String(source ?? "");
+  if (origine.startsWith("modulo:") && !origine.startsWith("modulo:computo:")) return false;
+  const s = String(stato ?? "");
+  return preventivoAperto(s);
+}
+
 export interface QuotePrefillClient {
   name: string;
   email: string;
@@ -63,6 +78,10 @@ export interface QuotePrefill {
   totalAmount: number;
   vatRate: number;
   version: number;
+  /** Ancora aperto: salvando la commessa passa a «Vinto» (`segnaVintoConLaCommessa`). */
+  diventaVinto: boolean;
+  /** Lo stato letto: si rimette se la commessa non nasce. */
+  stato: string;
   workLines: Array<{ name: string; quantity: number; unit_of_measure?: string | null }>;
   /**
    * Il server (crea_commessa_preventivo_atomic) crea le fasi da solo: dai capitoli di un
@@ -137,6 +156,8 @@ export function prefillDaPreventivo(quote: Record<string, unknown>, rows: Array<
     totalAmount: contratto.imponibile,
     vatRate: contratto.aliquotaMedia,
     version: Number(q.version ?? 1),
+    diventaVinto: diventaVintoConLaCommessa(q.status, q.source),
+    stato: String(q.status ?? "bozza"),
     // Le righe di quote_items hanno almeno nome e quantità: le stesse che leggeva l'hook.
     workLines: separaVoci(rows).lavorazioni as unknown as QuotePrefill["workLines"],
     fasiDalServer: String(q.source ?? "").startsWith("modulo:computo:") || separaVoci(rows).lavorazioni.length > 0,

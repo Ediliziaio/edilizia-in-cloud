@@ -57,7 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, RICERCA_BARRA, TENDINA_STATO_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -1828,6 +1828,7 @@ export default function AdsManagerBeta() {
             open={adAccountPickerOpen}
             onOpenChange={setAdAccountPickerOpen}
             integration={meta.integration ?? null}
+            initialStep="ad_account"
             onComplete={() => { queryClient.invalidateQueries({ queryKey: ["ads-manager-beta"] }); }}
           />
           <div className="mt-5">
@@ -1986,6 +1987,7 @@ export default function AdsManagerBeta() {
           open={adAccountPickerOpen}
           onOpenChange={setAdAccountPickerOpen}
           integration={meta.integration ?? null}
+          initialStep="ad_account"
           onComplete={() => { queryClient.invalidateQueries({ queryKey: ["ads-manager-beta"] }); }}
         />
 
@@ -1995,7 +1997,7 @@ export default function AdsManagerBeta() {
           className="mt-5 max-sm:mt-3"
         >
           <div className="overflow-x-auto pb-2 max-sm:hidden">
-            <TabsList className="h-auto min-w-max justify-start gap-1 rounded-xl bg-white p-0.5 shadow-sm">
+            <TabsList className="h-auto min-w-max justify-start gap-1">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 return (
@@ -2070,16 +2072,17 @@ export default function AdsManagerBeta() {
 
 function ListHeader({ onCreate }: { onCreate: () => void }) {
   const t = useT();
+  // Telefono: solo la testata comune, senza fascia; le campagne si creano dal computer o dal tablet.
+  if (useIsMobile()) return <div className="pb-3"><TestataScheda titolo={t("Pubblicità")} icona={Megaphone} /></div>;
   return (
-    // Telefono: solo il titolo, senza fascia né spiegazione; le campagne si creano dal computer o dal tablet.
-    <div className="border-b bg-white max-sm:border-0 max-sm:bg-transparent">
-      <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between max-sm:px-0 max-sm:pb-3 max-sm:pt-0">
+    <div className="border-b bg-white">
+      <div className="mx-auto flex max-w-[1500px] flex-col gap-4 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
         {/* Titolo a 24px come nelle altre pagine (era 30) e senza le due
             righe di spiegazione sotto. */}
         <div className="min-w-0">
-          <h1 className="text-xl font-bold tracking-tight text-slate-950 max-sm:text-lg">{t("Pubblicità")}</h1>
+          <h1 className="text-xl font-bold tracking-tight text-slate-950">{t("Pubblicità")}</h1>
         </div>
-        <Button onClick={onCreate} size="sm" className={cn(BOTTONE_NUOVO, "shrink-0 max-sm:hidden")}>
+        <Button onClick={onCreate} size="sm" className={cn(BOTTONE_NUOVO, "shrink-0")}>
           <Plus />
           {t("Nuova campagna")}
         </Button>
@@ -2995,7 +2998,7 @@ function CampaignsList({
             </div>
 
             {/* Telefono: una riga per campagna (canale, budget, richieste), stato e pausa/online a destra. */}
-            <div className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
+            <div className="elenco-telefono divide-y overflow-hidden rounded-xl border bg-white sm:hidden">
               {filtered.map((campaign) => {
                 const inCorso = togglingId === campaign.id;
                 const online = campaign.status === "active";
@@ -5927,7 +5930,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
                     onClick={() => setMediaKindFilter(k)}
                     className={cn(
                       "rounded-md px-2 py-1 text-[11px] font-medium transition",
-                      mediaKindFilter === k ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+                      mediaKindFilter === k ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200" : "text-slate-500 hover:bg-slate-100"
                     )}>
                     {k === "all" ? t("Tutti") : k === "image" ? t("🖼️ Img") : t("🎬 Video")}
                   </button>
@@ -5939,7 +5942,7 @@ function CreativeStudioTab({ companyId }: { companyId?: string }) {
                     onClick={() => setMediaFormatFilter(f)}
                     className={cn(
                       "rounded-md px-2 py-1 text-[11px] font-medium transition",
-                      mediaFormatFilter === f ? "bg-slate-900 text-white" : "text-slate-500 hover:bg-slate-100"
+                      mediaFormatFilter === f ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200" : "text-slate-500 hover:bg-slate-100"
                     )}>
                     {f === "all" ? t("Tutti") : f}
                   </button>
@@ -6534,7 +6537,7 @@ function CampaignDetailEditor({
       {dirty && (
         <div className="sticky top-4 z-20 flex flex-col gap-3 rounded-2xl border-2 border-orange-300 bg-orange-50 p-3 shadow-md sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 text-orange-600" />
+            <AlertTriangle className="h-4 w-4 text-amber-600" />
             <span className="font-semibold text-orange-900">{t("Modifiche non salvate")}</span>
             <span className="text-orange-700">{t("— ricordati di salvare prima di uscire.")}</span>
           </div>

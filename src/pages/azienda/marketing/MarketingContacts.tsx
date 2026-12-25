@@ -5,7 +5,11 @@ import { COLUMNS, DEFAULT_VISIBLE } from "@/components/marketing/colonneContatti
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import { UniformSelect } from "@/components/ui/uniform-select";
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useEffect, useMemo, type ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { filtroSoloMiei, usePipelines } from "@/hooks/useOpportunitiesData";
 import { refreshCrmContacts } from "@/lib/refreshCrmContacts";
 import { useContactsLive } from "@/hooks/useContactsLive";
@@ -13,8 +17,10 @@ import { useURLFilters } from "@/hooks/useURLFilters";
 import { useOperationalViewMemory } from "@/hooks/useOperationalViewMemory";
 import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { leggiFiltriContatti, scriviFiltriContatti } from "@/lib/marketing/filtriContattiUrl";
+import { applicaAssegnati, applicaPresetContatti, DI_NESSUNO, ePresetContatti, leggiAssegnati, leggiPeriodoArrivo, PRESET_CONTATTI } from "@/lib/marketing/presetContatti";
+import { intervalloInParole } from "@/lib/cruscotto/periodoCruscotti";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, X, Search, Upload, Plus, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
+import { Check, X, Search, Upload, Download, Filter, ArrowUpDown, ChevronDown, Loader2, ChevronLeft, ChevronRight, ContactRound, ListChecks, AlertTriangle, CheckCircle2, ShieldCheck, Sparkles, ExternalLink, Mail, Phone, Building2, CalendarClock, Copy, Radar, BookmarkPlus } from "lucide-react";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -24,7 +30,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -63,8 +69,8 @@ import { getAddedTags, getRemovedTags, normalizeTagList } from "@/lib/marketingT
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { CercaConFiltri, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { CercaConFiltri, KpiMobili, PannelloFiltri, PilloleFiltro, RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 const traduciColonneContatti: TraduciPreferenza = valore => {
@@ -522,6 +528,7 @@ function BulkEnrichButton({ selectedIds, onDone }: { selectedIds: Set<string>; o
 export default function MarketingContacts() {
   const t = useT();
   const isMobile = useIsMobile();
+  const telefono = useIsMobile(640);
   const routePrefix = useMarketingRoutePrefix();
   // Mobile: pannello dei filtri dal basso (vista, ordine, filtri da lista).
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
@@ -564,6 +571,8 @@ export default function MarketingContacts() {
     sortDirection: { key: "dir", defaultValue: "desc" },
     // Deep-link preset usato da dashboard / executive summary marketing.
     filter: { key: "filter", defaultValue: "" },
+    // Insieme al preset: i commerciali scelti nella dashboard da cui si arriva.
+    assegnati: { key: "assegnati", defaultValue: "" },
     quality: { key: "qualita", defaultValue: "all" },
     // Drill-down dai grafici trend marketing (formato YYYY-MM)
     meseFilter: { key: "mese", defaultValue: "" },
@@ -582,8 +591,8 @@ export default function MarketingContacts() {
    */
   useOperationalViewMemory(
     "contatti",
-    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "mese", "source"],
-    { nonRicordare: ["filter", "mese", "source"] },
+    ["tab", "q", "ordina", "dir", "qualita", "filtri", "pagina", "per_pagina", "filter", "assegnati", "mese", "source"],
+    { nonRicordare: ["filter", "assegnati", "mese", "source"] },
   );
 
   const normalizedUrl = useMemo(
@@ -700,27 +709,18 @@ export default function MarketingContacts() {
   }, [setURLParams]);
   // Mobile: il numero sul bottone dei filtri (vista scelta + filtri da lista).
   const filtriMobileAttivi = (qualityFilter === "all" ? 0 : 1) + activeFilterCount;
-  // Preset filter via query param: ?filter=stale|stale_2h
-  // Permette ai banner della dashboard / executive summary di "deep-linkare"
-  // direttamente sui lead da contattare. Si rimuove con il bottone in banner.
-  const stalePreset = urlFilters.filter as "stale" | "stale_2h" | "" | undefined;
-  const stalePresetActive = stalePreset === "stale" || stalePreset === "stale_2h";
-  const clearStalePreset = useCallback(() => setURLParam("filter", ""), [setURLParam]);
+  // Gli elenchi pronti aperti da una dashboard: ?filter=mai_contattati, con i suoi
+  // commerciali in ?assegnati=. Si tolgono con il bottone dell'avviso.
+  const presetContatti = ePresetContatti(urlFilters.filter) ? urlFilters.filter : null;
+  const assegnati = urlFilters.assegnati;
+  const diNessuno = assegnati === DI_NESSUNO;
+  const conAssegnati = diNessuno || leggiAssegnati(assegnati).length > 0;
+  const elencoPronto = !!presetContatti || conAssegnati;
+  const togliElencoPronto = useCallback(() => setURLParams({ filter: "", assegnati: "" }), [setURLParams]);
 
-  // Drill-down dai grafici trend: ?mese=YYYY-MM filtra per mese di creazione
+  // Dai numeri e dai grafici delle dashboard: ?mese=2026-12, o i giorni ?mese=2026-11-24..2026-12-23
   const meseFilter = urlFilters.meseFilter;
-  const meseRange = useMemo(() => {
-    const m = /^(\d{4})-(\d{2})$/.exec(meseFilter || "");
-    if (!m) return null;
-    const y = Number(m[1]);
-    const mo = Number(m[2]) - 1;
-    if (mo < 0 || mo > 11) return null;
-    return {
-      start: new Date(y, mo, 1).toISOString(),
-      end: new Date(y, mo + 1, 1).toISOString(),
-      label: new Date(y, mo, 1).toLocaleDateString(intlCampo(), { month: "long", year: "numeric" }),
-    };
-  }, [meseFilter]);
+  const meseRange = useMemo(() => leggiPeriodoArrivo(meseFilter), [meseFilter]);
   const clearMeseFilter = useCallback(() => setURLParam("meseFilter", ""), [setURLParam]);
 
   // Drill-down per fonte (dalla reportistica CRM-vendite): ?source=<fonte>
@@ -728,7 +728,7 @@ export default function MarketingContacts() {
   const clearSourceFilter = useCallback(() => setURLParam("source", ""), [setURLParam]);
 
 
-  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, stalePreset, qualityFilter, meseFilter, sourceFilter]);
+  const filtroSelezione = JSON.stringify([contactsContext, activeTab, search, pageSize, sortField, sortDirection, filters, presetContatti, assegnati, qualityFilter, meseFilter, sourceFilter]);
   const [ultimoFiltro, setUltimoFiltro] = useState(filtroSelezione);
   if (ultimoFiltro !== filtroSelezione) {
     setUltimoFiltro(filtroSelezione);
@@ -747,25 +747,14 @@ export default function MarketingContacts() {
     if (sourceFilter) query = query.eq("source", sourceFilter);
     query = applyQualityToQuery(query, qualityFilter);
 
-    // Preset "lead da contattare": nuovi non ancora contattati, oppure fermi da 48h.
-    if (stalePresetActive) {
-      const ora = Date.now();
-      if (stalePreset === "stale_2h") {
-        query = query
-          .gte("created_at", new Date(ora - 7 * 24 * 60 * 60 * 1000).toISOString())
-          .lte("created_at", new Date(ora - 2 * 60 * 60 * 1000).toISOString())
-          .or("last_activity_at.is.null");
-      } else {
-        const quarantottoOre = new Date(ora - 48 * 60 * 60 * 1000).toISOString();
-        query = query.or(`last_activity_at.is.null,last_activity_at.lte.${quarantottoOre}`);
-      }
-    }
+    query = applicaAssegnati(query, assegnati);
+    if (presetContatti) query = applicaPresetContatti(query, presetContatti);
 
     // Una condizione per parola: «Elide Ruggiata» cercato come frase intera non
     // stava né nel nome né nel cognome, e dava zero risultati (BeMade, 24/09).
     for (const filtro of filtriRicercaContatti(search)) query = query.or(filtro);
     return query;
-  }, [permissions.onlyAssigned, idAgente, meseRange, sourceFilter, qualityFilter, stalePresetActive, stalePreset, search]);
+  }, [permissions.onlyAssigned, idAgente, meseRange, sourceFilter, qualityFilter, presetContatti, assegnati, search]);
 
   /** I gruppi dei filtri avanzati nel formato che capisce il database. */
   const regoleDeiGruppiAttivi = useCallback(() => regoleGruppiPerIlDatabase(filters.groups), [filters.groups]);
@@ -994,7 +983,7 @@ export default function MarketingContacts() {
           qualita: qualityFilter === "all" ? null : qualityFilter,
           fonte: sourceFilter,
           mese: meseFilter,
-          preset: stalePresetActive ? stalePreset : null,
+          preset: presetContatti,
           gruppi: filters.groups,
           perimetro: permissions.onlyAssigned ? "solo i propri" : "tutta l'azienda",
         },
@@ -1011,7 +1000,7 @@ export default function MarketingContacts() {
     } finally {
       setExporting(false);
     }
-  }, [companyId, exporting, canExportClients, selectedIds, contactCustomFields, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, stalePresetActive, stalePreset, filters.groups, permissions.onlyAssigned]);
+  }, [companyId, exporting, canExportClients, selectedIds, contactCustomFields, applicaFiltriCorrenti, sorgenteContatti, activeTab, search, qualityFilter, sourceFilter, meseFilter, presetContatti, filters.groups, permissions.onlyAssigned]);
 
   // Stessa cache delle Opportunità: rinominare una fase deve aggiornare anche
   // i filtri Contatti. Il conteggio liste segue invece le mutation delle liste.
@@ -1033,10 +1022,11 @@ export default function MarketingContacts() {
   // Mobile: senza liste la scheda «Liste» (e quindi lo scambio di schede) sparisce;
   // un indirizzo con ?tab=lists mostra la prima.
   const senzaListeMobile = isMobile && listCount === 0;
+  const scheda: ContactsTab = senzaListeMobile ? "all" : activeTab;
 
   // Un unico aggregato sulle righe visibili dell'azienda, senza scaricarle:
   // evita cinque scansioni e cinque valutazioni delle stesse RLS.
-  const { data: reachStats } = useQuery({
+  const { data: reachStats, isLoading: reachInArrivo } = useQuery({
     queryKey: queryKeys.marketingContacts.reachability(companyId, permissions.onlyAssigned ? idAgente : null),
     staleTime: 5 * 60 * 1000,
     enabled: !!companyId,
@@ -1056,7 +1046,7 @@ export default function MarketingContacts() {
   const { data, isLoading, isPlaceholderData, isFetching, error: erroreElenco, refetch: ricaricaElenco } = useQuery({
     // Lo scope «solo i propri» sta nella chiave: senza, passando a «Vista come»
     // la cache serviva l'elenco pieno del super admin.
-    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, stalePreset, qualityFilter, meseFilter, sourceFilter, contactsAccessScope, contactsAccess.key],
+    queryKey: ["marketing-contacts", companyId, search, page, pageSize, sortField, sortDirection, filters, activeTab, presetContatti, assegnati, qualityFilter, meseFilter, sourceFilter, contactsAccessScope, contactsAccess.key],
     queryFn: async () => {
       if (!companyId) return { contacts: [] as MarketingContact[], count: 0 };
 
@@ -1430,9 +1420,9 @@ export default function MarketingContacts() {
   // Ricerca e filtri restano ricordati: chi torna sulla pagina deve vedere che l'elenco è
   // ristretto e poterlo riaprire tutto con un clic.
   const elencoRistretto = !!search.trim() || activeFilterCount > 0 || qualityFilter !== "all"
-    || stalePresetActive || !!meseRange || !!sourceFilter;
+    || elencoPronto || !!meseRange || !!sourceFilter;
   const azzeraTutto = () => setURLParams({
-    searchInput: "", filtri: "", quality: "all", filter: "", meseFilter: "", source: "", page: 1,
+    searchInput: "", filtri: "", quality: "all", filter: "", assegnati: "", meseFilter: "", source: "", page: 1,
   });
   const avvisoElenco = isLoading || (contacts.length > 0 && !erroreElenco) ? null : (
     <div role={erroreElenco ? "alert" : undefined} className="flex flex-col items-center gap-3 rounded-lg border bg-card py-12 text-center text-sm text-muted-foreground">
@@ -1490,135 +1480,66 @@ export default function MarketingContacts() {
     );
   }
 
+  const percento = (n: number) => (reachStats && reachStats.total > 0 ? Math.round((n / reachStats.total) * 100) : 0);
+  /** I numeri sono dell'intero database, non della pagina: toccati, filtrano l'elenco; ancora un tocco e si torna a tutti. */
+  const numeri: { chiave: ContactQualityFilter; nome: string; icona: LucideIcon; n?: number; daFare?: boolean }[] = [
+    { chiave: "all", nome: "Tutti", icona: ContactRound, n: reachStats?.total },
+    { chiave: "contactable", nome: "Contattabili", icona: ShieldCheck, n: reachStats?.reachable },
+    { chiave: "has_email", nome: "Con email", icona: Mail, n: reachStats?.withEmail },
+    { chiave: "has_phone", nome: "Con telefono", icona: Phone, n: reachStats?.withPhone },
+    { chiave: "no_contact", nome: "Non contattabili", icona: AlertTriangle, n: reachStats?.unreachable, daFare: true },
+  ];
+  const scriviNumero = (n?: number) => (n === undefined ? "—" : n.toLocaleString(intlCampo()));
+  /** Cosa si sta guardando quando si arriva da una dashboard, e come tornare a tutti: prima erano fasce colorate a tutta larghezza. */
+  const inCorso = [
+    elencoPronto && {
+      chiave: "elenco",
+      testo: <><strong>{t("Filtro attivo:")}</strong> {[presetContatti && t(PRESET_CONTATTI[presetContatti]), conAssegnati && t(diNessuno ? "non assegnati a nessuno" : "dei commerciali scelti")].filter(Boolean).join(", ")}</>,
+      togli: togliElencoPronto,
+    },
+    meseRange && {
+      chiave: "mese",
+      testo: meseRange.mese
+        ? <><strong>{t("Filtro mese attivo:")}</strong> {t("contatti creati a")} {meseRange.da.toLocaleDateString(intlCampo(), { month: "long", year: "numeric" })}</>
+        : <><strong>{t("Filtro attivo:")}</strong> {t("lead arrivati nel periodo {date}", { date: intervalloInParole(meseRange.da, meseRange.a) })}</>,
+      togli: clearMeseFilter,
+    },
+    sourceFilter && {
+      chiave: "fonte",
+      testo: <><strong>{t("Filtro fonte attivo:")}</strong> {sourceFilter}</>,
+      togli: clearSourceFilter,
+    },
+  ].filter(Boolean) as { chiave: string; testo: ReactNode; togli: () => void }[];
+  const filtriInCorso = inCorso.length > 0 && (
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {inCorso.map((f) => (
+        <p key={f.chiave} className="flex min-w-0 flex-wrap items-center gap-x-2">
+          <span className="min-w-0">{f.testo}</span>
+          <button type="button" className="tap-compact shrink-0 font-medium text-orange-700 underline-offset-2 hover:underline dark:text-orange-300" onClick={f.togli}>
+            {telefono ? t("Togli") : t("Mostra tutti i contatti")}
+          </button>
+        </p>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="space-y-4 max-sm:space-y-3">
+    <PaginaAzienda
+      titolo={t("Lead / Potenziali Clienti")}
+      icona={ContactRound}
+      schede={{
+        label: t("Lead / Potenziali Clienti"),
+        voci: [
+          { id: "all", label: t("Tutti"), icon: ContactRound },
+          ...(senzaListeMobile ? [] : [{ id: "lists", label: listCount > 0 ? `${t("Liste")} ${listCount.toLocaleString(intlCampo())}` : t("Liste"), icon: ListChecks }]),
+        ],
+        scelta: scheda,
+        onCambia: (v) => setActiveTab(v as ContactsTab),
+      }}
+    >
       <ImportazioniProgrammate companyId={companyId} oggetto="contatti" onAnnullata={invalidate} />
-      {/* Banner preset (?filter=stale|stale_2h) — deep-link da dashboard */}
-      {stalePresetActive && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:rounded-lg max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">
-          <div className="flex items-center gap-2">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-200 text-amber-800 text-xs font-bold max-sm:hidden">!</span>
-            <span>
-              <strong>{t("Filtro attivo:")}</strong>{" "}
-              {stalePreset === "stale_2h"
-                ? t("lead nuovi (≤ 7 giorni) non contattati da oltre 2 ore")
-                : t("lead non contattati da oltre 48 ore")}
-            </span>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="tap-compact h-7 shrink-0 self-start max-sm:self-center border-amber-300 bg-white text-amber-900 hover:bg-amber-100 sm:self-auto"
-            onClick={clearStalePreset}
-          >
-            {/* Mobile: il filtro si toglie con una parola, il banner resta su una riga. */}
-            <span className="sm:hidden">{t("Togli")}</span>
-            <span className="hidden sm:inline">{t("Mostra tutti i contatti")}</span>
-          </Button>
-        </div>
-      )}
-
-      {meseRange && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:rounded-lg max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">
-          <span><strong>{t("Filtro mese attivo:")}</strong> {t("contatti creati a")} {meseRange.label}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="tap-compact h-7 shrink-0 self-start max-sm:self-center border-blue-300 bg-white text-blue-900 hover:bg-blue-100 sm:self-auto"
-            onClick={clearMeseFilter}
-          >
-            {/* Mobile: il filtro si toglie con una parola, il banner resta su una riga. */}
-            <span className="sm:hidden">{t("Togli")}</span>
-            <span className="hidden sm:inline">{t("Mostra tutti i contatti")}</span>
-          </Button>
-        </div>
-      )}
-
-      {sourceFilter && (
-        <div className="flex flex-col gap-2 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900 sm:flex-row sm:items-center sm:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:rounded-lg max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">
-          <span><strong>{t("Filtro fonte attivo:")}</strong> {sourceFilter}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            className="tap-compact h-7 shrink-0 self-start max-sm:self-center border-indigo-300 bg-white text-indigo-900 hover:bg-indigo-100 sm:self-auto"
-            onClick={clearSourceFilter}
-          >
-            {/* Mobile: il filtro si toglie con una parola, il banner resta su una riga. */}
-            <span className="sm:hidden">{t("Togli")}</span>
-            <span className="hidden sm:inline">{t("Mostra tutti i contatti")}</span>
-          </Button>
-        </div>
-      )}
-
-      {/* Intestazione in UNA riga: titolo, conteggio, schede e azioni. Prima
-          erano due riquadri alti (intestazione + schede) e, con il riquadro
-          «Qualità dei contatti», la tabella partiva a metà dello schermo. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {/* Telefono e tablet no: l'icona arancione prendeva il posto delle schede. */}
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 max-lg:hidden">
-            <ContactRound className="h-4 w-4" />
-          </div>
-          {/* Sul telefono il titolo è già nella barra in alto: ripeterlo mandava «Aggiungi» su una terza riga. */}
-          <h1 className="text-lg font-bold text-slate-950 max-sm:sr-only sm:text-xl">{t("Lead / Potenziali Clienti")}</h1>
-          {!isLoading && !erroreElenco && (activeTab === "all" || senzaListeMobile) && (
-            <Badge className="gap-1 bg-orange-100 tabular-nums text-orange-700 hover:bg-orange-100">
-              {totalCount.toLocaleString(intlCampo())}
-              {isPlaceholderData && <Loader2 className="h-3 w-3 animate-spin" />}
-            </Badge>
-          )}
-          {/* Anche su telefono sulla riga del titolo: prima avevano una riga tutta loro. */}
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as ContactsTab)} className={cn("ml-1 sm:ml-2", senzaListeMobile && "hidden")}>
-            <TabsList className="h-8 gap-0.5 rounded-lg bg-slate-100 p-0.5">
-              <TabsTrigger value="all" className="tap-compact h-7 rounded-md px-3 text-xs max-sm:px-2 data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm">{t("Tutti")}</TabsTrigger>
-              <TabsTrigger value="lists" className="tap-compact h-7 gap-1.5 rounded-md px-3 text-xs max-sm:px-2 data-[state=active]:bg-white data-[state=active]:text-orange-700 data-[state=active]:shadow-sm">
-                {t("Liste")}
-                {listCount > 0 && <Badge variant="secondary" className="h-4 px-1.5 text-[10px]">{listCount}</Badge>}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Desktop: Export + Import. Esporta solo con «Esporta Clienti». */}
-          {canExportClients && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                {/* Tablet e fino a 1280: a icona, così titolo, schede e azioni
-                    stanno su una riga (a 1024 con le etichette andavano a capo). */}
-                <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden border-slate-200 bg-white hover:bg-slate-50 sm:flex")} disabled={exporting || isLoading} aria-label={t("Esporta")}>
-                  <Download />
-                  <span className="max-xl:hidden">{exporting ? t("Esportando...") : selectedIds.size > 0 ? t("Esporta ({size})", { size: String(selectedIds.size ?? "") }) : t("Esporta")}</span>
-                  <ChevronDown className="max-xl:hidden" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {/* Niente export su telefono. */}
-                {!isMobile && (
-                  <DropdownMenuItem onClick={() => doExport("csv")}>
-                    <Download className="mr-2 h-4 w-4" /> {t("Esporta CSV")}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onClick={() => doExport("xlsx")}>
-                  <Download className="mr-2 h-4 w-4" /> {t("Esporta XLSX")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "hidden border-slate-200 bg-white hover:bg-slate-50 sm:flex")} onClick={() => setImportOpen(true)} disabled={!contactsAccess.import} aria-label={t("Importa")}>
-            <Upload /> <span className="max-xl:hidden">{t("Importa")}</span>
-          </Button>
-          {/* Mobile no: il menu «…» aveva solo Importa e Gestisci campi (colonne
-              della tabella, che su telefono non c'è): lavoro da scrivania. */}
-          {/* Mobile: CTA compatta (richiesta utente: bottone più piccolo). */}
-          <Button size="sm" className={cn(BOTTONE_NUOVO, "tap-compact shrink-0 max-sm:px-2.5")} onClick={() => { setEditingContact(null); setDialogOpen(true); }} disabled={!contactsAccess.create}>
-            <Plus className="h-3.5 w-3.5" />
-            <span className="hidden lg:inline">{t("Aggiungi contatto")}</span>
-            <span className="lg:hidden">{t("Aggiungi")}</span>
-          </Button>
-        </div>
-      </div>
-
-      {activeTab === "lists" && !senzaListeMobile ? (
+      <TabsContent value={scheda} className="mt-0 space-y-3">
+      {scheda === "lists" ? (
         <ContactListsView
           onApplyDynamic={(f) => {
             setFilters(f);
@@ -1629,12 +1550,73 @@ export default function MarketingContacts() {
         />
       ) : (
         <>
-          {/* Telefono e tablet (sotto i 1024px): ricerca e bottone dei filtri su una riga. I quattro riquadri
-              Totale/Contattabili/Email/No contatto e i bottoni «Filtri» e
-              «Ordina» sotto la ricerca sono diventati pillole nel pannello:
-              la lista parte subito sotto le schede. */}
+          <ComandiPagina
+            azioni={<>
+              {/* Esporta solo con «Esporta Clienti»; da telefono né esporta né importa. */}
+              {canExportClients && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} disabled={exporting || isLoading}>
+                      <Download />
+                      {exporting ? t("Esportando...") : selectedIds.size > 0 ? t("Esporta ({size})", { size: String(selectedIds.size ?? "") }) : t("Esporta")}
+                      <ChevronDown />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {!isMobile && (
+                      <DropdownMenuItem onClick={() => doExport("csv")}>
+                        <Download className="mr-2 h-4 w-4" /> {t("Esporta CSV")}
+                      </DropdownMenuItem>
+                    )}
+                    <DropdownMenuItem onClick={() => doExport("xlsx")}>
+                      <Download className="mr-2 h-4 w-4" /> {t("Esporta XLSX")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <Button variant="outline" size="sm" className={`${BOTTONE_SECONDARIO} max-sm:hidden`} onClick={() => setImportOpen(true)} disabled={!canEditContacts}>
+                <Upload /> {t("Importa")}
+              </Button>
+            </>}
+            nuovo={{
+              etichetta: t("Aggiungi contatto"),
+              breve: t("Aggiungi"),
+              onClick: () => { setEditingContact(null); setDialogOpen(true); },
+              disabled: !canEditContacts,
+            }}
+          />
+
+          {telefono ? (
+            <KpiMobili
+              voci={numeri.map(({ chiave, nome, n, daFare }) => ({
+                label: t(nome),
+                valore: scriviNumero(n),
+                tono: daFare && n ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+                attivo: chiave !== "all" && qualityFilter === chiave,
+                onClick: () => setQualityFilter(qualityFilter === chiave ? "all" : chiave),
+              }))}
+            />
+          ) : (
+            <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ContactRound}>
+              {numeri.map(({ chiave, nome, icona, n, daFare }) => (
+                <OperationalSummaryMetric
+                  key={chiave}
+                  label={t(nome)}
+                  value={daFare && !n ? n ?? "—" : scriviNumero(n)}
+                  hint={chiave === "all" || !reachStats ? undefined : `${percento(n ?? 0)}%`}
+                  tone={daFare ? "orange" : "blue"}
+                  icon={icona}
+                  isLoading={reachInArrivo}
+                  active={chiave !== "all" && qualityFilter === chiave}
+                  onClick={() => setQualityFilter(qualityFilter === chiave ? "all" : chiave)}
+                />
+              ))}
+            </OperationalSummary>
+          )}
+
+          {/* Telefono e tablet (sotto i 1024px): ricerca e bottone dei filtri su una riga, come le altre pagine. */}
           <CercaConFiltri
-            className="lg:hidden"
+            className="md:hidden"
             valore={searchInput}
             onCambia={(v) => { setSearchInput(v); setPage(1); }}
             segnaposto={t("Cerca contatti")}
@@ -1655,11 +1637,8 @@ export default function MarketingContacts() {
               valore={qualityFilter}
               onScegli={(v) => setQualityFilter(v)}
               scelte={[
-                { value: "all", label: "Tutti", n: reachStats?.total },
-                { value: "contactable", label: "Contattabili", n: reachStats?.reachable },
-                { value: "has_email", label: "Con email", n: reachStats?.withEmail },
-                { value: "has_phone", label: "Con telefono", n: reachStats?.withPhone },
-                { value: "no_contact", label: "Non contattabili", n: reachStats?.unreachable },
+                // Le altre viste (contattabili, con email…) sono le pillole con i numeri sopra la ricerca.
+                { value: "all", label: "Tutti" },
                 { value: "issues", label: "Da sistemare" },
                 { value: "optout", label: "No marketing" },
                 { value: "stale", label: "Da ricontattare" },
@@ -1689,160 +1668,82 @@ export default function MarketingContacts() {
             )}
           </PannelloFiltri>
 
-          {/* UNA barra sopra la tabella: contattabilità (numeri esatti su tutto
-              il database, cliccabili: filtrano la lista, ri-clic = tutti),
-              ricerca e filtri, viste rapide. Prima erano il riquadro «Qualità
-              dei contatti» più la barra filtri; i quattro riquadri colorati
-              contavano solo la pagina corrente e ripetevano le viste rapide. */}
-          <div className="hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:block">
-            {/* 24/09/2026, su indicazione di Florin: due righe invece di quattro.
-                Il numero dei contattabili stava due volte (titolo e primo
-                chip): ora il titolo stesso è il filtro. Le percentuali stanno
-                nel suggerimento; la nota «clic sulla riga…» e «Gestisci campi»
-                finivano da sole su una riga, spinte a destra. */}
-            {reachStats && reachStats.total > 0 && (() => {
-              const percento = (n: number) => (reachStats.total > 0 ? Math.round((n / reachStats.total) * 100) : 0);
-              const soloContattabili = qualityFilter === "contactable";
-              return (
-                <div className="hidden flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-slate-100 px-3 py-1.5 sm:flex">
-                  <button
-                    type="button"
-                    aria-pressed={soloContattabili}
-                    onClick={() => setQualityFilter(soloContattabili ? "all" : "contactable")}
-                    title={soloContattabili
-                      ? t("Rimuovi filtro")
-                      : t("Mostra solo i contattabili: {reachable}% di tutto il database", { reachable: String(percento(reachStats.reachable) ?? "") })}
-                    className={`-ml-1.5 flex h-7 items-center gap-2 rounded-full px-1.5 transition-colors ${
-                      soloContattabili ? "bg-emerald-50 ring-1 ring-emerald-300" : "hover:bg-slate-50"
-                    }`}
-                  >
-                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                    <span className="text-xs text-slate-600">
-                      <span className="font-semibold tabular-nums text-slate-900">{reachStats.reachable.toLocaleString(intlCampo())}</span> {t("contattabili su")} {reachStats.total.toLocaleString(intlCampo())}
-                    </span>
-                    <span className="h-1.5 w-20 overflow-hidden rounded-full bg-red-100" aria-hidden>
-                      <span
-                        className="block h-full rounded-full bg-emerald-500 transition-all"
-                        style={{ width: `${percento(reachStats.reachable)}%` }}
-                      />
-                    </span>
-                  </button>
-                  {([
-                    { key: "has_email", label: "Con email", value: reachStats.withEmail, Icon: Mail, activeCls: "border-sky-300 bg-sky-50 text-sky-700", dotCls: "text-sky-600" },
-                    { key: "has_phone", label: "Con telefono", value: reachStats.withPhone, Icon: Phone, activeCls: "border-sky-300 bg-sky-50 text-sky-700", dotCls: "text-sky-600" },
-                    { key: "no_contact", label: "Non contattabili", value: reachStats.unreachable, Icon: AlertTriangle, activeCls: "border-red-300 bg-red-50 text-red-700", dotCls: "text-red-600" },
-                  ] as const).map(({ key, label, value, Icon, activeCls, dotCls }) => {
-                    const active = qualityFilter === key;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        title={active ? t("Rimuovi filtro") : t("Mostra solo: {label} ({value}%)", { label: t(label).toLowerCase(), value: String(percento(value) ?? "") })}
-                        aria-pressed={active}
-                        onClick={() => setQualityFilter(active ? "all" : key)}
-                        className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors ${
-                          active ? activeCls : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                        }`}
-                      >
-                        <Icon className={`h-3.5 w-3.5 ${dotCls}`} />
-                        {t(label)}
-                        <span className="font-bold tabular-nums">{value.toLocaleString(intlCampo())}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })()}
+          {filtriInCorso && <div className="px-1 md:hidden">{filtriInCorso}</div>}
 
-            <div className="flex flex-col gap-2 px-3 py-2">
-              {/* Mobile: full-width search */}
-              <div className="relative sm:hidden">
-                <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  placeholder={t("Cerca contatti...")}
-                  className="h-9 w-full pl-8 text-base md:text-sm"
-                  value={searchInput}
-                  onChange={(e) => { setSearchInput(e.target.value); setPage(1); }}
-                />
-              </div>
-              {/* Una riga sola: ricerca, filtri e viste rapide. Prima le viste
-                  stavano su una riga tutta loro, vuota per metà schermo, e la
-                  tabella partiva più in basso. */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-1">
-                {/* Desktop: la ricerca per prima, è il gesto più frequente.
-                    Elastica: per andare a capo conta 180 px, poi si allarga
-                    fino a 280 se c'è spazio. A larghezza fissa era lei a
-                    spingere l'ultima vista da sola su una riga nuova. */}
-                <div className="relative hidden max-w-[280px] grow basis-[180px] sm:block">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input placeholder={t("Nome, email, telefono…")} inputMode="search" enterKeyHint="search" className="h-8 w-full pl-8 pr-8 text-xs" value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(1); }} />
-                  {searchInput && (
-                    <button
-                      type="button"
-                      aria-label={t("Cancella la ricerca")}
-                      onClick={() => { setSearchInput(""); setPage(1); }}
-                      className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-slate-100 hover:text-foreground"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-                <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setFiltersSheetOpen(true)}>
-                  <Filter className="h-3.5 w-3.5" />
-                  {t("Filtri")}
-                  {activeFilterCount > 0 && (
-                    <Badge className="flex h-4 w-4 items-center justify-center rounded-full p-0 text-[9px]">
-                      {activeFilterCount}
-                    </Badge>
-                  )}
-                </Button>
-                {activeFilterCount > 0 && (
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5 text-xs" onClick={() => setSalvaListaOpen(true)}>
-                    <BookmarkPlus className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">{t("Salva lista")}</span>
-                  </Button>
-                )}
-                {/* Prima «Ordina» rovesciava il verso senza dire di cosa. */}
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
-                      <ArrowUpDown className="h-3.5 w-3.5" />
-                      {t(ordineScelto?.label ?? "Ordina")}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-48">
-                    {ORDINAMENTI.map((o) => (
-                      <DropdownMenuItem key={o.label} className="justify-between text-xs" onClick={() => setURLParams({ sortField: o.campo, sortDirection: o.verso, page: 1 })}>
-                        {t(o.label)}
-                        {o === ordineScelto && <Check className="h-3.5 w-3.5 text-orange-600" />}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <span className="hidden sm:inline-flex"><SceltaColonne colonne={colonneContatti} /></span>
-
-                {/* Viste rapide: filtrano l'intero database, non la pagina. */}
-                <UniformSelect aria-label={t("Qualità contatti")} value={qualityFilter} onChange={e => setQualityFilter(e.target.value as ContactQualityFilter)} className="hidden h-8 w-auto min-w-[150px] text-xs sm:inline-flex">
-                  {QUALITY_FILTERS.map(filter => <option key={filter.value} value={filter.value}>{t(filter.label)}</option>)}
-                  {EXTRA_QUALITY_FILTERS.map(value => <option key={value} value={value}>{t(({ missing_contact: "Dati di contatto incompleti", has_email: "Con email", has_phone: "Con telefono", contactable: "Contattabili", no_contact: "Non contattabili" })[value])}</option>)}
-                </UniformSelect>
-                {elencoRistretto && (
-                  <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1 px-2 text-xs text-orange-700 hover:bg-orange-50 hover:text-orange-800" onClick={azzeraTutto}>
-                    <X className="h-3.5 w-3.5" /> {t("Azzera filtri")}
-                  </Button>
-                )}
-                {qualityStats.duplicates > 0 && (
-                  <span className="hidden shrink-0 items-center gap-1 text-[11px] text-amber-700 sm:inline-flex" title={t("Stessa email o stesso telefono di un altro contatto di questa pagina")}>
-                    <Copy className="h-3 w-3" /> {qualityStats.duplicates} {t("possibili doppioni in questa pagina")}
-                  </span>
-                )}
-              </div>
+          <div className="max-md:hidden">
+          <BarraElenco
+            label={t("Filtri")}
+            sotto={filtriInCorso || undefined}
+            destra={<>
+              <span className="flex h-8 items-center gap-1.5 whitespace-nowrap text-xs text-muted-foreground">
+                {isPlaceholderData && <Loader2 className="size-3 animate-spin" />}
+                {!isLoading && !erroreElenco && t(totalCount === 1 ? "{n} contatto" : "{n} contatti", { n: totalCount.toLocaleString(intlCampo()) })}
+              </span>
+              <SceltaColonne colonne={colonneContatti} />
+            </>}
+          >
+            <div className={RICERCA_ELENCO}>
+              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input placeholder={t("Nome, email, telefono…")} inputMode="search" enterKeyHint="search" className="h-8 w-full pl-8 pr-8 text-xs" value={searchInput} onChange={(e) => { setSearchInput(e.target.value); setPage(1); }} />
+              {searchInput && (
+                <button
+                  type="button"
+                  aria-label={t("Cancella la ricerca")}
+                  onClick={() => { setSearchInput(""); setPage(1); }}
+                  className="absolute right-1.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
             </div>
+            <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs" onClick={() => setFiltersSheetOpen(true)}>
+              <Filter className="h-3.5 w-3.5" />
+              {t("Filtri")}
+              {activeFilterCount > 0 && <Badge className="flex h-4 w-4 items-center justify-center rounded-full p-0 text-[9px]">{activeFilterCount}</Badge>}
+            </Button>
+            {activeFilterCount > 0 && (
+              <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs" onClick={() => setSalvaListaOpen(true)}>
+                <BookmarkPlus className="h-3.5 w-3.5" /> {t("Salva lista")}
+              </Button>
+            )}
+            {/* Prima «Ordina» rovesciava il verso senza dire di cosa. */}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 text-xs">
+                  <ArrowUpDown className="h-3.5 w-3.5" />
+                  {t(ordineScelto?.label ?? "Ordina")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-48">
+                {ORDINAMENTI.map((o) => (
+                  <DropdownMenuItem key={o.label} className="justify-between text-xs" onClick={() => setURLParams({ sortField: o.campo, sortDirection: o.verso, page: 1 })}>
+                    {t(o.label)}
+                    {o === ordineScelto && <Check className="h-3.5 w-3.5 text-orange-600" />}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {/* Viste rapide: filtrano l'intero database, non la pagina. */}
+            <UniformSelect aria-label={t("Qualità contatti")} value={qualityFilter} onChange={e => setQualityFilter(e.target.value as ContactQualityFilter)} className="h-8 w-auto min-w-[150px] shrink-0 text-xs">
+              {QUALITY_FILTERS.map(filter => <option key={filter.value} value={filter.value}>{t(filter.label)}</option>)}
+              {EXTRA_QUALITY_FILTERS.map(value => <option key={value} value={value}>{t(({ missing_contact: "Dati di contatto incompleti", has_email: "Con email", has_phone: "Con telefono", contactable: "Contattabili", no_contact: "Non contattabili" })[value])}</option>)}
+            </UniformSelect>
+            {elencoRistretto && (
+              <Button variant="ghost" size="sm" className="h-8 shrink-0 gap-1 px-2 text-xs" onClick={azzeraTutto}>
+                <X className="h-3.5 w-3.5" /> {t("Azzera filtri")}
+              </Button>
+            )}
+            {qualityStats.duplicates > 0 && (
+              <span className="flex h-8 shrink-0 items-center gap-1 text-[11px] text-orange-700 dark:text-orange-300" title={t("Stessa email o stesso telefono di un altro contatto di questa pagina")}>
+                <Copy className="h-3 w-3" /> {qualityStats.duplicates} {t("possibili doppioni in questa pagina")}
+              </span>
+            )}
+          </BarraElenco>
           </div>
 
           {/* Telefono e tablet: righe. A 820px la tabella del computer andava
               a capo su tre righe per nome e tagliava le colonne. */}
-          <div className="lg:hidden flex flex-col gap-2">
+          <div className="md:hidden flex flex-col gap-2">
             {isLoading ? (
               <div className="divide-y overflow-hidden rounded-lg border bg-card">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -1912,7 +1813,7 @@ export default function MarketingContacts() {
           </div>
 
           {/* Desktop: table */}
-          <div className={cn("hidden transition-opacity lg:block", isPlaceholderData && "opacity-50")} aria-busy={isFetching}>
+          <div className={cn("hidden transition-opacity md:block", isPlaceholderData && "opacity-50")} aria-busy={isFetching}>
           {isLoading ? (
             <div className="divide-y rounded-lg border">
               {Array.from({ length: 8 }).map((_, i) => (
@@ -1971,6 +1872,7 @@ export default function MarketingContacts() {
           </div>
         </>
       )}
+      </TabsContent>
 
       {/* Sheets */}
       <Dialog open={salvaListaOpen} onOpenChange={(o) => { setSalvaListaOpen(o); if (!o) setNomeListaDinamica(""); }}>
@@ -2068,6 +1970,6 @@ export default function MarketingContacts() {
         onEdit={handleEdit}
         canEdit={canEditContacts}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

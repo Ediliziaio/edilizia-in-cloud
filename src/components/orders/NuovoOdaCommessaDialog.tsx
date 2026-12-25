@@ -14,6 +14,8 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle,  } 
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +30,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { ODA_ORIGINI, ODA_ORIGINE_INFO, type OdaOrigine } from "@/lib/odaOrigine";
 import { formatCurrency } from "@/lib/formatters";
 import { leggiImporto } from "@/lib/fatturazione/quoteOrdini";
+import { testoDelNumero } from "@/lib/parseDecimalIT";
 import {
   chiaveVoce, erroreNuovoOda, rigaLibera, righeDaElenco, righeDagliArticoli, righeInOrdine, righePerDatabase, totaliNuovoOda,
 } from "@/lib/orders/nuovoOdaCommessa";
@@ -62,7 +65,9 @@ interface Props {
   items: ProcurementItem[];
 }
 
-const numeroTesto = (v: number) => (Number.isFinite(v) ? String(v).replace(".", ",") : "");
+/** Un campo vuoto o che non si legge tiene `NaN`, che ferma la bozza: sullo schermo è un campo senza numero. */
+const scritto = (v: number | undefined) => (Number.isFinite(v) ? v : null);
+const numeroTesto = (v: number) => testoDelNumero(scritto(v));
 
 export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode, items, initialOrigine }: Props) {
   const tr = useT();
@@ -376,7 +381,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
           </DialogDescription>
         </DialogHeader>
 
-        {(richiestaPend || erroreRecupero) && <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+        {(richiestaPend || erroreRecupero) && <div role="alert" className="rounded-md border border-orange-200 bg-card p-3 text-sm">
           <p>{erroreRecupero || tr("Un tentativo precedente non ha un esito confermato. Recuperalo prima di creare un altro ordine.")}</p>
           {richiestaPend && <Button variant="outline" disabled={salvando} onClick={() => void recupera()}>{tr("Recupera esito")}</Button>}
         </div>}
@@ -415,11 +420,11 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
               <div className="flex gap-2">
                 {documento && lettura !== "leggo" && (
                   <Button type="button" size="sm" variant="ghost" onClick={() => void leggi(documento)}>
-                    <ScanText className="h-3.5 w-3.5 mr-1" /> {tr("Rileggi")}
+                    <ScanText className="h-3.5 w-3.5" /> {tr("Rileggi")}
                   </Button>
                 )}
                 <Button type="button" size="sm" variant="outline" disabled={lettura === "leggo" || salvando} onClick={() => inputDocumento.current?.click()}>
-                  <Upload className="h-3.5 w-3.5 mr-1" /> {documento ? tr("Cambia file") : tr("Carica PDF, foto o Excel / CSV")}
+                  <Upload className="h-3.5 w-3.5" /> {documento ? tr("Cambia file") : tr("Carica PDF, foto o Excel / CSV")}
                 </Button>
               </div>
             </div>
@@ -447,17 +452,17 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
                       {esitoLettura.abbinate > 0 ? tr(", {n} abbinate agli articoli della commessa", { n: esitoLettura.abbinate }) : ""}{tr(". Controlla i campi qui sotto.")}
                     </p>
                     {esitoLettura.fornitoreLetto && !esitoLettura.fornitoreTrovato && (
-                      <div className="flex flex-wrap items-center gap-2 text-amber-700">
+                      <div className="flex flex-wrap items-center gap-2 text-orange-800">
                         <span>{tr("Fornitore sul documento: {nome}. Non l'ho trovato con certezza in rubrica: sceglilo dall'elenco.", { nome: esitoLettura.fornitoreLetto })}</span>
                         {documentoLetto?.fornitore.nome && (
                           <Button type="button" size="sm" variant="outline" className="h-7" disabled={creoFornitore} onClick={() => void aggiungiFornitore()}>
-                            {creoFornitore ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Plus className="h-3.5 w-3.5 mr-1" />}
+                            {creoFornitore ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
                             {tr("Aggiungi ai fornitori")}
                           </Button>
                         )}
                       </div>
                     )}
-                    {esitoLettura.avvisi.map((a) => <p key={a} className="text-amber-700">{a}</p>)}
+                    {esitoLettura.avvisi.map((a) => <p key={a} className="text-orange-800">{a}</p>)}
                   </div>
                 )}
               </div>
@@ -510,10 +515,10 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
             <Label>{tr("Altre righe")}</Label>
             <div className="flex gap-2">
               <Button type="button" size="sm" variant="outline" onClick={() => setElencoAperto((v) => !v)} aria-expanded={elencoAperto}>
-                <ClipboardList className="h-3.5 w-3.5 mr-1" /> {tr("Incolla un elenco")}
+                <ClipboardList className="h-3.5 w-3.5" /> {tr("Incolla un elenco")}
               </Button>
               <Button type="button" size="sm" variant="outline" onClick={() => { setLibere((rr) => [...rr, rigaLibera(`libera:${contatore}`)]); setContatore((c) => c + 1); }}>
-                <Plus className="h-3.5 w-3.5 mr-1" /> {tr("Aggiungi riga")}
+                <Plus className="h-3.5 w-3.5" /> {tr("Aggiungi riga")}
               </Button>
             </div>
           </div>
@@ -563,12 +568,12 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
 
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-slate-50 px-3 py-2 text-sm">
           <span>{tr(quante === 1 ? "{n} riga" : "{n} righe", { n: quante })}</span>
-          <span className="tabular-nums">{righeInOrdine(righe).some(r => r.price_pending && r.unit_price === 0) && <span className="mr-2 text-amber-700">{tr("Totale parziale · prezzi da confermare")}</span>}
+          <span className="tabular-nums">{righeInOrdine(righe).some(r => r.price_pending && r.unit_price === 0) && <span className="mr-2 text-orange-800">{tr("Totale parziale · prezzi da confermare")}</span>}
             {tr("{imponibile} + IVA {iva} =", { imponibile: formatCurrency(totali.imponibile), iva: formatCurrency(totali.iva) })} <strong>{formatCurrency(totali.totale)}</strong>
           </span>
         </div>
         {confronto && (
-          <p role="status" className={`text-xs ${confronto.torna ? "text-emerald-700" : "text-amber-700"}`}>
+          <p role="status" className={`text-xs ${confronto.torna ? "text-emerald-700" : "text-orange-800"}`}>
             {confronto.torna
               ? tr(confronto.voce === "imponibile" ? "L'imponibile torna con il documento ({importo})." : "Il totale torna con il documento ({importo}).", { importo: formatCurrency(confronto.documento) })
               : tr(confronto.voce === "imponibile"
@@ -592,7 +597,7 @@ export function NuovoOdaCommessaDialog({ open, onOpenChange, orderId, orderCode,
         <DialogFooter>
           <Button variant="outline" onClick={() => chiudi(false)} disabled={salvando}>{tr("Annulla")}</Button>
           <Button onClick={() => void crea()} disabled={!!errore || salvando || lettura === "leggo" || !!richiestaPend || !!erroreRecupero || !revisioneConfermata}>
-            {salvando && <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />}
+            {salvando && <Loader2 className="h-4 w-4 animate-spin" />}
             {tr("Crea la bozza")}
           </Button>
         </DialogFooter>
@@ -627,15 +632,16 @@ function RigaModificabile({
   const campi = (
     <>
       {riga.sku !== undefined && <Input aria-label={tr("Codice fornitore di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-28" placeholder={tr("Codice fornitore")} value={riga.sku ?? ""} onChange={e => onCambia({sku:e.target.value || null})} />}
-      {riga.discount_percent !== undefined && <label className="text-xs">{tr("Sconto %")}<Input aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-20 text-right" value={numeroTesto(riga.discount_percent)} onChange={e=>onCambia({discount_percent:leggiImporto(e.target.value)})} /></label>}
-      {riga.discount_fixed !== undefined && <label className="text-xs">{tr("Sconto €")}<Input aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-24 text-right" value={numeroTesto(riga.discount_fixed)} onChange={e=>onCambia({discount_fixed:leggiImporto(e.target.value)})} /></label>}
-      <Input
-        aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
-        inputMode="decimal"
-        className="h-8 w-20 text-right tabular-nums"
-        value={qta}
-        onChange={(e) => { setQta(e.target.value); onCambia({ quantity: leggiImporto(e.target.value) }); }}
-      />
+      {riga.discount_percent !== undefined && <label className="w-20 text-xs">{tr("Sconto %")}<CampoDecimale aria-label={tr("Sconto percentuale di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_percent)} onCommit={n=>onCambia({discount_percent:n ?? NaN})} /></label>}
+      {riga.discount_fixed !== undefined && <label className="w-24 text-xs">{tr("Sconto €")}<CampoDecimale aria-label={tr("Sconto fisso di {voce}",{voce:riga.description || tr("riga")})} className="h-8 px-2 text-right" value={scritto(riga.discount_fixed)} onCommit={n=>onCambia({discount_fixed:n ?? NaN})} /></label>}
+      <div className="w-24">
+        <CampoNumeroIT
+          aria-label={tr("Quantità di {voce}", { voce: riga.description || tr("riga") })}
+          className="h-8 px-2 text-right tabular-nums"
+          testo={qta}
+          onTesto={(testo) => { setQta(testo); onCambia({ quantity: leggiImporto(testo) }); }}
+        />
+      </div>
       <Input
         aria-label={tr("Unità di {voce}", { voce: riga.description || tr("riga") })}
         className="h-8 w-16"
@@ -643,16 +649,17 @@ function RigaModificabile({
         onChange={(e) => onCambia({ unit_of_measure: e.target.value })}
       />
       <span className="text-xs text-muted-foreground">×</span>
-      <Input
-        aria-label={tr("Prezzo di {voce}", { voce: riga.description || tr("riga") })}
-        inputMode="decimal"
-        className="h-8 w-28 text-right tabular-nums"
-        value={prezzo}
-        placeholder={tr("Da confermare")}
-        onChange={(e) => { setPrezzo(e.target.value); onCambia({ unit_price: leggiImporto(e.target.value), price_pending: e.target.value.trim() === "" }); }}
-      />
+      <div className="w-28">
+        <CampoNumeroIT
+          aria-label={tr("Prezzo di {voce}", { voce: riga.description || tr("riga") })}
+          className="h-8 text-right tabular-nums"
+          testo={prezzo}
+          placeholder={tr("Da confermare")}
+          onTesto={(testo) => { setPrezzo(testo); onCambia({ unit_price: leggiImporto(testo), price_pending: testo.trim() === "" }); }}
+        />
+      </div>
       <span className="text-xs text-muted-foreground">€</span>
-      <label className="text-xs">{tr("IVA %")}<Input aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 w-16 text-right" value={numeroTesto(riga.vat_rate)} onChange={e => onCambia({vat_rate:leggiImporto(e.target.value)})} /></label>
+      <label className="w-16 text-xs">{tr("IVA %")}<CampoDecimale aria-label={tr("IVA di {voce}",{voce:riga.description || tr("riga")})} className="h-8 text-right" value={scritto(riga.vat_rate)} onCommit={n => onCambia({vat_rate:n ?? NaN})} /></label>
       {onTogli && (
         <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("Togli la riga")} onClick={onTogli}>
           <Trash2 className="h-3.5 w-3.5" />
@@ -673,7 +680,7 @@ function RigaModificabile({
           onValueChange={scegli}
           placeholder={tr("Cerca nel listino prodotti o scrivi cosa ordini…")}
         />
-        {nota && <p className="text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="text-xs text-orange-800">{nota}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">{campi}</div>
       </div>
     );
@@ -688,7 +695,7 @@ function RigaModificabile({
       <div className="min-w-[10rem] flex-1">
         <p className="font-medium break-words">{riga.description}</p>
         {riga.dettaglio_fornitura && <p className="text-xs text-muted-foreground">{riga.dettaglio_fornitura}</p>}
-        {nota && <p className="text-xs text-amber-700">{nota}</p>}
+        {nota && <p className="text-xs text-orange-800">{nota}</p>}
       </div>
       {campi}
     </div>

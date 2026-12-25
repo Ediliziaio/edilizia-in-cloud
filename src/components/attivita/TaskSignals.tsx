@@ -4,17 +4,21 @@ import type { MailRow } from "@/lib/attivita/collaboration";
 export function TaskSignals({
   row,
   open,
+  inRiga,
 }: {
   row?: MailRow;
   open: () => void;
+  /** Sotto il titolo: più bassi, e senza gli incarichi che lì hanno già la loro freccia. */
+  inRiga?: boolean;
 }) {
   const tr = useTaskLanguage();
-  if (!row || !(row.messages || row.files || row.checks || row.children))
+  if (!row || !(row.messages || row.files || row.checks || (row.children && !inRiga)))
     return null;
   return (
     <button
       type="button"
-      className="inline-flex min-h-9 flex-wrap items-center gap-2 rounded-md px-1 text-xs tabular-nums text-muted-foreground hover:bg-muted"
+      className={"inline-flex items-center gap-2 rounded-md px-1 text-xs tabular-nums text-muted-foreground hover:bg-muted " +
+        (inRiga ? "tap-compact relative z-10 -mx-1 min-h-6 shrink-0" : "min-h-9 flex-wrap")}
       aria-label={tr("Collaborazione ·") + " " + row.title}
       onClick={open}
     >
@@ -46,7 +50,7 @@ export function TaskSignals({
           {row.files}
         </span>
       )}
-      {row.children > 0 && (
+      {row.children > 0 && !inRiga && (
         <span
           className="inline-flex items-center gap-1"
           title={tr("Incarichi")}

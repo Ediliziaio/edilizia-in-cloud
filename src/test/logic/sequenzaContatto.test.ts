@@ -150,7 +150,7 @@ describe("mittente rifiutato dal provider", () => {
   it("il motore ripiega davvero, una volta sola, e lo scrive nel registro", () => {
     const motore = readFileSync(join(__dirname, "../../../supabase/functions/process-automation/index.ts"), "utf8");
     expect(motore).toContain("mittenteRifiutatoDalProvider(result.status, result.body)");
-    expect(motore).toContain("const secondoTentativo = await sendViaProviderWithFailover(stream, settings, { ...messaggio, from: diRiserva }");
+    expect(motore).toContain('const secondoTentativo = await sendViaProviderWithFailover("marketing", settings, { ...messaggio, from: diRiserva }');
     expect(motore).toContain("ripiego_mittente: soloIndirizzo(fromAddress)");
   });
 });

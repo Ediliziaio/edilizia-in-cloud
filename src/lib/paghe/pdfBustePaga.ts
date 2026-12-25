@@ -73,7 +73,12 @@ export async function leggiFile(file: FilePaghe): Promise<{ documenti: Documento
   const righe = await righePerPagina(file.byte);
   const documenti = completaNomi(raggruppaPagine(righe.map(paginaArchivio)))
     // Un F24 si legge per intero (tutte le facciate): le righe dei versamenti, controllate sui totali stampati.
-    .map((d) => (d.tipo === "f24" ? { ...d, f24: leggiF24(d.pagine.map((indice) => ({ righe: righe[indice], indice }))) } : d));
+    .map((d) => {
+      if (d.tipo !== "f24") return d;
+      const f24 = leggiF24(d.pagine.map((indice) => ({ righe: righe[indice], indice })));
+      // Senza contributi INPS la pagina da sola non dice il mese: lo dicono le righe tutte insieme.
+      return { ...d, f24, mese: d.mese ?? f24.mese, anno: d.anno ?? f24.anno };
+    });
   return {
     documenti: documenti.map((d) => ({ ...d, chiave: `${file.nome}#${d.pagine.join("-")}`, file })),
     pagine: righe.length,
@@ -81,10 +86,43 @@ export async function leggiFile(file: FilePaghe): Promise<{ documenti: Documento
   };
 }
 
+/**
+ * Un PDF protetto dalle modifiche si apre e si legge, ma le pagine copiate in un altro file escono bianche
+ * (il contenuto resta cifrato). Si ridisegnano: una pagina-immagine nitida al posto di una busta vuota.
+ */
+async function ridisegnaPagine(file: FilePaghe, pagine: number[]): Promise<Uint8Array> {
+  const [lib, { PDFDocument }] = await Promise.all([pdfjs(), import("pdf-lib")]);
+  const caricamento = lib.getDocument({ data: file.byte.slice() });
+  const doc = await caricamento.promise;
+  const nuovo = await PDFDocument.create();
+  try {
+    if (pagine.length === doc.numPages) return file.byte;
+    for (const indice of pagine) {
+      const pagina = await doc.getPage(indice + 1);
+      const misura = pagina.getViewport({ scale: 1 });
+      const viewport = pagina.getViewport({ scale: 2.5 });
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.ceil(viewport.width);
+      canvas.height = Math.ceil(viewport.height);
+      const canvasContext = canvas.getContext("2d");
+      if (!canvasContext) throw new Error("Pagina non disegnabile");
+      await pagina.render({ canvasContext, viewport, canvas }).promise;
+      const jpg = await nuovo.embedJpg(canvas.toDataURL("image/jpeg", 0.9));
+      nuovo.addPage([misura.width, misura.height]).drawImage(jpg, { x: 0, y: 0, width: misura.width, height: misura.height });
+      canvas.width = canvas.height = 0;
+    }
+  } finally {
+    await caricamento.destroy();
+  }
+  return nuovo.save();
+}
+
 /** Il PDF di un solo documento, ritagliato dalle sue pagine. */
 export async function ritagliaPdf(file: FilePaghe, pagine: number[]): Promise<Uint8Array> {
   const { PDFDocument } = await import("pdf-lib");
   const sorgente = await PDFDocument.load(file.byte, { ignoreEncryption: true });
+  // Prima di contare le pagine: in un file protetto anche l'indice può essere cifrato, e contarle dà errore.
+  if (sorgente.isEncrypted) return ridisegnaPagine(file, pagine);
   if (pagine.length === sorgente.getPageCount()) return file.byte;
   const nuovo = await PDFDocument.create();
   for (const pagina of await nuovo.copyPages(sorgente, pagine)) nuovo.addPage(pagina);

@@ -1,5 +1,11 @@
 import { LiquidityWindows } from "./LiquidityWindows";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -7,10 +13,17 @@ import { ForecastBreakdown, PaymentPreview } from "./ForecastActions";
 import { ForecastCashChart } from "./ForecastCashChart";
 import { Ciambella } from "@/components/charts/grafici/Ciambella";
 import {
-  Wallet, TrendingUp, TrendingDown, Landmark, ShieldCheck, AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   ArrowUpRight,
+  CalendarDays,
   Check,
+  HandCoins,
+  Info,
+  LayoutDashboard,
+  ListChecks,
+  TrendingUp,
+  GitCompare,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -25,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
+import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import {
   FORECAST_CATEGORIES,
   calendarDate,
@@ -40,6 +54,7 @@ import {
 } from "@/lib/finance/forecastLedger";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
 import { incassiScaduti } from "@/lib/finance/incassiScaduti";
+import { letturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 import { cn } from "@/lib/utils";
 import {
   compareForecastScenarios,
@@ -80,13 +95,13 @@ const filtroEtichetta =
 
 // ─── Filtri comuni, nell'URL ────────────────────────────────────────────────────────────────
 const TABS = [
-  ["panoramica", "Panoramica"],
-  ["scenari", "Scenari"],
-  ["settimane", "Settimane"],
-  ["movimenti", "Movimenti"],
-  ["da-sistemare", "Da sistemare"],
-  ["incassato", "Incassato"],
-  ["fonti", "Fonti e ipotesi"],
+  ["panoramica", "Panoramica", LayoutDashboard],
+  ["scenari", "Scenari", GitCompare],
+  ["settimane", "Settimane", CalendarDays],
+  ["movimenti", "Movimenti", ArrowLeftRight],
+  ["da-sistemare", "Da sistemare", ListChecks],
+  ["incassato", "Incassato", HandCoins],
+  ["fonti", "Fonti e ipotesi", Info],
 ] as const;
 type TabKey = (typeof TABS)[number][0];
 const HORIZONS = [30, 60, 90, 180, 365] as const;
@@ -181,32 +196,6 @@ function readOverrides(companyId: string): Record<string, string> {
 }
 
 // ─── Pezzi di interfaccia ───────────────────────────────────────────────────────────────────
-function Metric({
-  label,
-  value,
-  detail,
-  danger = false,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  danger?: boolean;
-}) {
-  return (
-    <div className="min-w-0 px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p
-        className={cn(
-          "mt-1 break-words text-lg font-semibold tabular-nums sm:text-xl",
-          danger && "text-destructive",
-        )}
-      >
-        {value}
-      </p>
-      <p className="mt-0.5 text-xs text-muted-foreground">{detail}</p>
-    </div>
-  );
-}
 function EmptyState({ title, hint }: { title: string; hint: string }) {
   return (
     <div className="flex min-h-40 flex-col items-center justify-center gap-1 p-6 text-center">
@@ -228,12 +217,8 @@ function SourceIssues({
   const t = useT();
   if (!issues.length) return null;
   return (
-    <div
-      role="alert"
-      className="flex flex-col gap-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
-    >
+    <div className="space-y-2">
       <p>
-        <strong>{t("Previsione incompleta.")}</strong>{" "}
         {t("Non si sono caricate: {issues}. I numeri riguardano solo i dati letti.", { issues: issues.join(", ") })}
       </p>
       <Button
@@ -241,7 +226,7 @@ function SourceIssues({
         variant="outline"
         onClick={onRefresh}
         disabled={refreshing}
-        className="shrink-0"
+        className={BOTTONE_SECONDARIO}
       >
         {t("Riprova il caricamento")}
       </Button>
@@ -325,11 +310,16 @@ export function ForecastWorkspace({
 }) {
   const tr = useT();
   const { scenarios: puoVedereScenari, exportMovements } = useForecastReportsAuthorization();
+  const telefono = useIsMobile(640);
+  const schermoStretto = useIsMobile(1024);
   const dentroTesoreria = useLocation().pathname.includes("/tesoreria");
   const [params, setParams] = useSearchParams();
   const f = useMemo(
-    () => readFilters(params, data.companyId),
-    [params, data.companyId],
+    () => {
+      const current = readFilters(params, data.companyId);
+      return current.tab === "scenari" && !puoVedereScenari ? {...current, tab:"panoramica" as const} : current;
+    },
+    [params, data.companyId, puoVedereScenari],
   );
   const setFilter = useCallback(
     (changes: Record<string, string | null>) =>
@@ -726,14 +716,19 @@ export function ForecastWorkspace({
       key: "senza-data",
       title: tr("Movimenti senza data"),
       rows: projection.undated,
-      hint: tr("Non entrano nel saldo: aggiungi la scadenza nel documento di origine."),
+      hint: tr("Non entrano nel saldo: aggiungi la scadenza nel documento di origine.") + (projection.undated.length ? " " + tr(
+        "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.",
+        { in: money(movementTotals(projection.undated).in), out: money(movementTotals(projection.undated).out) },
+      ) : ""),
       fix: null,
     },
     {
       key: "stime",
       title: tr("Stime incluse"),
       rows: estimatesIncluded,
-      hint: tr("Stipendi, ricorrenze, ODA, IVA: verifica importi e date."),
+      hint: tr("Stipendi, ricorrenze, ODA, IVA: verifica importi e date.") + (estimatesIncluded.length ? " " + tr("Stime nel piano: entrate {in} · uscite {out}.", {
+        in: money(movementTotals(estimatesIncluded).in), out: money(movementTotals(estimatesIncluded).out),
+      }) : ""),
       fix: null,
     },
     {
@@ -782,131 +777,120 @@ export function ForecastWorkspace({
             { importo: money(data.opening.contabileCents) },
           )
         : null;
-  return (
-    <div className="min-w-0 space-y-3 pb-8" data-testid="forecast-workspace">
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          {/* Dentro Tesoreria il titolo c'è già nella sua testata: due titoli
-              uno sotto l'altro dicevano la stessa cosa. */}
-          {!dentroTesoreria && (
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {tr("Previsionale di cassa")}
-            </h1>
+  const daSistemare = projection.undated.length + projection.possibleDuplicates.length;
+  const apriDaSistemare = () => setFilter({ scheda: "da-sistemare" });
+  const numeri = [
+    {
+      label: tr("Disponibilità oggi"),
+      value: data.opening.cents,
+      hint: [
+        data.opening.source === "banca"
+          ? data.opening.updatedAt
+            ? tr("Banca · al {data}", { data: shortDate(data.opening.updatedAt) })
+            : tr("Banca")
+          : data.opening.source === "prima-nota"
+            ? tr("Prima Nota · saldo fino a oggi")
+            : tr("Collega un conto o completa la Prima Nota"),
+        balanceNote,
+      ].filter(Boolean).join(" · "),
+    },
+    {
+      label: tr("Entrate"),
+      value: projection.income,
+      hint: countLabel(projection.included.filter((m) => m.direction === "in").length),
+      vista: "entrate-piano" as MovementView,
+    },
+    {
+      label: tr("Uscite"),
+      value: projection.expense,
+      hint: countLabel(projection.included.filter((m) => m.direction === "out").length),
+      vista: "uscite-piano" as MovementView,
+    },
+    { label: tr("Saldo finale"), value: projection.finalBalance, hint: fullDate(endDate), vista: "piano" as MovementView },
+    {
+      label: tr("Ti mancano"),
+      value: projection.need,
+      hint: tr("per restare sopra {soglia}", { soglia: money(f.threshold) }),
+      daFare: !!projection.need,
+    },
+  ];
+  // In alto la cifra tonda e, se manca il saldo di partenza, un trattino: così la riga resta una sola.
+  const tondo = (cents: number | null) => cents == null ? "—" : formatEuroRiquadro(cents / 100);
+  const incassato = f.tab === "incassato";
+  // Quello che manca ai numeri sta accanto ai numeri: due parole, il resto si apre (23/12/2026).
+  const ritardoIgnoto = f.scenario === "reale" && delay.days === null;
+  // Chi non vede i costi non riceve i prezzi d'acquisto: ordini e materiali senza fattura mancano dalle uscite, e lo si dice.
+  const senzaAcquisti = letturaSenzaPrezzi();
+  const mancanze = (bankNote || data.opening.warning || ritardoIgnoto || incomplete || senzaAcquisti) ? (
+    <AvvisoInRiga testo={incomplete ? <span role="alert">{tr("Previsione incompleta.")}</span> : tr("Dati parziali")}>
+      {(bankNote || data.opening.warning) && (
+        <p>
+          {data.opening.warning || bankNote}{" "}
+          <Link className="font-semibold underline" to="/azienda/tesoreria">
+            {tr("Apri Tesoreria")}
+          </Link>
+        </p>
+      )}
+      {ritardoIgnoto && (
+        <p>
+          {tr(
+            "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.",
           )}
-          {/* Da computer niente frase sotto il titolo (standard delle testate, 25/11/2026):
-              resta per i lettori di schermo, che sentono anche «Caricamento…». */}
-          <p
-            className="mt-0.5 text-xs text-muted-foreground sm:sr-only"
-            role="status"
-            aria-live="polite"
-          >
-            {refreshing
-              ? tr("Caricamento dei dati in corso…")
-              : tr(
-                  "La cassa che avrai, dal {today}. Dati caricati alle {valore}.",
-                  {
-                    today: String(fullDate(data.today) ?? ""),
-                    valore: new Date(data.updatedAt).toLocaleTimeString(
-                      intlCampo(),
-                      { hour: "2-digit", minute: "2-digit" },
-                    ),
-                  },
-                )}
-          </p>
-        </div>
-        <div className="flex gap-2 print:hidden">
-          <Button
-            variant="outline"
-            size="sm"
-            className={BOTTONE_SECONDARIO}
-            onClick={onRefresh}
-            disabled={refreshing}
-          >
-            <RefreshCw className={cn(refreshing && "animate-spin")} />
-            {refreshing ? tr("Aggiornamento") : tr("Aggiorna")}
-          </Button>
-          {/* Esportare è un comando secondario: contorno come gli altri, non blu pieno (25/11/2026). */}
-          {exportMovements && (<Button
-            size="sm"
-            variant="outline"
-            onClick={exportPlan}
-            className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
-          >
-            <Download />
-            {tr("Esporta piano")}
-          </Button>)}
-        </div>
-      </header>
-
-      {/* Barra filtri comune a tutte le schede: sopra le ipotesi del piano,
-          sotto cosa entra e quali movimenti guardare. */}
-      <div
-        role="group"
-        aria-label={tr("Filtri del previsionale")}
-        className={cn(section, "divide-y print:hidden")}
-      >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 2xl:gap-x-5">
-          <div className="flex min-w-0 items-center gap-2 max-sm:w-full">
-            <span className={cn(filtroEtichetta, "max-xl:sr-only")}>
-              {tr("Orizzonte")}
-            </span>
-            <div
-              className="grid grid-cols-5 rounded-xl bg-muted p-1 max-sm:w-full"
-              role="group"
-              aria-label={tr("Orizzonte previsione")}
-            >
-              {HORIZONS.map((days) => (
-                <button
-                  key={days}
-                  aria-pressed={f.horizon === days}
-                  onClick={() => {
-                    setPeriod(null);
-                    setChartPeriod(null);
-                    setGranularity(days > 90 ? "settimane" : "giorni");
-                    setFilter({ giorni: days === 90 ? null : String(days) });
-                  }}
-                  className={cn(
-                    "min-h-9 rounded-lg px-1 text-xs tabular-nums sm:px-2",
-                    f.horizon === days &&
-                      "bg-primary text-primary-foreground font-semibold shadow-sm",
-                  )}
-                  aria-label={tr("{days} giorni", { days: String(days) })}
-                >
-                  <span className="sm:hidden">{days}</span>
-                  <span className="hidden sm:inline">
-                    {tr("{days} giorni", { days: String(days) })}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <label className="flex min-w-0 flex-wrap items-center gap-2 max-sm:basis-[45%] max-sm:grow">
-            <span className={filtroEtichetta}>{tr("Incassi")}</span>
-            <UniformSelect
-              aria-label={tr("Scenario incassi")}
-              className={cn(selectClass, "h-9 w-40 max-w-full 2xl:w-52")}
-              value={f.scenario}
-              onChange={(e) =>
-                setFilter({
-                  scenario:
-                    e.target.value === "puntuali" ? null : e.target.value,
-                })
-              }
-            >
-              <option value="puntuali">{tr("Incassi puntuali")}</option>
-              <option value="reale" disabled={delay.days == null}>
-                {delay.days == null
-                  ? tr("Ritardo medio reale (non disponibile)")
-                  : tr("Ritardo medio reale ({days} giorni)", {
-                      days: String(delay.days ?? ""),
-                    })}
-              </option>
-              <option value="15">{tr("Incassi +15 giorni")}</option>
-              <option value="30">{tr("Incassi +30 giorni")}</option>
-            </UniformSelect>
-          </label>
-          <label className="flex min-w-0 flex-wrap items-center gap-2 max-sm:basis-[45%] max-sm:grow">
-            <span className={filtroEtichetta}>{tr("Soglia di sicurezza")}</span>
+        </p>
+      )}
+      {senzaAcquisti && (
+        <p>
+          {tr("Gli acquisti ancora senza fattura non sono nelle uscite: per vederli serve il permesso «Costi» o «Acquisti».")}
+        </p>
+      )}
+      {issues}
+    </AvvisoInRiga>
+  ) : null;
+  const riepilogo = incassato ? null : telefono ? (
+    <KpiMobili voci={[
+      ...numeri.map((n) => ({
+        label: n.label,
+        valore: tondo(n.value),
+        tono: n.daFare ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        onClick: n.vista ? () => openMovements(n.vista) : undefined,
+      })),
+      ...(daSistemare > 0 ? [{ label: tr("Da sistemare"), valore: daSistemare, tono: "text-orange-700 dark:text-orange-300", onClick: apriDaSistemare }] : []),
+    ]} coda={mancanze} />
+  ) : (
+    <OperationalSummary compatto fascia label={tr("Previsionale di cassa")} title={tr("Riepilogo")} icon={TrendingUp}>
+      {numeri.map((n) => (
+        <OperationalSummaryMetric key={n.label} label={n.label} value={tondo(n.value)} hint={n.value == null ? tr("Non disponibile") : [money(n.value), n.hint].filter(Boolean).join(" · ")} tone={n.daFare ? "orange" : "blue"}
+          onClick={n.vista ? () => openMovements(n.vista) : undefined} />
+      ))}
+      <OperationalSummaryMetric label={tr("Da sistemare")} value={daSistemare} tone="orange" hint={tr("Previsione da verificare")} onClick={apriDaSistemare} active={f.tab === "da-sistemare"} />
+      {mancanze}
+    </OperationalSummary>
+  );
+  const quando = tr("La cassa che avrai, dal {today}. Dati caricati alle {valore}.", {
+    today: String(fullDate(data.today) ?? ""),
+    valore: new Date(data.updatedAt).toLocaleTimeString(intlCampo(), { hour: "2-digit", minute: "2-digit" }),
+  });
+  const comandi = <>
+    <Button
+      variant="outline"
+      size="sm"
+      className={cn(BOTTONE_SECONDARIO, "max-sm:w-8 max-sm:px-0")}
+      title={quando}
+      onClick={onRefresh}
+      disabled={refreshing}
+    >
+      <RefreshCw className={cn(refreshing && "animate-spin")} />
+      <span className="max-sm:sr-only">{refreshing ? tr("Aggiornamento") : tr("Aggiorna")}</span>
+    </Button>
+    {exportMovements && (<Button size="sm" variant="outline" onClick={exportPlan} className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}>
+      <Download />
+      {tr("Esporta piano")}
+    </Button>)}
+  </>;
+  const scegliScheda = (tab: string) => setFilter({ scheda: tab === "panoramica" ? null : tab });
+  const soglia = (
+          <label className="flex min-w-0 items-center gap-2">
+            <span className="whitespace-nowrap text-xs text-muted-foreground">{tr("Soglia di sicurezza")}</span>
             <div className="relative">
               <Input
                 aria-label={tr("Soglia di sicurezza in euro")}
@@ -920,13 +904,28 @@ export function ForecastWorkspace({
                   if (Number.isFinite(n) && n >= 0 && n <= 1000000000)
                     setThreshold(Math.round(n * 100));
                 }}
-                className="h-9 w-24 pr-7 text-right text-xs tabular-nums"
+                className="h-8 w-24 pr-7 text-right text-xs tabular-nums"
               />
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
                 €
               </span>
             </div>
           </label>
+  );
+  const corpo = <>
+      {/* Resta per i lettori di schermo, che sentono anche «Caricamento…». */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {refreshing ? tr("Caricamento dei dati in corso…") : quando}
+      </p>
+      {incassato ? <NumeriIncassato data={data} delay={delay} avvisi={mancanze} /> : riepilogo}
+
+      {/* I filtri valgono per tutte le schede: a sinistra le ipotesi del piano, in «Filtri avanzati» cosa entra
+          e quali movimenti guardare. */}
+      <div role="group" aria-label={tr("Filtri del previsionale")} className="print:hidden">
+      <BarraElenco
+        label={tr("Filtri")}
+        classeFiltri="max-sm:flex-wrap"
+        destra={<>
           <Button
             variant="outline"
             size="sm"
@@ -942,18 +941,15 @@ export function ForecastWorkspace({
                 })
               : ""}
           </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={resetFilters}
-            className={cn(BOTTONE_SECONDARIO, "ml-auto text-muted-foreground")}
-          >
+          <Button variant="ghost" size="sm" onClick={resetFilters} title={tr("Azzera filtri")} className={cn(BOTTONE_SECONDARIO, "text-muted-foreground")}>
             <RotateCcw aria-hidden />
-            <span className="max-2xl:sr-only">{tr("Azzera filtri")}</span>
+            <span className="max-xl:sr-only">{tr("Azzera filtri")}</span>
           </Button>
-        </div>
+        </>}
+        sotto={<>
         <div id="forecast-advanced" hidden={!advanced}>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 p-3">
+          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2">
+            {telefono && soglia}
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
@@ -1046,308 +1042,71 @@ export function ForecastWorkspace({
             </p>
           </div>
         </div>
+          {filtered && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {tr(
+                "Vista filtrata: il saldo parte dalla disponibilità di tutta l’azienda e somma solo i movimenti scelti.",
+              )}
+            </p>
+          )}
+        </>}
+      >
+        <VisteElenco
+          label={tr("Orizzonte previsione")}
+          valore={String(f.horizon)}
+          onCambia={(v) => {
+            const days = Number(v);
+            setPeriod(null);
+            setChartPeriod(null);
+            setGranularity(days > 90 ? "settimane" : "giorni");
+            setFilter({ giorni: days === 90 ? null : v });
+          }}
+          viste={HORIZONS.map((days) => ({
+            id: String(days),
+            nome: schermoStretto ? String(days) : tr("{days} giorni", { days: String(days) }),
+            aria: tr("{days} giorni", { days: String(days) }),
+          }))}
+        />
+          <label className="min-w-0 max-sm:grow">
+            <span className="sr-only">{tr("Incassi")}</span>
+            <UniformSelect
+              aria-label={tr("Scenario incassi")}
+              className={cn(selectClass, "w-auto max-w-[210px] max-sm:w-full")}
+              value={f.scenario}
+              onChange={(e) =>
+                setFilter({
+                  scenario:
+                    e.target.value === "puntuali" ? null : e.target.value,
+                })
+              }
+            >
+              <option value="puntuali">{tr("Incassi puntuali")}</option>
+              <option value="reale" disabled={delay.days == null}>
+                {delay.days == null
+                  ? tr("Ritardo medio reale (non disponibile)")
+                  : tr("Ritardo medio reale ({days} giorni)", {
+                      days: String(delay.days ?? ""),
+                    })}
+              </option>
+              <option value="15">{tr("Incassi +15 giorni")}</option>
+              <option value="30">{tr("Incassi +30 giorni")}</option>
+            </UniformSelect>
+          </label>
+          {!telefono && soglia}
+      </BarraElenco>
       </div>
-      {filtered && (
-        <p className="text-xs text-muted-foreground">
-          {tr(
-            "Vista filtrata: il saldo parte dalla disponibilità di tutta l’azienda e somma solo i movimenti scelti.",
-          )}
-        </p>
-      )}
-      {(bankNote || data.opening.warning) && (
-        <p
-          role="status"
-          className="rounded-lg border border-warning/50 bg-warning/10 px-3 py-2 text-sm"
-        >
-          {data.opening.warning || bankNote}{" "}
-          <Link className="font-semibold underline" to="/azienda/tesoreria">
-            {tr("Apri Tesoreria")}
-          </Link>
-        </p>
-      )}
-
-      <aside
-        aria-label={tr("Qualità della previsione")}
-        className={cn(
-          // Da telefono resta l'avviso, senza il conto delle fonti.
-          "rounded-xl border px-3 py-2",
-          incomplete ||
-            data.opening.cents === null ||
-            projection.undated.length ||
-            projection.possibleDuplicates.length
-            ? "border-amber-200 bg-amber-50/50 dark:border-amber-500/30 dark:bg-amber-500/10"
-            : "border-blue-200 bg-blue-50/30 dark:border-blue-500/30 dark:bg-blue-500/10",
-        )}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="mr-1">
-            <h2 className="text-sm font-semibold">
-              {incomplete ||
-              data.opening.cents === null ||
-              projection.undated.length ||
-              projection.possibleDuplicates.length
-                ? tr("Previsione da verificare")
-                : tr("Fonti caricate · verifica le ipotesi")}
-            </h2>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className={BOTTONE_SECONDARIO}
-            disabled={!projection.undated.length}
-            onClick={() => openMovements("senza-data")}
-          >
-            {tr("{n} senza data", { n: projection.undated.length })}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className={BOTTONE_SECONDARIO}
-            disabled={!projection.possibleDuplicates.length}
-            onClick={() => openMovements("doppioni")}
-          >
-            {tr("{n} possibili doppioni", {
-              n: projection.possibleDuplicates.length,
-            })}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className={BOTTONE_SECONDARIO}
-            disabled={!estimatesIncluded.length}
-            onClick={() => openMovements("stime")}
-          >
-            {tr("{n} stime incluse", { n: estimatesIncluded.length })}
-          </Button>
-          {(!f.overdueIn || !f.overdueOut) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className={BOTTONE_SECONDARIO}
-              onClick={() => setFilter({ scheda: "da-sistemare" })}
-            >
-              {tr("Scaduti esclusi: {n}", {
-                n:
-                  (!f.overdueIn ? overdueIncome.length : 0) +
-                  (!f.overdueOut ? overdueExpense.length : 0),
-              })}
-            </Button>
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cn(BOTTONE_SECONDARIO, "ml-auto")}
-            onClick={() => setFilter({ scheda: "fonti" })}
-          >
-            {tr("Fonti e ipotesi")}
-            {data.warnings.length ? ` · ${data.warnings.length}` : ""}
-          </Button>
-        </div>
-        {!!projection.undated.length && (
-          <p className="mt-2 text-xs max-sm:sr-only">
-            {tr(
-              "Senza data, fuori piano: entrate {in} · uscite {out}. Importi esposti separatamente, non compensati.",
-              {
-                in: String(money(movementTotals(projection.undated).in) ?? ""),
-                out: String(
-                  money(movementTotals(projection.undated).out) ?? "",
-                ),
-              },
-            )}
-          </p>
-        )}
-        {!!estimatesIncluded.length && (
-          <p className="mt-1 text-xs text-muted-foreground max-sm:sr-only">
-            {tr("Stime nel piano: entrate {in} · uscite {out}.", {
-              in: String(money(movementTotals(estimatesIncluded).in) ?? ""),
-              out: String(money(movementTotals(estimatesIncluded).out) ?? ""),
-            })}
-          </p>
-        )}
-        {f.scenario === "reale" && delay.days === null && (
-          <p role="status" className="mt-1 text-xs text-amber-900">
-            {tr(
-              "Storico insufficiente: il ritardo reale non è disponibile. Il grafico usa il piano puntuale, non un ritardo misurato di zero giorni.",
-            )}
-          </p>
-        )}
-      </aside>
-
-      <Tabs
-        value={f.tab === "scenari" && !puoVedereScenari ? "panoramica" : f.tab}
-        onValueChange={(tab) =>
-          setFilter({ scheda: tab === "panoramica" ? null : tab })
-        }
-      >
-        <div className="-mx-3 overflow-x-auto px-3 sm:mx-0 sm:px-0 print:hidden">
-          <div className="flex flex-wrap items-start gap-2">
-            <TabsList className="h-auto w-max justify-start rounded-xl p-1">
-              {TABS.filter(
-                ([key]) => !["settimane", "incassato", "fonti"].includes(key) && (key !== "scenari" || puoVedereScenari),
-              ).map(([value, label]) => (
-                <TabsTrigger
-                  key={value}
-                  value={value}
-                  className="min-h-9 rounded-lg px-3 text-xs font-semibold"
-                >
-                  {tr(label)}
-                  {value === "da-sistemare" &&
-                    projection.undated.length +
-                      projection.possibleDuplicates.length >
-                      0 && (
-                      <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-[10px] text-amber-900">
-                        {projection.undated.length +
-                          projection.possibleDuplicates.length}
-                      </span>
-                    )}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-            <details
-              open={["settimane", "incassato", "fonti"].includes(f.tab)}
-              className="rounded-lg bg-muted/50 px-3 py-2"
-            >
-              <summary className="cursor-pointer text-sm">
-                {tr("Dettagli e fonti")}
-              </summary>
-              <TabsList className="mt-2 h-auto flex-wrap">
-                {TABS.filter(([key]) =>
-                  ["settimane", "incassato", "fonti"].includes(key),
-                ).map(([value, label]) => (
-                  <TabsTrigger
-                    key={value}
-                    value={value}
-                    className="min-h-8 text-xs"
-                  >
-                    {tr(label)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </details>
-          </div>
-        </div>
 
         {/* ── Panoramica ── */}
-        <TabsContent value="panoramica" className="mt-4 space-y-4">
+        <TabsContent value="panoramica" className="mt-0 space-y-3">
           <LiquidityWindows movements={movements} opening={data.opening.cents} today={data.today} scenario={scenario}
             partial={filtered || !!data.issues.length || !!projection.undated.length}
-            select={(days,delay)=>{
+            select={(days)=>{
               setPeriod(null);
               setChartPeriod(null);
-              if (days) setGranularity("giorni");
-              setFilter(days ? {giorni:String(days)} : {scenario:delay ? String(delay) : null});
+              setGranularity("giorni");
+              setFilter({giorni:String(days)});
             }} />
-          {issues}
-          <div className="grid min-w-0 grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5 xl:gap-3">
-            {(
-              [
-                [
-                  tr("Disponibilità oggi"),
-                  data.opening.cents,
-                  Wallet,
-                  data.opening.source === "banca"
-                    ? data.opening.updatedAt
-                      ? tr("Banca · al {data}", {
-                          data: shortDate(data.opening.updatedAt),
-                        })
-                      : tr("Banca")
-                    : data.opening.source === "prima-nota"
-                      ? tr("Prima Nota · saldo fino a oggi")
-                      : tr("Collega un conto o completa la Prima Nota"),
-                  "bg-primary text-primary-foreground",
-                  null,
-                ],
-                [
-                  tr("Entrate"),
-                  projection.income,
-                  TrendingUp,
-                  countLabel(
-                    projection.included.filter((m) => m.direction === "in")
-                      .length,
-                  ),
-                  "bg-card [&_svg]:text-emerald-600",
-                  "entrate-piano",
-                ],
-                [
-                  tr("Uscite"),
-                  projection.expense,
-                  TrendingDown,
-                  countLabel(
-                    projection.included.filter((m) => m.direction === "out")
-                      .length,
-                  ),
-                  "bg-card [&_svg]:text-orange-600",
-                  "uscite-piano",
-                ],
-                [
-                  tr("Saldo finale"),
-                  projection.finalBalance,
-                  Landmark,
-                  fullDate(endDate),
-                  "bg-card [&_svg]:text-primary",
-                  "piano",
-                ],
-                [
-                  tr("Ti mancano"),
-                  projection.need,
-                  projection.need ? AlertTriangle : ShieldCheck,
-                  tr("per restare sopra {soglia}", {
-                    soglia: money(f.threshold),
-                  }),
-                  unknown
-                    ? "bg-muted"
-                    : projection.need
-                      ? "bg-red-50 text-red-950 border-red-200 dark:bg-red-950 dark:text-red-100"
-                      : "bg-card [&_svg]:text-emerald-600",
-                  null,
-                ],
-              ] as const
-            ).map(([label, value, Icon, note, color, target], i) => {
-              const style = cn(
-                "flex min-w-0 flex-col justify-between gap-1 rounded-2xl border p-3 text-left shadow-sm sm:p-4",
-                color,
-                i === 0 && "max-md:col-span-2",
-                i === 4 && "md:col-span-2 xl:col-span-1",
-              );
-              const body = (
-                <>
-                  <span className="flex w-full items-center justify-between gap-1 text-xs font-medium">
-                    <span>{label}</span>
-                    <Icon className="size-4 shrink-0" aria-hidden />
-                  </span>
-                  <strong className="my-1 text-lg tracking-tight tabular-nums [overflow-wrap:anywhere] 2xl:text-xl">
-                    {money(value)}
-                  </strong>
-                  <span className="flex w-full items-center justify-between text-xs opacity-80">
-                    {note}
-                    {target && <ArrowRight className="size-3" />}
-                  </span>
-                </>
-              );
-              return target ? (
-                <button
-                  key={i}
-                  type="button"
-                  aria-label={[label, money(value), note].join(" ")}
-                  className={cn(
-                    style,
-                    "transition-colors hover:border-primary focus-visible:ring-2",
-                  )}
-                  onClick={() => openMovements(target)}
-                >
-                  {body}
-                </button>
-              ) : (
-                <div key={i} className={style}>
-                  {body}
-                </div>
-              );
-            })}
-          </div>
-          {balanceNote && (
-            <p className="text-xs text-muted-foreground">{balanceNote}</p>
-          )}
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,26%)]">
+          <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,26%)]">
             <div className="min-w-0">
               <ForecastCashChart
                 rows={chartRows}
@@ -1370,9 +1129,8 @@ export function ForecastWorkspace({
             </div>
             <div
               className={cn(
-                "min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm max-xl:order-first",
+                "min-w-0 space-y-4 rounded-xl border bg-card p-4 max-xl:order-first",
                 negative && "border-red-300",
-                !negative && caution && "border-amber-300",
               )}
             >
               <div className="space-y-1">
@@ -1384,7 +1142,7 @@ export function ForecastWorkspace({
                       : negative
                         ? "bg-red-100 text-red-900"
                         : caution
-                          ? "bg-amber-100 text-amber-950"
+                          ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                           : "bg-emerald-100 text-emerald-900",
                   )}
                 >
@@ -1568,7 +1326,7 @@ export function ForecastWorkspace({
               });
             }}
           />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             <section
               aria-label={tr("Composizione delle uscite")}
               className="rounded-xl border bg-card p-3"
@@ -1609,7 +1367,7 @@ export function ForecastWorkspace({
               </p>
             </section>
             {usciteCategoria.length > 1 && (
-              <div className="rounded-2xl border bg-card p-4 shadow-sm">
+              <div className="rounded-xl border bg-card p-4">
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm font-semibold text-foreground">
                     {tr("Dove va la cassa")}
@@ -1736,8 +1494,7 @@ export function ForecastWorkspace({
           </div>
         </TabsContent>
 
-        {puoVedereScenari && <TabsContent value="scenari" className="mt-4 space-y-4">
-          {issues}
+        {puoVedereScenari && <TabsContent value="scenari" className="mt-0 space-y-3">
           <section
             className={cn(section, "overflow-hidden")}
             aria-label={tr("Confronto scenari di cassa")}
@@ -1903,8 +1660,7 @@ export function ForecastWorkspace({
         </TabsContent>}
 
         {/* ── Settimane ── */}
-        <TabsContent value="settimane" className="mt-4 space-y-3">
-          {issues}
+        <TabsContent value="settimane" className="mt-0 space-y-3">
           <div className={cn(section, "overflow-hidden")}>
             <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-sm">
@@ -1993,7 +1749,7 @@ export function ForecastWorkspace({
                 </tbody>
               </table>
             </div>
-            <div className="divide-y sm:hidden">
+            <div className="elenco-telefono divide-y sm:hidden">
               {weeks.map((w) => {
                 const below = w.minimum != null && w.minimum < f.threshold;
                 return (
@@ -2039,24 +1795,8 @@ export function ForecastWorkspace({
         </TabsContent>
 
         {/* ── Movimenti ── */}
-        <TabsContent value="movimenti" className="mt-4 space-y-3">
-          {issues}
-          <div className="flex flex-wrap items-center gap-2">
-            <UniformSelect
-              aria-label={tr("Movimenti da mostrare")}
-              className={cn(selectClass, "h-10 text-sm")}
-              value={view}
-              onChange={(e) => {
-                setView(e.target.value as MovementView);
-                setPeriod(null);
-              }}
-            >
-              {VIEWS.map(([value, label]) => (
-                <option key={value} value={value}>
-                  {tr(label)}
-                </option>
-              ))}
-            </UniformSelect>
+        <TabsContent value="movimenti" className="mt-0 space-y-3">
+          {(period || Object.keys(overrides).length > 0) && <div className="flex flex-wrap items-center gap-2">
             {period && (
               <span className="flex items-center gap-1 text-sm">
                 {tr("Periodo {inizio} – {fine}", {
@@ -2084,10 +1824,27 @@ export function ForecastWorkspace({
                 })}
               </Button>
             )}
-          </div>
+          </div>}
           <MovementList
             exportMovements={exportMovements}
             key={`${view}:${period?.start ?? ""}`}
+            viste={
+            <UniformSelect
+              aria-label={tr("Movimenti da mostrare")}
+              className={cn(selectClass, "w-auto max-w-[190px]")}
+              value={view}
+              onChange={(e) => {
+                setView(e.target.value as MovementView);
+                setPeriod(null);
+              }}
+            >
+              {VIEWS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {tr(label)}
+                </option>
+              ))}
+            </UniformSelect>
+            }
             rows={listRows}
             today={data.today}
             overrides={overrides}
@@ -2110,8 +1867,7 @@ export function ForecastWorkspace({
         </TabsContent>
 
         {/* ── Da sistemare ── */}
-        <TabsContent value="da-sistemare" className="mt-4 space-y-3">
-          {issues}
+        <TabsContent value="da-sistemare" className="mt-0 space-y-3">
           <div className={cn(section, "divide-y")}>
             {todo.every((t) => !t.rows.length) ? (
               <EmptyState
@@ -2161,14 +1917,18 @@ export function ForecastWorkspace({
         </TabsContent>
 
         {/* ── Incassato ── */}
-        <TabsContent value="incassato" className="mt-4 space-y-3">
-          {issues}
-          <IncassatoTab exportMovements={exportMovements} data={data} delay={delay} />
+        <TabsContent value="incassato" className="mt-0 space-y-3">
+          <MovementList
+            exportMovements={exportMovements}
+            rows={incassatoRecente(data)}
+            today={data.today}
+            collected
+            emptyHint={tr("Nessun incasso registrato negli ultimi 12 mesi: registra gli incassi in Prima Nota o sulle rate.")}
+          />
         </TabsContent>
 
         {/* ── Fonti e ipotesi ── */}
-        <TabsContent value="fonti" className="mt-4 space-y-3">
-          {issues}
+        <TabsContent value="fonti" className="mt-0 space-y-3">
           <div className={cn(section, "space-y-3 p-4 text-sm leading-relaxed")}>
             <div>
               <h2 className="font-semibold">{tr("Cosa entra nel piano")}</h2>
@@ -2273,52 +2033,71 @@ export function ForecastWorkspace({
             </p>
           </div>
         </TabsContent>
+  </>;
+  // Dentro Tesoreria il titolo e la barra delle schede ci sono già: qui restano le sue sezioni.
+  if (dentroTesoreria) return (
+    <div className="min-w-0 space-y-3 pb-8" data-testid="forecast-workspace">
+      <Tabs value={f.tab} onValueChange={scegliScheda} className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
+          <TabsList className="h-auto max-w-full justify-start overflow-x-auto [&::-webkit-scrollbar]:hidden">
+            {TABS.map(([value, label]) => <TabsTrigger key={value} value={value} className="text-xs">{tr(label)}</TabsTrigger>)}
+          </TabsList>
+          <ComandiPagina azioni={comandi} />
+        </div>
+        {corpo}
       </Tabs>
+    </div>
+  );
+  return (
+    <div className="min-w-0" data-testid="forecast-workspace">
+      <PaginaAzienda
+        titolo={tr("Previsionale di cassa")}
+        icona={TrendingUp}
+        schede={{
+          label: tr("Previsionale di cassa"),
+          voci: TABS.filter(([id]) => id !== "scenari" || puoVedereScenari).map(([id, label, icon]) => ({ id, label: tr(label), icon })),
+          scelta: f.tab,
+          onCambia: scegliScheda,
+          fitta: true,
+        }}
+        azioni={comandi}
+      >
+        {corpo}
+      </PaginaAzienda>
     </div>
   );
 }
 
-function IncassatoTab({
-  exportMovements,
+const incassatoRecente = (data: ForecastDataset) => data.collected.filter(
+  (m) => m.date && m.date >= moveDay(data.today, -366) && m.date <= data.today,
+);
+
+function NumeriIncassato({
   data,
   delay,
+  avvisi,
 }: {
-  exportMovements: boolean;
   data: ForecastDataset;
   delay: { days: number | null; samples: number };
+  avvisi: ReactNode;
 }) {
   const t = useT();
-  const collected = data.collected.filter(
-    (m) =>
-      m.date && m.date >= moveDay(data.today, -366) && m.date <= data.today,
-  );
+  const telefono = useIsMobile(640);
+  const collected = incassatoRecente(data);
   const month = sum(
     collected.filter((m) => m.date?.slice(0, 7) === data.today.slice(0, 7)),
   );
+  const ritardo = delay.days == null ? t("Non disponibile") : t("{days} giorni", { days: delay.days });
+  if (telefono) return <KpiMobili voci={[
+    { label: t("Incassato nel mese"), valore: money(month), tono: "text-[color:var(--blu)]" },
+    { label: t("Ritardo medio reale"), valore: ritardo, tono: "text-[color:var(--blu)]" },
+  ]} coda={avvisi} />;
   return (
-    <>
-      <div className={cn(section, "grid grid-cols-2 divide-x")}>
-        <Metric
-          label={t("Incassato nel mese")}
-          value={money(month)}
-          detail={t("Importi registrati, senza ripetere lo stesso pagamento")}
-        />
-        <Metric
-          label={t("Ritardo medio reale")}
-          value={
-            delay.days == null ? t("Non disponibile") : t("{days} giorni", { days: delay.days })
-          }
-          detail={t("{n} incassi con scadenza collegata · ultimi 12 mesi", { n: delay.samples })}
-        />
-      </div>
-      <MovementList
-        exportMovements={exportMovements}
-        rows={collected}
-        today={data.today}
-        collected
-        emptyHint={t("Nessun incasso registrato negli ultimi 12 mesi: registra gli incassi in Prima Nota o sulle rate.")}
-      />
-    </>
+    <OperationalSummary compatto fascia label={t("Incassato")} title={t("Riepilogo")} icon={HandCoins}>
+      <OperationalSummaryMetric label={t("Incassato nel mese")} value={money(month)} tone="blue" hint={t("Importi registrati, senza ripetere lo stesso pagamento")} />
+      <OperationalSummaryMetric label={t("Ritardo medio reale")} value={ritardo} tone="blue" hint={t("{n} incassi con scadenza collegata · ultimi 12 mesi", { n: delay.samples })} />
+      {avvisi}
+    </OperationalSummary>
   );
 }
 
@@ -2331,8 +2110,11 @@ function MovementList({
   overrides = {},
   onMove,
   emptyHint,
+  viste,
 }: {
   exportMovements: boolean;
+  /** Quale elenco guardare: prima degli altri filtri della tabella. */
+  viste?: ReactNode;
   rows: ForecastMovement[];
   today: string;
   collected?: boolean;
@@ -2481,8 +2263,8 @@ function MovementList({
     ) : null;
   return (
     <div className={cn(section, "overflow-hidden")}>
-      <div className="flex flex-col gap-2 border-b p-3 sm:flex-row sm:items-center">
-        <div className="relative flex-1">
+      <div className="flex flex-col gap-2 border-b p-2.5 lg:flex-row lg:items-center">
+        <div className="relative lg:w-72">
           <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
           <Input
             aria-label={t("Cerca nei movimenti")}
@@ -2496,6 +2278,7 @@ function MovementList({
           />
         </div>
         <div className="flex flex-wrap gap-2">
+          {viste}
           {!collected && (
             <UniformSelect
               aria-label={t("Direzione movimenti")}
@@ -2527,7 +2310,7 @@ function MovementList({
             size="sm"
             onClick={exportView}
             disabled={!filtered.length}
-            className={BOTTONE_SECONDARIO}
+            className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
             title={t("Esporta tutti i movimenti che corrispondono ai filtri, anche nelle altre pagine")}
           >
             <Download aria-hidden />

@@ -55,7 +55,7 @@ export function SintesiOfferte({fornitori,confronti,coperture,numero,apri}:Props
           <span className="text-xs text-muted-foreground">{f.giorni_consegna==null?t("Consegna da definire"):
             f.giorni_consegna===0?t("Consegna in giornata"):
             f.giorni_consegna===1?t("Consegna in 1 giorno"):t("Consegna in {n} giorni",{n:f.giorni_consegna})}</span>
-          <span className={"text-right text-xs "+(!c.confrontabile?"text-amber-800":c.totale===minimo?"text-emerald-800":"text-muted-foreground")}>
+          <span className={"text-right text-xs "+(!c.confrontabile?"text-orange-800":c.totale===minimo?"text-emerald-800":"text-muted-foreground")}>
             {!c.confrontabile?t("Da verificare"):valide.length===1?t("Confrontabile"):
               c.totale===minimo?t("Prezzo minimo"):"+"+formatCurrency(c.totale!-minimo)}
           </span>

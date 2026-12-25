@@ -157,7 +157,7 @@ export function ArrivoMerceEntryDialog({
         onClick={() => scegli(o.id)}
         className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left transition-colors hover:bg-muted/50 sm:flex"
       >
-        <span className="truncate text-sm font-semibold sm:w-28 sm:shrink-0">{o.oda_number || t("Ordine senza numero")}</span>
+        <span className="whitespace-nowrap text-sm font-semibold sm:min-w-28 sm:shrink-0">{o.oda_number || t("Ordine senza numero")}</span>
         <span className="col-span-2 row-start-2 min-w-0 flex-1 truncate text-sm text-muted-foreground">
           {o.fornitore || "—"}
           {o.commessa && <> · {t("Commessa {commessa}", { commessa: String(o.commessa ?? "") })}</>}
@@ -171,7 +171,7 @@ export function ArrivoMerceEntryDialog({
         {o.senzaRighe ? (
           <Badge variant="outline" className="w-fit shrink-0 px-1.5 py-0 text-[11px] font-normal text-muted-foreground">{t("senza righe")}</Badge>
         ) : (
-          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-700"}`}>
+          <Badge variant="outline" className={`w-fit shrink-0 px-1.5 py-0 text-[11px] font-medium ${o.status === "parziale" ? "border-orange-200 bg-orange-50 text-orange-800" : "border-border bg-muted text-foreground"}`}>
             {t("{righeMancanti} da ricevere", { righeMancanti: String(o.righeMancanti ?? "") })}
           </Badge>
         )}
@@ -185,7 +185,7 @@ export function ArrivoMerceEntryDialog({
       <DialogContent struttura="scorrevole" ampiezza="modulo" className="sm:!max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <ArrowDownToLine className="h-7 w-7 rounded-md bg-eic-navy-deep p-1.5 text-white" aria-hidden /> {t("Registra arrivo merce")}
+            <ArrowDownToLine className="h-7 w-7 rounded-md bg-orange-50 p-1.5 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" aria-hidden /> {t("Registra arrivo merce")}
           </DialogTitle>
           <DialogDescription>
             {t("Seleziona un ordine per ricevere le quantità mancanti oppure registra un carico libero.")}
@@ -206,7 +206,7 @@ export function ArrivoMerceEntryDialog({
             </div>
           )}
           {ordini.some((order) => order.status === "bozza") && <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700" aria-pressed={includeDrafts} onClick={() => setIncludeDrafts((current) => !current)}>{includeDrafts ? t("Nascondi bozze") : t("Mostra anche le bozze ({n})", { n: ordini.filter((order) => order.status === "bozza").length })}</Button>}
-          <Button variant="outline" size="sm" className="h-10 border-eic-navy-deep px-3 text-sm font-medium text-eic-navy-deep sm:h-9" onClick={libero}>
+          <Button variant="outline" size="sm" className="h-10 px-3 text-sm font-medium sm:h-9" onClick={libero}>
             {t("Non c'è un ordine — carico libero")}
           </Button>
         </div>

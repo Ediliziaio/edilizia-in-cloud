@@ -1,6 +1,6 @@
 // Bundle dei soli costruttori del wizard. Esclude il caricatore browser
 // dell’archivio condizioni, consultato dal gestionale in fase di stampa.
-import { build } from "esbuild";
+import { build } from "./pacchetti-generati.mjs";
 import { resolve } from "node:path";
 const costruttori = { bagni:"Bgn", ristrutturazione:"Rst", tetti:"Tetti", climatizzazione:"Clm",
   elettrico:"Elt", termoidraulico:"Idr", pavimenti:"Pav", piscine:"Psc", serramenti:"Serramenti" };
@@ -57,6 +57,10 @@ const computi=`
           prezzo_vendita_salvato:contenuto!==undefined?r.vendita??null:null,prezzo_listino_archiviato:contenuto!==undefined?r.venditaAziendale??null:null};
       });
     }
+    export {calcolaVoce,arrotondaDecimale} from "@/lib/computo/editorNativo";
+    export {preparaComputoMcp} from "@/lib/computo/bozzaDaAssistente";
+    export {dettaglioComputoMcp,revisioneComputoMcp} from "@/lib/computo/revisioneDaAssistente";
+    export {percorsoComputoNativo} from "@/lib/computo/percorsiComputo";
 `;
 await build({
   preserveSymlinks:true,

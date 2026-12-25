@@ -122,7 +122,7 @@ export function TicketMerceCard({
               })
             }
           >
-            <SelectTrigger className={merceStato === "arrivata_parziale" ? "border-red-300 text-red-700" : undefined}>
+            <SelectTrigger className={merceStato === "arrivata_parziale" ? "border-red-300 text-red-700 dark:text-red-300" : undefined}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -134,7 +134,7 @@ export function TicketMerceCard({
           </Select>
 
           {merceStato === "arrivata_parziale" && (
-            <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3">
+            <div className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 dark:border-red-500/30 dark:bg-red-500/10">
               <div className="flex items-center gap-2 text-xs font-semibold text-red-800">
                 <AlertTriangle className="h-3.5 w-3.5" /> {t("Bolla incompleta: cosa manca")}
               </div>
@@ -149,7 +149,7 @@ export function TicketMerceCard({
                 }}
                 placeholder={t("Es. mancano 2 maniglie e la guarnizione inferiore")}
                 rows={2}
-                className="border-red-200 bg-white focus-visible:ring-red-400"
+                className="border-red-200 bg-white focus-visible:ring-red-400 dark:border-red-500/30 dark:bg-white/5"
               />
               {(ticket?.merce_mancante ?? "") !== mancante && (
                 <Button
@@ -178,7 +178,7 @@ export function TicketMerceCard({
         {!canViewPurchases ? null : isLoading ? (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
         ) : isError ? (
-          <p role="alert" className="text-xs text-amber-700">{t("Non riesco a caricare gli ordini.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
+          <p role="alert" className="text-xs text-allerta-700 dark:text-allerta-300">{t("Non riesco a caricare gli ordini.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
         ) : ordini.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {t("Nessun materiale ordinato per questa assistenza.")}

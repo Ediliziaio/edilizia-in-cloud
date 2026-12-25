@@ -2,6 +2,8 @@ import { useState, useCallback, memo } from "react";
 import { Plus, Trash2, ChevronDown, PackageSearch, Copy, GripVertical, AlertTriangle, Calculator, Scale } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,8 +15,9 @@ import {
   altrePrestazioniDalleRighe, causaliConValoreBeni, contoDalTotaleConcordato, contoDalValoreBeni, righeConBeniSignificativi,
   type ContoDalTotale,
 } from "@/lib/fatturazione/beniSignificativi";
+import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
-import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { numeroConSegno, numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { NATURE_IVA } from "@/types/fatturazione";
 import type { RigaDocumento, ArticoloNative } from "@/types/fatturazione";
 import type { EditorState, Action } from "./useEditorState";
@@ -48,6 +51,15 @@ function calcoloInverso(prezzoLordo: number, aliquotaStr: string): number {
   const aliquota = parseFloat(aliquotaStr) || 0;
   if (aliquota === 0) return prezzoLordo;
   return Math.round((prezzoLordo / (1 + aliquota / 100)) * 10000) / 10000;
+}
+
+/** Il lordo di un netto tenuto a quattro decimali: 7,377 al 22% viene da 9, non da 8,9999. */
+function lordoDi(netto: number, aliquotaStr: string): number {
+  const aliquota = parseFloat(aliquotaStr) || 0;
+  if (aliquota === 0) return netto;
+  const lordo = netto * (1 + aliquota / 100);
+  const tondo = (parti: number) => Math.round(lordo * parti) / parti;
+  return [100, 1000].map(tondo).find((x) => calcoloInverso(x, aliquotaStr) === netto) ?? tondo(10000);
 }
 
 // «a corpo» (16/11/2026, chiesto da un'azienda mentre emetteva una fattura): in edilizia è la
@@ -177,10 +189,12 @@ function SortableRowImpl({
 
   const [nome, ...resto] = (riga.descrizione ?? "").split("\n");
   const dettaglio = resto.join(" ").trim();
+  // Chiusa la riga, il campo da correggere non si vede: lo dice lei.
+  const daCorreggere = [riga.quantita, riga.prezzo_unitario, riga.sconto_percentuale].some((n) => Number.isNaN(n));
 
   if (!aperta) {
     return (
-      <div ref={setNodeRef} style={style}>
+      <div ref={setNodeRef} style={style} data-riga={index}>
         <div
           className={`mb-2 flex items-center gap-3 rounded-lg border px-3 py-2.5 transition-colors hover:border-primary/40 ${isDragging ? "bg-muted/40" : "bg-card"}`}
         >
@@ -195,15 +209,19 @@ function SortableRowImpl({
               </span>
               <span className="block truncate text-[11px] text-muted-foreground">
                 {/* Al telefono l'importo sta sotto il nome: in colonna il nome restava di tre lettere. */}
-                <span className="font-semibold tabular-nums text-foreground sm:hidden">{formatCurrency(riga.imponibile ?? riga.totale_riga)} · </span>
+                {daCorreggere
+                  ? <span className="font-semibold text-destructive sm:hidden">{t("Numero non valido")} · </span>
+                  : <span className="font-semibold tabular-nums text-foreground sm:hidden">{formatCurrency(riga.imponibile ?? riga.totale_riga)} · </span>}
                 {riga.codice_articolo ? `${riga.codice_articolo} · ` : ""}{provenienzaDdt ? `${provenienzaDdt} · ` : ""}{dettaglio || t("Nessuna descrizione")}
               </span>
             </span>
-            <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">
-              {riga.quantita} {riga.unita_misura} · {riga.prezzo_da_definire ? t("Prezzo da definire") : formatCurrency(riga.prezzo_unitario)}
-            </span>
+            {daCorreggere
+              ? <span className="hidden shrink-0 text-xs text-destructive sm:block">{t("Numero non valido")}</span>
+              : <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:block">
+                {testoDelNumero(riga.quantita)} {riga.unita_misura} · {riga.prezzo_da_definire ? t("Prezzo da definire") : formatCurrency(riga.prezzo_unitario)}
+              </span>}
             <span className="hidden w-14 shrink-0 text-right text-xs text-muted-foreground sm:block">{ivaDisplayLabel(riga)} IVA</span>
-            <span className="hidden w-24 shrink-0 text-right text-sm font-semibold tabular-nums sm:block">{riga.prezzo_da_definire ? "—" : formatCurrency(riga.imponibile ?? riga.totale_riga)}</span>
+            <span className="hidden w-24 shrink-0 text-right text-sm font-semibold tabular-nums sm:block">{riga.prezzo_da_definire || daCorreggere ? "—" : formatCurrency(riga.imponibile ?? riga.totale_riga)}</span>
           </button>
           {!disabled && (
             <div className="flex shrink-0 items-center">
@@ -217,7 +235,7 @@ function SortableRowImpl({
   }
 
   return (
-    <div ref={setNodeRef} style={style}>
+    <div ref={setNodeRef} style={style} data-riga={index}>
         {/* Card grande con 2 colonne interne — replica Fatture in Cloud:
             LEFT col: Codice + Nome prodotto + Descrizione + Categoria
             RIGHT col: Qtà + U.M. + Prezzo netto + Sc.% + IVA + Importo totale
@@ -251,7 +269,7 @@ function SortableRowImpl({
                   per riga (Codice+Descrizione, Quantita'+U.M., Prezzo+Importo). */}
               {riga.prezzo_da_definire && <p className="mb-2 text-xs text-amber-700">{t("Prezzo da definire: la bozza si salva. Completa il prezzo prima di emettere la fattura.")}</p>}
               {riga.origine_ddt_id && <p className="mb-2 text-xs text-muted-foreground">{provenienzaDdt || t("Riga importata da DDT")}. {t("Quantità e unità devono corrispondere alla consegna.")}</p>}
-              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 lg:grid-cols-[5.5rem_minmax(0,1fr)_4.5rem_5rem_7rem_auto]">
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] gap-2 lg:grid-cols-[5.5rem_minmax(0,1fr)_5.5rem_5rem_7rem_auto]">
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground font-normal">{t("Codice")}</Label>
                   <Input
@@ -276,18 +294,13 @@ function SortableRowImpl({
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground font-normal">{t("Quantità")}</Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    max="1000000"
+                  {/* Un type="number" svuotava il campo al punto di «1.250» (23/12/2026): arrivava
+                      250, salvato da solo dopo due secondi e poi inviato allo SDI. */}
+                  <CampoDecimale
                     value={riga.quantita}
-                    // 2026-05-27 (Form UX audit): parseDecimalIT gestisce
-                    // "9,50" (IT) e "1.234,56" (IT migliaia). Prima
-                    // parseFloat("1.234,56") ritornava 1.234 → totale
-                    // fattura sbagliato di 1233€, autosalvato e inviato a SDI.
-                    onChange={(e) => onUpdate(index, "quantita", parseDecimalIT(e.target.value))}
-                    className="h-8 text-sm text-right tabular-nums"
+                    onCommit={(...letto) => onUpdate(index, "quantita", numeroDelCampo(...letto))}
+                    className="h-8 px-2 text-sm text-right tabular-nums"
+                    aria-label={t("Quantità")}
                     disabled={disabled}
                   />
                 </div>
@@ -310,29 +323,20 @@ function SortableRowImpl({
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground font-normal">{prezziLordi ? t("Lordo") : t("Prezzo")}</Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.0001"
-                    min="0"
-                    max="1000000"
-                    value={
-                      riga.prezzo_da_definire ? "" : prezziLordi
-                        ? Math.round(riga.prezzo_unitario * (1 + (parseDecimalIT(riga.aliquota_iva)) / 100) * 10000) / 10000
-                        : riga.prezzo_unitario
-                    }
-                    // 2026-05-27 (Form UX audit): parseDecimalIT IT-aware.
-                    onChange={(e) => {
-                      const v = parseDecimalIT(e.target.value);
-                      onUpdate(index, "prezzo_da_definire", e.target.value.trim() === "");
-                      onUpdate(index, "prezzo_unitario", prezziLordi ? calcoloInverso(v, riga.aliquota_iva) : v);
+                  <CampoDecimale
+                    value={riga.prezzo_da_definire ? null : prezziLordi ? lordoDi(riga.prezzo_unitario, riga.aliquota_iva) : riga.prezzo_unitario}
+                    onCommit={(v, nonSiLegge) => {
+                      const prezzo = numeroDelCampo(v, nonSiLegge);
+                      onUpdate(index, "prezzo_da_definire", v === null && !nonSiLegge);
+                      onUpdate(index, "prezzo_unitario", prezziLordi ? calcoloInverso(prezzo, riga.aliquota_iva) : prezzo);
                     }}
-                    className="h-8 text-sm text-right tabular-nums"
+                    className="h-8 px-2 text-sm text-right tabular-nums"
+                    aria-label={prezziLordi ? t("Lordo") : t("Prezzo")}
                     disabled={disabled}
                   />
                 </div>
-                {/* Actions inline su una sola riga, allineate alla baseline degli input */}
-                <div className="self-end flex items-center gap-0.5 pb-0.5">
+                {/* Azioni all'altezza dei campi, ferme anche quando sotto un campo compare «Numero non valido». */}
+                <div className="mt-7 flex h-8 items-center gap-0.5 self-start">
                   <Button variant="ghost" size="icon" className="h-9 w-9 md:h-7 md:w-7" onClick={() => onToggle(riga.id)} aria-label={t("Chiudi riga")} title={t("Chiudi la riga")}>
                     <ChevronDown className="h-4 w-4 rotate-180 text-muted-foreground" />
                   </Button>
@@ -371,15 +375,11 @@ function SortableRowImpl({
                   <div className="grid grid-cols-3 gap-2">
                     <div className="space-y-1">
                       <Label className="text-[10px] text-muted-foreground font-normal">{t("Sconto %")}</Label>
-                      <Input
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        min="0"
-                        max="100"
-                        value={riga.sconto_percentuale ?? ""}
-                        onChange={(e) => onUpdate(index, "sconto_percentuale", parseDecimalIT(e.target.value))}
-                        className="h-8 text-sm text-right tabular-nums"
+                      <CampoDecimale
+                        value={riga.sconto_percentuale}
+                        onCommit={(...letto) => onUpdate(index, "sconto_percentuale", numeroDelCampo(...letto))}
+                        className="h-8 px-2 text-sm text-right tabular-nums"
+                        aria-label={t("Sconto %")}
                         placeholder="0"
                         disabled={disabled}
                       />
@@ -438,7 +438,7 @@ function SortableRowImpl({
                 <div className="space-y-1">
                   <Label className="text-[10px] text-muted-foreground font-normal">{t("Importo totale")}</Label>
                   <div className="h-8 px-2 flex items-center justify-end text-sm font-semibold tabular-nums rounded-md border bg-muted/40">
-                    {formatCurrency(riga.totale_riga)}
+                    {daCorreggere ? "—" : formatCurrency(riga.totale_riga)}
                   </div>
                 </div>
                   </div>
@@ -556,7 +556,8 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
   const [calcoloInversoOpen, setCalcoloInversoOpen] = useState(false);
   const [calcoloLordo, setCalcoloLordo] = useState("");
   const [calcoloAliquota, setCalcoloAliquota] = useState("22");
-  const calcoloNetto = calcoloLordo ? calcoloInverso(parseFloat(calcoloLordo) || 0, calcoloAliquota) : null;
+  const calcoloLordoNum = numeroConSegno(calcoloLordo) ?? Number.NaN;
+  const calcoloNetto = Number.isNaN(calcoloLordoNum) ? null : calcoloInverso(calcoloLordoNum, calcoloAliquota);
   // Beni significativi (IVA 10% in manutenzione, DM 29/12/1999): vedi lib/fatturazione/beniSignificativi.ts
   // Si parte dal prezzo concordato (IVA inclusa), come si fa in cantiere: il valore dei beni ne risulta.
   const [bsOpen, setBsOpen] = useState(false);
@@ -566,15 +567,20 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
   const [bsValoreBeni, setBsValoreBeni] = useState("");
   const [bsAltro, setBsAltro] = useState("");
   const [bsRigaInfo, setBsRigaInfo] = useState(true);
-  const bsTotaleNum = parseDecimalIT(bsTotale) || 0;
-  const bsBeniNum = parseDecimalIT(bsValoreBeni) || 0;
-  const bsAltroManuale = parseDecimalIT(bsAltro) || 0;
+  const bsTotaleNum = numeroScritto(bsTotale) || 0;
+  const bsBeniNum = numeroScritto(bsValoreBeni) || 0;
+  const bsAltroManuale = numeroScritto(bsAltro) || 0;
+  // «8oo» non è «nessun'altra prestazione», e una riga da correggere conterebbe zero: il conto
+  // uscirebbe sbagliato, quindi non si fa.
+  const bsRigaDaCorreggere = numeriIlleggibili({ righe })[0]?.message;
+  const bsFermo = !!bsRigaDaCorreggere || Number.isNaN(numeroScritto(bsAltro));
   // Le altre prestazioni sono righe vere della fattura: il conto le legge da lì.
   // Se non ci sono ancora, si scrivono qui e diventano una riga.
   const bsAltreDalleRighe = altrePrestazioniDalleRighe(righe);
   const bsAltre = { al10: bsAltreDalleRighe.al10 + bsAltroManuale, al22: bsAltreDalleRighe.al22 };
   const bsConto: ContoDalTotale | null =
-    bsModo === "totale"
+    bsFermo ? null
+      : bsModo === "totale"
       ? (bsTotaleNum > 0 ? contoDalTotaleConcordato(bsTotaleNum, bsAltre) : null)
       : (bsBeniNum > 0 ? contoDalValoreBeni(bsBeniNum, bsAltre) : null);
   const bsCompleto = !!bsBeni.trim() && !!bsConto;
@@ -819,15 +825,18 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                 (le stesse impostazioni di «Opzioni avanzate»). */}
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline" size="sm" className="text-xs h-7">{t("+ Sconto sul totale{valore}", { valore: String(state.sconto_globale_percentuale ? ` (${state.sconto_globale_percentuale}%)` : "") })}</Button>
+                <Button variant="outline" size="sm" className={`text-xs h-7 ${Number.isNaN(state.sconto_globale_percentuale) ? "border-destructive text-destructive" : ""}`}>{t("+ Sconto sul totale{valore}", { valore: state.sconto_globale_percentuale ? ` (${testoDelNumero(state.sconto_globale_percentuale)}%)` : "" })}</Button>
               </PopoverTrigger>
               <PopoverContent className="w-56 p-3" align="start">
                 <label className="text-[10px] text-muted-foreground">{t("Sconto % sul totale")}</label>
-                <Input
-                  type="number" inputMode="decimal" min="0" max="100" step="0.01"
-                  value={state.sconto_globale_percentuale ?? ""}
-                  onChange={(e) => dispatch({ type: "SET_FIELD", field: "sconto_globale_percentuale", value: e.target.value === "" ? undefined : Math.min(100, Math.max(0, parseDecimalIT(e.target.value))) })}
+                <CampoDecimale
+                  value={state.sconto_globale_percentuale}
+                  onCommit={(v, nonSiLegge) => dispatch({
+                    type: "SET_FIELD", field: "sconto_globale_percentuale",
+                    value: v === null && !nonSiLegge ? undefined : Math.min(100, Math.max(0, numeroDelCampo(v, nonSiLegge))),
+                  })}
                   className="h-7 text-xs mt-0.5"
+                  aria-label={t("Sconto % sul totale")}
                   placeholder="0"
                 />
               </PopoverContent>
@@ -877,17 +886,17 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                   {bsModo === "totale" ? (
                     <div>
                       <label className="text-[10px] text-muted-foreground">{t("Totale concordato, IVA inclusa (€)")}</label>
-                      <Input inputMode="decimal" value={bsTotale} onChange={(e) => setBsTotale(e.target.value)} placeholder="27.500,00" className="h-7 text-xs mt-0.5" />
+                      <CampoNumeroIT testo={bsTotale} onTesto={setBsTotale} placeholder="27.500,00" className="h-7 text-xs mt-0.5" />
                     </div>
                   ) : (
                     <div>
                       <label className="text-[10px] text-muted-foreground">{t("Valore dei beni (€)")}</label>
-                      <Input inputMode="decimal" value={bsValoreBeni} onChange={(e) => setBsValoreBeni(e.target.value)} placeholder="2.000,00" className="h-7 text-xs mt-0.5" />
+                      <CampoNumeroIT testo={bsValoreBeni} onTesto={setBsValoreBeni} placeholder="2.000,00" className="h-7 text-xs mt-0.5" />
                     </div>
                   )}
                   <div>
                     <label className="text-[10px] text-muted-foreground">{t("Altre prestazioni al 10%: {al10} dalle righe già inserite", { al10: formatCurrency(bsAltreDalleRighe.al10) })}</label>
-                    <Input inputMode="decimal" value={bsAltro} onChange={(e) => setBsAltro(e.target.value)} placeholder="800,00" className="h-7 text-xs mt-0.5" />
+                    <CampoNumeroIT testo={bsAltro} onTesto={setBsAltro} placeholder="800,00" className="h-7 text-xs mt-0.5" />
                     <p className="mt-0.5 text-[10px] text-muted-foreground">{t("Solo se non le hai ancora inserite: le aggiungo come riga «Manodopera e altre prestazioni».")}</p>
                   </div>
                   <label className="flex items-center gap-1.5 text-[11px]">
@@ -905,7 +914,8 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                       )}
                     </div>
                   )}
-                  {bsModo === "totale" && bsTotaleNum > 0 && !bsConto && (
+                  {bsRigaDaCorreggere && <p className="text-[11px] text-destructive">{bsRigaDaCorreggere}</p>}
+                  {bsModo === "totale" && bsTotaleNum > 0 && !bsConto && !bsFermo && (
                     <p className="text-[11px] text-amber-700">{t("Il totale non basta nemmeno per le altre prestazioni: controlla gli importi.")}</p>
                   )}
                   <Button size="sm" className="w-full h-7 text-xs" disabled={!bsCompleto} onClick={addBeniSignificativi}>
@@ -927,12 +937,11 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                 <div className="space-y-2">
                   <div>
                     <label className="text-[10px] text-muted-foreground">{t("Prezzo IVA inclusa (€)")}</label>
-                    <Input
-                      type="number"
-                      step="0.01"
+                    <CampoNumeroIT
                       placeholder={t("es. 122,00")}
-                      value={calcoloLordo}
-                      onChange={(e) => setCalcoloLordo(e.target.value)}
+                      testo={calcoloLordo}
+                      onTesto={setCalcoloLordo}
+                      leggi={numeroConSegno}
                       className="h-7 text-xs mt-0.5"
                     />
                   </div>
@@ -952,7 +961,7 @@ export function EditorRigheSection({ state, dispatch, disabled }: Props) {
                       <p className="text-[10px] text-muted-foreground">{t("Prezzo netto")}</p>
                       <p className="text-base font-bold tabular-nums">{calcoloNetto.toLocaleString(intlCampo(), { minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: true })} €</p>
                       <p className="text-[10px] text-muted-foreground mt-0.5">
-                        IVA {calcoloAliquota}% = {formatCurrency((parseFloat(calcoloLordo) || 0) - calcoloNetto)}
+                        IVA {calcoloAliquota}% = {formatCurrency(calcoloLordoNum - calcoloNetto)}
                       </p>
                     </div>
                   )}

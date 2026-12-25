@@ -14,6 +14,7 @@ import { geocodeBestEffort } from "@/lib/geo/geocodeBestEffort";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { eInterna } from "@/lib/orders/commessaInterna";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, CalendarIcon, Plus, Trash2, AlertTriangle, ClipboardList, HardHat, MapPin, Package, FileText } from "lucide-react";
 import { useOrderDraft } from "@/hooks/useOrderDraft";
@@ -49,12 +50,15 @@ import {
   QuotePrimaryButton,
 } from "@/components/marketing/preventivi/ui/builderUI";
 import { cn } from "@/lib/utils";
+import { formatCurrency } from "@/lib/formatters";
 import { CreateCustomerDialog } from "@/components/orders/CreateCustomerDialog";
 import { OrderItemsList, OrderItem } from "@/components/orders/OrderItemsList";
 import { FinancialSummary, PaymentType } from "@/components/orders/FinancialSummary";
 import { useBonusFiscaliFlags } from "@/hooks/useBonusFiscaliFlags";
 import { type BonusLine, parseBonusLines, serializeBonusLines } from "@/lib/orders/bonusFiscali";
 import { conSaldoFinale, importoSaldoFinale } from "@/lib/orders/saldoFinale";
+import { FinestraOltreContratto } from "@/components/orders/VendutoOltreContratto";
+import { limiteDaErrore, oltreContratto, type LimiteVenduto } from "@/lib/orders/limiteVenduto";
 import { OrderAttachments } from "@/components/orders/OrderAttachments";
 import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
 import { AssignedToSelect } from "@/components/orders/AssignedToSelect";
@@ -286,7 +290,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     const existingDeposits = installments.filter(i => i.type === 'deposit');
     const existingFinancing = installments.find(i => i.type === 'financing');
     const existingBalance = installments.find(i => i.type === 'balance');
-    
+
     newInstallments.forEach((inst, idx) => {
       if (inst.type === 'deposit' && existingDeposits[idx]) {
         newInstallments[idx] = { ...inst, amount: existingDeposits[idx].amount, is_paid: existingDeposits[idx].is_paid, paid_date: existingDeposits[idx].paid_date, expected_date: existingDeposits[idx].expected_date };
@@ -337,7 +341,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // Fetch order installments
   const { data: documentiCollegati = [], isError: erroreDocumentiCollegati } = useFattureByOrdine(id);
 
-  const { data: dbInstallments = EMPTY_DB_INSTALLMENTS, isSuccess: installmentsLoaded } = useQuery({
+  const letturaRate = useQuery({
     queryKey: ["order-installments", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -352,7 +356,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch righe bonus (ripartizione tra agevolazioni)
-  const { data: dbBonusLines = EMPTY_BONUS_LINES, isSuccess: bonusLoaded } = useQuery({
+  const letturaBonus = useQuery({
     queryKey: ["order-bonus-lines", id],
     queryFn: async () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -382,7 +386,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch order items
-  const { data: existingItems = EMPTY_ORDER_ITEMS, isSuccess: itemsLoaded } = useQuery({
+  const letturaVoci = useQuery({
     queryKey: ["order-items", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -397,7 +401,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   });
 
   // Fetch existing salesperson
-  const { data: existingSalesperson, isSuccess: salespersonLoaded } = useQuery({
+  const letturaVenditore = useQuery({
     queryKey: ["order-salesperson", id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -413,6 +417,20 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     },
     enabled: !!id && !!user && !headerOnly,
   });
+
+  const dbInstallments = letturaRate.data ?? EMPTY_DB_INSTALLMENTS;
+  const dbBonusLines = letturaBonus.data ?? EMPTY_BONUS_LINES;
+  const existingItems = letturaVoci.data ?? EMPTY_ORDER_ITEMS;
+  const existingSalesperson = letturaVenditore.data;
+
+  // Il salvataggio riscrive per intero rate, righe bonus, materiali e venditore: finché non sono letti il modulo non
+  // si riempie e non si apre, altrimenti finirebbero cancellati (o in una bozza sbagliata). Chi non vede gli importi
+  // non riscrive rate e bonus: per lui non contano.
+  const installmentsLoaded = letturaRate.isSuccess, bonusLoaded = letturaBonus.isSuccess;
+  const itemsLoaded = letturaVoci.isSuccess, salespersonLoaded = letturaVenditore.isSuccess;
+  const daRiscrivere = headerOnly ? [] : [...(puoImporti ? [letturaRate, letturaBonus] : []), letturaVoci, letturaVenditore];
+  const nonLette = daRiscrivere.filter((q) => q.isLoadingError);
+  const daLeggere = daRiscrivere.some((q) => q.isPending || q.isLoadingError);
 
   useEffect(() => {
     hydratedSalesperson.current = existingSalesperson;
@@ -432,9 +450,17 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   // salvataggio andato a buon fine.
   const versioneCaricataRef = useRef<number | null>(null);
 
+  // Populate order items. Sta prima del modulo: letti insieme, i materiali della bozza ritrovata vincono su questi.
+  useEffect(() => {
+    hydratedItems.current = existingItems;
+    if (existingItems.length > 0 && !draftRestored) {
+      setOrderItems(existingItems.map(mapDbItemToOrderItem));
+    }
+  }, [existingItems, draftRestored]);
+
   // Populate form when order data is loaded
   useEffect(() => {
-    if (!order || order.workflow_kind === "generale") return;
+    if (!order || order.workflow_kind === "generale" || daLeggere) return;
     hydratedFinancial.current = { order, installments: dbInstallments, bonus: dbBonusLines };
     if (versioneCaricataRef.current === null) {
       versioneCaricataRef.current = order.version ?? null;
@@ -550,15 +576,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
     setDataLoaded(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [order, dbInstallments, dbBonusLines]);
-
-  // Populate order items
-  useEffect(() => {
-    hydratedItems.current = existingItems;
-    if (existingItems.length > 0 && !draftRestored) {
-      setOrderItems(existingItems.map(mapDbItemToOrderItem));
-    }
-  }, [existingItems, draftRestored]);
+  }, [order, dbInstallments, dbBonusLines, daLeggere]);
 
   // Auto-heal: in alcune aperture lo state perde il cliente (race load/draft
   // già nota — il guard sull'auto-save sotto ne è la cicatrice) e l'utente si
@@ -670,12 +688,14 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     return head.length > 0 ? [...head, ...customers] : customers;
   })();
 
+  const [sottoFasi, setSottoFasi] = useState<{ customerId?: string; limite: LimiteVenduto | null } | null>(null);
+
   // Update order mutation
   const updateOrderMutation = useMutation({
     // customerId via argomento, NON dallo state: setCustomerId nel submit è
     // async e la closure leggerebbe il valore vecchio (rischio customer_id
     // vuoto scritto a DB quando scatta l'auto-heal della race cliente).
-    mutationFn: async (args?: { customerId?: string }) => {
+    mutationFn: async (args?: { customerId?: string; motivo?: string }) => {
       if (!orderAccess.edit) throw new Error(t("Non hai il permesso di modificare questa commessa."));
       if (!effectiveCompany?.id) throw new Error(t("Azienda non trovata"));
       if (order?.workflow_kind === "intervento") throw new Error(t("Gli importi si gestiscono sul contratto di origine."));
@@ -871,7 +891,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           });
         } catch (failure) { error = failure as { code?: string; message?: string }; }
       } else {
-        ({ error } = await supabase.rpc("commessa_salva", {
+        const salvataggio = {
         p_commessa: id!,
         p_campi: campi,
         // `null` = rate e righe bonus restano come sono: chi non vede gli importi non le riscrive.
@@ -883,10 +903,17 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         // questa pagina era aperta la versione non combacia, e la funzione si
         // ferma invece di sovrascrivere il suo lavoro.
         p_versione: versioneCaricataRef.current,
-        }));
+      };
+      // Col motivo: il contratto scende sotto il venduto delle fasi e chi salva l'ha confermato.
+      ({ error } = args?.motivo
+        ? await supabase.rpc("commessa_salva_sotto_fasi", { ...salvataggio, p_motivo: args.motivo })
+        : await supabase.rpc("commessa_salva", salvataggio));
 
       }
       if (error) {
+        // Niente è stato scritto: la pagina chiede il motivo e risalva (20291231180800). È una
+        // domanda, non un errore: lanciandolo l'app mostrerebbe anche «Operazione non riuscita».
+        if (!args?.motivo && oltreContratto(error)) return { sottoFasi: limiteDaErrore(error) };
         // PT409 è il conflitto di versione (40001 resta compatibile coi vecchi server): lo diciamo con il messaggio che la
         // pagina sa già mostrare, non con l'errore grezzo di Postgres.
         if (["PT409", "40001"].includes(error.code ?? "")) throw new ConflittoModifica("commessa");
@@ -946,8 +973,13 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
           }
         }).catch(() => { /* geocoding best-effort: non bloccante */ });
       }
+      return null;
     },
-    onSuccess: () => {
+    onSuccess: (daConfermare, args) => {
+      if (daConfermare) {
+        setSottoFasi({ customerId: args?.customerId, limite: daConfermare.sottoFasi });
+        return;
+      }
       clearDraft();
       queryClient.invalidateQueries({ queryKey: ["orders"] });
       queryClient.invalidateQueries({ queryKey: ["order", id] });
@@ -1056,13 +1088,12 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
     setCustomerId(newCustomerId);
   };
 
-  if (orderLoading) {
-    return (
-      <div className="flex items-center justify-center h-64">
-        <p className="text-muted-foreground">{t("Caricamento commessa...")}</p>
-      </div>
-    );
-  }
+  const caricamento = (
+    <div className="flex items-center justify-center h-64">
+      <p className="text-muted-foreground">{t("Caricamento commessa...")}</p>
+    </div>
+  );
+  if (orderLoading) return caricamento;
 
   if (!order) {
     return (
@@ -1076,7 +1107,22 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
   }
 
   if (order.workflow_kind === "generale") return <Navigate replace to={`/azienda/ordini/${id}?modifica-generale=1`} />;
+  if (eInterna(order)) return <Navigate replace to={`/azienda/ordini/${id}?modifica-interna=1`} />;
   if (order.workflow_kind === "intervento") return <section className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento operativo")}</h1><p>{t("Modifica lavorazioni, date, squadra e mezzi dal cantiere. I dati economici si gestiscono sul contratto di origine.")}</p><Button onClick={()=>navigate(`/azienda/ordini/${id}?tab=cantiere`)}>{t("Apri il cantiere dell’intervento")}</Button></section>;
+  if (nonLette.length > 0) {
+    return (
+      <Alert variant="destructive" role="alert">
+        <AlertTriangle className="h-4 w-4" />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+          <span>{t("Alcuni dati della commessa non si sono caricati: salvare adesso li cancellerebbe.")}</span>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => nonLette.forEach((q) => void q.refetch())}>
+            {t("Riprova")}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  if (daLeggere) return caricamento;
 
   return (
     <div className="space-y-6">
@@ -1090,7 +1136,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
             variant="outline"
             size="sm"
             onClick={() => navigate(-1)}
-            className="text-xs"
+            className="text-xs max-md:hidden"
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" />
             {t("Indietro")}
@@ -1100,7 +1146,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
 
       {/* Draft restored banner */}
       {draftRestored && (
-        <Alert className="border-amber-300 bg-gradient-to-br from-amber-50 to-orange-50">
+        <Alert className="border-amber-300 bg-amber-50">
           <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="flex items-center justify-between">
             <span className="text-amber-900 font-medium">
@@ -1114,7 +1160,7 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-6 md:pb-20">
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Main Form */}
           <QuoteCard title={t("Dettagli Commessa")} icon={<ClipboardList className="h-4 w-4" />}>
@@ -1577,7 +1623,9 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         )}
 
         {/* Actions */}
-        <div className="flex justify-end gap-3 sticky bottom-0 bg-gradient-to-t from-slate-50 via-slate-50 to-transparent pt-4 pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+        {/* Come in Nuova Commessa: dal computer in basso a destra, a fianco del pulsante di Silvio (prima ci finiva sotto);
+            dal telefono in fondo al modulo, senza una fascia bianca che copre i campi. */}
+        <div className="z-20 flex justify-end gap-3 rounded-xl border border-slate-200 bg-white p-3 md:fixed md:bottom-4 md:right-24 md:px-3 md:py-2 md:shadow-lg">
           <Button type="button" variant="outline" onClick={() => navigate(`/azienda/ordini/${id}`)}>
             {t("Annulla")}
           </Button>
@@ -1592,6 +1640,15 @@ function EditOrderInner({ onRestoreOriginal }: { onRestoreOriginal: () => void }
         onOpenChange={setShowCreateCustomer}
         onCustomerCreated={handleCustomerCreated}
       />}
+
+      {sottoFasi && (
+        <FinestraOltreContratto
+          descrizione={t("Con un contratto di {importo} le fasi superano contratto e varianti approvate.", { importo: formatCurrency(total) })}
+          limite={sottoFasi.limite}
+          conferma={(motivo) => updateOrderMutation.mutateAsync({ customerId: sottoFasi.customerId, motivo })}
+          onChiudi={() => setSottoFasi(null)}
+        />
+      )}
     </div>
   );
 }

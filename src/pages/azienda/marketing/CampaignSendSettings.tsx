@@ -530,7 +530,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
 
       {/* Content */}
       <div className="flex-1 overflow-auto">
-        <div className="max-w-7xl mx-auto p-6 flex flex-col lg:flex-row gap-6">
+        <div className="max-w-7xl mx-auto p-6 max-md:p-3 flex flex-col lg:flex-row gap-6">
           {/* Main column */}
           <div className="flex-1 space-y-6">
             {/* Saldo crediti: bloccato (rosso) o in esaurimento (giallo) PRIMA
@@ -788,7 +788,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                     <div className="flex items-center gap-1 pt-1">
                       {[false, true].map(all => (
                         <Button key={String(all)} type="button" size="sm" className="h-7 text-xs"
-                          variant={allTags === all ? "default" : "outline"} aria-pressed={allTags === all}
+                          variant={allTags === all ? "scelta" : "outline"} aria-pressed={allTags === all}
                           onClick={() => setAllTags(all)}>
                           {all ? tr("Tutti") + " · AND" : tr("Qualsiasi") + " · OR"}
                         </Button>
@@ -1131,7 +1131,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
               <span>{tr("Anteprima email")}</span>
               <div className="flex gap-1">
                 <Button
-                  variant={previewDevice === "desktop" ? "default" : "outline"}
+                  variant={previewDevice === "desktop" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => setPreviewDevice("desktop")}
@@ -1139,7 +1139,7 @@ function CampaignForm({campaign}: {campaign: Tables<"email_campaigns">}) {
                   <Monitor className="h-4 w-4" />
                 </Button>
                 <Button
-                  variant={previewDevice === "mobile" ? "default" : "outline"}
+                  variant={previewDevice === "mobile" ? "scelta" : "outline"}
                   size="icon"
                   className="h-8 w-8"
                   onClick={() => setPreviewDevice("mobile")}

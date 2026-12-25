@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { DuplicateChecks } from "./TreasuryChecks";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useLayoutEffect, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
@@ -15,6 +16,7 @@ import {
   ExternalLink,
   MessageSquare,
   Loader2,
+  Receipt,
   Sparkles,
   X,
 } from "lucide-react";
@@ -28,6 +30,10 @@ import {
   DropdownMenuCheckboxItem,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 import { useAuth } from "@/contexts/AuthContext";
@@ -160,6 +166,7 @@ function ScopedFeed({
   initialMovement,
 }: FeedProps & { initialMovement: string | null }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const perms = usePermissions();
   // 20290914360000: associare (riconciliazione .1, senza cascata) e la voce di cassa (tesoreria .4).
   const puoAssociare = perms.canReconcileBankTransactions && !azioneNegata(perms, "can_reconcile_bank_transactions.1", false);
@@ -620,71 +627,47 @@ function ScopedFeed({
         return formatDateIt(m.value_date);
     }
   }
+  const altre: VoceAltre[] = [
+    ...(perms.canReconcileBankTransactions && telefono ? [{ etichetta: tr("Trova corrispondenze"), icona: Sparkles, onSelect: (): void => void scan(), disabled: scanning }] : []),
+    ...(perms.canReconcileBankTransactions ? [{ etichetta: tr("Chiudi le spese bancarie"), icona: Receipt, onSelect: () => setSpeseBancarie(true) }] : []),
+    { etichetta: tr("Esporta risultati"), icona: Download, onSelect: () => void exportAll(), disabled: exporting || !!validation || !data.data?.count },
+  ];
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">
-            {mode === "reconcile"
-              ? tr("Verifica e riconcilia")
-              : tr("Movimenti bancari")}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {tr("Un movimento, tutti i collegamenti. Quote, documenti e note nello stesso dettaglio.")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {puoAssociare && <Button onClick={() => setReconciling(true)}>{tr("Riconcilia")}</Button>}
-          {perms.canReconcileBankTransactions && (
-            <Button
-              variant="outline"
-              onClick={() => void scan()}
-              disabled={scanning}
-            >
-              {scanning ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="mr-2 h-4 w-4" />
-              )}
-              {tr("Trova corrispondenze")}
-            </Button>
-          )}
-          {puoClassificare && (
-            <Button variant="outline" onClick={() => setSpeseBancarie(true)}>
-              {tr("Chiudi le spese bancarie")}
-            </Button>
-          )}
-          <Button
-            variant="outline"
-            disabled={exporting || !!validation || !data.data?.count}
-            onClick={() => void exportAll()}
-          >
-            {exporting ? (
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="mr-2 h-4 w-4" />
-            )}
-            {tr("Esporta risultati")}
+    <div className="space-y-3">
+      {/* I comandi stanno in alto accanto al titolo della pagina, come nelle altre (24/12/2026). */}
+      <h2 className="sr-only">{mode === "reconcile" ? tr("Verifica e riconcilia") : tr("Movimenti bancari")}</h2>
+      <ComandiPagina
+        azioni={perms.canReconcileBankTransactions && (
+          <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={() => void scan()} disabled={scanning}>
+            {scanning ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            {tr("Trova corrispondenze")}
           </Button>
-        </div>
-      </div>
-      <div className="rounded-xl border bg-card p-4 shadow-sm">
-        <div className="flex flex-wrap gap-2">
-          <div className="relative min-w-56 flex-1">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+        )}
+        altre={altre}
+        nuovo={perms.canReconcileBankTransactions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => setReconciling(true)}>{tr("Riconcilia")}</Button>}
+      />
+      <div className="eic-barra-elenco rounded-xl border bg-card p-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-48 flex-1 sm:max-w-md">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label={tr("Cerca movimenti")}
               placeholder={tr("Causale, nome, importo, data, fattura, commessa o note…")}
-              className="pl-9"
+              className="h-8 pl-8 sm:text-xs max-sm:h-9"
             />
           </div>
+          {/* Lo stato è una tendina sola, non una fila di pulsanti. */}
+          <UniformSelect aria-label={tr("Stato dei movimenti")} value={filters.state} onChange={(e) => change("state", e.target.value)}
+            className="h-8 max-w-44 rounded-md border bg-background px-2.5 text-xs">
+            {Object.entries(states).map(([v, l]) => <option key={v} value={v}>{tr(l)}</option>)}
+          </UniformSelect>
           <UniformSelect
             aria-label={tr("Filtra per conto")}
             value={filters.account}
             onChange={(e) => change("account", e.target.value)}
-            className="h-10 max-w-full rounded-md border bg-background px-3 text-sm"
+            className="h-8 max-w-44 rounded-md border bg-background px-2.5 text-xs"
           >
             <option value="all">{tr("Tutti i conti")}</option>
             {accounts.data?.map((a) => (
@@ -693,19 +676,14 @@ function ScopedFeed({
               </option>
             ))}
           </UniformSelect>
-          <Button
-            variant={expanded ? "secondary" : "outline"}
-            onClick={() => setExpanded((v) => !v)}
-            aria-expanded={expanded}
-          >
-            <SlidersHorizontal className="mr-2 h-4 w-4" />
+          <Button variant={expanded ? "scelta" : "outline"} size="sm" className={BOTTONE_SECONDARIO} onClick={() => setExpanded((v) => !v)} aria-expanded={expanded}>
+            <SlidersHorizontal />
             {tr("Filtri")} {active.length > 0 && `(${active.length})`}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline">
-                <Columns3 className="mr-2 h-4 w-4" />
-                {tr("Colonne")}
+              <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "ml-auto px-2")} aria-label={tr("Colonne")} title={tr("Colonne")}>
+                <Columns3 />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -733,25 +711,6 @@ function ScopedFeed({
             </button>
           </p>
         )}
-        <div className="mt-3 flex flex-wrap gap-2">
-          {[
-            "all",
-            "work",
-            "suggestion",
-            "partial",
-            "reconciled",
-            "ignored",
-          ].map((s) => (
-            <Button
-              key={s}
-              size="sm"
-              variant={filters.state === s ? "default" : "outline"}
-              onClick={() => change("state", s)}
-            >
-              {tr(states[s])}
-            </Button>
-          ))}
-        </div>
         {expanded && (
           <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2 lg:grid-cols-4">
             {(
@@ -765,7 +724,6 @@ function ScopedFeed({
                     ["debit", "Uscite"],
                   ],
                 ],
-                ["state", "Riconciliazione", Object.entries(states)],
                 ["sort", "Ordina per", Object.entries(ordini)],
                 [
                   "linked",
@@ -910,14 +868,14 @@ function ScopedFeed({
       {(vecchi.data?.numero ?? 0) > 0 && vecchi.data && (
         <div
           role="status"
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-950"
+          className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-orange-200 bg-orange-50/60 px-4 py-2 text-sm text-orange-950 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-100"
         >
           <span>
             <strong>{vecchi.data.numero}</strong>{" "}
             {tr("aperti da oltre {giorni} giorni ·", { giorni: String(vecchi.data.giorni) })}{" "}
             <strong>{money(vecchi.data.importo, "—", "EUR")}</strong>
             {vecchi.data.piu_vecchio && (
-              <span className="text-amber-800">
+              <span className="text-orange-800 dark:text-orange-300">
                 {" "}
                 {tr("· il più vecchio del {data}", { data: formatDateIt(vecchi.data.piu_vecchio) })}
               </span>
@@ -926,7 +884,7 @@ function ScopedFeed({
           <Button
             size="sm"
             variant={guardandoVecchi ? "secondary" : "outline"}
-            className="h-7 border-amber-300 bg-white"
+            className="h-7 border-orange-200 bg-white text-xs dark:bg-card"
             disabled={guardandoVecchi}
             onClick={mostraVecchi}
           >
@@ -987,6 +945,18 @@ function ScopedFeed({
               </span>
             </div>
           ))}
+          {telefono && !!data.data?.rows.length ? (
+            <ElencoTelefono etichetta={tr("Movimenti")}>
+              {data.data.rows.map((m) => (
+                <RigaElenco key={m.id} onApri={() => openMovement(m.id)}
+                  titolo={controparteMovimento(m, contropartiPagina.data?.[m.id]).nome || "—"}
+                  nota={note(formatDateIt(m.booking_date), bankCausale(m))}
+                  altraNota={note(m.account_name, vociPagina.data?.[m.id] ? undefined : m.category)}
+                  valore={<span className={m.amount >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}>{money(m.amount, "—", m.currency)}</span>}
+                  stato={m.status !== "booked" ? tr("In attesa") : tr(bankState(m).label)} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <div className="max-h-[70vh] overflow-auto rounded-xl border bg-card">
             {/* Un movimento per riga: niente a capo, la causale intera sta nel title e nel dettaglio. */}
             <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:py-2 [&_th]:py-2.5">
@@ -1095,6 +1065,7 @@ function ScopedFeed({
               </tbody>
             </table>
           </div>
+          )}
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {tr("{n} risultati · pagina {pagina} di {pagine}", { n: data.data?.count ?? 0, pagina: page + 1, pagine: Math.max(1, Math.ceil((data.data?.count ?? 0) / 50)) })}

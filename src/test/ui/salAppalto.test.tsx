@@ -10,7 +10,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: {
 vi.mock("@/contexts/BillingModeContext", () => ({useBillingMode: () => ({isExternal: m.external})}));
 vi.mock("@/hooks/use-toast", () => ({useToast: () => ({toast: vi.fn()})}));
 vi.mock("@/integrations/supabase/client", () => ({supabase: {}}));
-vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewBilling: m.billing})}));
+vi.mock("@/hooks/usePermissions", () => ({usePermissions: () => ({canViewOrders:true,canViewCustomers:true,canEditOrders:true,canViewOrderAmounts:true,canViewBilling: m.billing})}));
 vi.mock("@/hooks/useRendicontoAppaltoPDF", () => ({
   useRendicontoAppaltoPDF: () => ({stampa: m.stampa, isGenerating: false}),
 }));
@@ -19,6 +19,12 @@ vi.mock("@/components/orders/AccettazioneRendiconto", () => ({
   StatoAccettazione: (): null => null,
   SegnaAccettatoDialog: () => <div>popup accettato</div>,
   MandaFirmaDialog: () => <div>popup firma</div>,
+}));
+vi.mock("@/components/orders/AggiungiGiornate", () => ({ AggiungiGiornateDialog: () => <div>popup giornate</div> }));
+vi.mock("@/components/orders/RiportaInBozza", () => ({
+  useRiapertureRendiconti: () => new Map(),
+  NotaRiapertura: (): null => null,
+  RiportaInBozzaDialog: () => <div>popup riporta in bozza</div>,
 }));
 vi.mock("react-router-dom", () => ({
   useNavigate: () => m.naviga,
@@ -63,14 +69,44 @@ const draw = (p: Partial<Parameters<typeof SalAppalto>[0]> = {}) => render(
 it("una bozza si può mandare e annullare; un approvato no", () => {
   draw();
   expect(screen.getByRole("button", {name: /Mandato al committente/})).toBeVisible();
-  expect(screen.getByRole("button", {name: /Annulla/})).toBeVisible();
+  expect(screen.getByRole("button", {name: "Annulla"})).toBeVisible();
 
   cleanup();
   m.sal = [doc({stato: "approvato"})];
   draw();
   expect(screen.queryByRole("button", {name: /Mandato al committente/})).not.toBeInTheDocument();
-  expect(screen.queryByRole("button", {name: /Annulla/})).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", {name: "Annulla"})).not.toBeInTheDocument();
   expect(screen.getByRole("button", {name: /Prepara la fattura/})).toBeVisible();
+});
+
+it("solo un rendiconto mandato e non ancora accettato si riporta in bozza", () => {
+  m.sal = [doc({stato: "inviato"})];
+  draw();
+  fireEvent.click(screen.getByRole("button", {name: "Riporta in bozza"}));
+  expect(screen.getByText("popup riporta in bozza")).toBeVisible();
+  for (const stato of ["bozza", "approvato", "fatturato"]) {
+    cleanup();
+    m.sal = [doc({stato})];
+    draw();
+    expect(screen.queryByRole("button", {name: "Riporta in bozza"})).not.toBeInTheDocument();
+  }
+});
+
+it("le giornate si aggiungono solo in bozza; l'accettazione si annulla solo se segnata a mano", () => {
+  draw();
+  expect(screen.getByRole("button", {name: "Aggiungi giornate"})).toBeVisible();
+  for (const [sal, visibile] of [
+    [doc({stato: "approvato", accettato_come: "voce"}), true],
+    [doc({stato: "approvato", accettato_come: "firma_elettronica"}), false],
+    [doc({stato: "approvato", accettato_come: "voce", documento_fiscale_id: "f"}), false],
+    [doc({stato: "fatturato", accettato_come: "voce"}), false],
+  ] as const) {
+    cleanup();
+    m.sal = [sal];
+    draw();
+    expect(screen.queryAllByRole("button", {name: "Annulla accettazione"})).toHaveLength(visibile ? 1 : 0);
+    expect(screen.queryByRole("button", {name: "Aggiungi giornate"})).not.toBeInTheDocument();
+  }
 });
 
 it("un rendiconto fatturato non si fattura di nuovo, ma si stampa sempre", () => {
@@ -93,7 +129,7 @@ it("mostra il netto e, se c'è, la ritenuta trattenuta", () => {
 it("il documento cumulativo si riconosce da quello di una commessa sola", () => {
   m.sal = [doc({order_id: null})];
   draw();
-  expect(screen.getByText("tutte le commesse")).toBeVisible();
+  expect(screen.getByText(/Cumulativo · c1/)).toBeVisible();
 });
 
 it("senza il permesso sugli importi il blocco non compare affatto", () => {
@@ -202,7 +238,7 @@ it("distingue bozze e confermate e impedisce periodi invertiti",()=>{
   expect(screen.getByText(/Anteprima · Confermate 1/)).toBeVisible();
   expect(screen.getByText("In bozza · 2")).toBeVisible();
   fireEvent.change(screen.getByLabelText("Dal"),{target:{value:"2100-12-31"}});
-  expect(screen.getByRole("button",{name:"Componi"})).toBeDisabled();
+  expect(screen.getByRole("button",{name:"Crea e salva bozza"})).toBeDisabled();
 });
 
 it("attende gli estremi prima di proporre il periodo", () => {
@@ -216,5 +252,5 @@ it("blocca le confermate senza prezzo e indica il rimedio", () => {
   draw();
   fireEvent.click(screen.getByRole("button", {name:"Prepara rendiconto"}));
   expect(screen.getByText(/2 senza prezzo/)).toBeVisible();
-  expect(screen.getByRole("button", {name:"Componi"})).toBeDisabled();
+  expect(screen.getByRole("button", {name:"Crea e salva bozza"})).toBeDisabled();
 });

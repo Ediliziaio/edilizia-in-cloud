@@ -3,7 +3,18 @@ import { useForecastLedger } from "@/hooks/useForecastLedger";
 import { ForecastWorkspace } from "@/components/forecast/ForecastWorkspace";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { TrendingUp } from "lucide-react";
+import type { ReactNode } from "react";
+import { useLocation } from "react-router-dom";
+
+/** Titolo e icona ci sono già mentre i dati arrivano; dentro Tesoreria il titolo è quello della sua testata. */
+function Cornice({ children }: { children: ReactNode }) {
+  const t = useT();
+  if (useLocation().pathname.includes("/tesoreria")) return <div className="space-y-3">{children}</div>;
+  return <PaginaAzienda titolo={t("Previsionale di cassa")} icona={TrendingUp}>{children}</PaginaAzienda>;
+}
 
 export default function CashFlowForecast() {
   const t = useT();
@@ -17,25 +28,25 @@ export default function CashFlowForecast() {
     );
   if (query.isPending)
     return (
-      <div className="space-y-5" aria-label={t("Caricamento previsionale")}>
-        <Skeleton className="h-14 w-64" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
-          ))}
+      <Cornice>
+        <div className="space-y-3" aria-label={t("Caricamento previsionale")}>
+          <Skeleton className="h-12 rounded-xl max-sm:h-9" />
+          <Skeleton className="h-[52px] rounded-xl" />
+          <Skeleton className="h-[52px] rounded-xl" />
+          <Skeleton className="h-80 rounded-xl" />
         </div>
-        <Skeleton className="h-80 rounded-2xl" />
-      </div>
+      </Cornice>
     );
   if (query.isError || !query.data)
     return (
+      <Cornice>
       <div
         role="alert"
-        className="space-y-3 rounded-2xl border border-destructive/30 p-6"
+        className="space-y-3 rounded-xl border border-destructive/30 bg-card p-6"
       >
-        <h1 className="text-lg font-semibold">
+        <h2 className="text-lg font-semibold">
           {t("Il previsionale non è disponibile")}
-        </h1>
+        </h2>
         <p className="text-sm text-muted-foreground">
           {t("Riprova a caricare i dati. Gli importi mancanti non vengono sostituiti con valori zero.")}
         </p>
@@ -46,6 +57,7 @@ export default function CashFlowForecast() {
           {t("Riprova")}
         </Button>
       </div>
+      </Cornice>
     );
   return (
     <ForecastWorkspace

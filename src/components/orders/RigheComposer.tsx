@@ -3,9 +3,11 @@ import { unitaDocumento } from "@/lib/orders/unitaDocumento";
 import { toast } from "sonner";
 import { Sparkles, Loader2, Info, Plus, Trash2, ListPlus, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { RigaDocumento } from "@/types/fatturazione";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
@@ -152,15 +154,21 @@ export function useRigheComposer({
     return n;
   });
 
-  const addFreeLine = () => {
+  const addFreeLine = (campi: HTMLElement | null) => {
     const descrizione = draft.descrizione.trim();
     if (!descrizione) { toast.error(t("Scrivi una descrizione per la riga")); return; }
+    const [quantita, prezzo, aliquota] = [draft.quantita, draft.prezzo, draft.aliquota].map((v) => numeroScritto(v));
+    // Un numero che non si legge resta dov'è, col motivo sotto: la riga non si aggiunge.
+    if ([quantita, prezzo, aliquota].some((n) => Number.isNaN(n))) {
+      campi?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+      return;
+    }
     setFreeLines((prev) => [...prev, {
       id: crypto.randomUUID(),
       descrizione,
-      quantita: Math.max(1, Number(draft.quantita) || 1),
-      prezzo: Math.max(0, Number(draft.prezzo.replace(",", ".")) || 0),
-      aliquota: draft.aliquota.trim() ? Math.max(0, Number(draft.aliquota)) : defaultVat,
+      quantita: quantita || 1,
+      prezzo: prezzo ?? 0,
+      aliquota: aliquota ?? defaultVat,
     }]);
     setDraft({ descrizione: "", quantita: "1", prezzo: "", aliquota: "" });
   };
@@ -201,7 +209,7 @@ export function useRigheComposer({
                     >
                       <Checkbox checked={included} onCheckedChange={() => toggleItem(item.id)} className="mt-0.5" />
                       <span className="leading-tight line-clamp-2 text-gray-800">{riga.descrizione}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{riga.quantita}</span>
+                      <span className="text-right tabular-nums text-muted-foreground">{testoDelNumero(riga.quantita)}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{riga.aliquota_iva}%</span>
                       <span className="text-right tabular-nums font-medium">{fmt(riga.totale_riga)}</span>
@@ -223,7 +231,7 @@ export function useRigheComposer({
                   return (
                     <div key={fl.id} className="grid grid-cols-[1fr_44px_74px_40px_74px_26px] gap-1 px-3 py-2 text-xs items-center">
                       <span className="leading-tight line-clamp-2 text-gray-800">{riga.descrizione}</span>
-                      <span className="text-right tabular-nums text-muted-foreground">{riga.quantita}</span>
+                      <span className="text-right tabular-nums text-muted-foreground">{testoDelNumero(riga.quantita)}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{fmt(riga.prezzo_unitario)}</span>
                       <span className="text-right tabular-nums text-muted-foreground">{riga.aliquota_iva}%</span>
                       <span className="text-right tabular-nums font-medium">{fmt(riga.totale_riga)}</span>
@@ -235,18 +243,18 @@ export function useRigheComposer({
                 })}
               </div>
             )}
-            <div className="grid grid-cols-[1fr_52px_72px_52px_auto] gap-1.5 border-t bg-background p-2 items-center">
+            <div className="grid grid-cols-[1fr_52px_72px_52px_auto] sm:grid-cols-[1fr_72px_92px_52px_auto] gap-1.5 border-t bg-background p-2 items-start">
               <Input
                 value={draft.descrizione}
                 onChange={(e) => setDraft((d) => ({ ...d, descrizione: e.target.value }))}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFreeLine(); } }}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addFreeLine(e.currentTarget.parentElement); } }}
                 placeholder={t("Descrizione (es. Manodopera, Sopralluogo…)")}
                 className="h-8 text-xs"
               />
-              <Input value={draft.quantita} onChange={(e) => setDraft((d) => ({ ...d, quantita: e.target.value }))} inputMode="decimal" placeholder={t("Qtà")} className="h-8 text-xs text-right" title={t("Quantità")} />
-              <Input value={draft.prezzo} onChange={(e) => setDraft((d) => ({ ...d, prezzo: e.target.value }))} inputMode="decimal" placeholder={t("Prezzo")} className="h-8 text-xs text-right" title={t("Prezzo unitario (netto)")} />
-              <Input value={draft.aliquota} onChange={(e) => setDraft((d) => ({ ...d, aliquota: e.target.value }))} inputMode="decimal" placeholder={`${defaultVat}`} className="h-8 text-xs text-right" title={t("Aliquota IVA %")} />
-              <Button type="button" size="sm" variant="outline" className="h-8 gap-1" onClick={addFreeLine}>
+              <div><CampoNumeroIT testo={draft.quantita} onTesto={(quantita) => setDraft((d) => ({ ...d, quantita }))} placeholder={t("Qtà")} className="h-8 px-2 text-right text-xs md:text-xs" title={t("Quantità")} /></div>
+              <div><CampoNumeroIT testo={draft.prezzo} onTesto={(prezzo) => setDraft((d) => ({ ...d, prezzo }))} placeholder={t("Prezzo")} className="h-8 px-2 text-right text-xs md:text-xs" title={t("Prezzo unitario (netto)")} /></div>
+              <div><CampoNumeroIT testo={draft.aliquota} onTesto={(aliquota) => setDraft((d) => ({ ...d, aliquota }))} placeholder={`${defaultVat}`} className="h-8 px-2 text-right text-xs md:text-xs" title={t("Aliquota IVA %")} /></div>
+              <Button type="button" size="sm" variant="outline" className="h-8 gap-1" onClick={(e) => addFreeLine(e.currentTarget.parentElement)}>
                 <Plus className="h-3.5 w-3.5" /> {t("Aggiungi")}
               </Button>
             </div>

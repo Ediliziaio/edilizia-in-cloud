@@ -6,7 +6,15 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { QuoteChatComposer } from "./dev/QuoteChatComposer";
@@ -76,6 +84,8 @@ export type VerticalWizardAiProps<T> = {
   fingerprint: string;
   onClose: () => void;
   context: (draft: T, query?: string) => NativeContext;
+  /** Indirizzo dei lavori e note già scritti nel preventivo: li legge solo l'AI. */
+  datiLavoro?: string;
   /** Finché c'è una frase, il campo di scrittura è fermo e la mostra (es. «Carico il listino…»): meglio che far fallire il messaggio. */
   loadingNote?: string | null;
   /** Frasi d'esempio per cominciare: si vedono finché la chat è vuota, un tocco le mette nel campo. */
@@ -264,6 +274,7 @@ export default function VerticalWizardAiDialog<T>(
           ],
         },
         evidence: string[] = [...receipts.current];
+      if (props.datiLavoro) evidence.push(props.datiLavoro);
       if (cad) evidence.push(quoteCadEvidence(cad, text));
       if (pending) {
         const json = JSON.stringify(pending);
@@ -420,7 +431,7 @@ export default function VerticalWizardAiDialog<T>(
         ...m,
         {
           role: "assistant",
-          text: "Dati tecnici aggiornati nella **bozza di lavoro** e nell’anteprima. Il wizard originale è ancora invariato: puoi continuare oppure rivedere e applicare le modifiche.",
+          text: "Dati tecnici aggiornati nella **bozza di lavoro** e nell’anteprima. Il preventivo è ancora invariato: puoi continuare oppure rivedere e applicare le modifiche.",
         },
       ]);
     } catch (e) {
@@ -447,7 +458,7 @@ export default function VerticalWizardAiDialog<T>(
       ...m,
       {
         role: "assistant",
-        text: "Ultima modifica **annullata nella bozza**. Ho ripristinato i dati tecnici precedenti; il wizard originale resta invariato.",
+        text: "Ultima modifica **annullata nella bozza**. Ho ripristinato i dati tecnici precedenti; il preventivo resta invariato.",
       },
     ]);
   };
@@ -509,25 +520,36 @@ export default function VerticalWizardAiDialog<T>(
       }
     }
   };
+  const chiudiSubito = () => {
+    stop();
+    props.onClose();
+  };
+  /** Come nella chat del computo: si chiede solo se c'è qualcosa da perdere. */
+  const chiudi = () => {
+    if (writeLock.current) return;
+    if (messages.length > 1 || input.trim() || changed || pending || busy || vision || cad) setClosing(true);
+    else chiudiSubito();
+  };
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !writeLock.current) setClosing(true);
+        if (!open) chiudi();
       }}
     >
       <DialogContent
-        className="quote-wizard-ai-dialog p-0"
+        className="quote-wizard-ai-dialog quote-wizard-ai-computo p-0"
         onInteractOutside={(e) => e.preventDefault()}
       >
         <header className="quote-wizard-ai-title">
+          <SilvioAvatar size={28} bg="navy" title="" />
           <div>
-            <DialogTitle>Silvio AI · {props.title}</DialogTitle>
-            <DialogDescription>
+            <DialogTitle>Silvio AI <span>· {props.title}</span></DialogTitle>
+            <DialogDescription className="sr-only">
               {t("Scrivi, detta o allega il rilievo: Silvio prepara le righe col tuo listino e tu le controlli prima di applicarle.")}
             </DialogDescription>
           </div>
-          <span className="quote-wizard-ai-badge">{t("Bozza di lavoro")}</span>
+          <span className="quote-wizard-ai-badge">{t("Bozza chat")}</span>
         </header>
         {conflict ? (
           <p role="alert" className="quote-wizard-ai-alert">
@@ -536,22 +558,18 @@ export default function VerticalWizardAiDialog<T>(
         ) : (
           <fieldset
             disabled={applying}
-            className="quote-wizard-ai-body min-w-0 p-4"
+            className="quote-wizard-ai-body min-w-0 p-3 max-lg:!block max-lg:!overflow-auto"
           >
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,1fr)]">
+            <div className="grid min-w-0 flex-1 gap-3 lg:min-h-0 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,1fr)] lg:grid-rows-[minmax(0,1fr)]">
               <section
-                className="chat-only-workspace flex min-w-0 flex-col rounded-2xl border bg-white"
+                className="chat-only-workspace flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-white lg:min-h-0"
                 aria-label={t("Chat tecnica del preventivo")}
               >
                 <div
                   ref={log}
                   role="log"
                   aria-label={t("Conversazione tecnica")}
-                  className="min-h-[280px] flex-1 space-y-5 overflow-auto p-5"
-                  style={{
-                    height: "calc(100dvh - 350px)",
-                    maxHeight: "calc(100dvh - 350px)",
-                  }}
+                  className="flex-1 space-y-5 overflow-auto p-4 max-lg:h-[calc(100dvh-350px)] max-lg:min-h-[280px] max-lg:flex-none lg:min-h-0"
                 >
                   {messages.map((m, i) => (
                     <article
@@ -993,14 +1011,14 @@ export default function VerticalWizardAiDialog<T>(
                           ...m,
                           {
                             role: "assistant",
-                            text: "Qui lavoriamo sui dati tecnici. Cliente, IVA, condizioni, cronoprogramma e calcolo economico restano nei rispettivi passi del wizard. Puoi chiedermi spiegazioni e alternative in chat.",
+                            text: "Qui lavoriamo sui dati tecnici. Cliente, IVA, condizioni, cronoprogramma e calcolo economico restano nei rispettivi passi del preventivo. Puoi chiedermi spiegazioni e alternative in chat.",
                           },
                         ]);
                     }}
                   />
                 </div>
               </section>
-              <aside className="min-w-0">{livePreview}</aside>
+              <aside className="min-w-0 lg:min-h-0">{livePreview}</aside>
             </div>
           </fieldset>
         )}
@@ -1009,7 +1027,7 @@ export default function VerticalWizardAiDialog<T>(
             className="quote-wizard-ai-review"
             aria-label={t("Confronto tecnico prima di applicare")}
           >
-            <h3>{t("Modifiche al configuratore originale")}</h3>
+            <h3>{t("Controlla cosa cambia nel preventivo")}</h3>
             {props.summary(draft)}
           </section>
         )}
@@ -1019,65 +1037,66 @@ export default function VerticalWizardAiDialog<T>(
           </p>
         )}
         <footer className="quote-wizard-ai-footer">
-          {closing ? (
-            <>
-              <p>
-                {t("Scartare la bozza di lavoro? Il wizard originale resta invariato.")}
-              </p>
-              <Button variant="outline" onClick={() => setClosing(false)}>
-                {t("Continua")}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={() => {
-                  stop();
-                  props.onClose();
-                }}
-              >
-                {t("Scarta e chiudi")}
-              </Button>
-            </>
-          ) : (
-            <>
-              <p>
-                {changed
-                  ? t("Modifiche solo nella bozza di lavoro")
-                  : t("Nessuna modifica al preventivo originale")}
-              </p>
-              <Button
-                disabled={applying}
-                variant="outline"
-                onClick={() => setClosing(true)}
-              >
-                {t("Chiudi")}
-              </Button>
-              {reviewing && (
-                <Button variant="ghost" onClick={() => setReviewing(false)}>
-                  {t("Torna alla chat")}
-                </Button>
-              )}
-              {undo && (
-                <Button
-                  variant="ghost"
-                  disabled={!!pending || busy || applying || conflict}
-                  onClick={undoLastChange}
-                >
-                  {t("Annulla ultima modifica")}
-                </Button>
-              )}
-              <Button
-                disabled={!changed || !!pending || busy || applying || conflict}
-                onClick={() => (reviewing ? void commit() : setReviewing(true))}
-              >
-                {applying
-                  ? t("Applico…")
-                  : reviewing
-                    ? t("Conferma e applica al wizard")
-                    : t("Rivedi e applica")}
-              </Button>
-            </>
+          <p>
+            {changed
+              ? t("Modifiche solo nella bozza di lavoro")
+              : t("Nessuna modifica al preventivo originale")}
+          </p>
+          <Button
+            disabled={applying}
+            variant="outline"
+            onClick={chiudi}
+          >
+            {t("Chiudi")}
+          </Button>
+          {reviewing && (
+            <Button variant="ghost" onClick={() => setReviewing(false)}>
+              {t("Torna alla chat")}
+            </Button>
           )}
+          {undo && (
+            <Button
+              variant="ghost"
+              disabled={!!pending || busy || applying || conflict}
+              onClick={undoLastChange}
+            >
+              {t("Annulla ultima modifica")}
+            </Button>
+          )}
+          <Button
+            disabled={!changed || !!pending || busy || applying || conflict}
+            onClick={() => (reviewing ? void commit() : setReviewing(true))}
+          >
+            {applying
+              ? t("Applico…")
+              : reviewing
+                ? t("Conferma e applica al preventivo")
+                : t("Rivedi e applica")}
+          </Button>
         </footer>
+        <AlertDialog open={closing} onOpenChange={setClosing}>
+          <AlertDialogContent className="z-[60] max-w-md rounded-2xl">
+            <AlertDialogTitle>{t("Chiudere senza salvare?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Se chiudi perdi la chat e quello che non hai ancora applicato. Il preventivo resta com'è adesso.")}
+            </AlertDialogDescription>
+            <div className="flex flex-wrap justify-end gap-2 [&>button]:rounded-xl">
+              <AlertDialogCancel>{t("Continua a lavorare")}</AlertDialogCancel>
+              <Button
+                variant={changed && !pending && !busy && !conflict ? "ghost" : "destructive"}
+                className={changed && !pending && !busy && !conflict ? "text-red-700" : undefined}
+                onClick={chiudiSubito}
+              >
+                {t("Chiudi senza salvare")}
+              </Button>
+              {changed && !pending && !busy && !conflict && (
+                <Button onClick={() => { setClosing(false); setReviewing(true); }}>
+                  {t("Rivedi e applica")}
+                </Button>
+              )}
+            </div>
+          </AlertDialogContent>
+        </AlertDialog>
       </DialogContent>
     </Dialog>
   );

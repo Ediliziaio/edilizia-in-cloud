@@ -1,8 +1,9 @@
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { useMemo, useState } from "react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Archive, CreditCard, FileText, Inbox, Search, Wallet } from "lucide-react";
+import { CreditCard, FileText, Inbox, Search, Wallet } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,10 @@ import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { getScadenzaInfo } from "@/lib/fatturazione/filtriDocumenti";
 import { cn } from "@/lib/utils";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import type { DocumentoFiscale } from "@/types/fatturazione";
 import { PROVIDER_LABELS, SegnaPagataImportataDialog, residuoImportata, useIntegrazioneFatture } from "./GestionaleEsterno";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -40,6 +45,7 @@ const PER_PAGINA = 30;
 /** Clienti fiscali di chi importa: uno per P.IVA (poi CF, poi nome), con fatturato e residuo. */
 export function ClientiFiscaliImportatiTable() {
   const t = useT();
+  const telefono = useIsMobile();
   const companyId = useEffectiveCompanyId();
   const navigate = useNavigate();
   const [cerca, setCerca] = useState("");
@@ -65,15 +71,25 @@ export function ClientiFiscaliImportatiTable() {
   const pagine = Math.max(1, Math.ceil(filtrati.length / PER_PAGINA));
   const visibili = filtrati.slice(pagina * PER_PAGINA, pagina * PER_PAGINA + PER_PAGINA);
 
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="relative w-full max-w-xs">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={cerca} onChange={(e) => { setCerca(e.target.value); setPagina(0); }} placeholder={t("Cerca nome, P.IVA, CF…")} aria-label={t("Cerca clienti fiscali")} className="h-9 pl-8" />
-        </div>
-        <p className="text-xs text-muted-foreground">{t("Dalle fatture importate dal tuo gestionale: si aggiornano a ogni sincronizzazione.")}</p>
+  const pagineSotto = pagine > 1 && (
+    <div className="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
+      <span>{t("{n} clienti · pagina {pagina} di {pagine}", { n: filtrati.length, pagina: pagina + 1, pagine: String(pagine ?? "") })}</span>
+      <div className="flex gap-2">
+        <Button variant="outline" size="sm" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>{t("Indietro")}</Button>
+        <Button variant="outline" size="sm" disabled={pagina >= pagine - 1} onClick={() => setPagina(pagina + 1)}>{t("Avanti")}</Button>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      <BarraElenco label={t("Clienti fiscali")}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={cerca} onChange={(e) => { setCerca(e.target.value); setPagina(0); }} placeholder={t("Cerca nome, P.IVA, CF…")} aria-label={t("Cerca clienti fiscali")} className="h-8 pl-8 text-xs" />
+        </div>
+        <OperationalHelp>{t("Dalle fatture importate dal tuo gestionale: si aggiornano a ogni sincronizzazione.")}</OperationalHelp>
+      </BarraElenco>
       {isLoading ? (
         <div className="space-y-2"><Skeleton className="h-10" /><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
       ) : isError ? (
@@ -85,6 +101,18 @@ export function ClientiFiscaliImportatiTable() {
         <div className="py-12 text-center text-sm text-muted-foreground">
           {cerca ? t("Nessun cliente con questa ricerca.") : t("Nessun cliente: compariranno con le prime fatture importate.")}
         </div>
+      ) : telefono ? (
+        <ElencoTelefono etichetta={t("Clienti fiscali")}>
+          {visibili.map((c) => (
+            <RigaElenco key={c.chiave} titolo={c.ragione_sociale ?? "—"}
+              onApri={() => navigate(`/azienda/documenti?cerca=${encodeURIComponent(c.partita_iva ?? c.codice_fiscale ?? c.ragione_sociale ?? "")}`)}
+              nota={note(c.partita_iva ?? c.codice_fiscale, c.comune)}
+              altraNota={note(t(c.fatture === 1 ? "{n} fattura" : "{n} fatture", { n: c.fatture }), c.note_credito > 0 && `${c.note_credito} NC`, c.ultima_fattura && `${t("Ultima fattura")} ${formatDateShort(c.ultima_fattura)}`)}
+              valore={formatCurrency(Number(c.fatturato))}
+              stato={Number(c.residuo_lordo) > 0 ? <StatoRiga tono="arancio">{t("Da incassare")} {formatCurrency(Number(c.residuo_lordo))}</StatoRiga> : null} />
+          ))}
+          {pagine > 1 && <li>{pagineSotto}</li>}
+        </ElencoTelefono>
       ) : (
         <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
@@ -119,15 +147,7 @@ export function ClientiFiscaliImportatiTable() {
               ))}
             </tbody>
           </table>
-          {pagine > 1 && (
-            <div className="flex items-center justify-between border-t p-3 text-xs text-muted-foreground">
-              <span>{t("{n} clienti · pagina {pagina} di {pagine}", { n: filtrati.length, pagina: pagina + 1, pagine: String(pagine ?? "") })}</span>
-              <div className="flex gap-2">
-                <Button variant="outline" size="sm" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>{t("Indietro")}</Button>
-                <Button variant="outline" size="sm" disabled={pagina >= pagine - 1} onClick={() => setPagina(pagina + 1)}>{t("Avanti")}</Button>
-              </div>
-            </div>
-          )}
+          {pagineSotto}
         </div>
       )}
     </div>
@@ -210,25 +230,26 @@ export function RegistroIncassiImportate({ soloSeCeNe = false }: { soloSeCeNe?: 
       || (daIncassare.length === 0 && (incassi.data ?? []).length === 0))) return null;
 
   return (
-    <div className="space-y-4 max-sm:space-y-3">
+    <div className="space-y-3">
       {soloSeCeNe && (
-        <div className="border-t pt-4">
+        <div className="border-t pt-3">
           <h2 className="text-sm font-semibold">{t("Fatture emesse col gestionale precedente")}</h2>
           <p className="text-xs text-muted-foreground">{t("Lo storico degli incassi: resta qui, non si mescola con quello nuovo.")}</p>
         </div>
       )}
-      <div className="grid grid-cols-3 gap-3 max-sm:gap-2">
-        {[
-          { label: t("Incassato {anno}", { anno: String(anno ?? "") }), valore: kpi.incassato, tono: "text-emerald-700" },
-          { label: t("Da incassare"), valore: kpi.residuo, tono: "text-slate-900" },
-          { label: t("Scaduto"), valore: kpi.scaduto, tono: kpi.scaduto > 0 ? "text-destructive" : "text-slate-900" },
-        ].map((k) => (
-          <div key={k.label} className="rounded-xl border bg-card p-4 max-sm:p-2.5">
-            <p className="text-xs text-muted-foreground max-sm:text-[11px]">{k.label}</p>
-            <p className={cn("mt-1 text-xl font-bold tabular-nums max-sm:text-sm", k.tono)}>{formatCurrency(k.valore)}</p>
-          </div>
-        ))}
-      </div>
+      {telefono ? (
+        <KpiMobili voci={[
+          { label: t("Incassato {anno}", { anno: String(anno ?? "") }), valore: formatCurrency(kpi.incassato), tono: "text-[color:var(--blu)]" },
+          { label: t("Da incassare"), valore: formatCurrency(kpi.residuo), tono: "text-[color:var(--blu)]" },
+          { label: t("Scaduto"), valore: formatCurrency(kpi.scaduto), tono: kpi.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]" },
+        ]} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
+          <OperationalSummaryMetric label={t("Incassato {anno}", { anno: String(anno ?? "") })} value={formatCurrency(kpi.incassato)} tone="blue" />
+          <OperationalSummaryMetric label={t("Da incassare")} value={formatCurrency(kpi.residuo)} tone="blue" />
+          <OperationalSummaryMetric label={t("Scaduto")} value={formatCurrency(kpi.scaduto)} tone="orange" />
+        </OperationalSummary>
+      )}
 
       <section className="rounded-xl border bg-card">
         <header className="flex items-center gap-2 border-b px-4 py-3 max-sm:px-3 max-sm:py-2">
@@ -250,9 +271,9 @@ export function RegistroIncassiImportate({ soloSeCeNe = false }: { soloSeCeNe?: 
                 <li key={d.id} className="flex items-center gap-3 px-4 py-2.5 max-sm:gap-2 max-sm:px-3">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-medium max-sm:text-[13px]">{d.elenco_cliente ?? "—"}</div>
-                    <div className="truncate text-xs text-muted-foreground max-sm:text-[11px]">
+                    <div className="break-words text-xs text-muted-foreground max-sm:text-[11px]">
                       {d.numero} · {formatDateShort(d.data_emissione)}
-                      {scad?.scaduta && <span className="font-medium text-destructive">{" · "}{t("scaduta da {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span>}
+                      {scad?.scaduta && <>{" · "}<span className="whitespace-nowrap font-medium text-destructive">{t("scaduta da {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span></>}
                       {scad && !scad.scaduta && scad.urgente && <span className="text-amber-600">{" · "}{t("scade in {giorni} gg", { giorni: String(scad.giorni ?? "") })}</span>}
                     </div>
                   </div>
@@ -313,16 +334,8 @@ export function CassettoSdiEsterno() {
   const { data: integration } = useIntegrazioneFatture(companyId);
   const gestionale = integration ? (PROVIDER_LABELS[integration.provider] ?? integration.provider) : t("il tuo gestionale");
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><Archive className="h-5 w-5" /></div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Cassetto SDI")}</h1>
-            <p className="mt-1 text-sm text-slate-500">{t("Le fatture le trasmette allo SDI {gestionale}: invii, ricevute e scarti si controllano lì. Qui arrivano le fatture già emesse e quelle dei fornitori.", { gestionale: String(gestionale ?? "") })}</p>
-          </div>
-        </div>
-      </div>
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">{t("Le fatture le trasmette allo SDI {gestionale}: invii, ricevute e scarti si controllano lì. Qui arrivano le fatture già emesse e quelle dei fornitori.", { gestionale: String(gestionale ?? "") })}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Link to="/azienda/documenti" className="flex items-center gap-3 rounded-xl border bg-card p-4 hover:bg-muted/40">
           <FileText className="h-5 w-5 text-orange-500" />

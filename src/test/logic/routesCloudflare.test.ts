@@ -9,13 +9,14 @@
  * Qui si fissano le due direzioni.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 // Script di build in JavaScript, senza tipi: la direttiva deve stare sulla riga
 // dello specifier, che è dove tsc segnala il TS7016. Spezzando l'import su più
 // righe la direttiva finisce sulla riga sbagliata e diventa inutilizzata.
 // @ts-expect-error — modulo .mjs senza dichiarazioni di tipo
-import { calcolaEsclusioni, segmentiDelleRotte, segmentiDelleFunction, MAX_VOCI } from "../../../scripts/genera-routes-cloudflare.mjs";
+import { calcolaEsclusioni, cartelleSenza404, contieneHtml, segmentiDelleRotte, segmentiDelleFunction, MAX_VOCI } from "../../../scripts/genera-routes-cloudflare.mjs";
 
 const cartella = (nome: string, haHtml = false) => ({ nome, cartella: true, haHtml });
 const file = (nome: string) => ({ nome, cartella: false, haHtml: false });
@@ -82,5 +83,43 @@ describe("_routes.json di Cloudflare", () => {
 
   it("il tetto delle voci è quello che accetta Cloudflare", () => {
     expect(MAX_VOCI).toBe(100);
+  });
+
+  it("la pagina 404 di una cartella non è una pagina del sito: la cartella resta fuori", () => {
+    const dir = mkdtempSync(join(tmpdir(), "eic-routes-"));
+    try {
+      writeFileSync(join(dir, "Login-abcd1234.js"), "");
+      writeFileSync(join(dir, "404.html"), "");
+      expect(contieneHtml(dir)).toBe(false);
+      mkdirSync(join(dir, "uno"));
+      writeFileSync(join(dir, "uno", "index.html"), "");
+      expect(contieneHtml(dir)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+});
+
+/**
+ * I file di codice restano in memoria un anno. Senza la pagina 404 della loro cartella un file che
+ * manca risponde 200 con la pagina dell'app, e il browser terrebbe quella per un anno.
+ */
+describe("durata dei file di codice", () => {
+  const cartella = /assetsDir: "([\w-]+)"/.exec(readFileSync(resolve("vite.config.ts"), "utf-8"))![1];
+
+  it("un anno, e solo insieme alla pagina 404", () => {
+    const regole = readFileSync(resolve("public/_headers"), "utf-8");
+    expect(regole).toContain(`\n/${cartella}/*\n  Cache-Control: public, max-age=31536000, immutable\n`);
+    expect(existsSync(resolve("public", cartella, "404.html"))).toBe(true);
+  });
+
+  it("nessuna pagina 404 nella cartella principale: Cloudflare non risponderebbe più con l'app", () => {
+    expect(existsSync(resolve("public/404.html"))).toBe(false);
+  });
+
+  it("la build si accorge se la cartella cambia nome e la pagina resta indietro", () => {
+    const html = `<link rel="stylesheet" href="/assets-cb4/index-a.css"><script src="/assets-cb4/mappa-b.js"></script><img src="/images/x.webp">`;
+    expect(cartelleSenza404(html, (nome: string) => nome === "assets-cb3")).toEqual(["assets-cb4"]);
+    expect(cartelleSenza404(html, () => true)).toEqual([]);
   });
 });

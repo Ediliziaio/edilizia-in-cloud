@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { leggiPagine, ricostruisciStorico, type VoceStorico as RapportinoStorico } from "@/lib/manutenzione/storico";
@@ -174,7 +176,7 @@ function TimelineItem({
               <Button
                 size="sm"
                 variant="outline"
-                className="gap-1.5 text-xs text-eic-navy border-eic-navy/30 hover:bg-blue-50"
+                className="gap-1.5 text-xs text-primary border-primary/30"
                 onClick={() => onFirmaOra(ticketId)}
               >
                 <PenTool className="h-3 w-3" />
@@ -236,6 +238,7 @@ function TimelineItem({
 
 export default function StoricoImpianto() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { effectiveCompany, user, viewAsUserId, role } = useAuth();
   const perm = usePermissions();
   const modifica = perm.canEditTickets && !perm.solaLettura;
@@ -359,9 +362,10 @@ export default function StoricoImpianto() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-3xl">
+    <div className="p-6 space-y-6 max-w-3xl max-md:space-y-3 max-md:p-0">
       {/* Header */}
-      <div className="flex items-start gap-3">
+      {telefono ? <TestataScheda titolo={tr("Storico Interventi")} icona={Wrench} sotto={[impianto.marca, impianto.modello].filter(Boolean).join(" ") || impianto.tipo_impianto || tr("Manutenzione")}
+        indietro={{ etichetta: tr("Torna indietro"), onClick: () => navigate(`/azienda/manutenzione/impianto/${impiantoId}`) }} nuovo={{ etichetta: tr("Nuovo intervento"), disabled: !modifica, onClick: handleNuovoIntervento }} /> : <div className="flex items-start gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -371,7 +375,7 @@ export default function StoricoImpianto() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-gray-900">{tr("Storico Interventi")}</h1>
+          <h1 className="text-xl font-bold text-foreground">{tr("Storico Interventi")}</h1>
           <p className="text-sm text-gray-500 mt-0.5">
             {[impianto.marca, impianto.modello].filter(Boolean).join(" ") || impianto.tipo_impianto || tr("Manutenzione")}
           </p>
@@ -379,15 +383,15 @@ export default function StoricoImpianto() {
         <Button
           disabled={!modifica} onClick={handleNuovoIntervento}
           size="sm"
-          className="gap-2 bg-eic-navy hover:bg-[#162d4a] shrink-0"
+          className="gap-2 shrink-0"
         >
           <Plus className="h-4 w-4" />
           {tr("Nuovo intervento")}
         </Button>
-      </div>
+      </div>}
 
       {/* Impianto header card */}
-      <Card className="bg-gradient-to-br from-eic-navy/5 to-white border-eic-navy/10">
+      <Card>
         <CardContent className="pt-5 pb-5">
           <div className="flex items-start gap-4">
             <div className="h-12 w-12 rounded-xl bg-white border border-gray-100 shadow-sm flex items-center justify-center shrink-0">
@@ -452,7 +456,7 @@ export default function StoricoImpianto() {
                 {tr("Crea il primo intervento")}
               </p>
               <Button
-                className="mt-4 gap-2 bg-eic-navy hover:bg-[#162d4a]"
+                className="mt-4 gap-2"
                 disabled={!modifica} onClick={handleNuovoIntervento}
               >
                 <Plus className="h-4 w-4" />

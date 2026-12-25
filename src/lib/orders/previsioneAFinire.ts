@@ -70,6 +70,8 @@ export interface PrevisioneAFinire {
   costiFinaliNoti: number;
   /** Ricavi finali − costi già certi: con stime mancanti il margine diretto non può essere più alto di così. */
   margineDirettoMassimo: number;
+  /** Lo stesso limite tolta la quota di struttura; null = struttura finale non nota. */
+  margineDopoStrutturaMassimo: number | null;
   /** Tutte le variazioni, ordinate per impatto assoluto sul margine. */
   cause: CausaScostamento[];
 }
@@ -141,7 +143,8 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
 
   const sB = input.struttura.budget == null ? null : cent(input.struttura.budget);
   const sC = input.struttura.maturata == null ? null : cent(input.struttura.maturata);
-  const sA = input.struttura.futura == null ? null : cent(input.struttura.futura);
+  // Senza la quota maturata anche il «da finire» resta vuoto: uno zero accanto a un trattino sembrerebbe un dato.
+  const sA = sC == null || input.struttura.futura == null ? null : cent(input.struttura.futura);
   const strutt = { budget: sB, consuntivo: sC, aFinire: sA, finale: somma(sC, sA) };
   const dopo = {
     budget: meno(diretto.budget, strutt.budget),
@@ -171,6 +174,7 @@ export function previsioneAFinire(input: InputPrevisione): PrevisioneAFinire {
     stimaCompleta: vociDaStimare.length === 0 && sA != null && sC != null && dopo.finale != null,
     vociDaStimare, cause: tutte,
     costiFinaliNoti: euro(noti), margineDirettoMassimo: euro(rF - noti),
+    margineDopoStrutturaMassimo: strutt.finale == null ? null : euro(rF - noti - strutt.finale),
   };
 }
 
@@ -216,10 +220,15 @@ export function simulaRitardo(input: InputPrevisione, mesi: number, quotaMensile
  * - `stime`: fabbisogno libero indicato a mano, per voce.
  * Senza stima: le voci commerciali non hanno residuo; le altre prendono il
  * residuo del budget, segnalato come approssimato; senza budget restano da stimare.
+ * Anche quando lo speso ha già raggiunto il budget e i lavori sono in corso: il residuo
+ * zero direbbe «finito» proprio dove si sta sforando. Un ordine ancora aperto non basta,
+ * dice quanto è impegnato e non quanto manca. Se invece a coprire il budget sono gli
+ * ordini e lo speso è sotto, il residuo libero è davvero zero.
  */
 export function vociDaConto(
   righe: Array<{ key: string; label: string; gruppo: "diretti" | "commerciali"; preventivo: number | null; consuntivo: number }>,
   opzioni: {
+    lavoriTerminati?: boolean;
     impegniInclusi?: Record<string, number>;
     impegniAggiuntivi?: Record<string, { label: string; importo: number }>;
     stime?: Record<string, number | undefined>;
@@ -240,7 +249,11 @@ export function vociDaConto(
     const stima = stime[r.key];
     let l: number | null;
     if (stima != null && Number.isFinite(stima)) l = Math.max(0, cent(stima));
-    else if (r.gruppo === "commerciali") l = 0;
+    // A chiusura il risparmio non è spesa futura. Restano impegni, stime esplicite
+    // e voci senza budget per le quali manca ancora una valutazione.
+    else if (r.gruppo === "commerciali" || (opzioni.lavoriTerminati && b != null)) l = 0;
+    // Una voce a zero mai usata (b e c a zero) non ha niente da stimare.
+    else if (b != null && c > 0 && c >= b) l = null;
     else if (b != null) { l = Math.max(0, b - c - i); approssimate.push(r.key); }
     else l = null;
     return { key: r.key, label: r.label, budget: b == null ? null : euro(b), maturato: euro(c), coperto: euro(i), libero: l == null ? null : euro(l) };

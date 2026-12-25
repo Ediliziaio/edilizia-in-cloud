@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import { quantitaConUnita, totaleQuantita } from "@/lib/orders/unitaDocumento";
 import { it } from "date-fns/locale";
 import {
-  Etichetta, PiedeDocumento, TestataDocumento, accentoPdf, colore, margineInferioreDocumento, riquadro, sezione, st, tabella,
+  Etichetta, PiedeDocumento, TestataDocumento, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, riquadro, sezione, st, tabella,
 } from "@/components/documenti/stileDocumentoPdf";
 
 /* ── Palette e stili: lo stile unico dei documenti (10/11/2026, stileDocumenti.ts) ── */
@@ -26,10 +26,10 @@ function schiarisci(hex: string, quanto: number): string {
  * I nomi storici dei colori (le sezioni li leggono da `kit.C`) portati sullo stile unico: l'accento al posto di blu e
  * arancio, i grigi dello stile, nessun fondo colorato (i «…Bg» sono il fondo tenue), positivo e avviso per gli stati.
  */
-function tavolozza(accento: string) {
+function tavolozza(accento: string, evidenza: string = accento) {
   return {
     navy: accento,
-    orange: accento,
+    orange: evidenza,
     /** Seconda serie dei grafici (uscite, parte eseguita): un tono dell'accento. */
     serie2: schiarisci(accento, 0.5),
     green: colore.positivo,
@@ -175,9 +175,9 @@ function provvigioneNetta(sp: any, imponibile: number, incassato: number): numbe
 const ITEM_STATUS_MAP: Record<string, { label: string; style: any }> = {
   da_ordinare: { label: "Da ordinare", style: {} },
   ordinato: { label: "Ordinato", style: {} },
-  in_produzione: { label: "In Produzione", style: {} },
-  in_arrivo: { label: "In Arrivo", style: {} },
-  in_magazzino: { label: "In Magazzino", style: {} },
+  in_produzione: { label: "In produzione", style: {} },
+  in_arrivo: { label: "In arrivo", style: {} },
+  in_magazzino: { label: "In magazzino", style: {} },
   installato: { label: "Installato", style: { color: C.green } },
 };
 
@@ -388,7 +388,8 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
   // Lo stile unico dei documenti (10/11/2026): accento della veste o dell'azienda; la veste (Vulcano) decide logo e piè.
   const companyId: string | null = order?.company_id ?? null;
   const accento = accentoPdf(companyId, dati?.azienda?.colore);
-  const C = tavolozza(accento);
+  const evidenza = evidenzaPdf(companyId, { marchio: dati?.azienda?.colore, secondario: dati?.azienda?.coloreSecondario });
+  const C = tavolozza(accento, evidenza);
   const styles = creaStili(C);
   const kit: KitPdf = { styles, C, fmt, fmtPerc, data: fmtData };
   // Il piè: ragione sociale e dati dell'azienda (prima in testata accanto al logo); sopra, una riga di riferimento con
@@ -463,7 +464,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
       <Page size="A4" style={paginaStile} wrap>
 
         {/* ─── TESTATA: logo a sinistra, titolo e riferimenti a destra, su ogni foglio ─── */}
-        <TestataDocumento fixed logo={dati?.azienda?.logo} ragioneSociale={nomeAzienda} companyId={companyId} accento={accento}
+        <TestataDocumento fixed logo={dati?.azienda?.logo} ragioneSociale={nomeAzienda} companyId={companyId} accento={evidenza}
           titolo={perCliente ? "Riepilogo commessa" : "Riepilogo commessa completo"}
           sotto={[
             [orderCode, (!perCliente || order?.created_at) ? `Creato il ${fmtDate(order?.created_at)}` : null].filter(Boolean).join(" · "),
@@ -485,13 +486,13 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
         {/* ─── KPI STRIP: riquadri dei numeri chiave, il totale nell'accento ─── */}
         <View style={styles.kpiRow}>
           <View style={styles.kpiBox}>
-            <Text style={[styles.kpiValue, { color: accento }]}>{fmt(totaleIva)}</Text>
+            <Text style={[styles.kpiValue, { color: evidenza }]}>{fmt(totaleIva)}</Text>
             <Text style={styles.kpiLabel}>Totale Commessa (IVA incl.)</Text>
           </View>
           {showMargins && (
           <View style={styles.kpiBox}>
             <Text style={[styles.kpiValue, margine < 0 ? { color: colore.avviso } : {}]}>{fmtPerc(marginePerc)}</Text>
-            <Text style={styles.kpiLabel}>Margine</Text>
+            <Text style={styles.kpiLabel}>Contratto meno costi</Text>
           </View>
           )}
           {!perCliente && (
@@ -642,7 +643,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
                 // Una lavorazione non si ordina: «Da ordinare» su di lei sarebbe falso.
                 const statusInfo = item.natura_riga === "lavorazione"
                   ? { label: "Lavorazione", style: {} }
-                  : ITEM_STATUS_MAP[item.status] ?? ITEM_STATUS_MAP.da_ordinare;
+                  : dati?.statiArticoli
+                    ? { label: dati.statiArticoli[item.id] ?? "—", style: item.status === "installato" ? ITEM_STATUS_MAP.installato.style : {} }
+                    : ITEM_STATUS_MAP[item.status] ?? ITEM_STATUS_MAP.da_ordinare;
                 const supplier = dati?.fornitoriArticoli[item.id] ?? item.supplier?.name ?? item.supplier_name ?? "—";
                 return (
                   <View key={idx} style={rowStyle} wrap={false}>
@@ -768,7 +771,7 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               </View>
             ))}
             <View style={[styles.financialRow, { borderTop: `${tabella.filettoTotale}pt solid ${colore.inchiostro}`, paddingTop: 6, marginTop: 4 }]}>
-              <Text style={styles.financialTotalLabel}>Margine diretto</Text>
+              <Text style={styles.financialTotalLabel}>Contratto meno costi registrati</Text>
               <Text style={[styles.financialTotal, { color: dossier.margineDiretto.importo >= 0 ? C.green : C.red }]}>{fmt(dossier.margineDiretto.importo)}</Text>
             </View>
             <View style={styles.financialRow}>

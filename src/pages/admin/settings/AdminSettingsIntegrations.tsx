@@ -1,13 +1,15 @@
+import { Plug } from "lucide-react";
 import AdminSettingsIntegrations from "@/components/admin/settings/AdminSettingsIntegrations";
+import { AspettoImpostazioni } from "@/components/admin/settings/AspettoImpostazioni";
+import { PlatformCompanyProvider } from "@/components/admin/PlatformCompanyProvider";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 
 export default function AdminSettingsIntegrationsPage() {
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold">Integrazioni</h1>
-        <p className="text-sm text-muted-foreground max-sm:hidden">Quello che colleghi da qui: assistenti AI e pagine social dei brand</p>
-      </div>
-      <AdminSettingsIntegrations />
-    </div>
+    <PlatformCompanyProvider>
+      <PaginaAzienda titolo="Integrazioni" icona={Plug}>
+        <AspettoImpostazioni><AdminSettingsIntegrations /></AspettoImpostazioni>
+      </PaginaAzienda>
+    </PlatformCompanyProvider>
   );
 }

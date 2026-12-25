@@ -1,10 +1,12 @@
 import { previewPayload } from "@/lib/commercialista/anteprimaRichiesta";
 import type { ChangeRequestRow } from "@/hooks/accountant/useAccountantChangeRequests";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RipartoProposto } from "@/components/accountant/RipartoProposto";
 
 export function RichiestaStudioDettagli({ richiesta }: { richiesta: ChangeRequestRow }) {
   const t = useT();
   const { payload } = richiesta;
+  if (richiesta.resource_type === "fattura_riparto") return <RipartoProposto payload={payload} />;
   if (!["proposta", "commessa_descrizione"].includes(richiesta.resource_type)) {
     return <p className="mt-2 break-words text-xs text-muted-foreground">{previewPayload(payload)}</p>;
   }

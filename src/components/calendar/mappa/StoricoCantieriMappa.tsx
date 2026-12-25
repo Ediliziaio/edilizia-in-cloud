@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUpRight, MapPin, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,9 +16,9 @@ const meseItaliano = new Intl.DateTimeFormat("it", { month: "long", timeZone: "U
 const mesi = Array.from({ length: 12 }, (_, i) => meseItaliano.format(new Date(Date.UTC(2026, i, 1))));
 const formatoData = (data: string) => data.split("-").reverse().join("/");
 const normalizza = (value: string) => value.toLocaleLowerCase("it").normalize("NFD").replace(/\p{M}/gu, "");
-const stileFiltro = "h-9 rounded-md border bg-background px-2 text-sm";
+const stileFiltro = "h-8 rounded-md border bg-background px-2 text-xs";
 
-export default function StoricoCantieriMappa({ company, utente, scope }: { company?: string; utente?: string; scope: CalendarScope }) {
+export default function StoricoCantieriMappa({ company, utente, scope, inBarra }: { company?: string; utente?: string; scope: CalendarScope; inBarra?: ReactNode }) {
   const t = useT();
   const [corrente] = useState(() => Number(partiNelFuso(new Date()).giorno.slice(0, 4)));
   const chiave = JSON.stringify([company, utente, scope]);
@@ -56,7 +56,7 @@ export default function StoricoCantieriMappa({ company, utente, scope }: { compa
   const attivo = visibili.find(c => c.id === selezionato);
 
   return <section aria-label={t("Mappa cantieri conclusi")} className="min-w-0 space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 dark:bg-background [&_button]:h-8 [&_button]:text-xs [&_input]:h-8 [&_input]:text-xs">
       <select aria-label={t("Anno dei cantieri")} className={stileFiltro} value={altroAnno ? "altro" : anno ?? ""} onChange={e => {
         const valore = e.target.value;
         setAltroAnno(valore === "altro");
@@ -81,10 +81,11 @@ export default function StoricoCantieriMappa({ company, utente, scope }: { compa
         {mesi.map((nome, i) => <option value={String(i + 1).padStart(2, "0")} key={nome}>{nome}</option>)}
       </select>
       <div className="relative min-w-32 flex-1 sm:max-w-sm">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
+        <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" />
         <Input aria-label={t("Cerca un cantiere concluso")} placeholder={t("Cerca nome, codice o indirizzo")} className="pl-8" value={cerca}
           onChange={e => setFiltri(f => ({ ...f, cerca: e.target.value, selezionato: null }))} />
       </div>
+      {inBarra && <div className="ml-auto max-sm:ml-0">{inBarra}</div>}
     </div>
 
     {storico.isError && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">

@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { quantitaScritta } from "@/lib/magazzino/quantitaMovimento";
 import {
   Select,
   SelectContent,
@@ -145,8 +146,8 @@ export function ReceiveGoodsModal({
       toast.error(t("Inserire la quantità ricevuta"));
       return;
     }
-    const qty = Number(quantityReceived.trim().replace(",", "."));
-    if (!Number.isFinite(qty) || qty <= 0) {
+    const qty = quantitaScritta(quantityReceived);
+    if (qty === null) {
       toast.error(t("Quantità non valida — deve essere maggiore di zero"));
       return;
     }
@@ -221,7 +222,7 @@ export function ReceiveGoodsModal({
       >
         <DialogContent className="sm:max-w-xl max-h-[92vh] flex flex-col gap-0 p-0 overflow-hidden">
           {/* ── Header ───────────────────────────────── */}
-          <DialogHeader className="px-5 pt-5 pb-3 border-b bg-gradient-to-br from-primary/5 to-transparent shrink-0">
+          <DialogHeader className="px-5 pt-5 pb-3 border-b shrink-0">
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
               <div className="rounded-full bg-primary/10 p-1.5">
                 <PackageOpen className="h-4 w-4 text-primary" />
@@ -271,10 +272,8 @@ export function ReceiveGoodsModal({
                   {t("Quantità ricevuta *")}
                 </label>
                 <Input
-                  type="number"
+                  type="text"
                   inputMode="decimal"
-                  min="0"
-                  step="0.01"
                   value={quantityReceived}
                   onChange={(e) => setQuantityReceived(e.target.value)}
                   placeholder={t("Es. 10")}
@@ -294,7 +293,7 @@ export function ReceiveGoodsModal({
                   onChange={(e) => setDdtNumber(e.target.value)}
                   placeholder={t("Es. DT-2026-0123")}
                   disabled={isCreating}
-                  className="h-10 font-mono text-sm"
+                  className="h-10 text-sm"
                 />
               </div>
             </div>
@@ -362,7 +361,7 @@ export function ReceiveGoodsModal({
                   </SelectItem>
                   <SelectItem value="partial">
                     <span className="inline-flex items-center gap-1.5">
-                      <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+                      <span className="inline-block h-2 w-2 rounded-full bg-orange-500" />
                       {t("Consegna parziale")}
                     </span>
                   </SelectItem>

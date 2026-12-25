@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { areaOperativa, listaAreeOperative } from "@/components/shared/stileSchedaOperativa";
 import { leggiPagine } from "@/lib/manutenzione/storico";
 import { lazy, Suspense, useState } from "react";
@@ -24,6 +26,7 @@ import { TicketCostiCard } from "@/components/tickets/TicketCostiCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
+import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -56,6 +59,7 @@ import { applyPlaybookToTicket } from "@/lib/ticketPlaybook";
 import { TicketAttachments } from "@/components/tickets/TicketAttachments";
 import { RapportiniIntervento } from "@/components/tickets/RapportiniIntervento";
 import type { TicketDetail as TicketDetailType } from "@/types/tickets";
+import { chiudeUnaVisita, proponiVisitaFatta } from "@/lib/manutenzione/visitaDaSegnare";
 import { useTicketMessages } from "@/hooks/useTicketMessages";
 import { SUPPORT_PRIORITIES, TICKET_STATI, TICKET_FASI } from "@/types/tickets";
 import { calcolaFermo, CLASSI_FERMO } from "@/lib/assistenzaSla";
@@ -91,6 +95,7 @@ export default function TicketDetail() {
 
 export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?: () => void }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const tornaAllaLista = () => onTorna ? onTorna() : navigate("/azienda/assistenza");
   const [searchParams, setSearchParams] = useSearchParams();
@@ -381,7 +386,8 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         .from("tickets")
         .update({
           status: "risolto" as const,
-          data_intervento_effettiva: new Date().toISOString(),
+          // Se il giorno della visita c'è già, chiudere dopo non lo cambia.
+          data_intervento_effettiva: ticket?.data_intervento_effettiva ?? new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
         .eq("id", id)
@@ -390,6 +396,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     },
     onSuccess: () => {
       toast.success(tr("Intervento chiuso"));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, "risolto")) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
@@ -416,6 +425,9 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         setBozzaNote((corrente) => corrente === (updates.internal_notes ?? "") ? undefined : corrente);
       }
       toast.success(tr("Ticket aggiornato con successo."));
+      if (id && effectiveCompany?.id && chiudeUnaVisita(ticket?.status, updates.status)) {
+        void proponiVisitaFatta({ companyId: effectiveCompany.id, ids: [id], t: tr, queryClient });
+      }
       queryClient.invalidateQueries({ queryKey: queryKeys.adminTicket.detail(id) });
       aggiornaElenchi();
       queryClient.invalidateQueries({ queryKey: ["programmazione", "uscite"] });
@@ -526,25 +538,15 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
     ? dataPrevista.toLocaleString(intlCampo(), {timeZone:"Europe/Rome", dateStyle:"medium",timeStyle:"short"})
     : isClosed || ticket.status==="annullato" ? tr("Nessuna data prevista") : tr("Da programmare");
 
-  return (
-    <div className="space-y-4 pb-6 max-sm:space-y-3">
-      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
-        <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
-          <Button aria-label={tr("Torna alle assistenze")} variant="ghost" size="sm" onClick={tornaAllaLista} className="-ml-2 max-sm:hidden">
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div className="min-w-0 flex-1 basis-72">
-            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+  const tipoTicket = (
               <Badge variant="outline" className={isEmergenza ? "gap-1 border-red-200 bg-red-50 text-red-800" : "gap-1 rounded-md border-slate-100 bg-slate-100 text-slate-700"}>
                 <TipoIcon className="size-3" />{tr(tipoLabel)}
               </Badge>
-              <h1 className="min-w-0 break-words text-xl font-bold max-sm:text-base max-sm:leading-tight">{ticket.subject}</h1>
-            </div>
-            <p className="mt-0.5 break-words text-sm text-gray-500 max-sm:text-xs">
+  );
+  const chiAperto = <>
               {clienteNome || tr("Nessun cliente collegato")} · {tr("Aperto")} {formatRelativeTime(ticket.created_at)}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
+  </>;
+  const azioniTicket = <>
           {/* Azioni rapide come nelle commesse: scrivi al cliente senza uscire. */}
           {ticket.customer?.phone && (
             <Button
@@ -600,7 +602,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             <Button
               variant="outline"
               aria-label={tr("Chiudi")}
-              className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50"
+              className="tap-compact gap-2 text-green-700 border-green-300 hover:bg-green-50 max-md:hidden"
               onClick={() => setConfermaChiusura(true)}
               disabled={!puoModificare || !azioniTicket.chiudi || !puoInIntervento(azioniIntervento.chiudi) || chiudiMutation.isPending}
             >
@@ -608,9 +610,33 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               <span className="hidden sm:inline">{tr("Chiudi")}</span>
             </Button>
           )}
+  </>;
+  return (
+    <div className="space-y-4 pb-6 max-sm:space-y-3">
+      {telefono && <TestataScheda titolo={ticket.subject} indietro={{ etichetta: tr("Torna alle assistenze"), onClick: tornaAllaLista }} azioni={azioniTicket}
+        sotto={<>{tipoTicket}<span className="min-w-0 break-words">{chiAperto}</span></>}
+        nuovo={isClosed ? undefined : { etichetta: tr("Chiudi"), icona: CheckCircle2, disabled: !puoModificare || chiudiMutation.isPending, onClick: () => setConfermaChiusura(true) }} />}
+      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3 max-sm:py-2.5">
+        {!telefono && (
+        <div className="flex flex-wrap items-center gap-3 max-sm:gap-2">
+          <Button aria-label={tr("Torna alle assistenze")} variant="ghost" size="sm" onClick={tornaAllaLista} className="-ml-2 max-sm:hidden">
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div className="min-w-0 flex-1 basis-72">
+            <div className="flex flex-wrap items-center gap-2 max-sm:gap-1.5">
+              {tipoTicket}
+              <h1 className="min-w-0 break-words text-xl font-bold max-sm:text-base max-sm:leading-tight">{ticket.subject}</h1>
+            </div>
+            <p className="mt-0.5 break-words text-sm text-gray-500 max-sm:text-xs">
+              {chiAperto}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 max-md:gap-1.5 [&>button]:max-sm:h-10 [&>button]:max-sm:w-10 [&>button]:max-sm:p-0">
+            {azioniTicket}
           </div>
         </div>
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5 text-sm max-sm:mt-2 max-sm:gap-x-3 max-sm:pt-2 max-sm:text-xs">
+        )}
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5 text-sm max-md:mt-0 max-md:border-t-0 max-md:pt-0 max-sm:gap-x-3 max-sm:text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold">
             <span aria-hidden="true" className="size-2 rounded-full" style={{backgroundColor:statusColor.text}}/>
             {tr(getTicketStatusLabel(ticket.status))}
@@ -622,15 +648,15 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
         </div>
       </div>
 
-      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="rounded-xl bg-[#17365f] p-4 text-white shadow-sm sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-blue-100 underline-offset-2 hover:underline">{tr("Apri economia")} →</button></div>
+      {canViewCosts && <section aria-label={tr("L'intervento in numeri")} className="eic-riepilogo p-4 sm:p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-sm font-semibold uppercase tracking-wider">{tr("L'intervento in numeri")}</h2><button type="button" onClick={() => vaiASezione("economia")} className="text-xs text-primary underline-offset-2 hover:underline">{tr("Apri economia")} →</button></div>
         <div className="grid gap-2 sm:grid-cols-3">
-          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Corrispettivo")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</span></button>
-          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Pagamento")}</span><span className="mt-1 block text-base font-semibold">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</span><span className="mt-1 block text-xs text-blue-100">{tr("Stato registrato sull'intervento")}</span></button>
-          <button type="button" onClick={() => vaiASezione("costi")} className="rounded-lg border border-white/15 bg-white/10 p-3 text-left hover:bg-white/15"><span className="block text-xs uppercase tracking-wide text-blue-100">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-blue-100">{tr("Manodopera, trasferta e materiali")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Corrispettivo")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{ticket.a_pagamento ? (ticket.importo_finale != null || ticket.importo_preventivato != null ? Number(ticket.importo_finale ?? ticket.importo_preventivato).toLocaleString(intlCampo(), { style: "currency", currency: "EUR" }) : tr("Da definire")) : ticket.a_pagamento === false ? tr("Non a pagamento") : tr("Da definire")}</span><span className="mt-1 block text-xs text-muted-foreground">{ticket.a_pagamento ? (ticket.importo_finale != null ? tr("Importo finale indicato") : ticket.importo_preventivato != null ? tr("Importo preventivato") : tr("Nessun importo indicato")) : tr("Verifica le condizioni dell'intervento")}</span></button>
+          <button type="button" onClick={()=>vaiASezione("economia")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Pagamento")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{ticket.a_pagamento ? (ticket.pagato ? tr("Segnato come pagato") : tr("Non segnato come pagato")) : ticket.a_pagamento === false ? tr("Non previsto") : tr("Da definire")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Stato registrato sull'intervento")}</span></button>
+          <button type="button" onClick={() => vaiASezione("costi")} className="rounded-lg border bg-slate-50/70 p-3 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 dark:bg-white/5 dark:hover:bg-orange-500/10"><span className="block text-xs uppercase tracking-wide text-muted-foreground">{tr("Costi")}</span><span className="mt-1 block text-base font-semibold text-[color:var(--blu)]">{tr("Apri il dettaglio")} →</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Manodopera, trasferta e materiali")}</span></button>
         </div>
       </section>}
-      <section aria-label={tr("Riepilogo intervento")} className="grid overflow-hidden rounded-xl border border-slate-200 border-t-orange-500 bg-white shadow-sm sm:grid-cols-3">
+      <section aria-label={tr("Riepilogo intervento")} className="grid overflow-hidden rounded-xl border border-slate-200 bg-white sm:grid-cols-3 dark:border-white/15 dark:bg-white/5">
           <button type="button" onClick={() => apriLavoro("lavorazioni")} className="min-w-0 border-b p-3 text-left sm:border-b-0 sm:border-r hover:bg-orange-50/60"><span className="block text-xs uppercase text-slate-500">{tr("Lavorazioni")} →</span><span className="mt-1 block font-semibold">{fasiAssistenza.isError ? tr("Dati non disponibili") : fasiAssistenza.isLoading ? tr("Caricamento…") : fasiAssistenza.data?.length ? tr("{n} fasi e sottofasi", { n: String(fasiAssistenza.data.length) }) : tr("Nessuna fase")}</span><span className="mt-1 block text-xs text-muted-foreground">{tr("Apri fasi e assegnazioni")}</span></button>
           <button type="button" onClick={() => {
             vaiASezione("panoramica");
@@ -910,7 +936,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
               </div>
 
               {fineVisita && <p className="text-sm text-muted-foreground">{tr("Fine prevista")} · {fineVisita}</p>}
-              {interventoDirty && <p role="status" className="text-xs font-medium text-amber-800">{tr("Modifiche da salvare")}</p>}
+              {interventoDirty && <p role="status" className="text-xs font-medium text-allerta-800">{tr("Modifiche da salvare")}</p>}
               <div className="flex flex-wrap items-center gap-2 empty:hidden">
             {canViewOrders && <Button asChild variant="outline" size="sm"><Link to={`/azienda/ordini?tab=programmazione${dataPrevista ? `&giorno=${valoriSalvati.data.slice(0,10)}` : ""}`}>{tr("Apri programmazione")}</Link></Button>}
                 {ticket.indirizzo_intervento && <Button asChild size="sm" variant="outline"><a href={"https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(ticket.indirizzo_intervento)} target="_blank" rel="noreferrer">{tr("Naviga")}</a></Button>}
@@ -936,6 +962,7 @@ export function SchedaTicket({ id, onTorna }: { id: string | undefined; onTorna?
             </CardContent>
           </Card>
 
+          <EntityCustomFieldsSection entityType="ticket" entityId={ticket.id} disabled={isClosed || !puoModificare} soloSeConfigurati className="rounded-lg border bg-card p-4" />
           </div>
           <div hidden={sezione !== "costi"} className="space-y-4">
             <OrderWorkspaceNav label="Viste di fatture e costi" views={COSTI_VIEWS.filter((v) => v.value !== "fornitori" || (!!canManagePurchasing && !!canViewBilling)).map((v) => ({ ...v, description: v.value === "tutte" ? "Costi e documenti collegati a questo intervento." : v.value === "manodopera" ? "Ore e costo manuale dell'intervento." : v.description }))} value={vistaCosti} onChange={(v) => vaiAVisteEconomiche("costi", v)} />

@@ -62,6 +62,8 @@ function apri(percorso = "/azienda/impostazioni/profilo") {
 }
 async function caricata() { await waitFor(() => expect(screen.getByLabelText(/Prefisso del codice commessa/)).toHaveValue("DEMO")); }
 const sezione = (id: string) => document.getElementById(id) as HTMLElement;
+/** Dal 09/11/2026 si vede una sezione alla volta: quella dell'indirizzo (`#portale-clienti`), all'inizio i dati. */
+const titoliVisibili = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
 
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
@@ -79,9 +81,13 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 describe("Profilo aziendale: una sezione per argomento", () => {
   it("le sezioni hanno titolo e indirizzo, e i dati dell'azienda stanno per primi", async () => {
     apri(); await caricata();
-    const titoli = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-    expect(titoli).toEqual(["Dati dell'azienda", "Logo", "Recensioni online", "Portale clienti", "Bonus edilizi e blocca prezzo"]);
+    expect(titoliVisibili()).toEqual(["Dati dell'azienda"]);
     expect(["dati-azienda", "logo", "recensioni", "portale-clienti", "bonus"].map((id) => sezione(id)?.tagName)).toEqual(Array(5).fill("SECTION"));
+    for (const [id, titolo] of [["logo", "Logo"], ["recensioni", "Recensioni online"], ["portale-clienti", "Portale clienti"], ["bonus", "Bonus edilizi e blocca prezzo"]]) {
+      cleanup();
+      apri(`/azienda/impostazioni/profilo#${id}`); await caricata();
+      expect(titoliVisibili(), id).toEqual([titolo]);
+    }
   });
 
   it("dice a cosa vale ogni sezione", async () => {
@@ -99,7 +105,7 @@ describe("Profilo aziendale: una sezione per argomento", () => {
   });
 
   it("il portale clienti non promette quello che non si può fare", async () => {
-    apri(); await caricata();
+    apri("/azienda/impostazioni/profilo#portale-clienti"); await caricata();
     const portale = sezione("portale-clienti");
     expect(within(portale).queryByText(/Scegli se abilitare/)).toBeNull();
     expect(within(portale).getAllByText(/La attiva EdiliziaInCloud su richiesta/).length).toBeGreaterThan(0);
@@ -107,7 +113,7 @@ describe("Profilo aziendale: una sezione per argomento", () => {
   });
 
   it("i bonus hanno le loro due righe, con il nome collegato all'interruttore", async () => {
-    apri(); await caricata();
+    apri("/azienda/impostazioni/profilo#bonus"); await caricata();
     const bonus = sezione("bonus");
     expect(within(bonus).getByRole("switch", { name: "Bonus edilizi multipli" })).toBeInTheDocument();
     expect(within(bonus).getByRole("switch", { name: "Blocca prezzo" })).toBeChecked();
@@ -160,7 +166,7 @@ describe("Profilo aziendale: indice, àncore e «Salva» in vista", () => {
 
   it("«Salva dati aziendali» sta nella barra che resta in vista, insieme all'indice, e salva davvero", async () => {
     apri(); await caricata();
-    const barra = screen.getByRole("navigation", { name: "Vai a una sezione" }).parentElement as HTMLElement;
+    const barra = screen.getByRole("navigation", { name: "Sezioni del profilo aziendale" }).parentElement as HTMLElement;
     expect(barra.className).toContain("sticky");
     const salva = within(barra).getByRole("button", { name: "Salva dati aziendali" });
     expect(salva).toBeDisabled();
@@ -176,7 +182,7 @@ describe("Profilo aziendale: indice, àncore e «Salva» in vista", () => {
   it("da telefono l'indice non c'è, il pulsante sì", async () => {
     stato.telefono = true;
     apri(); await caricata();
-    expect(screen.queryByRole("navigation", { name: "Vai a una sezione" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Sezioni del profilo aziendale" })).toBeNull();
     expect(screen.getByRole("button", { name: "Salva dati aziendali" })).toBeInTheDocument();
   });
 
@@ -194,7 +200,10 @@ describe("Profilo aziendale: chi può cosa", () => {
     await caricata();
     expect(screen.getByLabelText("Telefono")).toBeDisabled();
     expect(screen.getByRole("button", { name: "Salva dati aziendali" })).toBeDisabled();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(["Dati dell'azienda", "Recensioni online"]);
+    expect(titoliVisibili()).toEqual(["Dati dell'azienda"]);
+    const indice = screen.getByRole("navigation", { name: "Sezioni del profilo aziendale" });
+    expect(within(indice).getAllByRole("link").map((l) => l.textContent)).toEqual(["Dati", "Recensioni"]);
+    for (const id of ["logo", "portale-clienti", "bonus"]) expect(sezione(id), id).toBeNull();
     // il voto su Google si guarda ma non si cambia: niente «Aggiungi un voto» né «Salva» delle recensioni
     expect(screen.queryByRole("button", { name: /Aggiungi un voto/ })).toBeNull();
   });

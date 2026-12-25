@@ -1,13 +1,24 @@
 import type { Json, TablesUpdate } from "@/integrations/supabase/types";
 import type { DocumentoOperativo } from "@/lib/documentiOperativi/modello";
 
+type DestinazioneOda = NonNullable<DocumentoOperativo["destinazioneTipo"]>;
+const destinazioneScritta = (json?: Json | null): DestinazioneOda | null => {
+  const tipo = json && typeof json === "object" && !Array.isArray(json) ? json.destinazioneTipo : null;
+  return tipo === "cantiere" || tipo === "magazzino" || tipo === "ritiro" || tipo === "altro" ? tipo : null;
+};
+
+/** Dove l'ordine dice di consegnare: quello scritto sul documento, altrimenti quello che dicono i suoi collegamenti. */
+export function destinazioneOda(ordine: { document_details?: Json | null; delivery_warehouse_id?: string | null; order_id?: string | null; delivery_address?: string | null }): DestinazioneOda {
+  return destinazioneScritta(ordine.document_details)
+    ?? (ordine.delivery_warehouse_id ? "magazzino" : ordine.order_id ? "cantiere" : ordine.delivery_address ? "altro" : "magazzino");
+}
+
 /** Solo dati della copia: quantità, prezzi, stato e collegamenti restano nelle colonne dell'ordine. */
 export function applicaDettagliOda(base: DocumentoOperativo, json?: Json | null): DocumentoOperativo {
   if (!json || typeof json !== "object" || Array.isArray(json)) return base;
   const testo = (key: string, fallback?: string | null) => typeof json[key] === "string" ? json[key] as string : fallback;
   const tipo = json.tipo === "servizi" || json.tipo === "materiali" ? json.tipo : base.tipo;
-  const destinazione = ["cantiere", "magazzino", "ritiro", "altro"].includes(String(json.destinazioneTipo))
-    ? json.destinazioneTipo as DocumentoOperativo["destinazioneTipo"] : base.destinazioneTipo;
+  const destinazione = destinazioneScritta(json) ?? base.destinazioneTipo;
   return {
     ...base, tipo, destinazioneTipo: destinazione,
     destinatario: {nome:testo("destinatarioNome",base.destinatario.nome) || "",email:testo("destinatarioEmail",base.destinatario.email),indirizzo:testo("destinatarioIndirizzo",base.destinatario.indirizzo),partitaIva:testo("destinatarioPartitaIva",base.destinatario.partitaIva)},

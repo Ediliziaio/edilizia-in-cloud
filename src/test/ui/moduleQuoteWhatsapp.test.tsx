@@ -33,7 +33,7 @@ describe("PDF specialistico WhatsApp tramite quote bridge",()=>{
 
   it("keeps destination display consistent with the prepared PDF and saved quote after editing the page",async()=>{
     const view=render(<ModuleQuoteWhatsappAction {...base}/>);
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
     expect(await screen.findByText(/Composer saved-quote/)).toHaveTextContent("Cliente · +393331234567");
     view.rerender(<ModuleQuoteWhatsappAction {...base} clientName="Altro cliente" clientPhone="+393339999999" titolo="Nuovo preventivo"/>);
     expect(screen.getByText(/Composer saved-quote/)).toHaveTextContent("Cliente · +393331234567");
@@ -41,7 +41,7 @@ describe("PDF specialistico WhatsApp tramite quote bridge",()=>{
   });
   it("preserves company recipient metadata in the quote bridge",async()=>{
     render(<ModuleQuoteWhatsappAction {...base} clientTipo="azienda" clientCompany="Impresa Alfa" clientVat="12345678901"/>);
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
     await screen.findByText(/Composer saved-quote/);
     expect(api.upsert).toHaveBeenCalledWith(expect.objectContaining({clientTipo:"azienda",clientCompany:"Impresa Alfa",clientVat:"12345678901"}));
   });
@@ -49,7 +49,7 @@ describe("PDF specialistico WhatsApp tramite quote bridge",()=>{
   it("saves the existing generated PDF in the RLS bridge only after explicit preparation, without sending",async()=>{
     render(<ModuleQuoteWhatsappAction {...base}/>);
     expect(generate).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
     expect(await screen.findByText(/Composer saved-quote/)).toBeInTheDocument();
     expect(generate).toHaveBeenCalledWith("firma");
     expect(api.upsert).toHaveBeenCalledWith(expect.objectContaining({companyId:"company-a",userId:"user-a",progettoId:"project-a",moduleKey:"tetti",clientPhone:base.clientPhone,pdfBlob:expect.anything()}));
@@ -58,20 +58,20 @@ describe("PDF specialistico WhatsApp tramite quote bridge",()=>{
   it("uses the computo persistence adapter instead of creating a quote without lines",async()=>{
     const prepare=vi.fn(async()=>({id:"computo-quote"}));
     render(<ModuleQuoteWhatsappAction {...base} moduleKey="computo" preparaPreventivo={prepare}/>);
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
     expect(await screen.findByText(/Composer computo-quote/)).toBeInTheDocument();
     expect(prepare).toHaveBeenCalledOnce();expect(api.upsert).not.toHaveBeenCalled();
   });
   it("never rewrites an offer closed by another operator",async()=>{
     api.existing={status:"accettata"};render(<ModuleQuoteWhatsappAction {...base}/>);
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
-    await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"})).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"})).toBeEnabled());
     expect(generate).not.toHaveBeenCalled();expect(api.upsert).not.toHaveBeenCalled();expect(screen.queryByText(/Composer/)).toBeNull();
   });
   it("does not persist malformed documents",async()=>{
     render(<ModuleQuoteWhatsappAction {...base} generaPdfBlob={async()=>new NodeBlob(["bad"]) as unknown as Blob}/>);
-    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"}));
-    await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF per WhatsApp Locale"})).toBeEnabled());
+    fireEvent.click(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"}));
+    await waitFor(()=>expect(screen.getByRole("button",{name:"Prepara PDF per WhatsApp QR Code"})).toBeEnabled());
     expect(api.upsert).not.toHaveBeenCalled();
   });
   it("hides preparation without native permission or an enabled channel",()=>{

@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import {PulsanteProfiliRequisiti} from "@/components/sicurezza/ProfiliRequisitiDialog";
 import { BriefingSicurezzaUfficio } from "@/components/sicurezza/BriefingSicurezzaUfficio";
 import { readAllPages } from "@/lib/personale/readAllPages";
@@ -25,7 +27,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import {
   Dialog,
   DialogContent,
@@ -44,9 +46,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import {
-  Plus,
   FileDown,
   AlertTriangle,
   Loader2,
@@ -121,6 +122,7 @@ const SCHEDE = [
 
 export default function SicurezzaCantiere() {
   const t = useT();
+  const telefono = useIsMobile(640);
   const [searchParams, setSearchParams] = useSearchParams();
   const schedaAttiva = SCHEDE.includes(searchParams.get("tab") ?? "")
     ? searchParams.get("tab")!
@@ -330,42 +332,11 @@ export default function SicurezzaCantiere() {
     ).length;
 
     return [
-      {
-        tab: "pos",
-        label: "POS",
-        value: posDocs.length,
-        helper: t("{n} bozze", { n: posDocs.filter((d) => d.status === "bozza").length }),
-        tone: "blue",
-        icon: HardHat,
-      },
-      {
-        tab: "duvri",
-        label: "DUVRI",
-        value: duvriDocs.length,
-        helper: t("{n} bozze", { n: duvriDocs.filter((d) => d.status === "bozza").length }),
-        tone: "indigo",
-        icon: Users,
-      },
-      {
-        tab: "subappaltatori",
-        label: t("Subappaltatori"),
-        value: subappaltatori.length,
-        helper: durcScaduti
-          ? t("{n} DURC scaduti", { n: durcScaduti })
-          : t("{n} date DURC mancanti", { n: subappaltatori.filter((s) => !s.durc_scadenza).length }),
-        tone: durcScaduti ? "red" : "green",
-        icon: Building2,
-      },
-      {
-        tab: "scadenzario",
-        label: t("Scadenze aperte"),
-        value: adempimentiDaFare,
-        helper: adempimentiScaduti
-          ? t("{n} scadute", { n: adempimentiScaduti })
-          : t("Nessuna scaduta"),
-        tone: adempimentiScaduti ? "red" : "amber",
-        icon: CalendarClock,
-      },
+      { id: "pos", tab: "pos", label: "POS", value: posDocs.length, daFare: false, helper: t("{n} bozze", { n: posDocs.filter((d) => d.status === "bozza").length }) },
+      { id: "duvri", tab: "duvri", label: "DUVRI", value: duvriDocs.length, daFare: false, helper: t("{n} bozze", { n: duvriDocs.filter((d) => d.status === "bozza").length }) },
+      { id: "sub", tab: "subappaltatori", label: t("Subappaltatori"), value: subappaltatori.length, daFare: false, helper: t("{n} date DURC mancanti", { n: subappaltatori.filter((s) => !s.durc_scadenza).length }) },
+      { id: "durc", tab: "subappaltatori", label: t("DURC scaduti"), value: durcScaduti, daFare: true, helper: undefined },
+      { id: "scadenze", tab: "scadenzario", label: t("Scadenze aperte"), value: adempimentiDaFare, daFare: true, helper: adempimentiScaduti ? t("{n} scadute", { n: adempimentiScaduti }) : t("Nessuna scaduta") },
     ];
   }, [adempimenti, duvriDocs, posDocs, subappaltatori, t]);
 
@@ -903,133 +874,64 @@ export default function SicurezzaCantiere() {
       </Button>
     </>
   );
-  // Il «nuovo» di ogni scheda sta nella barra dei filtri, come «Nuovo POS» (25/11/2026).
+  // Il «nuovo» della scheda aperta sta in testata, sempre nello stesso punto (23/12/2026).
   const bottoneNuovo = (etichetta: string, onClick: () => void, consentito = canWrite) => (
-    <Button size="sm" disabled={!consentito} onClick={onClick} className={BOTTONE_NUOVO}>
-      <Plus />
-      {etichetta}
-    </Button>
+    <ComandiPagina nuovo={{ etichetta, breve: t("Aggiungi"), onClick, disabled: !consentito }} />
   );
+  const vaiAllaScheda = (v: string) =>
+    setSearchParams(
+      (p) => {
+        const n = new URLSearchParams(p);
+        n.set("tab", v);
+        return n;
+      },
+      { replace: true },
+    );
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div>
-        <h1 className="text-xl font-bold leading-tight tracking-tight">{t("Sicurezza cantiere")}</h1>
-        <p className="sr-only">{t("Documenti, verifiche e scadenze collegati alle commesse.")}</p>
-      </div>{companyId&&<PulsanteProfiliRequisiti companyId={companyId} className={BOTTONE_SECONDARIO}/>}</div>
-      {/* Niente fascia gialla col testo normativo: era un avviso fisso, non
-          un'azione, e ripeteva a ogni visita cosa sono POS e DUVRI. */}
-
-      {/* Mobile: i due numeri che chiedono di fare qualcosa. */}
-      <KpiMobili
-        className="sm:hidden"
-        voci={[
-          {
-            label: t("Scadenze aperte"),
-            valore: String(
-              adempimenti.filter((a) => a.stato !== "completato").length,
-            ),
-            tono: adempimenti.some(
-              (a) => a.stato !== "completato" && isPastDate(a.scadenza_data),
-            )
-              ? "text-red-600"
-              : undefined,
-          },
-          {
-            label: t("DURC scaduti"),
-            valore: String(
-              subappaltatori.filter((s) => isPastDate(s.durc_scadenza)).length,
-            ),
-            tono: subappaltatori.some((s) => isPastDate(s.durc_scadenza))
-              ? "text-red-600"
-              : undefined,
-          },
-        ]}
-      />
-
-      {/* Riepilogo basso come nelle schede di Commesse (25/11/2026): prima quattro card da 82px. */}
-      <div className="max-sm:hidden">
-      <OperationalSummary compatto label={t("Riepilogo")} title={t("Documenti e scadenze")} icon={ShieldCheck}>
-        {safetyStats.map((stat) => (
-          <OperationalSummaryMetric
-            key={stat.tab}
-            label={stat.label}
-            // La nota accanto alla cifra, non sotto: la fascia resta bassa come in DDT e Acquisti.
-            value={<>{stat.value}<span className={cn("ml-2 text-[11px] font-normal leading-none tracking-normal", stat.tone === "red" ? "text-amber-300" : "text-blue-100/80")}>{stat.helper}</span></>}
-            tone={stat.tone === "red" ? "red" : undefined}
-            active={schedaAttiva === stat.tab}
-            onClick={() =>
-              setSearchParams(
-                (p) => {
-                  const n = new URLSearchParams(p);
-                  n.set("tab", stat.tab);
-                  return n;
-                },
-                { replace: true },
-              )
-            }
-          />
-        ))}
-      </OperationalSummary>
-      </div>
-
-      {/* Tabs POS / DUVRI */}
-      {/* Mobile: POS, verbali e scadenze (quel che serve in cantiere). Figure e
-          DUVRI si preparano al computer; i subappaltatori hanno la loro pagina. */}
-      {/* La scheda segue ?tab= (link dalla commessa: «Tutti i verbali e le scadenze»). */}
-      <Tabs
-        value={schedaAttiva}
-        onValueChange={(v) =>
-          setSearchParams(
-            (p) => {
-              const n = new URLSearchParams(p);
-              n.set("tab", v);
-              return n;
-            },
-            { replace: true },
-          )
-        }
-      >
-        {/* Da 640 le schede stanno a sinistra, larghe quanto servono: su tutta
-            la riga restavano sei voci centrate in una fascia grigia. */}
-        <TabsList className="flex h-auto w-full justify-start gap-1 overflow-x-auto rounded-xl border bg-white p-1 shadow-sm">
-          <TabsTrigger value="pos" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
-            <HardHat className="h-3.5 w-3.5" /> POS
-          </TabsTrigger>
-          <TabsTrigger value="documenti" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
-            <FileText className="h-3.5 w-3.5" /> {t("Documenti")}
-          </TabsTrigger>
-          <TabsTrigger value="sds" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]"><FileText className="h-3.5 w-3.5" /> {t("SDS prodotti")}</TabsTrigger>
-          <TabsTrigger
-            value="figure"
-            className="h-8 shrink-0 gap-1.5 px-3 text-[13px] max-sm:hidden"
-          >
-            <UserCheck className="h-3.5 w-3.5" /> {t("Figure")}
-          </TabsTrigger>
-          <TabsTrigger value="duvri" className="h-8 shrink-0 gap-1.5 px-3 text-[13px] max-sm:hidden">
-            <Users className="h-3.5 w-3.5" /> DUVRI
-          </TabsTrigger>
-          <TabsTrigger value="verbali" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
-            <ClipboardList className="h-3.5 w-3.5" /> {t("Verbali")}
-          </TabsTrigger>
-          <TabsTrigger
-            value="subappaltatori"
-            className="h-8 shrink-0 gap-1.5 px-3 text-[13px] max-sm:hidden"
-          >
-            <Building2 className="h-3.5 w-3.5" /> {t("Subappaltatori")}
-          </TabsTrigger>
-          <TabsTrigger value="scadenzario" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
-            <CalendarClock className="h-3.5 w-3.5" /> {t("Scadenze")}
-          </TabsTrigger>
-          {/* Infortuni e quasi-incidenti segnalati dagli operai (23/11/2026). */}
-          <TabsTrigger value="eventi" className="h-8 shrink-0 gap-1.5 px-3 text-[13px]">
-            <HeartPulse className="h-3.5 w-3.5" /> {t("Infortuni")}
-          </TabsTrigger>
-        </TabsList>
+    <PaginaAzienda
+      titolo={t("Sicurezza cantiere")}
+      icona={ShieldCheck}
+      azioni={companyId && <PulsanteProfiliRequisiti companyId={companyId} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} />}
+      schede={{
+        label: t("Sicurezza cantiere"),
+        fitta: true,
+        voci: [
+          { id: "pos", label: "POS", icon: HardHat },
+          { id: "documenti", label: t("Documenti"), icon: FileText },
+          { id: "sds", label: t("SDS prodotti"), icon: FileText },
+          // Telefono: figure e DUVRI si preparano al computer; i subappaltatori hanno la loro pagina.
+          ...(telefono ? [] : [
+            { id: "figure", label: t("Figure"), icon: UserCheck },
+            { id: "duvri", label: "DUVRI", icon: Users },
+          ]),
+          { id: "verbali", label: t("Verbali"), icon: ClipboardList },
+          ...(telefono ? [] : [{ id: "subappaltatori", label: t("Subappaltatori"), icon: Building2 }]),
+          { id: "scadenzario", label: t("Scadenze"), icon: CalendarClock },
+          // Infortuni e quasi-incidenti segnalati dagli operai (23/11/2026).
+          { id: "eventi", label: t("Infortuni"), icon: HeartPulse },
+        ],
+        // La scheda segue ?tab= (link dalla commessa: «Tutti i verbali e le scadenze»).
+        scelta: schedaAttiva,
+        onCambia: vaiAllaScheda,
+      }}
+    >
+      {telefono ? (
+        <KpiMobili voci={safetyStats.filter((s) => s.daFare).map((s) => ({
+          label: s.label, valore: s.value, tono: s.value > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]",
+        }))} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={ShieldCheck}>
+          {safetyStats.map((stat) => (
+            <OperationalSummaryMetric key={stat.id} label={stat.label} value={stat.value} hint={stat.helper}
+              tone={stat.daFare ? "orange" : "blue"} onClick={() => vaiAllaScheda(stat.tab)} />
+          ))}
+        </OperationalSummary>
+      )}
 
         {/* ───── DOCUMENTI: archivio di tutti i cantieri (PSC, notifica, PiMUS, DURC…) ───── */}
-        <TabsContent value="documenti" className="mt-3">
+        <TabsContent value="documenti" className="mt-0 space-y-3">
           {companyId && (
             <DocumentiSicurezza
               companyId={companyId}
@@ -1039,12 +941,12 @@ export default function SicurezzaCantiere() {
           )}
         </TabsContent>
 
-        <TabsContent value="sds" className="mt-3">{companyId && <SdsAziendali companyId={companyId} />}</TabsContent>
+        <TabsContent value="sds" className="mt-0 space-y-3">{companyId && <SdsAziendali companyId={companyId} />}</TabsContent>
 
         {/* ───── POS TAB: modello ufficiale (DI 9/9/2014) ───── */}
         <TabsContent
           value="pos"
-          className="space-y-4 mt-3 max-sm:space-y-2"
+          className="mt-0 space-y-3"
         >
           <PosElencoTab orders={orders} />
         </TabsContent>
@@ -1052,14 +954,14 @@ export default function SicurezzaCantiere() {
         {/* ───── FIGURE DELLA SICUREZZA ───── */}
         <TabsContent
           value="figure"
-          className="space-y-4 mt-3 max-sm:space-y-2"
+          className="mt-0 space-y-3"
         >
           <FigureSicurezzaTab />
         </TabsContent>
 
         {/* ───── DUVRI TAB ───── */}
-        <TabsContent value="duvri" className="mt-3 space-y-3">
-          {(duvriLoading || duvriError || ordersError) && <div className="flex justify-end">{bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true), canPsc)}</div>}
+        <TabsContent value="duvri" className="mt-0 space-y-3">
+          {bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true), canPsc)}
           {duvriLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : duvriError || ordersError ? (
@@ -1068,7 +970,6 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<DuvriDocument>
-              toolbarAction={bottoneNuovo(t("Genera DUVRI"), () => setDuvriDialogOpen(true), canPsc)}
               namespace="duvri"
               onOpen={(d) => setExpandedDuvri(d.id)}
               label="DUVRI"
@@ -1238,8 +1139,8 @@ export default function SicurezzaCantiere() {
         </TabsContent>
 
         {/* ───── VERBALI TAB ───── */}
-        <TabsContent value="verbali" className="mt-3 space-y-3">
-          {(verbaliLoading || verbaliError) && <div className="flex justify-end">{bottoneNuovo(t("Nuovo verbale"), nuovoVerbale, canCarica)}</div>}
+        <TabsContent value="verbali" className="mt-0 space-y-3">
+          {bottoneNuovo(t("Nuovo verbale"), nuovoVerbale, canCarica)}
           {verbaliLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : verbaliError ? (
@@ -1248,7 +1149,6 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<VerbaleSicurezza>
-              toolbarAction={bottoneNuovo(t("Nuovo verbale"), nuovoVerbale, canCarica)}
               namespace="verbali"
               label={t("Verbali")}
               items={verbali}
@@ -1344,8 +1244,8 @@ export default function SicurezzaCantiere() {
         </TabsContent>
 
         {/* ───── SUBAPPALTATORI TAB ───── */}
-        <TabsContent value="subappaltatori" className="mt-3 space-y-3">
-          {(subappaltatoriLoading || subappaltatoriError) && <div className="flex justify-end">{bottoneNuovo(t("Aggiungi subappaltatore"), nuovoSubappaltatore)}</div>}
+        <TabsContent value="subappaltatori" className="mt-0 space-y-3">
+          {bottoneNuovo(t("Aggiungi subappaltatore"), nuovoSubappaltatore)}
           {subappaltatoriLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : subappaltatoriError ? (
@@ -1354,7 +1254,6 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<SubappaltatoreSicurezza>
-              toolbarAction={bottoneNuovo(t("Aggiungi subappaltatore"), nuovoSubappaltatore)}
               namespace="subappaltatori"
               defaultView="elenco"
               label={t("Subappaltatori")}
@@ -1466,8 +1365,8 @@ export default function SicurezzaCantiere() {
         </TabsContent>
 
         {/* ───── SCADENZARIO TAB ───── */}
-        <TabsContent value="scadenzario" className="mt-3 space-y-3">
-          {(adempimentiLoading || adempimentiError) && <div className="flex justify-end">{bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento, canScadenze)}</div>}
+        <TabsContent value="scadenzario" className="mt-0 space-y-3">
+          {bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento, canScadenze)}
           {adempimentiLoading ? (
             <Skeleton className="h-40 w-full" />
           ) : adempimentiError ? (
@@ -1476,7 +1375,6 @@ export default function SicurezzaCantiere() {
             </p>
           ) : (
             <SafetyWorkflow<AdempimentoSicurezza>
-              toolbarAction={bottoneNuovo(t("Aggiungi adempimento"), nuovoAdempimento, canScadenze)}
               namespace="scadenze"
               defaultView="elenco"
               label={t("Adempimenti")}
@@ -1591,12 +1489,11 @@ export default function SicurezzaCantiere() {
           )}
         </TabsContent>
 
-        <TabsContent value="eventi" className="mt-3">
+        <TabsContent value="eventi" className="mt-0 space-y-3">
           {companyId && <RegistroEventiSicurezza companyId={companyId} puoScrivere={canWrite} />}
           {/* Formazione breve del mattino e ingressi controllati dall'app (piano campo completo 2.4 e 2.5). */}
           {companyId && <BriefingSicurezzaUfficio companyId={companyId} />}
         </TabsContent>
-      </Tabs>
 
       {/* ───── Dialog Genera POS ───── */}
       {/* ───── Dialog Genera DUVRI ───── */}
@@ -2156,6 +2053,6 @@ export default function SicurezzaCantiere() {
           }}
         />
       )}
-    </div>
+    </PaginaAzienda>
   );
 }

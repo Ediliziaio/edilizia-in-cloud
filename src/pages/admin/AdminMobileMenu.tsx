@@ -4,7 +4,7 @@
  * Sostituisce la sidebar su mobile.
  */
 import { useState } from "react";
-import { useNavigate, Navigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   LayoutDashboard, Building, MessageSquare, Gift, Blocks,
@@ -22,14 +22,23 @@ interface AppItem {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
   url: string;
-  color: string;
   permission: string;
 }
 
 interface AppSection {
   title: string;
+  tono: { riquadro: string; titolo: string };
   items: AppItem[];
 }
+
+// Un colore per area, come nell'app dell'azienda.
+const BLU = { riquadro: "border-blue-100 bg-blue-50 text-blue-600 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300", titolo: "text-blue-700 dark:text-blue-300" };
+const ARANCIO = { riquadro: "border-orange-100 bg-orange-50 text-orange-600 dark:border-orange-900 dark:bg-orange-950/50 dark:text-orange-300", titolo: "text-orange-700 dark:text-orange-300" };
+const VERDE = { riquadro: "border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300", titolo: "text-emerald-700 dark:text-emerald-300" };
+const VIOLA = { riquadro: "border-violet-100 bg-violet-50 text-violet-600 dark:border-violet-900 dark:bg-violet-950/50 dark:text-violet-300", titolo: "text-violet-700 dark:text-violet-300" };
+const ROSA = { riquadro: "border-rose-100 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300", titolo: "text-rose-700 dark:text-rose-300" };
+const AZZURRO = { riquadro: "border-cyan-100 bg-cyan-50 text-cyan-600 dark:border-cyan-900 dark:bg-cyan-950/50 dark:text-cyan-300", titolo: "text-cyan-700 dark:text-cyan-300" };
+const GRIGIO = { riquadro: "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300", titolo: "text-slate-600 dark:text-slate-300" };
 
 // Le stesse pagine del menu da computer, con gli indirizzi veri (prima quasi
 // tutte puntavano a rimandi) e senza gli strumenti da scrivania: niente import
@@ -37,61 +46,67 @@ interface AppSection {
 const allSections: AppSection[] = [
   {
     title: "Panoramica",
+    tono: BLU,
     items: [
-      { icon: LayoutDashboard, label: "Dashboard", url: "/admin", color: "text-blue-600 bg-blue-50", permission: "can_view_platform_stats" },
+      { icon: LayoutDashboard, label: "Dashboard", url: "/admin", permission: "can_view_platform_stats" },
     ],
   },
   {
     title: "Clienti",
+    tono: ARANCIO,
     items: [
-      { icon: Building, label: "Aziende", url: "/admin/aziende", color: "text-indigo-600 bg-indigo-50", permission: "super_admin" },
-      { icon: Users, label: "Utenti", url: "/admin/utenti", color: "text-indigo-600 bg-indigo-50", permission: "super_admin" },
-      { icon: LifeBuoy, label: "Assistenza", url: "/admin/cs", color: "text-teal-600 bg-teal-50", permission: "can_manage_companies" },
-      { icon: ClipboardCheck, label: "Attività", url: "/admin/attivita", color: "text-teal-600 bg-teal-50", permission: "can_manage_companies" },
+      { icon: Building, label: "Aziende", url: "/admin/aziende", permission: "super_admin" },
+      { icon: Users, label: "Utenti", url: "/admin/utenti", permission: "super_admin" },
+      { icon: LifeBuoy, label: "Assistenza", url: "/admin/cs", permission: "can_manage_companies" },
+      { icon: ClipboardCheck, label: "Attività", url: "/admin/attivita", permission: "can_manage_companies" },
     ],
   },
   {
     title: "Fatturato",
+    tono: VERDE,
     items: [
-      { icon: LineChart, label: "Fatturato", url: "/admin/fatturato", color: "text-emerald-600 bg-emerald-50", permission: "billing_read" },
-      { icon: AlertTriangle, label: "Insoluti", url: "/admin/insoluti", color: "text-rose-600 bg-rose-50", permission: "billing_read" },
+      { icon: LineChart, label: "Fatturato", url: "/admin/fatturato", permission: "billing_read" },
+      { icon: AlertTriangle, label: "Insoluti", url: "/admin/insoluti", permission: "billing_read" },
     ],
   },
   {
     title: "Prodotto",
+    tono: VIOLA,
     items: [
-      { icon: Blocks, label: "Funzionalità", url: "/admin/feature-flags", color: "text-orange-600 bg-orange-50", permission: "super_admin" },
-      { icon: Megaphone, label: "Annunci", url: "/admin/annunci", color: "text-pink-600 bg-pink-50", permission: "can_view_platform_stats" },
+      { icon: Blocks, label: "Funzionalità", url: "/admin/feature-flags", permission: "super_admin" },
+      { icon: Megaphone, label: "Annunci", url: "/admin/annunci", permission: "can_view_platform_stats" },
     ],
   },
   {
     title: "Marketing e vendita",
+    tono: ROSA,
     items: [
-      { icon: LayoutDashboard, label: "Dashboard CRM", url: "/admin/marketing/dashboard", color: "text-blue-600 bg-blue-50", permission: "can_manage_marketing" },
-      { icon: Users, label: "Contatti", url: "/admin/marketing/contatti", color: "text-indigo-600 bg-indigo-50", permission: "crm_operatore" },
-      { icon: Target, label: "Opportunità", url: "/admin/marketing/opportunita", color: "text-emerald-600 bg-emerald-50", permission: "crm_operatore" },
-      { icon: CalendarDays, label: "Calendario", url: "/admin/marketing/calendario", color: "text-orange-600 bg-orange-50", permission: "crm_operatore" },
-      { icon: Mail, label: "Email", url: "/admin/marketing/email", color: "text-rose-600 bg-rose-50", permission: "can_manage_marketing" },
-      { icon: MessageCircle, label: "WhatsApp", url: "/admin/marketing/whatsapp", color: "text-green-600 bg-green-50", permission: "can_manage_marketing" },
-      { icon: MessageSquare, label: "WhatsApp telefono", url: "/admin/marketing/whatsapp-locale", color: "text-green-600 bg-green-50", permission: "can_manage_marketing" },
+      { icon: LayoutDashboard, label: "Dashboard CRM", url: "/admin/marketing/dashboard", permission: "can_manage_marketing" },
+      { icon: Users, label: "Contatti", url: "/admin/marketing/contatti", permission: "crm_operatore" },
+      { icon: Target, label: "Opportunità", url: "/admin/marketing/opportunita", permission: "crm_operatore" },
+      { icon: CalendarDays, label: "Calendario", url: "/admin/marketing/calendario", permission: "crm_operatore" },
+      { icon: Mail, label: "Email", url: "/admin/marketing/email", permission: "can_manage_marketing" },
+      { icon: MessageCircle, label: "WhatsApp", url: "/admin/marketing/whatsapp", permission: "can_manage_marketing" },
+      { icon: MessageSquare, label: "WhatsApp telefono", url: "/admin/marketing/whatsapp-locale", permission: "can_manage_marketing" },
     ],
   },
   {
     title: "Growth",
+    tono: AZZURRO,
     items: [
-      { icon: Gift, label: "Referral", url: "/admin/referral", color: "text-pink-600 bg-pink-50", permission: "super_admin" },
+      { icon: Gift, label: "Referral", url: "/admin/referral", permission: "super_admin" },
     ],
   },
   {
     title: "Account",
+    tono: GRIGIO,
     items: [
-      { icon: Settings, label: "Impostazioni", url: "/admin/impostazioni", color: "text-gray-600 bg-gray-50", permission: "can_view_platform_stats" },
+      { icon: Settings, label: "Impostazioni", url: "/admin/impostazioni", permission: "can_view_platform_stats" },
     ],
   },
 ];
 
 export default function AdminMobileMenu() {
-  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const { profile, signOut } = useAuth();
   const { permissions } = useSuperAdminPermissions();
@@ -126,82 +141,51 @@ export default function AdminMobileMenu() {
     : permittedSections;
 
   return (
-    <div className="space-y-5 max-w-3xl mx-auto pb-8">
-      {/* Header profilo */}
-      <div className="flex items-center gap-3">
-        <Avatar className="h-10 w-10 shrink-0">
-          <AvatarFallback className="bg-primary/10 text-primary font-semibold">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex-1 min-w-0">
-          <p className="text-base font-bold text-foreground truncate">
-            {profile?.first_name} {profile?.last_name}
-          </p>
-          <p className="text-xs text-muted-foreground">Super Admin</p>
-        </div>
-        <button
-          onClick={() => signOut()}
-          className="w-10 h-10 rounded-xl bg-red-50 flex items-center justify-center active:scale-95 transition-all"
-          title="Esci"
-        >
-          <LogOut className="w-5 h-5 text-red-500" />
+    <div className="space-y-2 pb-2">
+      <div className="flex items-center gap-2">
+        <h1 className="min-w-0 flex-1 text-lg font-bold text-foreground">App</h1>
+        <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+          <Avatar className="size-8 shrink-0">
+            <AvatarFallback className="bg-primary/10 text-[11px] font-semibold text-primary">{initials}</AvatarFallback>
+          </Avatar>
+          <span className="truncate">{profile?.first_name} {profile?.last_name}</span>
+        </span>
+        <button type="button" onClick={() => signOut()} aria-label="Esci" className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-background text-foreground">
+          <LogOut className="size-4" aria-hidden="true" />
         </button>
       </div>
 
-      {/* Barra ricerca */}
       <div className="relative">
-        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <input
           type="text"
           placeholder="Cerca app"
+          aria-label="Cerca app"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full bg-muted/80 border border-border/60 rounded-2xl pl-10 pr-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary/40 transition-all"
+          className="h-10 w-full rounded-xl border border-border/60 bg-background pl-10 pr-4 text-base placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
         />
       </div>
 
-      {/* Sezioni */}
+      {/* Come «App» dell'area azienda: sezioni senza riquadro, cinque icone per riga. */}
       {filteredSections.map((section) => (
-        <div key={section.title} className="bg-background border border-border/60 rounded-2xl p-4">
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-4">
-            {section.title}
-          </p>
-          <div className="grid grid-cols-4 gap-x-2 gap-y-4">
-            {section.items.map((item) => {
-              const [textColor, bgColor] = item.color.split(" ");
-              return (
-                <button
-                  key={item.url + item.label}
-                  onClick={() => navigate(item.url)}
-                  className="flex flex-col items-center gap-2 py-1 rounded-xl transition-all active:scale-95"
-                >
-                  <div
-                    className={cn(
-                      "w-14 h-14 rounded-2xl flex items-center justify-center transition-all",
-                      bgColor
-                    )}
-                  >
-                    <item.icon className={cn("w-6 h-6", textColor)} />
-                  </div>
-                  <span className="text-[11px] font-medium text-foreground text-center leading-tight line-clamp-2 max-w-[72px]">
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
+        <section key={section.title} aria-label={section.title} className="border-t border-border/50 pt-2">
+          <p className={cn("mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide", section.tono.titolo)}>{section.title}</p>
+          <div className="grid grid-cols-5 gap-x-0.5 gap-y-2">
+            {section.items.map((item) => (
+              <Link key={item.url} to={item.url} className="flex min-w-0 flex-col items-center gap-1 rounded-xl py-1 transition-transform active:scale-95">
+                <span className={cn("flex size-[52px] items-center justify-center rounded-2xl border", section.tono.riquadro)}>
+                  <item.icon className="size-6" />
+                </span>
+                <span className="line-clamp-2 w-full hyphens-auto break-words text-center text-[11px] font-medium leading-tight text-foreground">{item.label}</span>
+              </Link>
+            ))}
           </div>
-        </div>
+        </section>
       ))}
 
-      {/* Nessun risultato */}
       {filteredSections.length === 0 && (
-        <div className="text-center py-12">
-          <Search className="w-10 h-10 text-muted-foreground/40 mx-auto mb-3" />
-          <p className="text-sm text-muted-foreground">
-            Nessuna app trovata per &quot;{search}&quot;
-          </p>
-        </div>
+        <p className="py-10 text-center text-sm text-muted-foreground">Nessuna app trovata per &quot;{search}&quot;</p>
       )}
     </div>
   );

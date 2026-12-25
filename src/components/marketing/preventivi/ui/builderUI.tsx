@@ -14,7 +14,10 @@
  *   yellow = #FACC15  (warning)
  */
 
-import type { ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { PostoComandi, type DatiNuovo } from "@/components/shared/TestataTelefono";
+import { isValidElement, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { SelettoreFase } from "@/components/preventivatore/SelettoreFase";
@@ -53,7 +56,15 @@ interface QuotePageHeaderProps {
   azioniSottoTitolo?: boolean;
   /** Testata bassa, con stato e cliente sulla stessa riga sotto il titolo. */
   compatta?: boolean;
+  /** Senza riquadro, con l'icona e il titolo delle pagine dell'area azienda (`PaginaAzienda`). */
+  pagina?: boolean;
+  /** Da telefono: l'azione in evidenza, all'ultimo posto a destra come in tutte le pagine; `actions` va nel «⋯». */
+  principale?: DatiNuovo | ReactNode;
 }
+
+/** La freccia della pagina, da dare alla testata da telefono. */
+const frecciaDi = (n: ReactNode) => isValidElement<{ onClick?: () => void; "aria-label"?: string }>(n) && n.props.onClick
+  ? { etichetta: n.props["aria-label"] ?? "", onClick: () => n.props.onClick?.() } : undefined;
 
 export function QuotePageHeader({
   numero,
@@ -71,17 +82,29 @@ export function QuotePageHeader({
   numeroSoloDaComputer,
   azioniSottoTitolo,
   compatta = false,
+  pagina = false,
+  principale,
 }: QuotePageHeaderProps) {
+  const telefono = useIsMobile();
   const dettagli = <>
     {numero && <span className={cn("font-mono bg-slate-100 text-slate-800 font-semibold px-2 py-0.5 rounded text-[11px]", numeroSoloDaComputer && "max-sm:hidden")}>{numero}</span>}
     {stato}{chips}{lastModified && <span>· {lastModified}</span>}
   </>;
   const conDettagli = numero || stato || chips || lastModified;
+  if (telefono) return (
+    <div data-ui="document-header" className="testata-documento">
+      <PostoComandi.Provider value={null}>
+        <TestataScheda titolo={title} indietro={frecciaDi(leading)} azioni={actions} nuovo={principale}
+          sotto={(conDettagli || subtitle) && <>{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</>} />
+      </PostoComandi.Provider>
+    </div>
+  );
   return (
     <div data-ui="document-header"
       className={cn(
         "rounded-2xl border border-slate-200 bg-white px-3 sm:px-6 pt-3 sm:pt-5 pb-3 sm:pb-5 shadow-sm",
         compatta && "rounded-xl px-3 py-2 sm:px-3 sm:py-2",
+        pagina && "rounded-none border-0 bg-transparent p-0 shadow-none sm:p-0",
         className,
       )}
     >
@@ -91,16 +114,17 @@ export function QuotePageHeader({
         </div>
       )}
       <div className={cn("flex items-start justify-between gap-3 sm:gap-4 flex-wrap", azioniInRiga && "max-sm:flex-nowrap max-sm:items-center", azioniSottoTitolo && "flex-col")}>
-        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", titoloSoloDaComputer && "max-sm:hidden")}>
+        <div className={cn("flex items-start gap-2.5 sm:gap-3 min-w-0 flex-1 sm:min-w-[18rem]", pagina && "items-center gap-2 sm:gap-2", titoloSoloDaComputer && "max-sm:hidden")}>
           {leading && <div className="shrink-0 self-center">{leading}</div>}
-          {icon && (
+          {icon && pagina && <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden">{icon}</span>}
+          {icon && !pagina && (
             // Sul telefono il quadratino-icona non dice niente e toglie spazio al titolo.
             <div className={cn("h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white flex items-center justify-center shrink-0 shadow-[0_4px_12px_rgba(249,115,22,0.3)] max-sm:hidden", compatta && "sm:h-9 sm:w-9")}>
               {icon}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", azioniSottoTitolo ? "whitespace-normal break-words" : "truncate")}>
+            <h1 className={cn("text-lg sm:text-2xl font-bold text-slate-900 tracking-tight leading-tight", compatta && "text-base sm:text-lg", pagina && "text-lg sm:text-xl", azioniSottoTitolo ? "whitespace-normal break-words" : compatta ? "break-words line-clamp-2" : "truncate")}>
               {title}
             </h1>
             {compatta && (conDettagli || subtitle) && <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">{dettagli}{subtitle && <span className="min-w-0 max-w-full">{subtitle}</span>}</div>}
@@ -163,7 +187,7 @@ export function QuoteCard({
           {title && (
             <div className="min-w-0">
               <h3 className="text-[15px] font-bold text-slate-900 flex items-center gap-2.5">
-                <span className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
+                <span data-ui="card-barra" className="block w-1 h-4 rounded-sm bg-gradient-to-b from-orange-500 to-eic-amber" />
                 {icon && <span className="text-orange-500">{icon}</span>}
                 {title}
               </h3>
@@ -535,7 +559,7 @@ export function QuoteHubTabs({
   // Pillole da 32px come le sezioni di Commesse (25/11/2026): prima linguette sottolineate
   // alte 65px. Il conteggio resta dentro la pillola.
   return (
-    <div className={cn("rounded-xl border border-slate-200 bg-white p-1 shadow-sm", className)}>
+    <div className={cn("rounded-xl border bg-card p-1", className)}>
       <nav
         className="flex min-h-0 flex-wrap items-center gap-1 px-0.5"
         role="tablist"
@@ -553,8 +577,8 @@ export function QuoteHubTabs({
               className={cn(
                 "tap-compact relative flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-all",
                 isActive
-                  ? "bg-orange-50 text-slate-950 font-semibold shadow-sm ring-1 ring-orange-100"
-                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-900",
+                  ? "bg-orange-50 text-[color:var(--blu)] font-semibold ring-1 ring-orange-100 dark:bg-orange-500/15 dark:text-white dark:ring-orange-500/40"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
               )}
             >
               {t.icon && (

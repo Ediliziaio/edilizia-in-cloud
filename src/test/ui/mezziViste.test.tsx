@@ -23,6 +23,7 @@ const stato = vi.hoisted(() => ({
 }));
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => stato.mobile }));
+vi.mock("@/hooks/usePedaggi", () => ({ useMeseSenzaFile: () => "2026-11" }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditMezzi: true, isAdmin: false, solaLettura: false }) }));
 vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "c1" }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "c1", name: "Edile Prova" }, company: null as unknown }) }));
@@ -76,14 +77,14 @@ const apri = (cerca = "?per=tipo") =>
   render(
     <MemoryRouter initialEntries={[`/azienda/mezzi${cerca}`]}>
       <Routes>
-        <Route path="/azienda/mezzi" element={<><MezziList incorporata /><Indirizzo /></>} />
+        <Route path="/azienda/mezzi" element={<><MezziList /><Indirizzo /></>} />
       </Routes>
     </MemoryRouter>,
   );
 const sezione = (titolo: RegExp) => screen.getByText(titolo, { selector: "h3 span" }).closest("details")!;
-// I riquadri sono «bottoni» (role=button); alcune etichette ci sono anche nei riquadri da telefono.
+// I riquadri sono bottoni; alcune etichette ci sono anche nei riquadri da telefono.
 const riquadro = (nome: string) =>
-  screen.getAllByText(nome).map((x) => x.closest('[role="button"]')).find(Boolean) as HTMLElement;
+  screen.getAllByText(nome).map((x) => x.closest('button[aria-pressed]')).find(Boolean) as HTMLElement;
 
 beforeEach(() => {
   stato.mobile = false;

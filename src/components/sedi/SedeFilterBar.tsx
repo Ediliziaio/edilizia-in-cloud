@@ -54,7 +54,7 @@ export function SedeFilterBar() {
           <Button
             variant="outline"
             size="sm"
-            className="gap-2 border-eic-navy text-eic-navy hover:bg-eic-navy/5"
+            className="gap-2"
           >
             <MapPin className="h-4 w-4" />
             {label}
@@ -71,7 +71,7 @@ export function SedeFilterBar() {
             >
               <span
                 className="inline-block w-3 h-3 rounded-full mr-2 flex-shrink-0"
-                style={{ backgroundColor: sede.colore ?? '#1E3A5F' }}
+                style={{ backgroundColor: sede.colore ?? 'hsl(var(--chart-1))' }}
               />
               <span className="flex-1 truncate">{sede.nome}</span>
               <span className="ml-auto text-xs text-muted-foreground capitalize">
@@ -95,7 +95,7 @@ export function SedeFilterBar() {
               <p className="text-sm text-muted-foreground">{t("Nessuna sede attiva")}</p>
               <Link
                 to="/azienda/impostazioni/sedi"
-                className="flex items-center gap-1.5 text-xs text-eic-navy hover:underline"
+                className="flex items-center gap-1.5 text-xs text-primary hover:underline"
               >
                 <Settings className="h-3 w-3" />
                 {t("Configura sedi")}
@@ -112,13 +112,8 @@ export function SedeFilterBar() {
           type="button"
           size="sm"
           aria-pressed={tipoSede === tipo}
-          variant={tipoSede === tipo ? 'default' : 'outline'}
+          variant={tipoSede === tipo ? 'scelta' : 'outline'}
           className="cursor-pointer capitalize select-none"
-          style={
-            tipoSede === tipo
-              ? { backgroundColor: '#1E3A5F', color: '#fff' }
-              : {}
-          }
           onClick={() => setTipoSede(tipoSede === tipo ? null : tipo)}
         >
           {t(tipo)}

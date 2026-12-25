@@ -23,9 +23,11 @@ import { useFeatureAccess } from "@/hooks/useFeatureAccess";
 import { addElement, updateArea, updateElement, uploadMedia, type SurveyDetail } from "@/lib/api/surveys";
 import { chiaviPlanimetrie, creaPlanimetria, salvaNuovaVersione, useElencoPlanimetrie, usePlanimetria } from "@/lib/planimetrie/archivio";
 import { creaAnteprimaPianta } from "@/lib/planimetrie/anteprime";
+import { domandaVerifica } from "@/lib/planimetrie/domandaVerifica";
 import { archivioRicalco } from "@/lib/planimetrie/ricalco";
 import { chiediLetturaPianta, messaggioErroreLettura, richiestaDaSchizzo, MASSIMO_FOTO_PARETI } from "@/lib/planimetrie/letturaPianta";
 import { leggiRispostaAI, misureImmagine } from "@/components/planimetrie/editor/generazione";
+import { RispostaSigla } from "@/components/planimetrie/RispostaSigla";
 import { percorsiPlanimetrie } from "@/lib/planimetrie/render/percorsi";
 import {
   CHIAVE_PIANTA_AREA, campiAreaDallaPianta, campiElementiDallaPianta, chiaveElemento, collegamentoArea, misureDelLocale, mqRivestimento,
@@ -37,7 +39,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import type { SurveyAreaRow, SurveyMediaRow } from "@/types/surveys";
 import type { Planimetria } from "../../../shared/planimetrie/modello.ts";
 import type { VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
-import { confermaVerifica, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
+import { confermaVerifica, quotaLontana, valoreSulDisegno, verificaConfermata, verificheDelDocumento } from "../../../shared/planimetrie/verificaDocumento.ts";
 
 /** Sotto questo lato lungo una foto non porta quote leggibili: si ferma prima di spendere il credito. */
 export const LATO_MINIMO_SCHIZZO_PX = 700;
@@ -286,7 +288,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
   const eBagno = detail.template.category === "bagno" || /bagn|wc/i.test(area?.name ?? "") || /bagn|wc/i.test(misure?.nome ?? "");
   // L'altezza del rivestimento scritta sulla pianta, se c'è; altrimenti quella di serie.
   const hRivestimento = misure ? Math.min(misure.rivestimentoAltezzaCm ? misure.rivestimentoAltezzaCm / 100 : ALTEZZA_RIVESTIMENTO_DI_SERIE_M, misure.altezzaM) : 0;
-  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, hRivestimento, misure.aperture) : null;
+  const rivestimento = misure ? mqRivestimento(misure.perimetroMl, hRivestimento, misure.aperture, misure.zoneRivestimento) : null;
   const torna = `/azienda/sopralluoghi/${survey.id}`;
   const valoreCampo = (v: unknown) => (typeof v === "number" ? numero(v) : v === true ? t("Sì") : String(v ?? ""));
 
@@ -418,13 +420,16 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
           <ul className="divide-y divide-violet-100">
             {dubbi.slice(0, 40).map((v) => {
               const attuale = valoreSulDisegno(documento, v);
-              const alternative = [...new Set(v.valoriLettiCm ?? [])].filter((cm) => attuale === null || Math.abs(cm - attuale) > 0.05);
+              const alternative = [...new Set(v.valoriLettiCm ?? [])].filter((cm) => attuale === null || (Math.abs(cm - attuale) > 0.05 && !quotaLontana(documento, v, cm)));
               const scritto = aMano[v.id] ?? "";
               const cmScritti = Math.round(Number(scritto.replace(",", ".")) * 100);
               return (
                 <li key={v.id} className="space-y-1.5 py-2 text-xs">
-                  <p className="text-slate-800">{v.descrizione}</p>
-                  {canEdit && (
+                  <p className="text-slate-800">{v.sigla ? `${domandaVerifica(documento, v, t).titolo} (${Math.round(v.sigla.larghezza)} × ${Math.round(v.sigla.profondita)} cm)` : v.descrizione}</p>
+                  {canEdit && v.sigla && <RispostaSigla verifica={v} documento={documento} onRisposta={(nuovo) => {
+                    if (pianta.data) setBozza({ base: pianta.data.versione.numero, documento: nuovo, fatte: daSalvare + 1 });
+                  }} />}
+                  {canEdit && !v.sigla && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Button type="button" size="sm" variant="outline" className="h-8 px-2 text-xs" onClick={() => void conferma(v)}>
                         {attuale !== null && v.tipo === "quota" ? t("Va bene {misura}", { misura: metri(attuale) }) : t("Verificato")}

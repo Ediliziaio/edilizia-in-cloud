@@ -70,11 +70,14 @@ const TABELLE_VERIFICATE: Record<string, string> = {
   materiali_proposti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
   pos_ocr_letture: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
   pos_letture_documenti: "nessun GRANT di lettura ad authenticated (il browser è rifiutato); regole commercial_ancestor_access",
+  esportazioni_azienda: "nessun GRANT ad authenticated né ad anon (provato sul database 22/12/2026): ci passano solo le funzioni esporta_tutto_*, riservate a chi amministra l'azienda",
   // Leggibili dallo staff della propria azienda, mai dai clienti esterni (07/12/2026).
   ai_debiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: il debito AI dell'azienda",
   lavori_ai_esiti: "lettura: staff della propria azienda (non clienti esterni) o super admin: esiti dei lavori AI",
   email_ai_coda_blocchi: "lettura: user_can_access_company: blocchi tecnici della coda email AI, senza contenuti",
   ritenute_garanzia_avvisi: "lettura: propria azienda; solo id della ritenuta e data dell'avviso, nessun importo",
+  // 22/12/2026, provate sul database con un utente vero e da anon: 42501 a entrambi.
+  ordine_margine_storico: "nessun GRANT ad authenticated né ad anon: storico interno del margine, lo scrive e legge solo il trigger private.automazioni_margine_evento",
   ddt_whatsapp_invii: "lettura: user_can_access_company + campo_e_ufficio, o il lavoro DDT collegato",
 };
 
@@ -221,8 +224,16 @@ describe("le novità nascono con un permesso", () => {
         // Per le tabelle interne verifichiamo la revoca effettiva nella migrazione,
         // anziché cercare un permesso applicativo su un oggetto senza accesso diretto.
         const tabellaInterna = "public." + m[1].toLowerCase();
-        if (["wa_care_block","wa_care_inbox","distyra_renewals","company_openwa_team","company_openwa_marks",
-             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti"].includes(m[1])) {
+        if (["wa_care_block","wa_care_inbox","distyra_renewals","distyra_arricchimenti","company_openwa_team","company_openwa_marks",
+             "wa_personale_accessi","wa_personale_avvisi","paghe_prospetti","free_signup_audit",
+             "ordine_margine_storico","pedaggi_movimenti","pedaggi_apparati","gps_connessioni","gps_soste",
+             "google_drive_connessioni","google_drive_elementi","unita_affitti",
+             // 23/12/2026: quanto paghiamo noi ogni render; la somma solo la pagina Consumi del super admin.
+             "render_costi",
+             // 23/12/2026, area dello studio (commercialista e agenzia): ci passano solo le funzioni studio_*.
+             "studio_clienti","studio_attivita","studio_chiusure","studio_revisione_controlli",
+             "studio_cliente_controlli_esclusi","studio_report","studio_richieste_collegamento",
+             "studio_prese_in_carico"].includes(m[1])) {
           const istruzioni = testo.toLowerCase().replace(/--[^\n]*/g,"").split(";")
             .map(sql=>sql.trim().replace(/\s+/g," ").replace(/\s*,\s*/g,","));
           const revoca = istruzioni.some(sql=>{
@@ -233,9 +244,26 @@ describe("le novità nascono con un permesso", () => {
           expect(istruzioni.some(sql=>sql.startsWith("create policy ") && sql.includes(" on "+tabellaInterna+" "))).toBe(false);
           expect(istruzioni).toContain("alter table "+tabellaInterna+" enable row level security");
           for (const sql of istruzioni) {
-            if (!sql.startsWith("grant ") || !sql.includes(tabellaInterna)) continue;
+            // Una funzione può chiamarsi come la tabella (unita_affitti_leggi): dare la funzione non apre la tabella.
+            if (!sql.startsWith("grant ") || sql.startsWith("grant execute on function ") || !sql.includes(tabellaInterna)) continue;
             expect(sql).toMatch(/^grant (select|insert|update|delete)(,(select|insert|update|delete))* on (table )?[\w.,]+ to service_role$/);
           }
+          continue;
+        }
+        // Revisioni e riferimenti Drive ereditano la visibilità del record di origine.
+        const memoria = nome === "20291215160000_ai_memory_revisions.sql" && m[1] === "ai_memory_revisions";
+        if (memoria || (nome === "20291215191000_drive_commesse_codici_pagina.sql" && m[1] === "drive_order_vectors")) {
+          const tabella = "public." + m[1];
+          const sql = senzaCommenti(testo).toLowerCase().split(";").map(s => s.trim().replace(/\s+/g," ").replace(/, /g,","));
+          expect(sql).toContain("alter table " + tabella + " enable row level security");
+          expect(sql).toContain("revoke all on " + tabella + " from public,anon,authenticated");
+          expect(sql.filter(s => s.startsWith("grant ") && s.includes(tabella))).toEqual([
+            "grant select on " + tabella + " to authenticated",
+            ...(memoria ? [] : ["grant select,insert,update,delete on public.drive_order_vectors to service_role"]),
+          ]);
+          expect(sql.filter(s => s.startsWith("create policy ") && s.includes(" on " + tabella + " "))).toEqual([memoria
+            ? "create policy read_visible_revisions on public.ai_memory_revisions for select to authenticated using ( (user_id is null or user_id = (select auth.uid())) and exists (select 1 from public.ai_persona_memory m where m.id = ai_memory_revisions.memory_id and m.company_id = ai_memory_revisions.company_id and m.user_id is not distinct from ai_memory_revisions.user_id) )"
+            : "create policy drive_vectors_visible on public.drive_order_vectors for select to authenticated using ( exists (select 1 from public.orders_visibili v where v.id=drive_order_vectors.order_id and v.company_id=drive_order_vectors.company_id and v.deleted_at is null) )"]);
           continue;
         }
         // Solo lettura SuperAdmin. L'audit è riservato alle funzioni del database.
@@ -268,7 +296,8 @@ describe("le novità nascono con un permesso", () => {
         // (aree di finanza, contabilità, scadenze, costi, persone, documenti fiscali, importazioni,
         // ruolo nelle gare, accesso commerciale). Provati sul database con un cliente esterno
         // (0 righe) e con il titolare di un'altra azienda (nessuna riga estranea).
-        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|\brole_for\(/.test(testo);
+        // 23/12/2026: `puo_vedere_documenti_fornitore` (chi ha aperto le fatture ricevute), provato allo stesso modo.
+        const controllata = /has_permission|puo_vedere_finanza|puo_vedere_commessa|puo_modificare_commessa|e_amministratore_di|aziende_con_permesso|aziende_area|contabilita_puo_leggere|puo_vedere_scadenze|puo_vedere_costi|puo_vedere_persone|puo_gestire_documento_fiscale|puo_gestire_importazione|commercial_ancestor_access|fv_bollette_accesso|puo_vedere_documenti_fornitore|\brole_for\(/.test(testo);
         const verificata = m[1] in TABELLE_VERIFICATE || verificaRegolaEsplicita(m[1], testo);
         expect(dichiarata || controllata || verificata, `${nome}: la tabella ${m[1]} non dice chi può vederla`).toBe(true);
       }

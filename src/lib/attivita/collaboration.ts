@@ -33,7 +33,7 @@ export type Action = {
   blocking?: boolean;
   created_at: string;
 };
-export type Command = Pick<Action, "kind" | "recipient"> &
+export type Command = { replaceRejected?:string } & Pick<Action, "kind" | "recipient"> &
   Partial<
     Pick<
       Action,
@@ -50,6 +50,8 @@ export type MailRow = {
   due_date: string | null;
   stage: string;
   unread: number;
+  new_assignment?: boolean;
+  new_request?: boolean;
   messages: number;
   files: number;
   checks: number;
@@ -73,6 +75,7 @@ type Result<T> = Promise<{
   data: T | null;
   error: { code: string; message: string } | null;
 }>;
+type InsertAction = Omit<Command,"replaceRejected"> & {id:string; task_id:string; company_id:string};
 interface Client {
   rpc(
     name: "attivita_posta",
@@ -85,7 +88,7 @@ interface Client {
   ): Result<MailRow[]>;
   from(table: "task_actions"): {
     insert(
-      row: Command & { id: string; task_id: string; company_id: string },
+      row: InsertAction | InsertAction[],
     ): Result<null>;
     select(fields: "*"): {
       eq(
@@ -143,9 +146,14 @@ export async function commitAction(
   key: string,
   command: Command,
 ) {
-  const { error } = await client
-    .from("task_actions")
-    .insert({ ...command, id: key, task_id: id, company_id: company });
+  const {replaceRejected,...fields}=command;
+  const entry={...fields,id:key,task_id:id,company_id:company};
+  // Un unico INSERT: il ritiro non può lasciare la scheda senza approvazione.
+  const payload:InsertAction|InsertAction[]=replaceRejected && fields.kind==="review" ? [
+    {...entry,reference_id:null},
+    {id:crypto.randomUUID(),task_id:id,company_id:company,kind:"cancel",recipient:actor,reference_id:replaceRejected,subject:null},
+  ] : entry;
+  const { error } = await client.from("task_actions").insert(payload);
   if (!error) return;
   if (
     error.code === "23505" &&
@@ -159,6 +167,13 @@ export async function commitAction(
   )
     return;
   throw error;
+}
+/** Segna come lette più attività in un solo INSERT: o tutte o nessuna. */
+export async function markAllRead(company: string, ids: string[], me: string) {
+  const { error } = await client.from("task_actions").insert(ids.map((id) => ({
+    id: crypto.randomUUID(), task_id: id, company_id: company, kind: "read" as const, recipient: me,
+  })));
+  if (error) throw error;
 }
 export function summarize(rows: Action[], user: string) {
   const answers = new Map(

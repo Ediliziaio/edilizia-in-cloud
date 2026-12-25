@@ -43,7 +43,7 @@ export function LeadPerSedeChart({ vuotoInRiga = false }: { vuotoInRiga?: boolea
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-eic-navy text-base">{t("Lead & CPL per Sede")}</CardTitle>
+          <CardTitle className="text-foreground text-base">{t("Lead & CPL per Sede")}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="h-40 flex items-center justify-center text-sm text-muted-foreground">
@@ -57,7 +57,7 @@ export function LeadPerSedeChart({ vuotoInRiga = false }: { vuotoInRiga?: boolea
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-eic-navy text-base">{t("Lead & CPL per Sede")}</CardTitle>
+        <CardTitle className="text-foreground text-base">{t("Lead & CPL per Sede")}</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={280}>
@@ -65,7 +65,7 @@ export function LeadPerSedeChart({ vuotoInRiga = false }: { vuotoInRiga?: boolea
             data={chartData}
             margin={{ top: 5, right: 20, bottom: 20, left: 0 }}
           >
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+            <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
             <XAxis dataKey="nome" tick={{ fontSize: 12 }} />
             <YAxis yAxisId="left"  tick={{ fontSize: 12 }} />
             <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} />
@@ -78,7 +78,7 @@ export function LeadPerSedeChart({ vuotoInRiga = false }: { vuotoInRiga?: boolea
             <Bar
               yAxisId="left"
               dataKey="Lead"
-              fill="#1E3A5F"
+              fill="hsl(var(--chart-1))"
               radius={[4, 4, 0, 0]}
             />
             <Bar

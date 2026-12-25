@@ -14,6 +14,8 @@
  *
  * Il commerciale NON vede mai questa pagina: viene redirezionato al builder.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -139,6 +141,7 @@ function VarianteSelector({
 // ─── Main ────────────────────────────────────────────────────────────────────
 export default function QuoteMargini() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -210,9 +213,10 @@ export default function QuoteMargini() {
 
   return (
     <TooltipProvider>
-      <div className="space-y-6 p-4 sm:p-6 max-w-7xl mx-auto">
+      <div className="space-y-6 p-4 max-md:space-y-3 max-md:p-0 sm:p-6 max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between flex-wrap gap-3">
+        {telefono ? <TestataScheda titolo={t("Margine & Pianificazione")} icona={TrendingUp} sotto={<span>{t("Preventivo")} {quote?.numero ?? id.slice(0, 8)} {t("· Cliente:")} {contactName}</span>}
+          altre={[{ etichetta: t("Vai al preventivo"), href: `/azienda/marketing/preventivi/${id}` }]} /> : <div className="flex items-center justify-between flex-wrap gap-3">
           <div className="flex items-center gap-3">
             <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
               <ArrowLeft className="h-4 w-4" />
@@ -230,7 +234,7 @@ export default function QuoteMargini() {
           <Button variant="outline" onClick={() => navigate(`/azienda/marketing/preventivi/${id}`)}>
             {t("Vai al preventivo")}
           </Button>
-        </div>
+        </div>}
 
         {/* Summary */}
         {bdLoading && <p className="text-muted-foreground">{t("Calcolo margine…")}</p>}

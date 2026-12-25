@@ -1,3 +1,8 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
+import { scontoDaApprovareFv } from "../../../../supabase/functions/_shared/fvSconto";
+import { clientePrivatoFv, motivoSenzaRedditoEnergetico } from "../../../../supabase/functions/_shared/fvDetrazione";
 import {stimaKit} from "@/lib/fotovoltaico/stimaKit";
 import {VerificaListinoFv} from "@/components/fotovoltaico/VerificaListinoFv";
 import {testoListino,unitaFv,tariffaOrariaFv,posaDaListino} from "../../../../supabase/functions/_shared/fvListino";
@@ -13,7 +18,6 @@ import { finanziamentoSelezionatoFv } from "@/lib/fotovoltaico/finanziamentoSele
 import { proiezioneSpesaFv } from "@/lib/fotovoltaico/proiezioneSpesa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {FvEconomiaAzienda} from "@/components/fotovoltaico/economiaAzienda/FvEconomiaAzienda";
-import {creaSnapshotEconomia,riferimentoClienteEconomia,snapshotEconomiaValido} from "../../../../supabase/functions/_shared/fvEconomiaAzienda";
 /**
  * Wizard 8-step creazione progetto Fotovoltaico (§31).
  * Layout v2 — replica mockup HTML con tab orizzontale sticky, page header,
@@ -71,9 +75,11 @@ import {
   Copy,
   Home,
   Building2,
+  Layers,
+  Package,
   Plus,
   Wallet,
-  CheckCircle2, Eye,
+  CheckCircle2, ChevronDown, Eye,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SelezionaCliente } from "@/components/preventivatore/SelezionaCliente";
@@ -132,7 +138,6 @@ import {
   calcolaFvNoleggioOperativo,
   calcolaFvEconomicsGuard,
   calcolaFvCommercialReadiness,
-  shouldSuggestFvAccumulo,
 } from "@/lib/fotovoltaico/preventivatore";
 import { toast } from "sonner";
 // Refactor 2026-05-10: CassaCumulataChart estratto in
@@ -145,35 +150,40 @@ import { FvPianoTetto } from "@/components/fotovoltaico/FvPianoTetto";
 import { misureModulo } from "../../../../supabase/functions/_shared/fvPianoTetto";
 import { FvSimulatoreInterattivo } from "@/components/fotovoltaico/FvSimulatoreInterattivo";
 import { FvDimensionamentoStringhe } from "@/components/fotovoltaico/FvDimensionamentoStringhe";
+import { FvMaterialiFissaggio } from "@/components/fotovoltaico/FvMaterialiFissaggio";
 import { inputBaseDaContesto, type ContestoVariantiVicine } from "@/lib/fotovoltaico/varianti";
-import { derivaSpecModuloDaPotenza } from "@/lib/fotovoltaico/catalogoProdotti";
-import { righeComponentiFv } from "@/lib/fotovoltaico/componentiConfigurazione";
-import { problemiConfigurazioneFv, tipoServizioFv } from "@/lib/fotovoltaico/configurazioneValidation";
+import { CampoNumero } from "@/components/fotovoltaico/tetto/CampoNumero";
+import { completaArticoloFv, leggiDettagliComponenti, quantitaComponenteFv, righeComponentiFv } from "@/lib/fotovoltaico/componentiConfigurazione";
+import { problemiConfigurazioneFv } from "@/lib/fotovoltaico/configurazioneValidation";
 import { fvConfigurationPayload } from "@/lib/fotovoltaico/configurazioneAtomica";
 import { useConfigurazioneAtomica } from "@/lib/fotovoltaico/useConfigurazioneAtomica";
 import { consentiPreventivoConversazionale } from "@/lib/preventivi/quoteRollout";
 import { servizioDaCatalogo } from '@/lib/fotovoltaico/servizioDaCatalogo';
 const FvConversationalAi=lazy(()=>import('@/components/fotovoltaico/FotovoltaicoConversationalAiDialog'));
+import { FvPrezzoDialog, type PrezzoScrittoFv } from "@/components/fotovoltaico/FvPrezzoDialog";
 import { economiaOffertaFv, anteprimaFotovoltaico, stimaProduzioneFv } from "@/lib/fotovoltaico/anteprima";
 // F16: ricostruisce l'etichetta orientamento (es. "S 180°") dall'azimut numerico
 // salvato in DB (fv_progetti.azimut_tetto) all'idratazione del progetto.
 import { etichettaAzimut } from "@/lib/fotovoltaico/tetto";
 import type { FvDisegnoPreventivoProps } from "@/components/fotovoltaico/FvDisegnoPreventivo";
 import FvEditorTetto from "@/components/fotovoltaico/tetto/FvEditorTetto";
-import { datiDalDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
+import { conNomiRighe, datiDalDisegno, riconosciRigheDisegno } from "@/lib/fotovoltaico/disegnoPreventivo";
+import { applicaOmbre, chiaveSole, conSoleCalcolato, disegnoDiPartenza, faldeDaStimare, ombreCalcolate, oreProvvisorie, ritoccaDisegno, senzaSoleCalcolato } from "@/lib/fotovoltaico/soleDisegno";
 import { leggiDisegnoCommerciale, pannelliDaRivedere, type DisegnoCommercialeFv } from "../../../../supabase/functions/_shared/fvDisegnoCommerciale";
 
 import { cambiaModalitaProgettazione, preventivoSenzaMappa, validaDatiTettoFv } from "../../../../supabase/functions/_shared/fvModalitaProgettazione";
 import { leggiPiano } from "../../../../supabase/functions/_shared/fvPianoTetto";
-import { aggiornaConsumiAggiuntiviFv } from "../../../../supabase/functions/_shared/fvBollette";
+import { aggiornaConsumiAggiuntiviFv, profiloOrarioDaCodice } from "../../../../supabase/functions/_shared/fvBollette";
 import { FvLetturaRapida } from "@/components/fotovoltaico/FvLetturaRapida";
 import { FvBolletteConsumi } from "@/components/fotovoltaico/FvBolletteConsumi";
 import { FvMappaTetto } from "@/components/fotovoltaico/FvMappaTetto";
 import { spostaPinTettoFv } from "@/lib/fotovoltaico/spostaPinTetto";
 import { FvProfiloEnergetico, FvScenariEnergia } from "@/components/fotovoltaico/FvScenariEnergia";
 import { FvSuggerimentoPannelli } from "@/components/fotovoltaico/FvSuggerimentoPannelli";
+import { FvProdottiImpianto } from "@/components/fotovoltaico/FvProdottiImpianto";
 import { leggiAnalisiConsumi, problemiConsumiFv, riepilogoBollette } from "../../../../supabase/functions/_shared/fvBollette";
-import { resaMappaFv } from "../../../../supabase/functions/_shared/fvMappa";
+import { fontePvgis, resaMappaFv } from "../../../../supabase/functions/_shared/fvMappa";
+import { esposizioneFalde } from "../../../../supabase/functions/_shared/fvSoleTetto";
 
 // MP-MKT-001: TOTAL_STEPS + TABS estratti in ./FotovoltaicoWizard/constants.ts
 // Bugfix: i range coordinate Italia (ITALIA_LAT/LNG_*) sono usati in
@@ -190,9 +200,16 @@ import {
 // MP-MKT-001: WizardData/PersistedDraft → ./FotovoltaicoWizard/types.ts
 //   coordinate Italia + helpers di validazione + persistenza locale draft
 //   → ./FotovoltaicoWizard/helpers.ts
+import { clienteDelProgetto } from "@/lib/fotovoltaico/clienteProgetto";
 import type { WizardData } from "./FotovoltaicoWizard/types";
 import {
-  isCoordinataItalia,
+  durataDisponibile, tabellePerImporto,
+  anagraficaFv, cambiaIlConto, campiTetto, fasiDelCampo, nomeClienteFv, patchCliente, patchCondizioni, patchConsumi,
+  patchFinanziamento, patchImpianto, patchSconto, problemaClienteFv, righeManodopera, righeServizi, titoloProgettoFv,
+  type FaseDaSalvare,
+} from "./FotovoltaicoWizard/salvataggio";
+import {
+  isCoordinataItalia, profiloPrivato,
   loadPersistedDraft, savePersistedDraft, clearPersistedDraft,
 } from "./FotovoltaicoWizard/helpers";
 
@@ -216,7 +233,7 @@ import { creaModelloPreventivo, interventiDelModulo, interventoDelModulo, leggiM
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const formatEur = (n: number) =>
-  Number.isFinite(n) ? `€ ${n.toLocaleString(intlCampo(), { maximumFractionDigits: 0 })}` : "—";
+  Number.isFinite(n) ? `€ ${n.toLocaleString(intlCampo(), { maximumFractionDigits: 0, useGrouping: "always" })}` : "—";
 
 /** Le frasi inglesi che supabase-js usa quando il server risponde con un errore o non risponde: a chi compila non dicono niente. */
 const ERRORI_GENERICI_DEL_SERVER: Array<[RegExp, string]> = [
@@ -251,20 +268,6 @@ function finanziamentoSalvato(progetto: unknown): Partial<WizardData> {
     finanziamento_modalita: modalita,
     durata_mesi_scelta: p.finanziamento_durata_mesi ?? INITIAL.durata_mesi_scelta,
     tabella_finanziamento_id: p.finanziamento_tabella_id ?? null,
-  };
-}
-
-/** I dati del tetto come colonne di fv_progetti (l'ombreggiamento a parte). */
-function campiTetto(d: WizardData) {
-  return {
-    riferimento_tetto: d.riferimento_tetto ?? null,
-    layout_overlay: d.layout_overlay,
-    fonte_dati_tetto: d.fonte_dati_tetto,
-    qualita_dati_tetto: d.qualita_dati_tetto,
-    ore_sole_annue: d.ore_sole_annue,
-    superficie_tetto_disponibile_mq: d.superficie_tetto_disponibile_mq,
-    numero_pannelli_max: d.numero_pannelli_max,
-    potenza_max_kwp: d.potenza_max_kwp,
   };
 }
 
@@ -310,7 +313,7 @@ function FotovoltaicoWizard() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data: row, error } = await (supabase as any)
         .from("fv_progetti")
-        .select("id, numero, indirizzo, comune, updated_at, cliente:marketing_contacts(first_name, last_name)")
+        .select("id, numero, indirizzo, comune, updated_at, cliente_tipo, cliente_ragione_sociale, cliente_nome, cliente_cognome, cliente:marketing_contacts(first_name, last_name)")
         .eq("company_id", effectiveCompanyId!)
         .eq("created_by", user!.id)
         .eq("stato", "bozza")
@@ -322,10 +325,14 @@ function FotovoltaicoWizard() {
       return row as {
         id: string; numero: string | null; indirizzo: string | null; comune: string | null;
         updated_at: string | null;
+        cliente_tipo: string | null; cliente_ragione_sociale: string | null; cliente_nome: string | null; cliente_cognome: string | null;
         cliente: { first_name: string | null; last_name: string | null } | null;
       } | null;
     },
   });
+  const nomeUltimaBozza = ultimaBozza
+    ? clienteDelProgetto(ultimaBozza) ?? [ultimaBozza.cliente?.first_name, ultimaBozza.cliente?.last_name].filter(Boolean).join(" ")
+    : "";
   const [searchParams] = useSearchParams();
   // Pre-link da CRM/Opportunità: ?contact_id=… (eventualmente con &opportunity_id=…).
   // Permette il flow "Crea preventivo Fotovoltaico" dal dialog opportunità/contatto,
@@ -359,6 +366,7 @@ function FotovoltaicoWizard() {
   const [salvando, setSalvando] = useState(false);
   const [analizzandoTetto, setAnalizzandoTetto] = useState(false);
   const versioneAnalisiTetto = useRef(0);
+  const scriveLaStima = useRef(false);
   const [calcolandoFinanziario, setCalcolandoFinanziario] = useState(false);
   const [scenarioFin, setScenarioFin] = useState<Record<string, unknown> | null>(null);
   const [scenarioErr, setScenarioErr] = useState<string | null>(null);
@@ -375,6 +383,13 @@ function FotovoltaicoWizard() {
   // Lock atomico anti double-click su goNext (B1). Usa useRef per evitare
   // re-render e leggere il valore sincronicamente dentro l'handler.
   const navigationLock = useRef<boolean>(false);
+  const barraInCorso = useRef(false);
+  /** Il pagamento è già stato aperto: da lì in poi la scelta è di chi compila. */
+  const pagamentoVisto = useRef((initialDraft?.step ?? 0) >= 6 || !!initialDraft?.completedSteps?.includes(6));
+  const rateDaProporre = useRef(false);
+  /** Sconto oltre la soglia, da chi non può approvarlo: il preventivo non si emette. */
+  const [prezzoAperto, setPrezzoAperto] = useState(false);
+  const [scontoFermo, setScontoFermo] = useState<{ pct: number; soglia: number; aCorpo: boolean } | null>(null);
 
   // Notifica draft restored.
   // Fix #1 Sprint 3: salviamo l'ID del toast in modo da poterlo dismissare
@@ -421,6 +436,19 @@ function FotovoltaicoWizard() {
   // Version belongs to the data loaded into this editor, not the latest
   // background refetch. Only our own successful saves may advance it.
   const configurationVersionRef=useRef<{projectId:string;updatedAt:string}|null>(null);
+  // Le fasi toccate e non ancora scritte nel database: si salvano prima di andare avanti dalla barra e prima di
+  // emettere. Prima chi tornava indietro, correggeva ed emetteva, emetteva coi dati vecchi.
+  const daSalvare = useRef(new Set<FaseDaSalvare>());
+  // Qualcosa che entra nel conto è cambiato dopo l'ultimo calcolo.
+  const calcoloVecchio = useRef(false);
+  /** Il progetto per cui il conto automatico della finanza è già partito. */
+  const autoCalcRequested = useRef<string | null>(null);
+  const segnaModificate = (...fasi: FaseDaSalvare[]) => fasi.forEach((f) => daSalvare.current.add(f));
+  /** Salva togliendo le fasi dall'elenco; se il salvataggio fallisce tornano da salvare. */
+  const salvandoFasi = async <T,>(fasi: FaseDaSalvare[], salva: () => Promise<T>): Promise<T> => {
+    const prese = fasi.filter((f) => daSalvare.current.delete(f));
+    try { return await salva(); } catch (e) { segnaModificate(...prese); throw e; }
+  };
 
   // ─── Pre-popola anagrafica cliente da CRM (?contact_id=…) ──────────────────
   // Quando il wizard è aperto da un'opportunità/contatto del CRM, precompila
@@ -469,7 +497,7 @@ function FotovoltaicoWizard() {
   const { data: profili = [] } = useProfiliAutoconsumo();
   const { data: pannelli = [], isLoading: pannelliLoading } = useArticoliFv("pannello");
   const { data: inverter = [], isLoading: inverterLoading } = useArticoliFv("inverter");
-  const { data: accumuli = [] } = useArticoliFv("accumulo");
+  const { data: accumuli = [], isLoading: accumuliLoading } = useArticoliFv("accumulo");
   // Banner Step 5: catalogo FV vuoto (query concluse, 0 pannelli e 0 inverter)
   // → il listino non è ancora stato collegato al preventivatore.
   const catalogoFvVuoto =
@@ -481,6 +509,7 @@ function FotovoltaicoWizard() {
   const { data: fvTemplate } = useTemplatePdf();
   const { data: serviziCatalogo = [] } = useServiziCatalogo();
   const { data: progettoEsistente, refetch: rileggiProgetto } = useProgetto(progettoId ?? undefined);
+  const { richieste: firmeFv, ignota: firmaIgnota } = useFirmeFvRichieste(progettoEsistente?.company_id, progettoId ?? null);
   const modelloSalvato = useMemo<{ snapshot: ReturnType<typeof leggiModelloPreventivo>; error: string | null }>(() => {
     try { return { snapshot: progettoEsistente ? leggiModelloPreventivo("fotovoltaico", progettoEsistente.modello_snapshot, progettoEsistente.company_id) : null, error: null }; }
     catch (error) { return { snapshot: null, error: error instanceof Error ? error.message : "Modello non valido" }; }
@@ -510,6 +539,7 @@ function FotovoltaicoWizard() {
   const prezzoCalcolato = (scenarioFin?.costi as { prezzo_vendita_iva_inclusa?: number } | undefined)
     ?.prezzo_vendita_iva_inclusa;
   const investimentoCorrente = prezzoCalcolato ?? progettoEsistente?.prezzo_vendita_iva_inclusa ?? null;
+  const { data: tutteLeTabelle = NESSUNA_TABELLA } = useTabelleFinanziamentoFv();
   const { data: tabelleFinanziamento = [] } = useTabelleFinanziamentoFv(
     investimentoCorrente ? Number(investimentoCorrente) : undefined,
   );
@@ -518,6 +548,8 @@ function FotovoltaicoWizard() {
     data.durata_mesi_scelta,
   );
 
+  const permessi = usePermissions();
+  const { data: regoleSconto = [], isError: regoleScontoIgnote } = useDiscountRules();
   const aggiornaProgetto = useAggiornaProgetto({onVersion:(projectId,updatedAt)=>{configurationVersionRef.current={projectId,updatedAt};}});
   const upsertComponenti = useUpsertComponenti();
   const upsertManodopera = useUpsertManodopera();
@@ -654,6 +686,8 @@ function FotovoltaicoWizard() {
       // Le condizioni contrattuali decise per questo preventivo (ultima fase).
       condizioni_nel_pdf: (progettoEsistente as { condizioni_nel_pdf?: boolean | null }).condizioni_nel_pdf ?? null,
       condizioni_testo: (progettoEsistente as { condizioni_testo?: string | null }).condizioni_testo ?? null,
+      contratto_valori: (progettoEsistente as { contratto_valori?: unknown }).contratto_valori ?? null,
+      condizioni_origine: (progettoEsistente as { condizioni_origine?: unknown }).condizioni_origine ?? null,
       // Sconto commerciale persistito (Step 6): ri-idrata tipo + valore.
       sconto_tipo:
         ((progettoEsistente as { sconto_tipo?: "pct" | "importo" | null }).sconto_tipo ?? "pct"),
@@ -666,13 +700,14 @@ function FotovoltaicoWizard() {
       // solo la Fase 6: senza, scenario_finanziamento è il 'cash' predefinito.
       ...finanziamentoSalvato(progettoEsistente),
     }));
+    daSalvare.current.clear();
     // Marca tutti gli step "passati" del progetto come completati.
     // Un progetto già emesso ha tutti gli 8 step completati.
     const stato = (progettoEsistente as { stato?: string }).stato;
     if (stato && stato !== "bozza") {
       setCompletedSteps(new Set([1, 2, 3, 4, 5, 6, 7, 8]));
-    } else if (progettoEsistente.consumo_annuo_kwh != null) {
-      setCompletedSteps(new Set([1, 2, 3]));
+    } else {
+      setCompletedSteps(new Set(progettoEsistente.consumo_annuo_kwh != null ? [1, 2, 3] : [1, 2]));
     }
   }, [progettoEsistente, progettoId, id]);
 
@@ -696,7 +731,8 @@ function FotovoltaicoWizard() {
   const extrasHydratedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!progettoId || !componentiEsistenti || componentiEsistenti.length === 0) return;
-    if (extrasHydratedRef.current === progettoId) return;
+    // I nomi cambiati a mano stanno nel disegno: si aspetta anche quello.
+    if (!progettoEsistente || extrasHydratedRef.current === progettoId) return;
     const extras = componentiEsistenti.filter(
       (c) => c.categoria === "altro" && c.unita_misura !== "kit",
     );
@@ -707,7 +743,7 @@ function FotovoltaicoWizard() {
         ? d
         : {
             ...d,
-            prodotti_extra: extras.map((c) => ({
+            prodotti_extra: riconosciRigheDisegno(extras.map((c) => ({
               uid: crypto.randomUUID(),
               listino_id: null as string | null,
               descrizione: c.descrizione,
@@ -716,10 +752,10 @@ function FotovoltaicoWizard() {
               prezzo_vendita: Number(c.prezzo_unitario_vendita) || 0,
               prezzo_acquisto:
                 c.prezzo_unitario_netto != null ? Number(c.prezzo_unitario_netto) : null,
-            })),
+            })), disegnoDiPartenza(progettoEsistente.layout_overlay)?.nomiRighe),
           },
     );
-  }, [componentiEsistenti, progettoId]);
+  }, [componentiEsistenti, progettoEsistente, progettoId]);
 
   // Pannello, inverter e accumulo scelti vivono nelle righe dei componenti:
   // senza ripristinarli, riaprendo una bozza la Fase 5 chiedeva di nuovo i
@@ -729,14 +765,27 @@ function FotovoltaicoWizard() {
     if (!progettoId || !componentiEsistenti || componentiEsistenti.length === 0) return;
     if (modelliHydratedRef.current === progettoId) return;
     modelliHydratedRef.current = progettoId;
-    const articoloDi = (categoria: string) =>
-      componentiEsistenti.find((c) => c.categoria === categoria && c.articolo_id)?.articolo_id ?? null;
-    setData((d) => ({
-      ...d,
-      pannello_id: d.pannello_id ?? articoloDi("pannello"),
-      inverter_id: d.inverter_id ?? articoloDi("inverter"),
-      accumulo_id: d.accumulo_id ?? articoloDi("accumulo"),
-    }));
+    const rigaDi = (categoria: string) => componentiEsistenti.find((c) => c.categoria === categoria && c.articolo_id);
+    setData((d) => {
+      // Quantità, prezzo e dati tecnici tornano insieme al modello: una bozza del browser che ce l'ha già tiene i suoi.
+      const dettagli = { ...d.dettagli_componenti };
+      const modello = (attuale: string | null, categoria: string) => {
+        const riga = attuale ? undefined : rigaDi(categoria);
+        if (!riga?.articolo_id) return attuale;
+        Object.assign(dettagli, leggiDettagliComponenti({ [riga.articolo_id]: {
+          quantita: categoria === "pannello" ? undefined : riga.quantita, prezzo: riga.prezzo_unitario_vendita,
+          watt: riga.potenza_unitaria_w, kwh: riga.capacita_kwh,
+        } }));
+        return riga.articolo_id;
+      };
+      return {
+        ...d,
+        pannello_id: modello(d.pannello_id, "pannello"),
+        inverter_id: modello(d.inverter_id, "inverter"),
+        accumulo_id: modello(d.accumulo_id, "accumulo"),
+        dettagli_componenti: dettagli,
+      };
+    });
   }, [componentiEsistenti, progettoId]);
 
   // Ri-idrata manodopera + servizi dalle tabelle (bozza), una volta per progetto,
@@ -827,6 +876,8 @@ function FotovoltaicoWizard() {
       });
       return;
     }
+    segnaModificate(...fasiDelCampo(k));
+    if (cambiaIlConto(k)) calcoloVecchio.current = true;
     if (["layout_overlay","numero_pannelli_scelti","pannello_id","analisi_consumi","riferimento_tetto","consumo_annuo_kwh","costo_kwh_attuale","profilo_consumo"].includes(k)) setScenarioFin(null);
     // Confermare la stessa posizione dopo la scelta del modulo non deve
     // annullare la richiesta in corso né cancellare la resa già calcolata.
@@ -838,13 +889,17 @@ function FotovoltaicoWizard() {
         return;
       }
     }
-    const faldeCambiate = k === "layout_overlay" && JSON.stringify(leggiDisegnoCommerciale(v)?.mappa?.falde ?? null) !== JSON.stringify(leggiDisegnoCommerciale(data.layout_overlay)?.mappa?.falde ?? null);
-    if (k === "riferimento_tetto" || faldeCambiate || ((k === "latitudine" || k === "longitudine") && data[k] !== v)) {
+    const faldeCambiate = k === "layout_overlay" && chiaveSole(disegnoDiPartenza(v)) !== chiaveSole(disegnoDiPartenza(data.layout_overlay));
+    // Ore scritte o fonte scelta mentre la stima è in viaggio: la risposta in ritardo non le cancella.
+    const sceltaSole = !scriveLaStima.current && (k === "ore_sole_annue" || k === "fonte_dati_tetto") && data[k] !== v;
+    if (k === "riferimento_tetto" || faldeCambiate || sceltaSole || ((k === "latitudine" || k === "longitudine") && data[k] !== v)) {
       versioneAnalisiTetto.current += 1;
       setAnalizzandoTetto(false);
       setScenarioFin(null);
     }
     setData((d) => {
+      // Una riga nata dal disegno resta riconoscibile anche col nome cambiato.
+      if (k === "prodotti_extra") return { ...d, [k]: v, layout_overlay: ritoccaDisegno(d.layout_overlay, (p) => conNomiRighe(p, v as WizardData["prodotti_extra"])) };
       if (k === "riferimento_tetto") return spostaPinTettoFv(d,v as WizardData["riferimento_tetto"]);
       if(d.analisi_consumi&&k==="consumo_annuo_kwh"&&typeof v==="number"&&v>0){const a=d.analisi_consumi,evitabili=a.correzioni.costiEvitabiliAnnui;return{...d,[k]:v,analisi_consumi:aggiornaConsumiAggiuntiviFv({...a,correzioni:{...a.correzioni,consumoAnnuo:v}},v),...(evitabili!=null?{costo_kwh_attuale:evitabili/v}:{})};}
       if(d.analisi_consumi&&k==="costo_kwh_attuale"){const c={...d.analisi_consumi.correzioni};if(typeof v==="number"&&v>=0&&d.consumo_annuo_kwh)c.costiEvitabiliAnnui=v*d.consumo_annuo_kwh;else delete c.costiEvitabiliAnnui;return{...d,[k]:v,analisi_consumi:{...d.analisi_consumi,correzioni:c}};}
@@ -853,28 +908,44 @@ function FotovoltaicoWizard() {
         const disegno = leggiDisegnoCommerciale(d.layout_overlay);
         if (k === "kit_bundle_id" && v && disegno) return { ...d, [k]: v, layout_overlay: cambiaModalitaProgettazione(disegno, true) };
         if (k === "layout_overlay") {
-          const ripreso = leggiDisegnoCommerciale(v);
-          const watt = Number(pannelli.find(p => p.id === d.pannello_id)?.potenza_w);
-          if (ripreso && !d.kit_bundle_id) {
-            const geometriaCambiata = JSON.stringify(ripreso.mappa?.falde ?? null) !== JSON.stringify(disegno?.mappa?.falde ?? null);
-            // Il popup può essere stato aperto prima della risposta PVGIS.
-            const precedente = disegno?.mappa;
-            const piano = ripreso.mappa && precedente?.solare?.length && !geometriaCambiata &&
-              precedente.origine.lat === ripreso.mappa.origine.lat && precedente.origine.lng === ripreso.mappa.origine.lng
-              ? { ...ripreso, mappa: { ...ripreso.mappa, solare: precedente.solare } }
-              : ripreso;
-            return { ...d,[k]:v, ...(watt>0?datiDalDisegno(piano,watt):{}),...(piano.mappa?{ore_sole_annue:resaMappaFv(piano)?.ore??(geometriaCambiata?null:d.ore_sole_annue)}:{}) };
+          const aMano = d.fonte_dati_tetto === "manuale", letto = leggiDisegnoCommerciale(v), ripreso = letto && aMano ? senzaSoleCalcolato(letto) : letto;
+          // Escluso dal PDF il disegno resta comunque quello della casa: ombre e ore ripartono da lì.
+          const prima = disegnoDiPartenza(d.layout_overlay);
+          const modello = pannelli.find(p => p.id === d.pannello_id);
+          const watt = Number(modello && completaArticoloFv(modello, d.dettagli_componenti).potenza_w);
+          if (ripreso) {
+            const lat = d.riferimento_tetto?.posizione.lat ?? d.latitudine;
+            // Il popup può essere stato aperto prima della risposta PVGIS: le ore già stimate restano.
+            const ombre = applicaOmbre(aMano || ripreso.mappa?.solare?.length || ripreso.soleFalde ? ripreso : conSoleCalcolato(ripreso, prima), d.perdita_ombreggiamento_pct ?? 0, lat, prima);
+            const piano = conNomiRighe(ombre.piano, d.prodotti_extra), resa = resaMappaFv(piano)?.ore;
+            // Un tetto orientato senza una stima sua la aspetta: quella generica vale per un tetto a sud. Le ore scritte a mano restano, anche con la mappa.
+            const attesa = !aMano && !resa && faldeDaStimare(piano).length > 0 && (piano.mappa || lat != null);
+            return { ...d, [k]: piano, perdita_ombreggiamento_pct: ombre.perdita,
+              ...(watt > 0 && !d.kit_bundle_id ? datiDalDisegno(piano, watt) : {}),
+              ore_sole_annue: resa ?? (attesa ? null : d.ore_sole_annue) };
           }
         }
+        // Un dato scritto a mano vale più di quello calcolato dal disegno.
+        if (k === "fonte_dati_tetto" && v === "manuale") return { ...d, [k]: v, layout_overlay: ritoccaDisegno(d.layout_overlay, senzaSoleCalcolato) };
+        if (k === "perdita_ombreggiamento_pct") return { ...d, [k]: v, layout_overlay: ritoccaDisegno(d.layout_overlay, (p) => p.ombre ? { ...p, ombre: "manuale" as const } : p) };
         if (k === "pannello_id" && disegno) {
           const articolo = pannelli.find(p => p.id === v);
           return { ...d, [k]: v, layout_overlay: { ...disegno, modulo: misureModulo(articolo) } };
         }
         return { ...d, [k]: v };
       }
+      const eraDisegno = disegnoDiPartenza(d.layout_overlay);
+      if (d[k] == null && !eraDisegno?.mappa) {
+        // Primo indirizzo: il tetto disegnato prima di scriverlo è quello di questa casa. Si rifà solo il sole.
+        const attuale = leggiDisegnoCommerciale(d.layout_overlay);
+        const ombre = attuale ? applicaOmbre(senzaSoleCalcolato(attuale), d.perdita_ombreggiamento_pct ?? 0, k === "latitudine" ? v as number | null : d.latitudine) : null;
+        return { ...d, [k]: v, riferimento_tetto: null, ore_sole_annue: d.fonte_dati_tetto === "manuale" ? d.ore_sole_annue : null,
+          ...(ombre ? { layout_overlay: ombre.piano, perdita_ombreggiamento_pct: ombre.perdita } : {}) };
+      }
       // Un altro indirizzo richiede una nuova stima. Non riutilizzare resa,
       // geometria o disegno del tetto precedente per il nuovo edificio.
-      return { ...d, [k]: v, ore_sole_annue: null, superficie_tetto_disponibile_mq: null,
+      return { ...d, [k]: v, ore_sole_annue: null, fonte_dati_tetto: d.fonte_dati_tetto === "manuale" ? "solar_api" : d.fonte_dati_tetto,
+        perdita_ombreggiamento_pct: eraDisegno?.ombre === "calcolata" ? 0 : d.perdita_ombreggiamento_pct, superficie_tetto_disponibile_mq: null,
         numero_pannelli_max: null, potenza_max_kwp: null, qualita_dati_tetto: null,
         imagery_date: null, layout_tetto: null, azimut_tetto: null, inclinazione_tetto: null, tetto_mock: false,
         riferimento_tetto: null, layout_overlay: preventivoSenzaMappa(d.layout_overlay) ? { modalita: "senza_mappa" as const } : null };
@@ -883,25 +954,19 @@ function FotovoltaicoWizard() {
 
   // ─── Validazione step (con bound checks) ─────────────────────────────────
   // Restituisce { valido: boolean, motivo?: string } per dare feedback puntuale.
-  const stepValidation = useMemo((): { valido: boolean; motivo?: string } => {
-    switch (step) {
+  const controllaFase = (fase: number): { valido: boolean; motivo?: string; posa?: boolean } => {
+    switch (fase) {
       case 1: {
-        if (!data.cliente_nome.trim()) return { valido: false, motivo: "Nome obbligatorio" };
-        if (!data.cliente_cognome.trim()) return { valido: false, motivo: "Cognome obbligatorio" };
-        if (!data.cliente_telefono.trim() && !data.cliente_email.trim())
-          return { valido: false, motivo: "Inserisci almeno cellulare o email" };
-        return { valido: true };
+        const manca = problemaClienteFv(data);
+        return manca ? { valido: false, motivo: manca } : { valido: true };
       }
       case 2: {
-        if (!data.indirizzo.trim()) return { valido: false, motivo: "Indirizzo obbligatorio" };
+        // Niente è obbligatorio, nemmeno l'indirizzo (Florin, 22/12/2026): si chiede solo quando si calcola la resa.
         // Coordinate: consigliate per la stima solare (Solar API/PVGIS) ma NON bloccano
         // l'avanzamento — con l'autocomplete si compilano da sole; se il geocoding non le
         // trova l'utente può proseguire e rifinirle dopo. Se PRESENTI, devono essere in Italia.
         if (data.latitudine != null && data.longitudine != null && !isCoordinataItalia(data.latitudine, data.longitudine))
-          return {
-            valido: false,
-            motivo: `Coordinate fuori Italia (range valido: lat ${ITALIA_LAT_MIN}-${ITALIA_LAT_MAX}, lng ${ITALIA_LNG_MIN}-${ITALIA_LNG_MAX})`,
-          };
+          return { valido: false, motivo: "La posizione è fuori dall'Italia: scegli l'indirizzo dall'elenco" };
         return { valido: true };
       }
       case 3: {
@@ -912,8 +977,10 @@ function FotovoltaicoWizard() {
         return { valido: true };
       }
       case 5: {
-        const sito = validaDatiTettoFv(data);
-        if (!sito.valido) return sito;
+        const sito = validaDatiTettoFv(data); // la resa si sistema nella scheda «Posa sul tetto»
+        if (!(Number(data.ore_sole_annue) > 0) && (data.latitudine == null || data.longitudine == null))
+          return { valido: false, posa: true, motivo: t("Per la resa serve l'indirizzo (fase Immobile) oppure le ore di sole scritte a mano in Impianto · Posa sul tetto") };
+        if (!sito.valido) return { ...sito, posa: true };
         const issues = problemiConfigurazioneFv(data);
         return issues.length ? { valido: false, motivo: issues[0] } : { valido: true };
       }
@@ -930,9 +997,21 @@ function FotovoltaicoWizard() {
           ? { valido: true }
           : { valido: false, motivo: "Progetto non disponibile" };
       default:
-        return { valido: false, motivo: "Step sconosciuto" };
+        return { valido: false, motivo: "Fase non disponibile" };
     }
-  }, [step, data, scenarioFin, progettoId]);
+  };
+  const stepValidation = controllaFase(step);
+
+  // Impianto ha tre schede e un solo «Avanti»: la prima volta le passa una per una, poi va dritto.
+  const [faseImpianto, setFaseImpianto] = useState(provaLocale || initialDraft?.step === 4 ? 1 : 0);
+  const [impiantoViste, setImpiantoViste] = useState<ReadonlySet<number>>(() => new Set([faseImpianto]));
+  const mostraImpianto = (i: number) => {
+    setFaseImpianto(i);
+    setImpiantoViste((viste) => new Set(viste).add(i));
+  };
+  const prossimaImpianto = step === 5 && !navigableSteps.has(5) && !impiantoViste.has(PASSI_IMPIANTO.length - 1) && faseImpianto < PASSI_IMPIANTO.length - 1 &&
+    !(faseImpianto === 1 && stepValidation.posa) // la resa manca proprio qui: si dice subito, non due schede dopo
+    ? faseImpianto + 1 : null;
 
   const stepValido = stepValidation.valido;
 
@@ -969,12 +1048,18 @@ function FotovoltaicoWizard() {
   };
 
   // ─── Step 2 → onboarding cliente (crea progetto in DB) ────────────────────
+  const puoCreareBozza = Boolean(nomeClienteFv(data));
   const handleSalvaStep2 = async (): Promise<boolean> => {
-    if (!data.indirizzo || data.latitudine == null || data.longitudine == null) return false;
+    if (!puoCreareBozza) {
+      toast.error(t(problemaClienteFv(data) ?? "Nome obbligatorio"));
+      goTo(1);
+      return false;
+    }
+    // La posizione vale solo intera: una coordinata sola non dice dov'è l'impianto.
+    const conPosizione = data.latitudine != null && data.longitudine != null;
     setSalvando(true);
     setAutoSaveState("saving");
     try {
-      const titolo = `${data.cliente_nome} ${data.cliente_cognome}`.trim();
       if (!progettoId) {
         const modello_snapshot = await modelloDaCongelare();
         const { data: result, error } = await supabase.functions.invoke(
@@ -985,29 +1070,12 @@ function FotovoltaicoWizard() {
               // l'azienda dello switcher, altrimenti il salvataggio consumi
               // (filtrato per la company effettiva) non lo troverebbe.
               company_id: effectiveCompanyId ?? undefined,
-              titolo,
+              titolo: titoloProgettoFv(data),
               // Snapshot recapiti cliente: così la bozza ripristina la Fase 1
               // anche senza contatto CRM collegato (inserimento manuale) o su un
               // altro dispositivo (dove il draft localStorage non esiste).
-              cliente_nome: data.cliente_nome || null,
-              cliente_cognome: data.cliente_cognome || null,
-              cliente_telefono: data.cliente_telefono || null,
-              cliente_email: data.cliente_email || null,
-              cointestatario_nome: data.cointestatario_nome || null,
-              cointestatario_cognome: data.cointestatario_cognome || null,
-              cointestatario_codice_fiscale: data.cointestatario_codice_fiscale || null,
-              cliente_tipo: data.cliente_tipo,
-              ...(data.cliente_tipo==="azienda"?{scenario_finanziamento:data.economia_azienda?.parametri.modo??data.finanziamento_modalita}:{}),
-              cliente_ragione_sociale: data.cliente_ragione_sociale || null,
-              cliente_codice_fiscale: data.cliente_codice_fiscale || null,
-              cliente_partita_iva: data.cliente_partita_iva || null,
-              cliente_codice_univoco: data.cliente_codice_univoco || null,
-          cointestatario_email: data.cointestatario_email || null,
-          cointestatario_telefono: data.cointestatario_telefono || null,
-              // Link CRM: aggancia il contatto e l'opportunità di provenienza
-              // alla creazione del progetto (parità con SerramentiWizard). Senza
-              // questi due campi il preventivo FV non risultava collegato.
-              cliente_id: data.cliente_id ?? null,
+              // Il contatto e l'opportunità di provenienza si agganciano alla creazione del progetto.
+              ...anagraficaFv(data),
               opportunita_crm_id: urlOpportunityId ?? null,
               // Il modello dell'intervento nasce col progetto: mai un preventivo
               // «di modello» salvato senza il suo modello.
@@ -1019,13 +1087,14 @@ function FotovoltaicoWizard() {
               cap: data.cap || undefined,
               regione: data.regione || undefined,
               popolazione_comune: data.popolazione_comune ?? undefined,
-              latitudine: data.latitudine,
-              longitudine: data.longitudine,
+              latitudine: conPosizione ? data.latitudine : null,
+              longitudine: conPosizione ? data.longitudine : null,
               tipologia_immobile: data.tipologia_immobile,
               superficie_immobile_mq: data.superficie_immobile_mq ?? undefined,
               prima_casa: data.prima_casa,
               senza_mappa: preventivoSenzaMappa(data.layout_overlay),
-              consumo_annuo_kwh: data.consumo_annuo_kwh ?? 3500,
+              // Vuoto finché non lo si scrive: prima partivano 3.500 kWh come se li avesse detti il cliente.
+              consumo_annuo_kwh: data.consumo_annuo_kwh,
               costo_kwh_attuale: data.costo_kwh_attuale,
               tariffa_tipo: data.tariffa_tipo,
               profilo_consumo: data.profilo_consumo,
@@ -1043,6 +1112,8 @@ function FotovoltaicoWizard() {
         if (!newId) throw new Error("Risposta del server priva di progetto_id");
         if (!mountedRef.current) return false;
         setProgettoId(newId);
+        daSalvare.current.delete(2);
+        daSalvare.current.delete(3);
         // La bozza ora vive in DB: il draft locale "nuovo" (pre-creazione) va
         // rimosso, altrimenti al prossimo /nuovo verrebbe ripristinato quello
         // stale/quasi vuoto invece della vera bozza (bug "ripristina non
@@ -1050,41 +1121,7 @@ function FotovoltaicoWizard() {
         clearPersistedDraft(null, draftScope);
         toast.success(t("Progetto creato — continua con i consumi"));
       } else {
-        await aggiornaProgetto.mutateAsync({
-          id: progettoId,
-          patch: {
-            // Snapshot recapiti cliente (aggiornati se l'utente li modifica).
-            cliente_id: data.cliente_id ?? null,
-            cliente_nome: data.cliente_nome || null,
-            cliente_cognome: data.cliente_cognome || null,
-            cliente_telefono: data.cliente_telefono || null,
-            cliente_email: data.cliente_email || null,
-            cointestatario_nome: data.cointestatario_nome || null,
-            cointestatario_cognome: data.cointestatario_cognome || null,
-            cointestatario_codice_fiscale: data.cointestatario_codice_fiscale || null,
-            cliente_tipo: data.cliente_tipo,
-              ...(data.cliente_tipo==="azienda"?{scenario_finanziamento:data.economia_azienda?.parametri.modo??data.finanziamento_modalita}:{}),
-            cliente_ragione_sociale: data.cliente_ragione_sociale || null,
-            cliente_codice_fiscale: data.cliente_codice_fiscale || null,
-            cliente_partita_iva: data.cliente_partita_iva || null,
-            cliente_codice_univoco: data.cliente_codice_univoco || null,
-          cointestatario_email: data.cointestatario_email || null,
-          cointestatario_telefono: data.cointestatario_telefono || null,
-            titolo: `${data.cliente_nome} ${data.cliente_cognome}`.trim() || undefined,
-            archetipo: data.archetipo,
-            indirizzo: data.indirizzo,
-            comune: data.comune,
-            provincia: data.provincia,
-            cap: data.cap,
-            regione: data.regione,
-            popolazione_comune: data.popolazione_comune,
-            latitudine: data.latitudine,
-            longitudine: data.longitudine,
-            tipologia_immobile: data.tipologia_immobile,
-            superficie_immobile_mq: data.superficie_immobile_mq,
-            prima_casa: data.prima_casa,
-          } as never,
-        });
+        await salvandoFasi([2], () => aggiornaProgetto.mutateAsync({ id: progettoId, patch: patchCliente(data) as never }));
       }
       if (!mountedRef.current) return false;
       markSaved();
@@ -1112,19 +1149,11 @@ function FotovoltaicoWizard() {
     setSalvando(true);
     setAutoSaveState("saving");
     try {
-      await aggiornaProgetto.mutateAsync({
+      const anche2 = daSalvare.current.has(2);
+      await salvandoFasi([2, 3], () => aggiornaProgetto.mutateAsync({
         id: progettoId,
-        patch: {
-          analisi_consumi: data.analisi_consumi ?? null,
-          consumo_annuo_kwh: data.consumo_annuo_kwh,
-          costo_kwh_attuale: data.costo_kwh_attuale,
-          tariffa_tipo: data.tariffa_tipo,
-          profilo_consumo: data.profilo_consumo,
-          isee: data.isee,
-          numero_figli: data.numero_figli,
-          reddito_annuo_dichiarato: data.reddito_annuo_dichiarato,
-        } as never,
-      });
+        patch: { ...(anche2 ? patchCliente(data) : {}), ...patchConsumi(data) } as never,
+      }));
       if (!mountedRef.current) return;
       markSaved();
       goTo(5, { markCompleted: true });
@@ -1153,28 +1182,32 @@ function FotovoltaicoWizard() {
       let fonteEffettiva: "solar_api" | "pvgis" = fonteScelta === "pvgis" ? "pvgis" : "solar_api";
 
       const chiamaPvgis = async (): Promise<Record<string, unknown>> => {
-        const disegno=leggiDisegnoCommerciale(data.layout_overlay),mappa=disegno?.mappa,coordinate=data.riferimento_tetto?.posizione??mappa?.origine??{lat:data.latitudine,lng:data.longitudine};
-        if(mappa?.falde.length){
-          const solare:NonNullable<typeof mappa.solare>=[];
-          for(let i=0;i<mappa.falde.length;i+=3){const gruppo=await Promise.all(mappa.falde.slice(i,i+3).map(async f=>{
+        const disegno=disegnoDiPartenza(data.layout_overlay),mappa=disegno?.mappa,coordinate=data.riferimento_tetto?.posizione??mappa?.origine??{lat:data.latitudine,lng:data.longitudine};
+        const faldeStima=faldeDaStimare(disegno);
+        if(disegno&&faldeStima.length){
+          let riserva=false;const solare:NonNullable<NonNullable<typeof mappa>["solare"]>=[];
+          for(let i=0;i<faldeStima.length;i+=3){const gruppo=await Promise.all(faldeStima.slice(i,i+3).map(async f=>{
             const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
-            try{const {data:r,error}=await supabase.functions.invoke("fv-pvgis-fetch",{body:{lat:coordinate.lat,lng:coordinate.lng,kwp:1,tilt:f.inclinazione,azimuth_solar:f.azimut},signal:controller.signal});
+            const chiedi=async(azimut:number)=>{const {data:r,error}=await supabase.functions.invoke("fv-pvgis-fetch",{body:{lat:coordinate.lat,lng:coordinate.lng,kwp:1,tilt:f.inclinazione,azimuth_solar:azimut},signal:controller.signal});
               if(error)throw Error(await edgeErrorMessage(error,"Stima della falda non disponibile"));
-              if(r?._mock)throw Error("PVGIS non disponibile: inserisci una stima tecnica manuale oppure riprova.");
+              if(r?._mock)throw Error("Stima solare non disponibile: inserisci una stima tecnica manuale oppure riprova.");
               const ore=Number(r?.ore_sole_annue_equivalenti),mensili=r?.produzione_mensile_kwh as unknown;
-              if(!(ore>0&&ore<=4000)||!Array.isArray(mensili)||mensili.length!==12||!mensili.every(x=>typeof x==="number"&&Number.isFinite(x)&&x>=0))throw Error("PVGIS non ha restituito una stima completa della falda.");
+              if(!(ore>0&&ore<=4000)||!Array.isArray(mensili)||mensili.length!==12||!mensili.every(x=>typeof x==="number"&&Number.isFinite(x)&&x>=0))throw Error("La stima solare non è completa per questa parte della falda.");
               const totale=mensili.reduce((a,b)=>a+b,0);if(!(totale>0))throw Error("Produzione mensile della falda non disponibile.");
-              return{faldaId:f.id,ore,pesiMensili:mensili.map(x=>x/totale)};
+              if(r?.fonte==="nasa")riserva=true;return{ore,pesi:mensili.map(x=>x/totale)};};
+            // Le coppie est–ovest contano metà per parte.
+            try{const parti=await Promise.all((f.opposta?[f.azimut,(f.azimut+180)%360]:[f.azimut]).map(chiedi)),somma=parti.reduce((s,p)=>s+p.ore,0);
+              return{faldaId:f.id,ore:somma/parti.length,pesiMensili:parti[0].pesi.map((_,m)=>parti.reduce((s,p)=>s+p.pesi[m]*p.ore,0)/somma)};
             }finally{clearTimeout(timeout);}
           }));solare.push(...gruppo);}
-          const piano={...disegno,mappa:{...mappa,solare}},resa=resaMappaFv(piano);if(!resa)throw Error("Stima delle falde non valida.");fonteEffettiva="pvgis";
-          return{fonte:"pvgis",ore_sole_annue_equivalenti:resa.ore,layout_analizzato:piano};
+          const piano=mappa?{...disegno,mappa:{...mappa,solare}}:{...disegno,soleFalde:solare.map((s,i)=>({...s,azimut:faldeStima[i].azimut,inclinazione:faldeStima[i].inclinazione}))},resa=resaMappaFv(piano);if(!resa)throw Error("Stima delle falde non valida.");fonteEffettiva="pvgis";
+          return{fonte:"pvgis",ore_sole_annue_equivalenti:resa.ore,layout_analizzato:piano,...(riserva?{qualita:"nasa"}:{})};
         }
         const { data: r, error } = await supabase.functions.invoke("fv-pvgis-fetch", {
           body: { lat: coordinate.lat, lng: coordinate.lng, kwp: data.potenza_kwp > 0 ? data.potenza_kwp : 1 },
         });
-        if (error) throw new Error(await edgeErrorMessage(error, "Dati PVGIS non disponibili"));
-        if (r?._mock) throw new Error(t("PVGIS non disponibile. Riprova o inserisci una stima tecnica manuale."));
+        if (error) throw new Error(await edgeErrorMessage(error, "Stima solare non disponibile"));
+        if (r?._mock) throw new Error(t("Stima solare non disponibile. Riprova o inserisci una stima tecnica manuale."));
         fonteEffettiva = "pvgis";
         return r as Record<string, unknown>;
       };
@@ -1184,7 +1217,7 @@ function FotovoltaicoWizard() {
           const { data: r, error } = await supabase.functions.invoke("fv-solar-api-fetch", {
             body: { lat: data.riferimento_tetto?.posizione.lat??data.latitudine, lng: data.riferimento_tetto?.posizione.lng??data.longitudine, progetto_id: progettoId },
           });
-          if (error) throw new Error(await edgeErrorMessage(error, "Dati Solar API non disponibili"));
+          if (error) throw new Error(await edgeErrorMessage(error, "Dati di Google non disponibili"));
           const sr = r as Record<string, unknown>;
           // La Solar API risponde 200 con `error` quando l'edificio non è coperto
           // o l'API rifiuta la richiesta → fallback automatico a PVGIS.
@@ -1193,7 +1226,7 @@ function FotovoltaicoWizard() {
           fonteEffettiva = "solar_api";
         } catch (solarErr) {
           if (!mountedRef.current || versione !== versioneAnalisiTetto.current) return;
-          toast.message(t("Solar API non disponibile per questo edificio — uso PVGIS"), {
+          toast.message(t("Google non ha i dati di questo edificio: uso la stima europea"), {
             description: describeError(solarErr),
           });
           result = await chiamaPvgis();
@@ -1210,15 +1243,18 @@ function FotovoltaicoWizard() {
 
       let layoutAnalizzato=leggiDisegnoCommerciale(result.layout_analizzato);
       // La stima aggiorna l'irraggiamento, conservando le modifiche alla posa fatte durante la richiesta.
-      const posaCorrente=leggiDisegnoCommerciale(datiCorrentiTetto.current.layout_overlay);
-      if(layoutAnalizzato?.mappa&&posaCorrente?.mappa)layoutAnalizzato={...posaCorrente,mappa:{...posaCorrente.mappa,solare:layoutAnalizzato.mappa.solare}};
+      const posaCorrente=disegnoDiPartenza(datiCorrentiTetto.current.layout_overlay);
+      if(layoutAnalizzato&&posaCorrente)layoutAnalizzato=conSoleCalcolato(posaCorrente,layoutAnalizzato);
       const ore =
         (layoutAnalizzato?resaMappaFv(layoutAnalizzato)?.ore:null) ??
         (result.ore_sole_annue as number) ??
         (result.ore_sole_annue_equivalenti as number) ??
         null;
       const isMock = result._mock === true;
-      if(layoutAnalizzato)setData(d=>({...d,layout_overlay:layoutAnalizzato}));
+      // Un disegno escluso dal PDF riceve la sua stima e resta escluso.
+      const conStima=(l:WizardData["layout_overlay"])=>layoutAnalizzato?ritoccaDisegno(l,()=>layoutAnalizzato!):l;
+      const layoutFinale=conStima(datiCorrentiTetto.current.layout_overlay);
+      if(layoutAnalizzato)setData(d=>({...d,layout_overlay:conStima(d.layout_overlay)}));
       const qualitaTetto = isMock ? "mock" : ((result.qualita as string) ?? null);
 
       // PVGIS misura l'irraggiamento, non la capienza del tetto. Nessun
@@ -1244,6 +1280,7 @@ function FotovoltaicoWizard() {
           ? ((result.tilt_dominante_deg as number) ?? null)
           : null;
 
+      scriveLaStima.current = true;
       update("ore_sole_annue", ore);
       update("numero_pannelli_max", numMax);
       update("potenza_max_kwp", kwpMax);
@@ -1261,6 +1298,7 @@ function FotovoltaicoWizard() {
         azimutDeg != null ? etichettaAzimut(azimutDeg) : null,
       );
       update("inclinazione_tetto", inclinazioneDeg);
+      scriveLaStima.current = false;
 
       if (progettoId) await aggiornaProgetto.mutateAsync({
         id: progettoId,
@@ -1268,7 +1306,7 @@ function FotovoltaicoWizard() {
           fonte_dati_tetto: fonteEffettiva,
           ore_sole_annue: ore,
           superficie_tetto_disponibile_mq: supTetto,
-          layout_overlay: layoutAnalizzato??datiCorrentiTetto.current.layout_overlay,
+          layout_overlay: layoutFinale,
           numero_pannelli_max: numMax,
           potenza_max_kwp: kwpMax,
           qualita_dati_tetto: qualitaTetto,
@@ -1280,7 +1318,7 @@ function FotovoltaicoWizard() {
           layout_tetto: layoutTetto,
           // Ombreggiamento vicino (frazione 0..1): persistito con gli altri campi
           // dello Step 4 così sopravvive a reload e arriva al motore di calcolo.
-          perdita_ombreggiamento_pct: data.perdita_ombreggiamento_pct ?? 0,
+          perdita_ombreggiamento_pct: datiCorrentiTetto.current.perdita_ombreggiamento_pct ?? 0,
         } as never,
       });
 
@@ -1312,6 +1350,7 @@ function FotovoltaicoWizard() {
     if (!progettoId) return;
     if (!opts?.skipNav) setSalvando(true);
     setAutoSaveState("saving");
+    const era5 = daSalvare.current.delete(5);
     try {
       const issues = problemiConfigurazioneFv(data, { pannelli, inverter, accumuli });
       if (issues.length) throw new Error(issues.join('. '));
@@ -1327,29 +1366,12 @@ function FotovoltaicoWizard() {
         }));
         configurationVersionRef.current={projectId:progettoId,updatedAt:result.updatedAt};
         // La RPC salva già geometria e pin. Aggiorna solo i campi solari esterni alla RPC.
-        const {layout_overlay, riferimento_tetto, ...solare} = sitoPatch;
+        const {layout_overlay: _posa, riferimento_tetto: _pin, ...solare} = sitoPatch;
         await aggiornaProgetto.mutateAsync({id:progettoId,patch:solare as never});
       } else {
       await aggiornaProgetto.mutateAsync({
         id: progettoId,
-        patch: {
-          numero_pannelli_scelti: data.numero_pannelli_scelti,
-          potenza_kwp: data.potenza_kwp,
-          con_accumulo: data.con_accumulo,
-          capacita_accumulo_kwh: data.capacita_accumulo_kwh,
-          con_wallbox: data.con_wallbox,
-          con_ottimizzatori: data.con_ottimizzatori,
-          kit_bundle_id: data.kit_bundle_id,
-          kit_nome: data.kit_nome,
-          kit_prezzo: data.kit_prezzo,
-          // Prezzo di vendita libero: solo in configurazione manuale. Un kit ha
-          // già il suo prezzo chiavi-in-mano → azzera l'eventuale override.
-          prezzo_vendita_manuale: data.kit_bundle_id ? null : data.prezzo_vendita_manuale,
-          iva_aliquota: aliquotaIvaFv(data.iva_aliquota),
-          ...sitoPatch,
-          analisi_consumi: data.analisi_consumi ?? null,
-
-        } as never,
+        patch: { ...patchImpianto(data), analisi_consumi: data.analisi_consumi ?? null } as never,
       });
 
       // Componenti dal listino: le righe le decide `righeComponentiFv`, le stesse che
@@ -1366,36 +1388,8 @@ function FotovoltaicoWizard() {
       // Fonte unica = lo stato del wizard (data.manodopera_righe / servizi_righe),
       // pre-popolato dai default d'anagrafica ma sempre modificabile. Per un kit
       // chiavi-in-mano sono vuote a meno che il commerciale non aggiunga extra.
-      await upsertManodopera.mutateAsync({
-        progetto_id: progettoId,
-        replace: true,
-        righe: data.manodopera_righe.map((r, i) => {
-          const vendita = Number(r.tariffa_oraria_vendita) || 0;
-          const netto = Number(r.tariffa_oraria_netta) || 0;
-          return {
-            tariffa_id: r.tariffa_id,
-            descrizione: r.descrizione || "Manodopera",
-            ore: Number(r.ore) || 0,
-            tariffa_oraria_netta: netto,
-            tariffa_oraria_vendita: vendita,
-            margine_pct: vendita > 0 ? (vendita - netto) / vendita : 0,
-            ordinamento: i + 1,
-          };
-        }),
-      });
-      await upsertServizi.mutateAsync({
-        progetto_id: progettoId,
-        replace: true,
-        righe: data.servizi_righe.map((r, i) => ({
-          tipo: tipoServizioFv(r.tipo),
-          descrizione: r.descrizione || "Servizio",
-          quantita: Number(r.quantita) || 1,
-          prezzo_netto: Number(r.prezzo_netto) || 0,
-          prezzo_vendita: Number(r.prezzo_vendita) || 0,
-          ordinamento: i + 1,
-          note_operative: r.note_operative ?? null,
-        })),
-      });
+      await upsertManodopera.mutateAsync({ progetto_id: progettoId, replace: true, righe: righeManodopera(data) });
+      await upsertServizi.mutateAsync({ progetto_id: progettoId, replace: true, righe: righeServizi(data) });
       }
 
       if (!mountedRef.current) return;
@@ -1407,6 +1401,7 @@ function FotovoltaicoWizard() {
       autoCalcRequested.current = null;
       if (!opts?.skipNav) goTo(6, { markCompleted: true });
     } catch (e) {
+      if (era5) segnaModificate(5);
       if (!mountedRef.current) return;
       setAutoSaveState("error");
       toast.error(t("Salvataggio configurazione: {e}", { e: String(describeError(e) ?? "") }));
@@ -1417,6 +1412,18 @@ function FotovoltaicoWizard() {
   };
 
   // ─── Step 6 → calcolo finanziario ─────────────────────────────────────────
+  // Una volta sola, alla prima visita del pagamento, e solo se una tabella copre quel prezzo: altrimenti si
+  // resta sul pagamento immediato, che non blocca nessuno.
+  const proponiRate = useCallback((prezzo: number) => {
+    if (!rateDaProporre.current) return;
+    rateDaProporre.current = false;
+    const adatte = tabellePerImporto(tutteLeTabelle, prezzo);
+    if (!adatte.length) return;
+    daSalvare.current.add(6);
+    setData((d) => d.finanziamento_modalita !== "cash" ? d
+      : { ...d, finanziamento_modalita: "rate", durata_mesi_scelta: durataDisponibile(adatte, d.durata_mesi_scelta) });
+  }, [tutteLeTabelle]);
+
   const handleCalcolaFinanziario = useCallback(async (opts?: { silent?: boolean }): Promise<Record<string, unknown> | null> => {
     if (!progettoId) return null;
     setCalcolandoFinanziario(true);
@@ -1428,21 +1435,25 @@ function FotovoltaicoWizard() {
       // importi finali sono coerenti anche se il calcolo parte fuori dal percorso
       // lineare Step5→Step6 (es. Ricalcola dalla card sconto in Fase 5).
       if (!readOnlyMode) {
-        const scontoAttivo = data.sconto_valore != null && data.sconto_valore > 0;
-        await aggiornaProgetto.mutateAsync({
+        const d = datiCorrentiTetto.current;
+        const cliente = daSalvare.current.has(2), consumi = daSalvare.current.has(3);
+        await salvandoFasi([2, 3], () => aggiornaProgetto.mutateAsync({
           id: progettoId,
           versioneAttesa: configurationVersionRef.current?.projectId === progettoId ? configurationVersionRef.current.updatedAt : undefined,
           patch: {
-            sconto_tipo: scontoAttivo ? data.sconto_tipo : null,
-            sconto_valore: scontoAttivo ? data.sconto_valore : null,
-            prezzo_vendita_manuale: data.kit_bundle_id ? null : (data.prezzo_vendita_manuale ?? null),
+            // Cliente e consumi corretti tornando indietro: il conto deve partire da quelli.
+            ...(cliente ? patchCliente(d) : {}),
+            ...(consumi ? patchConsumi(d) : {}),
+            ...patchSconto(d),
+            prezzo_vendita_manuale: d.prezzo_vendita_manuale ?? null,
             // L'IVA scelta: il calcolo la legge dalla riga (prima restava sempre il 10%).
-            iva_aliquota: aliquotaIvaFv(data.iva_aliquota),
+            iva_aliquota: aliquotaIvaFv(d.iva_aliquota),
             // L'ombreggiamento cambiato dopo l'analisi del tetto: senza, il calcolo usava quello vecchio.
-            perdita_ombreggiamento_pct: data.perdita_ombreggiamento_pct ?? 0,
+            perdita_ombreggiamento_pct: d.perdita_ombreggiamento_pct ?? 0,
           } as never,
-        });
+        }));
       }
+      calcoloVecchio.current = false;
       const primaDelCalcolo = configurationVersionRef.current;
       const { data: result, error } = await supabase.functions.invoke(
         "fv-calcolo-finanziario",
@@ -1457,6 +1468,7 @@ function FotovoltaicoWizard() {
       }
       setScenarioFin(result as Record<string, unknown>);
       setCompletedSteps((s) => new Set(s).add(6));
+      proponiRate(Number((result as { costi?: { prezzo_vendita_iva_inclusa?: number } } | null)?.costi?.prezzo_vendita_iva_inclusa) || 0);
       // Nota clamp server-side: se lo sconto richiesto superava le regole
       // aziendali, l'edge lo ha limitato — avvisa il venditore.
       const costiRes = (result as { costi?: { sconto_limitato?: boolean; sconto_eur_applicato?: number } } | null)
@@ -1470,6 +1482,7 @@ function FotovoltaicoWizard() {
       return (result as Record<string, unknown>) ?? null;
     } catch (e) {
       if (!mountedRef.current) return null;
+      calcoloVecchio.current = true;
       const msg = describeError(e);
       setScenarioErr(msg);
       toast.error(t("Calcolo finanziario fallito: {msg}", { msg: String(msg ?? "") }));
@@ -1477,13 +1490,21 @@ function FotovoltaicoWizard() {
     } finally {
       if (mountedRef.current) setCalcolandoFinanziario(false);
     }
-    // aggiornaProgetto escluso dalle deps (identità instabile di useMutation);
-    // le dipendenze dati sono progettoId + sconto + prezzo libero correnti.
+    // aggiornaProgetto escluso dalle deps (identità instabile di useMutation); i dati si leggono dal ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progettoId, readOnlyMode, data.sconto_tipo, data.sconto_valore, data.prezzo_vendita_manuale, data.kit_bundle_id, data.iva_aliquota, localConversationalAi]);
+  }, [progettoId, readOnlyMode, localConversationalAi, proponiRate]);
+
+  /** Dal pop-up della fase Finanza: scrive prezzo e sconto e rifà subito il conto. */
+  const applicaPrezzo = (prezzo: PrezzoScrittoFv) => {
+    setPrezzoAperto(false);
+    segnaModificate(5, 6);
+    calcoloVecchio.current = true;
+    datiCorrentiTetto.current = { ...datiCorrentiTetto.current, ...prezzo };
+    setData((d) => ({ ...d, ...prezzo }));
+    void handleCalcolaFinanziario();
+  };
 
   // Auto-calcolo entrando nello step 6
-  const autoCalcRequested = useRef<string | null>(null);
 
   // Fix #7 Sprint 3: reset auto-calc + scenario quando progettoId cambia
   // (es. utente apre URL diretto di un progetto diverso senza unmount).
@@ -1507,112 +1528,32 @@ function FotovoltaicoWizard() {
     }
   }, [step, progettoId, scenarioFin, scenarioErr, calcolandoFinanziario, handleCalcolaFinanziario]);
 
-  // ─── Step 6 → salva finanziamento scelto su fv_progetti (Sprint 4) ───────
-  // Persiste tabella + durata + rata + TAEG/TAN reali per l'edge function PDF.
-  // Best-effort: se non c'è tabella scelta (cash o no top match), salva solo
-  // i campi base e null per le FK.
+  // ─── Step 6 → salva il pagamento scelto ───────────────────────────────────
+  const contestoFinanziamento = (scenario = scenarioFin) => ({
+    companyId: effectiveCompanyId ?? null,
+    scenario,
+    investimento: Number((scenario?.costi as { prezzo_vendita_iva_inclusa?: number } | undefined)?.prezzo_vendita_iva_inclusa ?? investimentoCorrente ?? 0) || null,
+    topFinanziamenti,
+    template: fvTemplate as Record<string, unknown> | null | undefined,
+  });
+  const scriviFinanziamento = async () => {
+    if (!progettoId) return;
+    const patch = patchFinanziamento(data, contestoFinanziamento());
+    await salvandoFasi([6], () => aggiornaProgetto.mutateAsync({ id: progettoId, patch: patch as never }));
+  };
   const handleSalvaStep6 = async () => {
     if (!progettoId) return;
     setSalvando(true);
     setAutoSaveState("saving");
     try {
-      if(data.cliente_tipo==="azienda"){
-        const e=data.economia_azienda;if(!e?.snapshot||!effectiveCompanyId||investimentoCorrente==null)throw new Error("Conferma il calcolo azienda prima di proseguire.");
-        const input={companyId:effectiveCompanyId,clienteRiferimento:riferimentoClienteEconomia(data),imponibile:Math.round(Number(investimentoCorrente)/(1+aliquotaIvaFv(data.iva_aliquota))*100)/100,iva:aliquotaIvaFv(data.iva_aliquota),produzioneAnnua:Math.round(Number(scenarioFin?.produzione_annua_kwh??stimaProduzioneFv(data))*100)/100,parametri:e.parametri};
-        if(!snapshotEconomiaValido(e.snapshot,input))throw new Error("Prezzo, produzione o condizioni sono cambiati: conferma di nuovo il calcolo azienda.");
-        const snapshot=creaSnapshotEconomia(input,e.snapshot.creato);
-        await aggiornaProgetto.mutateAsync({id:progettoId,patch:{economia_azienda:{parametri:e.parametri,snapshot},scenario_finanziamento:e.parametri.modo,finanziamento_rata_eur:(e.parametri.modo==="noleggio"||e.parametri.modo==="leasing")?snapshot.risultato.canoneMensileEquivalente:e.parametri.modo==="rate"?e.parametri.rataFinanziamento:null,finanziamento_durata_mesi:e.parametri.modo==="leasing"?e.parametri.leasing?.durataMesi??null:e.parametri.modo==="noleggio"?e.parametri.durataNoleggioMesi:e.parametri.modo==="rate"?e.parametri.durataFinanziamentoMesi:null,finanziamento_totale_dovuto_eur:snapshot.risultato.totalePagamenti,finanziamento_tabella_id:null,finanziamento_tan:null,finanziamento_taeg:null} as never});
-        if(!mountedRef.current)return;markSaved();goTo(7,{markCompleted:true});return;
-      }
-      const scelta = data.finanziamento_modalita === "rate"
-        ? finanziamentoSelezionatoFv(data.tabella_finanziamento_id, topFinanziamenti, data.durata_mesi_scelta)
-        : null;
-      const tabId = scelta?.id ?? null;
-      const tabRata = scelta?.rata ?? null;
-      let rataEur: number | null = null;
-      let taegPct: number | null = null;
-      let tanPct: number | null = null;
-      let totaleDovuto: number | null = null;
-      // La durata che si salva è quella su cui è fatta la rata (il noleggio la porta fra 36 e 144 mesi).
-      let durataMesi: number | null = data.durata_mesi_scelta;
-      if (data.finanziamento_modalita === "rate" && tabRata) {
-        rataEur = tabRata.importo_rata;
-        taegPct = tabRata.taeg;
-        tanPct = tabRata.tan;
-        totaleDovuto = tabRata.importo_totale_dovuto;
-      } else if (data.finanziamento_modalita === "zero" && data.durata_mesi_scelta) {
-        const inv = Number(investimentoCorrente) || 0;
-        // Al centesimo: a tasso zero «rata × rate = prezzo». Arrotondata all'euro, 60 rate da
-        // 12.345,67 € uscivano da 206 € (12.360 in tutto, 14 € in più del prezzo).
-        rataEur = Math.round((inv / data.durata_mesi_scelta) * 100) / 100;
-        taegPct = 0;
-        tanPct = 0;
-        totaleDovuto = inv;
-      } else if (data.finanziamento_modalita === "noleggio") {
-        const scenarioC = scenarioFin as Record<string, unknown> | null;
-        const scenarioCosti = scenarioC?.costi as
-          | { prezzo_vendita_netto?: number; prezzo_vendita_iva_inclusa?: number }
-          | undefined;
-        const invNetto =
-          Number(scenarioCosti?.prezzo_vendita_netto) ||
-          Math.round((Number(progettoEsistente?.prezzo_vendita_iva_inclusa) || 0) / (1 + aliquotaIvaFv(data.iva_aliquota)));
-        const risparmioAnno1 =
-          Number(scenarioC?.risparmio_bolletta_eur ?? 0) +
-          Number(scenarioC?.ricavi_rid_eur ?? 0);
-        const rental = calcolaFvNoleggioOperativo({
-          archetipo: data.archetipo,
-          investimentoNetto: invNetto,
-          risparmioAnno1,
-          durataMesi: data.durata_mesi_scelta ?? Number(fvTemplate?.noleggio_durata_default_mesi ?? 84),
-          manutenzioneAnnua: Number(fvTemplate?.manutenzione_annua_eur ?? 0),
-          aliquotaRisparmioFiscale: Number(fvTemplate?.noleggio_aliquota_fiscale_pct ?? 0.24),
-          fattoreCanone:
-            fvTemplate?.noleggio_fattore_default == null
-              ? null
-              : Number(fvTemplate.noleggio_fattore_default),
-        });
-        if (!rental.eligible) {
-          throw new Error("Il noleggio operativo FV e' disponibile solo per aziende, condomini o CER.");
-        }
-        rataEur = rental.canone_mensile;
-        taegPct = 0;
-        tanPct = 0;
-        totaleDovuto = Math.round(rental.canone_mensile * rental.durata_mesi * 100) / 100;
-        // Con 24 mesi richiesti il canone è calcolato su 36: il PDF scriveva «canone × 24 mesi»,
-        // un canone che in 24 mesi non copre l'impianto.
-        durataMesi = rental.durata_mesi;
-      }
-      // Validazione antiusura ARERA: TAEG > 25% blocca (soglia conservativa)
-      if (taegPct != null && taegPct > 25) {
-        throw new Error(
-          `TAEG ${taegPct.toFixed(2)}% supera la soglia ARERA antiusura (~25%). Verifica la tabella finanziamento.`,
-        );
-      }
-      await aggiornaProgetto.mutateAsync({
-        id: progettoId,
-        patch: {
-          scenario_finanziamento: data.finanziamento_modalita,
-          finanziamento_tabella_id: data.finanziamento_modalita === "rate" ? tabId : null,
-          finanziamento_durata_mesi:
-            data.finanziamento_modalita === "cash" ? null : durataMesi,
-          finanziamento_rata_eur: rataEur,
-          finanziamento_taeg: taegPct,
-          finanziamento_tan: tanPct,
-          finanziamento_totale_dovuto_eur: totaleDovuto,
-          modalita_pagamento: data.modalita_pagamento,
-          // Sconto commerciale (già persistito da handleCalcolaFinanziario,
-          // ribadito qui per coprire modifiche post-calcolo senza ricalcolo).
-          sconto_tipo: data.sconto_valore != null && data.sconto_valore > 0 ? data.sconto_tipo : null,
-          sconto_valore: data.sconto_valore != null && data.sconto_valore > 0 ? data.sconto_valore : null,
-        } as never,
-      });
+      await scriviFinanziamento();
       if (!mountedRef.current) return;
       markSaved();
       goTo(7, { markCompleted: true });
     } catch (e) {
       if (!mountedRef.current) return;
       setAutoSaveState("error");
-      toast.error(t("Salvataggio finanziamento: {e}", { e: String(describeError(e) ?? "") }));
+      toast.error(t("Salvataggio finanziamento: {e}", { e: t(describeError(e)) }));
     } finally {
       if (mountedRef.current) setSalvando(false);
     }
@@ -1633,6 +1574,12 @@ function FotovoltaicoWizard() {
     if (readOnlyMode) {
       toast.info(t("Progetto in sola lettura: clonalo per generare una nuova versione."));
       return;
+    }
+    // Una fase corretta tornando indietro e rimasta a metà si sistema prima di emettere.
+    const fasiToccate = [...(daSalvare.current.has(2) ? [1, 2] : []), ...(daSalvare.current.has(3) ? [3] : []), 5];
+    for (const fase of fasiToccate) {
+      const esito = controllaFase(fase);
+      if (!esito.valido) { toast.error(t(esito.motivo ?? "")); goTo(fase); return; }
     }
     setSalvando(true);
     try {
@@ -1662,7 +1609,7 @@ function FotovoltaicoWizard() {
       // Niente kit, niente prezzo a corpo e componenti a 0 € (listino vuoto): il
       // totale sarebbe di sole pratiche e posa. Si chiede prima di emettere.
       const costiRecalc = (recalc as {
-        costi?: { costo_componenti_vendita?: number | null; prezzo_vendita_iva_inclusa?: number | null };
+        costi?: { costo_componenti_vendita?: number | null; prezzo_vendita_iva_inclusa?: number | null; prezzo_pieno_netto?: number | null; prezzo_base_netto?: number | null; prezzo_vendita_netto?: number | null };
       }).costi;
       if (
         !opts?.confermaSenzaPrezzo &&
@@ -1675,23 +1622,39 @@ function FotovoltaicoWizard() {
         setSenzaPrezzo({ totale: Number(costiRecalc?.prezzo_vendita_iva_inclusa) || 0 });
         return;
       }
+      if (!permessi.canApproveDiscounts) {
+        const aCorpo = Number(data.prezzo_vendita_manuale) > 0;
+        if (regoleScontoIgnote && (data.sconto_valore || aCorpo)) throw new Error("Non riesco a leggere le regole sugli sconti: riprova tra poco.");
+        const sconto = scontoDaApprovareFv(
+          Math.max(Number(costiRecalc?.prezzo_pieno_netto) || 0, Number(costiRecalc?.prezzo_base_netto) || 0), costiRecalc?.prezzo_vendita_netto, regoleSconto);
+        if (sconto) {
+          // Chi approva apre da un altro computer: deve trovare anche pagamento e condizioni di questo.
+          let pagamento: Record<string, unknown> = {};
+          try { pagamento = patchFinanziamento(data, contestoFinanziamento(recalc)); } catch { /* lo chiede l'emissione */ }
+          await aggiornaProgetto.mutateAsync({ id: progettoId, patch: { ...pagamento, ...patchCondizioni(data) } as never });
+          if (!mountedRef.current) return;
+          setScontoFermo({ ...sconto, aCorpo });
+          return;
+        }
+      }
       // Il prezzo è cambiato e il calcolo ha tolto la rata, che era su quello
       // vecchio: il PDF avrebbe mostrato la rata vecchia accanto al prezzo nuovo.
-      if (rataPrima > 0 && (await rataSalvata()) === 0) {
+      const prezzoNuovo = Number(costiRecalc?.prezzo_vendita_iva_inclusa) || 0;
+      const aRate = data.cliente_tipo !== "azienda" && data.finanziamento_modalita !== "cash" && data.finanziamento_modalita !== "leasing";
+      const prezzoCambiato = aRate && investimentoCorrente != null && Math.abs(prezzoNuovo - Number(investimentoCorrente)) > 0.009;
+      if (prezzoCambiato || (rataPrima > 0 && (await rataSalvata()) === 0)) {
         if (!mountedRef.current) return;
         toast.warning(t("Il prezzo è cambiato: conferma di nuovo il finanziamento prima di emettere."));
         goTo(6);
         return;
       }
-      // Le condizioni contrattuali decise qui valgono per il documento che si emette adesso: si scrivono prima
-      // di generarlo, perché la funzione le legge dal progetto.
-      await aggiornaProgetto.mutateAsync({
-        id: progettoId,
-        patch: {
-          condizioni_nel_pdf: data.condizioni_nel_pdf,
-          condizioni_testo: data.condizioni_testo,
-        } as never,
-      });
+      // Pagamento e condizioni si scrivono prima di generare: il documento li legge dal progetto.
+      let pagamento: Record<string, unknown>;
+      try { pagamento = patchFinanziamento(data, contestoFinanziamento(recalc)); }
+      catch (e) { goTo(6); throw e; }
+      await salvandoFasi([6], () => aggiornaProgetto.mutateAsync({
+        id: progettoId, patch: { ...pagamento, ...patchCondizioni(data) } as never,
+      }));
       if (!mountedRef.current) return;
       const { data: result, error } = await supabase.functions.invoke(
         "fv-genera-pdf",
@@ -1727,7 +1690,7 @@ function FotovoltaicoWizard() {
       navigate(`/azienda/marketing/fotovoltaico/${progettoId}`);
     } catch (e) {
       if (!mountedRef.current) return;
-      toast.error(t("Generazione preventivo: {e}", { e: String(describeError(e) ?? "") }));
+      toast.error(t("Generazione preventivo: {e}", { e: t(describeError(e)) }));
     } finally {
       if (mountedRef.current) setSalvando(false);
     }
@@ -1738,8 +1701,7 @@ function FotovoltaicoWizard() {
    * Naviga al passo target. Se markCompleted=true, marca lo step *corrente*
    * come completato prima di muoversi.
    */
-  const goTo = useCallback(
-    (target: number, opts?: { markCompleted?: boolean }) => {
+  const goTo = (target: number, opts?: { markCompleted?: boolean }) => {
       const nextCompleted = opts?.markCompleted ? new Set(completedSteps).add(step) : completedSteps;
       if (opts?.markCompleted) {
         setCompletedSteps(nextCompleted);
@@ -1750,18 +1712,27 @@ function FotovoltaicoWizard() {
       if (!readOnlyMode) {
         if (draftScope) savePersistedDraft(progettoId, { step: safe, data, completedSteps: Array.from(nextCompleted) }, draftScope);
       }
+      // Prima volta sul pagamento: le rate si propongono solo a chi ha una tabella, altrimenti pagamento diretto.
+      // Se il conto è da rifare la proposta aspetta il prezzo: una tabella vale solo per i suoi importi.
+      if (safe === 6 && step !== 6 && !pagamentoVisto.current) {
+        pagamentoVisto.current = true;
+        rateDaProporre.current = !readOnlyMode && data.cliente_tipo === "privato" && data.finanziamento_modalita === "cash" &&
+          (progettoEsistente as { modalita_pagamento?: unknown } | undefined)?.modalita_pagamento == null;
+        if (scenarioFin && !calcoloVecchio.current) proponiRate(Number(investimentoCorrente) || 0);
+      }
+      // Si arriva alla finanza con un conto che non vale più (o mai fatto): si rifà da solo.
+      if (safe === 6 && step !== 6 && (!scenarioFin || calcoloVecchio.current)) {
+        setScenarioFin(null);
+        setScenarioErr(null);
+        autoCalcRequested.current = null;
+      }
       setStep(safe);
       // scroll to top of content: scorre <main> (altezza bloccata), non la finestra
       document.getElementById("main-content")?.scrollTo?.({ top: 0, behavior: "smooth" });
       window.scrollTo({ top: 0, behavior: "smooth" });
-    },
-    [step, completedSteps, readOnlyMode, progettoId, data, draftScope],
-  );
+  };
 
-  // Il React Compiler non è nella build: la regola è solo del lint, e il passaggio a t() le ha fatto perdere
-  // il filo su goTo. La memoizzazione a mano resta quella che funziona.
-  // eslint-disable-next-line react-hooks/preserve-manual-memoization
-  const goPrev = useCallback(() => goTo(step === 5 ? 3 : step - 1), [step, goTo]);
+  const goPrev = () => step === 5 && faseImpianto > 0 ? mostraImpianto(faseImpianto - 1) : goTo(step === 5 ? 3 : step - 1);
   // goNext non è memoizzato: dipende dagli handler salva* che catturano data
   // freschi a ogni render — un useCallback con deps complete forzerebbe ricreazione
   // a ogni keystroke nei form, peggiorando le performance.
@@ -1789,6 +1760,11 @@ function FotovoltaicoWizard() {
         return;
       }
       if (step === 5) {
+        if (prossimaImpianto != null) {
+          mostraImpianto(prossimaImpianto);
+          document.getElementById("main-content")?.scrollTo?.({ top: 0 });
+          return;
+        }
         await handleSalvaStep5();
         return;
       }
@@ -1810,100 +1786,96 @@ function FotovoltaicoWizard() {
     }
   };
 
-  const handleSaveDraft = useCallback(async (): Promise<boolean> => {
-    if (!progettoId) {
-      toast.info(t("Compila e salva la fase 2 (immobile) per creare il progetto bozza."));
-      return false;
+  /** Dalla barra verso una fase già fatta: prima si salva quello che è stato corretto. Indietro si va sempre. */
+  const vaiAllaFase = async (n: number) => {
+    if (n <= step || readOnlyMode || !progettoId || (!daSalvare.current.size && !calcoloVecchio.current)) { goTo(n); return; }
+    if (barraInCorso.current) return;
+    if (!stepValidation.valido) { toast.error(t(stepValidation.motivo ?? "")); return; }
+    barraInCorso.current = true;
+    setSalvando(true);
+    setAutoSaveState("saving");
+    try {
+      const cliente = daSalvare.current.has(2), consumi = daSalvare.current.has(3);
+      if (cliente || consumi) {
+        await salvandoFasi([2, 3], () => aggiornaProgetto.mutateAsync({
+          id: progettoId, patch: { ...(cliente ? patchCliente(data) : {}), ...(consumi ? patchConsumi(data) : {}) } as never,
+        }));
+      }
+      if (n > 5 && daSalvare.current.has(5)) {
+        try { await handleSalvaStep5({ skipNav: true }); }
+        catch { if (step !== 5) goTo(5); return; } // il motivo l'ha già detto il salvataggio
+      }
+      if (n > 6) {
+        if (!scenarioFin || calcoloVecchio.current) {
+          toast.info(t("I dati sono cambiati: ho rifatto il conto, controlla prezzo e pagamento."));
+          markSaved();
+          goTo(6, { markCompleted: true });
+          return;
+        }
+        if (daSalvare.current.has(6)) {
+          try { await scriviFinanziamento(); }
+          catch (e) { if (step !== 6) goTo(6); throw e; }
+        }
+      }
+      if (!mountedRef.current) return;
+      markSaved();
+      goTo(n, { markCompleted: true });
+    } catch (e) {
+      if (!mountedRef.current) return;
+      setAutoSaveState("error");
+      toast.error(t("Salvataggio non riuscito: {e}", { e: t(describeError(e)) }));
+    } finally {
+      barraInCorso.current = false;
+      if (mountedRef.current) setSalvando(false);
     }
-    if (step === 5 && (localConversationalAi || leggiDisegnoCommerciale(data.layout_overlay))) {
-      try { await handleSalvaStep5({skipNav:true});return true; } catch { return false; }
+  };
+
+  /** «Salva bozza»: tutto quello che c'è sullo schermo, anche a metà. Una bozza incompleta è comunque una bozza. */
+  const handleSaveDraft = async (): Promise<boolean> => {
+    if (!progettoId) {
+      toast.info(t("Compila cliente e immobile e premi Avanti: la bozza nasce lì."));
+      return false;
     }
     setSalvando(true);
     setAutoSaveState("saving");
     try {
-      // Salva campi base del progetto.
-      // F15: persisti TUTTI i campi editati nel wizard, non solo un sottoinsieme
-      // (prima consumi/config; ora anche immobile/fiscali/opzioni) — altrimenti
-      // "Salva bozza" perdeva tariffa/profilo/ISEE/wallbox ecc. al refresh.
-      await aggiornaProgetto.mutateAsync({
-        id: progettoId,
-        patch: {
-          // condizioni contrattuali di questo preventivo (ultima fase)
-          condizioni_nel_pdf: data.condizioni_nel_pdf,
-          condizioni_testo: data.condizioni_testo,
-          // immobile
-          tipologia_immobile: data.tipologia_immobile,
-          superficie_immobile_mq: data.superficie_immobile_mq,
-          popolazione_comune: data.popolazione_comune,
-          // consumi + fiscali
-          consumo_annuo_kwh: data.consumo_annuo_kwh,
-          costo_kwh_attuale: data.costo_kwh_attuale,
-          tariffa_tipo: data.tariffa_tipo,
-          profilo_consumo: data.profilo_consumo,
-          isee: data.isee,
-          numero_figli: data.numero_figli,
-          reddito_annuo_dichiarato: data.reddito_annuo_dichiarato,
-          // tetto: ombreggiamento vicino (frazione 0..1) — persistito anche qui
-          // così "Salva bozza" non lo perde al refresh.
-          perdita_ombreggiamento_pct: data.perdita_ombreggiamento_pct ?? 0,
-          // configurazione + opzioni
-          numero_pannelli_scelti: data.numero_pannelli_scelti,
-          potenza_kwp: data.potenza_kwp,
-          con_accumulo: data.con_accumulo,
-          capacita_accumulo_kwh: data.capacita_accumulo_kwh,
-          con_wallbox: data.con_wallbox,
-          con_ottimizzatori: data.con_ottimizzatori,
-          // cliente e indirizzo (Fase 1-2)
-          cliente_id: data.cliente_id ?? null,
-          cliente_nome: data.cliente_nome || null,
-          cliente_cognome: data.cliente_cognome || null,
-          cliente_telefono: data.cliente_telefono || null,
-          cliente_email: data.cliente_email || null,
-          cointestatario_nome: data.cointestatario_nome || null,
-          cointestatario_cognome: data.cointestatario_cognome || null,
-          cointestatario_codice_fiscale: data.cointestatario_codice_fiscale || null,
-          cliente_tipo: data.cliente_tipo,
-              ...(data.cliente_tipo==="azienda"?{scenario_finanziamento:data.economia_azienda?.parametri.modo??data.finanziamento_modalita}:{}),
-          cliente_ragione_sociale: data.cliente_ragione_sociale || null,
-          cliente_codice_fiscale: data.cliente_codice_fiscale || null,
-          cliente_partita_iva: data.cliente_partita_iva || null,
-          cliente_codice_univoco: data.cliente_codice_univoco || null,
-          cointestatario_email: data.cointestatario_email || null,
-          cointestatario_telefono: data.cointestatario_telefono || null,
-          titolo: `${data.cliente_nome} ${data.cliente_cognome}`.trim() || undefined,
-          archetipo: data.archetipo,
-          indirizzo: data.indirizzo,
-          comune: data.comune,
-          provincia: data.provincia,
-          cap: data.cap,
-          regione: data.regione,
-          latitudine: data.latitudine,
-          longitudine: data.longitudine,
-          prima_casa: data.prima_casa,
-          // tetto scritto a mano (Fase 4)
-          ...campiTetto(data),
-          // kit, prezzo libero e sconto (Fase 5). Il finanziamento no: la rata
-          // la calcola solo la Fase 6, e una modalità salvata senza rata la
-          // contraddirebbe.
-          kit_bundle_id: data.kit_bundle_id,
-          kit_nome: data.kit_nome,
-          kit_prezzo: data.kit_prezzo,
-          prezzo_vendita_manuale: data.kit_bundle_id ? null : data.prezzo_vendita_manuale,
-          iva_aliquota: aliquotaIvaFv(data.iva_aliquota),
-          layout_overlay: data.layout_overlay,
-          analisi_consumi: data.analisi_consumi ?? null,
-          riferimento_tetto: data.riferimento_tetto ?? null,
-          sconto_tipo: data.sconto_valore != null && data.sconto_valore > 0 ? data.sconto_tipo : null,
-          sconto_valore: data.sconto_valore != null && data.sconto_valore > 0 ? data.sconto_valore : null,
-        } as never,
-      });
+      // Modelli, extra, posa e pratiche. Solo se le righe già salvate sono state lette: altrimenti le cancellerebbe.
+      const catalogo = { pannelli, inverter, accumuli };
+      const listinoPronto = !pannelliLoading && !inverterLoading && !accumuliLoading;
+      const righeLette = componentiEsistenti !== undefined && manodoperaEsistente !== undefined && serviziEsistente !== undefined;
+      const impiantoFermo = daSalvare.current.has(5) && !(listinoPronto && righeLette);
+      let mancaQualcosa = impiantoFermo;
+      if (impiantoFermo) toast.warning(t("Prodotti e manodopera non ancora salvati: il listino si sta caricando, riprova tra poco."));
+      if (listinoPronto && righeLette && (daSalvare.current.has(5) || step === 5)) {
+        if (!problemiConfigurazioneFv(data, catalogo).length) {
+          // Per primo: controlla che nessun altro abbia cambiato il progetto. Se fallisce il messaggio l'ha già dato lui.
+          try { await handleSalvaStep5({ skipNav: true }); } catch { return false; }
+        } else {
+          await salvandoFasi([5], async () => {
+            await upsertComponenti.mutateAsync({ progetto_id: progettoId, replace: true, righe: righeComponentiFv(data, catalogo) });
+            await upsertManodopera.mutateAsync({ progetto_id: progettoId, replace: true, righe: righeManodopera(data) });
+            await upsertServizi.mutateAsync({ progetto_id: progettoId, replace: true, righe: righeServizi(data) });
+          });
+        }
+      }
 
-      // Manodopera e servizi sono salvati dallo Step 5 (righe editate dal
-      // commerciale nello stato): qui non ri-generiamo/sovrascriviamo nulla.
+      await salvandoFasi([2, 3], () => aggiornaProgetto.mutateAsync({
+        id: progettoId,
+        patch: { ...patchCliente(data), ...patchConsumi(data), ...patchImpianto(data), ...patchSconto(data), ...patchCondizioni(data) } as never,
+      }));
+
+      // Il pagamento si scrive solo intero: una rata senza calcolo contraddirebbe il prezzo.
+      if (daSalvare.current.has(6) && scenarioFin && !calcoloVecchio.current) {
+        try { await scriviFinanziamento(); }
+        catch (e) { mancaQualcosa = true; toast.warning(t("Pagamento non ancora salvato: {e}", { e: t(describeError(e)) })); }
+      } else if (daSalvare.current.has(6)) {
+        mancaQualcosa = true;
+        toast.warning(t("Il pagamento si salva dopo il nuovo conto: apri la fase Finanza."));
+      }
 
       if (!mountedRef.current) return true;
       markSaved();
-      toast.success(t("Bozza salvata"));
+      if (!mancaQualcosa) toast.success(t("Bozza salvata"));
       return true;
     } catch (e) {
       if (!mountedRef.current) return false;
@@ -1913,7 +1885,7 @@ function FotovoltaicoWizard() {
     } finally {
       if (mountedRef.current) setSalvando(false);
     }
-  }, [progettoId, data, aggiornaProgetto, markSaved, manodoperaEsistente, tariffeFv, upsertManodopera, localConversationalAi, step, handleSalvaStep5]);
+  };
 
   // «Duplica» e «Clona»: nuova bozza con numero nuovo e versione + 1, anche da
   // un preventivo emesso o firmato. Prima i due pulsanti mostravano un avviso e
@@ -1935,7 +1907,7 @@ function FotovoltaicoWizard() {
   // altrimenti l'header mostrava sempre "Progetto fotovoltaico" senza codice.
   const numero = (progettoEsistente as { numero?: string } | undefined)?.numero;
   // Il codice c'è già nel badge sopra il titolo (07/11/2026): il titolo dice per chi è, il sottotitolo dove.
-  const nomeCliente = [data.cliente_nome, data.cliente_cognome].filter(Boolean).join(" ").trim();
+  const nomeCliente = nomeClienteFv(data);
   const titoloHeader = progettoId
     ? nomeCliente || t("Progetto {numero}", { numero: numero ?? t("fotovoltaico") })
     : modelloRichiesto ? t("Nuovo preventivo · {titolo}", { titolo: modelloRichiesto.title }) : t("Nuovo progetto fotovoltaico");
@@ -1953,7 +1925,6 @@ function FotovoltaicoWizard() {
   // Il preventivo come lo vede il cliente (o l'impresa, con costi e margine), che si
   // ricalcola a ogni modifica: righe come le salva la Fase 5, prezzo come lo calcola il
   // server (`lib/fotovoltaico/anteprima`). «Impresa» solo a chi può vedere i margini.
-  const permessi = usePermissions();
   const puoVedereImpresa = vistaImpresaConsentita(permessi);
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
@@ -1962,7 +1933,6 @@ function FotovoltaicoWizard() {
   const colonnaAnteprimaVisibile = useColonnaAnteprimaVisibile();
   const conDocumentoVero = !!progettoId && modalitaAnteprima === "pdf";
   const [anteprimaMobileAperta, setAnteprimaMobileAperta] = useState(false);
-  const { data: regoleSconto = [] } = useDiscountRules();
   const vistaImpresa = puoVedereImpresa && vistaAnteprima === "impresa";
   const datiAnteprima = useMemo(
     () => anteprimaFotovoltaico(data, {
@@ -2000,26 +1970,48 @@ function FotovoltaicoWizard() {
       ? t("Firmato")
       : (progettoEsistente as { stato?: string } | undefined)?.stato === "annullato"
         ? t("Annullato")
-        : t("Emesso")
+        : t("PDF pronto")
     : progettoId
       ? t("In compilazione")
       : t("Bozza");
 
   if (modelloSalvato.error || (!id && requestedModel && !modelloRichiesto)) return <div role="alert" className="space-y-3 p-6"><h1 className="text-xl font-semibold">{t("Intervento non disponibile")}</h1><p>{modelloSalvato.error ?? t("Il tipo di intervento richiesto non è riconosciuto.")}</p><Button onClick={() => navigate("/azienda/marketing/preventivi?tab=moduli&area=fotovoltaico")}>{t("Scegli un intervento")}</Button></div>;
 
+  const chiudi = () => {
+    if (readOnlyMode) { navigate("/azienda/marketing/preventivi"); return; }
+    if (progettoId) {
+      // Diceva «salvata» senza salvare: l'autosave è solo nel browser.
+      // Ora salva davvero ed esce solo se il salvataggio riesce.
+      void handleSaveDraft().then((salvata) => {
+        if (salvata) navigate("/azienda/marketing/preventivi");
+      });
+      return;
+    }
+    const dirty = Boolean(nomeCliente || data.indirizzo);
+    if (!dirty) { navigate("/azienda/marketing/preventivi"); return; }
+    // Dati inseriti ma nessuna bozza DB ancora: chiedi cosa fare
+    setExitDialogOpen(true);
+  };
+
   return (
     // A filo coi bordi del contenitore che scorre (<main> ha 12/24 px di spazio): barra e
     // piede fissi restano a filo, senza la fessura in cui passavano i campi.
     <div className={`preventivo-touch flex min-h-full flex-col bg-slate-50 ${BORDI_GUSCIO}`}>
-      {(step <= 5 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);}}/>}
+      {(step <= 5 || energySurveyOrigin(data.qualita_dati_tetto)) && <EnergyQuoteImport companyId={effectiveCompanyId} module="fotovoltaico" disabled={readOnlyMode} originId={energySurveyOrigin(data.qualita_dati_tetto)} imported={!!energySurveyOrigin(data.qualita_dati_tetto)} listino={{pannelli,inverter,accumuli}} onApply={(detail,rows,prices,selection)=>{const next=applyEnergyFvImport(data,detail,effectiveCompanyId||"",{pannelli,inverter,accumuli},selection,rows,prices);setData(next);segnaModificate(2,3,5);calcoloVecchio.current=true;}}/>}
       <FvPageHeader
         numero={numero ?? null}
         stato={statoHeader}
         title={titoloHeader}
         subtitle={subtitleHeader}
         lastModified={lastSaveText}
+        indietro={{ etichetta: readOnlyMode ? t("Chiudi") : t("Salva e chiudi"), onClick: chiudi }}
         actions={
           <>
+            {/* Lo stesso menu di stato degli altri preventivatori, da ogni passo. Nell'ultimo c'è già il riquadro completo.
+                Anche a documento emesso: la fase della trattativa non tocca il preventivo. */}
+            {(step !== 8 || readOnlyMode) && effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && progettoEsistente &&
+              !["firmato", "annullato"].includes(progettoEsistente.stato ?? "") &&
+              <FaseCommerciale compatto companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {!readOnlyMode && progettoEsistente && (
               <ModelloDelPreventivo
                 tabella="fv_progetti"
@@ -2035,21 +2027,7 @@ function FotovoltaicoWizard() {
             )}
             <button
               type="button"
-              onClick={() => {
-                if (readOnlyMode) { navigate("/azienda/marketing/preventivi"); return; }
-                if (progettoId) {
-                  // Diceva «salvata» senza salvare: l'autosave è solo nel browser.
-                  // Ora salva davvero ed esce solo se il salvataggio riesce.
-                  void handleSaveDraft().then((salvata) => {
-                    if (salvata) navigate("/azienda/marketing/preventivi");
-                  });
-                  return;
-                }
-                const dirty = Boolean(data.cliente_nome || data.cliente_cognome || data.indirizzo);
-                if (!dirty) { navigate("/azienda/marketing/preventivi"); return; }
-                // Dati inseriti ma nessuna bozza DB ancora: chiedi cosa fare
-                setExitDialogOpen(true);
-              }}
+              onClick={chiudi}
               aria-label={readOnlyMode ? t("Chiudi") : t("Salva e chiudi")}
               className="px-3 py-1.5 text-sm font-semibold text-slate-500 hover:text-slate-700 inline-flex items-center gap-1.5 max-md:px-2.5"
             >
@@ -2094,9 +2072,7 @@ function FotovoltaicoWizard() {
                 <p className="mb-2">{t("Vuoi riprendere da dove eri rimasto?")}</p>
                 <div className="rounded-lg border bg-slate-50 p-3 text-sm text-slate-700 space-y-0.5">
                   <p className="font-semibold text-slate-900">{ultimaBozza?.numero ?? t("Bozza")}</p>
-                  {(ultimaBozza?.cliente?.first_name || ultimaBozza?.cliente?.last_name) && (
-                    <p>{[ultimaBozza?.cliente?.first_name, ultimaBozza?.cliente?.last_name].filter(Boolean).join(" ")}</p>
-                  )}
+                  {nomeUltimaBozza && <p>{nomeUltimaBozza}</p>}
                   {(ultimaBozza?.indirizzo || ultimaBozza?.comune) && (
                     <p>{[ultimaBozza?.indirizzo, ultimaBozza?.comune].filter(Boolean).join(", ")}</p>
                   )}
@@ -2111,7 +2087,7 @@ function FotovoltaicoWizard() {
             <AlertDialogCancel onClick={() => setResumeDismissed(true)}>
               {t("Nuovo da zero")}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={() => navigate(`/azienda/marketing/fotovoltaico/${ultimaBozza!.id}`)}>
+            <AlertDialogAction onClick={() => navigate(`/azienda/marketing/fotovoltaico/${ultimaBozza!.id}/modifica`)}>
               {t("Riprendi bozza")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -2152,9 +2128,9 @@ function FotovoltaicoWizard() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("Salvare come bozza?")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {data.indirizzo && data.latitudine != null && data.longitudine != null
+              {puoCreareBozza
                 ? t("I dati inseriti verranno salvati come bozza: la ritroverai nella lista preventivi e al prossimo \"Nuovo preventivo\".")
-                : t("Per salvare la bozza sul server serve almeno l'indirizzo dell'impianto. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
+                : t("Per salvare la bozza sul server serve almeno il nome del cliente. I dati inseriti restano comunque memorizzati su questo dispositivo e verranno ripresi al prossimo accesso.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2168,7 +2144,7 @@ function FotovoltaicoWizard() {
             >
               {t("Esci senza salvare")}
             </AlertDialogAction>
-            {data.indirizzo && data.latitudine != null && data.longitudine != null && (
+            {puoCreareBozza && (
               <AlertDialogAction
                 onClick={async () => {
                   // Prima usciva con «Bozza salvata» anche quando il salvataggio falliva.
@@ -2246,13 +2222,13 @@ function FotovoltaicoWizard() {
           // Tornare INDIETRO è sempre consentito (n <= step): una fase già vista
           // si può sempre rivedere/correggere. In avanti solo verso fasi completate
           // o la fase immediatamente successiva (validazione su "Avanti" invariata).
+          const posizione = TABS.findIndex((f) => f.num === n);
+          const precedente = TABS[posizione - 1];
           const isClickable =
-            n <= step || navigableSteps.has(n) || n === (step === 3 ? 5 : step + 1);
+            n <= step || navigableSteps.has(n) || n === (step === 3 ? 5 : step + 1) || (!!precedente && navigableSteps.has(precedente.num));
           if (!isClickable) {
-            toast.info(
-              t("Completa la fase {step} prima di passare alla fase {n}.", { step: String(step ?? ""), n: String(n ?? "") }),
-              { duration: 3000 },
-            );
+            const manca = TABS.find((f) => f.num < n && !navigableSteps.has(f.num));
+            toast.info(t("Prima completa la fase «{fase}».", { fase: t(manca?.label ?? "") }), { duration: 3000 });
             return;
           }
           // Avanti di una fase via stepper → passa da goNext (valida + SALVA + crea
@@ -2262,7 +2238,7 @@ function FotovoltaicoWizard() {
           if (n === (step === 3 ? 5 : step + 1) && !navigableSteps.has(n)) {
             void goNext();
           } else {
-            goTo(n);
+            void vaiAllaFase(n);
           }
         }}
       />
@@ -2285,7 +2261,7 @@ function FotovoltaicoWizard() {
                 ? t("Bozza visiva: cliente, impianto, righe e prezzo sono quelli del preventivo. Il documento vero è in «PDF vero».")
                 : t("Bozza visiva: il documento vero compare qui appena il progetto è salvato.")}
           >
-            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url}/></Suspense>:conDocumentoVero ? (
+            {provaLocale?<Suspense fallback={null}><ModelloLocaleFV layoutTetto={data.layout_overlay} manuale={manualeLocale} kitDemo={manualeLocale.length&&!distinta.length?{id:"",nome:"Configurazione manuale",servizi:data.servizi_righe,kwp:data.potenza_kwp,kwh:data.con_accumulo?data.capacita_accumulo_kwh:0,iva:percentualeIvaFv(data.iva_aliquota),totale:!data.pannello_id?Math.round((150*data.numero_pannelli_scelti+1800)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100:datiAnteprima.totaleDocumento??0}:distinta.length?{id:"",nome:"Impianto su misura",kwp:distinta[0].quantita*.5,kwh:distinta[2].quantita*16,iva:percentualeIvaFv(data.iva_aliquota),totale:Math.round(imponibileProva(distinta)*(1+aliquotaIvaFv(data.iva_aliquota))*100)/100}:data.kit_bundle_id?{id:data.kit_bundle_id,nome:data.kit_nome||"Kit",kwp:Number(data.potenza_kwp),kwh:Number(data.capacita_accumulo_kwh),iva:percentualeIvaFv(data.iva_aliquota),totale:datiAnteprima.totaleDocumento??0,extra:data.prodotti_extra,stima:propostaLocale}:undefined} affiancato open onOpenChange={()=>{}} form={(fvTemplate??{}) as Record<string,unknown>} companyId={effectiveCompanyId} companyName={effectiveCompany?.name} logoUrl={effectiveCompany?.logo_url} coloriAzienda={effectiveCompany}/></Suspense>:conDocumentoVero ? (
               <PdfVeroFotovoltaico
                 progettoId={progettoId!}
                 versione={String(lastSaveAt?.getTime() ?? 0)}
@@ -2305,19 +2281,19 @@ function FotovoltaicoWizard() {
             <Step3Consumi data={data} update={update} profili={profili as never} progettoId={progettoId} readOnlyMode={readOnlyMode} onIndirizzoFornitura={indirizzo=>{update("indirizzo",indirizzo);update("latitudine",null);update("longitudine",null);goTo(2);toast.info(t("Indirizzo di fornitura proposto: seleziona il risultato per confermare la posizione."));}} />
           )}
           {step === 5 && (<>
-            {localConversationalAi && progettoId && !readOnlyMode && <Button type="button" variant="outline" className="mb-4 rounded-full border-orange-300" onClick={()=>setConversationOpen(true)}>{t("Apri Silvio AI · configura l’impianto")}</Button>}
             {conversationOpen && localConversationalAi && progettoId && effectiveCompanyId && !readOnlyMode && <Suspense fallback={<p role="status">{t("Apro Silvio AI…")}</p>}><FvConversationalAi companyId={effectiveCompanyId} companyName={effectiveCompany?.name??''} projectId={progettoId} numero={progettoEsistente?.numero??'Bozza locale'} data={data}
               createdAt={progettoEsistente?.created_at} projectVersion={progettoEsistente?.updated_at}
               modelTitle={intervento?.title}
               template={(modelloSalvato.snapshot?.template??fvTemplate??{}) as Record<string,unknown>}
               catalogue={{pannelli,inverter,accumuli,kits:kitFvBundles as unknown as Array<Record<string,unknown>>,labour:tariffeFv.filter(tariffaOrariaFv) as unknown as Array<Record<string,unknown>>,services:serviziCatalogo as unknown as Array<Record<string,unknown>>}}
-              onClose={()=>setConversationOpen(false)} onApply={next=>{setData(next);setConversationRevision(n=>n+1);setScenarioFin(null);autoCalcRequested.current=null;}}/></Suspense>}
+              onClose={()=>setConversationOpen(false)} onApply={next=>{setData(next);segnaModificate(2,3,5);calcoloVecchio.current=true;setConversationRevision(n=>n+1);setScenarioFin(null);autoCalcRequested.current=null;}}/></Suspense>}
             {provaLocale&&effectiveCompanyId&&new URLSearchParams(location.search).has("distinta")&&<div className="mb-3">
               {distinta.length?<><Button variant="outline" type="button" onClick={()=>setDistinta([])}>Torna alla scelta del kit</Button><DistintaProva righe={distinta} onChange={setDistinta}/></>:<Button type="button" variant="outline" onClick={async()=>{try{setDistinta(await distintaProva(effectiveCompanyId))}catch(e){toast.error(e instanceof Error?e.message:"Catalogo non disponibile")}}}>Prova manuale · 12 pannelli, inverter e accessori</Button>}
             </div>}
             <div hidden={!!distinta.length}><Step5Configurazione
               sito={{progettoId,analizzando:analizzandoTetto,onAnalizza:handleAnalizzaTetto}}
-              iniziaDalTetto={provaLocale || initialDraft?.step===4}
+              fase={faseImpianto} onFase={mostraImpianto}
+              onSilvio={localConversationalAi && progettoId && !readOnlyMode ? ()=>setConversationOpen(true) : undefined}
               provaKit={provaLocale}
               companyId={progettoEsistente?.company_id ?? effectiveCompanyId ?? undefined}
               key={`configurazione-${conversationRevision}`}
@@ -2339,7 +2315,11 @@ function FotovoltaicoWizard() {
               catalogoFvVuoto={catalogoFvVuoto}
               scenario={scenarioFin}
               calcolando={calcolandoFinanziario}
-              onRicalcola={() => {
+              onRicalcola={async () => {
+                // Il conto legge l'impianto dal database: prima si salva quello che c'è sullo schermo.
+                if (daSalvare.current.has(5)) {
+                  try { await handleSalvaStep5({ skipNav: true }); } catch { return; }
+                }
                 autoCalcRequested.current = null; // permette retry
                 void handleCalcolaFinanziario();
               }}
@@ -2348,6 +2328,7 @@ function FotovoltaicoWizard() {
           {step === 6 && (
             <Step6Finanziario
               readOnlyMode={readOnlyMode}
+              onCambiaPrezzo={readOnlyMode ? undefined : () => setPrezzoAperto(true)}
               imponibileCorrente={investimentoCorrente!=null?Number(investimentoCorrente)/(1+aliquotaIvaFv(data.iva_aliquota)):null}
               data={data}
               update={update}
@@ -2364,14 +2345,17 @@ function FotovoltaicoWizard() {
             />
           )}
           {step === 7 && progettoId && (
-            <Step7VistaImpresa progettoId={progettoId} scenario={scenarioFin} />
+            <Step7VistaImpresa progettoId={progettoId} scenario={scenarioFin} template={fvTemplate} />
           )}
           {step === 8 && (
             <>
+            {effectiveCompanyId && progettoId && permessi.canEditPreventivi && !permessi.solaLettura && !readOnlyMode &&
+              !["firmato", "annullato"].includes(progettoEsistente?.stato ?? "") &&
+              <FaseCommerciale companyId={effectiveCompanyId} id={progettoId} modulo="fv" status={statoDocumentoFv(progettoEsistente?.stato, firmeFv?.get(progettoId), firmaIgnota)} disabilitato={salvando} />}
             {effectiveCompanyId && progettoId && user && <ControlloFotovoltaico
               companyId={effectiveCompanyId} progettoId={progettoId} utente={user.id}
               abilitato={permessi.canEditPreventivi && !readOnlyMode && !salvando}
-              cliente={data.cliente_ragione_sociale || [data.cliente_nome, data.cliente_cognome].filter(Boolean).join(" ")}
+              cliente={nomeCliente}
               email={data.cliente_email} totale={Number(investimentoCorrente)} iva={data.iva_aliquota}
               giorni={Number((modelloDelDocumento as {scadenza_validita_preventivo_giorni?:number}|null)?.scadenza_validita_preventivo_giorni ?? 30)}
               modello={modelloSalvato.snapshot?.modelId ? "Fotovoltaico · " + modelloSalvato.snapshot.modelId : undefined} />}
@@ -2402,16 +2386,38 @@ function FotovoltaicoWizard() {
         </FvTabPane>
       </CorpoPreventivatore>
 
+      {prezzoAperto && (
+        <FvPrezzoDialog data={data} listino={{ pannelli, inverter, accumuli }} regole={regoleSconto} puoApprovare={permessi.canApproveDiscounts}
+          vedeMargine={puoVedereImpresa} onApplica={applicaPrezzo} onChiudi={() => setPrezzoAperto(false)} />
+      )}
+
+      <AlertDialog open={!!scontoFermo} onOpenChange={(aperto) => { if (!aperto) setScontoFermo(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{scontoFermo?.aCorpo ? t("Prezzo da approvare") : t("Sconto da approvare")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {scontoFermo?.aCorpo
+                ? t("Il prezzo è del {pct}% sotto il listino e supera la soglia del {soglia}%. Il preventivo resta in bozza, già salvato: chiedi a chi approva gli sconti di aprirlo ed emetterlo, oppure alza il prezzo.", { pct: numeroIt(scontoFermo.pct), soglia: numeroIt(scontoFermo.soglia) })
+                : t("Lo sconto del {pct}% supera la soglia del {soglia}%. Il preventivo resta in bozza, già salvato: chiedi a chi approva gli sconti di aprirlo ed emetterlo, oppure abbassa lo sconto.", { pct: numeroIt(scontoFermo?.pct ?? 0), soglia: numeroIt(scontoFermo?.soglia ?? 0) })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("Chiudi")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setScontoFermo(null); goTo(5); mostraImpianto(2); }}>{scontoFermo?.aCorpo ? t("Cambia il prezzo") : t("Cambia lo sconto")}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <FvFooter
         autoSaveState={autoSaveState}
         lastSaveText={lastSaveText}
-        avviso={!stepValido && step < TOTAL_STEPS && !readOnlyMode ? stepValidation.motivo : undefined}
+        avviso={!stepValido && prossimaImpianto == null && step < TOTAL_STEPS && !readOnlyMode && stepValidation.motivo ? t(stepValidation.motivo) : undefined}
         onPrev={goPrev}
         onSaveDraft={progettoId && !readOnlyMode ? handleSaveDraft : undefined}
         onNext={step < TOTAL_STEPS && !readOnlyMode ? goNext : undefined}
         prevDisabled={step === 1}
-        nextDisabled={!stepValido || analizzandoTetto || calcolandoFinanziario}
-        nextLabel={step === 7 ? t("Vai a generazione") : t("Avanti")}
+        nextDisabled={(!stepValido && prossimaImpianto == null) || analizzandoTetto || calcolandoFinanziario}
+        nextLabel={step === 7 ? t("Vai a generazione") : prossimaImpianto != null ? `${t("Avanti")} · ${t(PASSI_IMPIANTO[prossimaImpianto])}` : t("Avanti")}
         saving={salvando}
         telefono={<BottoneTotale valore={totaleTesto ?? "—"} onClick={() => setAnteprimaMobileAperta(true)} />}
       />
@@ -2448,6 +2454,18 @@ export function Step1Cliente({
     nome: data.cliente_nome, cognome: data.cliente_cognome, email: data.cliente_email, telefono: data.cliente_telefono,
     codiceFiscale: data.cliente_codice_fiscale, partitaIva: data.cliente_partita_iva, ragioneSociale: data.cliente_ragione_sociale,
   });
+
+  // La ragione sociale viene prima per aziende ed enti, dove nome e cognome sono solo il referente.
+  const fiscali = (
+    <div className={data.cliente_tipo === "privato" ? "mt-3" : "mb-3"}>
+      <DatiFiscaliCliente ragioneObbligatoria
+        form={{ cliente_tipo: data.cliente_tipo, cliente_ragione_sociale: data.cliente_ragione_sociale,
+          cliente_codice_fiscale: data.cliente_codice_fiscale, cliente_partita_iva: data.cliente_partita_iva, cliente_codice_univoco: data.cliente_codice_univoco }}
+        onChange={(campo, valore) => campo === "cliente_tipo" ? update("cliente_tipo", valore === "azienda" || valore === "pa" ? valore : "privato") : update(campo, valore ?? "")}
+      />
+    </div>
+  );
+  const redditoEnergetico = data.archetipo === "privato_isee" ? motivoSenzaRedditoEnergetico(data) : null;
 
   return (
     <>
@@ -2491,16 +2509,17 @@ export function Step1Cliente({
         // La tipologia segue il tipo di cliente (07/11/2026): un'azienda o un ente non è «Privato — prima casa».
         if (t !== "privato" && data.archetipo !== "pmi") update("archetipo", "pmi");
         if(t!=="azienda"&&data.finanziamento_modalita==="leasing")update("finanziamento_modalita","cash");
-        if (t === "privato" && data.archetipo === "pmi") update("archetipo", "privato_prima");
+        if (t === "privato" && data.archetipo === "pmi") update("archetipo", profiloPrivato(data.prima_casa));
       }} />
       {/* Anagrafica e contatti affiancati, il cointestato sotto su tutta la riga (07/11/2026). */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <FvCard title={tr("Anagrafica")}>
+          {data.cliente_tipo !== "privato" && fiscali}
           {/* Telefono: nome e cognome affiancati. */}
           <div className="grid grid-cols-2 gap-3 mb-3 max-sm:gap-2">
             <div>
-              <Label>{tr("Nome *")}</Label>
-              <Input
+              <Label htmlFor="fv-nome">{data.cliente_tipo === "privato" ? tr("Nome *") : tr("Nome del referente")}</Label>
+              <Input id="fv-nome"
                 value={data.cliente_nome}
                 onChange={(e) => update("cliente_nome", e.target.value)}
                 placeholder={tr("Mario")}
@@ -2508,8 +2527,8 @@ export function Step1Cliente({
               />
             </div>
             <div>
-              <Label>{tr("Cognome *")}</Label>
-              <Input
+              <Label htmlFor="fv-cognome">{data.cliente_tipo === "privato" ? tr("Cognome *") : tr("Cognome del referente")}</Label>
+              <Input id="fv-cognome"
                 value={data.cliente_cognome}
                 onChange={(e) => update("cliente_cognome", e.target.value)}
                 placeholder={tr("Rossi")}
@@ -2518,25 +2537,41 @@ export function Step1Cliente({
             </div>
           </div>
           <div>
-            <Label>{tr("Tipologia / Archetipo *")}</Label>
-            <Select value={data.archetipo} onValueChange={(v) => update("archetipo", v as FvArchetipo)}>
+            <Label>{tr("Tipologia")}</Label>
+            {/* Prima o seconda casa si chiede una volta sola, nel passo Immobile: è quella risposta a decidere la detrazione. */}
+            <Select value={data.archetipo === "privato_seconda" ? "privato_prima" : data.archetipo}
+              onValueChange={(v) => update("archetipo", v === "privato_prima" ? profiloPrivato(data.prima_casa) : v as FvArchetipo)}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="privato_prima">{tr("Privato — prima casa")}</SelectItem>
-                <SelectItem value="privato_seconda">{tr("Privato — seconda casa")}</SelectItem>
+                <SelectItem value="privato_prima">{tr("Privato")}</SelectItem>
                 <SelectItem value="privato_isee">{tr("Privato — ISEE basso (Reddito Energetico)")}</SelectItem>
                 <SelectItem value="pmi">{tr("PMI / Partita IVA")}</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          {/* I dati fiscali nella stessa scheda (07/11/2026): prima restavano soli nella colonna di destra. */}
-          <div className="mt-3">
-            <DatiFiscaliCliente
-              form={{ cliente_tipo: data.cliente_tipo, cliente_ragione_sociale: data.cliente_ragione_sociale,
-                cliente_codice_fiscale: data.cliente_codice_fiscale, cliente_partita_iva: data.cliente_partita_iva, cliente_codice_univoco: data.cliente_codice_univoco }}
-              onChange={(campo, valore) => campo === "cliente_tipo" ? update("cliente_tipo", valore === "azienda" || valore === "pa" ? valore : "privato") : update(campo, valore ?? "")}
-            />
-          </div>
+          {data.archetipo === "privato_isee" && (
+            <div className="mt-3">
+              <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
+                <div>
+                  <Label htmlFor="fv-isee">{tr("ISEE della famiglia (€)")}</Label>
+                  <Input id="fv-isee" type="number" min={0} inputMode="numeric" value={data.isee ?? ""} placeholder="12000"
+                    onChange={(e) => update("isee", e.target.value === "" ? null : Math.max(0, Number(e.target.value) || 0))} />
+                </div>
+                <div>
+                  <Label htmlFor="fv-figli">{tr("Figli a carico")}</Label>
+                  <Input id="fv-figli" type="number" min={0} max={15} inputMode="numeric" value={data.numero_figli ?? 0}
+                    onChange={(e) => update("numero_figli", Math.max(0, Math.floor(Number(e.target.value) || 0)))} />
+                </div>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-500">
+                {redditoEnergetico === "isee_mancante" ? tr("Senza ISEE il contributo non entra nel conto.")
+                  : redditoEnergetico === "isee_alto" ? tr("Con questo ISEE il contributo non spetta: serve meno di 15.000 €, o meno di 30.000 € con almeno 4 figli.")
+                  : redditoEnergetico === "cliente" ? tr("Il contributo vale solo per la prima casa di un privato.")
+                  : tr("Il contributo vale per impianti da 2 a 6 kW e finché il fondo della regione è aperto: verificalo.")}
+              </p>
+            </div>
+          )}
+          {data.cliente_tipo === "privato" && fiscali}
         </FvCard>
         <FvCard title={tr("Contatti")}>
           <div className="grid sm:grid-cols-2 gap-3 mb-3">
@@ -2597,6 +2632,22 @@ export function Step2Immobile({
   // Ultimo indirizzo geocodificato con successo — evita richieste duplicate
   // quando il blur scatta senza che l'utente abbia cambiato il testo.
   const lastGeocodedRef = useRef<string>("");
+  // Le coordinate trovate da sole restano chiuse; mancanti o fuori Italia si vedono sempre. Chi le scrive a mano
+  // le tiene aperte, altrimenti il campo sparirebbe mentre digita.
+  const [coordinateAperte, setCoordinateAperte] = useState(false);
+  const [coordinateDaControllare, setCoordinateDaControllare] = useState(false);
+  const coordinateValide = isCoordinataItalia(data.latitudine, data.longitudine);
+  const mostraCoordinate = !coordinateValide || coordinateAperte || coordinateDaControllare;
+  const coordinateTrovate = () => { setCoordinateAperte(false); setCoordinateDaControllare(false); };
+  const scriviCoordinata = (campo: "latitudine" | "longitudine", testo: string) => {
+    setCoordinateAperte(true);
+    setCoordinateDaControllare(false);
+    update(campo, testo ? Number(testo) : null);
+  };
+  const scegliAbitazione = (primaCasa: boolean) => {
+    update("prima_casa", primaCasa);
+    if (data.archetipo === "privato_prima" || data.archetipo === "privato_seconda") update("archetipo", profiloPrivato(primaCasa));
+  };
 
   // ── Indirizzo con la ricerca di tutta l'app (CampoIndirizzo): suggerimenti mentre
   //    digiti; alla scelta comune/prov/CAP/coordinate si compilano da soli (niente
@@ -2609,6 +2660,7 @@ export function Step2Immobile({
     if (a.lat != null) update("latitudine", Math.round(a.lat * 1e6) / 1e6);
     if (a.lng != null) update("longitudine", Math.round(a.lng * 1e6) / 1e6);
     lastGeocodedRef.current = a.etichetta;
+    if (a.lat != null && a.lng != null) coordinateTrovate(); else setCoordinateDaControllare(true);
   };
 
   // Geocoding indirizzo→coordinate (edge fv-geocode). Se non configurato,
@@ -2637,10 +2689,12 @@ export function Step2Immobile({
         regione?: string | null; in_italia?: boolean;
       };
       if (res?.lat == null || res?.lng == null) {
+        setCoordinateDaControllare(true);
         if (!silent) toast.error(t("Indirizzo non trovato. Inserisci lat/lng manualmente."));
         return;
       }
       lastGeocodedRef.current = indirizzo;
+      coordinateTrovate();
       update("latitudine", Math.round(res.lat * 1e6) / 1e6);
       update("longitudine", Math.round(res.lng * 1e6) / 1e6);
       // La risposta del geocoder è autorevole: compila sempre i campi che
@@ -2655,6 +2709,8 @@ export function Step2Immobile({
           : t("Coordinate trovate: {lat}, {lng}", { lat: res.lat.toFixed(5), lng: res.lng.toFixed(5) }),
       );
     } catch (e) {
+      // Le coordinate rimaste potrebbero essere dell'indirizzo di prima: si fanno vedere.
+      setCoordinateDaControllare(true);
       if (!silent) {
         toast.error(t("Geocoding non disponibile ({e}). Inserisci lat/lng a mano.", { e: String(describeError(e) ?? "") }));
       }
@@ -2680,15 +2736,16 @@ export function Step2Immobile({
         title={t("Immobile")}
         subtitle={
           <>
-            {t("Indirizzo dove sarà installato l'impianto. Scegli un")} <strong>{t("suggerimento")}</strong> {t("mentre digiti e comune, provincia, CAP e coordinate (per Solar API/PVGIS) si compilano da soli.")}
+            {t("Indirizzo dove sarà installato l'impianto. Scegli un")} <strong>{t("suggerimento")}</strong> {t("mentre digiti e comune, provincia e CAP si compilano da soli.")}
           </>
         }
       />
 
       <div className="grid lg:grid-cols-2 gap-4">
         <FvCard title={t("Indirizzo impianto")}>
+          <div className="mb-3"><PassoFacoltativo /></div>
           <div className="mb-3">
-            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo *")}</Label>
+            <Label htmlFor="fv-indirizzo">{t("Indirizzo completo")}</Label>
             <CampoIndirizzo
               id="fv-indirizzo"
               placeholder={t("Inizia a digitare: Via Roma 12, Milano…")}
@@ -2729,16 +2786,34 @@ export function Step2Immobile({
               />
             </div>
           </div>
+          {coordinateValide && !coordinateDaControllare && (
+            <button
+              type="button"
+              aria-expanded={mostraCoordinate}
+              aria-controls="fv-coordinate"
+              onClick={() => setCoordinateAperte((aperte) => !aperte)}
+              className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-slate-600 md:min-h-9"
+            >
+              <span className="font-medium">{t("Coordinate")}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">{data.latitudine}, {data.longitudine}</span>
+              <ChevronDown aria-hidden="true" className={`ml-auto h-4 w-4 shrink-0 transition-transform ${mostraCoordinate ? "rotate-180" : ""}`} />
+            </button>
+          )}
+          {coordinateDaControllare && coordinateValide && (
+            <p role="status" className="mb-2 rounded-md bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+              {t("Non ho trovato la posizione di questo indirizzo. Controlla le coordinate: servono a stimare quanto sole prende il tetto.")}
+            </p>
+          )}
+          <div id="fv-coordinate" hidden={!mostraCoordinate}>
           <div className="grid grid-cols-2 gap-3 max-sm:gap-2">
             <div>
-              <Label>{t("Latitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
+              <Label htmlFor="fv-latitudine">{t("Latitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
               <Input
                 type="number"
                 step="0.000001"
+                id="fv-latitudine"
                 value={data.latitudine ?? ""}
-                onChange={(e) =>
-                  update("latitudine", e.target.value ? Number(e.target.value) : null)
-                }
+                onChange={(e) => scriviCoordinata("latitudine", e.target.value)}
                 placeholder="45.4642"
                 aria-invalid={
                   data.latitudine != null &&
@@ -2747,14 +2822,13 @@ export function Step2Immobile({
               />
             </div>
             <div>
-              <Label>{t("Longitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
+              <Label htmlFor="fv-longitudine">{t("Longitudine")} <span className="font-normal text-muted-foreground max-sm:hidden">{t("(consigliata)")}</span></Label>
               <Input
                 type="number"
                 step="0.000001"
+                id="fv-longitudine"
                 value={data.longitudine ?? ""}
-                onChange={(e) =>
-                  update("longitudine", e.target.value ? Number(e.target.value) : null)
-                }
+                onChange={(e) => scriviCoordinata("longitudine", e.target.value)}
                 placeholder="9.1900"
                 aria-invalid={
                   data.longitudine != null &&
@@ -2763,69 +2837,52 @@ export function Step2Immobile({
               />
             </div>
           </div>
+          </div>
           {data.latitudine != null &&
             data.longitudine != null &&
             !isCoordinataItalia(data.latitudine, data.longitudine) && (
-              <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
-                {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
-                <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". Solar API e PVGIS sono ottimizzati per il territorio italiano.")}
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="error" title={t("Coordinate fuori Italia")}>
+                  {t("Range valido: lat")} <strong>{ITALIA_LAT_MIN}–{ITALIA_LAT_MAX}</strong>{t(", lng")}{" "}
+                  <strong>{ITALIA_LNG_MIN}–{ITALIA_LNG_MAX}</strong>{t(". La stima solare vale per il territorio italiano.")}
+                </FvCallout>
+              </div>
             )}
         </FvCard>
 
         <FvCard title={t("Caratteristiche edificio")}>
-          <div className="grid grid-cols-2 gap-3 mb-3 max-sm:gap-2">
-            <div>
-              <Label>{t("Tipologia")}</Label>
-              <Select
-                value={data.tipologia_immobile}
-                onValueChange={(v) => {
-                  update("tipologia_immobile", v);
-                  // IVA di partenza dal tipo di immobile: si cambia in Fase 5.
-                  update("iva_aliquota", ivaSuggeritaPerTipologia(v));
-                }}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="residenziale">{t("Residenziale")}</SelectItem>
-                  <SelectItem value="capannone">{t("Capannone")}</SelectItem>
-                  <SelectItem value="ufficio">{t("Ufficio")}</SelectItem>
-                  <SelectItem value="agricolo">{t("Agricolo")}</SelectItem>
-                  <SelectItem value="altro">{t("Altro")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>{t("Superficie (m²)")}</Label>
-              <Input
-                type="number"
-                value={data.superficie_immobile_mq ?? ""}
-                onChange={(e) =>
-                  update("superficie_immobile_mq", e.target.value ? Number(e.target.value) : null)
-                }
-                placeholder="120"
-              />
-            </div>
-          </div>
           <div className="mb-3">
-            <Label>{t("Popolazione comune (per stima CER)")}</Label>
-            <Input
-              type="number"
-              value={data.popolazione_comune ?? ""}
-              onChange={(e) =>
-                update("popolazione_comune", e.target.value ? Number(e.target.value) : null)
-              }
-              placeholder={t("es. 1.350.000 per Milano")}
-            />
+            <Label>{t("Tipologia")}</Label>
+            <Select
+              value={data.tipologia_immobile}
+              onValueChange={(v) => {
+                update("tipologia_immobile", v);
+                // IVA di partenza dal tipo di immobile: si cambia in Fase 5.
+                update("iva_aliquota", ivaSuggeritaPerTipologia(v));
+              }}
+            >
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="residenziale">{t("Residenziale")}</SelectItem>
+                <SelectItem value="capannone">{t("Capannone")}</SelectItem>
+                <SelectItem value="ufficio">{t("Ufficio")}</SelectItem>
+                <SelectItem value="agricolo">{t("Agricolo")}</SelectItem>
+                <SelectItem value="altro">{t("Altro")}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
-          {data.tipologia_immobile === "residenziale" ? (
+          {data.tipologia_immobile === "residenziale" && !clientePrivatoFv(data) ? (
+            <FvCallout variant="tip" title={t("Detrazione casa solo per i privati · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+              <span className="max-md:hidden">{t("Il cliente è un'azienda, un ente o una partita IVA: nel calcolo la detrazione IRPEF 50%/36% non c'è. L'aliquota IVA si cambia nella Fase 5.")}</span>
+            </FvCallout>
+          ) : data.tipologia_immobile === "residenziale" ? (
             <>
               <div className="mt-3">
                 <Label className="mb-2 block font-medium">{t("Tipo di abitazione")}</Label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => update("prima_casa", true)}
+                    onClick={() => scegliAbitazione(true)}
                     className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-sm transition-colors ${
                       data.prima_casa
                         ? "border-orange-500 bg-orange-50"
@@ -2840,7 +2897,7 @@ export function Step2Immobile({
                   </button>
                   <button
                     type="button"
-                    onClick={() => update("prima_casa", false)}
+                    onClick={() => scegliAbitazione(false)}
                     className={`flex flex-col items-center gap-1.5 rounded-xl border-2 p-3 text-sm transition-colors ${
                       !data.prima_casa
                         ? "border-orange-500 bg-orange-50"
@@ -2855,18 +2912,62 @@ export function Step2Immobile({
                   </button>
                 </div>
                 <p className="mt-1.5 text-xs text-muted-foreground max-md:hidden">
-                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}
+                  {t("Detrazione IRPEF spalmata in 10 anni · plafond €96.000 · prima casa max €48.000 recuperati · seconda casa max €34.560")}{" "}
+                  {t("Il 50% spetta a chi è proprietario, o usufruttuario, della casa dove abita.")}
                 </p>
               </div>
-              <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
-                <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 5, accanto al prezzo di vendita.")}</span>
-              </FvCallout>
+              <div className="mt-3">
+                <FvCallout variant="tip" title={t("IVA del preventivo: {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
+                  <span className="max-md:hidden">{t("Per le abitazioni si applica di norma il 10%. L'aliquota si cambia nella Fase 4, accanto al prezzo di vendita.")}</span>
+                </FvCallout>
+              </div>
             </>
           ) : (
             <FvCallout variant="tip" title={t("Detrazione abitativa non applicabile · IVA {iva_aliquota}%", { iva_aliquota: String(percentualeIvaFv(data.iva_aliquota) ?? "") })}>
-              <span className="max-md:hidden">{t("Per capannoni, uffici e immobili non residenziali l'IVA è di norma al 22%: l'aliquota si cambia nella Fase 5. La detrazione IRPEF 50%/36% è riservata agli immobili residenziali.")}</span>
+              <span className="max-md:hidden">{t("Per capannoni, uffici e immobili non residenziali l'IVA è di norma al 22%: l'aliquota si cambia nella Fase 4. La detrazione IRPEF 50%/36% è riservata agli immobili residenziali.")}</span>
             </FvCallout>
           )}
+          {/* Non entrano nei conti: chiusi, ma quello che c'è già scritto si legge dalla riga. */}
+          <details className="group mt-3 border-t border-slate-200 pt-1">
+            <summary className="flex min-h-11 cursor-pointer items-center gap-2 text-sm text-slate-600 md:min-h-9">
+              <span className="shrink-0 font-medium">{t("Altri dati facoltativi")}</span>
+              <span className="min-w-0 truncate text-xs text-muted-foreground">
+                {[
+                  data.superficie_immobile_mq != null && `${data.superficie_immobile_mq.toLocaleString(intlCampo())} m²`,
+                  data.popolazione_comune != null && t("{n} abitanti", { n: data.popolazione_comune.toLocaleString(intlCampo()) }),
+                ].filter(Boolean).join(" · ") || t("superficie e abitanti del comune")}
+              </span>
+              <ChevronDown aria-hidden="true" className="ml-auto h-4 w-4 shrink-0 transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="grid gap-3 pt-2 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="fv-superficie">{t("Superficie (m²)")}</Label>
+                <Input
+                  id="fv-superficie"
+                  type="number"
+                  value={data.superficie_immobile_mq ?? ""}
+                  onChange={(e) =>
+                    update("superficie_immobile_mq", e.target.value ? Number(e.target.value) : null)
+                  }
+                  placeholder="120"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("Resta nella scheda del preventivo: non cambia i conti.")}</p>
+              </div>
+              <div>
+                <Label htmlFor="fv-abitanti">{t("Abitanti del comune")}</Label>
+                <Input
+                  id="fv-abitanti"
+                  type="number"
+                  value={data.popolazione_comune ?? ""}
+                  onChange={(e) =>
+                    update("popolazione_comune", e.target.value ? Number(e.target.value) : null)
+                  }
+                  placeholder={t("es. 1.350.000 per Milano")}
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">{t("Serve solo all'avviso sulle comunità energetiche, sotto i 50.000 abitanti.")}</p>
+              </div>
+            </div>
+          </details>
         </FvCard>
       </div>
     </>
@@ -3010,15 +3111,18 @@ export function Step4Tetto({
 }) {
   const t = useT();
   const senzaMappa = preventivoSenzaMappa(data.layout_overlay);
-  const pianoTetto = leggiDisegnoCommerciale(data.layout_overlay);
-
-
-
+  const pianoTetto = useMemo(() => disegnoDiPartenza(data.layout_overlay), [data.layout_overlay]);
+  const latitudineOmbre = data.riferimento_tetto?.posizione.lat ?? data.latitudine;
+  // Per i capannoni il disegno non sa calcolare l'ombra: offrirne il valore azzererebbe quello scritto.
+  const ombraDalDisegno = useMemo(() => !senzaMappa && pianoTetto?.ombre === "manuale" ? ombreCalcolate(pianoTetto, latitudineOmbre) : null, [senzaMappa, pianoTetto, latitudineOmbre]);
+  const wattModulo = data.numero_pannelli_scelti > 0 && data.potenza_kwp > 0
+    ? Math.round((data.potenza_kwp * 1000) / data.numero_pannelli_scelti) : 540;
   const localitaRichiesta = useRef<string | null>(null);
   useEffect(() => {
-    if (simulazione || readOnlyMode || analizzando || data.latitudine == null || data.longitudine == null) return;
-    const mappa=leggiDisegnoCommerciale(data.layout_overlay)?.mappa;
-    const localita = `${data.riferimento_tetto?.posizione.lat??data.latitudine}:${data.riferimento_tetto?.posizione.lng??data.longitudine}:${JSON.stringify(mappa?.falde??[])}`;
+    // Ha scelto di scriverle a mano: mentre svuota il campo non si chiede niente a nessuno.
+    if (simulazione || readOnlyMode || analizzando || data.fonte_dati_tetto === "manuale" || data.latitudine == null || data.longitudine == null) return;
+    const falde=chiaveSole(disegnoDiPartenza(data.layout_overlay));
+    const localita = `${data.riferimento_tetto?.posizione.lat??data.latitudine}:${data.riferimento_tetto?.posizione.lng??data.longitudine}:${falde}`;
     if (data.ore_sole_annue != null && data.ore_sole_annue > 0) {
       localitaRichiesta.current = null;
       return;
@@ -3026,7 +3130,7 @@ export function Step4Tetto({
     if (localitaRichiesta.current === localita) return;
     localitaRichiesta.current = localita;
     onAnalizza("pvgis");
-  }, [simulazione, senzaMappa, readOnlyMode, analizzando, data.latitudine, data.longitudine, data.riferimento_tetto, data.layout_overlay, data.ore_sole_annue, onAnalizza]);
+  }, [simulazione, senzaMappa, readOnlyMode, analizzando, data.latitudine, data.longitudine, data.riferimento_tetto, data.layout_overlay, data.ore_sole_annue, data.fonte_dati_tetto, onAnalizza]);
   const [visitato, setVisitato] = useState(attivo);
   useEffect(()=>{if(attivo)setVisitato(true)},[attivo]);
   if(!attivo && !visitato) return null;
@@ -3047,9 +3151,9 @@ export function Step4Tetto({
               {analizzando ? t("Calcolo in corso…") : t("Ricalcola dalla località")}
             </Button>
           </div>
-          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Seleziona l’indirizzo completo nella fase Immobile: la località serve per ricavare la stima solare.")}</p>}
-          <p className="mt-3 text-xs text-slate-500">{t("La stima automatica assume orientamento sud e inclinazione di 30°. Nessuna vista satellitare o disposizione dei pannelli viene inserita nel documento.")}</p>
-          <details className="mt-4 border-t border-slate-200 pt-3">
+          {(data.latitudine == null || data.longitudine == null) && <p className="mt-3 text-xs text-slate-500">{t("Senza indirizzo la stima solare non si calcola da sola: aggiungilo nella fase Immobile oppure scrivi qui sotto le ore a mano.")}</p>}
+          <p className="mt-3 text-xs text-slate-500">{pianoTetto && esposizioneFalde(pianoTetto) ? t("La stima usa la direzione e la pendenza di ogni falda del disegno.") : t("La stima automatica assume orientamento sud e inclinazione di 30°: disegna il tetto e indica da che parte guarda per averla precisa.")}</p>
+          <details className="mt-4 border-t border-slate-200 pt-3" open={data.latitudine == null || data.longitudine == null || undefined}>
             <summary className="cursor-pointer text-sm font-medium text-slate-600">{t("Impostazioni avanzate · dato solare manuale")}</summary>
             <div className="mt-3 max-w-sm">
               <Label htmlFor="fv-ore-senza-mappa">{t("Ore equivalenti annue")}</Label>
@@ -3140,12 +3244,12 @@ export function Step4Tetto({
                 type="number"
                 value={data.numero_pannelli_max ?? ""}
                 onChange={(e) => {
-                  // Campi COLLEGATI (pannello rif. 540 W): prima si poteva
+                  // Campi COLLEGATI (pannello scelto, 540 W se manca): prima si poteva
                   // scrivere "8 kWp e 100 pannelli" — incoerenza che finiva
                   // in offerta. Modificando uno, l'altro si allinea.
                   const n = e.target.value ? Number(e.target.value) : null;
                   update("numero_pannelli_max", n);
-                  update("potenza_max_kwp", n ? Math.round(n * 540) / 1000 : null);
+                  update("potenza_max_kwp", n ? Math.round(n * wattModulo) / 1000 : null);
                 }}
               />
             </div>
@@ -3158,11 +3262,11 @@ export function Step4Tetto({
                 onChange={(e) => {
                   const kwp = e.target.value ? Number(e.target.value) : null;
                   update("potenza_max_kwp", kwp);
-                  update("numero_pannelli_max", kwp ? Math.max(1, Math.round((kwp * 1000) / 540)) : null);
+                  update("numero_pannelli_max", kwp ? Math.max(1, Math.round((kwp * 1000) / wattModulo)) : null);
                 }}
               />
               <p className="text-[11px] text-muted-foreground mt-1 max-md:hidden">
-                {t("Collegata al n° pannelli (modulo di riferimento 540 W)")}
+                {t("Collegata al n° pannelli (modulo da {w} W)", { w: wattModulo })}
               </p>
             </div>
           </div>
@@ -3175,7 +3279,7 @@ export function Step4Tetto({
             label={t("Sup. utilizzabile")}
             value={
               data.superficie_tetto_disponibile_mq
-                ? data.superficie_tetto_disponibile_mq.toFixed(0)
+                ? numeroIt(data.superficie_tetto_disponibile_mq, 0)
                 : "—"
             }
             unit="m²"
@@ -3188,13 +3292,13 @@ export function Step4Tetto({
           />
           <FvKpi
             label={t("Potenza max")}
-            value={data.potenza_max_kwp?.toFixed(1) ?? "—"}
+            value={numeroIt(data.potenza_max_kwp, 1)}
             unit="kWp"
             variant="navy"
           />
           <FvKpi
             label={t("Ore sole/anno")}
-            value={data.ore_sole_annue?.toFixed(0) ?? "—"}
+            value={numeroIt(data.ore_sole_annue, 0)}
             unit="h"
             variant="green"
           />
@@ -3203,10 +3307,14 @@ export function Step4Tetto({
 
       {data.ore_sole_annue != null && data.ore_sole_annue > 0 && (
         <>
+          {data.fonte_dati_tetto === "pvgis" && data.qualita_dati_tetto === "nasa" && <FvCallout variant="warn" title={t("Stima solare provvisoria")}>
+            {t("PVGIS non rispondeva: le ore vengono dai dati NASA, un po’ meno precisi. Ricalcola quando torna disponibile.")}
+            {!readOnlyMode && <Button type="button" size="sm" variant="outline" className="ml-2" disabled={analizzando} onClick={() => onAnalizza("pvgis")}>{analizzando ? t("Calcolo in corso…") : t("Ricalcola")}</Button>}
+          </FvCallout>}
           <FvCallout variant="info" title={t("Stima solare disponibile")} >
             <span className="max-md:hidden">
-            {t("Dati acquisiti dalla sorgente")} <strong>{data.fonte_dati_tetto === "solar_api" ? t("Google Solar API") : data.fonte_dati_tetto === "pvgis" ? "PVGIS" : t("manuale")}</strong>.
-            {data.qualita_dati_tetto && <> {t("Qualità dati:")} <strong>{data.qualita_dati_tetto}</strong>.</>}
+            {t("Dati acquisiti dalla sorgente")} <strong>{data.fonte_dati_tetto === "solar_api" ? t("Google Solar API") : data.fonte_dati_tetto === "pvgis" ? fontePvgis(data.qualita_dati_tetto) : t("manuale")}</strong>.
+            {data.qualita_dati_tetto && data.qualita_dati_tetto !== "nasa" && <> {t("Qualità dati:")} <strong>{data.qualita_dati_tetto}</strong>.</>}
             {data.imagery_date && <> {t("Immagine satellitare del")} <strong>{data.imagery_date}</strong>.</>}
             {data.azimut_tetto && (
               <> {t("Orientamento prevalente:")} <strong>{data.azimut_tetto}</strong>
@@ -3218,7 +3326,7 @@ export function Step4Tetto({
           {/* Fix #16 Sprint 3: warning persistente se dati sono mock dev */}
           {data.tetto_mock && (
             <FvCallout variant="warn" title={t("Dati stimati (modalità sviluppo)")}>
-              {t("Stima generata da modello statistico Italia perché la chiave Google Solar API non è configurata. I numeri sono ragionevoli per Milano/Roma/Napoli ma")}{" "}
+              {t("Stima media per l'Italia: il collegamento con Google non è attivo. I numeri sono ragionevoli per Milano/Roma/Napoli ma")}{" "}
               <strong>{t("non rappresentano una misura reale")}</strong> {t("del tetto specifico del cliente. L'amministratore può configurare la chiave reale in")} <em>{t("Admin → FV Modulo → API & Secrets")}</em>.
             </FvCallout>
           )}
@@ -3230,29 +3338,16 @@ export function Step4Tetto({
             <div className="grid sm:grid-cols-2 gap-3 items-start">
               <div>
                 <Label>{t("Ombra da alberi o edifici vicini (opzionale)")}</Label>
-                <Select
-                  value={String(Math.round((data.perdita_ombreggiamento_pct ?? 0) * 100))}
-                  onValueChange={(v) =>
-                    update("perdita_ombreggiamento_pct", Number(v) / 100)
-                  }
-                  disabled={readOnlyMode}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="0">{t("Nessuno")}</SelectItem>
-                    <SelectItem value="5">{t("Leggero — 5%")}</SelectItem>
-                    <SelectItem value="10">{t("Moderato — 10%")}</SelectItem>
-                    <SelectItem value="15">{t("Sensibile — 15%")}</SelectItem>
-                    <SelectItem value="20">{t("Marcato — 20%")}</SelectItem>
-                    <SelectItem value="30">{t("Forte — 30%")}</SelectItem>
-                    <SelectItem value="40">{t("Molto forte — 40%")}</SelectItem>
-                  </SelectContent>
-                </Select>
+                <div className="mt-1 flex items-center gap-2 [&_input]:h-10 [&_input]:w-24 [&_input]:rounded-md [&_input]:border [&_input]:border-input [&_input]:px-3 [&_input]:text-right">
+                  <CampoNumero etichetta={t("Ombra da alberi o edifici vicini (opzionale)")} valore={Math.round((data.perdita_ombreggiamento_pct ?? 0) * 1000) / 10} min={0} max={60} passo={.5}
+                    disabled={readOnlyMode} onCambia={(v) => update("perdita_ombreggiamento_pct", v / 100)}/>
+                  <span className="text-sm text-slate-600">%</span>
+                  {pianoTetto?.ombre === "calcolata" && <span className="text-xs text-emerald-700">{t("calcolata dal disegno")}</span>}
+                  {pianoTetto && ombraDalDisegno && !readOnlyMode && <button type="button" className="text-xs underline" onClick={() => update("layout_overlay", { ...pianoTetto, ombre: "calcolata" })}>{t("Usa il valore del disegno")}</button>}
+                </div>
               </div>
               <p className="text-xs text-slate-500 leading-relaxed sm:pt-6 max-md:hidden">
-                {t("L'orizzonte e le colline sono già considerati nei dati di irradiazione: indica qui")} <strong>{t("solo")}</strong> {t("le ombre ravvicinate (un albero alto, un edificio adiacente) che riducono la produzione. Riduce la stima di produzione del valore scelto.")}
+                {t("Più preciso: nel disegno del tetto segna camini, alberi e palazzi con la loro altezza e la perdita si calcola da sola. Colline e orizzonte sono già compresi.")}
               </p>
             </div>
           </FvCard></details>
@@ -3357,6 +3452,7 @@ export function FvScontoCard({
     costi_incompleti?: boolean;
     costo_totale_netto?: number;
     prezzo_pieno_netto?: number;
+    prezzo_base_netto?: number;
     sconto_eur_applicato?: number;
     sconto_limitato?: boolean;
     prezzo_vendita_netto?: number;
@@ -3365,10 +3461,10 @@ export function FvScontoCard({
   // Base = prezzo netto PIENO pre-sconto: dallo scenario se calcolato, altrimenti
   // dal prezzo del kit (chiavi in mano). Manuale non ancora calcolato → 0.
   const baseFromScenario = costi
-    ? (costi.prezzo_pieno_netto ?? ((costi.prezzo_vendita_netto ?? 0) + (costi.sconto_eur_applicato ?? 0)))
+    ? (costi.prezzo_base_netto ?? costi.prezzo_pieno_netto ?? ((costi.prezzo_vendita_netto ?? 0) + (costi.sconto_eur_applicato ?? 0)))
     : null;
   const baseFromKit = data.kit_bundle_id && data.kit_prezzo != null ? data.kit_prezzo : null;
-  const prezzoPienoNetto = prezzoLive?.prezzoPieno ?? baseFromScenario ?? baseFromKit ?? 0;
+  const prezzoPienoNetto = prezzoLive?.prezzoBase ?? baseFromScenario ?? baseFromKit ?? 0;
   const hasBase = prezzoPienoNetto > 0;
   const costoTotaleNetto = prezzoLive?.costoNetto ?? costi?.costo_totale_netto ?? 0;
   const hasCosto = prezzoLive ? !prezzoLive.costiIncompleti : costi?.costo_totale_netto != null && !costi.costi_incompleti;
@@ -3465,9 +3561,9 @@ export function FvScontoCard({
           />
         </div>
         <div className="text-xs text-slate-500 pb-2">
-          {t("Regole aziendali: sconto max")} <strong>{discountEval.scontoMaxPct.toFixed(1)}%</strong>
+          {t("Regole aziendali: sconto max")} <strong>{numeroIt(discountEval.scontoMaxPct, 1)}%</strong>
           {discountEval.approvaOltrePct != null && (
-            <> {t("· approvazione oltre")} <strong>{discountEval.approvaOltrePct.toFixed(1)}%</strong></>
+            <> {t("· approvazione oltre")} <strong>{numeroIt(discountEval.approvaOltrePct, 1)}%</strong></>
           )}
           {discountEval.isFallback && <> {t("· (nessuna regola: fallback 10%)")}</>}
         </div>
@@ -3476,22 +3572,22 @@ export function FvScontoCard({
       {/* Verdetto di autorizzazione */}
       {scontoAttivo && scontoPctRichiesto != null && discountVerdict === "ok" && (
         <p className="text-xs text-emerald-700 mb-3 flex items-center gap-1.5">
-          {t("✓ Sconto")} {scontoPctRichiesto.toFixed(1)}{t("% entro le regole —")} <strong>{t("autorizzato")}</strong>
+          {t("✓ Sconto")} {numeroIt(scontoPctRichiesto, 1)}{t("% entro le regole —")} <strong>{t("autorizzato")}</strong>
           {puoVedereImpresa && hasCosto && hasBase && (
-            <> {t("· margine post-sconto")} <strong>{margineLivePct.toFixed(1)}%</strong> ({formattaEuro(margineLiveEur, 2)})</>
+            <> {t("· margine post-sconto")} <strong>{numeroIt(margineLivePct, 1)}%</strong> ({formattaEuro(margineLiveEur, 2)})</>
           )}
         </p>
       )}
       {scontoAttivo && scontoPctRichiesto != null && discountVerdict === "approve" && (
         <p className="text-xs text-amber-700 mb-3 flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          {t("Sconto")} {scontoPctRichiesto.toFixed(1)}{t("% oltre soglia")} {discountEval.approvaOltrePct?.toFixed(1)}{t("%: richiede")} <strong>{t("approvazione admin")}</strong>.
+          {t("Sconto")} {numeroIt(scontoPctRichiesto, 1)}{t("% oltre soglia")} {numeroIt(discountEval.approvaOltrePct, 1)}{t("%: richiede")} <strong>{t("l'approvazione di chi gestisce gli sconti")}</strong>.
         </p>
       )}
       {scontoAttivo && scontoPctRichiesto != null && discountVerdict === "blocked" && (
         <p className="text-xs text-red-600 mb-3 flex items-center gap-1.5">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-          {t("Sconto")} {scontoPctRichiesto.toFixed(1)}{t("% oltre il massimo consentito (")}{discountEval.scontoMaxPct.toFixed(1)}{t("%): verrà limitato a")} {discountEval.scontoMaxPct.toFixed(1)}%{hasBase && <> (≈ {formatEur(scontoCapEur)})</>}.
+          {t("Sconto")} {numeroIt(scontoPctRichiesto, 1)}{t("% oltre il massimo consentito (")}{numeroIt(discountEval.scontoMaxPct, 1)}{t("%): verrà limitato a")} {numeroIt(discountEval.scontoMaxPct, 1)}%{hasBase && <> (≈ {formatEur(scontoCapEur)})</>}.
         </p>
       )}
       {scontoAttivo && scontoPctRichiesto == null && (
@@ -3520,7 +3616,7 @@ export function FvScontoCard({
               −{formattaEuro(scontoApplicatoLive, 2)}
               {scontoApplicatoLive > 0 && (
                 <span className="text-xs font-medium text-slate-500 ml-1">
-                  ({((scontoApplicatoLive / prezzoPienoNetto) * 100).toFixed(1)}%)
+                  ({numeroIt(((scontoApplicatoLive / prezzoPienoNetto) * 100), 1)}%)
                 </span>
               )}
             </div>
@@ -3534,7 +3630,7 @@ export function FvScontoCard({
               <div className={`text-xs ${margineLiveEur >= 0 ? "text-emerald-700" : "text-rose-700"}`}>{t("Margine post-sconto")}</div>
               <div className={`font-extrabold tabular-nums ${margineLiveEur >= 0 ? "text-emerald-800" : "text-rose-700"}`}>
                 {formattaEuro(margineLiveEur, 2)}
-                <span className="text-xs font-medium ml-1">({margineLivePct.toFixed(1)}%)</span>
+                <span className="text-xs font-medium ml-1">({numeroIt(margineLivePct, 1)}%)</span>
               </div>
             </div>
           ) : (
@@ -3556,7 +3652,7 @@ export function FvScontoCard({
       {scontoDaRicalcolare && (
         <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2">
           <p className="text-xs text-blue-900">
-            {t("Sconto modificato: premi")} <strong>{t("Ricalcola")}</strong> {t("per applicarlo a IVA, rata, payback e a tutti i numeri del preventivo.")}
+            {t("Sconto modificato: premi")} <strong>{t("Ricalcola")}</strong> {t("per applicarlo a tutti i numeri del preventivo.")}
           </p>
           {!readOnlyMode && RicalcolaBtn}
         </div>
@@ -3565,16 +3661,22 @@ export function FvScontoCard({
   );
 }
 
+const NESSUNA_TABELLA: FvTabellaFinanziamento[] = [];
+/** Un numero come si scrive in Italia; con `decimali` sempre quelli, senza al massimo uno. */
+const numeroIt = (n: number | null | undefined, decimali?: number) => n == null || !Number.isFinite(n) ? "—"
+  : n.toLocaleString(intlCampo(), { minimumFractionDigits: decimali ?? 0, maximumFractionDigits: decimali ?? 1, useGrouping: "always" });
+
+const PASSI_IMPIANTO = ["Prodotti", "Posa sul tetto", "Prezzo e IVA"];
 export function Step5Configurazione({
-  sito, iniziaDalTetto=false,
+  sito, fase: faseImpianto=0, onFase=()=>{}, onSilvio,
   provaKit=false,
   companyId,
   data,
   update,
   readOnlyMode,
-  pannelli,
-  inverter,
-  accumuli,
+  pannelli: pannelliListino,
+  inverter: inverterListino,
+  accumuli: accumuliListino,
   tariffeFv,
   kitFv,
   serviziCatalogoCount,
@@ -3587,7 +3689,11 @@ export function Step5Configurazione({
 }: {
   companyId?: string;
   sito?: Pick<Parameters<typeof Step4Tetto>[0],"progettoId"|"analizzando"|"onAnalizza">;
-  iniziaDalTetto?: boolean;
+  /** La scheda aperta (Prodotti, Posa, Prezzo): la tiene il wizard, che la muove con «Avanti» e «Indietro». */
+  fase?: number;
+  onFase?: (fase: number) => void;
+  /** Apre la chat di Silvio sull'impianto; assente quando non si può usare. */
+  onSilvio?: () => void;
   provaKit?:boolean;
   data: WizardData;
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
@@ -3608,6 +3714,12 @@ export function Step5Configurazione({
   const tr = useT();
   // Il costo d'acquisto dei prodotti extra lo vede (e lo scrive) solo chi può vedere costi e margini.
   const puoVedereImpresa = usePuoVedereImpresa();
+  const { canApproveDiscounts, canViewSettingsBundle } = usePermissions();
+  // Il listino con prezzi, potenze e capacità scritti su questo preventivo.
+  const { pannelli, inverter, accumuli } = useMemo(() => {
+    const completa = (articoli: Array<Record<string, unknown>>) => articoli.map((a) => completaArticoloFv(a, data.dettagli_componenti));
+    return { pannelli: completa(pannelliListino), inverter: completa(inverterListino), accumuli: completa(accumuliListino) };
+  }, [pannelliListino, inverterListino, accumuliListino, data.dettagli_componenti]);
   // Prodotti extra: ricerca live sull'INTERO listino generale (article_families).
   const [extraSearch, setExtraSearch] = useState("");
   const [numeroPosa, setNumeroPosa] = useState(data.numero_pannelli_scelti);
@@ -3637,11 +3749,29 @@ export function Step5Configurazione({
   const { prezzo: prezzoLive, haQualcosaDaSommare } = useMemo(() =>
     economiaOffertaFv(data, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }),
     [data, pannelli, inverter, accumuli, regoleDisegno]);
+  const corpoDaApprovare = prezzoLive.usaPrezzoManuale ? scontoDaApprovareFv(Math.max(prezzoLive.prezzoPieno, prezzoLive.prezzoBase), prezzoLive.imponibile, regoleDisegno) : null;
   const [obiettivoMargine, setObiettivoMargine] = useState("");
   const obiettivo = Number(obiettivoMargine.replace(",", "."));
   const nettoObiettivo = /^\d{1,2}([.,]\d{1,2})?$/.test(obiettivoMargine) && obiettivo < 100
     ? Math.ceil(prezzoLive.costoNetto * 10000 / (100 - obiettivo) - 1e-8) / 100
     : null;
+  // Prezzo e resa di una posa in prova: stessi conti del preventivo, col sole e le ombre di quel disegno.
+  const latitudineTetto = data.riferimento_tetto?.posizione.lat ?? data.latitudine;
+  const stimaProposta = (p: DisegnoCommercialeFv) => {
+    if (!(wattDisegno > 0)) return { kwp: 0, totale: null as number | null };
+    const { perdita, piano } = applicaOmbre(p, data.perdita_ombreggiamento_pct ?? 0, latitudineTetto, disegnoDiPartenza(data.layout_overlay));
+    const ore = oreProvvisorie(p, data, latitudineTetto);
+    const d = { ...data, ...datiDalDisegno(p, wattDisegno, data.prodotti_extra), perdita_ombreggiamento_pct: perdita, ore_sole_annue: ore };
+    return {
+      kwp: d.potenza_kwp,
+      produzione: !ore || data.tetto_mock ? null : stimaProduzioneFv(d),
+      // Il valore esatto arriva dopo la conferma, chiesto per ogni falda.
+      provvisoria: data.fonte_dati_tetto !== "manuale" && !resaMappaFv(p),
+      consumo: data.consumo_annuo_kwh, costo: data.costo_kwh_attuale, ombra: perdita, ombraManuale: piano.ombre === "manuale",
+      totale: anteprimaFotovoltaico(d, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento ?? null,
+    };
+  };
+  const stimaBozza = disegnoAperto && disegnoBozza?.pannelli.length ? stimaProposta(disegnoBozza) : null;
   const totaleDisegno = anteprimaFotovoltaico(datiDisegno, { listino: { pannelli, inverter, accumuli }, regoleSconto: regoleDisegno, impiantoConfigurato: true }).totaleDocumento;
   const applicaDisegno = () => {
     if ((readOnlyMode && !provaKit) || !disegnoBozza || problemiDisegno.length || !(wattDisegno > 0)) return;
@@ -3742,7 +3872,7 @@ export function Step5Configurazione({
       if(verifica.inclusi.length){conflitto({kit:k,quantita:n,...verifica});setKitDialogOpen(false);return}
       applicaKit(k,n);
       setKitDialogOpen(false);
-      cambiaFase(1);
+      cambiaFase(0);
     }catch{toast.error(tr("Verifica del kit non riuscita. Riprova senza modificare la configurazione."))}
     finally{caricaKit(false)}
   };
@@ -3772,10 +3902,12 @@ export function Step5Configurazione({
     const acc = Number(k.fv_accumulo_kwh ?? 0);
     update("con_accumulo", acc > 0);
     update("capacita_accumulo_kwh", acc);
-    // Kit chiavi in mano: il prezzo comprende tutto → azzera manodopera/servizi
-    // e l'eventuale prezzo libero a corpo (il kit ha già il suo prezzo).
-    update("manodopera_righe", []);
-    update("servizi_righe", []);
+    // Il kit comprende posa e pratiche: quelle della configurazione manuale si tolgono. Passando
+    // da un kit all'altro restano invece le aggiunte. Il prezzo scritto a mano era per l'altro impianto.
+    if (!data.kit_bundle_id) {
+      update("manodopera_righe", []);
+      update("servizi_righe", []);
+    }
     update("prezzo_vendita_manuale", null);
   };
 
@@ -3790,8 +3922,8 @@ export function Step5Configurazione({
       update("numero_pannelli_scelti", prima.numero_pannelli_scelti);
       update("con_accumulo", prima.con_accumulo);
       update("capacita_accumulo_kwh", prima.capacita_accumulo_kwh);
-      update("manodopera_righe", prima.manodopera_righe);
-      update("servizi_righe", prima.servizi_righe);
+      update("manodopera_righe", [...prima.manodopera_righe, ...data.manodopera_righe]);
+      update("servizi_righe", [...prima.servizi_righe, ...data.servizi_righe]);
       update("prezzo_vendita_manuale", prima.prezzo_vendita_manuale);
       if (prima.conDisegno && preventivoSenzaMappa(data.layout_overlay) && data.layout_overlay.piano_precedente) {
         update("layout_overlay", cambiaModalitaProgettazione(data.layout_overlay, false));
@@ -3800,6 +3932,7 @@ export function Step5Configurazione({
     } else {
       // Dopo una ricarica la configurazione di prima non c'è più: la potenza torna moduli × watt, non resta quella del kit.
       update("potenza_kwp", potenzaDaModuli(data.numero_pannelli_scelti, data.pannello_id));
+      update("prezzo_vendita_manuale", null);
     }
   };
   const { data: listinoExtra = [], isFetching: cercaExtra, isError: erroreExtra, refetch: riprovaExtra } = useListinoPerFv(extraSearch);
@@ -3894,9 +4027,6 @@ export function Step5Configurazione({
     update("servizi_righe", data.servizi_righe.filter((_, i) => i !== idx));
   };
 
-  // Auto-suggerimento accumulo (5 kWh per profili serali/misti).
-  const suggerisciAccumulo = shouldSuggestFvAccumulo(data.profilo_consumo);
-
   // ore_sole_annue è LORDO (ore di picco): si applica il derate di sistema PR×perdite
   // (~0.7565), coerente col motore finanziario, non solo PR (0.85). La stessa cifra
   // sta nell'anteprima a destra (lib/fotovoltaico/anteprima).
@@ -3933,14 +4063,14 @@ export function Step5Configurazione({
         ? tr("Da rivedere")
         : tr("Pronto offerta");
 
-  // Specifiche modulo derivate dal pannello scelto (catalogo) → dimensionamento stringhe
-  const pannelloSelStringhe = pannelli.find((p) => (p as { id?: string }).id === data.pannello_id);
-  const moduloSpecStringhe = derivaSpecModuloDaPotenza(
-    pannelloSelStringhe ? Number((pannelloSelStringhe as { potenza_w?: number }).potenza_w) || 540 : 540,
-  );
+  // Pannelli di ogni falda e inverter scelto: da qui esce il controllo dei collegamenti.
+  // Col kit l'inverter è il suo: quello scelto prima, a prodotti singoli, non c'entra più.
+  const articoloInverter = data.kit_bundle_id ? undefined : inverter.find((i) => i.id === data.inverter_id);
+  const gruppiPannelli = disegnoAttuale?.pannelli.length
+    ? disegnoAttuale.falde.map((f) => ({ nome: f.nome, pannelli: disegnoAttuale.pannelli.filter((p) => p.faldaId === f.id).length })).filter((g) => g.pannelli > 0)
+    : [{ nome: "", pannelli: data.numero_pannelli_scelti }];
 
-  const [faseImpianto,mostraFase]=useState(iniziaDalTetto ? 2 : 0);
-  const passi=["Kit o manuale","Prodotti","Posa sul tetto","Prezzo e IVA"];
+
   const apriPianoPosa = (confermato?:DisegnoCommercialeFv, mappa=false) => {
     if(!confermato) setPinBozza(data.riferimento_tetto ?? null);
     setMappaAperta(mappa);
@@ -3959,7 +4089,7 @@ export function Step5Configurazione({
     setDisegnoAperto(true);
   };
   const cambiaFase=(i:number)=>{
-    mostraFase(i);
+    onFase(i);
     requestAnimationFrame(()=>document.getElementById("fv-passi-impianto")?.scrollIntoView?.({block:"start"}));
   };
   return (
@@ -3967,11 +4097,12 @@ export function Step5Configurazione({
       <div id="fv-passi-impianto" className="mb-4 scroll-mt-24 rounded-xl border bg-white p-3">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">{data.kit_nome||tr("Impianto su misura")}</h2>
-          {faseImpianto<2 && (!readOnlyMode||provaKit||disegnoAttuale) && <Button type="button" className="ml-auto" size="sm" variant="outline" onClick={()=>apriPianoPosa(undefined,conCoordinate && !disegnoAttuale)}>{tr("Tetto e pannelli")}</Button>}
-          <span className="text-sm font-medium text-emerald-800">{data.potenza_kwp} kWp · {data.con_accumulo?data.capacita_accumulo_kwh+" kWh":tr("Senza accumulo")}</span>
+          {onSilvio && <Button type="button" size="sm" className="ml-auto bg-blue-950 text-white hover:bg-blue-900" onClick={onSilvio}><Sparkles className="mr-1 h-4 w-4 text-orange-300" />{tr("Apri Silvio AI")}</Button>}
+          {faseImpianto===0 && (!readOnlyMode||provaKit||disegnoAttuale) && <Button type="button" className={onSilvio ? undefined : "ml-auto"} size="sm" variant="outline" onClick={()=>apriPianoPosa(undefined,conCoordinate && !disegnoAttuale)}>{tr("Tetto e pannelli")}</Button>}
+          <span className="text-sm font-medium text-emerald-800">{numeroIt(data.potenza_kwp, 2)} kWp · {data.con_accumulo?(data.capacita_accumulo_kwh > 0 ? numeroIt(data.capacita_accumulo_kwh, 2) : "—")+" kWh":tr("Senza accumulo")}</span>
         </div>
-        <nav className="grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 sm:grid-cols-4">
-          {passi.map((nome,i)=><button type="button" key={nome} aria-current={faseImpianto===i?"step":undefined} onClick={()=>cambiaFase(i)} className={"rounded-md px-2 py-2 text-sm font-medium "+(faseImpianto===i?"bg-emerald-800 text-white":"text-slate-700 hover:bg-white")}>{i+1}. {tr(nome)}</button>)}
+        <nav aria-label={tr("Impianto")} className="grid grid-cols-3 gap-1 rounded-lg bg-slate-100 p-1">
+          {PASSI_IMPIANTO.map((nome,i)=><button type="button" key={nome} aria-current={faseImpianto===i?"step":undefined} onClick={()=>cambiaFase(i)} className={"rounded-md px-2 py-2 text-sm font-medium "+(faseImpianto===i?"bg-emerald-800 text-white":"text-slate-700 hover:bg-white")}>{i+1}. {tr(nome)}</button>)}
         </nav>
       </div>
       <div hidden={faseImpianto!==0}>
@@ -3993,65 +4124,44 @@ export function Step5Configurazione({
         </div>
       )}
 
-      {/* ── Composizione offerta: scelta esplicita Kit pronto vs manuale ── */}
-      {(kitDisponibili.length > 0 || data.kit_bundle_id) && (
-        <div className="mb-4">
-          <FvCard title={tr("Come vuoi comporre l’impianto?")}>
-            <div className="space-y-3">
-                {data.kit_bundle_id ? (
-                  <div className="flex flex-wrap items-center gap-3 rounded-xl border-2 border-emerald-300 bg-emerald-50 p-4">
-                    <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900">{data.kit_nome ?? tr("Kit selezionato")}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-white px-1.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          {data.potenza_kwp.toLocaleString(intlCampo())} kWp
-                        </span>
-                        {data.con_accumulo && data.capacita_accumulo_kwh > 0 && (
-                          <span className="rounded bg-sky-100 px-1.5 py-0.5 text-[11px] font-semibold text-sky-700">
-                            {data.capacita_accumulo_kwh.toLocaleString(intlCampo())} kWh
-                          </span>
-                        )}
-                        {data.kit_prezzo != null && (
-                          <span className="text-[11px] font-bold text-emerald-700">{formattaEuro(data.kit_prezzo,2)} + IVA</span>
-                        )}
-                      </div>
-                    </div>
-                    {(!readOnlyMode || provaKit) && (
-                      <div className="flex shrink-0 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setKitDialogOpen(true)}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-orange-300"
-                        >
-                          {tr("Cambia kit")}
-                        </button>
-                        <button type="button" onClick={()=>{rimuoviKit();cambiaFase(1)}} className="rounded-lg border bg-white px-3 py-1.5 text-xs font-semibold">
-                          {primaDelKit ? tr("Ripristina configurazione manuale") : tr("Passa alla configurazione manuale")}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex-1 min-w-48">
-                      <p className="font-semibold">{tr("Configurazione manuale")}</p>
-                      <p className="text-xs text-muted-foreground">{tr("Scegli i singoli prodotti oppure parti da un kit a prezzo definito.")}</p>
-                    </div>
-                    <Button type="button" disabled={readOnlyMode && !provaKit} onClick={() => setKitDialogOpen(true)}>
-                      {tr("Scegli un kit")} · {kitDisponibili.length}
-                    </Button>
-                  </div>
-                )}
-                {data.kit_bundle_id && <p className="text-xs text-muted-foreground">{tr("Il prezzo include manodopera e pratiche. Puoi aggiungere prodotti extra e applicare uno sconto.")}</p>}
+      {/* ── Kit pronto o prodotti singoli: la scelta si vede sempre, anche senza kit a listino ── */}
+        <div className="mb-3">
+              <div role="group" aria-label={tr("Come vuoi comporre l’impianto?")} className="grid gap-2 sm:grid-cols-2">
+                <button type="button" aria-pressed={!!data.kit_bundle_id} disabled={(readOnlyMode && !provaKit) || (!kitDisponibili.length && !data.kit_bundle_id)}
+                  onClick={() => setKitDialogOpen(true)} className={sceltaImpianto(!!data.kit_bundle_id)}>
+                  <Package className="mt-0.5 h-5 w-5 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{tr("Kit pronto")}</span>
+                    {data.kit_bundle_id ? <>
+                      <span className="block truncate text-sm">{data.kit_nome ?? tr("Kit selezionato")}{data.kit_prezzo != null && <> · <b>{formattaEuro(data.kit_prezzo, 2)}</b> + IVA</>}</span>
+                      {(!readOnlyMode || provaKit) && <span className="text-xs font-semibold underline underline-offset-2">{tr("Cambia kit")}</span>}
+                    </> : <span className="block text-xs text-slate-500">{kitDisponibili.length
+                      ? tr("Un prezzo solo, già completo di posa · {n} a listino", { n: kitDisponibili.length })
+                      : tr("Nessun kit a listino")}</span>}
+                  </span>
+                  {data.kit_bundle_id && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />}
+                </button>
+                <button type="button" aria-pressed={!data.kit_bundle_id} disabled={readOnlyMode && !provaKit}
+                  onClick={() => { if (data.kit_bundle_id) { rimuoviKit(); cambiaFase(0); } }} className={sceltaImpianto(!data.kit_bundle_id)}>
+                  <Layers className="mt-0.5 h-5 w-5 shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{tr("Prodotti singoli")}</span>
+                    <span className="block text-xs text-slate-500">{tr("Scegli tu pannelli, inverter, batterie e posa")}</span>
+                  </span>
+                  {!data.kit_bundle_id && <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />}
+                </button>
+              </div>
+              {!kitDisponibili.length && !data.kit_bundle_id && canViewSettingsBundle && !readOnlyMode && (
+                <Link to="/azienda/impostazioni/bundle" className="mt-1 inline-block text-xs text-slate-600 underline underline-offset-2">{tr("Crea il tuo primo kit")}</Link>
+              )}
 
                 <Dialog open={!!conflittoKit} onOpenChange={v=>{if(!v)conflitto(null)}}>
                   <DialogContent>
                     <DialogHeader><DialogTitle>Prodotti già inclusi nel kit</DialogTitle>
                     <DialogDescription>Queste quantità sono già comprese nel prezzo del kit. Le altre voci restano nel preventivo.</DialogDescription></DialogHeader>
                     {conflittoKit&&<><ul>{conflittoKit.inclusi.map((v,i)=><li className="border-b py-2 text-sm" key={i}>{v.quantita} × {v.descrizione} · {formatEur(v.prezzo_vendita*v.quantita)} + IVA</li>)}</ul>
-                    <Button type="button" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);update("prodotti_extra",conflittoKit.rimasti);conflitto(null);cambiaFase(1)}}>Usa il kit senza doppioni</Button>
-                    <Button type="button" variant="outline" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);conflitto(null);cambiaFase(1)}}>Mantieni come quantità aggiuntive</Button>
+                    <Button type="button" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);update("prodotti_extra",conflittoKit.rimasti);conflitto(null);cambiaFase(0)}}>Usa il kit senza doppioni</Button>
+                    <Button type="button" variant="outline" onClick={()=>{applicaKit(conflittoKit.kit,conflittoKit.quantita);conflitto(null);cambiaFase(0)}}>Mantieni come quantità aggiuntive</Button>
                     <Button type="button" variant="ghost" onClick={()=>conflitto(null)}>Annulla</Button></>}
                   </DialogContent>
                 </Dialog>
@@ -4149,195 +4259,14 @@ export function Step5Configurazione({
                     </div>
                   </DialogContent>
                 </Dialog>
-            </div>
-          </FvCard>
         </div>
-      )}
 
-      {!data.kit_bundle_id&&<Button type="button" variant="outline" onClick={()=>cambiaFase(1)}>Configura a mano · pannelli, inverter e accumulo</Button>}
       </div>
-      <div hidden={faseImpianto!==1}>
+      <div hidden={faseImpianto!==0}>
       {data.kit_bundle_id && companyId && <FvKitProdotti azienda={companyId} kit={data.kit_bundle_id} stima={stimaKit(kitFv.find(k=>k.id===data.kit_bundle_id),[...pannelli,...inverter,...accumuli])}/>}
-      <div className={data.kit_bundle_id ? "hidden" : "grid lg:grid-cols-2 gap-4"}>
-        <FvCard title={tr("Quantità e capacità")}>
-          <div className="space-y-4">
-            {data.kit_bundle_id && (
-              <FvCallout variant="info" title={tr("Definito dal kit")}>
-                {tr("Potenza, accumulo e numero moduli arrivano dal kit")}{" "}
-                <strong>{data.kit_nome}</strong>{tr(". Rimuovi il kit (riquadro in alto) per configurare manualmente.")}
-              </FvCallout>
-            )}
-            <div className={data.kit_bundle_id ? "opacity-60 pointer-events-none" : ""}>
-              <div className="flex items-center justify-between mb-2">
-                <Label htmlFor="fv-numero-pannelli">{tr("Numero pannelli")}</Label>
-                <Input id="fv-numero-pannelli" type="number" min={1} step={1}
-                  className="w-28 text-right font-bold text-orange-600"
-                  disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit) || (!!leggiDisegnoCommerciale(data.layout_overlay)&&!provaKit)}
-                  value={data.numero_pannelli_scelti || ""}
-                  onChange={(e) => {
-                    const moduli = e.target.value ? Number(e.target.value) : 0;
-                    update("numero_pannelli_scelti", moduli);
-                    update("potenza_kwp", potenzaDaModuli(moduli, data.pannello_id));
-                  }} />
-              </div>
-              <input
-                type="range"
-                aria-label={tr("Regola il numero di pannelli")}
-                min={1}
-                max={Math.max(data.numero_pannelli_max ?? 60, data.numero_pannelli_scelti, 1)}
-                value={data.numero_pannelli_scelti}
-                onChange={(e) => {
-                  const moduli = Number(e.target.value);
-                  update("numero_pannelli_scelti", moduli);
-                  update("potenza_kwp", potenzaDaModuli(moduli, data.pannello_id));
-                }}
-                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit) || (!!leggiDisegnoCommerciale(data.layout_overlay)&&!provaKit)}
-                className="w-full accent-orange-500"
-              />
-              <p className="text-[11px] text-slate-500 mt-1">
-                {leggiDisegnoCommerciale(data.layout_overlay) && !provaKit ? tr("Quantità collegata al disegno: aggiungi o rimuovi i pannelli nella tavola.") : data.numero_pannelli_max
-                  ? tr("Capienza indicata: {numero_pannelli_max} pannelli. Da confermare sul posto.", { numero_pannelli_max: String(data.numero_pannelli_max ?? "") })
-                  : tr("Capienza del tetto da verificare. Puoi inserire direttamente il numero di pannelli, anche oltre la scala del cursore.")}
-              </p>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <Label>{tr("Accumulo (kWh)")}</Label>
-                <span className="text-orange-600 font-bold text-lg tabular-nums">
-                  {data.con_accumulo ? data.capacita_accumulo_kwh : 0}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={0}
-                max={Math.max(20,data.capacita_accumulo_kwh||0)}
-                step={0.1}
-                value={data.con_accumulo ? data.capacita_accumulo_kwh : 0}
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (v === 0) {
-                    update("con_accumulo", false);
-                    update("capacita_accumulo_kwh", 0);
-                    update("accumulo_id",null);
-                  } else {
-                    update("con_accumulo", true);
-                    update("capacita_accumulo_kwh", v);
-                  }
-                }}
-                disabled={!!data.accumulo_id || !!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
-                className="w-full accent-orange-500"
-              />
-            </div>
-          </div>
-
-          {!data.analisi_consumi && suggerisciAccumulo && data.capacita_accumulo_kwh < 5 && !data.accumulo_id && (
-            <div className="max-md:hidden">
-              <FvCallout variant="tip" title={tr("Suggerimento accumulo")}>
-                {tr("Profilo consumo")} <strong>{data.profilo_consumo}</strong>{tr(": con accumulo")} <strong>{tr("5 kWh")}</strong> {tr("sposti l'energia prodotta a mezzogiorno verso le 18-22h, raggiungi il")} <strong>{tr("70% di autoconsumo")}</strong> e migliori il payback di 1-2 anni.
-              </FvCallout>
-            </div>
-          )}
-        </FvCard>
-
-        <FvCard title={tr("Pannello, inverter e batteria")}>
-          <div className="space-y-3">
-            <div>
-              <Label htmlFor="fv-modello-pannello">{tr("Modello pannello")}</Label>
-              <Select
-                value={data.pannello_id ?? ""}
-                onValueChange={(v) => {
-                  update("pannello_id", v || null);
-                  update("potenza_kwp", potenzaDaModuli(data.numero_pannelli_scelti, v || null));
-                }}
-                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
-              >
-                <SelectTrigger id="fv-modello-pannello" aria-label={tr("Modello pannello")}>
-                  <SelectValue placeholder={tr("Seleziona pannello…")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {pannelli.length === 0 ? (
-                    <SelectItem value="__none__" disabled>
-                      {tr("Nessun pannello in listino")}
-                    </SelectItem>
-                  ) : (
-                    pannelli.map((p) => (
-                      <SelectItem
-                        key={(p as { id: string }).id}
-                        value={(p as { id: string }).id}
-                      >
-                        {p.descrizione as string} ({p.potenza_w as number}W)
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>{tr("Inverter")}</Label>
-              <Select
-                value={data.inverter_id ?? ""}
-                onValueChange={(v) => update("inverter_id", v || null)}
-                disabled={!!data.kit_bundle_id || (readOnlyMode&&!provaKit)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={tr("Seleziona inverter…")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {inverter.length === 0 ? (
-                    <SelectItem value="__none__" disabled>
-                      {tr("Nessun inverter")}
-                    </SelectItem>
-                  ) : (
-                    inverter.map((p) => (
-                      <SelectItem
-                        key={(p as { id: string }).id}
-                        value={(p as { id: string }).id}
-                      >
-                        {p.descrizione as string}
-                      </SelectItem>
-                    ))
-                  )}
-                </SelectContent>
-              </Select>
-              {data.inverter_id && inverter.some(a=>a.id===data.inverter_id && !(Number(a.potenza_kw)>0)) && <p role="status" className="mt-1 text-xs text-amber-800">Potenza inverter assente nel listino. Verifica la scheda tecnica prima di confermare la compatibilità.</p>}
-            </div>
-            <div>
-              <Label>{tr("Accumulo (opzionale)")}</Label>
-              <Select
-                value={data.accumulo_id ?? "__none__"}
-                onValueChange={(v) => {
-                  if (v === "__none__") {
-                    update("accumulo_id", null);
-                    update("con_accumulo", false);
-                    update("capacita_accumulo_kwh", 0);
-                  } else {
-                    update("accumulo_id", v);
-                    update("con_accumulo", true);
-                    const acc = accumuli.find((x) => (x as { id: string }).id === v);
-                    update("capacita_accumulo_kwh", (acc?.capacita_kwh as number) ?? 5);
-                  }
-                }}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">{tr("Nessun accumulo")}</SelectItem>
-                  {accumuli.map((p) => (
-                    <SelectItem
-                      key={(p as { id: string }).id}
-                      value={(p as { id: string }).id}
-                    >
-                      {p.descrizione as string} ({p.capacita_kwh as number} {tr("kWh)")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-          </div>
-        </FvCard>
-      </div>
-      {!data.kit_bundle_id&&<details className="mt-3 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-medium">Manodopera e servizi · {data.manodopera_righe.length+data.servizi_righe.length} voci</summary>
+      {!data.kit_bundle_id && <FvProdottiImpianto data={data} update={update} pannelli={pannelliListino} inverter={inverterListino} accumuli={accumuliListino}
+        disabled={readOnlyMode && !provaKit} legatoAlDisegno={!!disegnoAttuale && !provaKit} puoScendereSottoListino={canApproveDiscounts} />}
+      <details className="mt-3 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-medium">Manodopera e servizi · {data.manodopera_righe.length+data.servizi_righe.length} {data.manodopera_righe.length+data.servizi_righe.length===1?"voce":"voci"}</summary>
       <div className="mt-2 space-y-3">
             {/* ── Manodopera & Servizi: righe scelte dal commerciale ── */}
             {data.kit_bundle_id && (
@@ -4372,7 +4301,7 @@ export function Step5Configurazione({
                       <SelectContent>
                         {orarie.length === 0 && <SelectItem value="__none__" disabled>{tr("Nessuna tariffa oraria attiva per il fotovoltaico")}</SelectItem>}
                         {orarie.map((t) => (
-                          <SelectItem key={t.id} value={t.id}>{t.nome} — {Number(t.prezzo_vendita).toFixed(2)}€/{t.unita}</SelectItem>
+                          <SelectItem key={t.id} value={t.id}>{t.nome} — {numeroIt(Number(t.prezzo_vendita), 2)}€/{t.unita}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -4390,10 +4319,10 @@ export function Step5Configurazione({
                     <div key={idx} className="flex flex-wrap items-center gap-2">
                       <input value={r.descrizione} onChange={(e) => aggiornaManodopera(idx, { descrizione: e.target.value })} placeholder={tr("Descrizione")} disabled={readOnlyMode} className="min-w-[11rem] flex-1 rounded border border-slate-200 px-2 py-1 text-sm max-md:basis-full" />
                       <div className="flex items-center gap-2 max-md:w-full">
-                        <input type="number" min={0} value={r.ore} onChange={(e) => aggiornaManodopera(idx, { ore: Number(e.target.value) })} title={tr("Ore")} disabled={readOnlyMode} className="w-16 rounded border border-slate-200 px-2 py-1 text-sm" />
+                        <input type="number" min={0} placeholder="0" value={r.ore || ""} onChange={(e) => aggiornaManodopera(idx, { ore: Number(e.target.value) })} title={tr("Ore")} disabled={readOnlyMode} className="w-16 rounded border border-slate-200 px-2 py-1 text-sm" />
                         <span className="text-xs text-slate-400">h ×</span>
-                        <input type="number" min={0} value={r.tariffa_oraria_vendita} onChange={(e) => { const v = Number(e.target.value); aggiornaManodopera(idx, { tariffa_oraria_vendita: v, tariffa_oraria_netta: r.tariffa_oraria_netta === r.tariffa_oraria_vendita ? v : r.tariffa_oraria_netta }); }} title={tr("€/h vendita")} disabled={readOnlyMode} className="w-20 rounded border border-slate-200 px-2 py-1 text-sm" />
-                        <span className="text-xs text-slate-400">€/h</span>
+                        <input type="number" min={0} placeholder="0" value={r.tariffa_oraria_vendita || ""} onChange={(e) => { const v = Number(e.target.value); aggiornaManodopera(idx, { tariffa_oraria_vendita: v, tariffa_oraria_netta: r.tariffa_oraria_netta === r.tariffa_oraria_vendita ? v : r.tariffa_oraria_netta }); }} title={tr("€/h vendita")} disabled={readOnlyMode} className="w-20 rounded border border-slate-200 px-2 py-1 text-sm" />
+                        <span className="text-xs text-slate-400">€/h = {formattaEuro(r.ore*r.tariffa_oraria_vendita,2)}</span>
                         {!readOnlyMode && <button type="button" onClick={() => rimuoviManodopera(idx)} className="tap-compact px-1 text-slate-400 hover:text-red-500 max-md:ml-auto" title={tr("Rimuovi")}>✕</button>}
                       </div>
                     </div>
@@ -4414,7 +4343,7 @@ export function Step5Configurazione({
                         {serviziCatalogo.length === 0 && <SelectItem value="__none__" disabled>{tr("Catalogo servizi vuoto")}</SelectItem>}
                         {serviziCatalogo.map((s) => (
                           // L'importo qui è il costo del servizio (prezzo_netto_default): lo vede solo chi può vedere costi e margini.
-                          <SelectItem key={String(s.id)} value={String(s.id)}>{String(s.descrizione ?? tr("Servizio"))}{puoVedereImpresa ? ` — ${Number(s.prezzo_netto_default ?? 0).toFixed(0)}€` : ""}</SelectItem>
+                          <SelectItem key={String(s.id)} value={String(s.id)}>{String(s.descrizione ?? tr("Servizio"))}{puoVedereImpresa ? ` — ${numeroIt(Number(s.prezzo_netto_default ?? 0), 0)}€` : ""}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -4432,7 +4361,7 @@ export function Step5Configurazione({
                       <div className="flex items-center gap-2 max-md:contents">
                         <input aria-label="Quantità lavorazione" type="number" className="w-20 rounded border px-2 py-1 text-sm" disabled={readOnlyMode&&!provaKit} min={0.01} step={r.note_operative==="Unità di misura: pz"?1:0.01} value={r.quantita||""} onChange={e=>aggiornaServizio(idx,{quantita:Math.max(0, r.note_operative==="Unità di misura: pz"?Math.round(Number(e.target.value)):Math.round(Number(e.target.value)*100)/100)})}/>
                         <span className="text-xs">{r.note_operative?.startsWith("Unità di misura: ") ? r.note_operative.split(": ")[1] : ""} ×</span>
-                        <input type="number" step="0.01" min={0} value={r.prezzo_vendita} onChange={(e) => { const v = Number(e.target.value); aggiornaServizio(idx, { prezzo_vendita: v }); }} title={tr("Prezzo vendita")} disabled={readOnlyMode&&!provaKit} className="w-24 rounded border border-slate-200 px-2 py-1 text-sm" />
+                        <input type="number" step="0.01" min={0} placeholder="0" value={r.prezzo_vendita || ""} onChange={(e) => { const v = Number(e.target.value); aggiornaServizio(idx, { prezzo_vendita: v }); }} title={tr("Prezzo vendita")} disabled={readOnlyMode&&!provaKit} className="w-24 rounded border border-slate-200 px-2 py-1 text-sm" />
                         <span className="text-xs text-slate-400">€ = {formattaEuro(r.quantita*r.prezzo_vendita,2)}</span>
                         {(!readOnlyMode||provaKit) && <button type="button" onClick={() => rimuoviServizio(idx)} className="tap-compact px-1 text-slate-400 hover:text-red-500" title={tr("Rimuovi")}>✕</button>}
                       </div>
@@ -4443,7 +4372,7 @@ export function Step5Configurazione({
             </div>
 
 
-      </div></details>}
+      </div></details>
       {/* ─── Prodotti extra dal listino ─────────────────────────────────────
           Ricerca live sull'INTERO listino generale (article_families): caldaia,
           clima, colonnina, … Le righe vengono salvate in fv_componenti_progetto
@@ -4522,10 +4451,12 @@ export function Step5Configurazione({
                       type="number"
                       min={["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? 0.01 : 1}
                       step={["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? 0.01 : 1}
-                      value={ex.quantita}
+                      aria-label={`${tr("Quantità ·")} ${ex.unita_misura ?? tr("pz")}`}
+                      // Vuoto mentre si riscrive: rimettere subito 1 trasformava «25» in «125». Senza quantità non si va avanti.
+                      value={ex.quantita || ""}
                       disabled={readOnlyMode&&!provaKit}
                       onChange={(e) =>
-                        aggiornaExtra(idx, { quantita: ["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? Math.max(0.01, Math.round((Number(e.target.value) || 0.01)*100)/100) : Math.max(1, Math.round(Number(e.target.value) || 1)) })
+                        aggiornaExtra(idx, { quantita: Math.max(0, ["m","mq","m²","mc","m³","kg","l","h","km"].includes(ex.unita_misura??"") ? Math.round(Number(e.target.value)*100)/100 : Math.round(Number(e.target.value))) })
                       }
                       className="h-9 text-sm bg-white"
                     />
@@ -4642,7 +4573,7 @@ export function Step5Configurazione({
               </label>
             </div>
       </details></div>
-      <div hidden={faseImpianto!==2}>
+      <div hidden={faseImpianto!==1}>
       <section className="mb-3 rounded-xl border bg-white p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h3 className="font-semibold">{data.indirizzo || tr("Tetto dell’immobile")} · {data.comune}</h3>
@@ -4676,8 +4607,18 @@ export function Step5Configurazione({
           </>}
         </div>
       )}
-      {sito && <Step4Tetto {...sito} attivo={faseImpianto===2} data={data} update={update} readOnlyMode={readOnlyMode && !provaKit}
+      {sito && <Step4Tetto {...sito} attivo={faseImpianto===1} data={data} update={update} readOnlyMode={readOnlyMode && !provaKit}
         simulazione={provaKit}/>}
+      {data.numero_pannelli_scelti > 0 && wattDisegno > 0 && <div className="my-3 grid items-start gap-3 min-[1700px]:grid-cols-2 [&>*]:min-w-0">
+        <FvDimensionamentoStringhe gruppi={gruppiPannelli} potenzaModuloW={wattDisegno} pannelloId={data.kit_bundle_id ? `kit:${data.kit_bundle_id}` : data.pannello_id} modulo={disegnoAttuale?.modulo ?? moduloDisegno}
+          inverter={{ id: data.kit_bundle_id ? `kit:${data.kit_bundle_id}` : data.inverter_id, delKit: !!data.kit_bundle_id, nome: articoloInverter ? testoListino(articoloInverter.nome as string | null, articoloInverter.descrizione as string | null) : null,
+            kw: Number(articoloInverter?.potenza_kw) || (Number(articoloInverter?.potenza_w) || 0) / 1000 || null,
+            quantita: (data.kit_bundle_id ? 1 : quantitaComponenteFv(data.dettagli_componenti, data.inverter_id)) + (disegnoAttuale?.industriale?.costi?.inverterAggiuntivi ?? 0) }}
+          ottimizzatori={!data.kit_bundle_id && data.con_ottimizzatori} elettrico={disegnoAttuale?.elettrico}
+          onElettrico={disegnoAttuale && (!readOnlyMode || provaKit) ? (elettrico) => { const { elettrico: _prima, ...resto } = disegnoAttuale; update("layout_overlay", elettrico ? { ...resto, elettrico } : resto); } : undefined}/>
+        {disegnoAttuale && disegnoAttuale.pannelli.length > 0 && <FvMaterialiFissaggio piano={disegnoAttuale} extra={data.prodotti_extra} modificabile={!readOnlyMode || provaKit}
+          onExtra={(r) => update("prodotti_extra", r)}/>}
+      </div>}
       <Dialog open={disegnoAperto} onOpenChange={setDisegnoAperto}>
         <DialogContent className="fv-roof-dialog w-[calc(100vw-2rem)] max-w-[1480px] max-h-[96dvh] flex flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="px-5 py-3 border-b shrink-0 pr-12">
@@ -4696,7 +4637,7 @@ export function Step5Configurazione({
             potenzaModuloW={wattDisegno>0?wattDisegno:0}
             nomeModulo={String(pannelli.find(p => p.id === data.pannello_id)?.descrizione || (provaKit?"Modulo simulato · 500 Wp":tr("Scegli il pannello dal listino")))}
             localita={data.latitudine!=null&&data.longitudine!=null?{lat:data.latitudine,lng:data.longitudine}:null}
-            riepilogoProposta={p=>{if(!(wattDisegno>0))return{kwp:0,totale:null};const d={...data,...datiDalDisegno(p,wattDisegno,data.prodotti_extra)};return{kwp:d.potenza_kwp,produzione:data.tetto_mock || (p.mappa && !resaMappaFv(p)) ? null : stimaProduzioneFv(d),consumo:data.consumo_annuo_kwh,costo:data.costo_kwh_attuale,ombra:data.perdita_ombreggiamento_pct,totale:anteprimaFotovoltaico(d,{listino:{pannelli,inverter,accumuli},regoleSconto:regoleDisegno,impiantoConfigurato:true}).totaleDocumento??null};}}
+            riepilogoProposta={stimaProposta}
             quantitaIniziale={numeroPosa}
             modificabile={!readOnlyMode||provaKit}
             onChange={setDisegnoBozza} />
@@ -4714,6 +4655,7 @@ export function Step5Configurazione({
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-slate-500" aria-label={tr("Riepilogo disposizione")}>
               <span><strong className="text-slate-900">{disegnoBozza?.pannelli.length ?? 0}</strong> {tr("pannelli")}</span>
               <span><strong className="text-slate-900">{disegnoBozza && wattDisegno>0 ? formatDecimalIT(datiDisegno.potenza_kwp) : tr("Da definire")}</strong> kWp</span>
+              {!!stimaBozza?.produzione && <span title={data.fonte_dati_tetto === "manuale" ? undefined : tr("Tiene conto di direzione, pendenza e ombre")}><strong className="text-slate-900">{stimaBozza.provvisoria ? "≈ " : ""}{numeroIt(stimaBozza.produzione, 0)}</strong> {tr("kWh/anno")}{stimaBozza.ombra > 0 ? ` · ${tr("ombre")} −${numeroIt(stimaBozza.ombra * 100, 1)}%` : ""}{data.fonte_dati_tetto === "manuale" ? ` · ${tr("ore di sole scritte a mano")}` : ""}</span>}
               <span>{tr("Totale IVA inclusa")} <strong className="text-slate-900">{disegnoBozza && wattDisegno>0 && totaleDisegno != null ? formattaEuro(totaleDisegno, 2) : tr("In attesa del pannello")}</strong></span>
             </div>
             {data.prezzo_vendita_manuale != null && data.prezzo_vendita_manuale > 0 && <p className="text-[11px] text-slate-500 mt-1">{tr("È mantenuto il prezzo a corpo della configurazione.")}</p>}
@@ -4736,14 +4678,14 @@ export function Step5Configurazione({
                   setDisegnoAperto(false);
                 }}>Conferma posa del kit per il PDF</Button>
               )}
-              {(!readOnlyMode || provaKit) && !data.kit_bundle_id && (wattDisegno>0?<Button type="button" disabled={!disegnoBozza?.pannelli.length || problemiDisegno.length > 0} onClick={applicaDisegno}>{tr("Usa disposizione nel preventivo")}</Button>:<Button type="button" disabled={!disegnoBozza} onClick={()=>{if(pinBozza)update("riferimento_tetto",pinBozza);if(disegnoBozza)update("layout_overlay",disegnoBozza);setGeometriaInAttesa(disegnoBozza);setDisegnoAperto(false);cambiaFase(1);window.setTimeout(()=>document.getElementById("fv-modello-pannello")?.focus(),0);}}>{tr("Conserva e scegli il pannello")}</Button>)}
+              {(!readOnlyMode || provaKit) && !data.kit_bundle_id && (wattDisegno>0?<Button type="button" disabled={!disegnoBozza?.pannelli.length || problemiDisegno.length > 0} onClick={applicaDisegno}>{tr("Usa disposizione nel preventivo")}</Button>:<Button type="button" disabled={!disegnoBozza} onClick={()=>{if(pinBozza)update("riferimento_tetto",pinBozza);if(disegnoBozza)update("layout_overlay",disegnoBozza);setGeometriaInAttesa(disegnoBozza);setDisegnoAperto(false);cambiaFase(0);window.setTimeout(()=>document.getElementById("fv-modello-pannello")?.focus(),0);}}>{tr("Conserva e scegli il pannello")}</Button>)}
             </div>
           </div>}
         </DialogContent>
       </Dialog>
       <div hidden={!!data.kit_bundle_id}>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <FvKpi label={tr("Potenza")} value={data.potenza_kwp.toFixed(2)} unit="kWp" variant="orange" />
+        <FvKpi label={tr("Potenza")} value={numeroIt(data.potenza_kwp, 2)} unit="kWp" variant="orange" />
         <FvKpi
           label={tr("Pannelli")}
           value={
@@ -4760,7 +4702,7 @@ export function Step5Configurazione({
         />
         <FvKpi
           label={tr("Producibilità")}
-          value={stimaProducibilita > 0 ? stimaProducibilita.toFixed(0) : "—"}
+          value={stimaProducibilita > 0 ? numeroIt(stimaProducibilita, 0) : "—"}
           unit="kWh/a"
           variant="green"
         />
@@ -4770,8 +4712,6 @@ export function Step5Configurazione({
         onApplica={patch=>{update("numero_pannelli_scelti",patch.numero_pannelli_scelti);update("potenza_kwp",patch.potenza_kwp);}}/>
       {!data.kit_bundle_id&&<FvScenariEnergia data={data} listino={{pannelli,inverter,accumuli}} regoleSconto={regoleDisegno} modificabile={!readOnlyMode} onLayout={p=>update("layout_overlay",p)} onScenario={patch=>{(Object.keys(patch) as Array<keyof typeof patch>).forEach(k=>update(k,patch[k] as never));}}/>}
       {!preventivoSenzaMappa(data.layout_overlay) && leggiPiano(data.layout_overlay) && data.latitudine != null && data.longitudine != null && <FvPianoTetto lat={data.latitudine} lng={data.longitudine} moduli={data.numero_pannelli_scelti} kwp={data.potenza_kwp} piano={leggiPiano(data.layout_overlay)} onChange={p => update("layout_overlay", p)} modificabile={!readOnlyMode} modulo={misureModulo(pannelli.find(p => p.id === data.pannello_id))} />}
-
-      {!leggiDisegnoCommerciale(data.layout_overlay) && <FvDimensionamentoStringhe numeroModuli={data.numero_pannelli_scelti} modulo={moduloSpecStringhe} className="mb-4" />}
 
       <div className="mb-4">
         <FvCallout
@@ -4798,46 +4738,44 @@ export function Step5Configurazione({
 
       </div>
       </div>
-      <div hidden={faseImpianto!==3}>
+      <div hidden={faseImpianto!==2}>
       {/* ── Prezzo di vendita e IVA ───────────────────────────────────────────
-          Senza listino si preventiva lo stesso: il prezzo a corpo scritto qui è il
-          prezzo finale (imponibile), sostituisce la somma delle righe e ignora lo
-          sconto. L'IVA la sceglie chi prepara il preventivo, anche con un kit. */}
+          Senza listino si preventiva lo stesso: il prezzo scritto qui (imponibile)
+          prende il posto della somma delle voci o del prezzo del kit, e lo sconto si
+          toglie da lì. L'IVA la sceglie chi prepara il preventivo. */}
       <div className="mt-4">
         <FvCard title={tr("Prezzo di vendita e IVA")}>
           <div className="grid gap-4 md:grid-cols-3 md:items-start">
-            {data.kit_bundle_id ? (
-              <div>
-                <Label>{tr("Prezzo del kit (imponibile, IVA esclusa)")}</Label>
-                <p className="mt-2 text-2xl font-extrabold text-slate-900 tabular-nums">
-                  {data.kit_prezzo != null ? formattaEuro(data.kit_prezzo,2) : "—"}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">{tr("Arriva dal kit scelto.")}</p>
+            <div>
+              <Label htmlFor="fv-prezzo-manuale">{tr("Prezzo a corpo (imponibile, IVA esclusa)")}</Label>
+              <div className="relative mt-1">
+                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">€</span>
+                <Input
+                  id="fv-prezzo-manuale"
+                  key={`pvm-${data.prezzo_vendita_manuale ?? "auto"}`}
+                  inputMode="decimal"
+                  defaultValue={data.prezzo_vendita_manuale != null ? String(data.prezzo_vendita_manuale).replace(".", ",") : ""}
+                  disabled={readOnlyMode}
+                  onBlur={(e) => {
+                    const raw = e.target.value.trim();
+                    const scritto = raw === "" ? 0 : parseDecimalIT(raw);
+                    const nuovo = scritto > 0 ? scritto : null;
+                    if (nuovo !== data.prezzo_vendita_manuale) update("prezzo_vendita_manuale", nuovo);
+                  }}
+                  placeholder={prezzoLive.prezzoPieno > 0 ? numeroIt(prezzoLive.prezzoPieno, 2) : tr("Scrivi il prezzo")}
+                  className="pl-7"
+                />
               </div>
-            ) : (
-              <div>
-                <Label htmlFor="fv-prezzo-manuale">{tr("Prezzo a corpo (imponibile, IVA esclusa)")}</Label>
-                <div className="relative mt-1">
-                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">€</span>
-                  <Input
-                    id="fv-prezzo-manuale"
-                    key={`pvm-${data.prezzo_vendita_manuale ?? "auto"}`}
-                    inputMode="decimal"
-                    defaultValue={data.prezzo_vendita_manuale != null ? String(data.prezzo_vendita_manuale).replace(".", ",") : ""}
-                    disabled={readOnlyMode}
-                    onBlur={(e) => {
-                      const raw = e.target.value.trim();
-                      update("prezzo_vendita_manuale", raw === "" ? null : Math.max(0, parseDecimalIT(raw)));
-                    }}
-                    placeholder={tr("Calcola dal listino")}
-                    className="pl-7"
-                  />
-                </div>
-                <p className="mt-1 text-[11px] text-slate-500 max-md:hidden">
-                  {tr("Senza listino scrivi qui il prezzo:")} <strong>{tr("è il prezzo di vendita finale")}</strong>{tr(", sostituisce la somma delle righe e ignora lo sconto. Vuoto = somma di componenti, manodopera e servizi.")}
+              <p className="mt-1 text-[11px] text-slate-500">
+                {tr(data.kit_bundle_id ? "Kit e aggiunte: {importo}" : "Somma delle voci: {importo}", { importo: formattaEuro(prezzoLive.prezzoPieno, 2) })}
+                <span className="max-md:hidden"> · {tr("scrivi un prezzo solo se ne vuoi uno diverso: lo sconto si toglie da quello.")}</span>
+              </p>
+              {corpoDaApprovare && (
+                <p className="mt-1 text-[11px] text-amber-800">
+                  {tr("{pct}% sotto il listino: per emettere serve chi approva gli sconti.", { pct: numeroIt(corpoDaApprovare.pct, 1) })}
                 </p>
-              </div>
-            )}
+              )}
+            </div>
             <div>
               <Label htmlFor="fv-iva-aliquota">IVA</Label>
               <Select
@@ -4865,7 +4803,7 @@ export function Step5Configurazione({
               </p>
               {prezzoLive.usaPrezzoManuale && !readOnlyMode && (
                 <button type="button" className="text-xs underline" onClick={() => update("prezzo_vendita_manuale", null)}>
-                  {tr("Torna al prezzo calcolato dal listino")}
+                  {tr(data.kit_bundle_id ? "Torna al prezzo del kit" : "Torna al prezzo calcolato dal listino")}
                 </button>
               )}
             </div>
@@ -4899,10 +4837,7 @@ export function Step5Configurazione({
         </FvCard>
       </div>
 
-      {/* ── Sconto commerciale (Fase 5): scontistica + autorizzazione ──────────
-          Non si mostra con un prezzo di vendita libero a corpo: quello è già il
-          prezzo finale e bypassa lo sconto. */}
-      {!prezzoLive.usaPrezzoManuale && (
+      {/* ── Sconto commerciale (Fase 5): si toglie dal listino, dal kit o dal prezzo scritto a mano ── */}
         <div className="mt-4">
           <FvScontoCard
             prezzoLive={prezzoLive}
@@ -4914,12 +4849,7 @@ export function Step5Configurazione({
             onRicalcola={onRicalcola}
           />
         </div>
-      )}
 
-      </div>
-      <div className="mt-4 flex justify-between border-t pt-3">
-        <Button type="button" variant="ghost" disabled={!faseImpianto} onClick={()=>cambiaFase(faseImpianto-1)}>Precedente</Button>
-        {faseImpianto<3&&<Button type="button" onClick={()=>cambiaFase(faseImpianto+1)}>Continua · {passi[faseImpianto+1]}</Button>}
       </div>
     </>
   );
@@ -4937,7 +4867,7 @@ function FvCalcoloProgress() {
   const tr = useT();
   const fasi = [
     "Energy flows: produzione, autoconsumo, ceduto rete…",
-    "NPV 25 anni + IRR + payback…",
+    "Guadagno in 25 anni e rientro…",
     "Sensitivity ±15% prezzo energia…",
     "What-if: auto elettrica + pompa di calore…",
   ];
@@ -4964,6 +4894,7 @@ function FvPaymentToggle({
   topConsigliata,
   noleggioEnabled = true,
   ivaPerc = 10,
+  senzaTabelle = false,
   onChange,
 }: {
   modalita: "cash" | "rate" | "zero" | "noleggio";
@@ -4971,6 +4902,7 @@ function FvPaymentToggle({
   topConsigliata: (FvTabellaFinanziamento & { rata: FvRigaFinanziamento }) | null;
   noleggioEnabled?: boolean;
   ivaPerc?: number;
+  senzaTabelle?: boolean;
   onChange: (m: "cash" | "rate" | "zero" | "noleggio") => void;
 }) {
   const t = useT();
@@ -4980,14 +4912,14 @@ function FvPaymentToggle({
     label: string;
     sub: string;
   }> = [
-    { key: "cash", icon: "⚡", label: t("Pagamento immediato"), sub: t("Cash · IVA {ivaPerc}%", { ivaPerc: String(ivaPerc ?? "") }) },
+    { key: "cash", icon: "⚡", label: t("Pagamento immediato"), sub: t("Prezzo · IVA {ivaPerc}%", { ivaPerc: String(ivaPerc ?? "") }) },
     {
       key: "rate",
       icon: "€",
       label: t("Rateale finanziato"),
       sub: topConsigliata
-        ? `${topConsigliata.finanziaria_nome ?? "Top"} · ${durata} mesi · TAEG ${topConsigliata.rata.taeg.toFixed(2)}%`
-        : t("{durata} mesi · finanziaria consigliata", { durata: String(durata ?? "") }),
+        ? `${topConsigliata.finanziaria_nome ?? "Top"} · ${durata} mesi · TAEG ${numeroIt(topConsigliata.rata.taeg, 2)}%`
+        : senzaTabelle ? t("Nessuna tabella attiva") : t("Scegli finanziaria e durata"),
     },
     { key: "zero", icon: "0", label: t("Tasso zero"), sub: t("{durata} rate · 0% interessi", { durata: String(durata ?? "") }) },
     { key: "noleggio", icon: "B2B", label: t("Noleggio azienda"), sub: t("Zero anticipo · canone operativo") },
@@ -5041,7 +4973,7 @@ function ModalitaPagamentoCard({
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
   investimento: number;
   modalita: WizardData["finanziamento_modalita"];
-  rataPrestito: number;
+  rataPrestito: number | null;
   durataMesi: number;
 }) {
   const tr = useT();
@@ -5089,7 +5021,7 @@ function ModalitaPagamentoCard({
           <div>
             <div className="text-[11px] uppercase tracking-wide text-slate-500">{tr("Canone mensile")}</div>
             <div className="text-lg font-bold text-orange-600 tabular-nums">
-              {formatEur(rataPrestito)}<span className="text-sm font-medium text-slate-500">/mese</span>
+              {formatEur(rataPrestito ?? 0)}<span className="text-sm font-medium text-slate-500">/mese</span>
             </div>
           </div>
           <div>
@@ -5110,7 +5042,7 @@ function ModalitaPagamentoCard({
     // Rata sul capitale residuo: lineare nel capitale (esatto per ammortamento
     // alla francese a parità di TAN/durata e per il tasso zero).
     const rataScalata =
-      investimento > 0 ? Math.round(rataPrestito * (finanziatoEur / investimento)) : 0;
+      investimento > 0 && rataPrestito != null ? Math.round(rataPrestito * (finanziatoEur / investimento)) : null;
     const setAnticipo = (v: number) =>
       update("modalita_pagamento", {
         ...mp,
@@ -5176,10 +5108,10 @@ function ModalitaPagamentoCard({
           <div className="rounded-xl border-2 border-orange-200 bg-orange-50 p-3">
             <div className="text-[11px] uppercase tracking-wide text-orange-600">{tr("Rata mensile")}</div>
             <div className="text-lg font-bold text-orange-700 tabular-nums">
-              {formatEur(rataScalata)}<span className="text-xs font-medium">/mese</span>
+              {rataScalata == null ? "—" : <>{formatEur(rataScalata)}<span className="text-xs font-medium">/mese</span></>}
             </div>
             <div className="text-[11px] text-orange-600/80">
-              {durataMesi} {tr("rate")}{anticipoPct > 0 ? tr(" · senza anticipo {rataPrestito}", { rataPrestito: formatEur(rataPrestito) }) : ""}
+              {durataMesi} {tr("rate")}{anticipoPct > 0 && rataPrestito != null ? tr(" · senza anticipo {rataPrestito}", { rataPrestito: formatEur(rataPrestito) }) : ""}
             </div>
           </div>
         </div>
@@ -5232,7 +5164,7 @@ function ModalitaPagamentoCard({
       }
       action={
         <FvChip variant={sumOk ? "green" : "yellow"}>
-          {sumOk ? tr("✓ Totale 100%") : tr("⚠ Totale {n}%", { n: sommaPct.toFixed(0) })}
+          {sumOk ? tr("✓ Totale 100%") : tr("⚠ Totale {n}%", { n: numeroIt(sommaPct, 0) })}
         </FvChip>
       }
       className="mt-4"
@@ -5316,7 +5248,7 @@ function ModalitaPagamentoCard({
           className={`text-sm font-bold tabular-nums ${
             sumOk ? "text-emerald-600" : "text-amber-600"
           }`}
-        >{tr("Totale {sommaPct}% · {investimento}", { sommaPct: sommaPct.toFixed(0), investimento: formatEur(investimento) })}</div>
+        >{tr("Totale {sommaPct}% · {investimento}", { sommaPct: numeroIt(sommaPct, 0), investimento: formatEur(investimento) })}</div>
       </div>
 
       {!sumOk && (
@@ -5331,7 +5263,9 @@ function ModalitaPagamentoCard({
 }
 
 export function Step6Finanziario(props:Parameters<typeof Step6FinanziarioPrivato>[0]&{imponibileCorrente?:number|null;readOnlyMode?:boolean}){
- if(props.data.cliente_tipo==="azienda")return <FvEconomiaAzienda data={props.data} update={props.update} imponibile={props.imponibileCorrente??null} produzioneAnnua={props.scenario?.produzione_annua_kwh!=null?Number(props.scenario.produzione_annua_kwh):undefined} readOnly={props.readOnlyMode}/>;
+ if(props.data.cliente_tipo==="azienda")return <>
+  {props.onCambiaPrezzo&&props.imponibileCorrente!=null&&<CambiaPrezzoFv prezzo={props.imponibileCorrente} onClick={props.onCambiaPrezzo}/>}
+  <FvEconomiaAzienda data={props.data} update={props.update} imponibile={props.imponibileCorrente??null} produzioneAnnua={props.scenario?.produzione_annua_kwh!=null?Number(props.scenario.produzione_annua_kwh):undefined} readOnly={props.readOnlyMode}/></>;
  return <Step6FinanziarioPrivato {...props} data={props.data.finanziamento_modalita==="leasing"?{...props.data,finanziamento_modalita:"cash"}:props.data}/>;
 }
 function Step6FinanziarioPrivato({
@@ -5344,7 +5278,11 @@ function Step6FinanziarioPrivato({
   topFinanziamenti,
   fvTemplate,
   onRicalcola,
+  onCambiaPrezzo,
+  readOnlyMode,
 }: {
+  readOnlyMode?: boolean;
+  onCambiaPrezzo?: () => void;
   data: WizardData;
   update: <K extends keyof WizardData>(k: K, v: WizardData[K]) => void;
   scenario: Record<string, unknown> | null;
@@ -5380,7 +5318,7 @@ function Step6FinanziarioPrivato({
     return (
       <FvCard title={tr("Calcolo finanziario")}>
         <FvCallout variant="error" title={error ? tr("Calcolo non riuscito") : tr("Nessun calcolo eseguito")}>
-          {error ?? tr("Premi ricalcola per generare lo scenario finanziario completo (NPV, IRR, sensitivity, what-if).")}
+          {error ?? tr("Premi «Calcola» per vedere prezzo, pagamento e risparmio.")}
         </FvCallout>
         <div className="mt-4 text-center">
           <button
@@ -5389,7 +5327,7 @@ function Step6FinanziarioPrivato({
             className="px-5 py-2.5 text-sm font-bold rounded-lg text-white bg-gradient-to-br from-orange-500 to-eic-amber shadow-md hover:shadow-lg transition-all inline-flex items-center gap-2"
           >
             <RefreshCw className="h-4 w-4" />
-            {error ? tr("Riprova calcolo") : tr("Calcola scenario")}
+            {error ? tr("Riprova calcolo") : tr("Calcola")}
           </button>
         </div>
       </FvCard>
@@ -5436,7 +5374,6 @@ function Step6FinanziarioPrivato({
     ? cassaAnni[cassaAnni.length - 1].cumulato
     : risparmio25Anni - ((scenario.costi as { prezzo_vendita_iva_inclusa?: number } | undefined)?.prezzo_vendita_iva_inclusa ?? 0);
   const detrazione10anni = ((scenario.detrazione_anno_eur as number) ?? 0) * 10;
-  const costoNettoReale = investimento - detrazione10anni;
   const risparmioMensile = Math.round(risparmioAnno1 / 12);
   const noleggioScenario = calcolaFvNoleggioOperativo({
     archetipo: data.archetipo,
@@ -5461,10 +5398,9 @@ function Step6FinanziarioPrivato({
     ? tabelleFinanziamento.find((t) => t.id === data.tabella_finanziamento_id) ?? null
     : null;
   const topAuto = topFinanziamenti[0] ?? null;
-  let rataMensilePrestito: number;
+  /** `null` = nessuna tabella per questo importo e questa durata: la rata non si inventa. */
+  let rataMensilePrestito: number | null;
   let rataInfoLabel: string;
-  // taegInfoPct riservato per uso futuro (validazione antiusura UI)
-  let _taegInfoPct: number | null = null;
   let durataInfoMesi = 0;
   if (data.finanziamento_modalita === "cash") {
     rataMensilePrestito = 0;
@@ -5473,12 +5409,10 @@ function Step6FinanziarioPrivato({
     const dur = data.durata_mesi_scelta ?? 60;
     rataMensilePrestito = Math.round((investimento / dur) * 100) / 100; // al centesimo, come si salva
     durataInfoMesi = dur;
-    _taegInfoPct = 0;
     rataInfoLabel = tr("Tasso 0% · {n} mesi", { n: dur });
   } else if (data.finanziamento_modalita === "noleggio") {
     rataMensilePrestito = noleggioScenario.canone_mensile;
     durataInfoMesi = noleggioScenario.durata_mesi;
-    _taegInfoPct = 0;
     rataInfoLabel = noleggioScenario.eligible
       ? tr("Noleggio operativo · {n} mesi · manutenzione inclusa", { n: noleggioScenario.durata_mesi })
       : tr("Disponibile per aziende, condomini e CER");
@@ -5491,19 +5425,17 @@ function Step6FinanziarioPrivato({
       const tabRata = topFinanziamenti.find((t) => t.id === tabellaScelta.id)?.rata;
       if (tabRata) {
         rataMensilePrestito = tabRata.importo_rata;
-        _taegInfoPct = tabRata.taeg;
-        rataInfoLabel = tr("{finanziaria} · {n} mesi · TAEG {taeg}%", { finanziaria: tabellaScelta.finanziaria_nome ?? "", n: dur, taeg: tabRata.taeg.toFixed(2) });
+        rataInfoLabel = tr("{finanziaria} · {n} mesi · TAEG {taeg}%", { finanziaria: tabellaScelta.finanziaria_nome ?? "", n: dur, taeg: numeroIt(tabRata.taeg, 2) });
       } else {
-        rataMensilePrestito = Math.round((investimento * 1.2) / dur);
-        rataInfoLabel = tr("{finanziaria} · {n} mesi (stima)", { finanziaria: tabellaScelta.finanziaria_nome ?? "", n: dur });
+        rataMensilePrestito = null;
+        rataInfoLabel = tr("Scegli finanziaria e durata");
       }
     } else if (topAuto) {
       rataMensilePrestito = topAuto.rata.importo_rata;
-      _taegInfoPct = topAuto.rata.taeg;
-      rataInfoLabel = tr("{finanziaria} · {n} mesi · TAEG {taeg}% (top consigliata)", { finanziaria: topAuto.finanziaria_nome ?? "", n: dur, taeg: topAuto.rata.taeg.toFixed(2) });
+      rataInfoLabel = tr("{finanziaria} · {n} mesi · TAEG {taeg}% (top consigliata)", { finanziaria: topAuto.finanziaria_nome ?? "", n: dur, taeg: numeroIt(topAuto.rata.taeg, 2) });
     } else {
-      rataMensilePrestito = Math.round((investimento * 1.2) / dur);
-      rataInfoLabel = tr("{n} mesi · stima generica", { n: dur });
+      rataMensilePrestito = null;
+      rataInfoLabel = tabelleFinanziamento.length ? tr("Scegli finanziaria e durata") : tr("Nessuna tabella finanziamento attiva");
     }
   }
   // Con un anticipo in contanti alla firma (riquadro «Modalità di pagamento») si finanzia solo il
@@ -5515,43 +5447,13 @@ function Step6FinanziarioPrivato({
     : 0;
   const finanziatoEur = Math.max(0, investimento - Math.round((investimento * anticipoPct) / 100));
   const rataMensile =
-    finanzia && investimento > 0
+    finanzia && investimento > 0 && rataMensilePrestito != null
       ? Math.round(rataMensilePrestito * (finanziatoEur / investimento))
       : rataMensilePrestito;
   const costoNettoMensile =
     data.finanziamento_modalita === "noleggio"
       ? noleggioScenario.costo_effettivo_mensile
-      : Math.max(0, rataMensile - risparmioMensile);
-  const templateMarginTarget = Number(fvTemplate?.margine_target_pct ?? 0.35);
-  const templateCplMax = Number(fvTemplate?.cpl_max_sostenibile ?? 120);
-  const economicsGuard = calcolaFvEconomicsGuard({
-    prezzo_vendita_netto: costi?.prezzo_vendita_netto ?? null,
-    costo_totale_netto: costi?.costo_totale_netto ?? null,
-    margine_eur: costi?.margine_eur ?? null,
-    margine_pct: costi?.margine_pct ?? null,
-    costi_incompleti: costi?.costi_incompleti ?? false,
-    margine_target_pct: Number.isFinite(templateMarginTarget) ? templateMarginTarget : 0.35,
-    cpl_max_sostenibile: Number.isFinite(templateCplMax) ? templateCplMax : 120,
-    payback_anni: (scenario.payback_anni as number | null) ?? null,
-    rata_mensile_eur: rataMensile,
-    risparmio_mensile_eur:
-      data.finanziamento_modalita === "noleggio"
-        ? risparmioMensile + noleggioScenario.beneficio_fiscale_mensile
-        : risparmioMensile,
-  });
-  const economicsVariant =
-    economicsGuard.status === "blocked"
-      ? "error"
-      : economicsGuard.status === "review"
-        ? "warn"
-        : "success";
-  const economicsTitle =
-    economicsGuard.status === "blocked"
-      ? tr("Offerta non scalabile ancora")
-      : economicsGuard.status === "review"
-        ? tr("Economia da rivedere")
-        : tr("Economia pronta per vendita e campagne");
-
+      : rataMensile == null ? null : Math.max(0, rataMensile - risparmioMensile);
   // ─── Confronto varianti (stima indicativa client-side) ────────────────────
   const profiloRow =
     (profiliAutoconsumo ?? []).find((p) => p.codice === data.profilo_consumo) ?? null;
@@ -5559,7 +5461,14 @@ function Step6FinanziarioPrivato({
   const ctxVarianti: ContestoVariantiVicine | null =
     data.potenza_kwp > 0 && investimento > 0 && produzioneAnnua > 0
       ? {
-          bilancio_orario: data.analisi_consumi?{profilo:data.analisi_consumi.profilo,capacitaAccumulo:data.con_accumulo?data.capacita_accumulo_kwh:0,pesiProduzioneMensili:resaMappaFv(data.layout_overlay)?.pesiMensili}:undefined,
+          // Ora per ora come il calcolo e il PDF, anche senza bolletta: altrimenti la «configurazione scelta» non torna.
+          bilancio_orario: {
+            profilo: data.analisi_consumi?.profilo ?? profiloOrarioDaCodice(data.profilo_consumo),
+            capacitaAccumulo: data.con_accumulo ? data.capacita_accumulo_kwh : 0,
+            pesiProduzioneMensili: resaMappaFv(data.layout_overlay)?.pesiMensili,
+          },
+          contributo_eur: Number(scenario.contributo_eur) || 0,
+          costo_sostituzione_inverter_eur: scenario.costo_sostituzione_inverter_eur == null ? undefined : Number(scenario.costo_sostituzione_inverter_eur),
           potenza_kwp: data.potenza_kwp,
           investimento_eur: investimento,
           produzione_anno_1_kwh: produzioneAnnua,
@@ -5600,6 +5509,33 @@ function Step6FinanziarioPrivato({
         }
       />
 
+      {/* I quattro numeri che il cliente chiede: quanto costa, quanto paga, quanto risparmia, quando rientra. */}
+      <FvCard className="mb-4">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
+          <NumeroFinanza etichetta={tr("Prezzo IVA inclusa")} valore={formatEur(investimento)}
+            nota={detrazione10anni > 0 ? tr("detrazione stimata {importo} in 10 anni", { importo: formatEur(detrazione10anni) }) : undefined}
+            azione={onCambiaPrezzo && <CambiaPrezzoFv onClick={onCambiaPrezzo} />} />
+          <NumeroFinanza
+            etichetta={data.finanziamento_modalita === "cash" ? tr("Pagamento")
+              : data.finanziamento_modalita === "zero" ? tr("Rata mensile (tasso 0%)")
+              : data.finanziamento_modalita === "noleggio" ? tr("Canone operativo")
+              : tr("Rata mensile finanziata")}
+            valore={data.finanziamento_modalita === "cash" ? tr("Senza rate") : rataMensile == null ? "—" : formatEur(rataMensile)}
+            nota={data.finanziamento_modalita === "cash" ? tr("acconti e saldo qui sotto") : rataInfoLabel} evidenza />
+          <NumeroFinanza etichetta={tr("Risparmio primo anno")} valore={formatEur(risparmioAnno1)}
+            nota={tr("circa {importo} al mese", { importo: formatEur(risparmioMensile) })} />
+          <NumeroFinanza etichetta={tr("Rientro della spesa")}
+            valore={scenario.payback_anni == null ? "—" : tr("{n} anni", { n: numeroIt(Number(scenario.payback_anni)) })}
+            nota={scenario.payback_anni == null ? tr("oltre i 25 anni") : undefined} />
+        </div>
+        {data.finanziamento_modalita !== "cash" && costoNettoMensile != null && (
+          <p className="mt-4 border-t border-slate-100 pt-3 text-sm text-slate-600">
+            <span className="mr-1">{tr("Tolto il risparmio in bolletta, l'impianto costa")}</span>
+            <strong className="text-slate-900">{formatEur(costoNettoMensile)}</strong> {tr("al mese")}{data.finanziamento_modalita === "noleggio" ? ` ${tr("(contando il beneficio fiscale)")}` : ""}.
+          </p>
+        )}
+      </FvCard>
+
       {/* Sprint 4: Payment toggle modalità pagamento (cash / rate / zero) */}
       <FvPaymentToggle
         modalita={data.finanziamento_modalita==="leasing"?"cash":data.finanziamento_modalita}
@@ -5607,7 +5543,11 @@ function Step6FinanziarioPrivato({
         topConsigliata={(tabellaScelta && topFinanziamenti.find((t) => t.id === tabellaScelta.id)) || topAuto}
         noleggioEnabled={fvTemplate?.noleggio_operativo_attivo !== false}
         ivaPerc={percentualeIvaFv(data.iva_aliquota)}
-        onChange={(modalita) => update("finanziamento_modalita", modalita)}
+        senzaTabelle={!tabelleFinanziamento.length}
+        onChange={(modalita) => {
+          update("finanziamento_modalita", modalita);
+          if (modalita === "rate") update("durata_mesi_scelta", durataDisponibile(tabelleFinanziamento, data.durata_mesi_scelta));
+        }}
       />
 
       {/* Sprint 4: Modalità rateale dettagli + confronto top 3 finanziarie */}
@@ -5649,7 +5589,7 @@ function Step6FinanziarioPrivato({
                       )
                         .sort((a, b) => a - b)
                         .map((d) => (
-                          <SelectItem key={d} value={String(d)}>{tr("{d} mesi ({valore} anni)", { d: String(d ?? ""), valore: (d / 12).toFixed(0) })}</SelectItem>
+                          <SelectItem key={d} value={String(d)}>{tr("{d} mesi ({valore} anni)", { d: String(d ?? ""), valore: numeroIt((d / 12), 0) })}</SelectItem>
                         ))}
                     </SelectContent>
                   </Select>
@@ -5665,7 +5605,7 @@ function Step6FinanziarioPrivato({
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="__top__">
-                        {tr("★ Top consigliata (best TAEG)")}
+                        {tr("★ Consigliata (TAEG più basso)")}
                       </SelectItem>
                       {tabelleFinanziamento.map((t) => (
                         <SelectItem key={t.id} value={t.id}>
@@ -5709,8 +5649,8 @@ function Step6FinanziarioPrivato({
                             </div>
                             <div className="text-[11px] text-slate-500">
                               {t.rata.durata_mesi} {tr("mesi · TAEG")}{" "}
-                              <strong>{t.rata.taeg.toFixed(2)}%</strong> {tr("· TAN")}{" "}
-                              {t.rata.tan.toFixed(2)}%
+                              <strong>{numeroIt(t.rata.taeg, 2)}%</strong> {tr("· TAN")}{" "}
+                              {numeroIt(t.rata.tan, 2)}%
                               {t.rata.spese_istruttoria
                                 ? tr(" · spese istruttoria {spese_istruttoria}", { spese_istruttoria: formatEur(t.rata.spese_istruttoria) })
                                 : ""}
@@ -5737,7 +5677,8 @@ function Step6FinanziarioPrivato({
                 if (!ratiData) return null;
                 const r = ratiData.rata;
                 return (
-                  <div className="border-t border-slate-200 pt-3 mt-2 overflow-x-auto">
+                  <details className="mt-2 border-t border-slate-200 pt-3">
+                    <summary className="cursor-pointer text-sm text-slate-600">{tr("Costo del credito")}</summary>
                     <table className="w-full text-sm">
                       <tbody>
                         <tr>
@@ -5770,13 +5711,10 @@ function Step6FinanziarioPrivato({
                         </tr>
                       </tbody>
                     </table>
-                  </div>
+                  </details>
                 );
               })()}
 
-              <FvCallout variant="info" >
-                {tr("Calcolato dal")} <strong>{tr("modulo Finanziamenti EiC")}</strong> {tr("con tabelle reali. Il TAEG include spese istruttoria. Validato server-side contro le soglie ARERA antiusura.")}
-              </FvCallout>
             </>
           )}
         </FvCard>
@@ -5814,219 +5752,6 @@ function Step6FinanziarioPrivato({
         rataPrestito={rataMensilePrestito}
         durataMesi={durataInfoMesi || (data.durata_mesi_scelta ?? 84)}
       />
-
-      {/* Controllo economico interno: margine, costo del lead, motivi. Solo a chi può vedere costi e margini. */}
-      <FvControlloEconomico guard={economicsGuard} variant={economicsVariant} title={economicsTitle} />
-
-      {/* Confronto varianti — affianca configurazioni alternative (gap vs Reonic/Autarc) */}
-      {!data.analisi_consumi&&<FvConfrontoVarianti ctx={ctxVarianti} className="mb-4" />}
-      {data.analisi_consumi&&<p className="mb-4 text-sm text-slate-600">{tr("Le configurazioni con quantità, spazio e prezzi del listino si confrontano nella fase Impianto.")}</p>}
-
-      {/* Simulatore interattivo — il cliente muove i parametri e vede i numeri live.
-          Telefono: da qui in giù è la presentazione al cliente (grafici a 25 anni, scenari,
-          «perché adesso»): la trova nel preventivo; restano i numeri e le scelte. */}
-      {baseSimulatore && (
-        <FvSimulatoreInterattivo
-          key={JSON.stringify(baseSimulatore)}
-          base={baseSimulatore}
-          potenzaKwp={data.potenza_kwp}
-          conAccumulo={data.con_accumulo}
-          className="mb-4 max-md:hidden"
-        />
-      )}
-
-      {/* HERO */}
-      <div
-        className="relative overflow-hidden rounded-2xl p-6 sm:p-8 text-white shadow-xl mb-4 max-md:hidden"
-        style={{ background: "linear-gradient(135deg, #1E3A5F 0%, #2C5184 100%)" }}
-      >
-        <div
-          className="absolute -top-1/2 -right-10 w-3/5 h-[200%] rounded-full pointer-events-none"
-          style={{
-            background: "radial-gradient(circle, rgba(249,115,22,0.18) 0%, transparent 60%)",
-          }}
-        />
-        <div className="absolute right-8 top-8 text-7xl opacity-10 select-none" aria-hidden>
-          ☀
-        </div>
-        <div className="relative">
-          <div className="text-xs uppercase tracking-widest font-semibold mb-2 text-orange-200">
-            {tr("★ L'INVESTIMENTO")}
-          </div>
-          <h2 className="text-xl sm:text-2xl font-bold mb-3 max-w-[80%]">
-            {tr("Il tuo impianto fotovoltaico in 25 anni")}
-          </h2>
-          <div className="flex flex-wrap items-baseline gap-6 sm:gap-8 mt-4">
-            <span
-              className="text-5xl sm:text-6xl md:text-7xl font-extrabold leading-none tracking-tight"
-              style={{
-                color: "#F97316",
-                textShadow: "0 4px 24px rgba(249,115,22,0.4)",
-              }}
-            >
-              {formatEur(guadagnoNetto25Anni)}
-            </span>
-            <div className="text-sm space-y-1.5 max-w-xs">
-              <div>{tr("guadagno netto in 25 anni vs senza FV")}</div>
-              <div>
-                {tr("Investimento:")}{" "}
-                <strong className="text-orange-200">{formatEur(investimento)}</strong>
-              </div>
-              <div>
-                {tr("Detrazione IRPEF:")}{" "}
-                <strong className="text-orange-200">
-                  {formatEur(detrazione10anni)}
-                </strong>{" "}
-                {tr("in 10 anni")}
-              </div>
-              <div>
-                {tr("Costo netto effettivo:")}{" "}
-                <strong className="text-orange-200">{formatEur(costoNettoReale)}</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4 KPI HERO */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
-        <FvKpi label={tr("Investimento")} value={formatEur(investimento)} />
-        <FvKpi label={tr("Risparmio anno 1")} value={formatEur(risparmioAnno1)} variant="green" />
-        <FvKpi
-          label={tr("Payback")}
-          value={(scenario.payback_anni as number | null) ?? "—"}
-          unit="anni"
-          variant="orange"
-        />
-        <FvKpi label={tr("Risparmio 25 anni")} value={formatEur(risparmio25Anni)} variant="green" />
-      </div>
-
-      {/* 3 NUM CARDS — Rata vs Risparmio vs Costo netto reale (Sprint 4: rata REALE) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
-        <div className="rounded-2xl border-2 border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100 p-5 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg">
-          <div className="text-xs uppercase tracking-wider font-semibold text-blue-900 mb-1.5">
-            {data.finanziamento_modalita === "cash"
-              ? tr("Pagamento cash")
-              : data.finanziamento_modalita === "zero"
-                ? tr("Rata mensile (tasso 0%)")
-                : data.finanziamento_modalita === "noleggio"
-                  ? tr("Canone operativo")
-                  : tr("Rata mensile finanziata")}
-          </div>
-          <div className="text-3xl font-extrabold text-blue-900 tabular-nums">
-            {formatEur(rataMensile)}
-          </div>
-          <div className="text-xs text-blue-700 mt-1 truncate" title={rataInfoLabel}>
-            {rataInfoLabel || `×${durataInfoMesi || 84} mesi`}
-          </div>
-        </div>
-        <div className="rounded-2xl border-2 border-emerald-200 bg-gradient-to-br from-emerald-50 to-emerald-100 p-5 text-center transition-all hover:-translate-y-0.5 hover:shadow-lg">
-          <div className="text-xs uppercase tracking-wider font-semibold text-emerald-900 mb-1.5">
-            {tr("Risparmio bolletta")}
-          </div>
-          <div className="text-3xl font-extrabold text-emerald-700 tabular-nums">
-            {formatEur(risparmioMensile)}
-          </div>
-          <div className="text-xs text-emerald-700 mt-1">{tr("ogni mese, primo anno")}</div>
-        </div>
-        <div className="rounded-2xl border-2 border-orange-300 bg-gradient-to-br from-orange-50 to-orange-200 p-5 text-center relative transition-all hover:-translate-y-0.5 hover:shadow-lg">
-          {/* Sul bordo in alto, al centro: nelle carte strette (con la colonna dell'anteprima) in un angolo copriva il titolo. */}
-          <div className="absolute -top-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-orange-200 bg-white px-2 py-0.5 text-[9px] font-bold tracking-wider text-orange-700 shadow-sm">
-            {tr("★ COSTO REALE")}
-          </div>
-          <div className="text-xs uppercase tracking-wider font-semibold text-orange-900 mb-1.5">
-            {tr("Costo netto reale")}
-          </div>
-          <div className="text-4xl font-extrabold tabular-nums text-orange-700 animate-fv-pulse-scale">
-            {formatEur(costoNettoMensile)}
-          </div>
-          <div className="text-xs text-orange-800 mt-1">
-            {tr("/mese · dopo risparmio")}{data.finanziamento_modalita === "noleggio" ? ` ${tr("e beneficio fiscale")}` : ""}
-          </div>
-        </div>
-      </div>
-
-      {/* Grafico cassa cumulata */}
-      {cassaAnni.length > 0 && (
-        <FvCard
-          className="max-md:hidden"
-          title={tr("Cassa cumulata 25 anni")}
-          action={
-            <div className="flex gap-2">
-              <FvChip variant="green">{tr("★ Breakeven anno")} {(scenario.payback_anni as number | null) ?? "—"}</FvChip>
-              <FvChip variant="orange">{tr("{guadagnoNetto25Anni} a fine vita", { guadagnoNetto25Anni: formatEur(guadagnoNetto25Anni) })}</FvChip>
-            </div>
-          }
-        >
-          <CassaCumulataChart cassa={cassaAnni} payback={scenario.payback_anni as number | null} />
-        </FvCard>
-      )}
-
-      {/* 13/7: callout capienza IRPEF rimosso su richiesta — la verifica di
-          capienza è tema da commercialista del cliente, non entriamo nel merito. */}
-
-      {/* Sensitivity */}
-      <FvCard title={tr("Cosa succede se cambia il prezzo dell'energia")} className="mt-4 max-md:hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <ScenarioBox
-            label={tr("Pessimistico (-15%)")}
-            payback={sens_minus15?.payback_anni}
-            npv={sens_minus15?.npv}
-            icon={<TrendingDown className="h-4 w-4 text-red-600" />}
-          />
-          <ScenarioBox
-            label={tr("Base")}
-            payback={scenario.payback_anni as number | null}
-            npv={scenario.npv_25_anni as number}
-            icon={<Award className="h-4 w-4 text-amber-500" />}
-            highlight
-          />
-          <ScenarioBox
-            label={tr("Ottimistico (+15%)")}
-            payback={sens_plus15?.payback_anni}
-            npv={sens_plus15?.npv}
-            icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
-          />
-        </div>
-      </FvCard>
-
-      {/* What-if scenari */}
-      <FvCard title={tr("Se tra 2-3 anni…")} className="mt-4 max-md:hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <ScenarioBox
-            label={tr("…compri auto elettrica")}
-            payback={auto_ev?.payback_anni}
-            npv={auto_ev?.npv}
-            subtitle={tr("autoconsumo {valore}%", { valore: (auto_ev?.autoconsumo * 100 || 0).toFixed(0) })}
-          />
-          <ScenarioBox
-            label={tr("…installi pompa calore")}
-            payback={pdc?.payback_anni}
-            npv={pdc?.npv}
-            subtitle={tr("sostituisci caldaia gas")}
-          />
-        </div>
-      </FvCard>
-
-      {/* Incentivi applicati */}
-      {incentivi.length > 0 && (
-        <FvCard title={tr("Incentivi considerati nello scenario")} className="mt-4">
-          <p className="mb-3 text-sm text-slate-600">{tr("Importi stimati: requisiti, condizioni e capienza fiscale da verificare sul caso concreto.")}</p>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            {incentivi.map((inc) => (
-              <div
-                key={inc.codice}
-                className="rounded-lg border border-slate-200 bg-slate-50 p-3"
-              >
-                <div className="font-semibold text-sm text-slate-900">{inc.nome}</div>
-                <div className="text-xl font-bold mt-1 text-orange-600 tabular-nums">
-                  {inc.importo_eur != null ? formatEur(inc.importo_eur) : tr("Da verificare")}
-                </div>
-              </div>
-            ))}
-          </div>
-        </FvCard>
-      )}
 
       {data.finanziamento_modalita === "noleggio" && (
         <FvCard
@@ -6099,7 +5824,7 @@ function Step6FinanziarioPrivato({
                   <strong>{formatEur(noleggioScenario.manutenzione_inclusa_mensile)}/mese</strong>
                 </div>
                 <div className="rounded-md bg-white border p-2">
-                  {tr("Copertura canone:")} <strong>{(noleggioScenario.copertura_canone_pct * 100).toFixed(0)}%</strong>
+                  {tr("Copertura canone:")} <strong>{numeroIt((noleggioScenario.copertura_canone_pct * 100), 0)}%</strong>
                 </div>
               </div>
               <p className="text-[11px] text-slate-500">
@@ -6110,73 +5835,45 @@ function Step6FinanziarioPrivato({
         </FvCard>
       )}
 
-      {/* Sezione narrativa */}
-      <div
-        className="rounded-2xl p-6 sm:p-7 border-2 border-orange-300 mt-4 max-md:hidden"
-        style={{
-          background: "linear-gradient(135deg, #FEF3C7 0%, #FED7AA 50%, #FECACA 100%)",
-        }}
-      >
-        <div className="text-center mb-5">
-          <div className="inline-block bg-white text-orange-700 px-4 py-1 rounded-full text-[10px] font-bold tracking-widest uppercase mb-3">
-            {tr("★ Perché farlo ADESSO")}
-          </div>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 mb-2 leading-tight">
-            {tr("Negli ultimi 10 anni le bollette sono salite del")}{" "}
-            <span className="text-orange-600">+240%</span>
-          </h2>
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 leading-tight">
-            {tr("Il tuo stipendio? Solo")} <span className="text-red-600">+11,5%</span>
-          </h2>
-          <p className="text-sm text-slate-700 mt-3 max-w-xl mx-auto">
-            {tr("Dati Codacons + ISTAT. La differenza è una mazzata che peggiora ogni anno. Il fotovoltaico è l'unico modo concreto per")} <strong>{tr("uscire da questa forbice")}</strong>.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
-          {[
-            {
-              val: "+240%",
-              lbl: tr("Bolletta luce"),
-              sub: tr("2012 → 2022 · Codacons"),
-              color: "text-red-600",
-            },
-            {
-              val: "+107%",
-              lbl: tr("In soli 5 anni"),
-              sub: tr("2019 → 2024 · Confcommercio"),
-              color: "text-orange-600",
-            },
-            {
-              val: "+11,5%",
-              lbl: tr("Reddito famiglie"),
-              sub: tr("Stesso periodo · ISTAT"),
-              color: "text-slate-500",
-            },
-          ].map((k) => (
-            <div
-              key={k.lbl}
-              className="bg-white rounded-xl p-4 text-center shadow-sm transition-transform hover:-translate-y-0.5"
-            >
-              <div className={`text-4xl font-extrabold leading-none ${k.color}`}>{k.val}</div>
-              <div className="text-xs font-bold text-slate-900 mt-2 uppercase tracking-wide">
-                {k.lbl}
+      {/* Incentivi applicati */}
+      {incentivi.length > 0 && (
+        <FvCard title={tr("Incentivi considerati nello scenario")} className="mt-4">
+          <p className="mb-3 text-sm text-slate-600">{tr("Importi stimati: requisiti, condizioni e capienza fiscale da verificare sul caso concreto.")}</p>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {incentivi.map((inc) => (
+              <div
+                key={inc.codice}
+                className="rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
+                <div className="font-semibold text-sm text-slate-900">{inc.nome}</div>
+                <div className="text-xl font-bold mt-1 text-orange-600 tabular-nums">
+                  {inc.importo_eur != null ? formatEur(inc.importo_eur) : tr("Da verificare")}
+                </div>
               </div>
-              <div className="text-[10px] text-slate-500 mt-1">{k.sub}</div>
-            </div>
-          ))}
-        </div>
-        <div
-          className="rounded-xl p-5 text-center text-white relative overflow-hidden"
-          style={{ background: "#1E3A5F" }}
-        >
-          <div
-            className="absolute -top-1/3 -right-10 w-1/2 h-[160%] pointer-events-none"
-            style={{
-              background:
-                "radial-gradient(circle, rgba(249,115,22,0.2) 0%, transparent 60%)",
-            }}
+            ))}
+          </div>
+        </FvCard>
+      )}
+
+      {/* Il resto serve quando il cliente fa domande: chiuso, per non perdere di vista prezzo e pagamento. */}
+      {!readOnlyMode && <Approfondimento titolo={tr("Confronta con altre configurazioni")}>
+        {!data.analisi_consumi&&!readOnlyMode&&<FvConfrontoVarianti ctx={ctxVarianti} className="mb-4" />}
+        {data.analisi_consumi&&<p className="mb-4 text-sm text-slate-600">{tr("Le configurazioni con quantità, spazio e prezzi del listino si confrontano nella fase Impianto.")}</p>}
+        {baseSimulatore && (
+          <FvSimulatoreInterattivo
+            key={JSON.stringify(baseSimulatore)}
+            base={baseSimulatore}
+            potenzaKwp={data.potenza_kwp}
+            conAccumulo={data.con_accumulo}
+            className="max-md:hidden"
           />
-          <div className="relative text-base sm:text-lg font-bold leading-relaxed">
+        )}
+      </Approfondimento>}
+
+      {cassaAnni.length > 0 && (
+        <Approfondimento titolo={tr("Andamento in 25 anni")}>
+          <CassaCumulataChart cassa={cassaAnni} payback={scenario.payback_anni as number | null} />
+          <p className="mt-3 text-sm leading-relaxed text-slate-700">
             {(() => {
               const spesaLetta = data.analisi_consumi ? riepilogoBollette(data.analisi_consumi).spesaAnnua : null;
               const spesaAnnuaAttuale = spesaLetta ??
@@ -6186,20 +5883,65 @@ function Step6FinanziarioPrivato({
               return bollette25Anni != null ? (
                 <>
                   {tr("Spesa stimata in 25 anni senza impianto:")}{" "}
-                  <strong className="text-orange-400">~{formatEur(bollette25Anni)}</strong> {tr("di")}{" "}
+                  <strong className="text-slate-900">~{formatEur(bollette25Anni)}</strong> {tr("di")}{" "}
                   {spesaLetta != null ? tr("bollette") : tr("acquisti di energia, escluse le quote fisse")} {tr("(variazione ipotizzata")} {new Intl.NumberFormat(intlCampo(), { style: "percent", maximumFractionDigits: 2 }).format(variazione as number)}{tr("/anno, come nel calcolo)")}
                   <br />
                 </>
               ) : null;
             })()}
-            {`${tr("Investimento")} `}<strong className="text-orange-400">{formatEur(investimento)}</strong>.{" "}
-            <strong className="text-emerald-400">{tr("Saldo cumulato stimato a 25 anni: {guadagnoNetto25Anni}", { guadagnoNetto25Anni: formatEur(guadagnoNetto25Anni) })}</strong>.
-          </div>
-          <div className="relative text-sm opacity-85 mt-3">
+            <strong>{tr("Saldo cumulato stimato a 25 anni: {guadagnoNetto25Anni}", { guadagnoNetto25Anni: formatEur(guadagnoNetto25Anni) })}</strong>.
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
             {tr("Stima legata a produzione, consumi, tariffe, manutenzione e benefici fiscali effettivamente utilizzabili.")}
-          </div>
+          </p>
+        </Approfondimento>
+      )}
+
+      <Approfondimento titolo={tr("Cosa succede se cambia il prezzo dell'energia")} className="max-md:hidden">
+      {/* Sensitivity */}
+      <FvCard title={tr("Cosa succede se cambia il prezzo dell'energia")} className="mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <ScenarioBox
+            label={tr("Pessimistico (-15%)")}
+            payback={sens_minus15?.payback_anni}
+            npv={sens_minus15?.npv}
+            icon={<TrendingDown className="h-4 w-4 text-red-600" />}
+          />
+          <ScenarioBox
+            label={tr("Base")}
+            payback={scenario.payback_anni as number | null}
+            npv={scenario.npv_25_anni as number}
+            icon={<Award className="h-4 w-4 text-amber-500" />}
+            highlight
+          />
+          <ScenarioBox
+            label={tr("Ottimistico (+15%)")}
+            payback={sens_plus15?.payback_anni}
+            npv={sens_plus15?.npv}
+            icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
+          />
         </div>
-      </div>
+      </FvCard>
+
+      {/* What-if scenari */}
+      <FvCard title={tr("Se tra 2-3 anni…")} className="mt-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <ScenarioBox
+            label={tr("…compri auto elettrica")}
+            payback={auto_ev?.payback_anni}
+            npv={auto_ev?.npv}
+            subtitle={tr("autoconsumo {valore}%", { valore: numeroIt((auto_ev?.autoconsumo * 100 || 0), 0) })}
+          />
+          <ScenarioBox
+            label={tr("…installi pompa calore")}
+            payback={pdc?.payback_anni}
+            npv={pdc?.npv}
+            subtitle={tr("sostituisci caldaia gas")}
+          />
+        </div>
+      </FvCard>
+
+      </Approfondimento>
 
       <div className="text-right mt-4">
         <button
@@ -6224,6 +5966,43 @@ function Step6FinanziarioPrivato({
 //   src/components/fotovoltaico/CassaCumulataChart.tsx
 // Refactor 2026-05-10.
 // ─────────────────────────────────────────────────────────────────────────────
+function Approfondimento({ titolo, className, children }: { titolo: string; className?: string; children: React.ReactNode }) {
+  return (
+    <details className={`mt-3 rounded-xl border border-slate-200 bg-white ${className ?? ""}`}>
+      <summary className="cursor-pointer px-4 py-3 text-sm font-semibold text-slate-800">{titolo}</summary>
+      <div className="px-4 pb-4">{children}</div>
+    </details>
+  );
+}
+
+const sceltaImpianto = (attiva: boolean) =>
+  `flex w-full items-start gap-3 rounded-xl border-2 p-3 text-left text-sm transition-colors disabled:cursor-not-allowed ${attiva
+    ? "border-emerald-700 bg-emerald-50 text-slate-900"
+    : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 disabled:opacity-60 disabled:hover:border-slate-200"}`;
+
+function CambiaPrezzoFv({ onClick, prezzo }: { onClick: () => void; prezzo?: number }) {
+  const t = useT();
+  const cambia = <button type="button" className="tap-compact text-xs font-semibold text-orange-700 underline underline-offset-2" onClick={onClick}>{t("Cambia prezzo o sconto")}</button>;
+  if (prezzo == null) return cambia;
+  return (
+    <div className="mb-3 flex flex-wrap items-baseline gap-x-3 text-sm text-slate-600">
+      <span>{t("Prezzo dell'impianto")} <strong className="tabular-nums text-slate-900">{formattaEuro(prezzo, 2)}</strong> + IVA</span>
+      {cambia}
+    </div>
+  );
+}
+
+function NumeroFinanza({ etichetta, valore, nota, evidenza, azione }: { etichetta: string; valore: string; nota?: string; evidenza?: boolean; azione?: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xs text-slate-500">{etichetta}</div>
+      <div className={`text-2xl font-bold tabular-nums max-sm:text-xl ${evidenza ? "text-orange-700" : "text-slate-900"}`}>{valore}</div>
+      {nota && <div className="text-xs text-slate-500">{nota}</div>}
+      {azione}
+    </div>
+  );
+}
+
 function ScenarioBox({
   label,
   payback,
@@ -6252,10 +6031,10 @@ function ScenarioBox({
       </div>
       <div className="mt-2 space-y-0.5">
         <div className="text-sm">
-          {t("Payback:")} <strong className="tabular-nums">{payback ?? "—"} {t("anni")}</strong>
+          {t("Rientro in")} <strong className="tabular-nums">{payback ?? "—"} {t("anni")}</strong>
         </div>
         <div className="text-sm">
-          {t("NPV:")}{" "}
+          {t("Guadagno a 25 anni, in valore di oggi:")}{" "}
           <strong className="tabular-nums">
             € {(npv ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 0 })}
           </strong>
@@ -6300,13 +6079,13 @@ export function FvControlloEconomico({
         <div className="space-y-3">
           <p>{guard.nextAction}</p>
           {/* Telefono: i margini si guardano dal computer. */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs max-md:hidden">
+          <div className="grid grid-cols-3 gap-2 text-xs max-md:hidden">
             <div className="rounded-md bg-white/70 p-2">
               <div className="text-slate-500">{t("Margine reale")}</div>
               <div className="font-bold text-slate-900">
-                {guard.metrics.margine_pct != null ? `${(guard.metrics.margine_pct * 100).toFixed(1)}%` : "—"}
+                {guard.metrics.margine_pct != null ? `${numeroIt((guard.metrics.margine_pct * 100), 1)}%` : "—"}
                 {guard.metrics.margine_target_pct != null && (
-                  <span className="font-medium text-slate-500">{" "}{t("/ target {valore}%", { valore: (guard.metrics.margine_target_pct * 100).toFixed(0) })}</span>
+                  <span className="font-medium text-slate-500">{" "}{t("/ obiettivo {valore}%", { valore: numeroIt((guard.metrics.margine_target_pct * 100), 0) })}</span>
                 )}
               </div>
             </div>
@@ -6317,15 +6096,9 @@ export function FvControlloEconomico({
               </div>
             </div>
             <div className="rounded-md bg-white/70 p-2">
-              <div className="text-slate-500">{t("CPL massimo")}</div>
+              <div className="text-slate-500">{t("Spesa massima per un contatto")}</div>
               <div className="font-bold text-slate-900">
                 {guard.metrics.cpl_max_sostenibile != null ? formatEur(guard.metrics.cpl_max_sostenibile) : "—"}
-              </div>
-            </div>
-            <div className="rounded-md bg-white/70 p-2">
-              <div className="text-slate-500">{t("Rata meno risparmio")}</div>
-              <div className="font-bold text-slate-900">
-                {guard.metrics.costo_netto_mensile != null ? `${formatEur(guard.metrics.costo_netto_mensile)}/mese` : "—"}
               </div>
             </div>
           </div>
@@ -6349,14 +6122,17 @@ export function FvControlloEconomico({
 // ============================================================================
 export function Step7VistaImpresa({
   scenario,
+  template,
 }: {
   progettoId: string;
   scenario: Record<string, unknown> | null;
+  template?: Record<string, unknown> | null;
 }) {
   const t = useT();
   const puoVedereImpresa = usePuoVedereImpresa();
   const costi = scenario?.costi as
     | {
+        prezzo_vendita_netto?: number;
         costo_totale_netto?: number;
         prezzo_vendita_iva_inclusa?: number;
         margine_eur?: number | null;
@@ -6368,6 +6144,16 @@ export function Step7VistaImpresa({
   // Senza costi d'acquisto (listino senza prezzi, kit, prezzo a corpo) il margine
   // non si conosce: «n.d.» invece di un numero inventato.
   const nd = Boolean(costi?.costi_incompleti);
+  const guard = costi ? calcolaFvEconomicsGuard({
+    prezzo_vendita_netto: costi.prezzo_vendita_netto ?? null,
+    costo_totale_netto: costi.costo_totale_netto ?? null,
+    margine_eur: costi.margine_eur ?? null,
+    margine_pct: costi.margine_pct ?? null,
+    costi_incompleti: nd,
+    margine_target_pct: Number(template?.margine_target_pct ?? 0.35) || 0.35,
+    cpl_max_sostenibile: Number(template?.cpl_max_sostenibile ?? 120) || 120,
+    payback_anni: (scenario?.payback_anni as number | null) ?? null,
+  }) : null;
   const euro = (v: number | null | undefined) =>
     (v ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 0 });
 
@@ -6417,11 +6203,15 @@ export function Step7VistaImpresa({
         />
         <FvKpi
           label={t("Margine %")}
-          value={nd || costi?.margine_pct == null ? "n.d." : `${(costi.margine_pct * 100).toFixed(1)}`}
+          value={nd || costi?.margine_pct == null ? "n.d." : `${numeroIt((costi.margine_pct * 100), 1)}`}
           unit="%"
           variant="orange"
         />
       </div>
+
+      {guard && <FvControlloEconomico guard={guard}
+        variant={guard.status === "blocked" ? "error" : guard.status === "review" ? "warn" : "success"}
+        title={guard.status === "blocked" ? t("Margine da sistemare") : guard.status === "review" ? t("Economia da rivedere") : t("Margine in linea")} />}
 
       {nd && (
         <div className="mb-4">
@@ -6434,13 +6224,13 @@ export function Step7VistaImpresa({
       {/* Telefono: i numeri sopra bastano; le due spiegazioni restano al computer. */}
       <div className="max-md:hidden">
         <FvCallout variant="info" title={t("Vista riservata venditore + Titolare")}>
-          {t("Questa schermata non viene mai esportata né inviata al cliente. I numeri qui sono interni all'impresa: margini, allocazione squadra, costi reali. Il cliente vede solo la fase 6.")}
+          {t("Questa schermata non viene mai esportata né inviata al cliente. I numeri qui sono interni all'impresa: margini, allocazione squadra, costi reali. Il cliente vede solo la fase 5.")}
         </FvCallout>
       </div>
 
       <FvCard title={t("Modifiche componenti & manodopera")} className="mt-4 max-md:hidden">
         <p className="text-sm text-slate-600 mb-3">
-          {t("Per modificare componenti, manodopera o servizi torna alla")} <strong>{t("Fase 5")}</strong>{t(". Le modifiche al margine per singolo componente saranno disponibili nella pagina")} <strong>{t("Dettaglio progetto")}</strong> {t("dopo l'emissione.")}
+          {t("Per modificare componenti, manodopera o servizi torna alla")} <strong>{t("Fase 4")}</strong>{t(". Le modifiche al margine per singolo componente saranno disponibili nella pagina")} <strong>{t("Dettaglio progetto")}</strong> {t("dopo l'emissione.")}
         </p>
       </FvCard>
     </>
@@ -6486,7 +6276,7 @@ function Step8Genera({
         title={t("Genera preventivo professionale")}
         subtitle={
           <>
-            {t("Riepilogo finale e generazione del")} <strong>{t("preventivo HTML configurabile")}</strong> {t("(cover, viste tetto, componenti, produzione, flussi energetici, risparmio, costi futuri, piano economico, cassa 25 anni, CO₂, garanzie, iter pratiche, FAQ, firma). Apribile nel browser e stampabile come PDF con un click.")}
+            {t("Riepilogo finale e generazione del")} <strong>{t("preventivo")}</strong> {t("da stampare, inviare o far firmare.")}
           </>
         }
       />
@@ -6503,10 +6293,14 @@ function Step8Genera({
       {!readOnly && (
         <div className="mb-3">
           <CondizioniDelPreventivoCard
-            progetto={{ condizioni_nel_pdf: data.condizioni_nel_pdf, condizioni_testo: data.condizioni_testo }}
+            progetto={{ condizioni_nel_pdf: data.condizioni_nel_pdf, condizioni_testo: data.condizioni_testo, contratto_valori: data.contratto_valori,
+              condizioni_origine: data.condizioni_origine }}
+            datiPreventivo={{ indirizzo: data.indirizzo, comune: data.comune, provincia: data.provincia, cap: data.cap }}
             onChange={(patch) => {
               if ("condizioni_nel_pdf" in patch) update("condizioni_nel_pdf", patch.condizioni_nel_pdf ?? null);
               if ("condizioni_testo" in patch) update("condizioni_testo", patch.condizioni_testo ?? null);
+              if ("contratto_valori" in patch) update("contratto_valori", patch.contratto_valori ?? null);
+              if ("condizioni_origine" in patch) update("condizioni_origine", patch.condizioni_origine ?? null);
             }}
             testoDelModello={condizioniDelModello}
             modelloAssociatoId={modelloCondizioniId}
@@ -6523,7 +6317,7 @@ function Step8Genera({
             {t("Pronto a generare il preventivo")}
           </h3>
           <p className="text-sm text-slate-500 max-w-md mx-auto max-md:hidden">
-            {t("Genereremo un documento")} <strong>{t("print-ready A4")}</strong> {t("con tutti i dati reali del progetto, grafici inline, viste satellitari del tetto, calcoli finanziari completi e pagina firma cliente. Tempo stimato: 5 secondi.")}
+            {t("Il documento esce con prodotti, tetto, risparmio, pagamento e pagina per la firma.")}
           </p>
           <button
             type="button"
@@ -6551,12 +6345,6 @@ function Step8Genera({
         </div>
       </FvCard>
 
-      <div className="max-md:hidden">
-        <FvCallout variant="success" title={t("Tutto pronto per la generazione finale")}>
-          {t("Il preventivo verrà salvato nello storage e diventa scaricabile dalla scheda")} <strong>{t("Preventivo")}</strong>
-          {t("del dettaglio progetto. Potrai aprirlo nel browser (\"Apri preventivo\") oppure stamparlo direttamente in PDF (\"Apri e stampa subito\").")}
-        </FvCallout>
-      </div>
     </>
   );
 }

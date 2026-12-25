@@ -8,6 +8,10 @@
  * attesi in «db» sono quelli che ha restituito la funzione SQL. Se la pagina
  * cambia regola, questo test si rompe e ricorda di cambiare anche la funzione
  * (e viceversa).
+ *
+ * Dal 23/12/2026 la scala conta anche la merce arrivata senza ordine e quella
+ * presa dalla scorta: pagina e database si confrontano, combinazione per
+ * combinazione, in magazzinoStatoMerceSql.test.ts.
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";

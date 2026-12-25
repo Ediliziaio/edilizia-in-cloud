@@ -9,6 +9,8 @@
  *
  * MP-AIE-03 — chiude il GAP "i componenti UI esistono ma non sono mai mountati".
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Sparkles } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { ActionProposalsList } from "@/components/ai/ActionProposals/ActionProposalsList";
@@ -16,11 +18,12 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function AzioniProposteAi() {
   const t = useT();
+  const telefono = useIsMobile();
   return (
-    <div className="p-4 md:p-6 max-w-screen-xl mx-auto space-y-4">
-      <div className="flex items-start gap-3">
-        <div className="shrink-0 h-10 w-10 rounded-lg bg-violet-100 dark:bg-violet-900/30 flex items-center justify-center">
-          <Sparkles className="h-5 w-5 text-violet-600 dark:text-violet-400" />
+    <div className="p-4 max-md:space-y-3 max-md:p-0 md:p-6 max-w-screen-xl mx-auto space-y-4">
+      {telefono ? <TestataScheda titolo={t("Azioni proposte da AI")} icona={Sparkles} /> : <div className="flex items-start gap-3">
+        <div className="shrink-0 h-10 w-10 rounded-lg bg-orange-50 dark:bg-orange-500/15 flex items-center justify-center">
+          <Sparkles className="h-5 w-5 text-orange-600 dark:text-orange-300" />
         </div>
         <div>
           <h1 className="text-2xl font-bold">{t("Azioni proposte da AI")}</h1>
@@ -28,7 +31,7 @@ export default function AzioniProposteAi() {
             {t("Silvio e le personas AI propongono azioni che richiedono il tuo OK. Approva o rifiuta dal pannello qui sotto. Le azioni rifiutate alimentano il self-learning loop per migliorare i prossimi suggerimenti.")}
           </p>
         </div>
-      </div>
+      </div>}
 
       <Card>
         <CardHeader className="pb-2">

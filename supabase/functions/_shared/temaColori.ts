@@ -104,6 +104,9 @@ export function rgbElenco(hex: string): string {
  */
 export const COLORE_DI_FABBRICA_MARCHIO = "#1E40AF";
 
+/** Il colore con cui nasce `anagrafica_azienda.colore_primario`, quello delle fatture: neanche questo è una scelta. */
+export const COLORE_FATTURA_DI_SERIE = "#0EA5E9";
+
 /** Il colore del marchio, solo se l'azienda l'ha scelto davvero. */
 export function marchioScelto(delMarchio: unknown): string | null {
   const marchio = normalizzaHex(delMarchio);
@@ -121,4 +124,35 @@ export function coloreDelDocumento(delModello: unknown, delMarchio: unknown, diF
   const modello = normalizzaHex(delModello);
   const scelto = modello && modello !== normalizzaHex(diFabbrica) ? modello : null;
   return scelto ?? marchioScelto(delMarchio) ?? modello;
+}
+
+/**
+ * Il «Colore dei bottoni e delle evidenze» dell'azienda, per un documento che non ne sceglie uno suo.
+ * Accompagna solo il colore del marchio: un modello con un principale tutto suo (verde in un'azienda blu
+ * e arancione) resta della sua tinta. Vuoto = il documento resta com'era.
+ */
+export function secondarioDelMarchio(delModello: unknown, delMarchio: unknown, secondario: unknown, diFabbrica: string): string | null {
+  const modello = normalizzaHex(delModello);
+  const segueIlMarchio = !modello || modello === normalizzaHex(diFabbrica) || modello === normalizzaHex(delMarchio);
+  return segueIlMarchio ? normalizzaHex(secondario) : null;
+}
+
+/** I colori con cui nasce `fv_template_pdf`: se il modello li ha ancora, nessuno li ha scelti. */
+export const COLORI_DI_FABBRICA_FV = { primario: "#1E3A5F", accento: "#F97316" } as const;
+
+/** I due colori del preventivo fotovoltaico, uguali nel PDF del server e nelle anteprime dell'editor. */
+export function coloriFotovoltaico(
+  modello: { colore_primario?: unknown; colore_accento?: unknown } | null | undefined,
+  azienda: { brand_primary_color?: unknown; brand_secondary_color?: unknown } | null | undefined,
+): { colore_primario: string | null; colore_accento: string | null } {
+  const accento = normalizzaHex(modello?.colore_accento);
+  const scelto = accento && accento !== COLORI_DI_FABBRICA_FV.accento ? accento : null;
+  const marchio = secondarioDelMarchio(
+    modello?.colore_primario, azienda?.brand_primary_color, azienda?.brand_secondary_color, COLORI_DI_FABBRICA_FV.primario,
+  );
+  return {
+    colore_primario: coloreDelDocumento(modello?.colore_primario, azienda?.brand_primary_color, COLORI_DI_FABBRICA_FV.primario),
+    // L'accento scrive occhielli e numeri sul bianco: un secondario chiaro si scurisce finché si legge.
+    colore_accento: scelto ?? (marchio ? testoSuChiaro(marchio, "#FFFFFF", 3) : accento),
+  };
 }

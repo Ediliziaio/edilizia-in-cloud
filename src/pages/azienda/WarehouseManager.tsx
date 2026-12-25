@@ -18,6 +18,8 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -104,6 +106,7 @@ const emptyForm = (): WarehouseInsert => ({
 
 export default function WarehouseManager() {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   // Amministratore dell'azienda su cui si lavora (anche via accesso
   // multi-azienda) o super admin, come decide usePermissions: il ruolo grezzo
@@ -177,7 +180,8 @@ export default function WarehouseManager() {
   if (isRoleLoading) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
+        {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} />}
+        <div className="flex items-center gap-4 max-md:hidden">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -201,7 +205,8 @@ export default function WarehouseManager() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
+        {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} />}
+        <div className="flex items-center gap-4 max-md:hidden">
           <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -319,7 +324,8 @@ export default function WarehouseManager() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <div className="flex items-center gap-2 sm:gap-4">
+      {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} nuovo={{ etichetta: t("Nuovo magazzino"), onClick: openCreate }} />}
+      <div className="flex items-center gap-2 sm:gap-4 max-md:hidden">
         <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Indietro")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
@@ -450,14 +456,15 @@ export default function WarehouseManager() {
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-2 border-t flex-wrap">
-                  <Button variant="outline" size="sm" onClick={() => openEdit(w)}>
+                <div className="flex items-center gap-2 pt-2 border-t flex-wrap max-sm:gap-1.5">
+                  <Button variant="outline" size="sm" className="max-sm:px-2.5 max-sm:[&_svg]:hidden" onClick={() => openEdit(w)}>
                     <Pencil className="h-3.5 w-3.5 mr-1" />
                     {t("Modifica")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
+                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
                     onClick={() => setZoneTarget(w)}
                     title={t("Carica planimetria e gestisci zone operative")}
                   >
@@ -467,6 +474,7 @@ export default function WarehouseManager() {
                   <Button
                     variant="outline"
                     size="sm"
+                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
                     onClick={() => setAssignTarget(w)}
                     title={t("Gestisci magazzinieri assegnati a questo magazzino")}
                   >

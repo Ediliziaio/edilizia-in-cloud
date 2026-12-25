@@ -130,10 +130,20 @@ Deno.serve(async (req) => {
     const tutti = body.all === true;
 
     // Caselle collegate visibili all'utente (RLS): raggruppate per dominio.
-    const { data: conns } = await userClient
-      .from("email_oauth_connections")
-      .select("email_address, company_id, provider, imap_host, smtp_host, is_pec")
-      .limit(50);
+    const COLONNE = "email_address, company_id, provider, imap_host, smtp_host, is_pec";
+    let conns: unknown[] | null = null;
+    // Superadmin: le caselle di tutto il team della piattaforma. Chi può vederle lo decide la funzione SQL.
+    if (body.piattaforma === true) {
+      const { data: team, error: teamErr } = await userClient.rpc("admin_caselle_piattaforma");
+      if (teamErr) return json({ error: "Riservato al superadmin" }, 403, cors);
+      const ids = ((team ?? []) as { id: string }[]).map((c) => c.id).slice(0, 50);
+      const { data, error } = await supabase.from("email_oauth_connections").select(COLONNE).in("id", ids);
+      if (error) throw error;
+      conns = data;
+    } else {
+      const { data } = await userClient.from("email_oauth_connections").select(COLONNE).limit(50);
+      conns = data;
+    }
     const companyId: string | null = (conns as any[])?.[0]?.company_id ?? null;
     const { data: activeCompany, error: companyError } = await userClient.rpc("get_effective_company_id");
     if (companyError || typeof activeCompany !== "string") return json({ error: "Azienda non verificabile" }, 503, cors);

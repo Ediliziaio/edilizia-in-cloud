@@ -1,3 +1,5 @@
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { NuovaRitenutaDialog } from "@/components/ritenute/NuovaRitenutaDialog";
 // ============================================================================
 // Ritenute di Garanzia — il registro dei soldi parcheggiati (capp. 29, 73-74)
@@ -222,23 +224,23 @@ function RitenuteContent() {
       />
     );
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <FiscalSectionHeader
         title={t("Ritenute di garanzia")}
         description={t("Garanzie contrattuali, non ritenute fiscali. Saldi aperti di tutti gli anni; svincoli dell’anno selezionato.")}
         actions={
           <Button
             size="sm"
+            className={BOTTONE_NUOVO}
             disabled={!canEdit}
             onClick={() => setNuovaOpen(true)}
-            className="bg-orange-500 text-white hover:bg-orange-600"
           >
-            <Plus className="mr-1 h-4 w-4" />
+            <Plus className="h-3.5 w-3.5" />
             {t("Nuova ritenuta")}
           </Button>
         }
       />
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
         <FiscalMetric
           label={t("Trattenuto a te")}
           value={money(trattenutoAttivo)}
@@ -307,50 +309,28 @@ function RitenuteContent() {
           description={t("Svincolo dichiarato a tuo favore, non prova d’incasso")}
         />
       </div>
-      <details className="rounded-xl border bg-white p-4">
-        <summary className="cursor-pointer text-sm font-medium">
+      <details className="text-xs text-muted-foreground">
+        <summary className="w-fit cursor-pointer font-medium hover:text-foreground">
           {t("Criteri di lettura e verifica")}
         </summary>
-        <p className="mt-3 text-sm text-muted-foreground">
+        <p className="mt-1.5 leading-relaxed">
+          {t("I riepiloghi mantengono il loro periodo di riferimento; i filtri cambiano solo l’elenco.")}{" "}
           {t("Le garanzie aperte sono mostrate per tutti gli anni; il riepilogo svincoli riguarda l’anno selezionato. Importi, durata e percentuali dipendono dal contratto. Lo svincolo non prova l’incasso e non genera un movimento bancario. Ogni svincolo richiede data, riferimento verificato e conferma esplicita, conservando lo storico delle modifiche. Il conteggio nei filtri comprende anche le garanzie già svincolate o perse, escluse dai saldi aperti.")}
         </p>
       </details>
 
-      {/* Selettore direzione + tabella */}
-      <div
-        role="group"
-        aria-label={t("Direzione delle garanzie")}
-        className="flex flex-wrap items-center gap-2"
-      >
-        {(
-          [
-            ["attiva", t("Trattenute a te ({n})", { n: attive.length })],
-            ["passiva", t("Ai subappaltatori ({n})", { n: passive.length })],
-          ] as const
-        ).map(([val, label]) => (
-          <Button
-            key={val}
-            type="button"
-            variant={direzione === val ? "default" : "outline"}
-            aria-pressed={direzione === val}
-            onClick={() =>
-              applyFilter({
-                direzione: val,
-                stato_ritenute: "tutti",
-                scadenza_ritenute: "tutte",
-              })
-            }
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-
+      {/* Di chi sono le garanzie, ricerca, filtri e colonne: una riga sola. */}
       <div className="flex flex-wrap items-center gap-2">
+        <VisteElenco label={t("Direzione delle garanzie")} valore={direzione}
+          onCambia={(val) => applyFilter({ direzione: val, stato_ritenute: "tutti", scadenza_ritenute: "tutte" })}
+          viste={[
+            { id: "attiva", nome: t("Trattenute a te ({n})", { n: attive.length }) },
+            { id: "passiva", nome: t("Ai subappaltatori ({n})", { n: passive.length }) },
+          ]} />
         <Input
           aria-label={t("Cerca nelle garanzie")}
           placeholder={t("Commessa o controparte…")}
-          className="min-w-48 flex-1"
+          className="h-8 min-w-32 flex-1 basis-32 text-xs sm:max-w-72"
           value={search}
           onChange={(e) => {
             period.set({ q_ritenute: e.target.value }, true);
@@ -386,6 +366,8 @@ function RitenuteContent() {
         {(search || status !== "tutti" || due !== "tutte") && (
           <Button
             variant="ghost"
+            size="sm"
+            className="h-8 px-2 text-xs"
             onClick={() =>
               applyFilter({
                 q_ritenute: "",
@@ -397,13 +379,7 @@ function RitenuteContent() {
             {t("Azzera filtri")}
           </Button>
         )}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {t("I riepiloghi mantengono il loro periodo di riferimento; i filtri cambiano solo l’elenco.")}
-      </p>
-
-      <div className="flex justify-end">
-        <SceltaColonne colonne={colonneRit.scelta} compatto />
+        <div className="ml-auto"><SceltaColonne colonne={colonneRit.scelta} compatto /></div>
       </div>
       <Card className="overflow-hidden rounded-xl bg-white shadow-none">
         <CardContent className="p-0">
@@ -454,7 +430,7 @@ function RitenuteContent() {
                   return (
                     <TableRow
                       key={r.id}
-                      className={scaduta ? "bg-orange-50/60" : undefined}
+                      className={scaduta ? "bg-amber-50/60" : undefined}
                     >
                       {colonneRit.celle({
                         controparte: (
@@ -501,7 +477,7 @@ function RitenuteContent() {
                         svincolo: (
                       <TableCell
                         className={
-                          scaduta ? "font-medium text-orange-700" : undefined
+                          scaduta ? "font-medium text-amber-700" : undefined
                         }
                       >
                         {r.data_svincolo_prevista

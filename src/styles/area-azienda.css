@@ -1,0 +1,306 @@
+/* Aspetto comune dell'area azienda: gli stessi colori, schede, pulsanti e riquadri di Centralino e
+   Agenti AI in tutte le pagine. La classe `eic-azienda` sta sul <body> (la mette CompanyLayout), così
+   vale anche per finestre e menu, che stanno fuori dalla pagina. Gli altri ambienti non cambiano.
+   Blu e arancione arrivano sempre dal marchio dell'azienda (--brand-*, lib/brandTheme.ts); dopo la
+   virgola c'è il colore di EdiliziaInCloud. */
+.eic-azienda {
+  --primary: var(--brand-navy-tinta, 213 60%) 26%; --primary-foreground: 0 0% 100%; --ring: var(--brand-navy-tinta, 213 60%) 40%;
+  --chart-1: var(--brand-navy-tinta, 213 60%) 34%; --chart-4: 217 14% 50%;
+  --testo-bottoni: hsl(var(--brand-testo, 0 0% 100%));
+  --blu: rgb(var(--brand-navy, 27 63 107));
+  --scelta-fondo: rgb(var(--brand-orange-50, 255 247 237)); --scelta-bordo: rgb(var(--brand-orange-200, 254 215 170)); --scelta-testo: rgb(var(--brand-orange-700, 194 65 12));
+  --vetro: #fff; --vetro-bordo: #e2e8f0; --vetro-ombra: none;
+  --tono-blu-50: var(--brand-blu-50, 241 244 248);
+  --tono-blu-100: var(--brand-blu-100, 226 233 242);
+  --tono-blu-200: var(--brand-blu-200, 203 214 229);
+  --tono-blu-300: var(--brand-blu-300, 163 181 205);
+  --tono-blu-400: var(--brand-blu-400, 110 136 171);
+  --tono-blu-500: var(--brand-blu-500, 58 94 143);
+  --tono-blu-600: var(--brand-blu-600, 38 77 124);
+  --tono-blu-700: var(--brand-blu-700, 27 63 107);
+  --tono-blu-800: var(--brand-blu-800, 22 52 90);
+  --tono-blu-900: var(--brand-blu-900, 18 43 74);
+  --tono-blu-950: var(--brand-blu-950, 11 27 48);
+  --tono-cielo-50: var(--brand-blu-50, 241 244 248);
+  --tono-cielo-100: var(--brand-blu-100, 226 233 242);
+  --tono-cielo-200: var(--brand-blu-200, 203 214 229);
+  --tono-cielo-300: var(--brand-blu-300, 163 181 205);
+  --tono-cielo-400: var(--brand-blu-400, 110 136 171);
+  --tono-cielo-500: var(--brand-blu-400, 110 136 171);
+  --tono-cielo-600: var(--brand-blu-500, 58 94 143);
+  --tono-cielo-700: var(--brand-blu-600, 38 77 124);
+  --tono-cielo-800: var(--brand-blu-700, 27 63 107);
+  --tono-cielo-900: var(--brand-blu-800, 22 52 90);
+  --tono-cielo-950: var(--brand-blu-950, 11 27 48);
+  --tono-ardesia-50: 245 246 249;
+  --tono-ardesia-100: 233 236 241;
+  --tono-ardesia-200: 213 218 227;
+  --tono-ardesia-300: 178 186 199;
+  --tono-ardesia-400: 130 141 159;
+  --tono-ardesia-500: 96 108 128;
+  --tono-ardesia-600: 75 87 107;
+  --tono-ardesia-700: 59 70 89;
+  --tono-ardesia-800: 45 55 72;
+  --tono-ardesia-900: 33 41 55;
+  --tono-ardesia-950: 17 22 31;
+}
+.dark .eic-azienda {
+  --primary: var(--brand-navy-tinta, 214 48%) 84%; --primary-foreground: var(--brand-navy-tinta, 213 60%) 16%; --ring: var(--brand-navy-tinta, 214 48%) 70%;
+  --chart-1: var(--brand-navy-tinta, 214 48%) 68%; --chart-4: 217 14% 66%;
+  --blu: hsl(var(--primary)); --sidebar-primary: var(--brand-navy-tinta, 214 48%) 78%; --sidebar-primary-foreground: var(--brand-navy-tinta, 213 60%) 16%;
+  --scelta-fondo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 16%, #19191b); --scelta-bordo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 42%, #19191b); --scelta-testo: rgb(var(--brand-orange-300, 253 186 116));
+  --vetro: rgb(255 255 255 / 0.06); --vetro-bordo: rgb(255 255 255 / 0.12);
+}
+
+/* Pulsante principale: uno solo, arancione, piatto. Vale per i bottoni «default» (chi ha un colore suo,
+   verde per confermare o rosso per eliminare, non ha più la classe bg-primary e resta com'è). */
+.eic-azienda [data-ui="button"].bg-primary,
+.eic-azienda [data-ui="button"][data-variant="brand"],
+.eic-azienda :is([data-ui="button"], button, a):is(.bg-blue-600, .bg-blue-700):not([aria-pressed], [aria-checked], [role="tab"], [role="checkbox"]),
+.eic-azienda :is(.bg-gradient-to-br, .bg-gradient-to-r):is(.from-orange-500, .from-orange-600, .from-eic-orange):not([class*="bg-clip-text"], [class*="from-orange-500/"], [class*="from-orange-600/"], [class*="to-orange-500/"]),
+.eic-azienda .from-orange-500.to-eic-amber {
+  background-color: transparent; color: var(--testo-bottoni); --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000;
+  background-image: linear-gradient(135deg, rgb(var(--brand-accent-dark, 221 90 12)), rgb(var(--brand-accent, 238 125 20)));
+}
+.eic-azienda [data-ui="button"].bg-primary:hover,
+.eic-azienda [data-ui="button"][data-variant="brand"]:hover {
+  background-image: linear-gradient(135deg, rgb(var(--brand-accent-deep, 201 79 8)), rgb(var(--brand-accent-dark, 221 111 13)));
+}
+/* Lo stesso bottone usato come scelta fra più opzioni (premuto): arancione chiaro, come le schede. */
+.eic-azienda [data-ui="button"]:is([aria-pressed="true"], [data-variant="scelta"]):not([class*="bg-emerald-"], [class*="bg-green-"], [class*="bg-red-"], .bg-destructive) {
+  border: 1px solid var(--scelta-bordo); background: var(--scelta-fondo); color: var(--scelta-testo);
+}
+
+/* Riquadri: bianchi, bordo sottile, senza ombra. Si azzera solo l'ombra di Tailwind (--tw-shadow):
+   con `box-shadow: none` sparirebbero anche gli anelli `ring-*` del focus e della selezione. */
+.eic-azienda [data-ui="card"], .eic-azienda main :is(section, div).bg-card { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+.eic-azienda [data-ui="card"] { border-radius: 0.75rem; }
+.eic-azienda .commessa-elevated .bg-card { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+
+/* Barre delle schede: la stessa di Commesse e Centralino. Sul telefono restano le pillole di tabs.tsx. */
+@media (min-width: 640px) {
+  .eic-azienda [data-ui="tabs-list"]:not(.eic-workspace-tabs) {
+    height: auto; min-height: 0; gap: 0.25rem; padding: 0.25rem;
+    border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: var(--vetro); box-shadow: none;
+  }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab) {
+    border: 1px solid transparent; border-radius: 0.55rem; background: transparent; --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; color: #64748b; font-weight: 600;
+  }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab):hover { background: rgb(100 116 139 / 0.09); color: hsl(var(--foreground)); }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"] {
+    border-color: rgb(var(--brand-orange-100, 255 237 213)); background: var(--scelta-fondo); color: var(--blu); font-weight: 700;
+  }
+  .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"]::after { content: none; }
+  .eic-azienda [data-ui="tabs-trigger"][data-state="active"] > svg { color: rgb(var(--brand-accent, 249 115 22)); }
+  .dark .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab) { color: #b4c0d0; }
+  .dark .eic-azienda [data-ui="tabs-trigger"]:not(.eic-workspace-tab)[data-state="active"] { border-color: var(--scelta-bordo); color: #fff; }
+  /* L'icona accanto al nome della pagina, piccola e leggera come in Centralino. */
+  .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber {
+    display: grid !important; place-items: center; flex: none; width: 2.125rem; height: 2.125rem; border-radius: 0.6rem; padding: 0;
+  }
+  .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber > svg { width: 1.0625rem; height: 1.0625rem; stroke-width: 1.75; }
+}
+/* Dove da telefono il titolo non si vede (lo dicono le pillole), l'icona da sola non dice niente. */
+@media (max-width: 767.98px) {
+  .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber.icona-solo-computer { display: none !important; }
+}
+
+/* Riepilogo con i numeri della pagina: prima un blocco blu scuro con scritte bianche, ora un pannello
+   chiaro. I pezzi interni usavano bianco e azzurrini trasparenti: qui prendono i toni leggibili sul chiaro. */
+.eic-riepilogo { border: 1px solid var(--vetro-bordo, #e2e8f0); border-radius: 0.75rem; background: var(--vetro, #fff); color: hsl(var(--foreground)); box-shadow: none; }
+
+/* Riquadri coi numeri dentro il pannello bianco del riepilogo commesse: fondo appena tinto del blu del marchio,
+   senza bordo, così si staccano dal bianco; l'icona, arancione del marchio, sta in un tassello bianco. */
+.riquadro-riepilogo { --muted-foreground: 215 19% 35%; display: flex; min-width: 0; flex-direction: column; border-radius: 0.625rem; background: hsl(var(--brand-navy-tinta, 213 60%) 96.5%); padding: 0.5rem 0.625rem; }
+.riquadro-riepilogo-icona { display: flex; flex: none; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; border-radius: 0.5rem; background: #fff; color: rgb(var(--brand-accent, 249 115 22)); }
+.riquadro-riepilogo-icona > svg { width: 0.875rem; height: 0.875rem; }
+.dark .riquadro-riepilogo { --muted-foreground: 215 18% 74%; background: hsl(var(--primary) / 0.08); }
+.dark .riquadro-numero { border-color: rgb(255 255 255 / 0.1); }
+.dark .riquadro-riepilogo-icona { background: rgb(255 255 255 / 0.08); }
+/* Lo stesso riquadro nella singola commessa: nome, cifra e nota a sinistra, cerchio a destra. Se il riquadro è
+   stretto (tablet) il nome e la nota prendono tutta la larghezza e il cerchio sta solo accanto alla cifra.
+   Quando si apre qualcosa al clic, al passaggio si vede solo il bordo: fondo e icona restano fermi. */
+.riquadro-numero { container-type: inline-size; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.625rem; align-content: start; border: 1px solid hsl(var(--brand-navy-tinta, 213 60%) 90%); text-align: left; }
+.riquadro-numero > :is(.riquadro-numero-nome, .riquadro-numero-cifra, .riquadro-numero-nota) { grid-column: 1; min-width: 0; }
+.riquadro-numero:not(:has(> .cerchio-numero)) > :is(.riquadro-numero-nome, .riquadro-numero-cifra, .riquadro-numero-nota) { grid-column: 1 / -1; }
+.riquadro-numero > .cerchio-numero { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.cerchio-numero { container-type: inline-size; width: 3.5rem; height: 3.5rem; }
+.cerchio-numero-testo { font-size: 25cqw; }
+.cerchio-numero-testo[data-lungo="1"] { font-size: 19.6cqw; }
+.cerchio-numero-testo[data-lungo="2"] { font-size: 16cqw; }
+@container (max-width: 290px) { .riquadro-numero > .riquadro-numero-nome > svg { display: none; } }
+@container (max-width: 230px) {
+  .riquadro-numero > :is(.riquadro-numero-nome, .riquadro-numero-nota) { grid-column: 1 / -1; }
+  .riquadro-numero > .cerchio-numero { grid-row: 2; width: 3rem; height: 3rem; }
+  .riquadro-numero > .riquadro-numero-cifra { align-self: center; }
+}
+@media (max-width: 639.98px) {
+  .riquadro-numero { padding-block: 0.3125rem; }
+  .riquadro-numero > .cerchio-numero { width: 3rem; height: 3rem; }
+}
+button.riquadro-numero { transition: border-color 0.15s; }
+button.riquadro-numero:hover, .riquadro-numero:has(> .riquadro-numero-azione:hover) { border-color: rgb(var(--brand-accent, 249 115 22) / 0.55); }
+button.riquadro-numero:focus-visible, .riquadro-numero:has(> .riquadro-numero-azione:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+/* Riquadro con dentro anche altro da toccare (il semaforo dei tempi): il pulsante sta sotto e copre tutto. */
+.riquadro-numero-azione { position: absolute; inset: 0; border-radius: 0.625rem; }
+.riquadro-numero-azione:focus-visible { outline: none; }
+.riquadro-numero:has(> .riquadro-numero-azione) > :not(.riquadro-numero-azione) { pointer-events: none; }
+.riquadro-numero:has(> .riquadro-numero-azione) .riquadro-numero-tocco { position: relative; pointer-events: auto; }
+@media (max-width: 639.98px) { .riquadro-riepilogo .riquadro-riepilogo-icona { width: auto; height: auto; background: none; } }
+
+/* In testa alla commessa ogni elemento ha un aspetto suo (23/12/2026, «non c'è uno stacco»): le schede sono un
+   riquadro bianco, i numeri un pannello azzurro, lo stato dei lavori una riga di testo senza riquadro, vicina ai
+   numeri di cui è il seguito e staccata da quello che viene dopo. */
+/* Stato, lavorazioni, date e prossima attività della commessa: una riga sola, senza riquadri, divisa da un filo. */
+.striscia-commessa { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: hidden; }
+.eic-azienda .commessa-schede > .striscia-commessa { margin-top: 0.5rem; margin-bottom: 0.375rem; }
+/* Qui finisce «com'è messa la commessa» e comincia il lavoro: una linea sola, più marcata dei fili fra le voci. */
+.commessa-schede > .striscia-commessa { padding-bottom: 0.625rem; background: linear-gradient(90deg, rgb(var(--brand-accent, 249 115 22) / 0.55), rgb(var(--brand-navy, 27 63 107) / 0.3) 35%, rgb(var(--brand-navy, 27 63 107) / 0.55)) 0 100% / 100% 2px no-repeat; }
+.dark .commessa-schede > .striscia-commessa { background-image: linear-gradient(90deg, rgb(var(--brand-accent, 249 115 22) / 0.6), rgb(148 163 184 / 0.3) 35%, rgb(148 163 184 / 0.55)); }
+.striscia-commessa > * { position: relative; display: grid; min-width: 0; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-content: center; padding: 0.25rem 0.875rem; text-align: left; }
+.striscia-commessa > *::before { content: ""; position: absolute; left: 0; top: 0.5rem; bottom: 0.5rem; width: 1px; background: var(--vetro-bordo, #e2e8f0); }
+.striscia-commessa > :nth-child(odd)::before { display: none; }
+@media (min-width: 1024px) {
+  .striscia-commessa { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .striscia-commessa > :nth-child(3)::before { display: block; }
+}
+.striscia-commessa-icona { grid-row: 1 / span 2; align-self: center; color: rgb(var(--brand-accent, 249 115 22)); }
+.striscia-commessa-icona > svg { width: 0.875rem; height: 0.875rem; }
+/* Il dettaglio che non sta sulla riga scende sotto e non si vede: niente parole tagliate a metà. */
+.striscia-commessa-riga { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; column-gap: 0.5rem; }
+span.striscia-commessa-riga { height: 1rem; overflow: hidden; }
+.striscia-commessa-scadenza { display: flex; min-width: 0; height: 0.75rem; flex-wrap: wrap; column-gap: 0.5rem; overflow: hidden; white-space: nowrap; }
+.striscia-commessa > button:hover .striscia-commessa-valore, .striscia-commessa > :has(> .striscia-commessa-azione:hover) .striscia-commessa-valore { text-decoration: underline; text-decoration-color: rgb(var(--brand-accent, 249 115 22)); text-underline-offset: 3px; }
+.striscia-commessa > button:focus-visible, .striscia-commessa > :has(> .striscia-commessa-azione:focus-visible) { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: 0.625rem; }
+.striscia-commessa-azione { position: absolute; inset: 0; }
+.striscia-commessa-azione:focus-visible { outline: none; }
+.striscia-commessa > :has(> .striscia-commessa-azione) > :not(.striscia-commessa-azione) { pointer-events: none; }
+.striscia-commessa-tocco { position: relative; pointer-events: auto; }
+
+/* Le azioni di una sezione arrivano da componenti diversi: sulla riga del titolo hanno la stessa altezza e lo stesso
+   carattere, gli stessi delle testate di pagina (24/12/2026: prima 36px e 14 punti, contro 32 e 12 delle altre). */
+@media (min-width: 640px) {
+  .eic-azienda .azioni-sezione > :is(button, a), .eic-azienda .azioni-sezione > .contents > :is(button, a) { height: 2rem; min-height: 2rem; padding-inline: 0.625rem; gap: 0.375rem; font-size: 0.75rem; font-weight: 500; }
+  .eic-azienda .azioni-sezione > :is(button, a) svg, .eic-azienda .azioni-sezione > .contents > :is(button, a) svg { width: 0.875rem; height: 0.875rem; }
+  .eic-azienda .azioni-sezione :is(button, a).w-9 { width: 2rem; padding-inline: 0; }
+  .eic-azienda .azioni-sezione > :is(button, a) > svg:first-child, .eic-azienda .azioni-sezione > .contents > :is(button, a) > svg:first-child { margin-right: 0; }
+}
+/* Tablet: più vicini, così le azioni di una sezione stanno su una riga. */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .eic-azienda .azioni-sezione > :is(button, a), .eic-azienda .azioni-sezione > :is(.contents, div) > :is(button, a) { height: 2rem; min-height: 2rem; padding-inline: 0.625rem; font-size: 0.75rem; }
+  .eic-azienda .azioni-sezione { gap: 0.375rem; }
+}
+
+/* L'icona di una sezione: chi la passa può darle un colore o una misura, qui sono uguali per tutte. */
+.commessa-card-icon > svg { width: 1rem; height: 1rem; color: inherit; }
+
+/* Da telefono il titolo della scheda lo dice già il menu delle viste: se accanto non c'è un avviso resta solo per chi
+   ascolta; se non ci sono nemmeno pulsanti, la testata non lascia uno spazio vuoto in cima al riquadro. */
+@media (max-width: 639.98px) {
+  .testata-detta > .testata-titolo:not(:has(.avvisi-sezione > *)) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .testata-detta:not(:has(.avvisi-sezione > *)):not(:has(> .azioni-sezione > :not(.max-sm\:hidden, .max-md\:hidden))) { margin-bottom: -0.75rem; }
+}
+
+/* Da telefono i bottoni con la scritta stanno su una riga: senza icona, e mai più stretti del testo. */
+@media (max-width: 639.98px) {
+  :is(.azioni-sezione, .azioni-sezione > .contents) > :is(button, a) { min-width: fit-content; }
+  :is(.azioni-sezione, .azioni-sezione > .contents) > :is(button, a):not([aria-label]) { padding-inline: 0.625rem; }
+  :is(.azioni-sezione, .azioni-sezione > .contents) > :is(button, a):not([aria-label]) > svg { display: none; }
+}
+
+/* I numeri della commessa ridotti a una riga, nelle schede di lavoro: stesso disegno della striscia qui sopra.
+   Il margine di -1px nasconde il filo prima della prima voce, qualunque essa sia. */
+.numeri-ridotti { --muted-foreground: 215 19% 35%; display: flex; align-items: stretch; }
+/* Ridotto o aperto, il pannello ha lo stesso fondo bianco: si ridefinisce solo il filo tra una voce e l'altra. */
+.numeri-ridotti { --numeri-divisore: hsl(var(--brand-navy-tinta, 213 60%) 86%); }
+.dark .numeri-ridotti { --muted-foreground: 215 18% 74%; --numeri-divisore: rgb(255 255 255 / 0.14); }
+.numeri-ridotti > .numeri-riga { display: flex; min-width: 0; flex: 1; gap: 0; overflow: hidden; margin-left: -1px; }
+.numeri-ridotti .numeri-voci { display: contents; }
+.numeri-ridotti .numeri-solo-aperto { display: none; }
+.numero-ridotto { position: relative; display: flex; min-width: 0; flex: 1 1 auto; flex-direction: column; padding: 0.4375rem 0.875rem; text-align: left; }
+.numero-ridotto::before { content: ""; position: absolute; left: 0; top: 0.625rem; bottom: 0.625rem; width: 1px; background: var(--numeri-divisore, var(--vetro-bordo, #e2e8f0)); }
+@media (max-width: 1279.98px) { .numero-ridotto { padding-inline: 0.625rem; } }
+/* Tablet e telefono: ciò che manca è una frase, più lunga di una cifra; si stringe per restare intera. */
+@media (max-width: 1023.98px) { .numero-ridotto { padding-inline: 0.5rem; } .numero-ridotto .numero-vuoto { font-size: 0.75rem; } .numeri-ridotti > .numeri-apri { padding-inline: 0.5rem; } }
+@media (max-width: 639.98px) { .numero-ridotto { padding-inline: 0.4375rem; } .numero-ridotto.numero-secondario { display: none; } }
+/* Quando le righe sono due stanno una sopra l'altra: previsto sopra, reale sotto, cifre incolonnate
+   e accanto quanto è il reale sul previsto. */
+.numero-quota { display: none; }
+@media (min-width: 640px) {
+  .numeri-ridotti > .numeri-riga:has(> .numeri-voci) { flex-direction: column; justify-content: center; padding-block: 0.375rem; }
+  .numeri-ridotti .numeri-voci { display: grid; gap: 0; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  /* «Ultimo SAL confermato» è il nome più lungo: la prima colonna è un po' più larga. */
+  .numeri-ridotti .numeri-voci:has(> :nth-child(3)) { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.04fr) minmax(0, 1fr); }
+  /* Sugli schermi larghi la cifra non si allontana dal suo nome: lo spazio che avanza resta a destra. */
+  .numeri-voci > .numero-ridotto { flex-direction: row; align-items: center; column-gap: 0.5rem; padding-block: 0; padding-right: max(0.875rem, calc(100% - 21.5rem)); }
+  .numeri-voci > .numero-ridotto::before { top: 0; bottom: 0; }
+  @media (max-width: 1023.98px) { .numeri-voci > .numero-ridotto { column-gap: 0.375rem; padding-right: 0.5rem; } }
+  .numeri-voci > .numero-ridotto > :first-child { flex: 1 1 auto; min-width: 0; font-size: 0.75rem; font-weight: 600; line-height: 1.25rem; letter-spacing: 0; text-transform: none; }
+  .numeri-voci > .numero-ridotto > .striscia-commessa-valore { flex: none; line-height: 1.25rem; }
+}
+@media (min-width: 1280px) {
+  .numeri-voci > .numero-ridotto > .numero-quota { display: flex; width: 3.125rem; flex: none; align-items: center; justify-content: flex-end; gap: 0.25rem; color: var(--blu); font-size: 0.6875rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+}
+.numeri-apri { display: inline-flex; flex: none; align-items: center; gap: 0.375rem; padding: 0 0.75rem; color: var(--blu); font-size: 0.75rem; font-weight: 600; }
+.numeri-ridotti > .numeri-apri { border-left: 1px solid var(--numeri-divisore); }
+:not(.numeri-ridotti) > .numeri-apri { min-height: 2rem; border: 1px solid hsl(var(--border)); border-radius: 0.5rem; }
+button.numero-ridotto:hover .striscia-commessa-valore, .numeri-apri:hover > span { text-decoration: underline; text-decoration-color: rgb(var(--brand-accent, 249 115 22)); text-underline-offset: 3px; }
+button.numero-ridotto:focus-visible, .numeri-apri:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; border-radius: 0.625rem; }
+
+/* I riquadri della Panoramica della commessa vengono da componenti diversi: qui prendono tutti lo stesso
+   bordo, rientro, titolo e pulsante. Chi non è una scheda comune porta la classe `riquadro-commessa`. */
+.eic-azienda .riquadri-commessa :is([data-ui="card"], [data-ui="document-card"], .riquadro-commessa) { border-color: var(--vetro-bordo, #e2e8f0); border-radius: 0.75rem; --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+.eic-azienda .riquadri-commessa [data-ui="document-card"] { padding: 0.75rem 1rem 0.875rem; }
+.eic-azienda .riquadri-commessa [data-ui="card-header"] { padding: 0.75rem 1rem 0.5rem; }
+.eic-azienda .riquadri-commessa [data-ui="card-content"] { padding: 0 1rem 0.875rem; }
+/* Senza titolo sopra il rientro serve anche in alto, altrimenti il testo tocca il bordo. */
+.eic-azienda .riquadri-commessa [data-ui="card"] > [data-ui="card-content"]:first-child { padding-top: 0.75rem; }
+.eic-azienda .riquadri-commessa [data-ui="document-card"] > div:first-child:has(> div > h3) { margin-bottom: 0.5rem; }
+.eic-azienda .riquadri-commessa [data-ui="card-barra"] { display: none; }
+.eic-azienda .riquadri-commessa :is([data-ui="card-title"], [data-ui="document-card"] > div:first-child > div > h3, .riquadro-commessa-titolo) { gap: 0.5rem; font-size: 15px; font-weight: 700; line-height: 1.25rem; letter-spacing: 0; }
+.eic-azienda .riquadri-commessa [data-ui="card-title"] > svg { width: 1rem; height: 1rem; color: rgb(var(--brand-accent, 249 115 22)); }
+/* La testa è alta uguale con o senza pulsante, così i titoli della stessa riga stanno allineati. */
+.eic-azienda .riquadri-commessa :is([data-ui="card-header"], [data-ui="document-card"] > div:first-child:has(> div > h3), .riquadro-commessa-testa) { min-height: 2.125rem; box-sizing: content-box; }
+.eic-azienda .riquadri-commessa :is([data-ui="card-header"], [data-ui="document-card"] > div:first-child, .riquadro-commessa-testa) [data-ui="button"] { height: 2.125rem; min-height: 2.125rem; gap: 0.375rem; padding-inline: 0.625rem; border-radius: 0.5rem; font-size: 0.75rem; font-weight: 600; }
+.eic-azienda .riquadri-commessa :is([data-ui="card-header"], [data-ui="document-card"] > div:first-child, .riquadro-commessa-testa) [data-ui="button"]:not(.bg-primary) { color: var(--blu); }
+.eic-azienda .riquadri-commessa :is([data-ui="card-header"], [data-ui="document-card"] > div:first-child, .riquadro-commessa-testa) [data-ui="button"] > svg { width: 0.875rem; height: 0.875rem; margin: 0; }
+.eic-azienda .riquadri-commessa :is([data-ui="card-header"], [data-ui="document-card"] > div:first-child, .riquadro-commessa-testa) [data-ui="button"] > span { margin: 0; }
+/* A coppie: stessa altezza sulla riga. */
+.riquadri-griglia > * { min-width: 0; }
+.riquadri-griglia #section-note { display: flex; flex: 1; flex-direction: column; }
+.riquadri-griglia #section-note > * { flex: 1; }
+/* «Nessun appuntamento» si dice solo se non c’è altro da fare. */
+.da-fare-vuoto:not(:first-child) { display: none; }
+/* «Da fare» e «Dati della commessa»: righe divise da un filo, con lo stesso rientro. */
+.eic-azienda .riquadri-griglia .divide-y > * { border-color: var(--vetro-bordo, #e2e8f0); }
+.tessera-voce { background: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); }
+.dark .tessera-voce { background: rgb(255 255 255 / 0.08); }
+@media (min-width: 1024px) {
+  .riquadri-griglia > .riquadro-largo { grid-column: 1 / -1; }
+}
+
+/* Fondi sfumati appena colorati e ombre leggere dei vecchi pannelli: ora bianco piatto con il bordo. */
+.eic-azienda main :is([class*=" from-orange-50 "], [class*=" from-orange-50/"], [class*=" from-blue-50 "], [class*=" from-blue-50/"], [class*=" from-slate-50 "], [class*=" from-slate-50/"]):not([class*="hover:from-"]) {
+  background-image: none; background-color: var(--vetro);
+}
+.eic-azienda main .shadow-sm:not(.absolute, .fixed, .sticky) { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+
+
+/* Tema scuro: una scelta attiva scritta solo per il chiaro (arancione 50 + testo 700) prende i toni
+   scuri, e il rosso degli errori come testo diventa leggibile (il fondo dei pulsanti rossi resta). */
+.dark .eic-azienda .bg-orange-50:is(.text-orange-700, .text-orange-800):not([class*="dark:bg-"]) { background-color: var(--scelta-fondo); border-color: var(--scelta-bordo); color: var(--scelta-testo); }
+.dark .eic-azienda .text-destructive { color: rgb(248 113 113); }
+
+/* Il binario delle barre di avanzamento era del blu secondario, ormai quasi uguale al riempimento:
+   una barra allo 0% sembrava piena. */
+.eic-azienda [role="progressbar"].bg-secondary { background-color: hsl(var(--muted)); }
+
+/* I testi secondari più tenui: il grigio 400 su bianco era sotto il minimo leggibile. */
+html:not(.dark) .eic-azienda :where(p, span, div, dd, dt, li, td, small, label, h3, h4).text-slate-400 { color: #6b7a90; }
+
+/* Bianco su giallo non si legge: testo scuro. Bianco su verde o ciano: fondo un tono più scuro. */
+.eic-azienda :is(.bg-amber-400, .bg-amber-500, .bg-yellow-400, .bg-yellow-500).text-white { color: #1f2937; }
+.eic-azienda :is(.bg-green-500, .bg-emerald-500).text-white { background-color: #15803d; }
+.eic-azienda .bg-cyan-500.text-white { background-color: #0e7490; }
+.eic-azienda .bg-emerald-500:has(> .text-white) { background-color: #15803d; }
+.eic-azienda .bg-orange-500.text-white { color: var(--testo-bottoni); }

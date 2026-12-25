@@ -23,7 +23,7 @@ export function InventoryPresets({ permitted, selected, onChange }: {
         const active = permitted.every(key => selected.includes(key) === keys.includes(key));
         return (
           <button type="button" key={label} aria-pressed={active} onClick={() => onChange(keys)}
-            className="rounded-lg border p-3 text-left hover:bg-muted aria-pressed:border-eic-navy-deep aria-pressed:bg-eic-navy-deep aria-pressed:text-white">
+            className="rounded-lg border p-3 text-left hover:bg-muted aria-pressed:border-orange-200 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:border-orange-500/40 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300">
             <span className="flex items-center gap-2 text-sm font-semibold"><Icon className="size-4" aria-hidden />{label}</span>
             <span className="mt-1 block text-xs leading-5">{keys.map(key => t(INVENTORY_METRIC_LABELS[key])).join(" · ")}</span>
           </button>

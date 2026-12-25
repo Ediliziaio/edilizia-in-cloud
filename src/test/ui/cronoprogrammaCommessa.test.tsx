@@ -10,7 +10,7 @@ import { CronoprogrammaCommessa } from "@/components/orders/CronoprogrammaCommes
  */
 
 /** Il riepilogo in cima (i traguardi si ripetono anche nell'elenco in fondo). */
-const riepilogo = () => screen.getByRole("region", { name: "Cronoprogramma della commessa" }).firstElementChild as HTMLElement;
+const riepilogo = () => within(screen.getByRole("region", { name: "Cronoprogramma della commessa" })).getByRole("group", { name: "Riepilogo" });
 
 const stato = vi.hoisted(() => ({
   permessi: { canViewOrderAmounts: true, canViewCosts: true, canViewMargins: true },

@@ -60,7 +60,7 @@ export function ArchivioTable({
       {/* Scadenza warning */}
       {inScadenzaProssimi365gg.length > 0 && (
         <Alert className="border-orange-300 bg-orange-50">
-          <AlertTriangle className="h-4 w-4 text-orange-600" />
+          <AlertTriangle className="h-4 w-4 text-amber-600" />
           <AlertDescription className="text-orange-800">
             {t(inScadenzaProssimi365gg.length === 1 ? "Hai {n} documento con scadenza di conservazione entro 12 mesi" : "Hai {n} documenti con scadenza di conservazione entro 12 mesi", { n: inScadenzaProssimi365gg.length })}
           </AlertDescription>

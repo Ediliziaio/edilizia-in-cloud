@@ -8,15 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { queryKeys } from "@/lib/queryKeys";
+import { userErrorMessage } from "@/lib/userErrorMessage";
 import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 import type { Tables } from "@/integrations/supabase/types";
-
-function getErrorMessage(error: unknown) {
-  if (error && typeof error === "object" && "message" in error) {
-    return String(error.message);
-  }
-  return "Errore nel salvataggio";
-}
 
 /** Definizioni dei campi personalizzati per un dato object_type */
 export function useEntityCustomFields(objectType: string, allowed = true, scope = "") {
@@ -101,6 +95,6 @@ export function useUpsertEntityFieldValues() {
         });
       }
     },
-    onError: (e: unknown) => toast.error(getErrorMessage(e)),
+    onError: (e: unknown) => toast.error(userErrorMessage(e, "Il campo non è stato salvato. Riprova.")),
   });
 }

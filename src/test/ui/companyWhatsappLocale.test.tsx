@@ -70,7 +70,7 @@ describe("Company WhatsApp UI", () => {
   it("does not render the integration for an unauthorized company", () => {
     api.status.enabled = false;
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
-    expect(screen.queryByText("WhatsApp Locale")).toBeNull();
+    expect(screen.queryByText("WhatsApp QR Code")).toBeNull();
   });
   it("shows connection state but no session controls to read-only users", () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage={false} />);
@@ -139,7 +139,7 @@ describe("Company WhatsApp UI", () => {
   it("writes an explicit provider preference without fallback", async () => {
     render(<CompanyWhatsappLocalePanel companyId="a" canManage />);
     fireEvent.change(
-      screen.getByLabelText("Provider preferito nei nuovi messaggi del CRM"),
+      screen.getByLabelText("Nuovi messaggi ai contatti: da quale WhatsApp partono"),
       { target: { value: "openwa" } },
     );
     await waitFor(() =>

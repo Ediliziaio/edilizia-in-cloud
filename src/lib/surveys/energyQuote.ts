@@ -265,6 +265,7 @@ export function energyFvPatch(
     inverter_id: selection.inverterId,
     accumulo_id: batteries.length ? selection.batteryId : null,
     con_accumulo: !!batteries.length,
+    dettagli_componenti: {},
     capacita_accumulo_kwh: batteries.length
       ? Number(battery!.capacita_kwh) || 0
       : 0,

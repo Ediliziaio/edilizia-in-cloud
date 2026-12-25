@@ -6,12 +6,14 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ambitoConsentito } from "@/lib/commesse/ambitoDocumento";
 import { ATTACHMENTS_BUCKET } from "@/components/orders/filePreviewUtils";
 import { controllaBudget, DA_STIMARE, fonteImportazione } from "@/lib/orders/generali/budgetCompletezza";
 import { chiaveVoceBusinessPlan } from "@/lib/orders/generali/businessPlanImport";
 import type { OrigineBusinessPlan } from "@/components/orders/generali/piano/ImportaBusinessPlan";
 import { allPaymentRows } from "./useSupplierPayments";
-import { operazioneChiusa, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
+import { eImmobiliare, operazioneChiusa, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import type { CategoriaPiano, TipoVoce, VoceNuova } from "@/lib/orders/generali/pianoCategorie";
 import { useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { useVariantiGenerale } from "@/hooks/useGeneraleVarianti";
@@ -245,7 +247,7 @@ export function useGeneralePianoNumeri(riepilogo: RiepilogoGenerale | undefined,
   const scadenze = useScadenzeIncassoPiano(effectiveCompany?.id, reale.data, attivo);
   const vive = useMemo(() => (riepilogo?.figlie ?? []).filter(f => !f.divisa), [riepilogo]);
   const figlieIds = useMemo(() => vive.map(f => f.id), [vive]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && riepilogo.generale.modello !== "appalto");
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!riepilogo?.permessi.importi && eImmobiliare(riepilogo.generale.modello));
   const criterio = useCriterioRipartizione(generaleId);
   // Le varianti degli acquirenti contano dove ci sono unità (sviluppo, compravendita).
   const conUnita = !!riepilogo && moduliDelModello(riepilogo.generale.modello).includes("unita");
@@ -494,6 +496,7 @@ async function inserisciVociPiano(qc: ReturnType<typeof useQueryClient>, version
 export function useImportaBusinessPlanPiano(generaleId: string, versioneId: string | null) {
   const qc = useQueryClient();
   const { user } = useAuth();
+  const permessi = usePermissions();
   const invalida = useInvalidaPiano(generaleId);
   return useMutation({
     meta: { silent: true },
@@ -521,13 +524,18 @@ export function useImportaBusinessPlanPiano(generaleId: string, versioneId: stri
         const tipi: Record<string,string> = { xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
         if (!estensione || !tipi[estensione]) throw new Error("Formato originale non supportato.");
         const mime = tipi[estensione];
-        const percorso = `${generaleId}/business-plan/${destinazione}/${origine.hash}.${estensione}`;
-        const { data: allegato, error: e2 } = await db.from("order_attachments").select("id").eq("order_id", generaleId).eq("file_url", percorso).maybeSingle();
+        // Lo storage accetta un file nuovo solo sotto orders/<commessa>/: con la commessa come prima
+        // cartella (fino al 24/12/2026) lo rifiutava a tutti. Gli originali di allora restano validi.
+        const cartella = `${generaleId}/business-plan/${destinazione}/${origine.hash}.${estensione}`;
+        const percorso = `orders/${cartella}`;
+        const { data: allegato, error: e2 } = await db.from("order_attachments").select("id").eq("order_id", generaleId).in("file_url", [percorso, cartella]).limit(1).maybeSingle();
         if (e2) throw e2;
         if (!allegato) {
           const { error: carica } = await supabase.storage.from(ATTACHMENTS_BUCKET).upload(percorso, origine.file, { contentType: mime });
           if (carica && String(carica.message).toLowerCase().indexOf("already exists") < 0) throw carica;
-          const { error: registra } = await db.from("order_attachments").insert({ order_id: generaleId, file_name: origine.file.name, file_url: percorso, file_size: origine.file.size, file_type: mime, uploaded_by: user.id, visible_to_customer: false });
+          // Riservato di proposito: dentro c'è anche il margine, e un ambito «margini» non esiste.
+          // Chi non amministra ma lavora sul piano (vede i margini) lo archivia in «costi».
+          const { error: registra } = await db.from("order_attachments").insert({ order_id: generaleId, file_name: origine.file.name, file_url: percorso, file_size: origine.file.size, file_type: mime, uploaded_by: user.id, visible_to_customer: false, access_scope: ambitoConsentito("riservato", permessi) });
           if (registra) throw new Error("Non riesco ad archiviare l'originale: nessuna voce importata. Riprova.", { cause: registra });
         }
       }

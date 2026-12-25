@@ -1,28 +1,7 @@
 /* Un'unica vista per piano rate, fatture e movimenti; stessi spazi delle altre schede. */
 .commessa-income-workspace > div:first-child > .grid { gap: 10px; }
 .commessa-income-workspace > div:first-child > .grid > div { border-radius: 10px; }
-.income-documents-card { box-shadow: none; overflow: hidden; }
-.income-documents-header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 12px; padding: 10px 16px; }
-.income-document-actions { margin-left: auto; }
-.income-document-actions button { min-height: 32px; }
-.income-documents-totals { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); margin: 0 16px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--muted)/.15); }
-/* 26/11/2026: etichetta e importo sulla stessa riga (86 → 44px la fascia).
-   La nota va a capo solo quando è scritta davvero: con `sr-only` non occupa nulla. */
-.income-documents-totals > div { padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.income-documents-totals small { flex-basis: 100%; }
-.income-documents-totals > div + div { border-left: 1px solid hsl(var(--border)); }
-.income-documents-totals dt, .income-documents-totals small { font-size: 12px; color: hsl(var(--muted-foreground)); }
-/* 26/11/2026: stessa scala di «commessa-card-numeri» (Varianti, Costi): etichetta 12px,
-   importo 16px, cella 10px/12px. Prima questa scheda era l’unica fuori misura. */
-.income-documents-totals dd { margin: 0; margin-left: auto; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.income-documents-card [data-due="true"] { color: #b45309; }
-.income-documents-filters { display: grid; gap: 8px; padding: 10px 16px; }
-.income-document-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
-.income-document-tabs button { display: inline-flex; align-items: center; gap: 6px; border-radius: 6px; padding: 5px 9px; font-size: 11.5px; color: hsl(var(--muted-foreground)); }
-.income-document-tabs button:hover { background: hsl(var(--muted)); }
-.income-document-tabs button[aria-pressed="true"] { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
-.income-document-tabs button span { font-size: 11px; opacity: .8; font-variant-numeric: tabular-nums; }
-.income-documents-filters .income-document-kind { width: 200px; border-radius: 6px; height: 32px; font-size: 12px; box-shadow: none; }
+.income-document-kind { width: 190px; border-radius: 6px; height: 32px; font-size: 12px; box-shadow: none; }
 .income-documents-table-wrap { overflow-x: auto; margin: 0 16px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
 .income-documents-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .income-documents-table th { background: hsl(var(--muted)/.4); color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 500; white-space: nowrap; }
@@ -33,35 +12,22 @@
 .income-documents-table tr[data-inactive="true"] { background: hsl(var(--muted)/.2); color: hsl(var(--muted-foreground)); }
 .income-document-status { display: inline-flex; margin-top: 5px; border-radius: 999px; border: 1px solid hsl(var(--border)); padding: 1px 7px; font-size: 11px; }
 .income-document-status[data-state="Incassata"] { color: #065f46; background: #ecfdf5; border-color: #a7f3d0; }
-.income-document-status:is([data-state="Parziale"],[data-state="Da incassare"],[data-state="Bozza"]) { color: #92400e; background: #fffbeb; border-color: #fde68a; }
-.income-documents-footnote { padding: 12px 16px; color: hsl(var(--muted-foreground)); font-size: 12px; }
+.income-document-status:is([data-state="Parziale"],[data-state="Da incassare"],[data-state="Bozza"]) { color: #9a3412; background: #fff7ed; border-color: #fed7aa; }
+.income-documents-footnote { padding: 0; color: hsl(var(--muted-foreground)); font-size: 12px; }
 .commessa-income-workspace :where([role="radiogroup"]) { flex-shrink: 0; }
 @media(max-width:639px) {
-  .income-documents-totals { grid-template-columns: 1fr; }
-  .income-documents-totals > div { padding: 8px 12px; }
-  .income-documents-totals > div + div { border-left: 0; border-top: 1px solid hsl(var(--border)); }
-  .income-documents-totals dd { font-size: 18px; }
-  .income-documents-filters .income-document-kind { width: 100%; }
-  .income-document-actions { margin-left: 0; }
+  .income-document-kind { flex: 1 1 0; width: auto; min-width: 0; }
   .income-documents-table { min-width: 780px; }
 }
-@media(pointer:coarse) { .income-documents-card :is(button,a[role="button"]),.income-document-tabs button { min-height: 44px; } }
 .dark .income-document-status[data-state="Incassata"] { color:#a7f3d0; background:#064e3b; border-color:#047857; }
-.dark .income-document-status:is([data-state="Parziale"],[data-state="Da incassare"],[data-state="Bozza"]) { color:#fde68a; background:#451a03; border-color:#92400e; }
+.dark .income-document-status:is([data-state="Parziale"],[data-state="Da incassare"],[data-state="Bozza"]) { color:#fdba74; background:#431407; border-color:#9a3412; }
 .commessa-income-workspace .income-rates-card { border-radius: 10px; box-shadow: none; }
 .commessa-income-workspace .income-rates-card > div { padding: 16px; }
 .commessa-income-workspace .income-rates-card > div + div { padding-top: 0; }
 .commessa-income-workspace .income-bank-movements table th { font-size: 12px; }
 .commessa-income-workspace .income-bank-movements table :is(td,th) { padding-top: 9px; padding-bottom: 9px; }
 .commessa-income-workspace .income-bank-movements summary { min-height: 40px; }
-.income-unified-totals { grid-template-columns: repeat(4,minmax(0,1fr)); }
-/* 26/11/2026: sotto i 1100px quattro colonne non tengono etichetta e importo sulla
-   stessa riga («Fatturato emesso» andava a capo da solo, e solo lui). Lì l'importo va
-   sotto l'etichetta in tutte e quattro: due righe pari, non una cella più alta. */
-@media (min-width:640px) and (max-width:1100px) {
-  .income-documents-totals dd { margin-left: 0; flex-basis: 100%; }
-}
-.income-unified-list { margin: 0 16px; border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; }
+.income-unified-list { margin: 0; border: 1px solid hsl(var(--border)); border-radius: 8px; overflow: hidden; }
 .income-unified-list > li + li { border-top: 1px solid hsl(var(--border)); }
 .income-unlinked-row { padding: 12px; }
 .income-rate-invoice { margin-top: 4px; padding-top: 10px; border-top: 1px dashed hsl(var(--border)); }
@@ -74,28 +40,43 @@
 .income-linked-document-actions :is(button,a) { min-height: 32px; height: 32px; }
 .income-invoice-schedule { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12px; }
 .income-invoice-due-status { margin-inline-start: 6px; font-size: 11px; color: hsl(var(--muted-foreground)); }
-.income-invoice-due-status[data-status="Pagata"] { color: light-dark(#047857, #6ee7b7); }
-.income-invoice-due-status[data-status="Parziale"] { color: light-dark(#92400e, #fcd34d); }
-.income-unified-plan { margin: 12px 16px 0; border-top: 1px solid hsl(var(--border)); padding-top: 12px; }
-.income-unified-plan > div { padding-top: 12px; }
-.income-unified .income-document-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.income-invoice-due-status[data-status="Pagata"] { color: #047857; }
+.income-invoice-due-status[data-status="Parziale"] { color: hsl(15 79% 34%); }
 @media(max-width:900px) { .income-linked-document { grid-template-columns: 1fr auto; }.income-linked-document-money { grid-column:1/-1;grid-row:2;justify-content:space-between; }.income-linked-document-actions {grid-column:2;grid-row:1;} }
-@media(max-width:639px) { .income-unified-totals { grid-template-columns: repeat(2,minmax(0,1fr)); }.income-unified-totals > div + div {border-left:0;}.income-unified-totals > div:nth-child(even) {border-left:1px solid hsl(var(--border));}.income-linked-document-money {gap:8px;}.income-unified-list {margin:0 10px;}.income-linked-document-money dd {text-align:left;} }
-
-/* Telefono (collaudo 23/11/2026): i quattro numeri senza le righe di spiegazione sotto (restano da
-   computer) e i filtri su una riga che scorre di lato, non su due righe. */
-@media (max-width: 639px) {
-  .income-documents-totals small { display: none; }
-  .income-documents-totals > div { padding: 8px 10px; }
-  /* Sul telefono l'importo va a capo sotto l'etichetta: incolonnarlo a destra
-     lo staccherebbe dal nome a cui appartiene. */
-  .income-documents-totals dd { font-size: 15px; margin-left: 0; }
-  .income-document-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-  .income-document-tabs button { flex-shrink: 0; white-space: nowrap; }
-}
+@media(max-width:639px) { .income-linked-document-money {gap:8px;}.income-linked-document-money dd {text-align:left;} }
 
 /* Telefono: una fattura saldata non ripete «Importo / Incassato / Residuo 0,00»: lo dice già la
    pillola «Incassata» della rata. Con un residuo la riga resta. */
 @media (max-width: 639px) {
   .income-linked-document-money[data-saldata] { display: none; }
+}
+.dark .income-invoice-due-status[data-status="Pagata"] { color: #6ee7b7; }
+.dark .income-invoice-due-status[data-status="Parziale"] { color: #fcd34d; }
+
+/* 22/12/2026 (Florin: «si possono ridurre leggermente i font»): un punto in meno per tutta la vista e
+   righe più basse, così ci sta anche lo stato della fattura. Solo da computer: sul telefono le misure
+   restano quelle di prima. */
+.income-crea-fattura { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; font-weight: 500; color: hsl(var(--primary)); }
+.income-crea-fattura:hover { text-decoration: underline; text-underline-offset: 3px; }
+@media (min-width: 640px) {
+  .income-documents-header { padding: 8px 14px; }
+  .income-documents-header h3 { font-size: 14px; }
+  .income-document-actions :is(button,a) { min-height: 30px; height: 30px; gap: 6px; font-size: 12.5px; }
+  .income-document-actions :is(button,a) svg { margin: 0; }
+  .income-documents-card .income-document-kind { width: 190px; }
+  .income-documents-totals { margin: 0 14px; }
+  .income-documents-totals > div { padding: 6px 12px; }
+  .income-documents-totals dt, .income-documents-totals small { font-size: 11.5px; }
+  .income-documents-totals dd { font-size: 15px; line-height: 1.35; }
+  .income-unified .commessa-table { font-size: 12.5px; }
+  .income-unified .commessa-table th { padding: 6px; font-size: 11.5px; background: hsl(var(--muted) / .3); }
+  .income-unified .commessa-table td { padding: 5px 6px; vertical-align: middle; }
+  .income-unified .commessa-table td span[class*="rounded-full"] { padding: 1px 7px; font-size: 11.5px; }
+  .income-unified .commessa-table td button:not(.income-crea-fattura) { min-height: 26px; height: 26px; padding: 0 9px; font-size: 12px; }
+  .income-unified .commessa-table-wrap { border-radius: 8px; }
+}
+/* Telefono: numero di fattura e «Crea fattura» restano alti quanto serve al dito, ma in riga con l'etichetta. */
+@media (max-width: 639px) {
+  .income-unified .commessa-table td:has(> a, > .income-crea-fattura) { align-items: center; }
+  .income-unified .commessa-table td > a { display: inline-flex; align-items: center; }
 }

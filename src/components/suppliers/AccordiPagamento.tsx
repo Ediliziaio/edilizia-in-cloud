@@ -16,11 +16,13 @@
  */
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, CalendarClock, Check, HandCoins, Loader2 } from "lucide-react";
+import { AlertTriangle, CalendarClock, Check, Euro, HandCoins, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ElencoVuoto, PannelloElenco, RigaNumeri, euro } from "@/components/suppliers/ElencoFornitoriPezzi";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/formatters";
@@ -45,20 +47,6 @@ const dataBreve = (iso: string): string => {
   const [a, m, g] = iso.split("-");
   return g ? `${g}/${m}/${a}` : iso;
 };
-
-/** Quante prove ha la proposta, in due parole. */
-function Prove({ p }: { p: PropostaAccordo }) {
-  if (p.prove === 0)
-    return <span className="text-muted-foreground">nessuna prova</span>;
-  return (
-    <span>
-      {p.prove} {p.prove === 1 ? "fattura" : "fatture"}
-      {p.azzeccate !== null && p.azzeccate < p.prove && (
-        <span className="text-muted-foreground"> · {p.azzeccate} coincidono</span>
-      )}
-    </span>
-  );
-}
 
 function Proposta({ p }: { p: PropostaAccordo }) {
   if (!daConfermare(p))
@@ -116,7 +104,7 @@ function Ridatazione({
 
   if (!aperta)
     return (
-      <Button size="sm" variant="outline" onClick={() => setAperta(true)}>
+      <Button size="sm" variant="outline" className="max-sm:h-auto max-sm:min-h-8 max-sm:max-w-full max-sm:whitespace-normal max-sm:py-1 max-sm:text-left" onClick={() => setAperta(true)}>
         <CalendarClock className="mr-1.5 h-4 w-4" />
         Rate senza scadenza: vedi cosa cambierebbe
       </Button>
@@ -125,7 +113,7 @@ function Ridatazione({
   const righe = anteprima.data ?? [];
   const r = riepilogoRidatazione(righe);
   return (
-    <div className="space-y-2 rounded-lg border p-3">
+    <div className="space-y-2 rounded-xl border bg-card p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">
           {anteprima.isLoading ? (
@@ -233,13 +221,6 @@ export function AccordiPagamentoPanel({
   });
 
   if (!companyId) return null;
-  if (proposte.isLoading)
-    return (
-      <p className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Leggo le scadenze dichiarate dalle fatture di ogni fornitore…
-      </p>
-    );
   if (proposte.isError)
     return (
       <Alert variant="destructive">
@@ -247,68 +228,90 @@ export function AccordiPagamentoPanel({
       </Alert>
     );
 
+  const lettura = proposte.isLoading;
+  const attesa = (v: string | number) => (lettura ? "…" : v);
   const sceltiRighe = elenco.filter((p) => scelti.includes(p.fornitore_id));
+  const tutteScelte = confermabili.length > 0 && sceltiRighe.length === confermabili.length;
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-        <p>
-          <HandCoins className="mr-1.5 inline h-4 w-4 text-primary" />
-          <span className="font-semibold tabular-nums">{totale.fornitori}</span> fornitori senza
-          accordo hanno rate aperte senza scadenza:{" "}
-          <span className="font-semibold tabular-nums">{totale.rate}</span> rate per{" "}
-          <span className="font-semibold tabular-nums">{formatCurrency(totale.importo)}</span>, che
-          non cadono in nessun mese dello scadenzario.
-        </p>
-        <label className="flex shrink-0 items-center gap-2 text-xs">
-          <Checkbox
-            checked={soloConRate}
-            onCheckedChange={(v) => setSoloConRate(v === true)}
-          />
-          solo chi ha rate senza scadenza
-        </label>
-      </div>
+      <RigaNumeri
+        numeri={[
+          { icon: HandCoins, valore: attesa(totale.fornitori), etichetta: "Senza accordo", attenzione: totale.fornitori > 0 },
+          { icon: CalendarClock, valore: attesa(totale.rate), etichetta: "Rate senza data", attenzione: totale.rate > 0 },
+          { icon: Euro, valore: attesa(euro(totale.importo)), etichetta: "Importo rate" },
+          { icon: Check, valore: attesa((proposte.data ?? []).filter(daConfermare).length), etichetta: "Proposte pronte" },
+        ]}
+      />
 
-      <Ridatazione companyId={companyId} puoModificare={puoModificare} />
-
-      {puoModificare && confermabili.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() =>
-              setScelti(
-                scelti.length === confermabili.length
-                  ? []
-                  : confermabili.map((p) => p.fornitore_id),
-              )
+      <PannelloElenco
+        titolo="Fornitori senza accordo di pagamento"
+        conto={
+          lettura ? "Leggo le scadenze dichiarate dalle fatture di ogni fornitore…" : (
+            <>
+              <strong className="text-foreground">{elenco.length}</strong>{" "}
+              {elenco.length === 1 ? "fornitore" : "fornitori"}
+              <span className="max-sm:sr-only"> senza accordo</span>
+              {puoModificare && confermabili.length > 0 && (
+                <button
+                  type="button"
+                  className="tap-compact -my-2 ml-2 py-2 font-medium text-foreground underline underline-offset-2"
+                  onClick={() => setScelti(tutteScelte ? [] : confermabili.map((p) => p.fornitore_id))}
+                >
+                  {/* Testo corto fino al tablet: la riga non va a capo e l'elenco non si muove. */}
+                  {tutteScelte ? "Deseleziona" : `Seleziona ${confermabili.length}`}
+                  <span className="max-lg:sr-only">{" "}{confermabili.length === 1 ? "proposta" : "proposte"}</span>
+                </button>
+              )}
+            </>
+          )
+        }
+        azioni={
+          <>
+            {/* Prima del filtro: quando compare, il filtro non si sposta. Sul telefono ne prende il posto. */}
+            {sceltiRighe.length > 0 && (
+              <Button
+                size="sm"
+                disabled={conferma.isPending}
+                aria-label={`Conferma ${sceltiRighe.length} ${sceltiRighe.length === 1 ? "accordo" : "accordi"}`}
+                onClick={() => conferma.mutate(sceltiRighe)}
+              >
+                {conferma.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Check className="mr-1.5 h-4 w-4" />}
+                <span>Conferma {sceltiRighe.length}<span className="max-sm:hidden"> {sceltiRighe.length === 1 ? "accordo" : "accordi"}</span></span>
+              </Button>
+            )}
+            <Button
+              size="sm"
+              className={sceltiRighe.length > 0 ? "max-sm:hidden" : undefined}
+              variant={soloConRate ? "scelta" : "outline"}
+              aria-pressed={soloConRate}
+              onClick={() => { setSoloConRate((v) => !v); setScelti([]); }}
+            >
+              Solo senza data
+            </Button>
+          </>
+        }
+      >
+        {lettura ? (
+          <div className="space-y-2 p-3">
+            {[0, 1, 2].map((i) => <Skeleton key={i} className="h-11 w-full" />)}
+          </div>
+        ) : elenco.length === 0 ? (
+          <ElencoVuoto
+            titolo="Nessun accordo da sistemare"
+            testo={
+              soloConRate && (proposte.data ?? []).length > 0
+                ? "Nessun fornitore ha rate aperte senza scadenza."
+                : "Tutti i fornitori con fatture hanno i loro termini di pagamento."
             }
-          >
-            {scelti.length === confermabili.length
-              ? "Togli la selezione"
-              : `Seleziona i ${confermabili.length} con una proposta`}
-          </Button>
-          <Button
-            size="sm"
-            disabled={sceltiRighe.length === 0 || conferma.isPending}
-            onClick={() => conferma.mutate(sceltiRighe)}
-          >
-            {conferma.isPending && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-            <Check className="mr-1.5 h-4 w-4" />
-            Conferma {sceltiRighe.length || ""} {sceltiRighe.length === 1 ? "accordo" : "accordi"}
-          </Button>
-        </div>
-      )}
-
-      {elenco.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          Nessun fornitore senza accordo da sistemare.
-        </p>
-      ) : (
-        <ul className="divide-y rounded-lg border">
+          />
+        ) : (
+        <ul className="divide-y">
           {elenco.map((p) => {
             const pronta = daConfermare(p);
             return (
-              <li key={p.fornitore_id} className="flex flex-wrap items-start gap-x-3 gap-y-1 p-2.5 text-sm">
+              <li key={p.fornitore_id}>
+              {/* Tutta la riga è l'etichetta della casella: col dito si tocca ovunque. */}
+              <label className={`flex items-start gap-x-3 px-3 py-2.5 text-sm ${puoModificare && pronta ? "cursor-pointer hover:bg-muted/40" : ""}`}>
                 {puoModificare && (
                   <Checkbox
                     className="mt-0.5"
@@ -324,38 +327,32 @@ export function AccordiPagamentoPanel({
                     }
                   />
                 )}
-                <div className="min-w-0 flex-1 space-y-0.5">
-                  <p className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-medium">{p.fornitore}</span>
-                    {p.rate_senza_data > 0 && (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {p.rate_senza_data} {p.rate_senza_data === 1 ? "rata" : "rate"} senza
-                        scadenza · {formatCurrency(p.importo_senza_data)}
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-muted-foreground">{p.motivo}</p>
+                <div className="flex min-w-0 flex-1 flex-col gap-x-4 gap-y-0.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="font-medium">{p.fornitore}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {p.motivo}
+                      {p.azzeccate !== null && p.azzeccate > 0 && p.azzeccate < p.prove && ` · ${p.azzeccate} su ${p.prove} coincidono`}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-x-6 text-xs max-sm:justify-between">
+                    <span className="tabular-nums text-muted-foreground sm:w-44 sm:text-right">
+                      {p.rate_senza_data > 0 &&
+                        `${p.rate_senza_data} ${p.rate_senza_data === 1 ? "rata" : "rate"} · ${formatCurrency(p.importo_senza_data)}`}
+                    </span>
+                    <span className="sm:w-44"><Proposta p={p} /></span>
+                  </div>
                 </div>
-                <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
-                  <Proposta p={p} />
-                  <Prove p={p} />
-                  {pronta && puoModificare && (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 px-2"
-                      disabled={conferma.isPending}
-                      onClick={() => conferma.mutate([p])}
-                    >
-                      Conferma
-                    </Button>
-                  )}
-                </div>
+              </label>
               </li>
             );
           })}
-        </ul>
-      )}
+          </ul>
+        )}
+      </PannelloElenco>
+
+      {/* Sempre: anche con tutti gli accordi confermati possono restare rate senza data. */}
+      <Ridatazione companyId={companyId} puoModificare={puoModificare} />
     </div>
   );
 }
@@ -406,11 +403,11 @@ export function AccordoPagamentoFornitore({
 
   const attuale = testoTermini(p.termini_giorni, p.termini_fine_mese);
   return (
-    <section className="space-y-2 rounded-xl border bg-card p-4">
+    <section className="space-y-2 rounded-xl border bg-card px-4 py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
-          <h3 className="flex items-center gap-2 text-sm font-semibold">
-            <HandCoins className="h-4 w-4 text-primary" />
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)]">
+            <HandCoins className="h-4 w-4 text-orange-600 dark:text-orange-400" strokeWidth={1.75} aria-hidden="true" />
             Accordo di pagamento
           </h3>
           <p className="text-sm">
@@ -419,9 +416,8 @@ export function AccordoPagamentoFornitore({
                 In anagrafica: <span className="font-medium">{attuale}</span>
               </>
             ) : (
-              <span className="text-amber-700 dark:text-amber-500">
-                Non è compilato: quando l’XML di una fattura non dichiara la scadenza, la rata
-                nasce senza data e non cade in nessun mese dello scadenzario.
+              <span className="text-muted-foreground">
+                Manca: le fatture senza scadenza restano fuori dallo scadenzario.
               </span>
             )}
           </p>

@@ -30,7 +30,7 @@ const STATUS_COLORS: Record<string, string> = {
   assente: "bg-red-400",
   ferie: "bg-blue-400",
   permesso: "bg-amber-400",
-  malattia: "bg-orange-400",
+  malattia: "bg-allerta-400",
   smart_working: "bg-sky-400",
   trasferta: "bg-teal-500",
   festivita: "bg-sky-300",
@@ -199,7 +199,7 @@ export default function CampoPresenze() {
 
     // Richieste approvate
     for (const r of assenze.data ?? []) {
-      if (!["ferie", "permesso", "malattia", "rol", "infortunio", "maternita", "paternita", "lutto", "smart_working", "trasferta", "formazione"].includes(r.tipo)) continue;
+      if (!["ferie", "permesso", "malattia", "rol", "infortunio", "maternita", "paternita", "lutto", "legge_104", "sciopero", "congedo_studio", "smart_working", "trasferta", "formazione"].includes(r.tipo)) continue;
       const start = parseISO(r.data_inizio);
       const end = parseISO(r.data_fine);
       const days = eachDayOfInterval({ start: start < monthStart ? monthStart : start, end: end > monthEnd ? monthEnd : end });

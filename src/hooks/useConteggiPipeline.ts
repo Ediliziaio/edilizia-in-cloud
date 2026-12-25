@@ -3,12 +3,14 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { OrderWithDetails } from "@/lib/orderUtils";
-import { FASI_PIPELINE, TASK_UFFICIO_PIPELINE, type ConteggioPipeline } from "@/lib/orders/conteggiPipeline";
+import { FASI_PIPELINE, MERCE_PIPELINE, TASK_UFFICIO_PIPELINE, type ConteggioPipeline } from "@/lib/orders/conteggiPipeline";
 import { readAllOrderRows } from "@/lib/orders/listScope";
 import { faseCompletata } from "@/lib/orders/schedaCommessa";
+import { righeMagazzino } from "@/lib/magazzino/righeMagazzino";
 import { withAbortableClientTimeout } from "@/lib/query-timeout";
 
 type StatoCommessa = { order_id: string | null; status: string };
+type Merce = NonNullable<OrderWithDetails["order_items"]>;
 
 async function leggiConteggi<T extends { order_id: string | null }>(
   ids: string[],
@@ -60,12 +62,31 @@ export function useConteggiPipeline(azienda: string, ordini: OrderWithDetails[],
     riga => chiuse.includes(riga.status)), "Task d’ufficio della pipeline", 20_000, signal),
   });
 
+  // Con lo stato che dicono ordini e bolle: quello scritto sulla riga faceva dire «Ordinare i materiali» per merce arrivata.
+  const { data: merce, isError: erroreMerce } = useQuery({
+    queryKey: [MERCE_PIPELINE, azienda, ids],
+    enabled,
+    staleTime: 30_000,
+    retry: false,
+    queryFn: ({ signal }) => withAbortableClientTimeout(async readSignal => {
+      const perCommessa = new Map<string, Merce>();
+      for (let offset = 0; offset < ids.length; offset += 100) {
+        const righe = await readAllOrderRows((from, to) => righeMagazzino(azienda, "id, order_id, status, quantity")
+          .in("order_id", ids.slice(offset, offset + 100)).order("id").range(from, to).abortSignal(readSignal) as unknown as
+          PromiseLike<{ data: (Merce[number] & { order_id: string })[] | null; error: unknown }>);
+        for (const { order_id, ...riga } of righe) perCommessa.set(order_id, [...perCommessa.get(order_id) ?? [], riga]);
+      }
+      return perCommessa;
+    }, "Materiali della pipeline", 20_000, signal),
+  });
+
   return useMemo(() => {
-    if (!fasi && !task && !erroreFasi && !erroreTask) return ordini;
+    if (!fasi && !task && !merce && !erroreFasi && !erroreTask && !erroreMerce) return ordini;
     return ordini.map<OrderWithDetails>(ordine => ({
       ...ordine,
       fasiPipeline: fasi ? fasi.get(ordine.id) ?? NESSUNA_RIGA : erroreFasi ? null : undefined,
       taskUfficioPipeline: task ? task.get(ordine.id) ?? NESSUNA_RIGA : erroreTask ? null : undefined,
+      order_items: merce ? merce.get(ordine.id) ?? [] : erroreMerce ? null : undefined,
     }));
-  }, [fasi, task, erroreFasi, erroreTask, ordini]);
+  }, [fasi, task, merce, erroreFasi, erroreTask, erroreMerce, ordini]);
 }

@@ -6,11 +6,12 @@ import { useConteggiPipeline } from "@/hooks/useConteggiPipeline";
 import type { OrderWithDetails } from "@/lib/orderUtils";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { refreshWorkQueries } from "@/lib/orders/refreshWorkQueries";
+import { refreshPurchasingQueries } from "@/lib/orders/financialRefresh";
 
 const db = vi.hoisted(() => ({ filtra: vi.fn(), ordini: vi.fn(), leggi: vi.fn() }));
 
-vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { from: (tabella: string) => {
+vi.mock("@/integrations/supabase/client", () => {
+  const leggi = (tabella: string) => {
     const query = {
       select: () => query,
       eq: (...args: unknown[]) => { db.filtra(tabella, ...args); return query; },
@@ -19,8 +20,9 @@ vi.mock("@/integrations/supabase/client", () => ({
       range: () => ({ abortSignal: () => db.leggi(tabella) }),
     };
     return query;
-  } },
-}));
+  };
+  return { supabase: { from: leggi, rpc: (funzione: string, dati: { p_company: string }) => { db.filtra(funzione, dati.p_company); return leggi(funzione); } } };
+});
 
 afterEach(() => {
   cleanup();
@@ -67,6 +69,27 @@ it("conta fasi e task d’ufficio per commessa e aggiorna entrambi dopo le modif
     taskUfficioPipeline: { total: 2, done: 2 },
   }));
   client.clear();
+});
+
+it("i materiali hanno lo stato che dicono gli ordini, e si rileggono dopo un ordine o una bolla", async () => {
+  const ordini = [{ id: "bagno" }, { id: "tetto" }] as OrderWithDetails[];
+  let merce: { id: string; order_id: string; status: string; quantity: number }[] | null = [{ id: "m1", order_id: "tetto", status: "da_ordinare", quantity: 2 }];
+  db.leggi.mockImplementation(async tabella => tabella !== "magazzino_righe" ? { data: [], error: null } : { data: merce, error: merce ? null : new Error("rotta") });
+  const client = new QueryClient();
+  const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const { result } = renderHook(() => useConteggiPipeline("azienda", ordini, true), { wrapper });
+  await waitFor(() => expect(result.current[1].order_items).toEqual([{ id: "m1", status: "da_ordinare", quantity: 2 }]));
+  expect(result.current[0].order_items).toEqual([]);
+  expect(db.filtra).toHaveBeenCalledWith("magazzino_righe", "azienda");
+  merce = [{ id: "m1", order_id: "tetto", status: "in_cantiere", quantity: 2 }];
+  act(() => refreshPurchasingQueries(client, false));
+  await waitFor(() => expect(result.current[1].order_items?.[0].status).toBe("in_cantiere"));
+  client.clear();
+
+  // Una lettura fallita non è «nessun articolo».
+  merce = null;
+  const rotta = renderHook(() => useConteggiPipeline("azienda", ordini, true), { wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider> });
+  await waitFor(() => expect(rotta.result.current[1].order_items).toBeNull());
 });
 
 it("sincronizza Ufficio, viste personali, progetti e registro anche se lo spostamento non invia order_id", async () => {

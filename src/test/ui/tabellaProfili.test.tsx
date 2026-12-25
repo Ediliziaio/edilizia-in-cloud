@@ -55,8 +55,18 @@ describe("Personale → Profili a tabella", () => {
     const r = within(riga("Anna Bianchi"));
     await waitFor(() => expect(r.getByText(/24,50/)).toBeTruthy());
     expect(await r.findByText("Riconosciuto")).toBeTruthy();
-    for (const testo of ["Muratore", "Squadra A", "Indeterminato", "2 scaduti", "01/03/2024", "Luca Verdi"]) expect(r.getByText(testo)).toBeTruthy();
+    for (const testo of ["Muratore", "2 scaduti"]) expect(r.getByText(testo)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Apri profilo di Carlo Neri" })).toBeNull();
+  });
+
+  it("di serie solo le colonne che servono; le altre si accendono da «Colonne»", async () => {
+    monta();
+    const teste = () => screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(teste()).toEqual(["Persona", "Costo orario", "Accesso", "WhatsApp", "Documenti", "Dati mancanti", "Telefono"]);
+    expect(within(riga("Anna Bianchi")).queryByText("Squadra A")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /colonne/i }));
+    for (const c of ["Reparto", "Mansione", "Data Assunzione", "Responsabile"]) fireEvent.click(await screen.findByRole("checkbox", { name: c }));
+    for (const testo of ["Muratore", "Squadra A", "01/03/2024", "Luca Verdi"]) expect(within(riga("Anna Bianchi")).getAllByText(testo)).toHaveLength(1);
   });
 
   it("l'avviso del costo orario non sta nella pagina e non si moltiplica quando si ridisegna", async () => {
@@ -89,7 +99,7 @@ describe("Personale → Profili a tabella", () => {
     monta();
     await Promise.resolve();
     expect(screen.queryByRole("columnheader", { name: "Costo orario" })).toBeNull();
-    expect(screen.queryByRole("columnheader", { name: "WhatsApp operativo" })).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: "WhatsApp" })).toBeNull();
     expect(m.invoke).not.toHaveBeenCalled();
     expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("programmazione_persone_extra");
   });

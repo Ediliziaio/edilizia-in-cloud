@@ -7,16 +7,6 @@ import { isItemCritical, isItemOverdue, isItemUrgent, STATUS_CONFIG } from "@/ty
 import type { OrderItemStatus, WarehouseItem } from "@/types/warehouse";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-/** Accento colore (barra superiore) derivato dal colore di stato. */
-const ACCENT_BG: Record<string, string> = {
-  "text-amber-600": "bg-amber-400",
-  "text-blue-600": "bg-blue-400",
-  "text-indigo-600": "bg-indigo-400",
-  "text-green-600": "bg-green-500",
-  "text-purple-600": "bg-purple-400",
-  "text-muted-foreground": "bg-slate-300",
-};
-
 interface WarehouseKanbanColumnProps {
   status: OrderItemStatus;
   items: WarehouseItem[];
@@ -41,18 +31,17 @@ export default function WarehouseKanbanColumn({
   const config = STATUS_CONFIG[status];
   const Icon = config.icon;
   const attentionCount = items.filter((item) => isItemCritical(item) || isItemUrgent(item) || isItemOverdue(item)).length;
-  const accent = ACCENT_BG[config.color] ?? "bg-slate-300";
 
   return (
     <div
       role="region"
       aria-label={t("Articoli {label}", { label: String(config.label ?? "") })}
       className={cn(
-        "flex h-[calc(100vh-330px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-background shadow-sm transition-shadow",
-        isOver && "ring-2 ring-primary shadow-md",
+        "flex h-[calc(100vh-330px)] min-h-[520px] flex-col overflow-hidden rounded-lg border bg-background",
+        isOver && "ring-2 ring-primary",
       )}
     >
-      <div className={cn("h-1 shrink-0", accent)} />
+      <div className={cn("h-1 shrink-0", config.accento)} />
       <div className={cn("border-b px-3 py-2.5", config.bgColor)}>
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -64,7 +53,7 @@ export default function WarehouseKanbanColumn({
             </div>
             <div className="mt-1.5">
               {attentionCount > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                <span className="inline-flex items-center gap-1 rounded-full bg-orange-50 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
                   <AlertTriangle className="h-3 w-3" aria-hidden="true" />
                   {t("{n} da presidiare", { n: attentionCount })}
                 </span>
@@ -73,7 +62,7 @@ export default function WarehouseKanbanColumn({
               )}
             </div>
           </div>
-          <span className="flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-full bg-foreground/80 px-2 text-xs font-bold text-background tabular-nums">
+          <span className="flex h-7 min-w-[28px] shrink-0 items-center justify-center rounded-full bg-muted px-2 text-xs font-bold text-foreground tabular-nums">
             {items.length}
           </span>
         </div>

@@ -10,9 +10,10 @@ import { format, isWithinInterval, startOfMonth, endOfMonth, addMonths, addDays,
 import { it } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import { excludeArchivedOrders, loadArchivedOrderIds } from "@/lib/orders/archivedOrderScope";
+import { leggiEconomiaAzienda } from "@/lib/economiaCommesse";
 import { useParametriCostoPersonale } from "@/hooks/useParametriCostoPersonale";
 import {
+  stimaPersonale,
   buildOrderItemCosts,
   buildExternalTeamCosts,
   buildEmployeeCosts,
@@ -165,6 +166,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
   const { data: externalTeamCosts = [], isLoading: isLoadingExternalTeams } = externalTeamsQuery;
 
   // Query all active employees for monthly salary costs
+  const { canViewEmployees } = usePermissions();
   const employeesQuery = useQuery({
     queryKey: queryKeys.costs.employees(companyId),
     queryFn: async () => {
@@ -184,11 +186,13 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
         termination_date: profiloHrPrincipale(e.hr_profili)?.data_cessazione ?? null,
       }));
     },
-    enabled: personale,
+    enabled: personale && canViewEmployees,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
-  const activeEmployees = personale ? employeesQuery.data ?? [] : [];
+  const activeEmployees = useMemo(() => personale ? employeesQuery.data ?? [] : [], [personale, employeesQuery.data]);
+  const isLoadingEmployees = personale && employeesQuery.isLoading;
+
 
   // Query commissions from orders
   const commissionsQuery = useQuery({
@@ -210,8 +214,8 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
   const commissionCosts = margini ? commissionsQuery.data ?? [] : [];
 
   // Query orders for linking
-  // Margine e valore medio VERI dalle commesse degli ultimi 12 mesi (stessa
-  // vista di scheda commessa e CdG). Attenzione ai nomi della vista: il
+  // Margine e valore medio VERI dalle commesse degli ultimi 12 mesi (stessi
+  // numeri di scheda commessa e CdG). Attenzione ai nomi delle colonne: il
   // ricavo è preventivo_totale (contratto + variazioni approvate) e
   // "consuntivo" è la SOMMA DEI COSTI, non il fatturato. Contano solo le
   // commesse con entrambe le facce (>0); senza, si torna alle ipotesi
@@ -221,17 +225,10 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     queryFn: async (): Promise<{ marginePerc: number; commessaMedia: number } | null> => {
       const cutoff = new Date();
       cutoff.setFullYear(cutoff.getFullYear() - 1);
-      // le commesse nel cestino non fanno media
-      const archivedIds = await loadArchivedOrderIds(companyId!);
-      const data = await leggiTutteLeRighe((da, a) => excludeArchivedOrders((supabase as any)
-        .from("v_ordine_marginalita")
-        .select("preventivo_totale, consuntivo", { count: "exact" })
-        .eq("company_id", companyId!)
-        .gt("preventivo_totale", 0)
-        .gt("consuntivo", 0)
-        .gte("created_at", cutoff.toISOString())
-        .order("id").range(da, a), archivedIds));
-      const rows = (data ?? []) as { preventivo_totale: number | null; consuntivo: number | null }[];
+      const commesse = await leggiEconomiaAzienda<{ preventivo_totale: number | null; consuntivo: number | null }>(
+        companyId!, { dal: cutoff, colonne: "preventivo_totale, consuntivo" },
+      );
+      const rows = commesse.filter((r) => Number(r.preventivo_totale) > 0 && Number(r.consuntivo) > 0);
       if (rows.length === 0) return null;
       const ricavi = rows.reduce((s, r) => s + (Number(r.preventivo_totale) || 0), 0);
       const costi = rows.reduce((s, r) => s + (Number(r.consuntivo) || 0), 0);
@@ -244,7 +241,8 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     enabled: margini && personale,
     staleTime: 5 * 60 * 1000,
   });
-  const margineReale = margini && personale ? margineRealeQuery.data ?? null : null;
+  // undefined = non ancora letto, o lettura non riuscita; null = letto, e nessuna commessa ha un consuntivo.
+  const margineReale = margini && personale ? margineRealeQuery.data : null;
 
   // Rate mensili dei finanziamenti attivi (cg_loans): servono al "secondo
   // pareggio" del manuale (cap. 31) — il break-even che copre anche la banca.
@@ -438,6 +436,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
         (c.order?.order_code || "").toLowerCase().includes(q)
       );
     }
+    if (statusFilter !== "all") filtered = filtered.filter(c => !stimaPersonale(c));
     if (statusFilter === "paid") filtered = filtered.filter((c) => c.is_paid);
     else if (statusFilter === "unpaid") filtered = filtered.filter((c) => !c.is_paid && (!c.due_date || c.due_date === "9999-12-31" || parseCostDate(c.due_date)! >= todayStart));
     else if (statusFilter === "overdue") filtered = filtered.filter((c) => {
@@ -614,7 +613,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
       });
     }
     const byYm = new Map(mesi.map((m) => [m.ym, m]));
-    type RigaCosto = { due_date?: string | null; amount?: number | string | null; cost_type?: string; is_paid?: boolean | null };
+    type RigaCosto = { id?: string; due_date?: string | null; amount?: number | string | null; cost_type?: string; is_paid?: boolean | null };
     const somma = (rows: RigaCosto[]) => {
       rows.forEach((r) => {
         if (!r.due_date) return;
@@ -624,7 +623,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
         if (r.cost_type === "fixed") {
           slot.fixed += importo;
           slot.fixedN += 1;
-          if (r.is_paid) slot.fixedPagato += importo;
+          if (r.is_paid && !stimaPersonale(r)) slot.fixedPagato += importo;
         } else {
           slot.variable += importo;
           slot.variableN += 1;
@@ -649,7 +648,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const all = allCostsSorted.filter(c=>!c.annullato_il);
+    const all = allCostsSorted.filter(c=>!c.annullato_il && !stimaPersonale(c));
 
     const sostenuti = all.filter(c => c.is_paid);
     const previsti = all.filter(c => {
@@ -687,7 +686,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     const now = new Date();
     const todayStart = startOfDay(now);
     const soonEnd = endOfDay(addDays(now, 7));
-    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts].filter(c=>!c.annullato_il);
+    const allFiltered = [...filteredCosts, ...filteredOrderItemCosts].filter(c=>!c.annullato_il && !stimaPersonale(c));
 
     const unpaid = allFiltered.filter((c: any) => !c.is_paid);
     const paid = allFiltered.filter((c: any) => c.is_paid);
@@ -749,8 +748,9 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
       return d >= yearStart && d <= yearEnd;
     });
     const total = yearCosts.reduce((s: number, c: any) => s + Number(c.amount), 0);
-    const paidItems = yearCosts.filter((c: any) => c.is_paid);
-    const unpaidItems = yearCosts.filter((c: any) => !c.is_paid);
+    const contabilizzabili = yearCosts.filter(c => !stimaPersonale(c));
+    const paidItems = contabilizzabili.filter((c: any) => c.is_paid);
+    const unpaidItems = contabilizzabili.filter((c: any) => !c.is_paid);
     const overdueItems = unpaidItems.filter((c: any) => {
       const dueDate = parseCostDate(c.due_date);
       return !!dueDate && dueDate < todayStart;
@@ -777,9 +777,10 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
       vatYear += vatAmount;
       if (!c.is_paid) vatYearUnpaid += vatAmount;
     });
-    const pctPaid = total > 0 ? Math.round((totalPaid / total) * 100) : 0;
+    const personaleStimato = yearCosts.filter(stimaPersonale).reduce((sum,c)=>sum+Number(c.amount),0);
+    const pctPaid = totalPaid + totalUnpaid > 0 ? Math.round((totalPaid / (totalPaid + totalUnpaid)) * 100) : 0;
     return {
-      total, totalPaid, totalUnpaid, totalOverdue, pctPaid, count: yearCosts.length,
+      total, totalPaid, totalUnpaid, totalOverdue, pctPaid, personaleStimato, count: yearCosts.length,
       paidCount: paidItems.length,
       totalPrevisti, previstiCount: previstiItems.length,
       overdueCount: overdueItems.length,
@@ -890,6 +891,7 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     fixedCostsTrend,
     isLoading: isLoadingCosts || isLoadingSuppliers || isLoadingOrders || isLoadingOrderItems ||
                isLoadingExternalTeams || (personale && employeesQuery.isLoading) || (margini && commissionsQuery.isLoading),
+    personaleIncluso: canViewEmployees,
     isError: queryErrors.length > 0,
     errorMessage: queryErrors[0] instanceof Error ? queryErrors[0].message : "Impossibile caricare tutti i dati dei costi.",
     refetchAll,
@@ -900,6 +902,8 @@ export function useCompanyCostsData(requestedCompanyId: string | undefined, filt
     riepilogoParziale,
     breakEvenData: !personale || !margini ? undefined : margineReale
       ? calculateBreakEven(fixedCosts, monthlyRevenue, margineReale.commessaMedia, margineReale.marginePerc, true)
-      : calculateBreakEven(fixedCosts, monthlyRevenue),
+      : margineReale === null ? calculateBreakEven(fixedCosts, monthlyRevenue) : undefined,
+    breakEvenNonLetto: margineReale === undefined && margineRealeQuery.isError,
+    riprovaBreakEven: () => { void margineRealeQuery.refetch(); },
   };
 }

@@ -335,7 +335,7 @@ export function ComputoPreviewEditor({ voci, onChange, onMatchClick, onTariffaMa
               key={item.value}
               type="button"
               size="sm"
-              variant={reviewFilter === item.value ? "default" : "outline"}
+              variant={reviewFilter === item.value ? "scelta" : "outline"}
               className="h-7 px-2 text-[11px]"
               onClick={() => setReviewFilter(item.value as ComputoReviewFilter)}
             >

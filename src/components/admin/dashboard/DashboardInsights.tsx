@@ -1,6 +1,9 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { Activity, Globe, Timer, TriangleAlert, Wrench } from "lucide-react";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { useCompanyEconomics } from "@/hooks/useCompanyEconomics";
 import { companyEconomics, euro } from "@/lib/companyEconomics";
@@ -35,7 +38,7 @@ export function RevenueHistory({userId}:{userId:string}) {
     const y=max===min ? 25 : 45-40*(p.value-min)/(max-min);
     return x+","+y;
   }).join(" ");
-  return <section aria-label="Andamento canoni Stripe" className="grid items-center gap-4 rounded-xl border bg-card px-4 py-3 text-xs md:grid-cols-[auto_1fr_auto]">
+  return <section aria-label="Andamento canoni Stripe" className="grid items-center gap-x-4 gap-y-2 rounded-xl border bg-card px-4 py-2.5 text-xs md:grid-cols-[auto_1fr_auto]">
     <div>
       <h2 className="font-medium text-muted-foreground">Canoni Stripe · ultima rilevazione</h2>
       <div className="mt-1 flex items-center gap-3">
@@ -44,15 +47,14 @@ export function RevenueHistory({userId}:{userId:string}) {
       </div>
     </div>
     {points.length<2 ? <span>Servono due rilevazioni nel periodo.</span> : <div className="min-w-0">
-      <svg viewBox="0 0 600 50" preserveAspectRatio="none" className="h-10 w-full text-blue-600" role="img" aria-label={"Da "+formatCurrency(first.value)+" a "+formatCurrency(last.value)}>
+      <svg viewBox="0 0 600 50" preserveAspectRatio="none" className="h-10 w-full text-[color:var(--blu)] dark:text-sky-300" role="img" aria-label={"Da "+formatCurrency(first.value)+" a "+formatCurrency(last.value)}>
         <polygon points={"0,50 "+line+" 600,50"} fill="currentColor" opacity=".07"/>
         <polyline points={line} fill="none" stroke="currentColor" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
       </svg>
       <div className="flex justify-between gap-2 text-[11px] text-muted-foreground"><span>{dataSalute(first.day,"d MMM yy")}</span><span>{points.length} rilevazioni</span><span>{dataSalute(last.day,"d MMM yy")}</span></div>
     </div>}
-    <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="Periodo canoni">
-      {[7,30,90,365].map(n=><button type="button" key={n} aria-pressed={period===n} onClick={()=>setPeriod(n)} className="rounded-md px-2.5 py-1.5 font-medium text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-sm">{n===365?"12 mesi":n+"g"}</button>)}
-    </div>
+    <VisteElenco label="Periodo canoni" className="justify-self-start" valore={String(period)} onCambia={(v) => setPeriod(Number(v))}
+      viste={[7, 30, 90, 365].map((n) => ({ id: String(n), nome: n === 365 ? "12 mesi" : `${n}g` }))} />
   </section>;
 }
 export function Collections({userId}:{userId:string}) {
@@ -70,8 +72,8 @@ export function Collections({userId}:{userId:string}) {
     }
   });
   const rows=payments.data;
-  return <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-3 text-sm">
-    <strong>Incassi Stripe · mese corrente</strong>
+  return <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card px-4 py-2.5 text-sm">
+    <strong className="font-semibold">Incassi Stripe · mese corrente</strong>
     <span className="font-semibold tabular-nums">{payments.isLoading?"…":payments.error?"Non disponibili":rows?.length?euro(rows.reduce((sum,row)=>sum+row.amount_paid,0)/100):"Nessuna fattura pagata rilevata"}</span>
     <span className="text-xs text-muted-foreground">Solo fatture di abbonamento in euro registrate come pagate. Rimborsi esclusi dal calcolo.</span>
   </div>
@@ -84,17 +86,16 @@ export function SystemPanel({userId}:{userId:string}) {
     const report=data as unknown as Salute;
     if (!report?.riepilogo || !Array.isArray(report.job) || !Array.isArray(report.job_falliti)) throw Error("Monitoraggio incompleto");
     const past=new Map(report.job_falliti.map(j=>[j.job,j]));
-    return {...report.riepilogo, failures:report.job.filter(j=>statoJob(j,past.get(j.job))==="guasti").length};
+    return {...report.riepilogo, failures:report.job.filter(j=>["guasti","fermi"].includes(statoJob(j,past.get(j.job),report.calcolato_il))).length};
   }});
   const h=health.data;
-  return <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-    {[
-      ["Disponibilità esterna · 24 ore",h?formattaPercentuale(h.disponibilita_24h_pct):null,"/admin/salute"],
-      ["Errori HTTP misurati · 24 ore",h?.errori_edge_24h,"/admin/salute"],
-      ["Processi pianificati attivi",h?.job_attivi,"/admin/salute?tab=job"],
-      ["Processi da verificare · 48 ore",h?.failures,"/admin/salute?tab=job"]
-    ].map(([label,value,to],index)=><Link className="rounded-xl border bg-card p-4 transition-colors hover:border-primary" key={label} to={String(to)}><div className="text-xs text-muted-foreground">{label}</div><strong className={"mt-2 block text-2xl tabular-nums "+(index%2===1 && Number(value)>0?"text-amber-700 dark:text-amber-400":"")}>{health.isLoading?"…":value??"Non disponibile"}</strong></Link>)}
-  </div>;
+  const valore=(v: ReactNode)=>health.isLoading ? "…" : v ?? "Non disponibile";
+  return <NumeriPagina titolo="Stato dei servizi" icona={Activity} numeri={[
+    { nome: "Disponibilità esterna", spiega: "Ultime 24 ore", icona: Globe, valore: valore(h ? formattaPercentuale(h.disponibilita_24h_pct) : null), to: "/admin/salute" },
+    { nome: "Errori HTTP misurati", spiega: "Ultime 24 ore", icona: TriangleAlert, valore: valore(h?.errori_edge_24h), tono: Number(h?.errori_edge_24h) > 0 ? "attenzione" : "neutro", to: "/admin/salute" },
+    { nome: "Processi pianificati attivi", icona: Timer, valore: valore(h?.job_attivi), to: "/admin/salute?tab=job" },
+    { nome: "Processi da verificare", spiega: "Ultime 48 ore", icona: Wrench, valore: valore(h?.failures), tono: Number(h?.failures) > 0 ? "attenzione" : "neutro", to: "/admin/salute?tab=job" },
+  ]} />;
 }
 
 function Milestones({company:c}:{company:AdminCompany}) {

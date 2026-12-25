@@ -15,22 +15,23 @@ import {
   addMonths,
 } from "date-fns";
 import { it } from "date-fns/locale";
-import { ChevronLeft, ChevronRight, ClipboardCheck, AlertCircle, Circle, ArrowUpCircle, Users, Loader2, Plus, MoreHorizontal,
-} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, ListChecks, Loader2, MoreHorizontal, Plus, Search, Sun, Users } from "lucide-react";
+import { TabsContent } from "@/components/ui/tabs";
+import { Input } from "@/components/ui/input";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
 import { NewTaskDialog, type TaskTypeValue } from "@/components/admin/tasks/NewTaskDialog";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -49,10 +50,8 @@ import { cn } from "@/lib/utils";
 const AdminCSTasks = lazy(() => import("@/pages/admin/AdminCSTasks"));
 
 // ─── Constants ────────────────────────────────────────────────────────────
-const PRIORITY_CONFIG: Record<string, { label: string; dotClass: string; badgeClass: string; icon: typeof Circle }> = {
-  high:   { label: "Alta",     dotClass: "bg-red-500",    badgeClass: "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400", icon: AlertCircle },
-  medium: { label: "Normale",  dotClass: "bg-blue-500",   badgeClass: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400", icon: ArrowUpCircle },
-  low:    { label: "Bassa",    dotClass: "bg-slate-400",  badgeClass: "bg-muted text-muted-foreground", icon: Circle },
+const PRIORITY_CONFIG: Record<string, { label: string }> = {
+  high: { label: "Alta" }, medium: { label: "Normale" }, low: { label: "Bassa" },
 };
 
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
@@ -122,27 +121,31 @@ function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
   const weekDays=Array.from({length:7},(_,i)=>format(addDays(weekStart,i),"yyyy-MM-dd"));
   const peak=Math.max(1,...weekDays.map(key=>counts.get(key)??0));
   const monthly=view==="month";
-  return <section aria-label="Agenda personale" className="overflow-hidden rounded-xl border bg-card">
-    <div className="flex flex-wrap items-center gap-3 border-b px-4 py-3">
-      <h2 className="sr-only">Le mie scadenze</h2>
-        <div className="flex max-w-full items-center gap-1 overflow-x-auto">
-          {groups.map(g=><button key={g.id} aria-pressed={!day && view===g.id} onClick={()=>{setView(g.id);setDay("");if(g.id==="next"||g.id==="late")setIncludeDone(false);if(g.id==="next"){setMonth(startOfMonth(new Date()));setAnchor(today)}}}
-            className={cn("whitespace-nowrap rounded-md px-2.5 py-2 text-xs font-medium hover:bg-muted",!day && view===g.id && "bg-[#19365a] text-white hover:bg-slate-800")}>
-            {g.label} <span className={cn("ml-1 tabular-nums",g.id==="late" && (day || view!==g.id) && "text-rose-600")}>{g.rows.length}</span>
-          </button>)}
-        </div>
-      <div className="ml-auto flex max-w-full flex-wrap items-center gap-3">
-      <input type="search" aria-label="Cerca nelle scadenze" value={search} onChange={e=>{
+  const scegliVista = (id: string) => {
+    setView(id); setDay("");
+    if (id === "next" || id === "late") setIncludeDone(false);
+    if (id === "next") { setMonth(startOfMonth(new Date())); setAnchor(today); }
+  };
+  return <section aria-label="Agenda personale" className="space-y-3">
+    <h2 className="sr-only">Le mie scadenze</h2>
+    <ComandiPagina nuovo={{ etichetta: "Nuova attività", breve: "Nuova", onClick: () => onCreate(day || (weekly ? (first<=today && today<=last ? today : first) : view==="none"?"":monthKey===today.slice(0,7)?today:"")) }} />
+    <BarraElenco label="Cerca e scegli il periodo" destra={
+      <div className="max-w-full overflow-x-auto [scrollbar-width:none]">
+        <VisteElenco label="Periodo" valore={day ? "" : view} onCambia={scegliVista} viste={groups.map(g => ({ id: g.id, nome: `${g.label} ${g.rows.length}` }))} />
+      </div>
+    }>
+      <div className={RICERCA_ELENCO}>
+        <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input type="search" aria-label="Cerca nelle scadenze" value={search} placeholder="Cerca attività…" className="h-8 pl-8 text-xs" onChange={e=>{
           setSearch(e.target.value);
           if(e.target.value.trim() && !needle){setDay("");setView("results")}
           if(!e.target.value.trim() && view==="results")setView("month");
-        }}
-        placeholder="Cerca attività…" className="h-8 w-48 rounded-md border bg-background px-3 text-xs" />
-      <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={includeDone}
-        onChange={e=>{setIncludeDone(e.target.checked);if(!day && (view==="next"||view==="late"))setView("month")}}/>Mostra completate</label>
-      <Button size="sm" onClick={()=>onCreate(day || (weekly ? (first<=today && today<=last ? today : first) : view==="none"?"":monthKey===today.slice(0,7)?today:""))}>Nuova attività</Button>
+        }} />
       </div>
-    </div>
+      <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs"><input type="checkbox" checked={includeDone}
+        onChange={e=>{setIncludeDone(e.target.checked);if(!day && (view==="next"||view==="late"))setView("month")}}/>Mostra completate</label>
+    </BarraElenco>
+    <div className="overflow-hidden rounded-xl border bg-card">
     <div className={cn("grid min-w-0 grid-cols-1",monthly && "lg:grid-cols-[minmax(300px,31%)_minmax(0,1fr)]")}>
       {monthly && <div className="border-b bg-muted/20 p-4 lg:border-b-0 lg:border-r">
         <div className="mb-3 flex items-center gap-1">
@@ -160,10 +163,9 @@ function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
               aria-pressed={day===key} aria-label={dateLabel(key)+", attività: "+n}
               onClick={()=>{if(day===key){setDay("");setView("month")}else showDay(key)}}
               className={cn("flex h-11 flex-col items-center justify-center rounded-md hover:bg-muted focus-visible:ring-2",
-                n>0 && "bg-primary/5 font-semibold",key===today && "ring-1 ring-inset ring-primary",
-
-                key===day && "bg-primary text-primary-foreground hover:bg-primary")}>
-              {d.getDate()}<span className={cn("h-4 text-[10px]",day!==key && "text-primary")}>{n||""}</span>
+                n>0 && "bg-primary/5 font-semibold",key===today && "ring-1 ring-inset ring-orange-400",
+                key===day && "bg-orange-50 ring-1 ring-inset ring-orange-300 hover:bg-orange-50 dark:bg-orange-500/15")}>
+              {d.getDate()}<span className="h-4 text-[10px] text-primary">{n||""}</span>
             </button>;
           })}
         </div>
@@ -198,26 +200,26 @@ function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
             return <button key={key} aria-label={dateLabel(key)+", attività: "+n} aria-pressed={selected}
               aria-current={current?"date":undefined} onClick={()=>selected?setDay(""):showDay(key)}
               className={cn("min-w-0 rounded-lg border px-1 py-2 text-left transition-colors hover:border-primary sm:px-3",
-                i>4 && "bg-muted/40",current && "border-blue-400 bg-blue-50 text-blue-900",
-                selected && "border-[#19365a] bg-[#19365a] text-white")}>
+                i>4 && "bg-muted/40",current && "border-orange-300",
+                selected && "border-orange-400 bg-orange-50 ring-1 ring-orange-200 dark:bg-orange-500/15")}>
               <span className="flex items-center justify-between text-[11px] font-medium">
                 {GIORNI_SETTIMANA[i]}{current && <span className="hidden text-[10px] font-semibold sm:inline">OGGI</span>}
               </span>
               <span className="flex flex-col items-start justify-between gap-1 py-1 sm:flex-row sm:items-center">
-                <span className="text-lg font-semibold tabular-nums">{Number(key.slice(-2))}</span>
-                <span className={cn("text-xs tabular-nums",!n && "opacity-50",!!n && "font-semibold",!selected && n>0 && (overdue?"text-rose-700":"text-blue-700"))}>
+                <span className="text-base font-semibold tabular-nums">{Number(key.slice(-2))}</span>
+                <span className={cn("text-xs tabular-nums",!n && "opacity-50",!!n && "font-semibold",n>0 && (overdue?"text-rose-700 dark:text-rose-300":"text-[color:var(--blu)] dark:text-sky-300"))}>
                   {n || "—"}{n>0 && <span className="hidden font-normal xl:inline"> attività</span>}
                 </span>
               </span>
-              <span className={cn("block h-1 overflow-hidden rounded-full",selected?"bg-white/20":"bg-slate-200")}>
-                <span className={cn("block h-full rounded-full",selected?"bg-white":overdue?"bg-rose-400":"bg-blue-500")} style={{width:(n/peak*100)+"%"}}/>
+              <span className={cn("block h-1 overflow-hidden rounded-full","bg-slate-200 dark:bg-white/15")}>
+                <span className={cn("block h-full rounded-full",overdue?"bg-rose-400":"bg-[color:var(--blu)] dark:bg-sky-400")} style={{width:(n/peak*100)+"%"}}/>
               </span>
             </button>;
           })}
         </div>}
-        {rows.length ? <div key={[day,view,monthKey,first,needle].join("/")} className="max-h-[48vh] overflow-auto">
-          <table className="w-full table-fixed text-left text-xs">
-            <thead className="sticky top-0 bg-muted text-muted-foreground"><tr className="[&>th]:py-2 [&>th]:font-medium">
+        {rows.length ? <div key={[day,view,monthKey,first,needle].join("/")}>
+          <table className="w-full table-fixed text-left text-[13px]">
+            <thead className="border-y bg-muted/40 text-xs text-muted-foreground"><tr className="[&>th]:h-9 [&>th]:font-medium">
               <th className="w-24 pl-4 sm:w-32">Scadenza</th><th>Attività</th><th className="hidden w-24 sm:table-cell">Priorità</th><th className="w-20 sm:w-28">Stato</th><th className="w-10"><span className="sr-only">Azioni</span></th>
             </tr></thead>
             <tbody className="divide-y">{rows.map(t=>{
@@ -225,8 +227,8 @@ function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
               const status=STATUS_CONFIG[t.status]??STATUS_CONFIG.open;
               return <tr key={t.id} className="hover:bg-muted/40">
                 <td className={cn("pl-4 tabular-nums",late && "text-rose-600")}>{t.due_date?<button className="hover:underline" aria-label={"Mostra "+dateLabel(t.due_date)} onClick={()=>showDay(t.due_date!)}>{t.due_date===today?"Oggi":format(parseISO(t.due_date),"dd MMM yy",{locale:it})}</button>:"—"}</td>
-                <td className="pr-3"><button className="block w-full truncate py-3 text-left text-[13px] font-medium hover:text-primary" title={t.title} onClick={()=>onEdit(t)}>{compactTitle(t.title)}</button></td>
-                <td className={cn("hidden sm:table-cell",t.priority==="high" && "font-medium text-amber-700")}>{PRIORITY_CONFIG[t.priority]?.label??"—"}</td>
+                <td className="pr-3"><button className="block w-full truncate py-2 text-left text-[13px] font-medium hover:text-primary" title={t.title} onClick={()=>onEdit(t)}>{compactTitle(t.title)}</button></td>
+                <td className={cn("hidden sm:table-cell",t.priority==="high" && "font-medium text-orange-700 dark:text-orange-300")}>{PRIORITY_CONFIG[t.priority]?.label??"—"}</td>
                 <td><span className={cn("rounded px-1.5 py-1 text-[11px]",status.className)}>{status.label}</span></td>
                 <td><DropdownMenu><DropdownMenuTrigger asChild><Button disabled={pending} size="icon" variant="ghost" className="size-7" aria-label={"Azioni "+t.title}><MoreHorizontal className="size-4"/></Button></DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
@@ -242,8 +244,9 @@ function AgendaAdmin({ tasks, onCreate, onEdit, onDelete, onStatus, pending }: {
           {!day && view==="week" && !needle && <button className="mx-auto mt-2 block text-primary" onClick={()=>setView("next")}>Mostra le prossime scadenze</button>}
           {day && !needle && <button className="mx-auto mt-2 block text-primary" onClick={()=>onCreate(day)}>Aggiungi per questa data</button>}
         </div>}
-        <div className="mt-auto flex justify-between border-t px-4 py-3 text-xs text-muted-foreground"><span>{rows.length} attività</span><Link className="text-primary hover:underline" to="/admin/attivita?tab=tutte">Apri gestione completa</Link></div>
+        <div className="mt-auto flex justify-between border-t px-4 py-2 text-xs text-muted-foreground"><span>{rows.length} attività</span><Link className="text-primary hover:underline" to="/admin/attivita?tab=tutte">Apri gestione completa</Link></div>
       </div>
+    </div>
     </div>
   </section>;
 }
@@ -276,93 +279,45 @@ function TaskTeamAdmin({
   }, [tasks, filterUser]);
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex items-center justify-between flex-wrap gap-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Users className="h-4 w-4" />Attività degli altri membri
-            {filtered.length > 0 && <Badge variant="secondary" className="text-xs">{filtered.length}</Badge>}
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-8 gap-1 text-xs"
-              onClick={onCreateTask}
-            >
-              <Plus className="h-3 w-3" /> <span className="hidden sm:inline">Assegna task</span>
-              <span className="sm:hidden">Nuovo</span>
-            </Button>
-            <Select value={filterUser} onValueChange={setFilterUser}>
-              <SelectTrigger aria-label="Filtra per membro del team" className="h-8 w-[140px] text-xs"><SelectValue placeholder="Tutti" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i membri</SelectItem>
-                {teamMembers.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        {filtered.length === 0 ? (
-          <div className="text-center py-6 text-muted-foreground">
-            <ClipboardCheck className="h-8 w-8 mx-auto mb-2 opacity-40" />
-            <p className="text-sm mb-3">Nessuna attività aperta assegnata agli altri membri</p>
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" onClick={onCreateTask}>
-              <Plus className="h-3 w-3" /> Assegna task al team
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-1.5 max-h-[400px] overflow-y-auto">
+    <div>
+      <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+        <TendinaBarra etichetta="Filtra per membro del team" valore={filterUser} onCambia={setFilterUser} className="max-sm:flex-1">
+          <option value="all">Tutti i membri</option>
+          {teamMembers.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </TendinaBarra>
+        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "ml-auto")} onClick={onCreateTask}><Plus aria-hidden="true" />Assegna attività</Button>
+      </div>
+      {filtered.length === 0 ? (
+        <p className="border-t px-4 py-6 text-center text-sm text-muted-foreground">Nessuna attività aperta assegnata agli altri membri</p>
+      ) : (
+        <Table aria-label="Attività degli altri membri" className="whitespace-nowrap border-t text-[13px] [&_td]:px-4 [&_td]:py-2 [&_th]:h-9 [&_th]:px-4 [&_th]:text-xs">
+          <TableHeader>
+            <TableRow><TableHead>Attività</TableHead><TableHead>Assegnata a</TableHead><TableHead>Scadenza</TableHead><TableHead>Priorità</TableHead><TableHead>Stato</TableHead></TableRow>
+          </TableHeader>
+          <TableBody>
             {filtered.map((t) => {
-              const cfg = PRIORITY_CONFIG[t.priority] ?? PRIORITY_CONFIG.medium;
-              const stCfg = STATUS_CONFIG[t.status] ?? STATUS_CONFIG.open;
+              const stato = STATUS_CONFIG[t.status] ?? STATUS_CONFIG.open;
               const scaduta = t.due_date && isBefore(new Date(t.due_date), today) && !isToday(new Date(t.due_date));
-              const assignee = t.assigned_to ? profilesById.get(t.assigned_to) : null;
-              const assigneeName = [assignee?.first_name, assignee?.last_name].filter(Boolean).join(" ") || "Non assegnato";
+              const persona = t.assigned_to ? profilesById.get(t.assigned_to) : null;
               return (
-                <div
-                  key={t.id}
-                  className={cn(
-                    "flex items-center gap-2 rounded-lg border px-3 py-2 text-sm",
-                    scaduta ? "border-red-200 bg-red-50/30 dark:border-red-900/30 dark:bg-red-950/10" : "hover:bg-muted/30"
-                  )}
-                >
-                  <div className={cn("w-2 h-2 rounded-full shrink-0", cfg.dotClass)} />
-                  <div className="flex-1 min-w-0">
-                    <p className="font-medium text-sm break-words leading-relaxed">{t.title}</p>
-                    <div className="flex flex-wrap items-center gap-2 mt-1">
-                      <span className="text-[10px] text-muted-foreground flex items-center gap-1">
-                        <Circle className="h-2.5 w-2.5" />{assigneeName}
-                      </span>
-                      <Badge variant="outline" className={cn("text-[9px] px-1 py-0", stCfg.className)}>{stCfg.label}</Badge>
-                      {t.due_date && (
-                        <span className={cn(
-                          "text-xs",
-                          scaduta ? "text-red-500 font-semibold"
-                          : isToday(new Date(t.due_date)) ? "text-amber-600"
-                          : "text-muted-foreground"
-                        )}>
-                          {isToday(new Date(t.due_date)) ? "Oggi" : format(new Date(t.due_date), "d MMM", { locale: it })}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                <TableRow key={t.id}>
+                  <TableCell className="font-medium"><span className="block max-w-[32rem] truncate" title={t.title}>{compactTitle(t.title)}</span></TableCell>
+                  <TableCell>{[persona?.first_name, persona?.last_name].filter(Boolean).join(" ") || "Non assegnato"}</TableCell>
+                  <TableCell className={cn("tabular-nums", scaduta ? "font-medium text-red-600 dark:text-red-300" : "text-muted-foreground")}>
+                    {!t.due_date ? "—" : isToday(new Date(t.due_date)) ? "Oggi" : format(new Date(t.due_date), "d MMM yyyy", { locale: it })}
+                  </TableCell>
+                  <TableCell className={t.priority === "high" ? "font-medium text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{PRIORITY_CONFIG[t.priority]?.label ?? "—"}</TableCell>
+                  <TableCell><span className={cn("rounded px-1.5 py-1 text-[11px]", stato.className)}>{stato.label}</span></TableCell>
+                </TableRow>
               );
             })}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          </TableBody>
+        </Table>
+      )}
+    </div>
   );
 }
 
-// ─── Pulse del team (riepilogo stato) ─────────────────────────────────────
-/** Barra statistiche stato dei task del team — colpo d'occhio (come
- *  TeamTaskPulse di /azienda/attivita). Conta su TUTTI i task del team. */
 function AttivitaDashboardTab() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -453,17 +408,9 @@ function AttivitaDashboardTab() {
   if (isLoading) {
     return (
       <div className="space-y-3">
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 sm:gap-6">
-          <div className="space-y-3 xl:order-2">
-            <Skeleton className="h-16 w-full rounded-xl" />
-            <Skeleton className="h-72 w-full rounded-xl" />
-          </div>
-          <Skeleton className="h-72 w-full rounded-xl" />
-        </div>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
-        </div>
-        <Skeleton className="h-48 w-full rounded-xl" />
+        <Skeleton className="h-[3.25rem] w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+        <Skeleton className="h-11 w-full rounded-xl" />
       </div>
     );
   }
@@ -491,8 +438,8 @@ function AttivitaDashboardTab() {
         onEdit={task=>setDialogState({mode:"edit",task})} onDelete={setDeletingTask}
         onStatus={(id,status)=>setStatusMutation.mutate({id,status})}/>
       <section aria-label="Riepilogo degli altri membri del team">
-        <details className="rounded-lg border bg-card">
-          <summary className="cursor-pointer px-4 py-3 text-sm font-medium">Altri membri del team · {teamTasks.length} aperte · {allTeamTasks.length-teamTasks.length} completate</summary>
+        <details className="overflow-hidden rounded-xl border bg-card">
+          <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium">Altri membri del team · {teamTasks.length} aperte · {allTeamTasks.length-teamTasks.length} completate</summary>
           <p className="px-4 pb-2 text-xs text-muted-foreground">Questi conteggi escludono le tue attività e quelle senza responsabile.</p>
           <TaskTeamAdmin tasks={teamTasks} profilesById={profilesById} onCreateTask={()=>setDialogState({mode:"new"})}/>
         </details>
@@ -575,29 +522,32 @@ export default function AdminAttivita() {
 
   const today=activeTab==="oggi" || activeTab==="crm";
   return (
-    <div className="min-w-0 space-y-3">
-      <Tabs value={today?"oggi":activeTab} onValueChange={handleTabChange}>
-        <header className="flex min-w-0 items-center gap-4">
-          <h1 className="hidden text-xl font-semibold tracking-tight md:block">Attività</h1>
-          <TabsList aria-label="Area attività" className="flex h-auto min-w-0 justify-start gap-1 overflow-x-auto rounded-lg border bg-card p-1">
-          {["oggi","tutte",...(crm?["regia"]:[]),"dashboard"].map(tab=>
-            <TabsTrigger key={tab} value={tab} className="data-[state=active]:bg-slate-900 data-[state=active]:text-white">
-              {{oggi:"Oggi",tutte:"Tutte le attività",regia:"Regia CRM",dashboard:"Calendario"}[tab]}
-            </TabsTrigger>)}
-          </TabsList>
-          <span className="ml-auto hidden text-xs text-muted-foreground lg:block">{format(new Date(), "EEEE d MMMM yyyy", {locale:it})}</span>
-        </header>
-        {crm && <TabsContent value="regia" className="mt-3"><Suspense fallback={<TabFallback />}><AdminCrmTasks regia /></Suspense></TabsContent>}
-        <TabsContent value="oggi" className="mt-3">
-          {crm && <div className="mb-2 flex gap-1">
-            <Button size="sm" variant={activeTab==="crm"?"secondary":"ghost"} onClick={()=>handleTabChange("crm")}>Le mie attività CRM</Button>
-            <Button size="sm" variant={activeTab==="oggi"?"secondary":"ghost"} onClick={()=>handleTabChange("oggi")}>Scadenze del team</Button>
-          </div>}
-          {activeTab==="crm"?<Suspense fallback={<TabFallback />}><AdminCrmTasks regia={false}/></Suspense>:<TodayTasks/>}
-        </TabsContent>
-            <TabsContent value="dashboard" className="mt-3"><AttivitaDashboardTab /></TabsContent>
-            <TabsContent value="tutte" className="mt-3"><Suspense fallback={<TabFallback />}><AdminCSTasks /></Suspense></TabsContent>
-      </Tabs>
-    </div>
+    <PaginaAzienda
+      titolo="Attività"
+      icona={ListChecks}
+      schede={{
+        label: "Area attività",
+        voci: [
+          { id: "oggi", label: "Oggi", icon: Sun },
+          { id: "tutte", label: "Tutte le attività", icon: ListChecks },
+          ...(crm ? [{ id: "regia", label: "Regia CRM", icon: Users }] : []),
+          { id: "dashboard", label: "Calendario", icon: CalendarDays },
+        ],
+        scelta: today ? "oggi" : activeTab,
+        onCambia: handleTabChange,
+      }}
+    >
+      {crm && <TabsContent value="regia" className="mt-0 space-y-3"><Suspense fallback={<TabFallback />}><AdminCrmTasks regia /></Suspense></TabsContent>}
+      <TabsContent value="oggi" className="mt-0 space-y-3">
+        {crm && (
+          <AccantoPagina>
+            <VisteElenco label="Attività di oggi" valore={activeTab} onCambia={handleTabChange} viste={[{ id: "crm", nome: "Le mie attività CRM" }, { id: "oggi", nome: "Scadenze del team" }]} />
+          </AccantoPagina>
+        )}
+        {activeTab==="crm"?<Suspense fallback={<TabFallback />}><AdminCrmTasks regia={false}/></Suspense>:<TodayTasks/>}
+      </TabsContent>
+      <TabsContent value="dashboard" className="mt-0 space-y-3"><AttivitaDashboardTab /></TabsContent>
+      <TabsContent value="tutte" className="mt-0 space-y-3"><Suspense fallback={<TabFallback />}><AdminCSTasks /></Suspense></TabsContent>
+    </PaginaAzienda>
   );
 }

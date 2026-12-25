@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { confrontaDocumenti, totaliVista, FILTRI_VUOTI, SENZA_COMMESSA, chiaveSimile, suggerisciConto, suggerimentiPerConto, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
+import { chiaveSimile } from "@/lib/costi/tipiUscita";
+import { confrontaDocumenti, totaliVista, FILTRI_VUOTI, SENZA_COMMESSA, csvUscite, filtraUscite, usciteSimili, filtriAttivi, opzioniUscite, totaleUscite, type RigaUscitaFiltrabile } from "@/lib/costi/filtriUscite";
 
 const riga = (o: Partial<RigaUscitaFiltrabile>): RigaUscitaFiltrabile => ({ name: "x", amount: 1, category: "altro", documento_data: "2026-12-10", due_date: "2026-12-10", is_paid: true, notes: null, order_id: null, allocations: null, documento_riferimento: null, ...o });
 const B = "[BANCA:e4369482-b849-4099-b156-fdd0a95778a6]";
@@ -52,9 +53,9 @@ describe("filtri delle uscite senza fattura", () => {
   });
   it("il CSV ha le colonne giuste e gli importi all'italiana", () => {
     const righe = csvUscite(filtraUscite(dati, f({ origine: "banca" })), (id) => id).split("\r\n");
-    expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento");
+    expect(righe[0]).toBe("Data;Descrizione;Conto di costo;Imponibile;Fornitore o ente;Commesse;Mezzo;Riferimento;Origine;Pagamento;Protocollo interno;IVA;Totale;Scadenza;Pagata il;Competenza;Prima nota;Saldo prima nota;Contabilità generale;Prot. cantiere;Pagato;Residuo;Modalità;Stato;Lettura;Verifica;Allegati;Scritture");
     expect(righe).toHaveLength(3);
-    expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata");
+    expect(righe[1]).toBe("2026-12-10;Commissioni bonifico;spese_bancarie;0,50;;;;;Banca;Pagata;;0,00;0,50;2026-12-10;;;;;;;;;;;;;;");
     expect(righe[2]).toContain("o1 + o2");
   });
   it("le commissioni di banca con codici diversi sono «simili»", () => {
@@ -67,24 +68,6 @@ describe("filtri delle uscite senza fattura", () => {
   });
 });
 
-describe("suggerisciConto", () => {
-  const r = (id: string, name: string, category: string | null) => ({ id, name, category } as never);
-  it("propone il conto più usato dalle simili già classificate", () => {
-    const tutte = [r("a", "Comm. incasso SEPA · 11", "banca"), r("b", "Comm. incasso SEPA · 22", "banca"), r("c", "Comm. incasso SEPA · 33", "tasse"), r("d", "Comm. incasso SEPA · 44", "altro")];
-    expect(suggerisciConto(tutte, tutte[3])).toEqual({ conto: "banca", volte: 2 });
-  });
-  it("non propone nulla se l'uscita è già classificata o non ha simili", () => {
-    const tutte = [r("a", "Carburante", "carburante"), r("b", "Pedaggio", "altro")];
-    expect(suggerisciConto(tutte, tutte[0])).toBeNull();
-    expect(suggerisciConto(tutte, tutte[1])).toBeNull();
-  });
-  it("raggruppa i suggerimenti per conto", () => {
-    const tutte = [r("a", "Comm. SEPA · 1", "banca"), r("b", "Comm. SEPA · 2", "altro"), r("c", "Comm. SEPA · 3", null)];
-    const m = suggerimentiPerConto(tutte, [tutte[1], tutte[2]]);
-    expect(m.get("banca")).toEqual(["b", "c"]);
-  });
-});
-
 it("incrocia fornitore e mezzo e somma IVA per riga", () => {
   const u = { ...dati[1], suppliers: { name: "Alfa" }, vat_rate: 22, amount: 10.01 };
   expect(filtraUscite([u, ...dati], f({ mezzo: "Furgone Ducato", fornitore: "Alfa" }))).toEqual([u]);
@@ -94,4 +77,14 @@ it("segnala solo fatture coincidenti, senza contare storni o fornitori diversi",
   const u = { ...dati[0], id: "c", supplier_id: "s", vat_rate: 22 };
   const doc = { numero_fattura: "7", totale_documento: 0.61, data_fattura: u.due_date, fornitore_id: "s", tipo_documento: "TD01", stato: "ricevuta" };
   expect(confrontaDocumenti([u], [doc,{ ...doc, fornitore_id: "b" },{ ...doc, tipo_documento: "TD04" },{ ...doc, totale_documento: 0.62 }]).get("c")).toEqual(["7"]);
+});
+
+it("isola le colonne per profilo e recupera impostazioni non valide", async () => {
+  const {leggiColonneUscite,ordineUscite} = await import("@/lib/costi/colonneUscite");
+  localStorage.setItem("profilo-a",JSON.stringify({ordine:[...ordineUscite].reverse(),nascoste:[3]}));
+  expect(leggiColonneUscite("profilo-a").nascoste).toEqual([3]);
+  expect(leggiColonneUscite("profilo-b").ordine).toEqual(ordineUscite);
+  localStorage.setItem("profilo-a",JSON.stringify({ordine:ordineUscite,nascoste:[0]}));
+  expect(leggiColonneUscite("profilo-a").nascoste).not.toContain(0);
+  localStorage.removeItem("profilo-a");
 });

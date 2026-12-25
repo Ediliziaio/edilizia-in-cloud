@@ -20,7 +20,9 @@ const state = vi.hoisted(() => ({
   channel: vi.fn(),
   removeChannel: vi.fn(),
   mail: vi.fn(),
+  readAll: vi.fn(),
   invoke: vi.fn(),
+  emptyThread: false,
   content: [] as {
     id: string;
     user_id: string;
@@ -34,7 +36,12 @@ vi.mock("@/lib/attivita/collaboration", async (importOriginal) => ({
   commitAction: state.action,
   actions: state.actions,
   mail: state.mail,
+  markAllRead: state.readAll,
 }));
+vi.mock("@/hooks/useTaskStatuses", async () => {
+  const { DEFAULT_TASK_STATUS_DEFINITIONS } = await import("@/lib/taskStatuses");
+  return { useTaskStatuses: () => ({ statuses: DEFAULT_TASK_STATUS_DEFINITIONS }) };
+});
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({
   useCompanyStaffUsers: () => ({
     data: [{ id: "luca", first_name: "Luca", last_name: "Sala" }],
@@ -58,14 +65,12 @@ vi.mock("@/hooks/usePermissions", () => ({
 vi.mock("@/components/attivita/TaskDetailPanel", () => ({
   TaskDetailPanel: (): null => null,
 }));
-vi.mock("@/components/attivita/TaskDocuments", () => ({
-  TaskHistory: (): null => null,
-}));
 vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({
   useT: () => (s: string) => s,
   dateFnsCampo: (): undefined => undefined,
 }));
 vi.mock("@/lib/profilesLookup", () => ({
+  nomeProfilo: (p: { first_name?: string } | undefined, fallback: string) => p?.first_name ?? fallback,
   caricaProfiliPerId: async () =>
     new Map([["luca", { first_name: "Luca", last_name: "Sala" }]]),
 }));
@@ -79,6 +84,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: (table: string) => ({
       select: () => ({
         eq: () => ({
+          eq: () => ({ order: () => ({ limit: async () => ({ data: [] as never[], error: null as null }) }) }),
           order: async () => ({
             data:
               table === "task_checklist_items"
@@ -105,7 +111,7 @@ vi.mock("@/integrations/supabase/client", () => ({
                       position: 5,
                     },
                   ]
-                : state.content.length
+                : state.emptyThread || state.content.length
                   ? state.content
                   : [
                       {
@@ -125,6 +131,7 @@ setupRadixMenus();
 afterEach(cleanup);
 beforeEach(() => {
   state.channel.mockReset();
+  state.emptyThread = false;
   state.content = [];
   state.role = "company_admin";
   state.readonly = false;
@@ -138,6 +145,8 @@ beforeEach(() => {
 function mount(
   inbox = false,
   qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  summary?: { target: HTMLElement; base: string },
+  panel?: Parameters<typeof TaskDiscussion>[0]["panel"],
 ) {
   return render(
     <MemoryRouter>
@@ -146,6 +155,8 @@ function mount(
           <TaskInbox />
         ) : (
           <TaskDiscussion
+            summary={summary}
+            panel={panel}
             completed={state.completed}
             company="A"
             id="parent"
@@ -170,7 +181,7 @@ it("delega dal messaggio e conserva origine e chiave dopo errore", async () => {
   );
   await scegliNelMenu("Destinatario", /Luca/);
   fireEvent.change(screen.getByLabelText("Scadenza"), {
-    target: { value: "2026-12-22" },
+    target: { value: "2099-12-22" },
   });
   fireEvent.click(screen.getByLabelText(/Blocca la chiusura/));
   fireEvent.click(screen.getByText("Conferma"));
@@ -184,7 +195,7 @@ it("delega dal messaggio e conserva origine e chiave dopo errore", async () => {
     recipient: "luca",
     reference_id: "m1",
     blocking: true,
-    deadline: "2026-12-22",
+    deadline: "2099-12-22",
   });
 });
 it("in sola lettura non offre delega né messaggi", async () => {
@@ -193,7 +204,7 @@ it("in sola lettura non offre delega né messaggi", async () => {
   await screen.findByText("Misurare la porta");
   expect(screen.queryByText("Delega")).toBeNull();
   expect(screen.queryByText("+ Delega attività")).toBeNull();
-  expect(screen.queryByPlaceholderText("Scrivi un commento...")).toBeNull();
+  expect(screen.queryByLabelText("Scrivi un commento...")).toBeNull();
 });
 it("solo il destinatario può approvare una richiesta", async () => {
   state.role = "company_staff";
@@ -248,7 +259,7 @@ import { StrictMode } from "react";
 it("recupera il testo nella stessa sessione senza ripristinare destinatari", async () => {
   const first = mount();
   fireEvent.change(
-    await screen.findByPlaceholderText("Scrivi un commento..."),
+    await screen.findByLabelText("Scrivi un commento..."),
     { target: { value: "Misure parete" } },
   );
   expect(screen.queryByRole("checkbox", { name: /Luca/ })).toBeNull();
@@ -258,7 +269,7 @@ it("recupera il testo nella stessa sessione senza ripristinare destinatari", asy
   first.unmount();
   mount();
   expect(
-    await screen.findByPlaceholderText("Scrivi un commento..."),
+    await screen.findByLabelText("Scrivi un commento..."),
   ).toHaveValue("Misure parete");
   fireEvent.click(screen.getByRole("button", { name: "Notifica" }));
   expect(
@@ -333,9 +344,9 @@ it("aggiorna la conversazione corretta e rilascia il canale alla chiusura", asyn
 });
 it("permette di togliere la notifica dal riepilogo mantenendo il testo", async () => {
   mount();
-  const input = await screen.findByPlaceholderText("Scrivi un commento...");
+  const input = await screen.findByLabelText("Scrivi un commento...");
   fireEvent.change(input, { target: { value: "Ciao @Luc" } });
-  fireEvent.click(await screen.findByText("@Luca Sala"));
+  fireEvent.click(await screen.findByRole("option", { name: "Avvisa Luca Sala" }));
   const chip = screen.getByRole("button", { name: "@Luca Sala" });
   fireEvent.click(chip);
   expect(input).toHaveValue("Ciao @Luca Sala ");
@@ -343,7 +354,7 @@ it("permette di togliere la notifica dal riepilogo mantenendo il testo", async (
 });
 it("isola la delega e torna alla bozza quando si annulla", async () => {
   mount();
-  const comment = await screen.findByPlaceholderText("Scrivi un commento...");
+  const comment = await screen.findByLabelText("Scrivi un commento...");
   fireEvent.change(comment, { target: { value: "Da verificare" } });
   fireEvent.click(await screen.findByText("Delega"));
   expect(comment).not.toBeVisible();
@@ -358,7 +369,7 @@ it("isola la delega e torna alla bozza quando si annulla", async () => {
 });
 it("separa sei sezioni e due strumenti, mantenendo la bozza quando si cambia vista", async () => {
   mount();
-  const input = await screen.findByPlaceholderText("Scrivi un commento...");
+  const input = await screen.findByLabelText("Scrivi un commento...");
   fireEvent.change(input, { target: { value: "Rilievo da completare" } });
   const nav = screen.getByRole("group", { name: "Collaborazione" });
   const tools = screen.getByRole("group", { name: "Altri strumenti" });
@@ -409,7 +420,7 @@ it("separa sei sezioni e due strumenti, mantenendo la bozza quando si cambia vis
 });
 it("Rispondi porta al campo di scrittura senza perdere il testo", async () => {
   mount();
-  const editor = await screen.findByPlaceholderText("Scrivi un commento...");
+  const editor = await screen.findByLabelText("Scrivi un commento...");
   fireEvent.change(editor, { target: { value: "Misure pronte" } });
   fireEvent.click(await screen.findByRole("button", { name: "Rispondi" }));
   expect(editor).toHaveFocus();
@@ -461,7 +472,7 @@ const assignedJobs = [
     assigned_to: "me",
   },
 ];
-function teamSetup() {
+function teamSetup(summary?: Parameters<typeof mount>[2]) {
   state.actions.mockResolvedValue([
     {
       id: "watch",
@@ -481,7 +492,7 @@ function teamSetup() {
     })),
   ]);
   state.mail.mockResolvedValue(assignedJobs);
-  mount();
+  mount(false, undefined, summary);
 }
 async function tab(name: string) {
   await screen.findByText("Misurare la porta");
@@ -592,11 +603,12 @@ it("in sola lettura filtra gli incarichi ma non gestisce i partecipanti", async 
   expect(await screen.findByRole("button", { name: /Aperti/ })).toBeEnabled();
   expect(state.action).not.toHaveBeenCalled();
 });
-it("filtra cronologia e commenti separatamente, conservando il testo", async () => {
+it("la ricerca nei messaggi non nasconde niente nella cronologia", async () => {
   state.content = [
     "Misurare la porta",
     "Rilievo quote",
     "Consegna martedì",
+    ...["Uno", "Due", "Tre", "Quattro", "Cinque"],
   ].map((content, i) => ({
     content,
     id: String(i),
@@ -609,11 +621,10 @@ it("filtra cronologia e commenti separatamente, conservando il testo", async () 
   expect(screen.queryByText("Misurare la porta")).toBeNull();
   expect(screen.getByText("Consegna martedì")).toBeVisible();
   fireEvent.click(screen.getByRole("button", { name: "Cronologia" }));
-  fireEvent.change(await screen.findByLabelText("Cerca · Cronologia"), {
-    target: { value: "pavimento" },
-  });
-  expect(screen.getByText("Controlla pavimento")).toBeVisible();
-  expect(screen.queryByText("Verifica umidità")).toBeNull();
+  expect(await screen.findByText("Controlla pavimento")).toBeVisible();
+  expect(screen.getByText("Verifica umidità")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Messaggi" }));
+  expect(screen.getByLabelText("Cerca nei messaggi")).toHaveValue("martedi");
 });
 it("nella checklist Miei mostra solo le voci aperte della persona corrente", async () => {
   mount();
@@ -683,4 +694,197 @@ it("limita l'elenco ai collaboratori e cerca per nome fra i partecipanti", async
   expect(screen.getByText("Responsabile")).toBeVisible();
   expect(screen.queryByText("Osservatore", { selector: "span" })).toBeNull();
   expect(screen.getByRole("button", { name: "Osservatore 0" })).toBeVisible();
+});
+
+it("ordina le sottoattività accanto al modulo e apre la delega senza inviarla", async () => {
+  const target = document.createElement("div");
+  document.body.append(target);
+  teamSetup({ target, base: "/azienda/attivita" });
+  await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(3));
+  expect(target.querySelector("progress")?.value).toBe(1);
+  expect(target.querySelector("a")?.target).toBe("_blank");
+  fireEvent.change(target.querySelector("select")!, { target: { value: "date" } });
+  expect(target.querySelector("a")?.textContent).toContain("Controlla pavimento");
+  fireEvent.change(target.querySelector("select")!, { target: { value: "priority" } });
+  expect(target.querySelector("a")?.textContent).toContain("Verifica umidità");
+  fireEvent.click(target.querySelector("button")!);
+  // Si apre sotto la propria riga: la riga resta, e la conversazione accanto non cambia.
+  const field = await screen.findByLabelText("Risultato richiesto");
+  expect(target.contains(field)).toBe(true);
+  expect(target.querySelector("[data-delega]")).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByLabelText("Scrivi un commento...")).toBeVisible();
+  expect(state.action).not.toHaveBeenCalled();
+  target.remove();
+});
+it("il riepilogo dello staff non offre la delega e nasconde i dati non accessibili", async () => {
+  state.role = "company_staff";
+  const target = document.createElement("div");
+  teamSetup({ target, base: "/azienda/attivita" });
+  state.mail.mockResolvedValue(assignedJobs.slice(1));
+  await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(2));
+  expect(target.textContent).not.toContain("Verifica umidità");
+  expect(target.querySelector("progress")).toBeNull();
+  expect(target.textContent).not.toContain("Delega");
+  expect(target.querySelector('[aria-label^="Cambia assegnatario"]')).toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Rilievo"]')).not.toBeNull();
+  expect(target.querySelector('[aria-label="Cambia priorità · Controlla pavimento"]')).toBeNull();
+});
+
+it("avvia una menzione nella conversazione vuota senza inviare il messaggio", async () => {
+  state.emptyThread = true;
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Menziona" }));
+  const editor = screen.getByLabelText("Scrivi un commento...");
+  expect(editor).toHaveFocus();
+  expect(editor).toHaveValue("@");
+  expect(screen.getByRole("option", { name: "Avvisa Luca Sala" })).toBeVisible();
+  expect(state.action).not.toHaveBeenCalled();
+});
+
+it("con la chiocciola sceglie da tastiera a chi assegnare, senza inviare", async () => {
+  state.emptyThread = true;
+  mount();
+  const editor = await screen.findByLabelText("Scrivi un commento...");
+  fireEvent.change(editor, { target: { value: "Porta i colori @lu" } });
+  const target = await screen.findByRole("option", { name: "Assegna a Luca Sala" });
+  while (target.getAttribute("aria-selected") !== "true") fireEvent.keyDown(editor, { key: "ArrowDown" });
+  fireEvent.keyDown(editor, { key: "Enter" });
+  expect(editor).toHaveValue("Porta i colori ");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByRole("button", { name: "Annulla assegnazione" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Assegna" })).toBeEnabled();
+  expect(state.action).not.toHaveBeenCalled();
+});
+
+it("Esc chiude solo l'elenco della chiocciola e chi non è amministratore non può assegnare", async () => {
+  state.role = "company_staff";
+  mount();
+  const editor = await screen.findByLabelText("Scrivi un commento...");
+  fireEvent.change(editor, { target: { value: "Ciao @" } });
+  await screen.findByRole("option", { name: "Avvisa Luca Sala" });
+  expect(screen.queryByRole("option", { name: /^Assegna a/ })).toBeNull();
+  const outside = vi.fn();
+  document.addEventListener("keydown", outside, true);
+  fireEvent.keyDown(editor, { key: "Escape" });
+  document.removeEventListener("keydown", outside, true);
+  expect(outside).not.toHaveBeenCalled();
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(editor).toHaveValue("Ciao @");
+});
+
+it("Regia espande una riga di tabella senza aprire o selezionare la madre", async () => {
+  state.actions.mockResolvedValue([{kind:"delegate",id:"child"}]);
+  state.mail.mockResolvedValue([{id:"child",title:"Verifica posa",status:"da_fare",children:0}]);
+  const open = vi.fn();
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>
+    <table><tbody><TaskBranch row={{id:"p",title:"Madre",children:1} as MailRow} scope="me" company="A" columns={4}>
+      {toggle=><tr onClick={open}><td>{toggle}Madre</td></tr>}
+    </TaskBranch></tbody></table>
+  </QueryClientProvider></MemoryRouter>);
+  const toggle = screen.getByRole("button",{name:"Incarichi · Madre"});
+  fireEvent.click(toggle);
+  const link = await screen.findByRole("link",{name:/Verifica posa/});
+  expect(link.closest("td")).toHaveAttribute("colspan","4");
+  expect(open).not.toHaveBeenCalled();
+  fireEvent.click(toggle);
+  expect(screen.queryAllByRole("row")).toHaveLength(1);
+});
+
+it("Posta mostra i totali server e segna la singola conversazione come letta",async()=>{
+  state.mail.mockResolvedValue([{id:"c",title:"Cantiere",total:87,unread:2,status:"da_fare"}]);
+  state.action.mockResolvedValue(null);
+  mount(true);
+  fireEvent.click(await screen.findByRole("button",{name:"Segna come letto · Cantiere"}));
+  await waitFor(()=>expect(state.action).toHaveBeenCalledWith("A","c","me",expect.any(String),{kind:"read",recipient:"me"}));
+  expect(await screen.findByRole("button",{name:/Menzioni.*87/})).toBeVisible();
+});
+
+it("esclude il primo approvatore dal secondo livello",async()=>{
+ state.actions.mockResolvedValue([
+ {kind:"approve",actor:"luca",recipient:"me",reference_id:"rev",id:"ok"},
+ {kind:"review",id:"rev",actor:"me",recipient:"luca",subject:"Verbale"}
+ ]);
+ mount();await tab("Persone");
+ fireEvent.click(await screen.findByRole("button",{name:/Richiedi un secondo livello/}));
+ expect(screen.getByDisplayValue("Secondo livello · Verbale")).toBeVisible();
+ expect(screen.getByText("Conferma")).toBeDisabled();
+ expect(state.action).not.toHaveBeenCalled();
+});
+
+it("Posta cerca e ordina senza segnare le attività come lette e mantiene le viste secondarie", async () => {
+  state.mail.mockResolvedValue([
+    {id:"a",title:"Posa infissi",status:"da_fare",total:2,unread:2,due_date:"2026-10-19"},
+    {id:"b",title:"Rilievo misure",status:"da_fare",total:2,unread:1,due_date:"2026-10-12"},
+  ]);
+  mount(true);
+  await screen.findByText("Posa infissi");
+  fireEvent.change(screen.getByLabelText("Ordina per"),{target:{value:"date"}});
+  expect(screen.getAllByRole("button",{name:/Posa infissi|Rilievo misure/})[0]).toHaveTextContent("Rilievo misure");
+  fireEvent.change(screen.getByLabelText("Cerca attività"),{target:{value:"INFISSI"}});
+  expect(screen.queryByText("Rilievo misure")).toBeNull();
+  fireEvent.click(screen.getByRole("button",{name:"Altre viste"}));
+  fireEvent.click(screen.getByRole("button",{name:"Scadute"}));
+  await waitFor(()=>expect(state.mail).toHaveBeenCalledWith("A","late",0));
+  expect(screen.getByLabelText("Cerca attività")).toHaveValue("");
+  expect(state.action).not.toHaveBeenCalled();
+});
+it("Posta in sola lettura non offre la conferma di lettura",async()=>{
+  state.readonly=true;
+  state.mail.mockResolvedValue([{id:"a",title:"Cantiere",status:"da_fare",total:1,unread:3}]);
+  mount(true);
+  await screen.findByText("Cantiere");
+  expect(screen.queryByRole("button",{name:/Segna come letto/})).toBeNull();
+  expect(screen.queryByText("Successiva")).toBeNull();
+});
+
+it("Posta permette di leggere una nuova assegnazione anche senza commenti", async () => {
+  state.mail.mockResolvedValue([{id:"a",title:"Posa",total:1,unread:0,new_assignment:true,status:"da_fare"}]);
+  state.action.mockImplementation(async () => { state.mail.mockResolvedValue([]); });
+  mount(true);
+  expect(await screen.findByText("Nuova assegnazione")).toBeVisible();
+  fireEvent.click(screen.getByRole("button",{name:"Segna come letto · Posa"}));
+  await waitFor(()=>expect(screen.queryByText("Posa")).toBeNull());
+  expect(state.action).toHaveBeenCalledTimes(1);
+});
+
+it("Esc chiude solo la delega e riaprendola il testo c'è ancora; Annulla lo butta", async () => {
+  const target = document.createElement("div");
+  document.body.append(target);
+  teamSetup({ target, base: "/azienda/attivita" });
+  await waitFor(() => expect(target.querySelectorAll("a")).toHaveLength(3));
+  const row = () => target.querySelector<HTMLElement>("[data-delega]")!;
+  const outside = vi.fn();
+  document.addEventListener("keydown", outside);
+  fireEvent.click(row());
+  fireEvent.change(await screen.findByLabelText("Risultato richiesto"), { target: { value: "Porta le chiavi" } });
+  fireEvent.keyDown(screen.getByLabelText("Risultato richiesto"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByLabelText("Risultato richiesto")).toBeNull());
+  expect(outside).not.toHaveBeenCalled();
+  document.removeEventListener("keydown", outside);
+  fireEvent.click(row());
+  expect(await screen.findByLabelText("Risultato richiesto")).toHaveValue("Porta le chiavi");
+  fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+  await waitFor(() => expect(screen.queryByLabelText("Risultato richiesto")).toBeNull());
+  fireEvent.click(row());
+  expect(await screen.findByLabelText("Risultato richiesto")).toHaveValue("");
+  expect(state.action).not.toHaveBeenCalled();
+  target.remove();
+});
+
+it("Posta segna tutte come lette solo dopo la conferma, con un unico salvataggio", async () => {
+  state.mail.mockResolvedValue([
+    {id:"a",title:"Posa",status:"da_fare",total:2,unread:2},
+    {id:"b",title:"Rilievo",status:"da_fare",total:2,unread:0,new_request:true},
+  ]);
+  const ask = vi.spyOn(window, "confirm").mockReturnValue(false);
+  mount(true);
+  const all = await screen.findByRole("button", { name: "Segna tutte come lette" });
+  fireEvent.click(all);
+  await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+  expect(state.readAll).not.toHaveBeenCalled();
+  ask.mockReturnValue(true);
+  fireEvent.click(all);
+  await waitFor(() => expect(state.readAll).toHaveBeenCalledWith("A", ["a", "b"], "me"));
+  expect(state.readAll).toHaveBeenCalledTimes(1);
+  ask.mockRestore();
 });

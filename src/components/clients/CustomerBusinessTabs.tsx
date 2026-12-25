@@ -1,3 +1,5 @@
+import { usePermissions } from "@/hooks/usePermissions";
+import { linkDallaScheda } from "@/lib/preventivi/linkPreventivo";
 import { etichettaStatoDocumento, etichettaTipoDocumento } from "@/lib/fatturazione/etichetteDocumento";
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -390,6 +392,8 @@ function OrdiniTab({ orders, customerId, customerFullName }: { orders: OrderRow[
 
 function PreventiviTab({ items, customerId, customerFullName }: { items: PreventivoRow[]; customerId: string; customerFullName?: string }) {
   const t = useT();
+  const permessi = usePermissions();
+  const puoModificare = permessi.canEditPreventivi && !permessi.solaLettura;
   const navigate = useNavigate();
   if (items.length === 0) {
     return (
@@ -407,7 +411,7 @@ function PreventiviTab({ items, customerId, customerFullName }: { items: Prevent
         <div
           key={item.id}
           className="flex items-center justify-between gap-2 p-2.5 rounded-md hover:bg-muted/50 cursor-pointer transition-colors group"
-          onClick={() => navigate(`/azienda/marketing/preventivi/${item.id}`)}
+          onClick={() => navigate(linkDallaScheda(item, puoModificare))}
         >
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium truncate">{item.quote_number || item.title || "—"}</p>
@@ -749,7 +753,7 @@ function EmailConversationsTab({
           <p className="text-sm font-medium text-muted-foreground">{t("Nessuna conversazione email trovata")}</p>
           <p className="text-xs text-muted-foreground mt-1 mb-3">{t("Ho cercato nelle tue caselle personali collegate usando {customerEmail}.", { customerEmail: String(customerEmail ?? "") })}</p>
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700" onClick={openNewEmail}>
+            <Button size="sm" className="gap-1.5" onClick={openNewEmail}>
               <PencilLine className="h-3.5 w-3.5" />
               {t("Scrivi prima email")}
             </Button>
@@ -779,7 +783,7 @@ function EmailConversationsTab({
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <Button size="sm" className="gap-1.5 bg-blue-600 hover:bg-blue-700" onClick={openNewEmail}>
+          <Button size="sm" className="gap-1.5" onClick={openNewEmail}>
             <PencilLine className="h-3.5 w-3.5" />
             {t("Scrivi")}
           </Button>
@@ -818,7 +822,7 @@ function EmailConversationsTab({
                     </Badge>
                   )}
                   {highPriority && (
-                    <Badge variant="outline" className="h-5 border-orange-200 bg-orange-50 px-1.5 text-[10px] text-orange-700">
+                    <Badge variant="outline" className="h-5 border-allerta-200 bg-allerta-50 px-1.5 text-[10px] text-allerta-700">
                       {t("Priorità")}
                     </Badge>
                   )}

@@ -287,26 +287,26 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
 
   return (
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <section className="rounded-xl border bg-background p-4 lg:col-span-2" aria-label="Prontezza sulla mappa">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div><h3 className="text-sm font-semibold">La giornata sulla mappa</h3><p className="mt-1 text-xs text-muted-foreground">Luoghi programmati e risorse previste. Le valutazioni sono le stesse della Programmazione.</p></div>
-          <input type="search" className="min-h-11 w-full min-w-0 rounded-lg border px-3 text-sm sm:w-64" aria-label="Cerca tappe sulla mappa" placeholder="Cantiere, codice o indirizzo" value={ricerca}
+      <section className="rounded-xl border bg-card p-2 lg:col-span-2" aria-label="Prontezza sulla mappa">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="sr-only">La giornata sulla mappa</h3><p className="sr-only">Luoghi programmati e risorse previste. Le valutazioni sono le stesse della Programmazione.</p>
+          <input type="search" className="h-9 w-full min-w-0 rounded-lg border bg-card px-3 text-sm sm:w-64" aria-label="Cerca tappe sulla mappa" placeholder="Cantiere, codice o indirizzo" value={ricerca}
             onChange={e=>{cerca(e.target.value); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); setPersona(null); setRichiediStrade(false);}}/>
           <label className="flex max-w-full items-center gap-2 text-xs font-medium">Prontezza
-            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="min-h-11 min-w-0 rounded-md border bg-background px-3 text-xs">
+            <select aria-label="Filtro prontezza mappa" value={filtroProntezza} onChange={e => { setFiltroProntezza(e.target.value as FiltroProntezzaMappa); setLimiteElenco(24); setSelezionato(null); setFuocoTappa(null); }} className="h-9 min-w-0 rounded-lg border bg-card px-2.5 text-xs">
               <option value="tutti">Tutti gli stati</option>{STATI_MAPPA.map(([id,nome]) => <option key={id} value={id}>{nome}</option>)}
             </select>
           </label>
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          <span className="rounded-full bg-muted px-2.5 py-1">{interventi.length} tappe · {conPunto.length} con posizione</span>
-          <button type="button" disabled={!scopeReady || !basi.length} aria-pressed={richiediStrade} onClick={() => setRichiediStrade(v => !v)} className="min-h-10 rounded-md border px-3 disabled:opacity-50">{richiediStrade ? "Usa stime in linea d’aria" : "Calcola percorsi stradali"}</button>
-          {oggi && gpsConsentito && <button type="button" aria-pressed={mostraGps} onClick={() => setMostraGps(v => !v)} className="min-h-10 rounded-md border px-3">{mostraGps ? "Nascondi timbrature GPS" : "Mostra ultime timbrature GPS"}</button>}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs sm:ml-auto">
+          <span className="px-1 text-muted-foreground">{interventi.length} tappe · {conPunto.length} con posizione</span>
+          <button type="button" disabled={!scopeReady || !basi.length} aria-pressed={richiediStrade} onClick={() => setRichiediStrade(v => !v)} className="h-9 rounded-lg border bg-card px-2.5 font-medium hover:bg-muted disabled:opacity-50">{richiediStrade ? "Usa stime in linea d’aria" : "Calcola percorsi stradali"}</button>
+          {oggi && gpsConsentito && <button type="button" aria-pressed={mostraGps} onClick={() => setMostraGps(v => !v)} className="h-9 rounded-lg border bg-card px-2.5 font-medium hover:bg-muted">{mostraGps ? "Nascondi timbrature GPS" : "Mostra ultime timbrature GPS"}</button>}
+          </div>
         </div>
         {risorse.parziale && <p className="mt-2 text-xs text-muted-foreground">Alcune risorse del programma non sono verificabili in questa vista. Nomi e giri sono mostrati solo per le righe autorizzate.</p>}
         {!risorseHRConsentite && <p className="mt-2 text-xs text-muted-foreground">Nomi delle persone non disponibili per questo profilo.</p>}
         {!scopeReady && <p role="status" className="mt-2 text-xs text-muted-foreground">Accesso alla mappa in verifica. Nessun dato di un contesto precedente viene mostrato.</p>}
-        {Boolean(prontezza?.error) && <p role="alert" className="mt-2 text-xs text-amber-800">Prontezza non disponibile: la lista resta consultabile, senza certificare i cantieri pronti.</p>}
+        {Boolean(prontezza?.error) && <p role="alert" className="mt-2 text-xs text-orange-800">Prontezza non disponibile: la lista resta consultabile, senza certificare i cantieri pronti.</p>}
         {(filtroProntezza !== "tutti"||ricerca.trim()) && <p className="mt-2 text-xs text-muted-foreground">Il filtro mostra solo alcune tappe. Non modifica il programma e non rappresenta il giro completo.</p>}
         {richiediStrade && basi.length > 10 && <p className="mt-2 text-xs text-muted-foreground">Percorsi stradali limitati ai primi 10 giri. Gli altri restano stime in linea d’aria.</p>}
         {ora != null && <p className="mt-2 text-xs text-muted-foreground">Simulazione del programma: non indica la posizione attuale delle persone.</p>}
@@ -324,7 +324,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
             return (
               <button key={v} type="button" aria-pressed={attivo}
                 onClick={() => { setInquadra(v); setPersona(null); setFuocoTappa(null); }}
-                className={cn("h-6 min-h-0 rounded-full px-2 font-medium", attivo ? "bg-slate-800 text-white" : "text-slate-600 hover:bg-slate-100")}>
+                className={cn("h-6 min-h-0 rounded-full px-2 font-medium", attivo ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-slate-600 hover:bg-slate-100")}>
                 {etichetta}
               </button>
             );
@@ -394,7 +394,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
               return (
                 <button key={g.p.id} type="button" onClick={() => { setFuocoTappa(null); setPersona(attivo ? null : g.p.id); }}
                   className={cn("inline-flex h-6 min-h-0 items-center gap-1 rounded-full px-2 text-[11px] ring-1",
-                    attivo ? "bg-slate-800 text-white ring-slate-800" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50")}>
+                    attivo ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 ring-orange-200 dark:ring-orange-500/40" : "bg-white text-slate-700 ring-slate-200 hover:bg-slate-50")}>
                   <span className="block h-2 w-2 rounded-full" style={{ backgroundColor: g.colore }} aria-hidden="true" />
                   {g.nome}<span className={attivo ? "text-slate-300" : "text-slate-400"}>· {g.viaggi.km.toLocaleString("it-IT")} km</span>
                 </button>
@@ -407,7 +407,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
           <span>Linee: il giro di ciascuno{giri.some((g) => g.viaggi.stradale) ? ", sulla strada (senza traffico); tratteggiate dove manca" : ", in linea retta"}</span>
           {oggi && <span className="inline-flex items-center gap-1"><Navigation className="h-3 w-3" aria-hidden="true" />timbrature storiche, non posizione attuale</span>}
           {giri.some((g) => !g.viaggi.stradale) && <span>Dove manca la strada, km e tempi sono stime (linea d'aria × 1,3, a 45 km/h)</span>}
-          {avvisoStrade && <span className="text-amber-700">{avvisoStrade}</span>}
+          {avvisoStrade && <span className="text-orange-700">{avvisoStrade}</span>}
         </p>
       </div>
 
@@ -433,8 +433,8 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
                       : !i.esterni?.length && <span className="rounded bg-rose-50 px-1.5 py-0.5 font-medium text-rose-700">Nessuno assegnato</span>}
                     {(i.esterni?.length ?? 0) > 0 && <span className="rounded bg-muted px-1.5 py-0.5">{i.esterni!.length} esterni</span>}
                     {i.mezzi.length > 0 && <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1.5 py-0.5"><Truck className="h-3 w-3" aria-hidden="true" />{i.mezzi.length}</span>}
-                    {mancano > 0 && <span className="rounded bg-amber-50 px-1.5 py-0.5 font-medium text-amber-800">mancano {mancano}</span>}
-                    {!i.punto && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">senza posizione</span>}
+                    {mancano > 0 && <span className="rounded bg-orange-50 px-1.5 py-0.5 font-medium text-orange-800">mancano {mancano}</span>}
+                    {!i.punto && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-orange-800">senza posizione</span>}
                   </span>
                 </span>
                 <span className="w-1 shrink-0 self-stretch rounded-full" style={{ backgroundColor: colore }} aria-hidden="true" />
@@ -528,7 +528,7 @@ function VistaMappaContenuto({ companyId, giornata, puntoDi, onApri, prontezza, 
 
         {senzaPunto.length > 0 && (
           <section className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
-            <p className="text-[10px] font-semibold text-amber-700">Senza posizione · {senzaPunto.length}</p>
+            <p className="text-[10px] font-semibold text-orange-700">Senza posizione · {senzaPunto.length}</p>
             <ul className="mt-0.5 space-y-0.5">
               {senzaPunto.map((i) => (
                 <li key={i.id}>
@@ -569,7 +569,7 @@ function Itinerario({ viaggi, colore, sede, punti, onScegli, selezionato }: {
             <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold text-white" style={{ backgroundColor: coloreIntervento(t.intervento) }}>{k + 1}</span>
             <span className="w-16 shrink-0 tabular-nums text-slate-500">{t.intervento.inizio ? `${t.intervento.inizio}${t.intervento.fine ? `–${t.intervento.fine}` : ""}` : t.intervento.momento === "dopo" ? "dopo" : t.intervento.momento === "prima" ? "prima" : "in giornata"}</span>
             <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{t.intervento.titolo}</span>
-            {!t.intervento.punto && <MapPin className="h-3 w-3 shrink-0 text-amber-500" aria-label="Senza posizione" />}
+            {!t.intervento.punto && <MapPin className="h-3 w-3 shrink-0 text-orange-500" aria-label="Senza posizione" />}
           </button>
         </li>
       ))}
@@ -620,9 +620,9 @@ function SchedaPunto({ i, numero, personaDi, mezzoDi, merce, arrivi, vicini, onA
         {i.indirizzo && <div className="flex gap-1.5"><MapPin className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
           <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(i.indirizzo)}`} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">{i.indirizzo}</a></div>}
         <div className="flex gap-1.5"><Users className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />
-          {i.persone.length ? i.persone.flatMap((p) => personaDi.has(p) ? [`${personaDi.get(p)!.nome}${i.capoId === p ? " (capo)" : ""}`] : []).join(", ") || "Risorse da verificare" : <span className="text-amber-700">nessuno</span>}</div>
+          {i.persone.length ? i.persone.flatMap((p) => personaDi.has(p) ? [`${personaDi.get(p)!.nome}${i.capoId === p ? " (capo)" : ""}`] : []).join(", ") || "Risorse da verificare" : <span className="text-orange-700">nessuno</span>}</div>
         {i.mezzi.length > 0 && <div className="flex gap-1.5"><Truck className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />{i.mezzi.map((m) => mezzoDi.get(m)?.nome).filter(Boolean).join(", ") || "Mezzi da verificare"}</div>}
-        {merce.length > 0 && <div className="flex gap-1.5 text-amber-800"><Package className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />Merce: {merce.map((m) => m.fornitore ?? m.numero).join(", ")}</div>}
+        {merce.length > 0 && <div className="flex gap-1.5 text-orange-800"><Package className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />Merce: {merce.map((m) => m.fornitore ?? m.numero).join(", ")}</div>}
         {i.note && <div className="italic text-slate-500">{i.note}</div>}
       </dl>
       {arrivi.length > 0 && (
@@ -640,17 +640,17 @@ function SchedaPunto({ i, numero, personaDi, mezzoDi, merce, arrivi, vicini, onA
         </ul>
       )}
       {vicini.length > 0 && (
-        <div className="mt-2 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] ring-1 ring-amber-200">
-          <p className="font-semibold text-amber-900">Nessuno assegnato · i più vicini oggi</p>
+        <div className="mt-2 rounded-md bg-orange-50 px-2 py-1.5 text-[11px] ring-1 ring-orange-200">
+          <p className="font-semibold text-orange-900">Nessuno assegnato · i più vicini oggi</p>
           <ul className="mt-0.5 space-y-0.5">
             {vicini.map((v) => (
-              <li key={v.chi} className="flex gap-1.5 text-amber-900/90">
+              <li key={v.chi} className="flex gap-1.5 text-orange-900/90">
                 <span className="mt-1 block h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: v.colore }} aria-hidden="true" />
                 <span className="min-w-0"><span className="font-medium">{v.chi}</span> · passa a ~{v.km.toLocaleString("it-IT")} km ({v.da}){v.liberoDalle ? <> · <strong>fine programma {v.liberoDalle}</strong></> : ""}</span>
               </li>
             ))}
           </ul>
-          <p className="mt-0.5 text-[10px] text-amber-800/80">Distanze in linea d'aria. Per assegnare, «Apri l'intervento».</p>
+          <p className="mt-0.5 text-[10px] text-orange-800/80">Distanze in linea d'aria. Per assegnare, «Apri l'intervento».</p>
         </div>
       )}
       <button type="button" onClick={onApri} className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 hover:underline">

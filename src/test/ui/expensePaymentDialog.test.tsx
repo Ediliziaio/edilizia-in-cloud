@@ -5,15 +5,15 @@ import { ExpensePaymentDialog } from '@/components/orders/ExpensePaymentDialog';
 import { SalPaymentDialog } from '@/components/subappaltatori/SalPaymentDialog';
 import type { SALSubappaltatore } from '@/types/subappaltatori';
 Element.prototype.scrollIntoView ??= () => {};
-const fake=vi.hoisted(()=>({rpc:vi.fn(),readonly:false,treasury:false,paid:0,total:1220,fail:false,movimenti:[] as {id:string;data:string;importo:number;direzione:string;conto:string;metodo:string;bank_account_id?:string|null;banca:null;riferimento:null;storno_di:null}[],conti:[] as {valore:string;etichetta:string;account_label:string;bank_account_id:string|null;conto_liquidita_id:string|null;cassa?:boolean}[]}));
+const fake=vi.hoisted(()=>({rpc:vi.fn(),readonly:false,treasury:false,compensato:0,paid:0,total:1220,fail:false,movimenti:[] as {id:string;data:string;importo:number;direzione:string;conto:string;metodo:string;bank_account_id?:string|null;banca:null;riferimento:null;storno_di:null}[],conti:[] as {valore:string;etichetta:string;account_label:string;bank_account_id:string|null;conto_liquidita_id:string|null;cassa?:boolean}[]}));
 vi.mock('@/integrations/supabase/client',()=>({supabase:{rpc:fake.rpc}}));
 vi.mock('@/hooks/useContiPrimaNota',()=>({useContiPrimaNota:()=>({data:fake.conti,isError:false,isFetching:false})}));
 vi.mock('@/hooks/usePermissions',()=>({usePermissions:()=>({canViewCosts:true,solaLettura:fake.readonly,canViewSubappaltatoriAmministrazione:false,canViewTesoreria:fake.treasury,canManagePayments:false,isAdmin:false})}));
 beforeEach(()=>{
-  fake.readonly=false;fake.treasury=false;fake.paid=0;fake.total=1220;fake.fail=false;fake.conti=[];fake.movimenti=[];fake.rpc.mockReset();
+  fake.readonly=false;fake.treasury=false;fake.compensato=0;fake.paid=0;fake.total=1220;fake.fail=false;fake.conti=[];fake.movimenti=[];fake.rpc.mockReset();
   vi.stubGlobal('BroadcastChannel',undefined);
   fake.rpc.mockImplementation(async(name:string,args:Record<string,unknown>)=>{
-    if(name==='dettaglio_pagamento_costo')return {data:{id:'cost',nome:'Fattura DEMO',totale:fake.total,pagato:fake.paid,residuo:Math.round((fake.total-fake.paid)*100)/100,da_verificare:false,puo_registrare_pagamento:true,puo_togliere_pagamento:true,movimenti:fake.movimenti},error:null};
+    if(name==='dettaglio_pagamento_costo')return {data:{id:'cost',nome:'Fattura DEMO',compensato:fake.compensato,totale:fake.total,pagato:fake.paid,residuo:Math.round((fake.total-fake.paid)*100)/100,da_verificare:false,puo_registrare_pagamento:true,puo_togliere_pagamento:true,movimenti:fake.movimenti},error:null};
     if(name==='registra_pagamento_costo'||name==='registra_pagamento_costo_con_conto'){
       if(fake.fail)return {data:null,error:{message:'Connessione interrotta, esito da verificare'}};
       fake.paid+=Number(args.p_importo);
@@ -191,4 +191,17 @@ describe('Pagamento contestuale di una spesa',()=>{
     expect(calls.map(c=>[c.p_importo,c.p_metodo,c.p_conto_banca,c.p_data])).toEqual([[610,'contanti',null,'2025-11-17'],[300,'bonifico','Alfa','2025-11-18'],[310.01,'bonifico','Beta','2025-11-19']]);
     expect(new Set(calls.map(c=>c.p_richiesta)).size).toBe(3);
   });
+});
+
+it('mostra anticipo e bonifico separati senza duplicare il saldo',async()=>{
+  fake.compensato=300;
+  fake.total=fake.paid=850;
+  fake.movimenti.push({id:'m1',data:'2026-12-21',importo:550,direzione:'uscita',conto:'Banca',metodo:'bonifico',banca:null,riferimento:null,storno_di:null});
+  mount();
+  const table=within(await screen.findByRole('table',{name:'Pagamenti già registrati'}));
+  expect(table.getAllByRole('columnheader')).toHaveLength(7);
+  const advance=table.getByRole('row',{name:/Anticipi compensati.*300,00/});
+  expect(within(advance).queryByRole('button')).toBeNull();
+  expect(table.getByRole('row',{name:/bonifico.*550,00/})).toBeTruthy();
+  expect(table.getByRole('row',{name:/Totale coperto.*850,00.*Residuo.*0,00/})).toBeTruthy();
 });

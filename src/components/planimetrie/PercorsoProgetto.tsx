@@ -39,6 +39,8 @@ type Props = {
   cambia: (o: Obiettivo) => void;
   azione: (passo: Passo) => void;
   editor?: string;
+  /** L'editor aperto sul progetto: dallo stato di fatto si correggono le misure, non si progetta. */
+  progetta?: string;
   modello: boolean;
   costi: boolean;
   media: boolean;
@@ -61,6 +63,8 @@ export function PercorsoProgetto(p: Props) {
     ),
   );
   const varianti = proposte.size > 0;
+  /** Una variante sola: non c'è niente da scegliere, si apre quella. */
+  const [unica] = proposte.size === 1 ? [...proposte] : [];
   const nomi = nomiAmbienti(p.interni);
   const scelta = p.locale && nomi.get(p.locale);
   const ambito = scelta || p.piano;
@@ -126,7 +130,9 @@ export function PercorsoProgetto(p: Props) {
       ? t(
           "Scegli un ambiente per preventivarlo oppure considera tutto il piano o la variante. Il PDF del computo include tutti i piani.",
         )
-      : varianti
+      : unica
+        ? t("I costi si calcolano sul progetto, non su com’è oggi.")
+        : varianti
         ? t("Scegli la variante da computare prima di esportare.")
         : t(
             "Crea una variante con le opere previste per calcolare il computo.",
@@ -167,13 +173,11 @@ export function PercorsoProgetto(p: Props) {
           : true;
   function comando(k: Passo, primario = false) {
     const [Icona, titolo] = etichette[k];
-    const nome =
-      primario && k === "disegno" && verifica.correzioni.length
-        ? t("Correggi il disegno")
-        : titolo;
+    const correggi = primario && k === "disegno" && verifica.correzioni.length > 0;
+    const nome = correggi ? t("Correggi il disegno") : titolo;
     const link =
       k === "disegno"
-        ? p.editor
+        ? correggi ? p.editor : p.progetta ?? p.editor
         : k === "impianti" && p.editor
           ? p.editor + (p.editor.includes("?") ? "&" : "?") + "impianti=1"
           : undefined;
@@ -231,7 +235,12 @@ export function PercorsoProgetto(p: Props) {
               </Button>
             ))}
         </div>
-        {costi && varianti && !p.variante && (
+        {costi && unica && !p.variante && (
+          <Button type="button" size="sm" className="gap-2" disabled={p.bozza} onClick={() => p.scegliVariante(unica[0])}>
+            {t("Passa a {nome}", { nome: unica[1] })}<ArrowRight className="size-4" />
+          </Button>
+        )}
+        {costi && varianti && !unica && !p.variante && (
           <select
             aria-label={t("Variante per il computo")}
             className="max-w-full rounded-lg border bg-background p-2 text-sm"

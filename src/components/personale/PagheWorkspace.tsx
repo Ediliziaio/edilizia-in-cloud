@@ -260,7 +260,7 @@ function WorkspaceBody({
             ).map(([v, label]) => (
               <Button
                 key={v}
-                variant={view === v ? "default" : "outline"}
+                variant={view === v ? "scelta" : "outline"}
                 aria-pressed={view === v}
                 onClick={() => {
                   setView(v);

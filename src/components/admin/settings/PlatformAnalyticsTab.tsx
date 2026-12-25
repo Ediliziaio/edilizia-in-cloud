@@ -10,7 +10,7 @@
  * Una volta salvate, gli utenti devono ricaricare per vedere effetto
  * (config cached 30min nel AnalyticsProvider).
  */
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -19,16 +19,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ChartBar, Save, Loader2, ExternalLink, Eye, EyeOff } from "lucide-react";
 
 const KEYS = ["posthog_api_key", "posthog_host", "analytics_enabled"] as const;
 
+const EVENTI = [
+  ["signup_completed", "nuovo account creato"],
+  ["onboarding_step_completed", "checklist Quick Start"],
+  ["order_created", "nuova commessa salvata"],
+  ["first_render_generated", "primo render AI"],
+  ["upgrade_cta_clicked", "click su CTA piano"],
+  ["preview_feature_blocked", "azione bloccata in demo"],
+  ["unlock_requested", "richiesta sblocco al consulente"],
+  ["payment_failed", "Stripe webhook"],
+  ["subscription_canceled", "Stripe webhook"],
+] as const;
+
 export function PlatformAnalyticsTab() {
   const queryClient = useQueryClient();
-  const [apiKey, setApiKey] = useState("");
-  const [host, setHost] = useState("https://eu.i.posthog.com");
-  const [enabled, setEnabled] = useState(true);
+  // Solo ciò che si è toccato: il resto è il valore salvato.
+  const [bozza, setBozza] = useState<{ apiKey?: string; host?: string; enabled?: boolean }>({});
   const [showKey, setShowKey] = useState(false);
 
   const { data, isLoading } = useQuery({
@@ -43,12 +54,9 @@ export function PlatformAnalyticsTab() {
     },
   });
 
-  useEffect(() => {
-    if (!data) return;
-    setApiKey(data.get("posthog_api_key") ?? "");
-    setHost(data.get("posthog_host") ?? "https://eu.i.posthog.com");
-    setEnabled((data.get("analytics_enabled") ?? "true") !== "false");
-  }, [data]);
+  const apiKey = bozza.apiKey ?? data?.get("posthog_api_key") ?? "";
+  const host = bozza.host ?? data?.get("posthog_host") ?? "https://eu.i.posthog.com";
+  const enabled = bozza.enabled ?? (data?.get("analytics_enabled") ?? "true") !== "false";
 
   const save = useMutation({
     mutationFn: async () => {
@@ -76,11 +84,11 @@ export function PlatformAnalyticsTab() {
   const apiKeyMasked = apiKey ? apiKey.slice(0, 6) + "•".repeat(Math.max(0, apiKey.length - 10)) + apiKey.slice(-4) : "";
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-3 xl:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <ChartBar className="h-5 w-5 text-primary" />
+            <ChartBar className="h-4 w-4" />
             Product Analytics (PostHog)
           </CardTitle>
           <CardDescription>
@@ -88,22 +96,14 @@ export function PlatformAnalyticsTab() {
             GDPR-friendly (EU host, no PII raw, opt-out utente).
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <Alert>
-            <AlertDescription className="text-sm">
-              Crea un progetto su{" "}
-              <a
-                href="https://eu.posthog.com/signup"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary inline-flex items-center gap-1 hover:underline"
-              >
-                eu.posthog.com <ExternalLink className="h-3 w-3" />
-              </a>
-              {" "}(gratis fino a 1M eventi/mese), copia la Project API key e incollala qui.
-              Lascia vuoto per disabilitare completamente.
-            </AlertDescription>
-          </Alert>
+        <CardContent className="space-y-3">
+          <p className="text-xs text-muted-foreground">
+            Crea un progetto su{" "}
+            <a href="https://eu.posthog.com/signup" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
+              eu.posthog.com <ExternalLink className="h-3 w-3" />
+            </a>
+            {" "}(gratis fino a 1M eventi/mese), copia la Project API key e incollala qui. Lascia vuoto per disabilitare completamente.
+          </p>
 
           <div className="grid gap-2">
             <Label htmlFor="ph-key">API Key del progetto</Label>
@@ -112,7 +112,7 @@ export function PlatformAnalyticsTab() {
                 id="ph-key"
                 type={showKey ? "text" : "password"}
                 value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
+                onChange={(e) => setBozza((b) => ({ ...b, apiKey: e.target.value }))}
                 placeholder="phc_..."
                 disabled={isLoading}
                 className="font-mono text-sm"
@@ -137,7 +137,7 @@ export function PlatformAnalyticsTab() {
             <Input
               id="ph-host"
               value={host}
-              onChange={(e) => setHost(e.target.value)}
+              onChange={(e) => setBozza((b) => ({ ...b, host: e.target.value }))}
               placeholder="https://eu.i.posthog.com"
               disabled={isLoading}
             />
@@ -155,15 +155,15 @@ export function PlatformAnalyticsTab() {
                 Master switch — disattiva tutto senza rimuovere la API key
               </p>
             </div>
-            <Switch id="ph-enabled" checked={enabled} onCheckedChange={setEnabled} disabled={isLoading} />
+            <Switch id="ph-enabled" checked={enabled} onCheckedChange={(v) => setBozza((b) => ({ ...b, enabled: v }))} disabled={isLoading} />
           </div>
 
           <div className="flex justify-end">
             <Button onClick={() => save.mutate()} disabled={save.isPending || isLoading}>
               {save.isPending ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="h-4 w-4 animate-spin" />
               ) : (
-                <Save className="h-4 w-4 mr-2" />
+                <Save className="h-4 w-4" />
               )}
               Salva impostazioni
             </Button>
@@ -171,25 +171,27 @@ export function PlatformAnalyticsTab() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader>
-          <CardTitle className="text-base">Eventi tracciati</CardTitle>
+          <CardTitle>Eventi tracciati</CardTitle>
           <CardDescription>
             Riferimento eventi e KPI rilevati automaticamente nei flussi.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <ul className="text-sm space-y-1 text-muted-foreground">
-            <li>• <code>signup_completed</code> — nuovo account creato</li>
-            <li>• <code>onboarding_step_completed</code> — checklist Quick Start</li>
-            <li>• <code>order_created</code> — nuova commessa salvata</li>
-            <li>• <code>first_render_generated</code> — primo render AI</li>
-            <li>• <code>upgrade_cta_clicked</code> — click su CTA piano</li>
-            <li>• <code>preview_feature_blocked</code> — azione bloccata in demo</li>
-            <li>• <code>unlock_requested</code> — richiesta sblocco al consulente</li>
-            <li>• <code>payment_failed</code> — Stripe webhook</li>
-            <li>• <code>subscription_canceled</code> — Stripe webhook</li>
-          </ul>
+        <CardContent className="!p-0">
+          <Table>
+            <TableHeader>
+              <TableRow><TableHead>Evento</TableHead><TableHead>Quando scatta</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {EVENTI.map(([evento, quando]) => (
+                <TableRow key={evento}>
+                  <TableCell className="font-mono text-xs">{evento}</TableCell>
+                  <TableCell className="text-muted-foreground">{quando}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
     </div>

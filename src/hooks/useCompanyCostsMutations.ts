@@ -5,8 +5,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, addMonths, addQuarters, addYears, differenceInMonths } from "date-fns";
 import { it } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import { toast } from "@/hooks/use-toast";
 import { calculateNetFromGross } from "@/lib/vatUtils";
+import { parseDecimalITStrict as parseCostDecimal } from "@/lib/parseDecimalIT";
 import { queryKeys } from "@/lib/queryKeys";
 import { logger } from "@/utils/logger";
 
@@ -36,6 +39,29 @@ export interface CostFormData {
   giorni_preavviso?: number;
 }
 
+/** Conserva esplicitamente le condizioni salvate anche se si modifica solo il nome. */
+export function condizioniCosto(costo: {
+  allocations?: unknown;
+  trigger_evento?: string | null;
+  giorni_dilazione?: number | null;
+  giorni_preavviso?: number | null;
+}) {
+  const raw: unknown = typeof costo.allocations === "string" ? JSON.parse(costo.allocations) : costo.allocations ?? [];
+  if (!Array.isArray(raw)) throw new Error("Riparto non leggibile");
+  const allocations = raw.map(v => {
+    if (!v || typeof v.order_id !== "string" || !v.order_id.trim() || v.pct == null || !Number.isFinite(Number(v.pct))) {
+      throw new Error("Riparto non leggibile");
+    }
+    return { order_id: String(v.order_id), pct: Number(v.pct) };
+  });
+  return {
+    allocations,
+    trigger_evento: costo.trigger_evento ?? "data_fissa",
+    giorni_dilazione: costo.giorni_dilazione ?? 0,
+    giorni_preavviso: costo.giorni_preavviso ?? 7,
+  };
+}
+
 export const defaultFormData: CostFormData = {
   trigger_evento: "data_fissa",
   giorni_dilazione: 0,
@@ -61,15 +87,7 @@ export const defaultFormData: CostFormData = {
 const VALID_COST_TYPES = new Set(["fixed", "variable"]);
 const VALID_RECURRENCES = new Set(["once", "monthly", "quarterly", "yearly"]);
 
-export function parseCostDecimal(value: string | number | null | undefined): number {
-  if (typeof value === "number") return Number.isFinite(value) ? value : Number.NaN;
-  const raw = String(value ?? "").trim();
-  if (!raw) return Number.NaN;
-  const normalized = raw.includes(",")
-    ? raw.replace(/\./g, "").replace(",", ".")
-    : raw;
-  return Number(normalized);
-}
+export { parseCostDecimal };
 
 function isValidDateField(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -244,8 +262,9 @@ export function useCompanyCostsMutations({
       };
 
       if (editingCostId) {
-        const { error } = await supabase.from("company_costs").update({ ...basePayload, due_date: normalized.dueDate }).eq("id", editingCostId);
+        const { data: modificate, error } = await supabase.from("company_costs").update({ ...basePayload, due_date: normalized.dueDate }).eq("id", editingCostId).select("id");
         if (error) throw error;
+        pretendiRigheToccate(modificate);
 
         // Generate missing future occurrences — bulk INSERT (1 query check + 1 INSERT)
         let additionalCreated = 0;
@@ -361,12 +380,16 @@ export function useCompanyCostsMutations({
 
   const deleteMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("company_costs").delete().eq("id", id);
+      const { data, error } = await supabase.from("company_costs").delete().eq("id", id).select("id");
       if (error) throw error;
+      pretendiRigheToccate(data);
     },
     onSuccess: () => {
       invalidateCosts();
       toast({ title: "Costo eliminato" });
+    },
+    onError: (error) => {
+      toast({ title: "Errore nell'eliminazione", description: messaggioErrore(error), variant: "destructive" });
     },
   });
 
@@ -392,9 +415,11 @@ export function useCompanyCostsMutations({
 
   const bulkDeleteMutation = useMutation({
     mutationFn: async (ids: string[]) => {
-      const { error } = await supabase.from("company_costs").delete().in("id", ids);
+      const { data, error } = await supabase.from("company_costs").delete().in("id", ids).select("id");
       if (error) throw error;
-      return ids.length;
+      pretendiRigheToccate(data);
+      // Quelli davvero eliminati: alcuni possono restare perché protetti.
+      return data.length;
     },
     onSuccess: (count) => {
       invalidateCosts();

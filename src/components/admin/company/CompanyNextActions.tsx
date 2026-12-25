@@ -1,19 +1,13 @@
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  Lightbulb,
-  AlertTriangle,
-  Clock,
-  CreditCard,
-  ListChecks,
-  UserX,
-} from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Lightbulb, AlertTriangle, Clock, CreditCard, ListChecks, UserX } from "lucide-react";
 import { differenceInDays } from "date-fns";
 
 interface CompanyNextActionsProps {
   status: string;
   trialEndsAt: string | null;
-  onboardingPct: number;
+  /** null quando non si sa: allora non si consiglia niente sull'avvio. */
+  onboardingPct: number | null;
   daysSinceLastOrder: number | null;
   paymentMethod: string;
   onNavigateToTab?: (tab: string) => void;
@@ -23,6 +17,8 @@ interface Action {
   icon: typeof Lightbulb;
   message: string;
   priority: "high" | "medium" | "low";
+  /** Scheda dell'azienda dove si risolve. */
+  tab: string;
 }
 
 export function getNextActions({
@@ -37,29 +33,24 @@ export function getNextActions({
 
   // Trial expiring soon
   if (status === "trial" && trialEndsAt) {
-    const daysLeft = differenceInDays(new Date(trialEndsAt), new Date());
-    if (daysLeft <= 3 && daysLeft >= 0) {
-      actions.push({
-        icon: AlertTriangle,
-        message: `Trial scade tra ${daysLeft}gg — Proponi piano Pro`,
-        priority: "high",
-      });
+    const fine = new Date(trialEndsAt);
+    const daysLeft = differenceInDays(fine, new Date());
+    if (fine.getTime() < Date.now()) {
+      actions.push({ icon: AlertTriangle, message: "Prova finita: proponi un piano o allungala", priority: "high", tab: "abbonamento" });
     } else if (daysLeft <= 7) {
-      actions.push({
-        icon: Clock,
-        message: `Trial scade tra ${daysLeft}gg — Invia reminder upgrade`,
-        priority: "medium",
-      });
+      const quando = daysLeft === 0 ? "oggi" : daysLeft === 1 ? "tra 1 giorno" : `tra ${daysLeft} giorni`;
+      actions.push({ icon: daysLeft <= 3 ? AlertTriangle : Clock, message: `La prova finisce ${quando}: proponi un piano`, priority: daysLeft <= 3 ? "high" : "medium", tab: "abbonamento" });
     }
   }
 
   // Onboarding incomplete
-  if (onboardingPct < 100) {
+  if (onboardingPct !== null && onboardingPct < 100) {
     const prio = onboardingPct < 40 ? "high" : "medium";
     actions.push({
       icon: ListChecks,
-      message: `Configurazione piattaforma (${onboardingPct}%) — Apri percorso di avvio`,
+      message: `Avvio fermo al ${onboardingPct}%: aiutala a partire`,
       priority: prio,
+      tab: "onboarding",
     });
   }
 
@@ -67,8 +58,9 @@ export function getNextActions({
   if (!hasPayment && (status === "trial" || status === "active")) {
     actions.push({
       icon: CreditCard,
-      message: "Nessun metodo pagamento — Genera link checkout",
+      message: "Manca il metodo di pagamento",
       priority: "medium",
+      tab: "abbonamento",
     });
   }
 
@@ -80,7 +72,8 @@ export function getNextActions({
   ) {
     actions.push({
       icon: UserX,
-      message: `Inattiva da ${daysSinceLastOrder}gg — Schedula follow-up`,
+      message: `Nessuna commessa nuova da ${daysSinceLastOrder} giorni: sentila`,
+      tab: "note",
       priority: daysSinceLastOrder > 30 ? "high" : "medium",
     });
   }
@@ -89,8 +82,9 @@ export function getNextActions({
   if (status === "expired") {
     actions.push({
       icon: AlertTriangle,
-      message: "Trial scaduto — Contatta per conversione o estensione",
+      message: "Scaduta: contattala per riattivarla",
       priority: "high",
+      tab: "abbonamento",
     });
   }
 
@@ -100,10 +94,10 @@ export function getNextActions({
   });
 }
 
-const priorityColors: Record<string, string> = {
-  high: "text-red-600 bg-red-500/10",
-  medium: "text-amber-600 bg-amber-500/10",
-  low: "text-blue-600 bg-blue-500/10",
+const COLORE: Record<Action["priority"], string> = {
+  high: "text-destructive",
+  medium: "text-orange-600 dark:text-orange-400",
+  low: "text-muted-foreground",
 };
 
 export function CompanyNextActions(props: CompanyNextActionsProps) {
@@ -111,48 +105,19 @@ export function CompanyNextActions(props: CompanyNextActionsProps) {
   if (actions.length === 0) return null;
 
   return (
-    <Card className="border-amber-500/30 bg-amber-500/5">
-      <CardContent className="py-3 px-4">
-        <div className="flex items-center gap-2 mb-2">
-          <Lightbulb className="h-4 w-4 text-amber-600" />
-          <span className="text-sm font-semibold">Azioni suggerite</span>
-          <Badge variant="secondary" className="text-xs">
-            {actions.length}
-          </Badge>
-        </div>
-        <div className="space-y-1.5">
-          {actions.map((action, i) => {
-            const Icon = action.icon;
-            const colors = priorityColors[action.priority];
-            return (
-              <div key={i} className="flex items-center gap-2.5 text-sm">
-                <div className={`p-1 rounded ${colors}`}>
-                  <Icon className="h-3.5 w-3.5" />
-                </div>
-                {props.onNavigateToTab ? (
-                  <button
-                    type="button"
-                    className="text-left underline-offset-4 hover:underline"
-                    onClick={() =>
-                      props.onNavigateToTab?.(
-                        action.message.startsWith("Configurazione")
-                          ? "onboarding"
-                          : action.message.includes("pagamento") ||
-                              action.message.includes("Trial")
-                            ? "abbonamento"
-                            : "supporto",
-                      )
-                    }
-                  >
-                    {action.message}
-                  </button>
-                ) : (
-                  <span>{action.message}</span>
-                )}
-              </div>
-            );
-          })}
-        </div>
+    <Card>
+      <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-1.5 px-3 py-2 text-sm">
+        <h2 className="flex items-center gap-1.5 font-semibold">
+          <Lightbulb className="h-4 w-4 text-orange-600" />Azioni suggerite <span className="font-normal text-muted-foreground">({actions.length})</span>
+        </h2>
+        {actions.map(({ icon: Icon, message, priority, tab }) => (
+          <span key={message} className="flex items-center gap-1.5">
+            <Icon className={cn("h-4 w-4 shrink-0", COLORE[priority])} />
+            {props.onNavigateToTab ? (
+              <button type="button" className="text-left underline-offset-4 hover:underline" onClick={() => props.onNavigateToTab?.(tab)}>{message}</button>
+            ) : message}
+          </span>
+        ))}
       </CardContent>
     </Card>
   );

@@ -51,15 +51,15 @@ export function ViewAsBanner() {
   const roleLabel = ROLE_LABELS[viewAsRole] ?? viewAsRole;
 
   return (
-    <div className="bg-amber-100 border-b border-amber-300 px-3 py-2 flex items-center justify-between gap-2 z-40">
+    <div className="bg-orange-100 border-b border-orange-300 px-3 py-2 flex items-center justify-between gap-2 z-40">
       <div className="flex items-center gap-2 min-w-0">
-        <Eye className="h-4 w-4 text-amber-700 shrink-0" />
-        <span className="text-sm font-medium text-amber-900 truncate">
+        <Eye className="h-4 w-4 text-orange-700 shrink-0" />
+        <span className="text-sm font-medium text-orange-900 truncate">
           Sei loggato come:{" "}
           {fullName ? (
             <>
               <strong>{fullName}</strong>
-              <span className="text-amber-800 font-normal"> · {roleLabel}</span>
+              <span className="text-orange-800 font-normal"> · {roleLabel}</span>
             </>
           ) : (
             <strong>{roleLabel}</strong>
@@ -69,7 +69,7 @@ export function ViewAsBanner() {
       <Button
         size="sm"
         variant="ghost"
-        className="text-amber-800 hover:text-amber-900 hover:bg-amber-200 h-7 text-xs gap-1 shrink-0"
+        className="text-orange-800 hover:text-orange-900 hover:bg-orange-200 h-7 text-xs gap-1 shrink-0"
         onClick={() => setViewAsRole(null)}
       >
         <UserX className="h-3.5 w-3.5" />

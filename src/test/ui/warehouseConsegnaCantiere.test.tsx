@@ -8,7 +8,7 @@ vi.mock("@/components/warehouse/WarehouseItemDetailDialog", () => ({
   default: (): null => null,
 }));
 
-it("mostra una consegna diretta nella colonna In Cantiere senza confonderla con il magazzino", () => {
+it("mostra una consegna diretta nella colonna In cantiere senza confonderla con il magazzino", () => {
   const item: WarehouseItem = {
     id: "materiale-cantiere",
     name: "Rete consegnata direttamente",
@@ -40,12 +40,12 @@ it("mostra una consegna diretta nella colonna In Cantiere senza confonderla con 
   );
   expect(
     within(
-      screen.getByRole("region", { name: "Articoli In Cantiere" }),
+      screen.getByRole("region", { name: "Articoli In cantiere" }),
     ).getByText(item.name),
   ).toBeInTheDocument();
   expect(
     within(
-      screen.getByRole("region", { name: "Articoli In Magazzino" }),
+      screen.getByRole("region", { name: "Articoli In magazzino" }),
     ).queryByText(item.name),
   ).not.toBeInTheDocument();
 });

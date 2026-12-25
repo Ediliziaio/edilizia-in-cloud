@@ -20,8 +20,18 @@ import de from "@/lib/campo/lingua/dizionari/de?dizionario";
 import fr from "@/lib/campo/lingua/dizionari/fr?dizionario";
 import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
+import { frasiCronologia } from "@/lib/attivita/cronologia";
+import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
+
+it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
+  const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
 
 it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in tutte le lingue", () => {
   const frasi = [
@@ -47,6 +57,33 @@ it("ricerca documenti: anche errori dinamici e placeholder OdA sono tradotti in 
       expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
       expect(dizionario[frase], `${lingua}: ${frase}`).not.toBe(frase);
     }
+  }
+});
+
+it("attività: cronologia, tipi di collegamento e documenti passano da t() con una variabile e sono tradotti", () => {
+  const collegamenti = readFileSync("src/components/attivita/TaskLinks.tsx", "utf8");
+  const documenti = readFileSync("src/components/attivita/TaskDocuments.tsx", "utf8");
+  const frasi = [
+    ...frasiCronologia,
+    ...[...collegamenti.matchAll(/^ {2}\["\w+","([^"]+)",.*,"([^"]+)"\],$/gm)].flatMap(m => [m[1], m[2]]),
+    ...[...documenti.matchAll(/^ {2}\["\w+", "([^"]+)", /gm)].map(m => m[1]),
+  ];
+  expect(frasi.length).toBeGreaterThan(80);
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  const mancanti = Object.entries(LINGUE_UFFICIO).flatMap(([lingua, dizionario]) => [...new Set(frasi)]
+    .filter(frase => !dizionario[frase] || parametri(dizionario[frase]).join() !== parametri(frase).join()).map(frase => `${lingua}: ${frase}`));
+  expect(mancanti).toEqual([]);
+});
+
+it("contabilità generale: anche causali, esiti e livelli dello studio passati per variabile sono tradotti", () => {
+  // Il cricchetto legge solo t("…") e tr("…"): queste frasi arrivano da un elenco o da una libreria.
+  const causali = readFileSync("src/components/contabilita/ContabilitaGenerale.tsx", "utf8")
+    .match(/const CAUSALI = \[([\s\S]*?)\];/)![1].match(/"([^"]+)"/g)!.map((c) => c.slice(1, -1));
+  expect(causali).toHaveLength(10);
+  const livelli = [...readFileSync("src/lib/commercialista/livelliAccesso.ts", "utf8").matchAll(/(?:label|description): "([^"]+)"/g)].map((m) => m[1]);
+  expect(livelli).toHaveLength(6);
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of [...causali, ...livelli]) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
 });
 
@@ -107,6 +144,64 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
       expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
     }
   }
+});
+
+it("conferma della prima nota paghe: l'avviso del mese fuori dal giornale è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/personale/AvvisoMeseEscluso.tsx"])).toEqual([]);
+});
+
+it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
+  expect(frasiSenzaTraduzione([
+    "src/components/personale/PrimaNotaMese.tsx",
+    "src/components/personale/primaNota/PassiPrimaNota.tsx",
+    "src/components/personale/primaNota/PassoVoci.tsx",
+    "src/components/personale/primaNota/PassoConti.tsx",
+    "src/components/personale/primaNota/PassoAnteprima.tsx",
+    "src/components/personale/primaNota/PassoConferma.tsx",
+    "src/components/personale/primaNota/MessaggioServer.tsx",
+  ])).toEqual([]);
+  // Spiegazioni dei blocchi, etichette dei controlli e motivi di attesa arrivano a t() da variabile.
+  const { REGOLE_BLOCCHI } = await import("@/lib/paghe/spiegaBlocchi");
+  const { quadratureModello } = await import("@/lib/paghe/modelloPrimaNota");
+  const conferma = readFileSync("src/components/personale/primaNota/PassoConferma.tsx", "utf8");
+  const inizio = conferma.indexOf("= {", conferma.indexOf("const ETICHETTE"));
+  const etichette = conferma.slice(inizio, conferma.indexOf("};", inizio));
+  const pagina = readFileSync("src/components/personale/PrimaNotaMese.tsx", "utf8");
+  const frasi = [
+    ...REGOLE_BLOCCHI.flatMap((r) => [r.messaggio, ...(r.azione ? [r.azione] : [])]),
+    ...[...etichette.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    ...[...pagina.matchAll(/motivo: "((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`) as string),
+    // Lotto 5: i nomi delle quadrature del modello Excel.
+    ...quadratureModello((await import("@/test/fixtures/paghe/notaSettembre")).nota()).map((q) => q.nome),
+  ];
+  expect(frasi.length).toBeGreaterThan(40);
+  const parametri = (s: string) => [...s.matchAll(/\{[^{}]+\}/g)].map((m) => m[0]).sort();
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) for (const frase of new Set(frasi)) {
+    expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+    expect(parametri(dizionario[frase]), `${lingua}: ${frase}`).toEqual(parametri(frase));
+  }
+});
+
+it("esporta i dati: elenchi, gruppi e periodi arrivano a t() da variabile e sono tradotti", async () => {
+  expect(frasiSenzaTraduzione(["src/pages/azienda/settings/SettingsEsportaDati.tsx", "src/components/settings/ArchivioCompleto.tsx"])).toEqual([]);
+  const { TABELLE_EXPORT, GRUPPI_EXPORT } = await import("@/lib/export/esportaDatiAzienda");
+  const { PERIODI_EXPORT } = await import("@/lib/export/periodoEsportazione");
+  const frasi = [...TABELLE_EXPORT.map((x) => x.etichetta), ...GRUPPI_EXPORT, ...PERIODI_EXPORT.map((x) => x.etichetta),
+    // Gli errori che la pagina riceve dalla edge function `esporta-tutto`.
+    "Il servizio che prepara l'archivio non risponde. Riprova fra poco.", "Operazione non riuscita. Riprova fra poco.",
+    "Archivio non più disponibile", "Solo un amministratore dell'azienda può preparare l'archivio completo"];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("testata dello Scadenzario: mesi, numeri, periodo e cose da sistemare sono tradotti", () => {
+  expect(frasiSenzaTraduzione(["StrisciaMesi", "RiepilogoPeriodo", "NavigatoreMese", "QuadraturaScadenzario"]
+    .map((f) => `src/components/scadenzario/${f}.tsx`))).toEqual([]);
+});
+
+it("numeri del giorno e del rendiconto: il motivo di un numero che non si legge è tradotto", () => {
+  expect(frasiSenzaTraduzione(["src/components/ui/campo-numero-it.tsx"])).toEqual([]);
 });
 
 /** I file dell'ufficio già tradotti, blocco per blocco. */
@@ -210,6 +305,17 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/firma-elettronica/index.tsx",
     "src/pages/azienda/firma-elettronica/nuovo-template.tsx",
     "src/pages/azienda/formazione/FormazioneDipendente.tsx",
+    "src/pages/azienda/formazione/CreaCorsiPage.tsx",
+    "src/hooks/useCorsiAzienda.ts",
+    "src/components/formazione/VisoreContenuto.tsx",
+    "src/components/formazione/corsi/AssegnaDialog.tsx",
+    "src/components/formazione/corsi/ContenutiCorso.tsx",
+    "src/components/formazione/corsi/ContenutoDialog.tsx",
+    "src/components/formazione/corsi/CorsoDialog.tsx",
+    "src/components/formazione/corsi/EliminaCorsoDialog.tsx",
+    "src/components/formazione/corsi/NuovoCorsoDialog.tsx",
+    "src/components/formazione/corsi/PersoneCorso.tsx",
+    "src/components/formazione/corsi/Scelte.tsx",
     "src/pages/azienda/fotovoltaico/ComponentiFv.tsx",
     "src/pages/azienda/fotovoltaico/FotovoltaicoDettaglio.tsx",
     "src/pages/azienda/fotovoltaico/FotovoltaicoWizard.tsx",
@@ -453,22 +559,27 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/editor/DivisoreAnteprima3D.tsx",
     "src/components/planimetrie/editor/EditorConSalvataggio.tsx",
     "src/components/planimetrie/editor/EditorPlanimetria.tsx",
+    "src/components/planimetrie/editor/GruppoComandi.tsx",
     "src/components/planimetrie/editor/EvidenzaVerificaPianta.tsx",
     "src/components/planimetrie/editor/FinitureStanza.tsx",
     "src/components/planimetrie/editor/FrazionamentoDialog.tsx",
     "src/components/planimetrie/editor/InterventiChatDisegno.tsx",
     "src/components/planimetrie/editor/LayerDwg.tsx",
+    "src/components/planimetrie/editor/LegendaImpianti.tsx",
     "src/components/planimetrie/editor/NordPianta.tsx",
     "src/components/planimetrie/editor/PannelloDettagli.tsx",
     "src/components/planimetrie/editor/PavimentoRadiantePanel.tsx",
     "src/components/planimetrie/editor/RaddrizzaSchizzo.tsx",
     "src/components/planimetrie/editor/RenderCasaDialog.tsx",
     "src/components/planimetrie/editor/RilievoTerreno.tsx",
+    "src/components/planimetrie/editor/SceltaTrattoParete.tsx",
     "src/components/planimetrie/editor/SchizzoChatScheda.tsx",
     "src/components/planimetrie/editor/SchizzoVerificheChat.tsx",
+    "src/components/planimetrie/editor/StanzaGuidata.tsx",
     "src/components/planimetrie/editor/StudioBilocaliDialog.tsx",
     "src/components/planimetrie/editor/TelaPlanimetria.tsx",
     "src/components/planimetrie/editor/TelaioStrutturale.tsx",
+    "src/components/planimetrie/editor/TotaleLavori.tsx",
     "src/components/planimetrie/editor/TracciatiImpianti.tsx",
     "src/components/planimetrie/render/TestataPlanimetrie.tsx",
     "src/components/planimetrie/tred/CatalogoArredi3D.tsx",
@@ -484,6 +595,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/personale/HrMonthlyReview.tsx",
     "src/components/personale/PagheWorkspace.tsx",
     "src/components/personale/PresenzeHrCalendar.tsx",
+    "src/components/personale/AvvisiPresenze.tsx",
+    "src/components/personale/SaldoRichiestaBox.tsx",
     "src/components/piscine/ComputoEditor/CapitoloSection.tsx",
     "src/components/piscine/ComputoEditor/ComputoEditor.tsx",
     "src/components/piscine/ComputoEditor/VoceRow.tsx",
@@ -499,11 +612,18 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/planimetrie/AnteprimaPianta.tsx",
     "src/components/planimetrie/AnteprimaProgettoAssociato.tsx",
     "src/components/planimetrie/AttesaLetturaPianta.tsx",
+    "src/components/planimetrie/AvvioIntervento.tsx",
+    "src/components/planimetrie/AvvisoFoto.tsx",
+    "src/components/planimetrie/CaricaDocumentoPianta.tsx",
+    "src/components/planimetrie/ContestoNuovaPianta.tsx",
+    "src/components/planimetrie/UltimePiante.tsx",
     "src/components/planimetrie/ChatAvvioPlanimetria.tsx",
     "src/components/planimetrie/CircuitiRadiantiElenco.tsx",
     "src/components/planimetrie/CollegamentiPianta.tsx",
     "src/components/planimetrie/ComputoStudioInCommessa.tsx",
     "src/components/planimetrie/ConfrontoDocumentoPianta.tsx",
+    "src/components/planimetrie/RispostaSigla.tsx",
+    "src/lib/planimetrie/domandaVerifica.ts",
     "src/components/planimetrie/ConfrontoTavoleFascicolo.tsx",
     "src/components/planimetrie/ControlloGeometriaDwg.tsx",
     "src/components/planimetrie/ControlloPrimaDellUso.tsx",
@@ -553,7 +673,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Altro — R10": [
     "src/components/integrations/steps/ActivationStep.tsx",
     "src/components/integrations/steps/AdAccountSelectionStep.tsx",
-    "src/components/integrations/steps/ConnectionConfirmStep.tsx",
     "src/components/integrations/steps/FieldMappingStep.tsx",
     "src/components/integrations/steps/FormListStep.tsx",
     "src/components/integrations/steps/OAuthStep.tsx",
@@ -769,7 +888,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/integrations/ImapCustomDialog.tsx",
     "src/components/integrations/IntegrationLogsPanel.tsx",
     "src/components/integrations/IntegrationsGrid.tsx",
-    "src/components/integrations/IntegrazioniDaSistemare.tsx",
     "src/components/integrations/MetaIntegrationWizard.tsx",
     "src/components/integrations/MetaTroubleshootDialog.tsx",
     "src/components/integrations/PopupIntegrazioniTeam.tsx",
@@ -834,7 +952,6 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/RicorrentiDialog.tsx",
     "src/components/costi/UtenzeTab.tsx",
     "src/components/creativita/PostComposerDialog.tsx",
-    "src/components/credits/ConsumoForecastChart.tsx",
     "src/components/credits/ConsumptionByService.tsx",
     "src/components/credits/CreditsHistory.tsx",
     "src/components/credits/DebitoAiAlert.tsx",
@@ -935,6 +1052,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/costi/AnnullaCostoDialog.tsx",
     "src/components/costi/CostiBankReconcileDialog.tsx",
     "src/components/costi/CostsOverviewTab.tsx",
+    "src/components/costi/MesiStruttura.tsx",
   ],
   "Altro — R1": [
     "src/components/CommandPalette.tsx",
@@ -1013,13 +1131,26 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Attività (pagina di partenza)": [
     "src/pages/azienda/AttivitaStaff.tsx",
     "src/components/attivita/RegistroGiornata.tsx",
+    "src/components/attivita/RegistroOverview.tsx",
+    "src/components/attivita/RegistroAndamento.tsx",
+    "src/components/attivita/Giornata.tsx",
     "src/components/attivita/VisteLavoro.tsx",
     "src/components/attivita/ProgettiInterni.tsx",
+    "src/components/attivita/ProgettiElenco.tsx",
+    "src/components/attivita/ProgettiBacheca.tsx",
+    "src/components/attivita/CelleAttivita.tsx",
+    "src/components/attivita/CampoRapido.tsx",
+    "src/components/attivita/useCambioRapido.ts",
+    "src/components/attivita/DivisorioColonne.tsx",
+    "src/components/attivita/TaskCommands.tsx",
+    "src/components/attivita/TaskGantt.tsx",
+    "src/components/attivita/usePlan.tsx",
     "src/components/attivita/Squadra.tsx",
     "src/components/attivita/ReportRegistro.tsx",
     "src/components/attivita/DashboardAgenda.tsx",
     "src/components/tasks/CollegaAttivitaPicker.tsx",
     "src/components/tasks/TaskAssignmentFields.tsx",
+    "src/components/orders/AttivitaCommessa.tsx",
     "src/components/tasks/TaskOrderLink.tsx",
     "src/components/documentiAzienda/ScadenzeDittaBox.tsx",
     "src/components/email-ai/DocumentiDaConfermareBox.tsx",
@@ -1041,25 +1172,59 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tasks/TaskStatusBadge.tsx",
     "src/components/tasks/TaskStatusSettingsDialog.tsx",
     "src/components/tasks/TaskTemplatePicker.tsx",
-    "src/components/attivita/MyDayEmptyState.tsx",
-    "src/components/attivita/MyDayHeader.tsx",
-    "src/components/attivita/PrioritaBadge.tsx",
+    "src/components/attivita/SchedaInArrivo.tsx",
+    "src/components/attivita/StatiElenco.tsx",
+    "src/components/attivita/TaskById.tsx",
     "src/components/attivita/SortableTaskRow.tsx",
     "src/components/attivita/TaskAgendaView.tsx",
     "src/components/attivita/TaskAllegati.tsx",
     "src/components/attivita/TaskCalendarView.tsx",
-    "src/components/attivita/TaskCard.tsx",
     "src/components/attivita/TaskChecklist.tsx",
     "src/components/attivita/TaskComments.tsx",
     "src/components/attivita/TaskCorrelationPicker.tsx",
     "src/components/attivita/TaskDependencySection.tsx",
     "src/components/attivita/TaskDetailPanel.tsx",
-    "src/components/attivita/TaskKanbanBoard.tsx",
     "src/components/attivita/TaskQuickAdd.tsx",
     "src/components/attivita/TaskStatsView.tsx",
     "src/components/attivita/TaskTagBadge.tsx",
     "src/components/attivita/TaskTagPicker.tsx",
     "src/components/attivita/VistiSalvate.tsx",
+    "src/components/attivita/RigaAttivita.tsx",
+    "src/components/attivita/DaSistemare.tsx",
+    "src/components/attivita/CaricoLavoro.tsx",
+    "src/components/attivita/RegoleAttivita.tsx",
+    "src/components/attivita/RegolePreventivo.tsx",
+    "src/components/attivita/RegoleAutomatiche.tsx",
+    "src/components/attivita/RegoleProposte.tsx",
+    "src/components/attivita/AudioNote.tsx",
+    "src/components/attivita/Cronologia.tsx",
+    "src/components/attivita/NuovaAttivitaCollegata.tsx",
+    "src/components/attivita/SubtaskList.tsx",
+    "src/components/attivita/TaskBranch.tsx",
+    "src/components/attivita/TaskCheck.tsx",
+    "src/components/attivita/TaskDiscussion.tsx",
+    "src/components/attivita/TaskDocuments.tsx",
+    "src/components/attivita/TaskExternal.tsx",
+    "src/components/attivita/TaskExtras.tsx",
+    "src/components/attivita/TaskFilter.tsx",
+    "src/components/attivita/TaskGestures.tsx",
+    "src/components/attivita/TaskInbox.tsx",
+    "src/components/attivita/TaskJobSummary.tsx",
+    "src/components/attivita/TaskLinks.tsx",
+    "src/components/attivita/TaskMore.tsx",
+    "src/components/attivita/TaskNavigation.tsx",
+    "src/components/attivita/TaskPackage.tsx",
+    "src/components/attivita/TaskPhoto.tsx",
+    "src/components/attivita/TaskRowAssignee.tsx",
+    "src/components/attivita/TaskSignals.tsx",
+    "src/components/attivita/TaskSite.tsx",
+    "src/components/attivita/TaskTeam.tsx",
+    "src/components/attivita/TaskTimer.tsx",
+    "src/components/attivita/TaskTranscript.tsx",
+    "src/components/attivita/TaskWorkspaceDialog.tsx",
+    "src/components/attivita/useTableLayout.tsx",
+    "src/components/tasks/BulkSchedule.tsx",
+    "src/components/tasks/TaskPersonPicker.tsx",
   ],
   "Calendario": [
     "src/pages/azienda/Calendar.tsx",
@@ -1210,6 +1375,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/GiornaleCard.tsx",
     "src/components/orders/GiornataPersona.tsx",
     "src/components/orders/ImportaDaPreventivoCommessa.tsx",
+    "src/components/orders/FatturazioneSpentaDialog.tsx",
     "src/components/orders/ImportaFasiDaComputo.tsx",
     "src/components/orders/IncassiMarginiCommessa.tsx",
     "src/components/orders/InlineEditableDatesCard.tsx",
@@ -1241,6 +1407,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OdaScontoFinale.tsx",
     "src/components/orders/OfficeTemplateApplyDialog.tsx",
     "src/components/orders/OfficeWorkspace.tsx",
+    "src/components/orders/OfficeTaskList.tsx",
     "src/components/orders/OperationalArchive.tsx",
     "src/components/orders/OperationalBoard.tsx",
     "src/components/orders/OperationalDateRange.tsx",
@@ -1286,6 +1453,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/OrderUsciteCard.tsx",
     "src/components/orders/OrderWarehouseExitsCard.tsx",
     "src/components/orders/OrderWorkPhases.tsx",
+    "src/components/orders/VendutoOltreContratto.tsx",
     "src/components/orders/OrderWorkspaceNav.tsx",
     "src/components/orders/OrdersCollectionProgress.tsx",
     "src/components/orders/OrdersMonthlyChart.tsx",
@@ -1343,6 +1511,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/SalAppalto.tsx",
     "src/components/orders/SalDraftPhases.tsx",
     "src/components/orders/SalRecordPhases.tsx",
+    "src/components/orders/SalScheda.tsx",
+    "src/components/orders/oltreContratto.ts",
     "src/components/orders/SalTab.tsx",
     "src/components/orders/InviaLinkFirmaSal.tsx",
     "src/components/orders/SalvaFasiComeModello.tsx",
@@ -1655,6 +1825,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/preventivatore/EsigenzeCliente.tsx",
     "src/components/preventivatore/GuscioEdile.tsx",
     "src/components/preventivatore/IndirizzoDeiLavori.tsx",
+    "src/components/preventivatore/MisurePasso2.tsx",
     "src/components/preventivatore/ModelloDelPreventivo.tsx",
     "src/components/preventivatore/PannelloAnteprima.tsx",
     "src/components/preventivatore/PdfDatiSalvatiGuard.tsx",
@@ -1718,6 +1889,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/quotes/QuoteMisureRiga.tsx",
     "src/components/quotes/QuotePdfLivePreview.tsx",
     "src/components/quotes/QuoteWizardAiDialog.tsx",
+    "src/components/quotes/RiepilogoModificheSilvio.tsx",
+    "src/components/quotes/dev/campiVoce.tsx",
     "src/components/quotes/StimaCostiPanel.tsx",
     "src/components/quotes/StimaRapidaPanel.tsx",
     "src/components/quotes/StimaTempistichePanel.tsx",
@@ -1739,6 +1912,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/quotes/dev/QuoteDemoMemoryPanel.tsx",
     "src/components/quotes/dev/QuoteFormulaSuggestions.tsx",
     "src/components/quotes/dev/QuoteLineEditor.tsx",
+    "src/components/quotes/dev/QuoteMissingDataPanel.tsx",
+    "src/components/quotes/dev/QuoteFileInviati.tsx",
+    "src/components/quotes/dev/QuotePrezziTavoleCard.tsx",
+    "src/components/quotes/dev/QuoteTavoleCard.tsx",
     "src/components/quotes/dev/QuoteLocalPdfButton.tsx",
     "src/components/quotes/dev/QuoteModulePdfPreview.tsx",
     "src/components/quotes/dev/QuotePlanningChat.tsx",
@@ -1977,6 +2154,10 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/scadenzario/ModificaScadenzaDialog.tsx",
     "src/components/scadenzario/NewScadenzaDialog.tsx",
     "src/components/scadenzario/PagaRataDialog.tsx",
+    "src/components/scadenzario/DaPagare.tsx",
+    "src/components/scadenzario/DaPagareDettaglio.tsx",
+    "src/components/scadenzario/DaPagareElenco.tsx",
+    "src/components/scadenzario/MovimentoInBanca.tsx",
     "src/components/scadenzario/ScadenzaDettaglio.tsx",
     "src/components/scadenzario/ScadenzarioTable.tsx",
     "src/components/tesoreria/AvvisoImportBanca.tsx",
@@ -2123,8 +2304,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   "Mezzi e assistenza": [
     "src/components/mezzi/ArriviDaRapportini.tsx",
     "src/components/mezzi/CarburanteMezzo.tsx",
+    "src/components/mezzi/CaricaPedaggiDialog.tsx",
     "src/components/mezzi/CategorieAttrezziDialog.tsx",
+    "src/components/mezzi/ConsumiCarburante.tsx",
     "src/components/mezzi/CostiMezziRiepilogo.tsx",
+    "src/components/mezzi/DividiFatturaDialog.tsx",
     "src/components/mezzi/EtichetteQrDialog.tsx",
     "src/components/mezzi/GiroMaterialiCommessa.tsx",
     "src/components/mezzi/MezziCommessaCard.tsx",
@@ -2142,6 +2326,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/mezzi/MezzoStoricoSection.tsx",
     "src/components/mezzi/MezzoUsoCantieri.tsx",
     "src/components/mezzi/MioMezzoCampoCard.tsx",
+    "src/components/mezzi/PedaggiCarburanteMezzo.tsx",
     "src/components/mezzi/PercorrenzeMezzi.tsx",
     "src/components/mezzi/PianoMezziCantiere.tsx",
     "src/components/mezzi/RipartoCarburanteDialog.tsx",
@@ -2174,6 +2359,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/ImpiantoDetail.tsx",
     "src/pages/azienda/ManutenzioneList.tsx",
     "src/pages/azienda/MezziInventario.tsx",
+    "src/pages/azienda/MezziPedaggi.tsx",
     "src/pages/azienda/MezziList.tsx",
     "src/pages/azienda/MezzoDetail.tsx",
     "src/pages/azienda/StoricoImpianto.tsx",
@@ -2198,6 +2384,21 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/hr/OrgTreeView.tsx",
     "src/components/hr/PushConsentBanner.tsx",
     "src/components/hr/TesserinoQrUfficio.tsx",
+    "src/components/hr/OrarioPersonaFields.tsx",
+    "src/components/hr/DatiRichiestiDialog.tsx",
+    "src/components/hr/DatiConsulente.tsx",
+    "src/components/hr/AssegnaOrario.tsx",
+    "src/components/hr/RinnovoDocumento.tsx",
+    "src/components/manodopera/DaiAppDialog.tsx",
+    "src/components/personale/OreDiverseMese.tsx",
+    "src/components/orders/ApprovaPerSettimana.tsx",
+    "src/components/orders/RapportiniPerSettimana.tsx",
+    "src/components/hr/scheda/DatiMancanti.tsx",
+    "src/components/hr/scheda/FotoPersona.tsx",
+    "src/components/hr/scheda/SchedaAccessi.tsx",
+    "src/components/hr/scheda/SchedaAnagrafica.tsx",
+    "src/components/hr/scheda/SchedaContratto.tsx",
+    "src/components/hr/scheda/SchedaRuolo.tsx",
     "src/components/users/AnteprimaAccessi.tsx",
     "src/components/users/BloccoAccessoCard.tsx",
     "src/components/users/CreateUserWizard.tsx",
@@ -2228,22 +2429,48 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/personale/tabs/TabCedolini.tsx",
     "src/pages/azienda/personale/tabs/TabDocumenti.tsx",
     "src/pages/azienda/personale/tabs/TabFestivita.tsx",
+    "src/components/personale/festivita/ChiusuraDialog.tsx",
+    "src/components/personale/festivita/FestaDialog.tsx",
+    "src/components/personale/festivita/PiedeFesta.tsx",
+    "src/components/personale/festivita/ScalaFerie.tsx",
+    "src/components/personale/festivita/ChiusuraFerieDialog.tsx",
     "src/pages/azienda/personale/tabs/TabGpsPercorsi.tsx",
     "src/pages/azienda/personale/tabs/TabOrganigramma.tsx",
+    "src/components/personale/ResponsabiliDaRivedere.tsx",
     "src/pages/azienda/personale/tabs/TabPresenze.tsx",
     "src/pages/azienda/personale/tabs/TabProfili.tsx",
     "src/pages/azienda/personale/tabs/TabRegiaHr.tsx",
+    "src/components/personale/PresenzeAutomaticheDialog.tsx",
+    "src/components/personale/UsciteDimenticate.tsx",
+    "src/components/personale/ChiudiMeseDialog.tsx",
+    "src/components/personale/RegistroGiornate.tsx",
+    "src/components/personale/RegistraPiuPersoneDialog.tsx",
+    "src/hooks/useChiusuraMese.ts",
     "src/pages/azienda/personale/tabs/TabRichieste.tsx",
+    "src/components/personale/richieste/AltreDate.tsx",
+    "src/components/personale/richieste/ChiApprovaDialog.tsx",
+    "src/components/personale/richieste/ChiManca.tsx",
+    "src/components/personale/richieste/DettaglioRichiesta.tsx",
+    "src/components/personale/richieste/DocumentoRichiesta.tsx",
+    "src/components/personale/richieste/RichiesteDaDecidere.tsx",
+    "src/hooks/useRichiesteEstese.ts",
+    "src/components/personale/richieste/NuovaRichiestaDialog.tsx",
+    "src/components/personale/richieste/RichiestaRow.tsx",
     "src/pages/azienda/personale/tabs/TabSedi.tsx",
     "src/pages/azienda/personale/tabs/TabSelezioni.tsx",
     "src/pages/azienda/personale/tabs/TabTimbrature.tsx",
     "src/pages/azienda/personale/tabs/TabUffici.tsx",
+    "src/pages/azienda/personale/tabs/TogliF24.tsx",
   ],
   "Impostazioni — 1": [
     "src/components/settings/AccessGovernancePanel.tsx",
+    "src/components/settings/ModelliDelMarchio.tsx",
     "src/components/settings/AccountantAccessTab.tsx",
     "src/components/settings/AccountantChangeRequestsQueue.tsx",
+    "src/components/settings/StudioCheTiSegue.tsx",
+    "src/components/settings/RichiesteDegliStudi.tsx",
     "src/components/settings/AcquistiMaterialiConfig.tsx",
+    "src/components/settings/CampoNumero.tsx",
     "src/components/settings/AnteprimaModelloFasi.tsx",
     "src/components/settings/AnteprimaModelloPagamento.tsx",
     "src/components/settings/AppleCalendarConnectionTab.tsx",
@@ -2267,6 +2494,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/CustomFieldsConfig.tsx",
     "src/components/settings/CustomerPortalToggle.tsx",
     "src/components/settings/FederatedFieldCatalogue.tsx",
+    "src/components/settings/ElencoCalendari.tsx",
     "src/components/settings/FinanceAutomationSettings.tsx",
     "src/components/settings/FormEditorCanvas.tsx",
     "src/components/settings/FormFieldLibrary.tsx",
@@ -2314,6 +2542,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/settings/TrackingSnippetSettings.tsx",
     "src/components/settings/UsersConfig.tsx",
     "src/components/settings/VociRapportinoConfig.tsx",
+    "src/components/acquisti/AbbinaPerFornitoreDialog.tsx",
+    "src/components/acquisti/AnteprimaRegistrazioneDialog.tsx",
+    "src/components/fatturazione/DisfaRegistrazione.tsx",
+    "src/components/settings/automazioni/CosaHaFatto.tsx",
+    "src/components/settings/automazioni/MotiviRegistrazione.tsx",
     "src/components/settings/automazioni/DaFareAcquisti.tsx",
     "src/components/settings/automazioni/MisuraAutomazioni.tsx",
     "src/components/settings/automazioni/SoglieCollegamenti.tsx",
@@ -2329,6 +2562,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/impostazioni/SettingsCondizioni.tsx",
     "src/pages/azienda/impostazioni/SettingsCondizioniFirma.tsx",
     "src/pages/azienda/impostazioni/SettingsCondizioniModello.tsx",
+    "src/components/condizioni/CampiNelModello.tsx",
+    "src/components/condizioni/CronologiaModello.tsx",
+    "src/components/condizioni/DatiDelContratto.tsx",
     "src/pages/azienda/impostazioni/SettingsNotifiche.tsx",
     "src/pages/azienda/impostazioni/SettingsSilvioCommesse.tsx",
     "src/pages/azienda/impostazioni/SettingsSopralluoghi.tsx",
@@ -2474,6 +2710,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/ai/BrainSemanticSearch.tsx",
     "src/components/api/ApiDocsTab.tsx",
     "src/components/api/ApiUsageChart.tsx",
+    "src/components/api/IstruzioniChiave.tsx",
+    "src/components/api/NuovaChiaveDialog.tsx",
     "src/components/appointments/AppointmentDialog.tsx",
     "src/components/appointments/LinkedAppointments.tsx",
     "src/components/archivio/ArchivioTable.tsx",
@@ -2505,6 +2743,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
   ],
   "Altro — R6": [
     "src/components/documentiAzienda/ConfermaDateLette.tsx",
+    "src/components/documentiAzienda/CartellaGara.tsx",
+    "src/components/documentiAzienda/CompletaCarte.tsx",
+    "src/components/documentiAzienda/SceltaFile.tsx",
     "src/components/documentiOperativi/DestinazioneDocumento.tsx",
     "src/components/documentiOperativi/DocumentoEmailDialog.tsx",
     "src/components/documentiOperativi/DocumentoInvioDialog.tsx",
@@ -2587,12 +2828,15 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/marketing/preventivi/ui/builderUI.tsx",
     "src/components/mobile/FiltriMobile.tsx",
     "src/components/moduli/BarraInvioMobile.tsx",
+    "src/components/moduli/CampiAnnoPiani.tsx",
     "src/components/moduli/CondizioniDelPreventivoCard.tsx",
     "src/components/moduli/ConvertiInCommessaCard.tsx",
     "src/components/moduli/CronoprogrammaCard.tsx",
     "src/components/moduli/FinanziamentoQuoteToggle.tsx",
     "src/components/moduli/InterventoScelto.tsx",
     "src/components/moduli/InviaFirmaCard.tsx",
+    "src/components/moduli/MenuStatoCommerciale.tsx",
+    "src/components/moduli/StatoCommercialeModulo.tsx",
     "src/components/moduli/ModuleConversionSummary.tsx",
     "src/components/moduli/ObiettivoETempiCard.tsx",
     "src/components/moduli/PianoPagamentoCard.tsx",
@@ -2907,6 +3151,34 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepImmobile.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepMedia.tsx",
     "src/pages/azienda/termoidraulico/TermoidraulicoWizard/StepPdf.tsx",
+  ],
+  "Cruscotti": [
+    "src/components/cruscotto/callcenter/AppuntamentiInArrivo.tsx",
+    "src/components/cruscotto/callcenter/CodaChiamate.tsx",
+    "src/components/cruscotto/economico/AndamentoAnno.tsx",
+    "src/components/cruscotto/economico/SoldiInArrivo.tsx",
+    "src/components/cruscotto/economico/altriNumeri.tsx",
+    "src/components/cruscotto/marketing/AndamentoMarketing.tsx",
+    "src/components/cruscotto/marketing/CommercialiMarketing.tsx",
+    "src/components/cruscotto/marketing/FontiLead.tsx",
+    "src/components/dashboard/AggiungiRiquadro.tsx",
+    "src/components/dashboard/AreeInUso.tsx",
+    "src/components/dashboard/Blocchi.tsx",
+    "src/components/dashboard/BloccoMetrica.tsx",
+    "src/components/dashboard/CorniceCruscotti.tsx",
+    "src/components/dashboard/FiltroMenu.tsx",
+    "src/components/dashboard/Modifica.tsx",
+    "src/components/dashboard/NuovaDashboard.tsx",
+    "src/components/dashboard/PezziCruscotti.tsx",
+    "src/components/dashboard/SceltaPeriodo.tsx",
+    "src/components/dashboard/SenzaAzienda.tsx",
+    "src/components/dashboard/TabellaPersone.tsx",
+    "src/components/regia/CommesseDaSeguire.tsx",
+    "src/components/regia/ProgrammaOperativo.tsx",
+    "src/lib/cruscotto/attenzioniEconomiche.ts",
+    "src/lib/cruscotto/marketing.ts",
+    "src/lib/regia/daFareAdesso.ts",
+    "src/pages/azienda/DashboardCreata.tsx",
   ],
 };
 

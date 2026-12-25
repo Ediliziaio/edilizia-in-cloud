@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import tailwindcssAnimate from "tailwindcss-animate";
+import colors from "tailwindcss/colors";
 
 /**
  * Colore che in white-label diventa quello del marchio. Senza la variabile vale il
@@ -9,6 +10,17 @@ import tailwindcssAnimate from "tailwindcss-animate";
  */
 const marchio = (variabile: string, predefinito: string): string =>
   `rgb(var(--${variabile}, ${predefinito}) / <alpha-value>)`;
+
+/**
+ * Le tinte fredde di Tailwind (blue, sky, indigo, violet, purple). Nell'area azienda prendono i
+ * toni del blu del marchio (variabili --tono-* in src/styles/area-azienda.css); altrove restano
+ * identiche. Dove il colore è una scelta dell'utente o distingue delle categorie si usa la
+ * famiglia fissa `tinta-*` (es. `bg-tinta-violet-500`), che non cambia mai.
+ */
+type Scala = Record<string, string>;
+const terna = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
+const tono = (famiglia: string, scala: Scala): Scala =>
+  Object.fromEntries(Object.entries(scala).map(([n, hex]) => [n, marchio(`tono-${famiglia}-${n}`, terna(hex))]));
 
 export default {
   darkMode: ["class"],
@@ -67,6 +79,15 @@ export default {
           900: marchio("brand-orange-900", "124 45 18"),
           950: marchio("brand-orange-950", "67 20 7"),
         },
+        // L'arancione degli STATI (urgente, in ritardo, margine basso): fisso, non segue il marchio.
+        // Sta fra amber e red nelle scale a più livelli; per i bottoni e le evidenze c'è `orange`.
+        allerta: colors.orange,
+        blue: tono("blu", colors.blue),
+        sky: tono("cielo", colors.sky),
+        indigo: tono("blu", colors.indigo),
+        violet: tono("ardesia", colors.violet),
+        purple: tono("ardesia", colors.purple),
+        tinta: { blue: colors.blue, sky: colors.sky, indigo: colors.indigo, violet: colors.violet, purple: colors.purple },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",

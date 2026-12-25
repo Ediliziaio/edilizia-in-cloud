@@ -1,5 +1,6 @@
 import { progressioneVoceSchema, progressionePubblica, importoProgressivo, statoConValore, validaProgressioni } from "@/lib/preventivi/progressioneVoce";
 import { provenienzaPrezzoSchema } from "@/lib/preventivi/provenienzaPrezzo";
+import { fontePerCliente } from "@/lib/preventivi/fontePerCliente";
 import type { DatiFiscaliCliente } from "@/lib/preventivatore/datiFiscaliCliente";
 import { z } from "zod";
 import { valutaFormula } from "./computoStrutturato";
@@ -109,6 +110,8 @@ export const bozzaComputoSchema = z.object({
     copertina: z.boolean().default(true), premessa: z.boolean().default(true), indice: z.boolean().default(true),
     lavorazioni: z.boolean().default(true), riepilogo: z.boolean().default(true), cronoprogramma: z.boolean().default(true),
     pagamenti: z.boolean().default(true), detrazione: z.boolean().default(true), contrattuali: z.boolean().default(true), firme: z.boolean().default(true),
+    /** Note, inclusioni, esclusioni e tempi (22/12/2026): prima si spegnevano solo insieme a rate e contratto, con `mostraCondizioni`. */
+    note: z.boolean().default(true),
   }).prefault({}),
   capitoliEsclusiPdf: z.array(z.string().max(300)).max(200).default([]),
   detrazione: z.object({
@@ -293,7 +296,7 @@ function voceDocumento(v: VoceEditor, i: number, senzaPrezzi: boolean, parziale:
       super_categoria: v.capitolo.trim() || null, categoria: v.categoria.trim() || null, sotto_categoria: v.sottocategoria.trim() || null,
       is_sicurezza: v.sicurezza, is_detrazione: v.detrazione, a_corpo: v.corpo, warnings: [],
       da_quantificare: v.daQuantificare === true,
-      fonte_prezzo: v.fonte || null,
+      fonte_prezzo: fontePerCliente(v.fonte),
       note_misure: v.noteMisure || null,
       descrizione_comune: v.descrizioneComune || null,
       misure: v.misure.map((m, j) => ({

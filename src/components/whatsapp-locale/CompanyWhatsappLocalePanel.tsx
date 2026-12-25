@@ -11,9 +11,11 @@ import {
   QrCode,
   RefreshCw,
   Send,
+  Smartphone,
   Unplug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -92,6 +94,7 @@ function NumeroLocale({
   session,
   canManage,
   pairing,
+  primo,
   setPairingId,
   onChanged,
   onChat, onApriRegia,
@@ -100,6 +103,8 @@ function NumeroLocale({
   session: CompanyWaSession;
   canManage: boolean;
   pairing: boolean;
+  /** Il passo in evidenza della scheda: un solo bottone pieno per pagina. */
+  primo: boolean;
   /** setter stabile del genitore: non fa ripartire il giro del QR a ogni render. */
   setPairingId: (id: string | null) => void;
   onChanged: () => Promise<unknown>;
@@ -229,7 +234,7 @@ function NumeroLocale({
       )}
 
       {pairing && canManage && (
-        <div className="grid gap-4 rounded-lg border border-dashed p-4 justify-items-center">
+        <div className="grid gap-4 rounded-lg bg-muted/40 p-4 justify-items-center">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
             <li>Apri WhatsApp sul telefono del numero da collegare.</li>
             <li>Su Android apri ⋮, su iPhone Impostazioni. Tocca Dispositivi collegati e seleziona Collega un dispositivo.</li>
@@ -248,11 +253,11 @@ function NumeroLocale({
         </div>
       )}
 
-      {collegato && onChat && <Button size="sm" onClick={()=>onChat(session.id)}>Apri conversazioni</Button>}
+      {collegato && onChat && <Button size="sm" variant={primo ? "default" : "outline"} onClick={()=>onChat(session.id)}>Apri conversazioni</Button>}
       {canManage && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t pt-4">
           {!collegato && (
-            <Button size="sm" disabled={busy} onClick={() => void act("connect")}>
+            <Button size="sm" variant={primo ? "default" : "outline"} disabled={busy} onClick={() => void act("connect")}>
               <QrCode className="mr-1.5 h-4 w-4" aria-hidden />
               Ricollega / rigenera QR
             </Button>
@@ -273,7 +278,7 @@ function NumeroLocale({
           <Button
             size="sm"
             variant="ghost"
-            className="ml-auto text-destructive hover:text-destructive"
+            className="ml-auto text-red-700 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400"
             disabled={busy}
             onClick={() => {
               if (window.confirm("Scollegare questo numero? Lo storico dei messaggi sarà conservato.")) {
@@ -324,6 +329,7 @@ function NumeroLocale({
 
 function PostoLibero({
   scopo,
+  primo,
   pieno,
   usati,
   massimo,
@@ -331,6 +337,7 @@ function PostoLibero({
   onCollega,
 }: {
   scopo: ScopoNumeroLocale;
+  primo: boolean;
   pieno: boolean;
   usati: number;
   massimo: number;
@@ -339,7 +346,7 @@ function PostoLibero({
 }) {
   const s = SCOPI_NUMERO[scopo];
   return (
-    <div className="flex flex-col items-start gap-4 rounded-xl border border-dashed bg-muted/25 p-4">
+    <div className="flex flex-col items-start gap-4 border-t pt-4">
       <p className="text-sm text-muted-foreground">{s.vuoto}</p>
       {pieno
         ? (
@@ -348,7 +355,7 @@ function PostoLibero({
           </p>
         )
         : (
-          <Button size="sm" disabled={busy} onClick={onCollega} aria-label={`Collega nuovo numero ${s.titolo}`}>
+          <Button size="sm" variant={primo ? "default" : "outline"} disabled={busy} onClick={onCollega} aria-label={`Collega nuovo numero ${s.titolo}`}>
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
             Collega numero
           </Button>
@@ -358,9 +365,11 @@ function PostoLibero({
 }
 
 export default function CompanyWhatsappLocalePanel(
-  { companyId, canManage, onChat, onApriRegia }: {
+  { companyId, canManage, onChat, onApriRegia, compatto = false }: {
     companyId: string;
     canManage: boolean;
+    /** Nel popup di Integrazioni: un elenco di righe invece di tre schede affiancate. */
+    compatto?: boolean;
     /** Porta alla scheda Regia della pagina (numero operativo). */
     onChat?: (line:string) => void;
   onApriRegia?: () => void;
@@ -374,6 +383,10 @@ export default function CompanyWhatsappLocalePanel(
   const refetch = status.refetch;
   const pieno = sessions.length >= massimo;
   const collegati = sessions.filter((s) => s.state === "connected").length;
+  const daRicollegare = sessions.length - collegati;
+  // Un solo bottone pieno: prima il numero da ricollegare, poi le conversazioni del primo collegato,
+  // altrimenti il primo posto libero.
+  const inEvidenza = (sessions.find((s) => s.state !== "connected") ?? sessions[0])?.id ?? ORDINE_SCOPI[0];
 
   const collegaNuovo = async (purpose: ScopoNumeroLocale) => {
     setBusy(true);
@@ -401,16 +414,21 @@ export default function CompanyWhatsappLocalePanel(
 
   if (status.isLoading || !status.data?.enabled) return null;
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">
-          {collegati} {collegati === 1 ? "numero collegato" : "numeri collegati"}
-        </span>{" "}
-        · {sessions.length} {sessions.length===1?"posto occupato":"posti occupati"} su {massimo} · Collega il telefono con il QR.
-      </p>
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2 md:gap-3">
+        <div className="eic-numero">
+          <ContenutoNumero icon={Smartphone} valore={collegati} etichetta={collegati === 1 ? "numero collegato" : "numeri collegati"} />
+        </div>
+        <div className="eic-numero" data-colore="arancio">
+          <ContenutoNumero icon={QrCode} valore={Math.max(0, massimo - sessions.length)} etichetta={massimo - sessions.length === 1 ? "posto libero" : "posti liberi"} nota={`su ${massimo}`} />
+        </div>
+        <div className="eic-numero" data-cifra={daRicollegare > 0 ? "urgente" : undefined}>
+          <ContenutoNumero icon={RefreshCw} valore={daRicollegare} etichetta="da ricollegare" />
+        </div>
+      </div>
       {!sessions.length && !canManage && <p role="status">Nessun numero collegato.</p>}
 
-      <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div className={compatto ? "divide-y rounded-lg border" : "grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"}>
       {ORDINE_SCOPI.map((scopo) => {
         const delGruppo = sessions.filter((s) => (s.purpose ?? "marketing") === scopo);
         // Un solo numero operativo per azienda; negli altri gruppi si aggiunge se c'è posto.
@@ -418,20 +436,31 @@ export default function CompanyWhatsappLocalePanel(
           (delGruppo.length === 0 || !pieno);
         if (!delGruppo.length && !mostraPosto) return null;
         const { titolo, spiegazione, icona: Icona } = SCOPI_NUMERO[scopo];
+        const rigaVuota = compatto && delGruppo.length === 0;
         return (
-          <section key={scopo} className="min-w-0 space-y-4 rounded-2xl border bg-card p-4 shadow-sm" aria-labelledby={`scopo-${scopo}`}>
+          <section key={scopo} className={cn("min-w-0 space-y-4 p-4", !compatto && "rounded-xl border bg-card")} aria-labelledby={`scopo-${scopo}`}>
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10">
-                <Icona className="h-4 w-4 text-primary" aria-hidden />
-              </span>
-              <div>
-                <h3 id={`scopo-${scopo}`} className="font-semibold tracking-tight">
+              <Icona className="eic-icona-vuoto !h-[1.125rem] !w-[1.125rem] !p-[0.6rem]" aria-hidden />
+              <div className="min-w-0 flex-1">
+                <h3 id={`scopo-${scopo}`} className="text-[0.9375rem] font-bold tracking-tight text-[color:var(--blu)]">
                   {titolo}
                 </h3>
                 <p className="text-sm text-muted-foreground">{spiegazione}</p>
               </div>
+              {rigaVuota && !pieno && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0"
+                  disabled={busy}
+                  onClick={() => void collegaNuovo(scopo)}
+                  aria-label={`Collega nuovo numero ${titolo}`}
+                >
+                  Collega
+                </Button>
+              )}
             </div>
-            <div className="grid gap-4">
+            {(!rigaVuota || pieno) && <div className="grid gap-4">
               {delGruppo.map((s) => (
                 <NumeroLocale
                   key={s.id}
@@ -439,6 +468,7 @@ export default function CompanyWhatsappLocalePanel(
                   session={s}
                   canManage={canManage}
                   pairing={pairingId === s.id}
+                  primo={inEvidenza === s.id}
                   setPairingId={setPairingId}
                   onChanged={refetch}
                   onChat={onChat} onApriRegia={onApriRegia}
@@ -447,6 +477,7 @@ export default function CompanyWhatsappLocalePanel(
               {mostraPosto && (
                 <PostoLibero
                   scopo={scopo}
+                  primo={inEvidenza === scopo}
                   pieno={pieno}
                   usati={sessions.length}
                   massimo={massimo}
@@ -454,15 +485,15 @@ export default function CompanyWhatsappLocalePanel(
                   onCollega={() => void collegaNuovo(scopo)}
                 />
               )}
-            </div>
+            </div>}
           </section>
         );
       })}</div>
 
       {canManage && (
-        <section className="space-y-2 rounded-xl border bg-muted/30 p-5">
-          <Label htmlFor={`wa-provider-${companyId}`} className="mr-4 inline-block font-semibold">
-            Provider preferito nei nuovi messaggi del CRM
+        <section className={cn("space-y-2 rounded-xl border p-4", !compatto && "bg-card")}>
+          <Label htmlFor={`wa-provider-${companyId}`} className="block font-semibold">
+            Nuovi messaggi ai contatti: da quale WhatsApp partono
           </Label>
           <select
             id={`wa-provider-${companyId}`}
@@ -471,13 +502,12 @@ export default function CompanyWhatsappLocalePanel(
             disabled={busy}
             onChange={(e) => void setProvider(e.target.value)}
           >
-            <option value="meta">WhatsApp Business API (Meta)</option>
-            <option value="openwa">WhatsApp Locale</option>
+            <option value="meta">WhatsApp Business</option>
+            <option value="openwa">WhatsApp QR Code</option>
           </select>
           <p className="text-xs text-muted-foreground">
-            Puoi scegliere il canale nella scheda contatto. Se il provider scelto non funziona, il
-            sistema blocca l’invio senza cambiare numero. Gli invii automatici rispettano consenso,
-            finestre e limiti dell’azienda.
+            Puoi cambiarlo per ogni contatto. Se il WhatsApp scelto non funziona il messaggio non parte:
+            non usiamo mai l’altro numero al suo posto.
           </p>
         </section>
       )}

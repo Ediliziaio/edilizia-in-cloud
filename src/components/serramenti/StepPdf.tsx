@@ -42,7 +42,7 @@ interface Props {
   /** Telefono: le voci di «Da completare» portano al passo in cui si completano. */
   onVaiAlPasso?: (passo: SrWizardStep) => void;
   /** Scrive sul preventivo la scelta sulle condizioni contrattuali. */
-  onCondizioni?: (patch: { condizioni_nel_pdf?: boolean | null; condizioni_testo?: string | null }) => void;
+  onCondizioni?: (patch: Partial<import("@/lib/preventivi/condizioniDelPreventivo").CondizioniDelPreventivo>) => void;
 }
 
 interface ChecklistItem {
@@ -407,7 +407,7 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
       {/* Ciclo di chiusura come negli altri preventivatori: invio tracciato, anteprima
           e codice di firma via email, reminder di scadenza (quoteBridge, moduleKey «sr»). */}
       {p.company_id && (
-        <InviaFirmaCard commerciale={{ righe: detail.serramenti, prezzoManuale: p.prezzo_manuale, scadenze: rate,
+        <InviaFirmaCard statoProgetto={p.stato} commerciale={{ righe: detail.serramenti, prezzoManuale: p.prezzo_manuale, scadenze: rate,
           condizioni: p.condizioni_nel_pdf, condizioniModello: modelloDelDocumento?.condizioni_legali_attivo, finanziamentoDaRicalcolare: pianoSulTotaleVecchio }}
           nomeModello={p.modello_snapshot?.modelId || "Serramenti"}
           companyId={p.company_id}

@@ -103,6 +103,7 @@
   color: var(--eic-pipeline-active);
 }
 
+/* Solo per ciò che si apre dentro la pagina. Mai sull'intestazione: cambiando pagina il titolo sta fermo (scelta dell'utente). */
 .eic-motion-enter {
   animation: eic-rise 0.32s cubic-bezier(0.2, 0.75, 0.25, 1) both;
 }
@@ -354,15 +355,94 @@ button .eic-voice-bars { color: inherit; }
   }
 }
 
-/* Superfici e stati condivisi dalle pagine Agenti AI e Centralino. */
-.eic-workspace-header {
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.875rem;
-  background:
-    radial-gradient(ellipse at 0% 0%, rgb(43 122 222 / 0.12), transparent 54%),
-    radial-gradient(ellipse at 100% 100%, rgb(234 123 36 / 0.08), transparent 48%),
-    hsl(var(--card));
+/* Superfici e stati condivisi da Agenti AI (elenco, dettaglio, popup) e Centralino.
+   Colori delle altre pagine: arancione per selezioni e pulsanti, blu scuro del logo per icone,
+   numeri e collegamenti. Niente celeste, blu acceso o sfumature dietro ai pannelli.
+   I popup stanno fuori dalla pagina: per averli uguali si aggiunge la classe eic-tinta.
+   Le variabili --brand-* sono i colori scelti dall'azienda (lib/brandTheme.ts); il valore dopo la
+   virgola è quello di EdiliziaInCloud. Qui niente colori fissi per blu e arancione. */
+:root { --testo-bottoni: hsl(var(--primary-foreground)); }
+.eic-workspace, .eic-tinta {
+  --primary: var(--brand-navy-tinta, 213 60%) 26%; --primary-foreground: 0 0% 100%;
+  --blu: rgb(var(--brand-navy, 27 63 107));
+  --scelta-fondo: rgb(var(--brand-orange-50, 255 247 237)); --scelta-bordo: rgb(var(--brand-orange-200, 254 215 170)); --scelta-testo: rgb(var(--brand-orange-700, 194 65 12));
+  --vetro: #fff; --vetro-bordo: #e2e8f0;
+  --vetro-ombra: none;
 }
+.dark .eic-workspace, .dark .eic-tinta {
+  --primary: var(--brand-navy-tinta, 214 48%) 84%; --primary-foreground: var(--brand-navy-tinta, 213 60%) 16%;
+  --blu: hsl(var(--primary));
+  --scelta-fondo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 16%, #19191b); --scelta-bordo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 42%, #19191b); --scelta-testo: rgb(var(--brand-orange-300, 253 186 116));
+  --vetro: rgb(255 255 255 / 0.06); --vetro-bordo: rgb(255 255 255 / 0.12);
+  --vetro-ombra: none;
+}
+:is(.eic-workspace, .eic-tinta) [data-ui="button"][data-variant="default"]:not([class*="bg-destructive"], [class*="bg-red-"], [class*="bg-emerald-"], [class*="bg-green-"]) {
+  background: linear-gradient(135deg, rgb(var(--brand-accent-dark, 221 90 12)), rgb(var(--brand-accent, 238 125 20))); color: var(--testo-bottoni);
+}
+:is(.eic-workspace, .eic-tinta) [data-ui="button"][data-variant="default"]:not([class*="bg-destructive"], [class*="bg-red-"], [class*="bg-emerald-"], [class*="bg-green-"]):hover {
+  background: linear-gradient(135deg, rgb(var(--brand-accent-deep, 201 79 8)), rgb(var(--brand-accent-dark, 221 111 13)));
+}
+
+/* Barra con tante voci (Commesse ne ha nove): si stringe secondo lo spazio che ha, così resta su una riga. */
+.eic-barra-piena { container-type: inline-size; }
+@container (max-width: 1200px) {
+  .eic-barra-piena .eic-workspace-tab { padding-inline: 0.625rem; }
+}
+@container (max-width: 1150px) {
+  .eic-barra-piena .eic-workspace-tabs { gap: 0.125rem; }
+  .eic-barra-piena .eic-workspace-tab { padding-inline: 0.4375rem; }
+}
+@container (max-width: 1050px) {
+  .eic-barra-piena .eic-workspace-tab > svg { display: none; }
+}
+/* Tablet (24/12/2026): la stessa barra del computer, con le nove voci su una riga e tutte in vista. Se una lingua ha
+   nomi più lunghi vanno su due righe, mai tagliati. */
+@container (max-width: 900px) {
+  .eic-barra-piena .eic-workspace-tabs { gap: 0; padding-inline: 0.25rem; }
+  .eic-barra-piena .eic-workspace-tab { flex: 1 1 auto; min-height: 2.25rem; padding-inline: 0.25rem; font-size: 0.8125rem; }
+}
+
+/* Effetto vetro (Centralino, Agenti AI, Automazioni, Email Marketing, SMS, WhatsApp e WhatsApp QR Code): pannelli chiari con la luce del marchio sul filo del bordo,
+   arancione dall'angolo in alto e blu da quello in basso, che si accende dove passa il mouse
+   (lib/luceVetro.ts). Fondo della pagina chiaro come nelle altre, niente ombre e niente macchie di colore
+   dietro (scelte dell'utente). La sfocatura sta solo sulla barra: è l'unica sotto cui passa qualcosa. */
+.eic-workspace {
+  --vetro: #fff; --vetro-filo: #e1e6ed;
+  --luce-arancio: var(--brand-accent, 249 115 22); --luce-blu: var(--brand-navy, 27 63 107);
+  --luce-angoli: linear-gradient(125deg, rgb(var(--luce-arancio) / 0.5), rgb(var(--luce-arancio) / 0) min(6rem, 40%), rgb(var(--luce-blu) / 0) calc(100% - min(6rem, 40%)), rgb(var(--luce-blu) / 0.4));
+}
+/* La posizione del mouse vale solo per il riquadro su cui è scritta (lib/luceVetro.ts): se la ereditassero le celle di
+   una tabella, ogni movimento le ricalcolerebbe tutte. */
+@property --luce-x { syntax: "<length>"; inherits: false; initial-value: -9999px; }
+@property --luce-y { syntax: "<length>"; inherits: false; initial-value: -9999px; }
+@property --luce-mouse { syntax: "*"; inherits: false; }
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header, .eic-workspace-tabs, .eic-barra-vetro),
+  .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after {
+    --luce-mouse: radial-gradient(13rem circle at var(--luce-x, -99rem) var(--luce-y, -99rem), rgb(var(--luce-arancio)), rgb(var(--luce-arancio) / 0));
+  }
+  .eic-workspace :is(.eic-workspace-tabs, .eic-barra-vetro)::after { --luce-x: inherit; --luce-y: inherit; }
+}
+.dark .eic-workspace { --vetro: #202226; --vetro-filo: #383b41; --luce-blu: 150 180 220; }
+.eic-workspace :is(.bg-card, .eic-numero, .centralino-righe, .centralino-vetro, .eic-workspace-header):not([aria-pressed="true"], [class*="border-l-"], [class*="border-orange"]) {
+  border-color: transparent; --tw-shadow: var(--ombra-pannello, 0 0 #0000);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+  background:
+    linear-gradient(var(--vetro), var(--vetro)) padding-box,
+    var(--luce-mouse, none) border-box fixed,
+    var(--luce-angoli) border-box,
+    linear-gradient(var(--vetro-filo), var(--vetro-filo)) border-box;
+}
+/* Un riquadro dentro un altro resta neutro: si accende solo vicino al mouse. */
+.eic-workspace .bg-card .bg-card:not(.eic-tipo) { --luce-angoli: none; --ombra-pannello: 0 0 #0000; }
+.eic-workspace .eic-numero-testo > strong { font-size: 1.375rem; line-height: 1.15; letter-spacing: -0.01em; }
+
+.eic-workspace-header {
+  border: 1px solid var(--vetro-bordo, hsl(var(--border)));
+  background: var(--vetro, hsl(var(--card)));
+  box-shadow: var(--vetro-ombra);
+}
+.eic-workspace-header { border-radius: 0.875rem; }
 
 .eic-workspace-icon {
   display: grid;
@@ -370,69 +450,168 @@ button .eic-voice-bars { color: inherit; }
   place-items: center;
   width: 2.65rem;
   height: 2.65rem;
-  border: 1px solid #bcd8f5;
+  border: 1px solid #d5dde8;
   border-radius: 0.75rem;
-  background: linear-gradient(145deg, #f3f9ff, #dcecff);
-  color: #144e91;
+  background: #f1f4f8;
+  color: rgb(var(--brand-navy, 27 63 107));
 }
-
-.dark .eic-workspace-icon {
-  border-color: #294f78;
-  background: linear-gradient(145deg, #17385c, #122845);
-  color: #b6daff;
+.dark .eic-workspace-icon { border-color: #44546a; background: #1d2632; color: hsl(var(--brand-navy-tinta, 214 48%) 84%); }
+/* Icona accanto al nome della pagina: piccola, arancio pieno ma leggero, tratto sottile. */
+.eic-workspace-header .eic-workspace-icon, .eic-icona-pagina.eic-workspace-icon, .dark .eic-icona-pagina.eic-workspace-icon {
+  width: 2.125rem; height: 2.125rem; border: 0; border-radius: 0.6rem;
+  background: linear-gradient(160deg, rgb(var(--brand-accent-soft, 251 152 78)), rgb(var(--brand-accent, 240 120 40))); color: var(--testo-bottoni);
 }
+/* 1px sopra e sotto: intestazione alta 36px con o senza bottoni a destra, così passando da una pagina all'altra
+   titolo e schede non si spostano (una min-height sull'header verrebbe azzerata da index.css). */
+@media (min-width: 640px) { .eic-icona-pagina.eic-workspace-icon { margin-block: 1px; } }
+.eic-icona-pagina > svg { width: 1.0625rem; height: 1.0625rem; stroke-width: 1.75; }
+/* WhatsApp e WhatsApp QR Code: il logo verde, lo stesso del menu. */
+.eic-icona-whatsapp.eic-icona-pagina.eic-workspace-icon, .dark .eic-icona-whatsapp.eic-icona-pagina.eic-workspace-icon { --segno-whatsapp: #fff; background: #25d366; }
+.eic-icona-whatsapp > svg { width: 1.25rem; height: 1.25rem; }
 
-.eic-workspace-tabs {
-  gap: 0.125rem;
-  border: 1px solid hsl(var(--border));
-  border-radius: 0.75rem;
-  background: hsl(var(--muted) / 0.6);
+/* Barra delle schede: come in Commesse (a tutta larghezza, icona arancione e testo blu del marchio sulla
+   scheda attiva), arancio piatto e leggero sulla scheda, vetro sulla barra (mockup del 24/12/2026). Uguale anche da telefono: le misure per il
+   dito stanno in styles/telefono-azienda.css. */
+@media all {
+  .eic-workspace-tabs {
+    gap: 0.25rem; padding: 0.3125rem; border: 1px solid #e2e8f0; border-radius: 1rem;
+    background: linear-gradient(180deg, #fff, #fafbfd);
+  }
+  .dark .eic-workspace-tabs { border-color: var(--vetro-bordo); background: var(--vetro); box-shadow: var(--vetro-ombra); }
+  .eic-workspace-tabs .eic-workspace-tab { border-radius: 0.75rem; }
+  .eic-workspace-tab:hover:not([data-state="active"]) { background: rgb(100 116 139 / 0.09); color: hsl(var(--foreground)); }
+  .eic-workspace-tab[data-state="active"] { background: transparent; color: var(--blu); box-shadow: none; }
+  .dark .eic-workspace-tab[data-state="active"] { color: #fff; }
 }
-
-.eic-workspace-tab[data-state="active"] {
-  background: transparent;
-  color: #163e72;
-  box-shadow: none;
-}
-
-.dark .eic-workspace-tab[data-state="active"] { color: #bfddff; }
-
+.eic-workspace-tab:not([data-state="active"]) { color: #64748b; }
+.dark .eic-workspace-tab:not([data-state="active"]) { color: #b4c0d0; }
+.eic-workspace-tab:not([data-state="active"]) > svg { color: #8493a8; }
+.eic-workspace-tabs .eic-workspace-tab { font-weight: 600; }
+.eic-workspace-tabs .eic-workspace-tab[data-state="active"], .eic-workspace-tabs .eic-scheda-altro[data-state-scheda="active"] { font-weight: 800; }
+html .eic-workspace .eic-scheda-altro[data-state-scheda="active"] { color: var(--blu); }
+.dark .eic-workspace .eic-scheda-altro[data-state-scheda="active"] { color: #fff; }
+/* La voce occupa sempre lo spazio del suo grassetto: scegliendola, le altre non si spostano. */
+.eic-scheda-testo { display: inline-grid; text-align: center; }
+.eic-scheda-testo::after { content: attr(data-testo); height: 0; overflow: hidden; visibility: hidden; font-weight: 800; }
+.eic-workspace-tab[data-state="active"] > svg { color: rgb(var(--brand-accent, 249 115 22)); }
+.dark .eic-workspace-tab[data-state="active"] > svg { color: rgb(var(--brand-orange-400, 249 115 22)); }
 .eic-workspace-tab-marker {
   position: absolute;
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  border: 1px solid #c4daf4;
-  border-radius: 0.55rem;
-  background: linear-gradient(135deg, #fff, #eaf3ff);
-  box-shadow: 0 1px 3px rgb(20 58 102 / 0.10);
+  border: 1px solid rgb(var(--brand-orange-100, 255 237 213));
+  border-radius: 0.75rem;
+  background: var(--scelta-fondo);
+  box-shadow: none;
+}
+.dark .eic-workspace-tab-marker { border-color: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 30%, #19191b); }
+
+/* Barra delle schede: resta in alto mentre si scorre, trasparente come un vetro. */
+/* 35: sopra le testate, le colonne ferme e la barra di trascinamento delle tabelle (fino a 30), sotto menu e finestre (50). */
+.eic-barra-fissa { position: sticky; top: 0.5rem; z-index: 35; min-width: 0; }
+@media print { .eic-barra-fissa { display: none; } }
+/* Con un avviso di accesso in cima alla pagina la barra si ferma sotto. */
+body:has([data-impersonation-banner]) .eic-barra-fissa { top: 3.25rem; }
+@media all {
+  .eic-barra-fissa > .eic-workspace-tabs { background: rgb(255 255 255 / 0.72); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); }
+  .dark .eic-barra-fissa > .eic-workspace-tabs { background: rgb(30 31 34 / 0.72); }
+  /* `.eic-barra-vetro`: lo stesso vetro per una barra che ha già il suo contenitore fermo (la singola commessa). */
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) {
+    position: relative; border-color: transparent; background: linear-gradient(180deg, rgb(255 255 255 / 0.74), rgb(255 255 255 / 0.5));
+    -webkit-backdrop-filter: blur(20px) saturate(1.8); backdrop-filter: blur(20px) saturate(1.8);
+    /* Il vetro ha uno spessore: riflesso chiaro in alto, bordo più scuro in basso, e sta sollevato dalla pagina. */
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.95), inset 0 -1px 0 rgb(var(--luce-blu) / 0.06), inset 0 10px 18px -14px rgb(255 255 255), 0 1px 2px rgb(var(--luce-blu) / 0.05), 0 12px 28px -18px rgb(var(--luce-blu) / 0.4);
+  }
+  .dark .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: rgb(32 34 38 / 0.6); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08); }
+  /* Il filo di luce della barra: quando si apre la pagina una luce la percorre una volta sola. */
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro)::after {
+    content: ""; position: absolute; inset: -1px; padding: 1px; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgb(var(--luce-arancio)), transparent) no-repeat 140% 0 / 30% 100%, var(--luce-mouse, none) fixed, var(--luce-angoli), linear-gradient(var(--vetro-filo), var(--vetro-filo));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  /* Le righe che scorrono non spuntano nette nella fessura sopra la barra. */
+  .eic-workspace .eic-barra-fissa::before {
+    content: ""; position: absolute; inset: -0.5rem 0 100%; pointer-events: none;
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  }
+  html:not(.dark) .eic-workspace .eic-workspace-tab:not([data-state="active"]) { color: #475569; }
+}
+/* Nelle pagine con la cornice comune (PaginaAzienda) un avviso è un riquadro bianco col filo arancione, mai giallo. */
+.eic-pagina :is(p, div, section, aside, details, li):is([class~="bg-amber-50"], [class~="bg-amber-50/40"], [class~="bg-amber-50/50"], [class~="bg-amber-50/60"], [class~="bg-amber-50/70"], [class~="bg-amber-50/80"], [class~="bg-yellow-50"]):is([class*="rounded-md"], [class*="rounded-lg"], [class*="rounded-xl"]) {
+  background: hsl(var(--card)); border: 1px solid var(--scelta-bordo); color: hsl(var(--foreground));
 }
 
-.dark .eic-workspace-tab-marker {
-  border-color: #315a84;
-  background: linear-gradient(134deg, #1a3a60, #152f4e);
+/* Senza vetro si torna a un fondo pieno, altrimenti le righe che scorrono sotto si leggono attraverso la barra: chi ha
+   chiesto meno trasparenza al computer, e i browser che non sanno sfocare. */
+@media (prefers-reduced-transparency: reduce) {
+  .eic-barra-fissa, .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro), .eic-workspace .eic-barra-fissa::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
+  .eic-workspace .eic-barra-fissa::before { background: var(--fondo-pagina, hsl(var(--background))); }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-barra-vetro) { background: hsl(var(--card)); }
+}
+
+/* Barra con molte voci: sul tablet perde le icone e resta su una riga sola. */
+@media (min-width: 640px) and (max-width: 939.98px) {
+  .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; gap: 0; }
+  .eic-barra-fitta .eic-workspace-tab { flex: 1 1 auto; padding-inline: 0.4rem; font-size: 0.75rem; }
+  .eic-barra-fitta .eic-workspace-tab > svg { display: none; }
+}
+@media (min-width: 940px) and (max-width: 1199.98px) {
+  .eic-barra-fitta > .eic-workspace-tabs { flex-wrap: nowrap; }
+  .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab { padding-inline: 0.55rem; }
+  .eic-pagina .eic-barra-fitta:has(.eic-workspace-tab:nth-of-type(8)) .eic-workspace-tab > svg { display: none; }
+}
+
+/* Riquadri con un numero (components/ui/riquadro-numero.tsx). */
+.eic-numero {
+  --tinta: var(--blu); --tinta-fondo: hsl(var(--primary) / 0.08);
+  display: flex; min-width: 0; align-items: center; gap: 0.7rem; text-align: left;
+  border: 1px solid var(--vetro-bordo); border-radius: 0.75rem; background: var(--vetro); padding: 0.5rem 0.75rem;
+}
+.eic-numero[data-colore="arancio"] { --tinta: var(--scelta-testo); --tinta-fondo: var(--scelta-fondo); }
+.eic-numero-icona { box-sizing: content-box; flex: none; width: 1rem; height: 1rem; border-radius: 0.55rem; background: var(--tinta-fondo); color: var(--tinta); padding: 0.5rem; }
+.eic-numero-testo { display: grid; min-width: 0; line-height: 1.25; }
+/* L'arancione sulla cifra vuol dire «c'è qualcosa da fare»; altrimenti è blu. L'icona tiene la sua tinta. */
+.eic-workspace .eic-numero { --cifra: var(--blu); }
+.eic-workspace .eic-numero[data-cifra="urgente"] { --cifra: var(--scelta-testo); }
+.eic-numero-testo > strong { color: var(--cifra, var(--tinta)); font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.eic-numero-testo > span { color: hsl(var(--muted-foreground)); font-size: 0.75rem; }
+.eic-numero-nota::before { content: "\00a0· "; }
+button.eic-numero { transition: border-color 150ms ease-out; }
+button.eic-numero:hover { border-color: var(--tinta); }
+button.eic-numero[aria-pressed="true"] { border-color: var(--scelta-bordo); background: var(--scelta-fondo); }
+@media (max-width: 700px) {
+  .eic-numero { padding: 0.45rem 0.6rem; }
+  .eic-numero-icona { display: none; }
+  .eic-numero-nota { display: block; }
+  .eic-numero-nota::before { content: none; }
 }
 
 .eic-workspace-card {
   border-color: hsl(var(--border));
-  box-shadow: 0 2px 8px rgb(26 59 100 / 0.05);
+  box-shadow: none;
 }
 
-.eic-workspace-card:focus-within { border-color: hsl(var(--primary) / 0.43); }
+.eic-workspace-card:focus-within { border-color: var(--scelta-bordo); }
 
 .eic-workspace-card[data-tone="orange"] .eic-workspace-icon {
-  border-color: #f2d2b2;
-  background: #fff3e6;
-  color: #9a4315;
+  border-color: var(--scelta-bordo);
+  background: var(--scelta-fondo);
+  color: var(--scelta-testo);
 }
 
 .dark .eic-workspace-card[data-tone="orange"] .eic-workspace-icon {
-  border-color: #6f442d;
-  background: #41291c;
-  color: #fbc397;
+  border-color: var(--scelta-bordo);
+  background: var(--scelta-fondo);
+  color: var(--scelta-testo);
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .eic-workspace :is(.eic-barra-fissa > .eic-workspace-tabs, .eic-workspace-tabs.eic-barra-vetro)::after { animation: eic-luce-barra 1.5s 250ms ease-in-out backwards; }
   .eic-workspace-card { transition: border-color 180ms ease-out, box-shadow 180ms ease-out; }
   .eic-stagger > :nth-child(-n + 6) { animation: eic-rise 270ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards; }
   .eic-stagger > :nth-child(2) { animation-delay: 35ms; }
@@ -443,11 +622,34 @@ button .eic-voice-bars { color: inherit; }
 }
 
 @media (any-hover: hover) {
-  .eic-workspace-card:hover { box-shadow: 0 5px 17px rgb(26 59 100 / 0.11); }
+  .eic-workspace-card:hover { border-color: #cbd5e1; }
 }
 
+/* Cambiando scheda il contenuto cambia e basta: niente dissolvenza (richiesta dell'utente, 23/12/2026). */
+.eic-workspace [role="tabpanel"] { animation: none; }
+
 @media (prefers-reduced-motion: reduce) {
-  .eic-workspace [role="tabpanel"],
   .eic-workspace-dialog { animation: none !important; }
   .eic-workspace-tab { transition: none; }
 }
+
+@keyframes eic-luce-barra { from { background-position: -40% 0, 0 0, 0 0, 0 0; } to { background-position: 140% 0, 0 0, 0 0, 0 0; } }
+
+/* Riquadro senza ancora niente dentro: icona arancio chiaro, come nelle scelte del primo agente. */
+.eic-icona-vuoto { box-sizing: content-box; flex: none; width: 1.375rem; height: 1.375rem; border-radius: 0.75rem; padding: 0.7rem; background: var(--scelta-fondo, hsl(var(--muted))); color: var(--scelta-testo, hsl(var(--muted-foreground))); stroke-width: 1.75; }
+
+/* Primo agente e «Collega un numero»: si parte scegliendo il tipo. Le icone restano ferme: al passaggio
+   del mouse si accende solo il filo del bordo, mai il colore dell'icona. */
+.eic-tipi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.eic-tipi > :last-child { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .eic-tipi { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .eic-tipi > * { grid-column: span 2; }
+  .eic-tipi > :nth-child(n + 4) { grid-column: span 3; }
+}
+.eic-tipo { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; align-content: center; gap: 0.15rem 0.75rem; border: 1px solid transparent; border-radius: 0.75rem; padding: 0.85rem; text-align: left; }
+.eic-tipo > svg { grid-row: 1 / 3; box-sizing: content-box; width: 1.125rem; height: 1.125rem; border-radius: 0.6rem; padding: 0.6rem; background: var(--scelta-fondo); color: var(--scelta-testo); stroke-width: 1.75; }
+.eic-tipo > strong { align-self: end; font-size: 0.9375rem; font-weight: 700; color: var(--blu); }
+.eic-tipo > span { align-self: start; font-size: 0.75rem; line-height: 1.35; color: hsl(var(--muted-foreground)); }
+.eic-tipo > em { grid-column: 2; font-size: 0.6875rem; font-style: normal; font-weight: 600; line-height: 1.35; color: var(--blu); }
+.eic-tipo:focus-visible { outline: 2px solid var(--blu); outline-offset: 2px; }

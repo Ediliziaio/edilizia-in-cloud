@@ -52,7 +52,11 @@ describe('wizard AI isolated modal', () => {
     const p = props(); render(<QuoteWizardAiDialog {...p} />);
     await screen.findByRole('button', { name: 'Proponi voce confermata' }); fireEvent.click(screen.getByRole('button', { name: 'Proponi voce confermata' }));
     fireEvent.click(screen.getByRole('button', { name: 'Rivedi e applica' })); expect(screen.getByRole('region', { name: 'Riepilogo modifiche prima di applicare' })).toBeInTheDocument();
-    expect(p.onApply).not.toHaveBeenCalled(); fireEvent.click(screen.getAllByRole('button', { name: 'Chiudi' })[0]);
+    // La X del riepilogo riporta alla chat: non chiude Silvio e non chiede di salvare.
+    expect(p.onApply).not.toHaveBeenCalled(); fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Riepilogo modifiche prima di applicare' })).not.toBeInTheDocument());
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(); expect(p.onOpenChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Chiudi' })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi senza salvare' })); await waitFor(() => expect(p.onOpenChange).toHaveBeenCalledWith(false)); expect(p.onApply).not.toHaveBeenCalled(); expect(p.document.lines).toHaveLength(0);
   });
   it('opens a real confirmation above the workspace from the top X, even with no changes', async () => {
@@ -205,7 +209,8 @@ describe('wizard AI isolated modal', () => {
     const p = props(); let finish: () => void = () => {}; p.onApply.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; })); render(<QuoteWizardAiDialog {...p} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Proponi voce confermata' })); fireEvent.click(screen.getByRole('button', { name: 'Rivedi e applica' })); const button = screen.getByRole('button', { name: 'Conferma e applica al preventivo' });
     act(() => { button.click(); button.click(); }); expect(p.onApply).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Proponi voce confermata' })).toBeDisabled(); await act(async () => finish());
+    // La chat resta dietro al riepilogo, ferma finché il salvataggio non finisce.
+    expect(screen.getByRole('button', { name: 'Proponi voce confermata', hidden: true })).toBeDisabled(); expect(screen.getByRole('button', { name: 'Torna alla chat' })).toBeDisabled(); await act(async () => finish());
   });
   it('keeps an invalid chapter field available to correct instead of trapping the review', async () => {
     const p = props(), review = (doc: ChatDocument, chapters: Record<string, string>) => {
@@ -267,8 +272,9 @@ describe('Riepilogo reale delle bozze incomplete',()=>{
     fireEvent.click(await screen.findByRole('button',{name:'Trasferisci proposte incomplete nella bozza'}));
     fireEvent.click(screen.getByRole('button',{name:'Rivedi e applica'}));
     const review=screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'});
-    expect(within(review).getByText('Dopo: 6 mq × da definire')).toBeInTheDocument();
-    expect(within(review).getByText('Dopo: 19,32 mq × da definire')).toBeInTheDocument();
+    const righe=within(review).getAllByRole('row').filter(row=>within(row).queryByRole('spinbutton',{name:/^Quantità/}));
+    expect(righe.map(row=>(within(row).getByRole('spinbutton',{name:/^Quantità/}) as HTMLInputElement).value)).toEqual(['6','19.32']);
+    for(const row of righe){expect(within(row).getByRole('spinbutton',{name:/^Prezzo/})).toHaveValue(null);expect(within(row).getByRole('spinbutton',{name:/^Prezzo/})).toHaveAttribute('placeholder','Da definire');}
     expect(review).not.toHaveTextContent('0,00');expect(apply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button',{name:'Conferma e applica al preventivo'}));
     await waitFor(()=>expect(apply).toHaveBeenCalledOnce());
@@ -283,11 +289,10 @@ describe('Riepilogo reale delle bozze incomplete',()=>{
     await screen.findByRole('button',{name:'Proponi voce confermata'});
     fireEvent.click(screen.getByRole('button',{name:'Rivedi e applica'}));
     const review=screen.getByRole('region',{name:'Riepilogo modifiche prima di applicare'});
-    const rows=within(review).getAllByRole('listitem');
-    expect(rows[0]).toHaveTextContent('Prima: da definire mq × da definire');
-    expect(rows[0]).toHaveTextContent('Dopo: 0 mq ×');expect(rows[0]).toHaveTextContent('0,00');
-    expect(rows[1]).toHaveTextContent('Prima: 0 mq ×');expect(rows[1]).toHaveTextContent('0,00');
-    expect(rows[1]).toHaveTextContent('Dopo: da definire mq × da definire');
+    const celle=(titolo:string)=>within(within(review).getByText(titolo).closest('tr')!).getAllByRole('cell').map(cella=>cella.textContent!.replace(/\s+/g,' '));
+    // N., lavorazione, capitolo, prima, quantità, unità, prezzo…
+    expect(celle('Quantità da definire').slice(3,7)).toEqual(['da definire mq × da definire','0','mq','0,00 €']);
+    expect(celle('Dati da completare').slice(3,7)).toEqual(['0 mq × 0,00 €','da definire','mq','da definire']);
   });
 });
 

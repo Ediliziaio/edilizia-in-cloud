@@ -8,3 +8,7 @@ export function unitaCompatibili(a: string | null | undefined, b: string | null 
   const x=normalizzaUnitaConfronto(a), y=normalizzaUnitaConfronto(b);
   return !!x && !!y && x === y;
 }
+/** L'unità da mostrare: com'è scritta sulla riga («m»), se è la stessa salvata con l'alias («ml»). */
+export function unitaScritta(riga: string | null | undefined, salvata: string | null | undefined): string {
+  return (unitaCompatibili(riga, salvata) ? riga : salvata)?.trim() ?? '';
+}

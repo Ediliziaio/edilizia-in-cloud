@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import NewEntryDialog from "@/components/prima-nota/NewEntryDialog";
+import { battiTasti, riscrivi } from "../helpers/battiTasti";
 
 const documenti = [
   { tipo: "documento", id: "d1", numero: "12", data: "2026-09-01", controparte: "Rossi Costruzioni", totale: 1000, residuo: 1000, order_id: "o1", order_code: "C-01" },
@@ -113,13 +114,13 @@ it("cercando il cliente la quota propone quello che manca (acconto) e la voce se
   fireEvent.change(screen.getByLabelText("Importo"), { target: { value: "500" } });
   fireEvent.change(screen.getByLabelText("Cerca cliente o fattura"), { target: { value: "bianchi" } });
   fireEvent.click(await screen.findByRole("option", { name: /Bianchi/ }));
-  expect((screen.getByLabelText("Importo della quota") as HTMLInputElement).value).toBe("500.00");
+  expect((screen.getByLabelText("Importo della quota") as HTMLInputElement).value).toBe("500,00");
   expect(screen.getByText("acconto")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Importo della quota"), { target: { value: "450" } });
   expect(screen.getByText(/mancano 50,00/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Registra" })).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: /Voce senza fattura/ }));
-  expect((screen.getAllByLabelText("Importo della quota")[1] as HTMLInputElement).value).toBe("50.00");
+  expect((screen.getAllByLabelText("Importo della quota")[1] as HTMLInputElement).value).toBe("50,00");
   expect(screen.getByText("Scegli la categoria per una voce senza fattura.")).toBeTruthy();
 });
 
@@ -191,7 +192,7 @@ it("se le fatture superano l'accredito, la differenza resta da incassare sull'ul
   fireEvent.change(screen.getAllByLabelText("Importo della quota")[0], { target: { value: "1000" } });
   fireEvent.change(screen.getAllByLabelText("Importo della quota")[1], { target: { value: "700" } });
   fireEvent.click(screen.getByRole("button", { name: /Lascia 200,00/ }));
-  expect((screen.getAllByLabelText("Importo della quota")[1] as HTMLInputElement).value).toBe("500.00");
+  expect((screen.getAllByLabelText("Importo della quota")[1] as HTMLInputElement).value).toBe("500,00");
   expect(screen.getByText(/tutto assegnato/)).toBeTruthy();
 });
 
@@ -203,7 +204,52 @@ it("bonifico parlante: spuntata la ritenuta, la quota scende al netto e si scriv
   fireEvent.change(screen.getByLabelText("Cerca cliente o fattura"), { target: { value: "bianchi" } });
   fireEvent.click(await screen.findByRole("option", { name: /Bianchi/ }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Bonifico parlante con ritenuta" }));
-  expect((screen.getByLabelText("Lordo saldato") as HTMLInputElement).value).toBe("631.15");
+  expect((screen.getByLabelText("Lordo saldato") as HTMLInputElement).value).toBe("631,15");
   fireEvent.change(screen.getByLabelText("Lordo saldato"), { target: { value: "700" } });
   expect(screen.getByText(/Lordo saldato 700,00.*ritenuta 63,11.*in banca 636,89/)).toBeTruthy();
+});
+
+// Un tasto alla volta (23/12/2026): «1.700» in testata valeva 1,70 € e «1.000» nella quota 1 €.
+describe("gli importi scritti a mano", () => {
+  const divisa = async (cerca = "rossi", fattura = /FT\/40/) => {
+    render(<QueryClientProvider client={new QueryClient()}><NewEntryDialog open onOpenChange={vi.fn()} onConfirm={vi.fn()} isPending={false} /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "↓ Entrata" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Divido/ }));
+    battiTasti(screen.getByLabelText("Importo"), "2.000,50");
+    fireEvent.change(screen.getByLabelText("Cerca cliente o fattura"), { target: { value: cerca } });
+    fireEvent.click(await screen.findByRole("option", { name: fattura }));
+    return screen.getByLabelText("Importo della quota");
+  };
+
+  it("testata e quota si leggono all'italiana, e la quota proposta è scritta con la virgola", async () => {
+    const quota = await divisa();
+    expect(quota).toHaveValue("2000,50");
+    riscrivi(quota, "1.300,50");
+    expect(quota).toHaveValue("1.300,50");
+    expect(screen.getByText(/mancano 700,00/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Cerca cliente o fattura"), { target: { value: "bianchi" } });
+    fireEvent.click(await screen.findByRole("option", { name: /Bianchi/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra 2 quote" }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("prima_nota_registra_divisa", expect.objectContaining({
+      p_testata: expect.objectContaining({ importo: 2000.5 }),
+      p_quote: [{ tipo: "invoice", id: "i1", importo: 1300.5 }, { tipo: "documento", id: "d2", importo: 700 }],
+    })));
+  });
+
+  it("una quota che non si legge lo dice sul campo e non si registra", async () => {
+    const quota = await divisa();
+    riscrivi(quota, "12o");
+    expect(quota).toHaveValue("12o");
+    expect(quota).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Numero non valido")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Registra" })).toBeDisabled();
+  });
+
+  it("il lordo di un bonifico parlante «1.250» vale 1250", async () => {
+    await divisa("bianchi", /Bianchi/);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bonifico parlante con ritenuta" }));
+    riscrivi(screen.getByLabelText("Lordo saldato"), "1.250");
+    expect(screen.getByLabelText("Lordo saldato")).toHaveValue("1.250");
+    expect(screen.getByText(/Lordo saldato 1\.?250,00/)).toBeTruthy();
+  });
 });

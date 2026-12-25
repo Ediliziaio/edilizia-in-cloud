@@ -3,6 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { CommessaCombobox } from "@/components/orders/CommessaCombobox";
 import { AllegatoPrimaNota } from "./AllegatoPrimaNota";
 import { Button } from "@/components/ui/button";
+import { CampoNumeroIT, CON_MOTIVO_SOTTO } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -14,6 +15,7 @@ import { logger } from "@/utils/logger";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { toast } from "sonner";
 import type { DatiRegistrazione, PrimaNotaEntry } from "@/hooks/usePrimaNota";
 import { useContiPrimaNota } from "@/hooks/useContiPrimaNota";
@@ -21,6 +23,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Checkbox } from "@/components/ui/checkbox";
 import { QuoteMovimento } from "./QuoteMovimento";
 import { useRegistraDivisa } from "@/hooks/useRegistraDivisa";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 import { problemaQuote, type Quota } from "@/lib/primaNota/quoteMovimento";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { inviaRegistrazioneManuale, leggiEsitoRegistrazioneManuale, ErroreRegistrazioneManuale,
@@ -106,6 +109,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id;
+  const puoScritture = useContabilitaPuoScrivere(companyId);
   const rataCollegata = !!entry?.installment_id && !entry.invoice_id && !entry.bank_transaction_id;
   const conti = useContiPrimaNota(companyId, open);
   const metodiAzienda = useQuery({
@@ -309,7 +313,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
     if (movimentoBanca) {
       setDiviso(true);
       setDirection(movimentoBanca.direction);
-      setAmount(String(movimentoBanca.importo));
+      setAmount(testoDelNumero(movimentoBanca.importo));
       setEntryDate(movimentoBanca.data);
       setDescription(movimentoBanca.descrizione);
     }
@@ -317,7 +321,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
       setDirection(entry.direction);
       setCategory(entry.category || "altro");
       setDescription(entry.description ?? "");
-      setAmount(String(entry.amount ?? ""));
+      setAmount(testoDelNumero(entry.amount));
       setEntryDate(entry.entry_date);
       setMethod(entry.payment_method || "");
       setMetodoPersonalizzato(!!entry.payment_method && !METODI.some(m => m.value === entry.payment_method));
@@ -337,19 +341,22 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
   const showSupplier = category === "fornitore" && !diviso;
   const showOrder = category === "incasso" && !diviso;
   const problemaDiviso = diviso ? problemaQuote(amount, quote) : null;
+  // 0 se manca, NaN se non si legge.
+  const importo = numeroScritto(amount) ?? 0;
 
   const selectedSupplier = suppliers.find((s) => s.id === supplierId);
   const fatturaScelta = fatture.find((f) => f.id === invoiceId);
   // Più del residuo non si incassa: l'eccedenza farebbe risultare pagata una fattura
   // con un importo che non torna, e il cliente in credito senza che nessuno lo sappia.
-  const oltreResiduo = !!fatturaScelta && Number(amount) > residuoPer(fatturaScelta) + 0.005;
+  const oltreResiduo = !!fatturaScelta && importo > residuoPer(fatturaScelta) + 0.005;
   // Un solo posto decide se si può salvare, e sa dire perché: il pulsante spento senza
   // motivo lasciava l'utente a indovinare quale campo mancasse.
   const blocco: { testo: string; errore: boolean } | null =
     oltreResiduo ? { testo: t("L’importo supera quanto resta da incassare su questa fattura."), errore: true }
     : invoiceId && direction !== "entrata" ? { testo: t("L’incasso di una fattura è un’entrata: cambia il verso o togli la fattura."), errore: true }
     : !description.trim() && !diviso ? { testo: t("Manca la descrizione."), errore: false }
-    : !(Number(amount) > 0) ? { testo: t("Manca l’importo."), errore: false }
+    : Number.isNaN(importo) ? { testo: t("Numero non valido"), errore: true }
+    : !(importo > 0) ? { testo: t("Manca l’importo."), errore: false }
     : !entryDate ? { testo: t("Manca la data."), errore: false }
     : metodoPersonalizzato && !method.trim() ? { testo: t("Indica il nome della modalità di pagamento."), errore: false }
     : movimentoBanca ? (problemaDiviso ? { testo: problemaDiviso, errore: false } : null)
@@ -373,7 +380,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
     const next = { ...current }; delete next[scopeRichiesta]; return next;
   });
   const datiModulo = (): DatiRegistrazione => ({
-    direction, category, description: description.trim(), amount: Number(amount), entry_date: entryDate,
+    direction, category, description: description.trim(), amount: importo, entry_date: entryDate,
     payment_method: method.trim() || undefined, reference_number: reference || undefined,
     account_label: contoScelto?.account_label ?? (entry && /^(banca|conto):/.test(accountLabel) ? entry.account_label ?? "banca" : accountLabel),
     bank_account_id: contoScelto?.bank_account_id ?? (entry && accountLabel === `banca:${entry.bank_account_id}` ? entry.bank_account_id : null),
@@ -467,7 +474,7 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
       if (diviso) {
         consegnato.current = true; setInviato(true);
         registraDivisa.mutate({ testata: {
-          direction, data: entryDate, importo: Number(amount), descrizione: description.trim(), metodo: method.trim() || undefined,
+          direction, data: entryDate, importo, descrizione: description.trim(), metodo: method.trim() || undefined,
           riferimento: reference || undefined, account_label: contoScelto?.account_label ?? accountLabel,
           bank_account_id: contoScelto?.bank_account_id ?? null,
           conto_liquidita_id: contoScelto?.bank_account_id && contoPiano ? contoPiano : contoScelto?.conto_liquidita_id ?? null,
@@ -645,20 +652,15 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 max-sm:gap-2 sm:grid-cols-[minmax(11rem,1.1fr)_minmax(0,1fr)]">
             <div className="space-y-2">
               <Label htmlFor="pn-importo">{t("Importo")}</Label>
-              <div className={cn("flex h-12 items-center gap-2 rounded-md border bg-background px-3 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2", verso.bordo)}>
+              <div className={cn(CON_MOTIVO_SOTTO, "min-h-12 gap-x-2 rounded-md border bg-background px-3 focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2", verso.bordo)}>
                 <span aria-hidden className={cn("text-xl font-semibold tabular-nums", verso.testo)}>{verso.segno}</span>
-                <Input
+                <CampoNumeroIT
                   id="pn-importo"
                   readOnly={!!movimentoBanca}
-                  type="number"
-                  inputMode="decimal"
-                  step="0.01"
-                  min="0.01"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  onWheel={(e) => e.currentTarget.blur()}
+                  testo={amount}
+                  onTesto={setAmount}
                   placeholder="0,00"
-                  className={cn("h-full border-0 px-0 text-xl font-semibold tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0", verso.testo)}
+                  className={cn("h-10 w-auto min-w-0 flex-1 border-0 px-0 text-xl font-semibold tabular-nums shadow-none focus-visible:ring-0 focus-visible:ring-offset-0", verso.testo)}
                 />
                 <span aria-hidden className="text-base text-muted-foreground">€</span>
               </div>
@@ -711,10 +713,10 @@ export default function NewEntryDialog({ open, onOpenChange, onConfirm, isPendin
             <a className="underline" href="/azienda/impostazioni/banca?tab=manuali">{t("Gestisci i conti manuali")}</a>
             {conti.data?.some((c) => c.bancaCollegata) && <> · <a className="underline" href="/azienda/tesoreria?tab=conti">{t("Conti collegati in Tesoreria")}</a></>}
           </p>
-          <div className="rounded-lg border p-3 text-sm">
+          {puoScritture && <div className="rounded-lg border p-3 text-sm">
             <p>{t("Per un pagamento con commissioni, arrotondamenti o sconti usa una scrittura con più righe Dare/Avere.")}</p>
             <a className="mt-1 inline-block text-primary underline" href="/azienda/contabilita-generale?vista=scritture&nuova=scrittura">{t("Apri scrittura con più conti")}</a>
-          </div>
+          </div>}
           </>}
 
           {/* Riferimento, allegato e note: ci sono anche sul telefono, ma piegati. */}

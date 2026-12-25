@@ -249,7 +249,7 @@ export function FatturaElettronicaPannello({ doc, azienda, tipoLabel, onInvia, i
           {inviabile && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button size="sm" className="h-9 gap-1.5 bg-blue-600 text-xs font-medium text-white shadow-sm hover:bg-blue-700 max-sm:h-8" disabled={isInvio}>
+                <Button size="sm" className="h-9 gap-1.5 text-xs font-medium max-sm:h-8" disabled={isInvio}>
                   {isInvio ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {scartata ? t("Rimanda allo SDI") : t("Invia allo SDI")}
                 </Button>

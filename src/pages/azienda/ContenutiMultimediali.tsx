@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import "@/components/ui/fish-agent-pipeline.css";
 import {interpretaDrive, risultatiDriveAI, indicizzaCommesseDrive, type RiferimentoDrive} from "@/lib/ricercaDriveAI";
 import type {RigaStoricoDrive} from "@/lib/leggiAllegatiDrive";
 import {dataDrive,nomeBreveDrive, riepilogoSpazioDrive, possibiliCopieDrive} from "@/lib/mediaLibrary";
@@ -48,6 +50,7 @@ import {
   UploadCloud,
   UserRound,
   X,
+  FileStack,
 } from "lucide-react";
 import { toast } from "sonner";
 import { retryWithBackoff } from "@/lib/retryWithBackoff";
@@ -110,7 +113,7 @@ import {
   type MediaLibraryView,
 } from "@/lib/mediaLibrary";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type DocumentAnalysisRow = Pick<
@@ -1308,6 +1311,7 @@ export default function ContenutiMultimediali() {
 
 function DriveAzienda() {
   const t = useT();
+  const isMobile = useIsMobile();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const { user, effectiveCompany } = useAuth();
@@ -1956,13 +1960,15 @@ function DriveAzienda() {
           già sul telefono. Da tablet c'erano quattro bottoni che andavano su
           due righe: «Nuova cartella» è già il + della colonna Cartelle, Inbox
           AI e strumenti PDF stanno nel menu «⋯» (sul telefono restano fuori). */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between max-sm:flex-row max-sm:items-center max-sm:justify-between max-sm:gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <div>
-              <h1 className="text-xl font-bold tracking-tight max-sm:text-lg max-sm:leading-6">EiC Drive</h1>
-            </div>
-          </div>
+      {isMobile ? (
+        <TestataScheda titolo="EiC Drive" icona={FileStack}
+          altre={puoScrivere ? [{ etichetta: t("Nuova cartella"), icona: FolderPlus, onSelect: () => apriCartella() }] : undefined}
+          nuovo={puoScrivere && { etichetta: t("Carica file"), onClick: () => apriCaricamento() }} />
+      ) : (
+      <header className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina"><FileStack aria-hidden="true" className="size-5" /></span>
+          <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg">EiC Drive</h1>
         </div>
 
         <div className="flex flex-wrap gap-1.5 max-sm:shrink-0">
@@ -1990,27 +1996,28 @@ function DriveAzienda() {
             <span className="sm:hidden">{t("Carica")}</span>
           </Button>}
         </div>
-      </div>
+      </header>
+      )}
 
       <div className="flex flex-wrap items-center gap-1 rounded-xl border bg-background p-1.5">
         <Button size="sm" variant="ghost" className="hidden sm:flex" aria-pressed={laterale} onClick={()=>mostraLaterale(!laterale)}>
           <Folder className="mr-1 size-4"/>{laterale?t("Nascondi cartelle"):t("Cartelle")}
         </Button>
-        {anteprimaArchivio.altre && <Button size="sm" variant={recenti?"default":"ghost"} onClick={()=>{mostraTutti();ordina("recenti");mostraStorico(false);}}>{t("Recenti")}</Button>}
-        <Button size="sm" variant={!recenti && raccolta==="tutti"?"default":"ghost"} onClick={()=>{mostraTutti();mostraStorico(true);}}>{t("Tutto il Drive")}</Button>
-        {(["preferiti","copie","spazio"] as const).map(tipo=><Button key={tipo} size="sm" variant={raccolta===tipo?"default":"ghost"}
+        {anteprimaArchivio.altre && <Button size="sm" variant={recenti?"scelta":"ghost"} onClick={()=>{mostraTutti();ordina("recenti");mostraStorico(false);}}>{t("Recenti")}</Button>}
+        <Button size="sm" variant={!recenti && raccolta==="tutti"?"scelta":"ghost"} onClick={()=>{mostraTutti();mostraStorico(true);}}>{t("Tutto il Drive")}</Button>
+        {(["preferiti","copie","spazio"] as const).map(tipo=><Button key={tipo} size="sm" variant={raccolta===tipo?"scelta":"ghost"}
           onClick={()=>{cambiaRaccolta(raccolta===tipo?"tutti":tipo);setPaginaMobile(1);}}>
           {tipo==="preferiti"?t("Preferiti"):tipo==="copie"?t("Possibili copie"):t("Spazio")}
         </Button>)}
-        {mediaLoadResult.cestinoDisponibile && <Button size="sm" variant={nelCestino?"default":"ghost"} onClick={()=>{mostraTutti();if(!nelCestino)cambiaRaccolta("cestino");}}>{t("Cestino")}</Button>}
+        {mediaLoadResult.cestinoDisponibile && <Button size="sm" variant={nelCestino?"scelta":"ghost"} onClick={()=>{mostraTutti();if(!nelCestino)cambiaRaccolta("cestino");}}>{t("Cestino")}</Button>}
         <div className="ml-auto flex items-center gap-1">
           {location.hostname==="localhost" && mediaLoadResult.letturaMs!=null && !vistaClienti &&
             <span className="hidden text-xs text-muted-foreground lg:block" title={t("Tempo di lettura dei dati, esclusa la visualizzazione")}>
               {estensioneArchivio?(progresso?t("Primi allegati")+" · "+formatDuration(progresso.ms):t("Caricamento…")):(recenti?t("Anteprima"):t("Archivio"))+" · "+formatDuration(mediaLoadResult.letturaMs)}
             </span>}
           {galleria && <Button size="sm" variant="ghost" className="hidden sm:flex" onClick={()=>ingrandisci(!grandi)}>{grandi?t("Riduci miniature"):t("Ingrandisci miniature")}</Button>}
-          <Button size="sm" variant="ghost" className="hidden sm:flex" aria-pressed={dettagli} onClick={()=>mostraDettagli(!dettagli)}>
-            <Eye className="mr-1 size-4"/>{dettagli?t("Nascondi dettagli"):t("Mostra dettagli")}
+          <Button size="sm" variant="ghost" className="hidden sm:flex" aria-pressed={dettagli} aria-label={dettagli?t("Nascondi dettagli"):t("Mostra dettagli")} title={dettagli?t("Nascondi dettagli"):t("Mostra dettagli")} onClick={()=>mostraDettagli(!dettagli)}>
+            <Eye className="size-4 lg:mr-1"/><span className="max-lg:hidden">{dettagli?t("Nascondi dettagli"):t("Mostra dettagli")}</span>
           </Button>
         </div>
       </div>

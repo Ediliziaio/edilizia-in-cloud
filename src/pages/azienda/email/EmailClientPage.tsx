@@ -694,7 +694,7 @@ function MailboxPreview() {
                   key={folder.label}
                   className={cn(
                     "rounded-xl px-2.5 py-2 text-slate-600 transition",
-                    index === 0 ? "bg-blue-600 text-white shadow-sm" : "hover:bg-white",
+                    index === 0 ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-white",
                   )}
                 >
                   <div className="flex items-center gap-2 text-xs font-semibold">
@@ -742,7 +742,7 @@ function MailboxPreview() {
                   key={chip}
                   className={cn(
                     "shrink-0 rounded-full px-3 py-1 text-xs",
-                    index === 0 ? "bg-blue-600 font-semibold text-white shadow-sm" : "bg-slate-50 text-slate-600",
+                    index === 0 ? "font-semibold border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-slate-50 text-slate-600",
                   )}
                 >
                   {t(chip)}
@@ -1517,13 +1517,13 @@ function DemoMailboxExperience() {
             return (
               <div
                 key={`demo-${folder.label}`}
-                className={selected ? "rounded-xl bg-blue-600 text-white shadow-sm" : "rounded-xl text-slate-600 hover:bg-white"}
+                className={selected ? "rounded-xl border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "rounded-xl text-slate-600 hover:bg-white"}
               >
                 <div className="flex h-9 w-full items-center gap-1 px-1.5 text-sm font-semibold">
                   <button
                     type="button"
                     className={selected
-                      ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/90 hover:bg-white/15"
+                      ? "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-current hover:bg-orange-100 dark:hover:bg-white/10"
                       : "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-blue-50 hover:text-blue-700"}
                     onClick={() => toggleDemoFolder(folder.label)}
                     title={expanded ? t("Chiudi {nome}", { nome: String(folder.label ?? "") }) : t("Apri {nome}", { nome: String(folder.label ?? "") })}
@@ -1798,7 +1798,7 @@ function DemoMailboxExperience() {
                   setActionStatus(`Filtro "${chip}" applicato nella demo.`);
                 }}
                 className={activeCategory === chip
-                  ? "shrink-0 rounded-full bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white"
+                  ? "shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "shrink-0 rounded-full border border-blue-100 bg-white px-2.5 py-1 text-xs text-slate-600"}
               >
                 {chip}

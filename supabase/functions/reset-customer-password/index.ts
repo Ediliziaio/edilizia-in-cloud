@@ -111,6 +111,16 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
       throw new Error(MESSAGGIO_CLIENTE_SENZA_ACCESSO);
     }
 
+    // «Rimanda accesso» dalla pagina Utenti: vale solo per chi non è mai entrato, e solo
+    // per il super admin. Se intanto la persona è entrata, la sua password non si tocca.
+    const rimandaAccesso = body.rimanda_accesso === true;
+    if (rimandaAccesso) {
+      if (callerRole.role !== "super_admin") throw new Error("Permission denied: Only super admins can resend the access");
+      const { data: account, error: accountError } = await supabaseAdmin.auth.admin.getUserById(targetUserId);
+      if (accountError || !account?.user) throw new Error("User not found");
+      if (account.user.last_sign_in_at) throw new Error("Questa persona è già entrata: usa il reset password.");
+    }
+
     // Use secure password generator instead of Math.random()
     const finalPassword = newPassword || generateSecurePassword(12);
 
@@ -124,18 +134,22 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
     runInBackground((async () => {
     if (targetProfile.email) {
       try {
-        const subject = "Password reimpostata";
+        const subject = rimandaAccesso ? "Il tuo accesso è pronto" : "Password reimpostata";
         const branding = await getBrandingForCompany(supabaseAdmin, targetProfile.company_id);
         const { html, text } = emailCredenziali({
           branding,
           titolo: subject,
           saluto: targetProfile.first_name || null,
-          intro: "La tua password è stata reimpostata dall'amministratore. Qui sotto trovi le credenziali aggiornate: quelle che avevi ricevuto prima non funzionano più.",
+          intro: rimandaAccesso
+            ? "Il tuo account è attivo e ti aspetta. Qui sotto trovi le credenziali per entrare la prima volta: se ne avevi già ricevute altre, usa queste."
+            : "La tua password è stata reimpostata dall'amministratore. Qui sotto trovi le credenziali aggiornate: quelle che avevi ricevuto prima non funzionano più.",
           email: targetProfile.email,
           password: finalPassword,
-          etichettaPassword: "Nuova password temporanea",
+          etichettaPassword: rimandaAccesso ? "Password temporanea" : "Nuova password temporanea",
           avviso: "Cambiala al primo accesso dal tuo profilo.",
-          chiusura: "Se non hai chiesto tu questo reset, avvisa subito l'amministratore della tua azienda.",
+          chiusura: rimandaAccesso
+            ? "Se non ti aspettavi questa email, avvisa l'amministratore della tua azienda."
+            : "Se non hai chiesto tu questo reset, avvisa subito l'amministratore della tua azienda.",
         });
 
         let result = await sendEmailUnified({
@@ -182,7 +196,7 @@ Deno.serve(conMetriche("reset-customer-password", async (req) => {
     try {
       await supabaseAdmin.from("admin_audit_log").insert({
         user_id: caller.id,
-        action: "reset_password",
+        action: rimandaAccesso ? "resend_access" : "reset_password",
         target_type: "user",
         target_id: targetUserId,
         details: {

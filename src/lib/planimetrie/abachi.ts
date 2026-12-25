@@ -117,6 +117,17 @@ export function riepilogoOscuranti(righe: RigaSerramento[]): Array<{ descrizione
   return [...gruppi].map(([descrizione, numero]) => ({ descrizione, numero })).sort((x, y) => x.descrizione.localeCompare(y.descrizione, "it"));
 }
 
+/**
+ * Le aperture del disegno, separate da quelle che spariscono: segnate da demolire o dentro una parete che si demolisce.
+ * Contarle tutte insieme faceva dire al fascicolo «7 aperture» di una casa che ne avrà 6.
+ */
+export function contaAperture(stato: Pick<StatoPianta, "aperture" | "muri">) {
+  const demolite = new Set(stato.muri.filter((m) => m.stato === "da_demolire").map((m) => m.id));
+  const daRimuovere = stato.aperture.filter((a) => a.stato === "da_demolire" || demolite.has(a.muroId)).length;
+  const presenti = stato.aperture.length - daRimuovere;
+  return { presenti, daRimuovere, frase: `${presenti} ${presenti === 1 ? "apertura" : "aperture"}${daRimuovere ? `, ${daRimuovere} da rimuovere` : ""}` };
+}
+
 /** I controtelai da ordinare, raggruppati per misura (esclusi i serramenti da demolire e i varchi). */
 export function riepilogoControtelai(righe: RigaSerramento[]): Array<{ descrizione: string; numero: number }> {
   const gruppi = new Map<string, number>();

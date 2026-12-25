@@ -4,6 +4,7 @@
 // OUTPUT VARIABLES ALIGNED TO REAL DB COLUMN NAMES
 import { OPZIONI_SITUAZIONE } from "../../supabase/functions/_shared/automationSituazioni";
 import { VOCI_ECONOMIA } from "./automations/economiaVociCatalogo";
+import { VOCI_EVENTI_OPERATIVI } from "./automations/vociEventiOperativi";
 import { emailContentEmpty, normalizeAutomationEmailConfig } from "../../supabase/functions/_shared/automationEmail";
 
 // ─── Tipi base ──────────────────────────────────────────────────────────────
@@ -1093,13 +1094,13 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'contatto.full_name', label: 'Nome completo', type: 'string', example: 'Mario Rossi' },
     ],
     configSchema: [
-      { id: 'numero_whatsapp_id', label: 'Solo sul numero (opzionale)', type: 'whatsapp_locale_number_select', required: false, helpText: 'Solo i messaggi arrivati a questo numero WhatsApp Locale: per esempio le risposte ai promemoria degli appuntamenti.' },
+      { id: 'numero_whatsapp_id', label: 'Solo sul numero (opzionale)', type: 'whatsapp_locale_number_select', required: false, helpText: 'Solo i messaggi arrivati a questo numero WhatsApp QR Code: per esempio le risposte ai promemoria degli appuntamenti.' },
     ],
   },
   {
     id: 'whatsapp_meta_ricevuto',
     label: 'Messaggio WhatsApp Meta ricevuto',
-    description: 'Un messaggio o una risposta ricevuti su WhatsApp Business Meta dell’azienda. Evento separato da WhatsApp Locale.',
+    description: 'Un messaggio o una risposta ricevuti su WhatsApp Business Meta dell’azienda. Evento separato da WhatsApp QR Code.',
     icon: 'MessageSquare',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1120,8 +1121,8 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
   {
     id: 'whatsapp_locale_azienda_ricevuto',
-    label: 'Messaggio WhatsApp Locale aziendale ricevuto',
-    description: 'Un messaggio o una risposta ricevuti su una sessione WhatsApp Locale dell’azienda. Evento separato da Meta e dal pool della piattaforma.',
+    label: 'Messaggio WhatsApp QR Code aziendale ricevuto',
+    description: 'Un messaggio o una risposta ricevuti su una sessione WhatsApp QR Code dell’azienda. Evento separato da Meta e dal pool della piattaforma.',
     icon: 'MessageSquare',
     categoria: 'marketing',
     dbEvent: 'INSERT',
@@ -1137,7 +1138,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'provider', label: 'Provider ricevente', type: 'string', example: 'openwa' },
     ],
     configSchema: [
-      { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{ value: 'openwa', label: 'WhatsApp Locale aziendale' }], defaultValue: 'openwa' },
+      { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{ value: 'openwa', label: 'WhatsApp QR Code aziendale' }], defaultValue: 'openwa' },
       { id: 'sessione_locale', label: 'Solo su questo numero aziendale (opzionale)', type: 'company_whatsapp_locale_session_select', required: false, helpText: 'Vuoto: ogni numero Locale dell’azienda. Le risposte arrivano nella relativa conversazione Locale.' },
     ],
   },
@@ -1556,9 +1557,11 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   },
 
   // ═══ SCHEDULATI / MANUALI ═══
-  // ── Moduli economici (18/12/2026): 27 segnali, costruiti da automations/economiaCatalog.ts. Spenti
-  //    nell'editor finché le bozze del database non sono applicate (vedi economiaVociCatalogo.ts). ──
+  // ── Moduli economici: 27 segnali, costruiti da automations/economiaCatalog.ts. Accesi il 22/12/2026,
+  //    con le migrazioni 20291222104000/105000 applicate (vedi economiaVociCatalogo.ts). ──
   ...VOCI_ECONOMIA,
+  // ── Segnali dal lavoro di ogni giorno (migrazione 20291222110000, 22/12/2026). ──
+  ...VOCI_EVENTI_OPERATIVI,
   {
     id: 'situazione_che_dura',
     label: 'Una situazione che dura da troppo',
@@ -1919,7 +1922,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'invia_whatsapp',
     label: 'Invia WhatsApp Meta',
-    description: 'Invia tramite WhatsApp Business Meta. Usa modelli approvati o la finestra di assistenza; non passa a WhatsApp Locale.',
+    description: 'Invia tramite WhatsApp Business Meta. Usa modelli approvati o la finestra di assistenza; non passa a WhatsApp QR Code.',
     icon: 'MessageSquare',
     categoria: 'comunicazione',
     configSchema: [
@@ -1935,7 +1938,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     // categoria 'piattaforma' → visibile SOLO nel builder admin (le aziende non
     // vedono questa categoria). Coerente col gate engine platform-only.
     id: 'invia_whatsapp_locale',
-    label: 'Invia WhatsApp Locale',
+    label: 'Invia WhatsApp QR Code',
     description: 'Invia da un numero WhatsApp non-ufficiale del pool piattaforma (solo marketing/outreach della piattaforma)',
     icon: 'MessageSquare',
     categoria: 'piattaforma',
@@ -1943,17 +1946,17 @@ export const ACTION_CATALOG: ActionDefinition[] = [
       { id: 'numero', label: 'Numero di telefono', type: 'text', required: true, supportsVariables: true, placeholder: '{{contatto.phone}}' },
       { id: 'messaggio', label: 'Testo messaggio', type: 'textarea', required: true, supportsVariables: true, placeholder: "Ciao {{contatto.first_name}}, ..." },
       { id: 'numero_mittente', label: 'Numero che scrive', type: 'whatsapp_locale_number_select', required: false, helpText: 'Vuoto = sceglie il sistema tra i numeri liberi, con i limiti anti-blocco. Scelto = parte sempre da quel numero, e le risposte arrivano lì.' },
-      { id: 'fasce_orarie', label: 'Fasce orarie', type: 'text', required: false, placeholder: '8-12, 14-20', helpText: "Fuori fascia il messaggio aspetta la prossima apertura. Vale sempre anche la finestra generale dei numeri (Impostazioni → WhatsApp Locale)." },
+      { id: 'fasce_orarie', label: 'Fasce orarie', type: 'text', required: false, placeholder: '8-12, 14-20', helpText: "Fuori fascia il messaggio aspetta la prossima apertura. Vale sempre anche la finestra generale dei numeri (Impostazioni → WhatsApp QR Code)." },
     ],
   },
   {
     id: 'invia_whatsapp_locale_azienda',
-    label: 'Invia WhatsApp Locale aziendale',
+    label: 'Invia WhatsApp QR Code aziendale',
     description: 'Accoda un messaggio dal numero aziendale scelto. Rispetta consenso, opt-out, fasce e disponibilità; nessun fallback su Meta o numeri piattaforma.',
     icon: 'MessageSquare',
     categoria: 'comunicazione',
     configSchema: [
-      { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{value:'openwa',label:'WhatsApp Locale'}], defaultValue:'openwa' },
+      { id: 'provider', label: 'Provider', type: 'select', required: true, options: [{value:'openwa',label:'WhatsApp QR Code'}], defaultValue:'openwa' },
       { id: 'sessione_locale', label: 'Sessione WhatsApp aziendale', type: 'company_whatsapp_locale_session_select', required: true, helpText: 'Scegli il numero dell’azienda. Nessuna selezione automatica o cambio mittente.' },
       { id: 'messaggio', label: 'Testo o didascalia', type: 'textarea', required: true, supportsVariables: true, helpText: 'Obbligatorio se non alleghi foto o PDF.' },
       { id: 'allegato_locale', label: 'Foto o PDF', type: 'company_whatsapp_locale_media' },
@@ -2289,7 +2292,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'email_opened', label: 'Email aperta' },
         { value: 'email_clicked', label: 'Link email cliccato' },
         { value: 'whatsapp_message_received', label: 'Risposta WhatsApp ricevuta' },
-        { value: 'company_whatsapp_locale_message_received', label: 'Risposta WhatsApp Locale aziendale' },
+        { value: 'company_whatsapp_locale_message_received', label: 'Risposta WhatsApp QR Code aziendale' },
         { value: 'company_whatsapp_meta_message_received', label: 'Risposta WhatsApp Meta' },
         { value: 'appointment_booked', label: 'Appuntamento prenotato' },
         { value: 'quote_accepted', label: 'Preventivo accettato' },

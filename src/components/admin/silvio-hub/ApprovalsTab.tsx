@@ -1,23 +1,12 @@
 /**
- * ApprovalsTab — pending approvals da Silvio
- *
- * v2 (2026-05-25) — bug fix profondo:
- *   - window.confirm rimosso, sostituito con dialog modali stilizzati
- *   - risk_level mostrato con badge colorato
- *   - action_type visibile in cima alla card
- *   - countdown live alla scadenza
- *   - input motivazione su reject (alimenta self-learning)
- *   - preview_md renderizzato con prose styling
- *   - filtri per risk_level + sort by priority
- *   - re-auth password obbligatoria per critical/red
- *   - audit log esplicito client-side (forensics)
+ * Azioni di Silvio che aspettano un sì: ordinate per rischio, filtrabili, con la scadenza. Il rifiuto chiede il
+ * motivo (insegna a Silvio), l'approvazione a rischio alto richiede la password, ogni scelta finisce nel registro.
  */
 import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -49,17 +38,15 @@ import {
 import { toast } from "sonner";
 import { format, formatDistanceStrict } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  CheckCircle2,
-  XCircle,
-  RefreshCw,
-  AlertTriangle,
-  ShieldAlert,
-  Clock,
-  Loader2,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { CheckCircle2, XCircle, AlertTriangle, Loader2 } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { ConfirmWithPasswordDialog } from "@/components/admin/ConfirmWithPasswordDialog";
 import { logAdminAuditAction } from "@/lib/admin/auditLog";
 import type { PendingApproval, ApprovalRiskLevel } from "./shared";
@@ -73,13 +60,13 @@ const RISK_LABEL: Record<string, string> = {
   critical: "Critico",
 };
 
-const RISK_BADGE: Record<string, string> = {
-  low: "border-slate-200 bg-slate-50 text-slate-700",
-  medium: "border-blue-200 bg-blue-50 text-blue-700",
-  yellow: "border-amber-200 bg-amber-50 text-amber-700",
-  high: "border-orange-200 bg-orange-50 text-orange-700",
-  red: "border-rose-200 bg-rose-50 text-rose-700",
-  critical: "border-rose-300 bg-rose-100 text-rose-900",
+const RISK_TONO: Record<string, TonoNumero> = {
+  low: "spento",
+  medium: "neutro",
+  yellow: "attenzione",
+  high: "attenzione",
+  red: "critico",
+  critical: "critico",
 };
 
 // Risk weight per ordinamento priorità (più alto = più urgente)
@@ -119,7 +106,7 @@ export function ApprovalsTab() {
   >(null);
   const [rejectNote, setRejectNote] = useState("");
 
-  const { data, isLoading, refetch, isFetching } = useQuery({
+  const { data, isLoading, refetch, isFetching, dataUpdatedAt } = useQuery({
     queryKey: ["silvio-pending-approvals"],
     refetchInterval: 30_000,
     // refetchIntervalInBackground default false → niente refetch quando il
@@ -223,51 +210,29 @@ export function ApprovalsTab() {
   };
 
   return (
-    <div className="space-y-3">
-      {/* Toolbar: filter + counter + refresh */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-muted-foreground">
-            {sortedFiltered.length}/{data?.length ?? 0} azioni
-            {riskFilter !== "all" ? ` · filtro: ${RISK_LABEL[riskFilter]}` : " in attesa"}
-          </p>
-          <Select value={riskFilter} onValueChange={setRiskFilter}>
-            <SelectTrigger className="h-8 w-[170px] text-xs">
-              <SelectValue placeholder="Filtra rischio" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti ({riskCounts.all ?? 0})</SelectItem>
-              {(["critical", "red", "high", "yellow", "medium", "low"] as const).map((r) =>
-                riskCounts[r] ? (
-                  <SelectItem key={r} value={r}>
-                    {RISK_LABEL[r]} ({riskCounts[r]})
-                  </SelectItem>
-                ) : null,
-              )}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          aria-label="Aggiorna lista approvazioni"
-        >
-          <RefreshCw className={cn("h-4 w-4 mr-2", isFetching && "animate-spin")} />
-          Aggiorna
-        </Button>
-      </div>
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />} />
+      <BarraElenco label="Filtra le azioni da approvare" destra={
+        <p className="flex h-8 items-center text-xs text-muted-foreground">
+          {riskFilter === "all" ? `${data?.length ?? 0} in attesa` : `${sortedFiltered.length} di ${data?.length ?? 0}`}
+        </p>
+      }>
+        <Select value={riskFilter} onValueChange={setRiskFilter}>
+          <SelectTrigger aria-label="Rischio" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti i rischi ({riskCounts.all ?? 0})</SelectItem>
+            {(["critical", "red", "high", "yellow", "medium", "low"] as const).map((r) =>
+              riskCounts[r] ? <SelectItem key={r} value={r}>{RISK_LABEL[r]} ({riskCounts[r]})</SelectItem> : null,
+            )}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
-      {/* List */}
-      {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton className="h-40" />
-          <Skeleton className="h-40" />
-        </div>
-      ) : !data || data.length === 0 ? (
-        <Card>
-          <CardContent className="p-2">
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-4"><Skeleton className="h-10" /><Skeleton className="h-10" /></div>
+          ) : !data || data.length === 0 ? (
             <EmptyState
               icon={CheckCircle2}
               tone="success"
@@ -275,18 +240,36 @@ export function ApprovalsTab() {
               title="Nessuna azione in attesa"
               description="Silvio è in pari · le approvazioni nuove appariranno qui in tempo reale"
             />
-          </CardContent>
-        </Card>
-      ) : sortedFiltered.length === 0 ? (
-        <EmptyState
-          icon={AlertTriangle}
-          size="sm"
-          title="Nessuna approvazione con questo filtro"
-          action={{ label: "Mostra tutte", onClick: () => setRiskFilter("all"), variant: "ghost" }}
-        />
-      ) : (
-        sortedFiltered.map((a) => <ApprovalCard key={a.id} approval={a} onResolve={openConfirm} />)
-      )}
+          ) : sortedFiltered.length === 0 ? (
+            <EmptyState
+              icon={AlertTriangle}
+              size="sm"
+              title="Nessuna approvazione con questo filtro"
+              action={{ label: "Mostra tutte", onClick: () => setRiskFilter("all"), variant: "ghost" }}
+            />
+          ) : (
+            <ElencoTabella
+              nome="Azioni da approvare"
+              righe={sortedFiltered}
+              chiave={(a) => a.id}
+              colonne={[
+                { titolo: "Cosa farebbe Silvio", cella: (a) => <TestoLungo testo={a.preview_md.replaceAll("**", "")} className="max-md:line-clamp-3 max-md:whitespace-normal xl:max-w-xl" /> },
+                { titolo: "Azione", cella: (a) => a.action_type ?? "—" },
+                { titolo: "Rischio", cella: (a) => <Rischio approval={a} /> },
+                { titolo: "Proposta il", cella: (a) => format(new Date(a.created_at), "dd MMM HH:mm", { locale: it }) },
+                { titolo: "Scadenza", cella: (a) => <Scadenza approval={a} adesso={dataUpdatedAt} />, telefono: "destra" },
+              ]}
+              dettaglio={(a) => <div className="space-y-2"><TestoAzione approval={a} /><Contesto approval={a} /></div>}
+              comandi={(a) => (
+                <>
+                  <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs" onClick={() => openConfirm(a, STATUS_LITERALS.approved)}>Approva</Button>
+                  <Button size="sm" variant="ghost" className="h-7 px-2.5 text-xs text-red-700" onClick={() => openConfirm(a, STATUS_LITERALS.rejected)}>Rifiuta</Button>
+                </>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {/* ─── Confirm dialog (no più window.confirm nativo) ───────────────── */}
       {confirmTarget && !confirmTarget.needsPasswordAuth && (
@@ -314,132 +297,54 @@ export function ApprovalsTab() {
                 <> Tipo: <code className="rounded bg-muted px-1 text-[11px]">{confirmTarget.approval.action_type}</code>.</>
               ) : null}{" "}
               Una volta approvata sarà eseguita immediatamente da Silvio.
+              <TestoAzione className="mt-2 block" approval={confirmTarget.approval} />
             </>
           }
           destructiveLabel="Approva con re-auth"
           onConfirmed={() => executeResolve()}
         />
       )}
-    </div>
+    </>
   );
 }
 
-// ─── Card singola approvazione ──────────────────────────────────────────────
+// ─── Celle dell'elenco ──────────────────────────────────────────────────────
 
-function ApprovalCard({
-  approval,
-  onResolve,
-}: {
-  approval: PendingApproval;
-  onResolve: (a: PendingApproval, status: ResolveStatus) => void;
-}) {
+function Rischio({ approval }: { approval: PendingApproval }) {
   const risk = normalizeRisk(approval.risk_level);
-  const riskBadgeClass = risk ? RISK_BADGE[risk] : RISK_BADGE.low;
+  return risk ? <Stato tono={RISK_TONO[risk]}>{RISK_LABEL[risk]}</Stato> : <Stato tono="spento">Non indicato</Stato>;
+}
 
-  // Countdown alla scadenza — live update via re-render naturali (il parent
-  // refetcha ogni 30s, quindi UI è always fresh ±30s)
-  const expiresAt = new Date(approval.expires_at).getTime();
-  const now = Date.now();
-  const msToExpire = expiresAt - now;
-  const minToExpire = Math.round(msToExpire / 60_000);
-  const isUrgent = msToExpire > 0 && msToExpire < 15 * 60_000; // < 15 min
-  const isExpired = msToExpire <= 0;
+/** Il testo intero: va letto prima di decidere, quindi compare anche nella conferma. */
+function TestoAzione({ approval, className = "" }: { approval: PendingApproval; className?: string }) {
+  return <span className={`block max-h-64 max-w-3xl overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-muted/40 p-3 text-xs leading-relaxed text-foreground ${className}`}>{approval.preview_md}</span>;
+}
 
-  const borderClass =
-    risk === "critical" || risk === "red"
-      ? "border-rose-300"
-      : risk === "high" || risk === "yellow"
-        ? "border-amber-300"
-        : "border-slate-200";
-
+/** Se il server l'ha allegato. */
+function Contesto({ approval }: { approval: PendingApproval }) {
+  const chiavi = Object.keys(approval.context ?? {}).length;
+  if (!chiavi) return null;
   return (
-    <Card className={cn("transition-all", borderClass, isUrgent && "ring-1 ring-amber-200")}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <AlertTriangle
-                className={cn(
-                  "h-4 w-4",
-                  risk === "critical" || risk === "red" ? "text-rose-600" : "text-amber-600",
-                )}
-              />
-              <span className="font-semibold">Approvazione richiesta</span>
-              {approval.action_type ? (
-                <code className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-700">
-                  {approval.action_type}
-                </code>
-              ) : null}
-              {risk ? (
-                <Badge variant="outline" className={cn("text-[10px]", riskBadgeClass)}>
-                  <ShieldAlert className="h-3 w-3 mr-1" />
-                  {RISK_LABEL[risk]} risk
-                </Badge>
-              ) : null}
-            </div>
-            <Badge variant="outline" className="font-mono text-[10px]">
-              {format(new Date(approval.created_at), "dd MMM HH:mm", { locale: it })}
-            </Badge>
-          </div>
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {/* Preview markdown — manteniamo whitespace ma con typography migliore */}
-        <div className="bg-muted/40 rounded-md p-3 text-xs leading-relaxed whitespace-pre-wrap text-slate-800">
-          {approval.preview_md}
-        </div>
+    <details className="max-w-3xl rounded-lg border text-xs">
+      <summary className="cursor-pointer px-3 py-1.5 font-medium">Mostra contesto tecnico ({chiavi} {chiavi === 1 ? "voce" : "voci"})</summary>
+      <pre className="overflow-x-auto px-3 py-2 font-mono text-[11px] text-muted-foreground">{JSON.stringify(approval.context, null, 2)}</pre>
+    </details>
+  );
+}
 
-        {/* Context aggiuntivo (se il backend lo popola) */}
-        {approval.context && Object.keys(approval.context).length > 0 && (
-          <details className="rounded-md border border-slate-200 bg-slate-50/50 text-[11px]">
-            <summary className="cursor-pointer px-3 py-2 font-medium text-slate-700 hover:bg-slate-100/50">
-              Mostra contesto tecnico ({Object.keys(approval.context).length} chiavi)
-            </summary>
-            <pre className="overflow-x-auto px-3 py-2 font-mono text-[10px] text-slate-600">
-              {JSON.stringify(approval.context, null, 2)}
-            </pre>
-          </details>
-        )}
-
-        {/* Action bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            size="sm"
-            className="bg-emerald-600 hover:bg-emerald-700 text-white"
-            onClick={() => onResolve(approval, STATUS_LITERALS.approved)}
-          >
-            <CheckCircle2 className="h-4 w-4 mr-1" />
-            Approva
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => onResolve(approval, STATUS_LITERALS.rejected)}
-          >
-            <XCircle className="h-4 w-4 mr-1" />
-            Rifiuta
-          </Button>
-          {/* Spazio per countdown */}
-          <span
-            className={cn(
-              "ml-auto inline-flex items-center gap-1 text-[10px]",
-              isExpired
-                ? "text-rose-600 font-semibold"
-                : isUrgent
-                  ? "text-amber-700 font-medium"
-                  : "text-muted-foreground",
-            )}
-          >
-            <Clock className="h-3 w-3" />
-            {isExpired
-              ? "scaduta"
-              : msToExpire < 60_000
-                ? "scade in <1 min"
-                : `scade in ${formatDistanceStrict(new Date(approval.expires_at), new Date(), { locale: it })}`}
-          </span>
-        </div>
-      </CardContent>
-    </Card>
+/** `adesso` è l'ora dell'ultima lettura: l'elenco si rilegge ogni 30 secondi. */
+function Scadenza({ approval, adesso }: { approval: PendingApproval; adesso: number }) {
+  const msToExpire = new Date(approval.expires_at).getTime() - adesso;
+  const isExpired = msToExpire <= 0;
+  const isUrgent = !isExpired && msToExpire < 15 * 60_000;
+  return (
+    <Stato tono={isExpired ? "critico" : isUrgent ? "attenzione" : "spento"}>
+      {isExpired
+        ? "Scaduta"
+        : msToExpire < 60_000
+          ? "Tra meno di un minuto"
+          : `Tra ${formatDistanceStrict(new Date(approval.expires_at), adesso, { locale: it })}`}
+    </Stato>
   );
 }
 
@@ -469,10 +374,7 @@ function ConfirmApprovalDialog({
       <AlertDialog open={open} onOpenChange={(o) => !o && onCancel()}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              Approvare questa azione?
-            </AlertDialogTitle>
+            <AlertDialogTitle>Approvare questa azione?</AlertDialogTitle>
             <AlertDialogDescription>
               Silvio metterà l&apos;azione{" "}
               {target.approval.action_type ? (
@@ -483,12 +385,12 @@ function ConfirmApprovalDialog({
               in esecuzione immediata.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <TestoAzione approval={target.approval} />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Annulla</AlertDialogCancel>
             <AlertDialogAction
               onClick={onConfirm}
               disabled={busy}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white"
             >
               {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
               Approva ed esegui
@@ -505,7 +407,7 @@ function ConfirmApprovalDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <XCircle className="h-5 w-5 text-rose-600" />
+            <XCircle className="h-5 w-5 text-red-600" />
             Rifiutare questa azione?
           </DialogTitle>
           <DialogDescription>

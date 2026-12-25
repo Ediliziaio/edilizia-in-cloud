@@ -5,14 +5,16 @@
  * Pensato per centinaia di righe: ricerca, stato a pastiglie coi conteggi, colonne ordinabili, pagine.
  * Un clic apre il rendiconto nel pannello laterale (stampa, invio, fattura).
  */
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, FileSpreadsheet, Search, X } from "lucide-react";
+import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
-import { NumeriBarra, BARRA_VISTA, CERCA_VISTA } from "@/components/orders/NumeriBarra";
+import { RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { CorniceRendiconti } from "@/components/orders/CorniceRendiconti";
 import { PannelloRendicontoPeriodo, type BersaglioPannello } from "@/components/orders/PannelloRendicontoPeriodo";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -24,7 +26,7 @@ import { STATI_SAL } from "@/lib/appalto/rendiconto";
 import { cn } from "@/lib/utils";
 
 interface RigaSal {
-  id: string; numero: number; stato: string; committente_id: string | null; order_id: string | null;
+  id: string; contratto_id?: string | null; numero: number; stato: string; committente_id: string | null; order_id: string | null;
   periodo_dal: string | null; periodo_al: string | null; totale: number | null; netto: number | null;
   inviato_at: string | null; documento_fiscale_id: string | null; created_at: string;
 }
@@ -42,7 +44,7 @@ type Db = { from: (t: string) => any };
 async function leggiStorico(companyId: string): Promise<VoceStorico[]> {
   const db = supabase as unknown as Db;
   const { data, error } = await db.from("appalto_sal")
-    .select("id, numero, stato, committente_id, order_id, periodo_dal, periodo_al, totale, netto, inviato_at, documento_fiscale_id, created_at")
+    .select("id, numero, stato, contratto_id, committente_id, order_id, periodo_dal, periodo_al, totale, netto, inviato_at, documento_fiscale_id, created_at")
     .eq("company_id", companyId)
     .order("created_at", { ascending: false })
     .limit(5000);
@@ -73,7 +75,7 @@ type Colonna = "numero" | "committente" | "periodo" | "totale";
 const STATI = ["bozza", "inviato", "approvato", "fatturato"] as const;
 const PAGINA = 50;
 
-export default function StoricoRendicontiPeriodo() {
+export default function StoricoRendicontiPeriodo({ viste }: { viste?: ReactNode }) {
   const tr = useT();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -137,7 +139,7 @@ export default function StoricoRendicontiPeriodo() {
       {tr("I rendiconti hanno i prezzi: per vederli serve il permesso «Venduto e importi». Chiedilo al titolare.")}
     </p>;
   }
-  if (lettura.isLoading) return <Skeleton className="h-48 w-full rounded-xl" />;
+  if (lettura.isLoading) return <CorniceRendiconti viste={viste}><Skeleton className="h-48 w-full rounded-xl" /></CorniceRendiconti>;
   if (lettura.isError) {
     return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
       {messaggioErrore(lettura.error, tr("Elenco non caricato"))}
@@ -159,42 +161,42 @@ export default function StoricoRendicontiPeriodo() {
   );
   const pastiglia = (id: string, etichetta: string, n: number) => (
     <button key={id} type="button" aria-pressed={stato === id} onClick={() => setStato(stato === id ? "" : id)}
-      className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px]", stato === id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400")}>
+      className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px]", stato === id ? "border-orange-200 bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 dark:border-orange-500/40" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400")}>
       {etichetta} <span className="tabular-nums opacity-70">{n}</span>
     </button>
   );
   const apri = (r: VoceStorico) => r.committente_id && setPannello({ committenteId: r.committente_id, committente: r.committente, orderId: r.order_id, commessa: r.commessa, salId: r.id });
 
   return (
-    <div className="space-y-2">
-      <div className={BARRA_VISTA}>
-        <div className={CERCA_VISTA}>
+    <CorniceRendiconti viste={viste}
+      numeri={[
+        { etichetta: tr("Rendiconti"), valore: visibili.length },
+        { etichetta: tr("Totale"), valore: formatCurrency(totale) },
+        daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(daFatturare), tono: "ambra" },
+      ]}
+      filtri={<>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder={tr("Cerca numero, committente, commessa")} aria-label={tr("Cerca numero, committente, commessa")} className="h-8 pl-8 pr-7 text-xs" />
           {cerca && <button type="button" aria-label={tr("Cancella")} onClick={() => setCerca("")} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"><X className="h-3.5 w-3.5" /></button>}
         </div>
-        <OfficeSelect label={tr("Committente")} value={committente} onValueChange={setCommittente} options={opzioniCommittenti} className="h-8 w-52 text-xs max-sm:flex-1" />
+        <OfficeSelect label={tr("Committente")} value={committente} onValueChange={setCommittente} options={opzioniCommittenti} className="h-8 w-44 text-xs max-sm:flex-1" />
         <OfficeSelect label={tr("Anno")} value={anno} onValueChange={setAnno}
           options={[{ value: "", label: tr("Tutti gli anni") }, ...anni.map((a) => ({ value: a, label: a }))]} className="h-8 w-28 text-xs" />
         {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setCerca(""); setCommittente(""); setAnno(""); setStato(""); }}><X className="mr-1 h-3.5 w-3.5" />{tr("Togli i filtri")}</Button>}
-        <NumeriBarra numeri={[
-          { etichetta: tr("Rendiconti"), valore: visibili.length },
-          { etichetta: tr("Totale"), valore: formatCurrency(totale) },
-          daFatturare > 0 && { etichetta: tr("Da fatturare"), valore: formatCurrency(daFatturare), tono: "ambra" },
-        ]} />
-      </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      </>}
+      sotto={<div className="flex flex-wrap items-center gap-1.5 pt-2">
         {pastiglia("", tr("Tutti"), base.length)}
         {pastiglia("aperti", tr("Da fatturare"), base.filter((r) => r.stato !== "fatturato").length)}
         {STATI.map((s) => pastiglia(s, tr(STATI_SAL[s].etichetta), conteggi.get(s) ?? 0))}
-      </div>
+      </div>}>
 
       {visibili.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        <DocumentiVuoti icona={FileSpreadsheet}>
           {tutte.length === 0
             ? tr("Nessun rendiconto mensile ancora composto. Si compone da «Da fatturare».")
             : tr("Nessun rendiconto con questi filtri.")}
-        </p>
+        </DocumentiVuoti>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-xs">
@@ -219,7 +221,7 @@ export default function StoricoRendicontiPeriodo() {
                     pannello?.salId === r.id && "bg-slate-100")}>
                   <td className="px-3 py-1.5 font-semibold tabular-nums">{r.numero}</td>
                   <td className="max-w-[14rem] truncate px-3 py-1.5 font-medium text-slate-900" title={r.committente}>{r.committente}</td>
-                  <td className="max-w-[18rem] truncate px-3 py-1.5 text-slate-700" title={r.commessa ?? undefined}>{r.commessa ?? <span className="text-slate-500">{tr("Tutte le commesse")}</span>}</td>
+                  <td className="max-w-[18rem] truncate px-3 py-1.5 text-slate-700" title={r.commessa ?? undefined}>{r.commessa ?? <span className="text-slate-500">{tr("Cumulativo")} · {r.contratto_id?.slice(0,8) ?? tr("Senza contratto")}</span>}</td>
                   <td className="whitespace-nowrap px-3 py-1.5 tabular-nums text-slate-600">{giornoIT(r.periodo_dal)} – {giornoIT(r.periodo_al)}</td>
                   <td className="whitespace-nowrap px-3 py-1.5 text-right font-semibold tabular-nums">{r.totale == null ? "—" : formatCurrency(r.totale)}</td>
                   <td className="px-3 py-1.5">
@@ -245,6 +247,6 @@ export default function StoricoRendicontiPeriodo() {
       )}
 
       <PannelloRendicontoPeriodo bersaglio={pannello} onClose={() => setPannello(null)} />
-    </div>
+    </CorniceRendiconti>
   );
 }

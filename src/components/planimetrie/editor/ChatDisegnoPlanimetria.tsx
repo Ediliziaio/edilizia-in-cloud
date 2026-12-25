@@ -220,6 +220,7 @@ export function ChatDisegnoPlanimetria({
   const testoCorrente = useRef(testo);
   useLayoutEffect(() => { testoCorrente.current = testo; }, [testo]);
   const fondo = useRef<HTMLDivElement>(null);
+  const riquadro = useRef<HTMLElement>(null);
   const titoloEsito = useRef<HTMLHeadingElement>(null);
   const spostaFocusEsito = useRef(false);
   const seguiConversazione = useRef(true);
@@ -277,6 +278,9 @@ export function ChatDisegnoPlanimetria({
       textarea.current?.focus({ preventScroll: true });
       if (inSilvio && window.matchMedia("(max-width: 1279px)").matches) {
         textarea.current?.scrollIntoView({ block: "nearest" });
+      } else if (window.matchMedia("(max-width: 1023px)").matches) {
+        // Qui la chat sta sotto il disegno: aperta fuori dallo schermo, sembrava che il tasto non facesse niente.
+        riquadro.current?.scrollIntoView({ block: "nearest" });
       }
       return () => {
         lavoro.current?.abort();
@@ -842,8 +846,8 @@ export function ChatDisegnoPlanimetria({
     <ScanSearch className={inSilvio ? "size-3.5" : "size-4"} />{tr("Analizza progetto")}
   </Button>;
 
-  return <aside id={id} aria-label={tr("Chat del disegno")} className={aperta
-    ? "pl-chat-panel z-10 flex h-[390px] min-h-0 shrink-0 flex-col border-t border-slate-200 bg-slate-50/90 lg:h-auto lg:w-[352px] lg:border-l lg:border-t-0 xl:w-[400px]"
+  return <aside ref={riquadro} id={id} aria-label={tr("Chat del disegno")} className={aperta
+    ? "pl-chat-panel z-10 flex h-[390px] min-h-0 shrink-0 flex-col border-t border-slate-200 bg-slate-50/90 scroll-mb-4 max-md:scroll-mb-[calc(6rem+env(safe-area-inset-bottom))] lg:h-auto lg:w-[352px] lg:border-l lg:border-t-0 xl:w-[400px]"
     : "hidden"}>
     <div className={inSilvio ? "flex items-center gap-2 border-b bg-background px-3 py-2" : "flex items-center gap-3 border-b bg-background px-4 py-3.5"}>
       <span className={inSilvio

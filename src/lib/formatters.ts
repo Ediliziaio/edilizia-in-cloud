@@ -106,11 +106,14 @@ export function formatRelativeTime(date: string | Date): string {
  * tutti gli altri stati finivano grigi con il nome tecnico a vista.
  */
 const TONI: Record<string, { bg: string; text: string; border: string }> = {
-  blue:   { bg: "hsl(var(--primary) / 0.1)", text: "hsl(var(--primary))", border: "hsl(var(--primary) / 0.3)" },
-  amber:  { bg: "hsl(45 93% 47% / 0.1)",  text: "hsl(45 93% 40%)",  border: "hsl(45 93% 47% / 0.3)" },
+  // Blu fisso (lo stesso di fabbrica), non --primary: con i bottoni verdi «Aperto» sembrava «Risolto».
+  blue:   { bg: "hsl(214 80% 50% / 0.1)", text: "hsl(214 80% 50%)", border: "hsl(214 80% 50% / 0.3)" },
+  // Le attese: arancione solo di contorno, così restano distinte da «In lavorazione» (fondo pieno).
+  amber:  { bg: "transparent",             text: "hsl(25 95% 45%)",  border: "hsl(25 95% 53% / 0.6)" },
   orange: { bg: "hsl(25 95% 53% / 0.1)",  text: "hsl(25 95% 45%)",  border: "hsl(25 95% 53% / 0.3)" },
-  purple: { bg: "hsl(271 81% 56% / 0.1)", text: "hsl(271 81% 48%)", border: "hsl(271 81% 56% / 0.3)" },
-  indigo: { bg: "hsl(239 84% 67% / 0.1)", text: "hsl(239 84% 58%)", border: "hsl(239 84% 67% / 0.3)" },
+  // Attese che dipendono dal fornitore: celeste di contorno. «Programmato»: verde acqua, come nelle colonne.
+  purple: { bg: "transparent",             text: "hsl(192 85% 36%)", border: "hsl(192 85% 40% / 0.6)" },
+  indigo: { bg: "hsl(175 77% 30% / 0.1)", text: "hsl(175 77% 32%)", border: "hsl(175 77% 30% / 0.3)" },
   green:  { bg: "hsl(142 76% 36% / 0.1)", text: "hsl(142 76% 36%)", border: "hsl(142 76% 36% / 0.3)" },
   slate:  { bg: "hsl(var(--muted))", text: "hsl(var(--muted-foreground))", border: "hsl(var(--border))" },
 };

@@ -12,9 +12,9 @@ describe("movimento diviso in quote", () => {
   });
 
   it("una quota nuova propone il residuo, o quello che manca se è meno (acconto)", () => {
-    expect(importoProposto(1200, 0)).toBe("1200.00");
-    expect(importoProposto(1200, 200000)).toBe("1200.00");
-    expect(importoProposto(1200, 30000)).toBe("300.00");
+    expect(importoProposto(1200, 0)).toBe("1200,00");
+    expect(importoProposto(1200, 200000)).toBe("1200,00");
+    expect(importoProposto(1200, 30000)).toBe("300,00");
   });
 
   it("non si salva finché le quote non tornano col movimento, né oltre il residuo", () => {

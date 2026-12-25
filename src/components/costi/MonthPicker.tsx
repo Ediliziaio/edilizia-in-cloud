@@ -33,24 +33,24 @@ export function MonthPicker({
   const step = STEP[mode];
 
   return (
-    <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+    <div className="flex h-8 items-center rounded-lg border border-border bg-card px-px">
       {/* tap-compact: su telefono i bottoni restano da 32px (non 44). */}
       <Button
         variant="ghost"
         size="icon"
-        className="tap-compact h-8 w-8"
+        className="tap-compact h-7 w-7"
         onClick={() => onChange(startOfMonth(addMonths(month, -step)))}
         aria-label={t("Periodo precedente")}
       >
         <ChevronLeft className="h-4 w-4" />
       </Button>
-      <span className="min-w-[130px] text-center text-sm font-semibold capitalize text-slate-900">
+      <span className="min-w-[112px] text-center text-xs font-semibold capitalize text-foreground">
         {label}
       </span>
       <Button
         variant="ghost"
         size="icon"
-        className="tap-compact h-8 w-8"
+        className="tap-compact h-7 w-7"
         onClick={() => onChange(startOfMonth(addMonths(month, step)))}
         aria-label={t("Periodo successivo")}
       >
@@ -58,9 +58,9 @@ export function MonthPicker({
       </Button>
       {!isCurrent && (
         <Button
-          variant="outline"
+          variant="ghost"
           size="sm"
-          className="tap-compact h-8 text-xs"
+          className="tap-compact h-7 px-2 text-xs"
           onClick={() => onChange(startOfMonth(now))}
         >
           {t("Oggi")}

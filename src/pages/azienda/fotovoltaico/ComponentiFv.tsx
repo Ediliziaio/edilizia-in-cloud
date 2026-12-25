@@ -9,6 +9,8 @@
  * "Dal listino"). I componenti si possono anche creare a mano da zero o
  * "precompilando dal listino" per il singolo articolo.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState, useRef } from "react";
 import { leggiNumeroComponente } from "@/lib/fotovoltaico/numeroComponente";
 import { Link } from "react-router-dom";
@@ -150,6 +152,7 @@ const EMPTY_FORM: FormState = {
 
 export default function ComponentiFv() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { role } = useAuth();
   const permessi = usePermissions();
   // I componenti li modifica chi può modificare le opportunità o il listino, o
@@ -322,8 +325,11 @@ export default function ComponentiFv() {
   const specMeta = tipoMeta(form.categoria_fv)!;
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #1E3A5F 0%, #2C5184 100%)" }}>
+    <div className="md:min-h-screen md:bg-slate-50">
+      {telefono ? <TestataScheda titolo={tr("Componenti FV")} icona={Sun}
+        altre={puoModificare ? [{ etichetta: syncListino.isPending ? tr("Sincronizzazione…") : tr("Sincronizza ora"), icona: RefreshCw, disabled: syncListino.isPending, onSelect: handleSyncNow },
+          ...(gestore ? [{ etichetta: tr("Collega dal listino"), icona: Link2, onSelect: () => setCollegaOpen(true) }] : [])] : []}
+        nuovo={puoModificare ? { etichetta: tr("Aggiungi componente"), onClick: openNew } : undefined} /> : <div className="relative overflow-hidden text-white" style={{ background: "linear-gradient(135deg, #1E3A5F 0%, #2C5184 100%)" }}>
         <div className="relative max-w-[1200px] mx-auto px-4 sm:px-8 py-5 sm:py-7">
           <Link to="/azienda/marketing/fotovoltaico" className="inline-flex items-center gap-1 text-xs font-medium text-blue-100/90 hover:text-white mb-2">
             <ArrowLeft className="h-3.5 w-3.5" /> {tr("Torna al Fotovoltaico")}
@@ -333,10 +339,10 @@ export default function ComponentiFv() {
             {tr("Pannelli, inverter, accumuli e gli altri componenti che il wizard usa nella Fase 5 (Configurazione). Collega le macrocategorie del tuo listino al preventivatore: i prodotti si sincronizzano da soli.")}
           </p>
         </div>
-      </div>
+      </div>}
 
-      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 py-6 space-y-6">
-        {puoModificare && (
+      <div className="max-w-[1200px] mx-auto px-4 sm:px-8 py-6 space-y-6 max-md:space-y-3 max-md:px-0 max-md:py-3">
+        {puoModificare && !telefono && (
           <div className="flex flex-wrap justify-end gap-2">
             <Button
               variant="outline"

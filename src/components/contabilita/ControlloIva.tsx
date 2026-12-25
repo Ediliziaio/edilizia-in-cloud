@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 /**
  * Il percorso guidato dell'IVA in testa alla vista IVA della Contabilità generale (23/11/2026):
  * i passi nell'ordine in cui si fanno, con lo stato di ciascuno e il pulsante che porta dove si fa.
@@ -19,12 +19,14 @@ function Segno({ passo, numero }: { passo: PassoIva; numero: number }) {
   return <span className={`${base} bg-primary text-primary-foreground`} aria-label={t("da fare")}>{numero}</span>;
 }
 
-export function PercorsoIva({ stato, anno, oggi, onVai }: {
+export function PercorsoIva({ stato, anno, oggi, onVai, avvisi }: {
+  /** Parole da toccare per ciò che manca (`AvvisoInRiga`), sulla stessa riga. */
+  avvisi?: ReactNode;
   stato: StatoControlloIva | undefined;
   anno: number;
   /** Data di oggi (ISO): decide quali periodi sono finiti. */
   oggi: string;
-  onVai: (dove: DestinazionePasso) => void;
+  onVai: (dove: DestinazionePasso, periodo?: number) => void;
 }) {
   const t = useT();
   const [aperto, setAperto] = useState(false);
@@ -40,12 +42,13 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="font-semibold">{t("Percorso IVA {anno}", { anno: String(anno ?? "") })}</span>
         <span className="text-xs text-muted-foreground">{t("{fatti} di {n} passi fatti", { fatti: String(fatti), n: String(passi.length) })}</span>
+        {avvisi}
         <span className="min-w-0 flex-1 truncate text-xs">
           {completo ? t("Tutto in ordine: liquidazioni confermate, registrate e versate.")
             : attuale ? <span className="font-medium">{t("Da fare adesso: {titolo}", { titolo: String(attuale.titolo ?? "") })}</span> : t("Niente da fare adesso")}
         </span>
         {attuale?.azione && !aperto && (
-          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => onVai(attuale.azione!.vai)}>{attuale.azione.etichetta}</Button>
+          <Button size="sm" className="h-7 px-2 text-xs" onClick={() => onVai(attuale.azione!.vai, attuale.azione!.periodo)}>{attuale.azione.etichetta}</Button>
         )}
         <button type="button" aria-expanded={aperto} className="text-xs text-primary hover:underline" onClick={() => setAperto((v) => !v)}>
           {aperto ? t("Nascondi i passi") : t("Mostra i passi")}
@@ -60,7 +63,7 @@ export function PercorsoIva({ stato, anno, oggi, onVai }: {
               <p className="text-sm font-medium">{p.titolo}</p>
               <p className="text-xs text-muted-foreground">{p.dettaglio}</p>
               {p.azione && (
-                <Button size="sm" variant={p === attuale ? "default" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai)}>
+                <Button size="sm" variant={p === attuale ? "scelta" : "outline"} className="mt-1.5 h-7 px-2 text-xs" onClick={() => onVai(p.azione!.vai, p.azione!.periodo)}>
                   {p.azione.etichetta}
                 </Button>
               )}

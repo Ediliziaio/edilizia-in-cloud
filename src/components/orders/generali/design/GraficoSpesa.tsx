@@ -263,17 +263,17 @@ export function GraficoSpesa({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="generale-appare flex flex-1 flex-col justify-between rounded-2xl bg-slate-900 p-5 text-white shadow-lg" style={{ "--i": 1 } as React.CSSProperties}>
+          <div className="generale-appare flex flex-1 flex-col justify-between eic-riepilogo dark:bg-card p-5" style={{ "--i": 1 } as React.CSSProperties}>
             <div>
-              <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400">
+              <p className="mb-1.5 flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                 <Target className="h-3 w-3" aria-hidden="true" /> {misura === "costi" ? tr("Budget speso") : misura === "ricavi" ? tr("Ricavi ottenuti") : tr("Margine a fine lavori")}
               </p>
               <h3 className="text-lg font-semibold tracking-tight">{tr("Dove siamo sul piano")}</h3>
             </div>
             {misura === "margine" ? (
               <div className="mt-6 space-y-1">
-                <div className="text-3xl font-semibold tabular-nums tracking-tight">{euroConSegno(t.pianoTotale)}</div>
-                <p className="text-xs text-slate-400">
+                <div className="text-3xl font-semibold text-[color:var(--blu)] tabular-nums tracking-tight">{euroConSegno(t.pianoTotale)}</div>
+                <p className="text-xs text-muted-foreground">
                   {tr("previsto a fine lavori · oggi il reale è {importo}", { importo: euroConSegno(t.realeOggi) })}
                   {stimeMancanti && tr(" · mancano stime di costo")}
                 </p>
@@ -281,16 +281,16 @@ export function GraficoSpesa({ riepilogo }: { riepilogo: RiepilogoGenerale }) {
             ) : quota != null ? (
               <div className="mt-6">
                 <div className="mb-2 flex items-end justify-between">
-                  <span className="text-3xl font-semibold tabular-nums tracking-tight">{pct(quota)}</span>
-                  {dovrei != null && <span className="mb-1 text-xs text-slate-400">{tr("a oggi il piano dice {perc}", { perc: pct(dovrei) })}</span>}
+                  <span className="text-3xl font-semibold text-[color:var(--blu)] tabular-nums tracking-tight">{pct(quota)}</span>
+                  {dovrei != null && <span className="mb-1 text-xs text-muted-foreground">{tr("a oggi il piano dice {perc}", { perc: pct(dovrei) })}</span>}
                 </div>
-                <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
-                  <div className="generale-barra-crescita h-full rounded-full bg-white" style={{ width: `${quota}%` }} />
+                <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div className="generale-barra-crescita h-full rounded-full bg-primary" style={{ width: `${quota}%` }} />
                   {dovrei != null && <div className="absolute inset-y-[-2px] w-0.5 bg-orange-400" style={{ left: `${dovrei}%` }} title={tr("Dove dice il piano a oggi")} />}
                 </div>
               </div>
             ) : (
-              <p className="mt-6 text-sm text-slate-300">{tr("Il piano non ha ancora importi qui: completa le stime per vedere a che punto sei.")}</p>
+              <p className="mt-6 text-sm text-muted-foreground">{tr("Il piano non ha ancora importi qui: completa le stime per vedere a che punto sei.")}</p>
             )}
           </div>
           <div className="generale-appare flex-1 rounded-2xl border border-border bg-muted/40 p-5" style={{ "--i": 2 } as React.CSSProperties}>

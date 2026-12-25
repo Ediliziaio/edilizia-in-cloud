@@ -22,9 +22,12 @@ const numero = (v: unknown): number => {
 
 const haCosti = (r: RigaMargineCommessa) => numero(r.consuntivo) > 0;
 
-/** Quante commesse del periodo entrano nel margine e quante restano fuori perché senza costi. */
+/** Una commessa entra nelle percentuali solo con un ricavo e con costi. */
+const valutabile = (r: RigaMargineCommessa) => haCosti(r) && numero(r.preventivo_totale) > 0;
+
+/** Quante commesse del periodo entrano nel margine e quante restano fuori (senza costi o senza contratto). */
 export function copertura(righe: ReadonlyArray<RigaMargineCommessa>): { conCosti: number; senzaCosti: number } {
-  const conCosti = righe.filter(haCosti).length;
+  const conCosti = righe.filter(valutabile).length;
   return { conCosti, senzaCosti: righe.length - conCosti };
 }
 
@@ -48,7 +51,7 @@ export interface MargineSuiTotali {
  * La divisione è `percentuale` di `lib/kpi/definizioniComuni`.
  */
 export function margineSuiTotali(tutte: ReadonlyArray<RigaMargineCommessa>): MargineSuiTotali {
-  const righe = tutte.filter((r) => haCosti(r) && numero(r.preventivo_totale) > 0);
+  const righe = tutte.filter(valutabile);
   const ricavi = righe.reduce((s, r) => s + numero(r.preventivo_totale), 0);
   const margine = righe.reduce((s, r) => s + numero(r.margine), 0);
   return { ricavi, margine, percentuale: percentuale(margine, ricavi), valutabili: righe.length };
@@ -79,7 +82,7 @@ export interface TonoMargine {
 
 const TONI_MARGINE: Record<FasciaMargine | "nd", Omit<TonoMargine, "fascia">> = {
   perdita: { testo: "text-red-600", barra: "bg-red-500", bollino: "bg-red-100 text-red-800 border-red-200 border", colore: "hsl(0 72% 50%)" },
-  basso: { testo: "text-orange-600", barra: "bg-orange-500", bollino: "bg-orange-100 text-orange-800 border-orange-200 border", colore: "hsl(25 95% 53%)" },
+  basso: { testo: "text-allerta-600", barra: "bg-allerta-500", bollino: "bg-allerta-100 text-allerta-800 border-allerta-200 border", colore: "hsl(25 95% 53%)" },
   medio: { testo: "text-amber-600", barra: "bg-amber-500", bollino: "bg-amber-100 text-amber-800 border-amber-200 border", colore: "hsl(43 96% 50%)" },
   buono: { testo: "text-green-600", barra: "bg-green-500", bollino: "bg-green-100 text-green-800 border-green-200 border", colore: "hsl(142 64% 40%)" },
   nd: { testo: "text-muted-foreground", barra: "bg-muted-foreground/40", bollino: "bg-muted text-muted-foreground border", colore: "hsl(var(--muted-foreground))" },

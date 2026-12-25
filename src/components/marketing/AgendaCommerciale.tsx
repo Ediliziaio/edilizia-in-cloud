@@ -4,7 +4,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { isSalesAppointment } from "@/lib/reporting/commercialPerformanceReport";
 import { possibiliRiunioniComuni, riepilogoVendite } from "@/lib/marketing/agendaCommerciale";
 import { getMarketingAppointmentStatusMeta } from "@/lib/marketingAppointmentStatus";
+import { BarraElenco } from "@/components/orders/BarraElenco";
 import type { MarketingAppointment } from "@/types/marketingCalendar";
+
+/** Arancione solo dove c'è qualcosa da fare; lo zero resta blu. */
+const DA_FARE = new Set(["Da seguire", "Senza cliente"]);
 
 interface Props {
   giorno: string;
@@ -39,22 +43,22 @@ export default function AgendaCommerciale({ giorno, statistiche, onGiorno, utent
     ["Venduto sui chiusi",dati.conversione === null ? "—" : dati.conversione.toLocaleString("it-IT")+"%"],
   ] as const;
   return <section className="min-w-0 space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <input className="rounded-md border bg-background p-2 text-sm" aria-label={t("Periodo")} type={statistiche ? "month":"date"}
+    <BarraElenco label={t("Filtri")}>
+      <input className="h-8 rounded-md border bg-background px-2 text-xs" aria-label={t("Periodo")} type={statistiche ? "month":"date"}
         value={statistiche ? giorno.slice(0,7) : giorno} onChange={e=>{
           const v = e.currentTarget.value;
           if (v && e.currentTarget.validity.valid) onGiorno(statistiche ? v+"-01" : v);
         }}/>
-      <select aria-label={t("Commerciale")} className="max-w-full rounded-md border bg-background p-2 text-sm"
+      <select aria-label={t("Commerciale")} className="h-8 min-w-0 max-w-full rounded-md border bg-background px-2 text-xs"
         value={gruppi.has(filtro)?filtro:""} onChange={e=>setFiltro(e.target.value)}>
         <option value="">{t("Tutti i commerciali")}</option>
         {elenco.map(([id,g])=><option key={id} value={id}>{g.nome}</option>)}
       </select>
-    </div>
+    </BarraElenco>
     {statistiche ? <>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {metriche.map(([nome,n])=><div key={nome} className="rounded-lg border bg-card p-3">
-          <div className="text-sm text-muted-foreground">{t(nome)}</div><strong className="text-xl tabular-nums">{n}</strong>
+          <div className="text-sm text-muted-foreground">{t(nome)}</div><strong className={`text-xl tabular-nums ${DA_FARE.has(nome) && Number(n) > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]"}`}>{n}</strong>
         </div>)}
       </div>
       <p className="text-xs text-muted-foreground">{t("Stato attuale degli appuntamenti del mese. Venduto sui chiusi considera solo Venduto e Perso. Gli stati non attestano contratti o fatturato.")}</p>

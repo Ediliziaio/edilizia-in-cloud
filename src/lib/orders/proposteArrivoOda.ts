@@ -1,3 +1,5 @@
+import { testoDelNumero } from "@/lib/parseDecimalIT";
+
 export type RigaArrivo = { id: string; sku: string | null; description: string | null };
 export type ArticoloArrivo = { id: string; name: string | null; internal_code: string | null; barcode: string | null };
 export type VoceEstratta = { description?: string | null; quantity?: number | string | null; code?: string | null };
@@ -43,7 +45,7 @@ export function proponiQuantitaEstratte(righe: RigaArrivo[], residuo: Record<str
     if (usate.has(id) || q > (residuo[id] ?? 0)) { conflitti.add(id); quantita[id] = "0"; continue; }
     if (conflitti.has(id)) continue;
     usate.add(id);
-    quantita[id] = String(q);
+    quantita[id] = testoDelNumero(q);
   }
   return { quantita, abbinate: [...usate].filter(id => !conflitti.has(id)).length };
 }

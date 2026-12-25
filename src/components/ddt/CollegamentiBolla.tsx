@@ -12,6 +12,7 @@ import {
 import type { BollaLetta } from "@/lib/ddt/importBolle";
 import type { RigaOrdine } from "@/lib/ddt/abbinaRigheOrdine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { RigaApribile } from "@/components/ui/riga-apribile";
 export function CollegamentiBolla({
   bolla,
   companyId,
@@ -97,12 +98,12 @@ export function CollegamentiBolla({
       className="rounded-lg border bg-muted/20 p-3"
       open={!!bolla.purchaseOrderId}
     >
-      <summary className="cursor-pointer text-xs font-medium">
+      <RigaApribile className="text-xs font-medium">
         {t("Associazioni suggerite e confronto con l’OdA")}
         {bolla.purchaseOrderId
           ? ` ${t("· ordine collegato")}`
           : ` ${t("· {n} proposte", { n: proposte.commesse.length + proposte.oda.length })}`}
-      </summary>
+      </RigaApribile>
       <div className="mt-3 space-y-3 text-xs">
         {(commesse.isError || oda.isError || righe.isError) && (
           <p role="alert">

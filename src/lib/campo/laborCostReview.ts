@@ -16,7 +16,7 @@ export interface LaborReport {
   id: string; company_id: string; order_id: string; user_id: string; data_lavoro: string;
   stato: string | null; approvato?: boolean | null; updated_at: string;
   ore_lavorate: number | string | null; ore_straordinario?: number | string | null;
-  presenze?: unknown;
+  presenze?: unknown; ufficio_employee_id?: string | null;
 }
 type Numeric = number | string | null | undefined;
 function numeric(value: Numeric): number | null {
@@ -98,7 +98,10 @@ export function reportParticipants(report: LaborReport, employees: LaborEmployee
       employee,
     };
   });
-  const matches = employees.filter(e => e.user_id === report.user_id);
+  // Nei rapportini personali caricati dall’ufficio l’autore può essere diverso dal lavoratore.
+  const matches = report.ufficio_employee_id
+    ? employees.filter(e=>e.id===report.ufficio_employee_id)
+    : employees.filter(e => !!report.user_id && e.user_id === report.user_id);
   const employee = matches.length === 1 ? matches[0] : undefined;
   const ordinary = numeric(report.ore_lavorate), extra = numeric(report.ore_straordinario ?? 0);
   return [{

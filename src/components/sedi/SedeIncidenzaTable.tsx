@@ -1,8 +1,8 @@
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { useSediAnalytics } from '@/hooks/useSediAnalytics'
 import { useSedeFilter } from '@/store/sedeFilterStore'
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { tonoMargine } from '@/lib/cruscottoMargine'
+import { PillolaVariazione } from '@/components/charts/grafici/comune'
 
 function formatCurrency(v: number) {
   return new Intl.NumberFormat(intlCampo(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(v)
@@ -11,30 +11,12 @@ function formatPercent(v: number) {
   return `${v.toFixed(1)}%`
 }
 
-function DeltaBadge({ delta }: { delta: number }) {
-  if (delta > 2)
-    return (
-      <Badge className="bg-green-100 text-green-700 gap-1 hover:bg-green-100">
-        <TrendingUp className="h-3 w-3" />+{delta.toFixed(1)}%
-      </Badge>
-    )
-  if (delta < -2)
-    return (
-      <Badge className="bg-red-100 text-red-700 gap-1 hover:bg-red-100">
-        <TrendingDown className="h-3 w-3" />{delta.toFixed(1)}%
-      </Badge>
-    )
-  return (
-    <Badge className="bg-gray-100 text-gray-600 gap-1 hover:bg-gray-100">
-      <Minus className="h-3 w-3" />{delta.toFixed(1)}%
-    </Badge>
-  )
-}
-
-export function SedeIncidenzaTable() {
+/** `periodo`: quello scelto nella pagina; senza, quello del filtro sedi. */
+export function SedeIncidenzaTable({ periodo: scelto }: { periodo?: { da: string; a: string } } = {}) {
   const t = useT();
-  const { sediSelezionate, periodo } = useSedeFilter()
-  const { data, isLoading } = useSediAnalytics({ da: periodo.da, a: periodo.a })
+  const { sediSelezionate, periodo: delFiltro } = useSedeFilter()
+  const { da, a } = scelto ?? delFiltro
+  const { data, isLoading } = useSediAnalytics({ da, a })
 
   const sedi = (data?.sedi ?? [])
     .filter((s) => sediSelezionate.length === 0 || sediSelezionate.includes(s.sede_id))
@@ -51,56 +33,36 @@ export function SedeIncidenzaTable() {
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto">
       <table className="w-full text-sm">
-        <thead className="bg-eic-navy text-white">
+        <thead className="border-b text-xs text-muted-foreground">
           <tr>
-            <th className="p-3 text-left">{t("Sede")}</th>
-            <th className="p-3 text-right">{t("Ricavi")}</th>
-            <th className="p-3 text-right">{t("Margine")}</th>
-            <th className="p-3 text-right">{t("Marg. %")}</th>
-            <th className="p-3 text-right">{t("Inc. Ricavi")}</th>
-            <th className="p-3 text-right">{t("Inc. Margine")}</th>
-            <th className="p-3 text-center">{t("Delta")}</th>
+            <th className="px-2 py-2 text-left font-semibold">{t("Sede")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Ricavi")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Margine")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Marg. %")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Inc. Ricavi")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Inc. Margine")}</th>
+            <th className="px-2 py-2 text-right font-semibold">{t("Delta")}</th>
           </tr>
         </thead>
-        <tbody>
-          {sedi.map((s, i) => (
-            <tr key={s.sede_id} className={i % 2 === 0 ? 'bg-white' : 'bg-slate-50'}>
-              <td className="p-3">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="w-3 h-3 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: s.colore }}
-                  />
-                  <span className="font-medium">{s.nome}</span>
-                  <span className="text-xs text-muted-foreground capitalize">{s.tipo}</span>
-                </div>
-              </td>
-              <td className="p-3 text-right font-mono">{formatCurrency(s.ricavi)}</td>
-              <td className="p-3 text-right font-mono">{formatCurrency(s.margine)}</td>
-              <td className="p-3 text-right">
-                <span
-                  className={
-                    s.margine_pct >= 35
-                      ? 'text-green-600 font-semibold'
-                      : s.margine_pct >= 20
-                        ? 'text-amber-600 font-semibold'
-                        : 'text-red-600 font-semibold'
-                  }
-                >
-                  {formatPercent(s.margine_pct)}
+        <tbody className="divide-y divide-border/60">
+          {sedi.map((s) => (
+            <tr key={s.sede_id}>
+              <td className="px-2 py-2">
+                <span className="flex items-center gap-2">
+                  <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.colore }} />
+                  <span className="font-semibold">{s.nome}</span>
+                  <span className="text-xs capitalize text-muted-foreground">{s.tipo}</span>
                 </span>
               </td>
-              <td className="p-3 text-right text-muted-foreground">
-                {formatPercent(s.incidenza_ricavi)}
-              </td>
-              <td className="p-3 text-right text-muted-foreground">
-                {formatPercent(s.incidenza_margine)}
-              </td>
-              <td className="p-3 text-center">
-                <DeltaBadge delta={s.delta_incidenza} />
-              </td>
+              <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(s.ricavi)}</td>
+              <td className="px-2 py-2 text-right tabular-nums">{formatCurrency(s.margine)}</td>
+              {/* Le fasce uniche del margine (0, 10, 25): qui erano 35 e 20. */}
+              <td className={`px-2 py-2 text-right font-bold tabular-nums ${tonoMargine(s.margine_pct).testo}`}>{formatPercent(s.margine_pct)}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatPercent(s.incidenza_ricavi)}</td>
+              <td className="px-2 py-2 text-right tabular-nums text-muted-foreground">{formatPercent(s.incidenza_margine)}</td>
+              <td className="px-2 py-2 text-right"><PillolaVariazione pct={s.delta_incidenza} unita=" pt" neutra={Math.abs(s.delta_incidenza) <= 2} /></td>
             </tr>
           ))}
         </tbody>

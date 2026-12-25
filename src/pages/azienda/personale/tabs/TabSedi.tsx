@@ -1,3 +1,6 @@
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { lazy, Suspense, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -16,7 +19,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import type { HrSede } from "@/types/hr";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -41,27 +43,18 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-} from "@/components/ui/sheet";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
-  Plus,
+
   MapPin,
   Navigation,
-  CircleDot,
-  Users,
   Search,
   MoreHorizontal,
-  Pencil,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -73,6 +66,10 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { useHrSiteReferences } from "@/hooks/useHrSiteReferences";
 import { fetchHrSiteEditContext, type HrSiteEditRecord } from "@/lib/authorization/api";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
+
+const COLONNE = "md:grid md:grid-cols-[minmax(0,1.8fr)_11rem_13rem_2.25rem]";
+
 const HrSedeMap = lazy(() => import("@/components/hr/HrSedeMap"));
 
 function GpsPreview({
@@ -96,25 +93,12 @@ function GpsPreview({
     );
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-3 rounded-xl border border-blue-100 bg-blue-50 p-3">
-        <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-blue-400 bg-blue-100/60">
-          <span className="h-2 w-2 rounded-full bg-orange-500" />
-        </div>
-        <div>
-          <p className="text-sm font-medium text-blue-900">
-            {t("Raggio {valore} m dal punto GPS", {
-              valore: Math.round(Number(radius)),
-            })}
-          </p>
-          <p className="text-xs text-blue-700">
-            {parseGpsCoordinate(lat).toFixed(6)},{" "}
-            {parseGpsCoordinate(lng).toFixed(6)}
-          </p>
-          <p className="text-[11px] text-muted-foreground">
-            {t("Schema indicativo, non cartografico")}
-          </p>
-        </div>
-      </div>
+      <p className="text-sm">
+        {t("Raggio {valore} m dal punto GPS", { valore: Math.round(Number(radius)) })}{" "}
+        <span className="text-xs text-muted-foreground">
+          {parseGpsCoordinate(lat).toFixed(6)}, {parseGpsCoordinate(lng).toFixed(6)}
+        </span>
+      </p>
       {showMap ? (
         <Suspense
           fallback={
@@ -178,6 +162,7 @@ function SediContent() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
+  const [importaAperto, setImportaAperto] = useState(false);
   const shown = sedi.filter(
     (s) =>
       (!search.trim() ||
@@ -213,69 +198,56 @@ function SediContent() {
     catch { setEditLoadError(true); }
     finally { setEditLoadId(null); }
   }
+  const senzaArea = sedi.filter((s) => !hasValidGps(s)).length;
+  const quantePersone = (id: string) => {
+    if (!access.people) return "—";
+    if (people.isLoading) return "…";
+    if (people.isError) return t("Non disponibili");
+    const tutte = assigned(id), attive = tutte.filter((p) => p.attivo).length, altre = tutte.length - attive;
+    if (!tutte.length) return t("Nessuna");
+    return [String(attive), altre > 0 && (altre === 1 ? t("1 non attiva") : t("{n} non attive", { n: altre }))].filter(Boolean).join(" · ");
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight">
-            {t("Sedi e aree di timbratura")}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t(
-              "Indirizzi, persone assegnate e controllo della distanza: tutto nella stessa scheda.",
-            )}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={
-              !access.import || pending || sites.isLoading || sites.isError
-            }
-            onClick={() => {
-              if (access.import) importaMut.mutate();
-            }}
-          >
-            {importaMut.isPending
-              ? t("Importazione…")
-              : t("Importa sedi mancanti")}
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (access.create) { setEditSede(null); setShowNew(true); }
-            }}
-            disabled={!access.create || sites.isError}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t("Nuova sede")}
-          </Button>
-        </div>
-      </div>
-      {![
-        access.edit,
-        access.gps,
-        access.create,
-        access.assign,
-        access.import,
-        access.delete,
-      ].some(Boolean) && (
-        <p className="text-sm text-muted-foreground">
-          {t("Consultazione in sola lettura.")}
-        </p>
+    <div className="space-y-3">
+      <ComandiPagina
+        altre={access.import ? [{ etichetta: t("Importa sedi mancanti"), icona: Download, onSelect: () => setImportaAperto(true), disabled: pending || sites.isLoading || sites.isError }] : undefined}
+        nuovo={access.create ? { etichetta: t("Nuova sede"), breve: t("Nuova"), onClick: () => setShowNew(true), disabled: sites.isError } : undefined}
+      />
+      {!sites.isError && (
+        <OperationalSummary compatto fascia label={t("Sedi")} title={t("Riepilogo")} icon={MapPin}>
+          <OperationalSummaryMetric tone="blue" label={t("Tutte le sedi")} value={sedi.length} isLoading={sites.isLoading} active={filter === "all"} onClick={() => setFilter("all")} />
+          <OperationalSummaryMetric tone="blue" label={t("Attive")} value={sedi.filter((s) => s.attiva).length} isLoading={sites.isLoading} active={filter === "active"} onClick={() => setFilter("active")} />
+          <OperationalSummaryMetric tone="orange" label={t("Area da impostare")} value={senzaArea} isLoading={sites.isLoading} active={filter === "missing"} onClick={() => setFilter("missing")} />
+        </OperationalSummary>
       )}
-      <details className="text-xs text-muted-foreground">
-        <summary className="cursor-pointer">
-          {t("Come si collega alle Sedi aziendali?")}
-        </summary>
-        <p className="mt-2 max-w-3xl leading-relaxed">
-          {t(
-            "Le sedi HR e le Sedi aziendali nelle Impostazioni sono ancora due anagrafiche distinte. L’importazione aggiunge soltanto i nomi mancanti: non aggiorna indirizzi o GPS già presenti e non è una sincronizzazione automatica.",
-          )}
-        </p>
-      </details>
+      {sedi.length > 0 && (
+        <BarraElenco label={t("Filtri")}>
+          <div className={RICERCA_ELENCO}>
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <Input
+              aria-label={t("Cerca sede")}
+              placeholder={t("Cerca sede, città o indirizzo…")}
+              className="h-8 pl-8 text-xs"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <UniformSelect
+            aria-label={t("Filtra sedi")}
+            className="h-8 w-auto max-w-[180px] text-xs"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          >
+            <option value="all">{t("Tutte le sedi")}</option>
+            <option value="active">{t("Attive")}</option>
+            <option value="inactive">{t("Disattivate")}</option>
+            <option value="missing">{t("Area da impostare")} ({senzaArea})</option>
+            <option value="gps">{t("Area impostata")}</option>
+          </UniformSelect>
+        </BarraElenco>
+      )}
+      {!canEdit && <p className="text-sm text-muted-foreground">{t("Consultazione in sola lettura.")}</p>}
       {!access.view ? (
         <div className="space-y-3">
           <p role="status" className="rounded-xl border p-5">
@@ -317,52 +289,8 @@ function SediContent() {
         </p>
       ) : (
         <>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-xl border border-blue-100 bg-blue-50/50 px-4 py-3 text-sm">
-            <span>
-              <strong>{sedi.length}</strong> {t("sedi configurate")}
-            </span>
-            <span>
-              <strong>{sedi.filter((s) => s.attiva).length}</strong>{" "}
-              {t("attive")}
-            </span>
-            <span className="text-orange-800">
-              <strong>
-                {sedi.filter((s) => s.attiva && !hasValidGps(s)).length}
-              </strong>{" "}
-              {t("attive con GPS da completare")}
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3">
-            <div className="relative min-w-48 flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-              <Input
-                aria-label={t("Cerca sede")}
-                placeholder={t("Cerca sede, città o indirizzo…")}
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <UniformSelect
-              aria-label={t("Filtra sedi")}
-              className="h-10 max-w-full rounded-md border bg-white px-3 text-sm"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            >
-              <option value="all">{t("Tutte le sedi")}</option>
-              <option value="active">{t("Attive")}</option>
-              <option value="inactive">{t("Disattivate")}</option>
-              <option value="missing">{t("GPS da completare")}</option>
-              <option value="gps">{t("GPS configurato")}</option>
-            </UniformSelect>
-            {(search || filter !== "all") && (
-              <Button variant="ghost" onClick={reset}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
-          </div>
           {people.isError && (
-            <p role="alert" className="text-sm text-orange-700">
+            <p role="alert" className="text-sm text-orange-700 dark:text-orange-300">
               {t("Persone assegnate non disponibili.")}{" "}
               <button onClick={() => people.refetch()} className="underline">
                 {t("Riprova caricamento persone")}
@@ -391,171 +319,75 @@ function SediContent() {
               </Button>
             </div>
           ) : (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {shown.map((sede) => {
-                const persons = assigned(sede.id);
-                const active = persons.filter((p) => p.attivo).length;
-                return (
-                  <Card
-                    key={sede.id}
-                    className="rounded-2xl border-slate-200 shadow-sm"
-                  >
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex min-w-0 gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-                            <MapPin className="h-5 w-5" />
-                          </span>
-                          <div className="min-w-0">
-                            <h3 className="break-words font-semibold">
-                              {sede.nome}
-                            </h3>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                              {sede.indirizzo || t("Indirizzo da completare")}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {[sede.cap, sede.citta, sede.provincia]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          </div>
-                        </div>
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <div className={cn(COLONNE, "hidden items-center gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground")}>
+                <span>{t("Sede")}</span><span>{t("Area di timbratura")}</span><span>{t("Persone")}</span><span />
+              </div>
+              <ul className="divide-y">
+                {shown.map((sede) => {
+                  const persone = assigned(sede.id).length;
+                  const eliminabile = access.delete && !pending && (access.scoped || people.isSuccess && persone === 0);
+                  return (
+                    <li key={sede.id} className={cn(COLONNE, "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm")}>
+                      <button
+                        type="button"
+                        className="min-w-0 flex-1 basis-3/4 text-left"
+                        aria-label={t("Dettagli sede {nome}", { nome: String(sede.nome ?? "") })}
+                        onClick={() => setDetailsId(sede.id)}
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="truncate font-medium hover:underline">{sede.nome}</span>
+                          {!sede.attiva && <span className="shrink-0 text-xs text-muted-foreground">{t("Disattivata")}</span>}
+                        </span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {[sede.indirizzo, [sede.cap, sede.citta, sede.provincia].filter(Boolean).join(" ")].filter(Boolean).join(" · ") || t("Indirizzo da completare")}
+                        </span>
+                      </button>
+                      {hasValidGps(sede)
+                        ? <span className="max-md:order-2 max-md:text-xs">{t("Entro {n} m", { n: sede.raggio_mt })}</span>
+                        : <span className="text-orange-700 dark:text-orange-300 max-md:order-2 max-md:text-xs">{t("Da impostare")}</span>}
+                      <span className="max-md:order-3 max-md:text-xs"><span className="md:hidden">{t("Persone")}: </span>{quantePersone(sede.id)}</span>
+                      {needsTargets ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              aria-label={t("Azioni sede {nome}", {
+                            <Button variant="ghost" size="icon" className="h-8 w-8 max-md:order-1" aria-label={t("Azioni sede {nome}", {
                                 nome: String(sede.nome ?? ""),
-                              })}
-                            >
+                              })}>
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                              disabled={!canEdit}
-                              onSelect={() => setEditSede(sede)}
-                            >
-                              {t("Modifica o disattiva")}
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              className="text-destructive"
-                              disabled={
-                                !access.delete ||
-                                pending ||
-                                people.isLoading ||
-                                (!access.scoped && people.isError) ||
-                                persons.length > 0
-                              }
-                              onSelect={() => setDeleteId(sede.id)}
-                            >
-                              {t("Elimina sede non assegnata")}
+                            {canEdit && <DropdownMenuItem onSelect={() => setEditSede(sede)}>{t("Modifica")}</DropdownMenuItem>}
+                            {access.assign && <DropdownMenuItem disabled={!people.isSuccess || assignMut.isPending} onSelect={() => {setAssignmentPeople({}); setAssignmentSite(sede);}}>{t("Assegna personale")}</DropdownMenuItem>}
+                            <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={!eliminabile} onSelect={() => setDeleteId(sede.id)}>
+                              {persone > 0 ? t("Elimina (prima sposta le persone)") : t("Elimina")}
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </div>
-                      <div className="my-4 flex flex-wrap gap-2">
-                        <Badge
-                          variant="outline"
-                          className={
-                            sede.attiva
-                              ? "border-blue-200 bg-blue-50 text-blue-800"
-                              : "text-muted-foreground"
-                          }
-                        >
-                          {sede.attiva ? t("Sede attiva") : t("Disattivata")}
-                        </Badge>
-                        <Badge
-                          variant="outline"
-                          className={
-                            hasValidGps(sede)
-                              ? "text-blue-700"
-                              : "border-orange-200 bg-orange-50 text-orange-800"
-                          }
-                        >
-                          {hasValidGps(sede)
-                            ? t("GPS configurato")
-                            : t("Area timbratura da configurare")}
-                        </Badge>
-                      </div>
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-xs text-muted-foreground">
-                        <p className="flex items-center gap-1.5">
-                          <Users className="h-4 w-4" />
-                          {!access.people
-                            ? t("Persone non disponibili")
-                            : people.isLoading
-                              ? t("Caricamento persone…")
-                              : people.isError
-                                ? t("Persone non disponibili")
-                                : `${active} ${active === 1 ? "persona attiva" : "persone attive"}${persons.length > active ? ` · ${persons.length - active} ${persons.length - active === 1 ? "inattiva" : "inattive"}` : ""}`}
-                        </p>
-                        <p className="flex items-center gap-1">
-                          <CircleDot className="h-3.5 w-3.5" />
-                          {t("Raggio")} {sede.raggio_mt} m
-                        </p>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {access.assign && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={people.isLoading || people.isError}
-                            onClick={() => {
-                              setAssignmentSite(sede);
-                              setAssignmentPeople({});
-                            }}
-                          >
-                            {t("Assegna personale")}
-                          </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setDetailsId(sede.id)}
-                          aria-label={t("Dettagli sede {nome}", {
-                            nome: String(sede.nome ?? ""),
-                          })}
-                        >
-                          {t("Persone e area GPS")}
-                        </Button>
-                        {canEdit && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => setEditSede(sede)}
-                            aria-label={t("Configura sede {nome}", {
-                              nome: String(sede.nome ?? ""),
-                            })}
-                          >
-                            <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                            {t("Configura")}
-                          </Button>
-                        )}
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
+                      ) : <span />}
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
         </>
       )}
-      <Sheet
+      <Dialog
         open={!!selected}
         onOpenChange={(open) => {
           if (!open) setDetailsId(null);
         }}
       >
-        <SheetContent className="overflow-y-auto sm:max-w-lg">
-          <SheetHeader>
-            <SheetTitle>{selected?.nome}</SheetTitle>
-            <SheetDescription>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{selected?.nome}</DialogTitle>
+            <DialogDescription>
               {t("Persone assegnate e area di timbratura")}
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
           {selected && (
-            <div className="mt-6 space-y-6">
+            <div className="space-y-6">
               <div>
                 <p className="text-sm">
                   {[selected.indirizzo, selected.citta, selected.provincia]
@@ -604,20 +436,22 @@ function SediContent() {
                 )}
               </div>
               {canEdit && (
-                <Button
-                  onClick={() => {
-                    setEditSede(selected);
-                    setDetailsId(null);
-                  }}
-                >
-                  {t("Modifica configurazione")}
-                </Button>
+                <DialogFooter>
+                  <Button
+                    onClick={() => {
+                      setEditSede(selected);
+                      setDetailsId(null);
+                    }}
+                  >
+                    {t("Modifica")}
+                  </Button>
+                </DialogFooter>
               )}
             </div>
           )}
-        </SheetContent>
-      </Sheet>
-      {(showNew || editSede && (access.view || canEdit)) && (
+        </DialogContent>
+      </Dialog>
+      {(showNew && access.create || editSede && (access.view || canEdit)) && (
         <SedeDialog
           sede={editSede}
           onClose={() => {
@@ -630,6 +464,22 @@ function SediContent() {
           canEditGps={access.gps && (!editSede || Object.hasOwn(editSede, "lat"))}
         />
       )}
+      <AlertDialog open={access.import && importaAperto} onOpenChange={(open) => { if (!importaMut.isPending) setImportaAperto(open); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("Importare le sedi mancanti?")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("Copia qui le sedi delle Impostazioni che non ci sono ancora, con il loro indirizzo. Quelle già presenti non cambiano, e le modifiche future vanno fatte in tutti e due i posti.")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={importaMut.isPending}>{t("Annulla")}</AlertDialogCancel>
+            <Button disabled={!access.import || importaMut.isPending} onClick={() => importaMut.mutate(undefined, { onSettled: () => setImportaAperto(false) })}>
+              {importaMut.isPending ? t("Importazione…") : t("Importa")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={!!deleteId}
         onOpenChange={(open) => {
@@ -851,12 +701,12 @@ function SedeDialog({
   function submit() {
     if (!canEdit || pending) return;
     const validation = !nome.trim()
-      ? "Il nome è obbligatorio"
+      ? t("Il nome è obbligatorio")
       : canEditGps
         ? validateSedeGps(lat, lng, radius)
         : null;
     if (validation) {
-      setError(validation);
+      setError(t(validation));
       return;
     }
     setError("");
@@ -881,9 +731,7 @@ function SedeDialog({
     const options = {
       onSuccess: onClose,
       onError: () =>
-        setError(
-          "Salvataggio non riuscito. I dati inseriti sono ancora qui; riprova.",
-        ),
+        setError(t("Salvataggio non riuscito. I dati inseriti sono ancora qui; riprova.")),
     };
     if (sede) updateMut.mutate({ id: sede.id, ...payload }, options);
     else createMut.mutate(payload, options);
@@ -935,7 +783,7 @@ function SedeDialog({
             disabled={!canEditDetails || pending}
             className="min-w-0 space-y-4"
           >
-            {field("hr-sede-nome", "Nome sede *", nome, setNome, {
+            {field("hr-sede-nome", t("Nome sede *"), nome, setNome, {
               maxLength: 180,
             })}
             <div>
@@ -978,7 +826,7 @@ function SedeDialog({
                   maxLength: 2,
                 },
               )}
-              {field("hr-sede-cap", "CAP", cap, setCap, { maxLength: 5 })}
+              {field("hr-sede-cap", t("CAP"), cap, setCap, { maxLength: 5 })}
             </div>
           </fieldset>}
           {(!sede || canEditGps || canView && Object.hasOwn(sede, "lat")) && <fieldset
@@ -1006,18 +854,18 @@ function SedeDialog({
               )}
             </p>
             <div className="grid grid-cols-2 gap-3">
-              {field("hr-sede-lat", "Latitudine", lat, setLat, {
+              {field("hr-sede-lat", t("Latitudine"), lat, setLat, {
                 inputMode: "decimal",
                 placeholder: "45.464200",
               })}
-              {field("hr-sede-lng", "Longitudine", lng, setLng, {
+              {field("hr-sede-lng", t("Longitudine"), lng, setLng, {
                 inputMode: "decimal",
                 placeholder: "9.190000",
               })}
             </div>
             {field(
               "hr-sede-raggio",
-              "Raggio consentito (metri)",
+              t("Raggio consentito (metri)"),
               radius,
               setRadius,
               { type: "number", min: 10, max: 5000 },

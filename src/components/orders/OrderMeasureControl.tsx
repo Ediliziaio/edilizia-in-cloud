@@ -64,7 +64,7 @@ const COLONNE =
   "id, updated_at, name, riferimento, quantity, unita_misura, sfrido, purchase_price, costo_stimato_iniziale, product_code, axis_selections, misure_preventivo, misure_rilevate, misure_da_ordinare, measure_status, measure_variance, misura_tipo, misura_forma, gioco_posa_mm";
 
 const STATUS: Record<string, { label: string; color: string }> = {
-  da_rilevare: { label: "Da rilevare", color: "bg-amber-100 text-amber-700 border-amber-300" },
+  da_rilevare: { label: "Da rilevare", color: "bg-orange-50 text-orange-800 border-orange-200" },
   rilevato: { label: "Rilevata", color: "bg-blue-100 text-blue-700 border-blue-300" },
   confermato: { label: "Confermata", color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
 };
@@ -277,7 +277,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               disabled={conferma.isPending}
               onClick={() => confermaUnaVolta(selezionate.length ? selezionate : daConfermare.map((i) => i.id))}
             >
-              {conferma.isPending ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-4 w-4" />}
+              {conferma.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
               {t((selezionate.length || daConfermare.length) === 1 ? "Conferma {n} misura" : "Conferma {n} misure", { n: selezionate.length || daConfermare.length })}
             </Button>
           )}
@@ -287,7 +287,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
           <span>{t("Soglia scarto:")} <strong className="tabular-nums">{soglia} mm</strong></span>
           {puoConfermare && (
             <Button variant="ghost" size="sm" className="ml-auto h-9 px-2 text-xs" onClick={() => setImpostazioni({ gioco: String(gioco), soglia: String(soglia) })}>
-              <Settings2 className="mr-1 h-3.5 w-3.5" /> {t("Cambia")}
+              <Settings2 className="h-3.5 w-3.5" /> {t("Cambia")}
             </Button>
           )}
         </div>
@@ -303,7 +303,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
           const costoCambiato = item.costo_stimato_iniziale != null && item.costo_stimato_iniziale !== item.purchase_price;
           const fornituraDaRivedere = fornituraDaVerificare(item);
           return (
-            <div key={item.id} className={`rounded-lg border p-3 ${scarto.oltreSoglia ? "border-amber-400 bg-amber-50/40" : ""}`}>
+            <div key={item.id} className={`rounded-lg border p-3 ${scarto.oltreSoglia ? "border-orange-200 bg-card" : ""}`}>
               <div className="flex items-start justify-between gap-2">
                 <div className="flex min-w-0 items-start gap-2">
                   {puoConfermare && item.measure_status === "rilevato" && (
@@ -341,7 +341,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               </dl>
 
               {cambiate.length > 0 && (
-                <p className={`mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] ${scarto.oltreSoglia ? "font-medium text-amber-800" : "text-muted-foreground"}`}>
+                <p className={`mt-1.5 flex flex-wrap items-center gap-x-2 text-[11px] ${scarto.oltreSoglia ? "font-medium text-orange-800" : "text-muted-foreground"}`}>
                   {scarto.oltreSoglia && <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />}
                   {cambiate.map(([k, v]) => `${NOME_ASSE[k as AsseMisura] ? t(NOME_ASSE[k as AsseMisura]) : k} ${v.delta! > 0 ? "+" : ""}${v.delta}`).join(" · ")}
                   {scarto.oltreSoglia ? ` · ${t("oltre soglia")}` : ""}
@@ -354,7 +354,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               )}
 
               {fornituraDaRivedere && (
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-amber-900">
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-orange-800">
                   {t("Verifica il codice e il costo con il fornitore per le misure confermate.")}
                   {canEditOrders && canViewCosts && !solaLettura && (
                     <Button size="sm" variant="outline" onClick={() => setRevisione({
@@ -366,13 +366,13 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {puoScrivere && (
                   <Button size="sm" variant="outline" className="min-h-9 text-xs" onClick={() => openEdit(item)}>
-                    <Pencil className="mr-1 h-3 w-3" />
+                    <Pencil className="h-3 w-3" />
                     {item.misure_rilevate ? t("Modifica misure") : t("Rileva misure")}
                   </Button>
                 )}
                 {puoConfermare && item.measure_status === "rilevato" && (
                   <Button size="sm" variant="outline" className="min-h-9 text-xs" disabled={conferma.isPending} onClick={() => confermaUnaVolta([item.id])}>
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> {t("Conferma")}
+                    <CheckCircle2 className="h-3 w-3" /> {t("Conferma")}
                   </Button>
                 )}
                 {quantitaRiga && (
@@ -400,7 +400,7 @@ export function OrderMeasureControl({ orderId, onProponiVariante }: { orderId: s
         })}
 
         {oltreSoglia.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-card p-3 text-xs">
             <span>
               {oltreSoglia.length === 1 ? t("1 posizione oltre soglia: il prezzo al cliente non cambia da solo.") : t("{n} posizioni oltre soglia: il prezzo al cliente non cambia da solo.", { n: oltreSoglia.length })}
             </span>

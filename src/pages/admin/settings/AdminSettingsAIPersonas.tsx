@@ -1,25 +1,22 @@
 /**
- * AdminSettingsAIPersonas — Coordinatore SuperAdmin per le 18 personas AI cliente.
- *
- * Sezioni:
- *   1. Guida visiva delle 18 personas cliente raggruppate per categoria
- *   2. Editor system prompt + tier modello + tool whitelist
- *   3. Mapping ruoli applicativi che possono accedervi
- *
- * Solo super_admin (RLS protegge ai_personas).
+ * Gli assistenti AI che le aziende trovano nella loro chat (`ai_personas`): istruzioni, fascia di modello e ruoli che li
+ * possono usare. Solo super admin (RLS). Gli assistenti del team sono un'altra cosa e stanno in Operativo.
  */
-
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -28,12 +25,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
-import {
-  Wallet, Calculator, FileText, BookOpen, HardHat, Construction, Ruler,
-  ShoppingCart, TrendingUp, Briefcase, UserCheck, Headphones, Megaphone,
-  Users, ShieldCheck, Scale, Crown, Brain, Bot, Sparkles, Pencil, Search,
-} from "lucide-react";
+import { Pencil } from "lucide-react";
 
 interface Persona {
   id: string;
@@ -61,58 +53,32 @@ interface TierMini {
   customer_label: string;
 }
 
-const ICON_MAP: Record<string, typeof Bot> = {
-  Wallet, Calculator, FileText, BookOpen, HardHat, Construction, Ruler,
-  ShoppingCart, TrendingUp, Briefcase, UserCheck, Headphones, Megaphone,
-  Users, ShieldCheck, Scale, Crown, Brain, Bot,
-};
-
 const CATEGORY_LABEL: Record<string, string> = {
-  finance: "Finanza & Amministrazione",
-  operations: "Operations & Cantiere",
-  sales: "Vendite & Cliente",
+  finance: "Amministrazione",
+  operations: "Cantiere",
+  sales: "Vendite",
   marketing: "Marketing",
-  hr: "Risorse Umane",
-  compliance: "Compliance & Legale",
-  client: "Front-line Cliente",
-  meta: "Executive & Sistema",
+  hr: "Personale",
+  compliance: "Norme e legale",
+  client: "Assistenza ai clienti",
+  meta: "Direzione e sistema",
 };
 
 const CATEGORY_ORDER = [
   "meta", "finance", "operations", "sales", "client", "marketing", "hr", "compliance",
 ];
 
-const COLOR_RING: Record<string, string> = {
-  emerald: "ring-emerald-200 bg-emerald-50",
-  amber:   "ring-amber-200 bg-amber-50",
-  blue:    "ring-blue-200 bg-blue-50",
-  purple:  "ring-purple-200 bg-purple-50",
-  orange:  "ring-orange-200 bg-orange-50",
-  cyan:    "ring-cyan-200 bg-cyan-50",
-  green:   "ring-green-200 bg-green-50",
-  pink:    "ring-pink-200 bg-pink-50",
-  rose:    "ring-rose-200 bg-rose-50",
-  indigo:  "ring-indigo-200 bg-indigo-50",
-  red:     "ring-red-200 bg-red-50",
-  violet:  "ring-violet-200 bg-violet-50",
-  slate:   "ring-slate-200 bg-slate-50",
-};
-
-const TIER_BADGE_COLOR: Record<string, string> = {
-  t0_nano:     "bg-slate-100 text-slate-700",
-  t1_economic: "bg-blue-100 text-blue-700",
-  t2_vision:   "bg-cyan-100 text-cyan-700",
-  t3_balanced: "bg-violet-100 text-violet-700",
-  t4_premium:  "bg-amber-100 text-amber-700",
-  t5_deep:     "bg-rose-100 text-rose-700",
+const posto = (categoria: string) => {
+  const i = CATEGORY_ORDER.indexOf(categoria);
+  return i < 0 ? CATEGORY_ORDER.length : i;
 };
 
 export default function AdminSettingsAIPersonas() {
   const [editPersona, setEditPersona] = useState<Persona | null>(null);
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState("all");
 
-  const { data: personas, isLoading } = useQuery({
+  const { data: personas, isLoading, error } = useQuery({
     queryKey: ["ai_personas"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -137,7 +103,6 @@ export default function AdminSettingsAIPersonas() {
     },
   });
 
-  // Conta personas per categoria (per filtri chip — calcolato sul totale)
   const categoryCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const p of personas ?? []) {
@@ -146,134 +111,67 @@ export default function AdminSettingsAIPersonas() {
     return counts;
   }, [personas]);
 
-  const grouped = useMemo(() => {
+  const visti = useMemo(() => {
     const q = search.toLowerCase();
-    const filtered = (personas ?? []).filter(p => {
-      if (categoryFilter && p.category !== categoryFilter) return false;
-      if (!q) return true;
-      return (
-        p.display_name.toLowerCase().includes(q) ||
-        p.short_label.toLowerCase().includes(q) ||
-        p.persona_key.toLowerCase().includes(q) ||
-        p.mission.toLowerCase().includes(q)
-      );
-    });
-    const map = new Map<string, Persona[]>();
-    for (const p of filtered) {
-      if (!map.has(p.category)) map.set(p.category, []);
-      map.get(p.category)!.push(p);
-    }
-    return CATEGORY_ORDER
-      .filter(c => map.has(c))
-      .map(c => ({ category: c, items: map.get(c)! }));
+    return (personas ?? [])
+      .filter((p) => (categoryFilter === "all" || p.category === categoryFilter)
+        && (!q || [p.display_name, p.short_label, p.persona_key, p.mission].some((t) => t.toLowerCase().includes(q))))
+      .sort((a, b) => posto(a.category) - posto(b.category) || a.sort_order - b.sort_order);
   }, [personas, search, categoryFilter]);
+  const fascia = useMemo(() => new Map((tiers ?? []).map((t) => [t.tier_key, t.tier_label])), [tiers]);
+  const tutti = personas ?? [];
 
   return (
-    <div className="space-y-6">
-      <Alert>
-        <Sparkles className="h-4 w-4" />
-        <AlertDescription>
-            <strong>Le 18 Personas AI cliente</strong> sono "esperti" virtuali che le aziende possono interpellare.
-            Ogni persona ha un <em>system prompt</em> amplificato, un tier modello consigliato e una whitelist di ruoli che possono accedervi.
-            Modifica qui i prompt customer-facing. Le 21 personas interne di Silvio Superadmin sono un sistema separato.
-        </AlertDescription>
-      </Alert>
+    <>
+      {error && <Avviso critico>Non riesco a leggere gli assistenti: {(error as Error).message}</Avviso>}
+      <NumeriPagina inAttesa={isLoading} numeri={[
+        { nome: "Assistenti", valore: tutti.length },
+        { nome: "Per le aziende", valore: tutti.filter((p) => p.enabled && !p.is_system).length, spiega: "Attivi e visibili nella chat delle aziende" },
+        { nome: "Di sistema", valore: tutti.filter((p) => p.is_system).length, spiega: "Lavorano dietro le quinte, non si possono interpellare" },
+        { nome: "Modelli costosi", valore: tutti.filter((p) => ["t4_premium", "t5_deep"].includes(p.recommended_tier_key)).length, spiega: "Usano le due fasce più care" },
+      ]} />
 
-      {/* HEADER STATS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Personas totali</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{personas?.length ?? "—"}</div>
-            <p className="text-xs text-muted-foreground">
-              {(personas ?? []).filter(p => p.enabled && !p.is_system).length} chattabili
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Categorie</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{grouped.length}</div>
-            <p className="text-xs text-muted-foreground">aree funzionali</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Tier premium</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {(personas ?? []).filter(p => ["t4_premium", "t5_deep"].includes(p.recommended_tier_key)).length}
-            </div>
-            <p className="text-xs text-muted-foreground">richiedono modelli costosi</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Sistema</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{(personas ?? []).filter(p => p.is_system).length}</div>
-            <p className="text-xs text-muted-foreground">non chattabili (interne)</p>
-          </CardContent>
-        </Card>
-      </div>
+      <BarraElenco label="Filtra gli assistenti" classeFiltri={FILTRI_A_CAPO} destra={!isLoading && <p className="flex h-8 items-center text-xs text-muted-foreground">{visti.length}{visti.length !== tutti.length ? ` di ${tutti.length}` : ""} assistenti</p>}>
+        <CampoRicerca rigaIntera etichetta="Cerca un assistente" placeholder="Nome o compito…" valore={search} onCambia={setSearch} />
+        <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+          <SelectTrigger aria-label="Area" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutte le aree</SelectItem>
+            {[...categoryCounts].sort(([a], [b]) => posto(a) - posto(b)).map(([c, n]) => <SelectItem key={c} value={c}>{CATEGORY_LABEL[c] ?? c} ({n})</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-4">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : visti.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{tutti.length ? "Nessun assistente con questi filtri." : "Nessun assistente."}</p>
+          ) : (
+            <ElencoTabella
+              nome="Assistenti delle aziende"
+              righe={visti}
+              chiave={(p) => p.id}
+              colonne={[
+                { titolo: "Assistente", cella: (p) => p.display_name, suggerimento: (p) => p.persona_key },
+                { titolo: "Ruolo", cella: (p) => p.short_label, classe: "max-w-56 truncate", suggerimento: (p) => p.short_label },
+                { titolo: "Area", cella: (p) => CATEGORY_LABEL[p.category] ?? p.category },
+                { titolo: "Stato", cella: (p) => <Stato tono={!p.enabled ? "spento" : p.is_system ? "neutro" : "buono"}>{!p.enabled ? "Spento" : p.is_system ? "Di sistema" : "Attivo"}</Stato>, telefono: "destra" },
+                { titolo: "Fascia", cella: (p) => fascia.get(p.recommended_tier_key) ?? p.recommended_tier_key },
+                { titolo: "Modello", cella: (p) => p.recommended_model || "—" },
+                { titolo: "Chi può usarlo", cella: (p) => p.allowed_roles.join(", ") || "—", classe: "max-w-56 truncate", suggerimento: (p) => p.allowed_roles.join(", ") },
+                { titolo: "Compito", cella: (p) => <TestoLungo testo={p.mission} />, telefono: "intera" },
+              ]}
+              comandi={(p) => (
+                <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Modifica ${p.display_name}`} onClick={() => setEditPersona(p)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
 
-      {/* SEARCH + CATEGORY FILTER CHIPS */}
-      <div className="space-y-3">
-        <div className="relative max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Cerca persona o nella mission…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge
-            variant={categoryFilter === null ? "default" : "outline"}
-            className="cursor-pointer hover:bg-accent"
-            onClick={() => setCategoryFilter(null)}
-          >
-            Tutte ({personas?.length ?? 0})
-          </Badge>
-          {CATEGORY_ORDER.filter(c => categoryCounts.get(c)).map(cat => (
-            <Badge
-              key={cat}
-              variant={categoryFilter === cat ? "default" : "outline"}
-              className="cursor-pointer hover:bg-accent"
-              onClick={() => setCategoryFilter(cat === categoryFilter ? null : cat)}
-            >
-              {CATEGORY_LABEL[cat] ?? cat} <span className="ml-1 opacity-60">{categoryCounts.get(cat)}</span>
-            </Badge>
-          ))}
-        </div>
-      </div>
-
-      {/* PERSONAS GROUPED BY CATEGORY */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Array.from({ length: 9 }).map((_, i) => <Skeleton key={i} className="h-44" />)}
-        </div>
-      ) : (
-        <div className="space-y-8">
-          {grouped.map(({ category, items }) => (
-            <div key={category}>
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                {CATEGORY_LABEL[category] ?? category}
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {items.map(p => (
-                  <PersonaCard
-                    key={p.id}
-                    persona={p}
-                    onEdit={() => setEditPersona(p)}
-                  />
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* EDIT DIALOG */}
       {editPersona && (
         <EditPersonaDialog
           persona={editPersona}
@@ -281,69 +179,9 @@ export default function AdminSettingsAIPersonas() {
           onClose={() => setEditPersona(null)}
         />
       )}
-    </div>
+    </>
   );
 }
-
-// ════════════════════════════════════════════════════════════════════════════
-
-function PersonaCard({ persona, onEdit }: { persona: Persona; onEdit: () => void }) {
-  const Icon = ICON_MAP[persona.icon] ?? Bot;
-  const colorClass = COLOR_RING[persona.color] ?? COLOR_RING.slate;
-  const tierClass = TIER_BADGE_COLOR[persona.recommended_tier_key] ?? "bg-slate-100";
-
-  return (
-    <Card className={cn(
-      "relative transition-all hover:shadow-md",
-      !persona.enabled && "opacity-50",
-      persona.is_system && "border-dashed"
-    )}>
-      <CardHeader className="pb-3">
-        <div className="flex items-start justify-between">
-          <div className="flex items-start gap-3">
-            <div className={cn("rounded-lg ring-2 p-2.5", colorClass)}>
-              <Icon className="h-5 w-5" />
-            </div>
-            <div>
-              <CardTitle className="text-base leading-tight">
-                {persona.display_name}
-                {persona.is_system && <Badge variant="outline" className="ml-2 text-xs">sistema</Badge>}
-              </CardTitle>
-              <CardDescription className="text-xs mt-0.5">
-                {persona.short_label}
-              </CardDescription>
-            </div>
-          </div>
-          <Button size="sm" variant="ghost" onClick={onEdit}>
-            <Pencil className="h-4 w-4" />
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-xs text-muted-foreground line-clamp-3">
-          {persona.mission}
-        </p>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge className={cn("text-xs", tierClass)}>
-            {persona.recommended_tier_key}
-          </Badge>
-          {persona.allowed_roles.slice(0, 2).map(r => (
-            <Badge key={r} variant="outline" className="text-xs">
-              {r}
-            </Badge>
-          ))}
-          {persona.allowed_roles.length > 2 && (
-            <Badge variant="outline" className="text-xs">
-              +{persona.allowed_roles.length - 2}
-            </Badge>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ════════════════════════════════════════════════════════════════════════════
 
 function EditPersonaDialog({
   persona, tiers, onClose,
@@ -380,7 +218,7 @@ function EditPersonaDialog({
       if (error) throw error;
     },
     onSuccess: () => {
-      toast.success(`Persona "${displayName}" aggiornata`);
+      toast.success(`Assistente "${displayName}" aggiornato`);
       qc.invalidateQueries({ queryKey: ["ai_personas"] });
       onClose();
     },
@@ -391,14 +229,14 @@ function EditPersonaDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Modifica persona: {persona.persona_key}</DialogTitle>
+          <DialogTitle>{persona.display_name}</DialogTitle>
           <DialogDescription>
-            Affina mission, system prompt e tier. Le modifiche entrano in vigore dalla prossima chiamata.
+            Le modifiche valgono dal prossimo messaggio, per tutte le aziende. Codice: {persona.persona_key}.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label>Nome visualizzato</Label>
               <Input value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
@@ -410,12 +248,12 @@ function EditPersonaDialog({
           </div>
 
           <div>
-            <Label>Mission (descrizione breve)</Label>
+            <Label>Compito, in breve</Label>
             <Textarea rows={2} value={mission} onChange={(e) => setMission(e.target.value)} />
           </div>
 
           <div>
-            <Label>System Prompt completo (iniettato in conversazione)</Label>
+            <Label>Istruzioni complete per il modello</Label>
             <Textarea
               rows={14}
               className="font-mono text-xs"
@@ -423,13 +261,13 @@ function EditPersonaDialog({
               onChange={(e) => setSystemPrompt(e.target.value)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              {systemPrompt.length.toLocaleString()} caratteri • ~{Math.round(systemPrompt.length / 4).toLocaleString()} token
+              {systemPrompt.length.toLocaleString("it-IT")} caratteri, circa {Math.round(systemPrompt.length / 4).toLocaleString("it-IT")} token
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label>Tier modello consigliato</Label>
+              <Label>Fascia del modello</Label>
               <Select value={tierKey} onValueChange={setTierKey}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -442,9 +280,9 @@ function EditPersonaDialog({
               </Select>
             </div>
             <div>
-              <Label>Modello specifico (override)</Label>
+              <Label>Un modello preciso, al posto della fascia</Label>
               <Input
-                placeholder="es. anthropic/claude-haiku-4.5 (lascia vuoto per usare il tier)"
+                placeholder="es. anthropic/claude-haiku-4.5, vuoto per usare la fascia"
                 value={recommendedModel}
                 onChange={(e) => setRecommendedModel(e.target.value)}
               />
@@ -452,32 +290,32 @@ function EditPersonaDialog({
           </div>
 
           <div>
-            <Label>Ruoli ammessi (CSV)</Label>
+            <Label>Chi può usarlo</Label>
             <Input
               placeholder="super_admin, owner, cfo, ..."
               value={allowedRoles}
               onChange={(e) => setAllowedRoles(e.target.value)}
             />
             <p className="text-xs text-muted-foreground mt-1">
-              Separati da virgola. Solo questi ruoli possono attivare la persona.
+              Codici dei ruoli separati da virgola: solo loro possono usare l'assistente.
             </p>
           </div>
 
           <div className="flex items-center justify-between rounded-lg border p-3">
             <div>
-              <Label>Persona abilitata</Label>
+              <Label>Attivo</Label>
               <p className="text-xs text-muted-foreground">
-                Se disabilitata, le aziende non potranno selezionarla
+                Se è spento, le aziende non lo vedono nella chat
               </p>
             </div>
-            <Switch checked={enabled} onCheckedChange={setEnabled} />
+            <Switch aria-label="Attivo" checked={enabled} onCheckedChange={setEnabled} />
           </div>
         </div>
 
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annulla</Button>
           <Button onClick={() => updateMut.mutate()} disabled={updateMut.isPending}>
-            {updateMut.isPending ? "Salvataggio…" : "Salva persona"}
+            {updateMut.isPending ? "Salvataggio…" : "Salva"}
           </Button>
         </DialogFooter>
       </DialogContent>

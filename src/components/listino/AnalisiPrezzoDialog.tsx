@@ -19,6 +19,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -27,6 +28,7 @@ import {
 import { Loader2, Plus, Trash2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { calcolaAnalisi, incidenzaFrazione, type TipoComponente } from "@/lib/listino/analisiPrezzo";
 import { unitaTariffa } from "@/lib/listino/costoTariffa";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -164,10 +166,13 @@ function AnalisiEditor({
   // Doppio tocco per eliminare: il primo chiede conferma, il secondo esegue.
   const [confermaElimina, setConfermaElimina] = useState(false);
 
+  // Un numero che non si legge resta NaN: nel totale vale 0 e non si salva niente.
   const risultato = useMemo(
-    () => calcolaAnalisi(righe, sgPct, utilePct),
+    () => calcolaAnalisi(righe, sgPct || 0, utilePct || 0),
     [righe, sgPct, utilePct],
   );
+  const illeggibile = [sgPct, utilePct, ...righe.flatMap((r) => [r.quantita, r.prezzo_unitario])].some(Number.isNaN);
+  const scritto = (n: number | null, nonSiLegge: boolean) => (nonSiLegge ? Number.NaN : n ?? 0);
 
   const aggiungiRiga = (tipo: TipoComponente) =>
     setRighe((r) => [
@@ -345,7 +350,7 @@ function AnalisiEditor({
           </p>
         )}
         {righe.map((r) => (
-          <div key={r.id} className="grid grid-cols-[130px_1fr_64px_84px_100px_36px] gap-2 items-center">
+          <div key={r.id} className="grid grid-cols-[130px_1fr_64px_84px_100px_36px] gap-2 items-start">
             <Select value={r.tipo} onValueChange={(v) => aggiorna(r.id, { tipo: v as TipoComponente })}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -366,20 +371,24 @@ function AnalisiEditor({
               onChange={(e) => aggiorna(r.id, { unita: e.target.value })}
               className="h-9"
             />
-            <Input
-              type="number" min={0} step="0.01"
-              value={Number.isFinite(r.quantita) ? r.quantita : 0}
-              onChange={(e) => aggiorna(r.id, { quantita: parseFloat(e.target.value) || 0 })}
-              className="h-9 text-right"
-              aria-label={tr("Quantità")}
-            />
-            <Input
-              type="number" min={0} step="0.01"
-              value={Number.isFinite(r.prezzo_unitario) ? r.prezzo_unitario : 0}
-              onChange={(e) => aggiorna(r.id, { prezzo_unitario: parseFloat(e.target.value) || 0 })}
-              className="h-9 text-right"
-              aria-label={tr("Prezzo unitario")}
-            />
+            <div>
+              <CampoDecimale
+                leggi={numeroScritto}
+                value={r.quantita}
+                onCommit={(n, nonSiLegge) => aggiorna(r.id, { quantita: scritto(n, nonSiLegge) })}
+                className="h-9 text-right"
+                aria-label={tr("Quantità")}
+              />
+            </div>
+            <div>
+              <CampoDecimale
+                leggi={numeroScritto}
+                value={r.prezzo_unitario}
+                onCommit={(n, nonSiLegge) => aggiorna(r.id, { prezzo_unitario: scritto(n, nonSiLegge) })}
+                className="h-9 text-right"
+                aria-label={tr("Prezzo unitario")}
+              />
+            </div>
             <Button variant="ghost" size="icon" className="h-9 w-9" onClick={() => rimuovi(r.id)} aria-label={tr("Rimuovi componente")}>
               <Trash2 className="h-4 w-4 text-muted-foreground" />
             </Button>
@@ -412,13 +421,15 @@ function AnalisiEditor({
         <div className="flex justify-between items-center">
           <span className="text-muted-foreground flex items-center gap-2">
             {tr("Spese generali")}
-            <Input
-              type="number" min={0} max={100} step="0.5"
-              value={sgPct}
-              onChange={(e) => setSgPct(parseFloat(e.target.value) || 0)}
-              className="h-7 w-16 text-right inline-block"
-              aria-label={tr("Spese generali %")}
-            />
+            <span className="w-16">
+              <CampoDecimale
+                leggi={numeroScritto}
+                value={sgPct}
+                onCommit={(n, nonSiLegge) => setSgPct(scritto(n, nonSiLegge))}
+                className="h-7 text-right"
+                aria-label={tr("Spese generali %")}
+              />
+            </span>
             %
           </span>
           <span className="tabular-nums">{formatCurrency(risultato.speseGenerali)}</span>
@@ -426,13 +437,15 @@ function AnalisiEditor({
         <div className="flex justify-between items-center">
           <span className="text-muted-foreground flex items-center gap-2">
             Utile d&apos;impresa
-            <Input
-              type="number" min={0} max={100} step="0.5"
-              value={utilePct}
-              onChange={(e) => setUtilePct(parseFloat(e.target.value) || 0)}
-              className="h-7 w-16 text-right inline-block"
-              aria-label={tr("Utile %")}
-            />
+            <span className="w-16">
+              <CampoDecimale
+                leggi={numeroScritto}
+                value={utilePct}
+                onCommit={(n, nonSiLegge) => setUtilePct(scritto(n, nonSiLegge))}
+                className="h-7 text-right"
+                aria-label={tr("Utile %")}
+              />
+            </span>
             %
           </span>
           <span className="tabular-nums">{formatCurrency(risultato.utile)}</span>
@@ -480,14 +493,14 @@ function AnalisiEditor({
         <Button variant="outline" onClick={onClose}>{tr("Chiudi")}</Button>
         <Button
           variant="secondary"
-          disabled={salvaMutation.isPending}
+          disabled={salvaMutation.isPending || illeggibile}
           onClick={() => salvaMutation.mutate(false)}
         >
           {salvaMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
           {tr("Salva analisi")}
         </Button>
         <Button
-          disabled={salvaMutation.isPending || risultato.prezzoTotale <= 0}
+          disabled={salvaMutation.isPending || illeggibile || risultato.prezzoTotale <= 0}
           onClick={() => salvaMutation.mutate(true)}
         >
           {salvaMutation.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

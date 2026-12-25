@@ -25,7 +25,7 @@ interface QuickActionsProps {
 
 const statusLabels: Record<string, string> = {
   active: "Attivo",
-  trial: "Trial",
+  trial: "In prova",
   suspended: "Sospeso",
   expired: "Scaduto",
 };
@@ -110,7 +110,7 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
     },
     onSuccess: (_, days) => {
       invalidateCompanies();
-      toast.success(`Trial esteso di ${days} giorni`);
+      toast.success(`Prova allungata di ${days} giorni`);
       setConfirmExtend(null);
     },
     onError: (error: Error) => { toast.error("Errore nell'estensione trial", { description: error.message }); setConfirmExtend(null); },
@@ -118,7 +118,7 @@ export function CompanyQuickActions({ company, permissions, onDelete }: QuickAct
 
   const statusOptions = [
     { value: "active", label: "Attivo", icon: CheckCircle },
-    { value: "trial", label: "Trial", icon: Clock },
+    { value: "trial", label: "In prova", icon: Clock },
     { value: "suspended", label: "Sospeso", icon: Pause },
     { value: "expired", label: "Scaduto", icon: XCircle },
   ].filter((s) => s.value !== company.status);

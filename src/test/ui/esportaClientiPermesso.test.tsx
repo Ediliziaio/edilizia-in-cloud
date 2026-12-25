@@ -80,7 +80,7 @@ vi.mock("@/integrations/supabase/client", () => {
   };
   const costruttore = (risposta: () => Risposta | Promise<Risposta>) => {
     const b: Record<string, unknown> = {};
-    let singola = false;
+    let singola = false, soloModuli = false;
     for (const m of [
       "select", "eq", "neq", "or", "in", "is", "not", "gte", "gt", "lte", "lt", "ilike", "like",
       "contains", "overlaps", "order", "range", "limit", "filter", "match", "textSearch", "returns",
@@ -88,11 +88,11 @@ vi.mock("@/integrations/supabase/client", () => {
     ]) {
       b[m] = () => b;
     }
-    // I preventivi classici senza source non soddisfano la query delle firme dei computi.
-    b.like = (column:string, pattern:string) => column === "source" && pattern === "modulo:computo:%"
-      ? costruttore(() => ({data:[],error:null,count:0})) : b;
+    // Nessuna riga finta è il documento di firma di un preventivatore: il database vero non la darebbe.
+    b.like = (colonna: unknown) => { if (colonna === "source") soloModuli = true; return b; };
     b.maybeSingle = b.single = () => { singola = true; return b; };
     b.then = (ok: (v: Risposta) => unknown, ko?: (e: unknown) => unknown) => Promise.resolve(risposta())
+      .then((r) => soloModuli ? { ...r, data: [] } : r)
       .then((r) => singola && Array.isArray(r.data) ? { ...r, data: r.data[0] ?? null } : r).then(ok, ko);
     return b;
   };
@@ -438,7 +438,7 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     stato.contattiTotali = 3;
     await act(async () => { await refreshCrmContacts(client, "azienda-1"); });
     await waitFor(() => expect(chip(/Con email\s*3/)).toBeTruthy());
-    expect(chip(/3 contattabili su 3/)).toBeTruthy();
+    expect(chip(/Contattabili\s*3/)).toBeTruthy();
   });
 
   it("la prima lista creata compare anche nel tab mobile, senza lasciare la pagina", async () => {
@@ -447,11 +447,11 @@ describe("Contatti: aggiornamento delle viste dopo un salvataggio", () => {
     const client = monta(<MarketingContacts />, "/azienda/marketing/contatti");
     await screen.findByRole("heading", { name: "Lead / Potenziali Clienti" });
     await waitFor(() => expect(client.getQueryData(queryKeys.contactLists.count("azienda-1"))).toBe(0));
-    await waitFor(() => expect(screen.getByRole("tab", { name: /Liste/ }).closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(true));
+    // Senza liste c'è una vista sola: la barra delle schede non compare.
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /Liste/ })).toBeNull());
     stato.listeTotali = 1;
     await act(async () => { await client.invalidateQueries({ queryKey: queryKeys.contactLists.list("azienda-1") }); });
-    const tab = await screen.findByRole("tab", { name: /Liste 1/ });
-    expect(tab.closest('[dir="ltr"]')?.classList.contains("hidden")).toBe(false);
+    expect(await screen.findByRole("tab", { name: /Liste 1/ })).toBeVisible();
   });
 });
 
@@ -524,8 +524,10 @@ describe("Contatti: «Esporta» segue «Esporta Clienti»", () => {
 describe("Opportunità: «Esporta» segue «Esporta Clienti»", () => {
   /** Apre «Altre azioni» quando i permessi sono letti (c'è «Cestino»). */
   const apriAltreAzioni = async () => {
-    apriMenu(await screen.findByRole("button", { name: "Altre azioni" }));
-    await screen.findByRole("menuitem", { name: /Cestino/ });
+    const bottone = await screen.findByRole("button", { name: "Altre azioni" });
+    // Da telefono il «⋯» è quello unico della testata, che si apre col tocco.
+    if (stato.mobile) fireEvent.click(bottone); else apriMenu(bottone);
+    await screen.findByRole(stato.mobile ? "button" : "menuitem", { name: /Cestino/ });
   };
   /** Dalla voce del menu alla finestra: formato CSV, tutte le fasi, «Esporta». */
   const esportaCsv = async () => {
@@ -583,9 +585,10 @@ describe("Opportunità: «Esporta» segue «Esporta Clienti»", () => {
     stato.mobile = true;
     stato.rigaPermessi = staff(true);
     monta(<MarketingOpportunities />, "/azienda/marketing/opportunita");
-    await waitFor(() => abilitato(screen.getByRole("button", { name: "Nuova opportunità" })));
+    await waitFor(() => abilitato(screen.getByRole("button", { name: "Aggiungi opportunità" })));
     await apriAltreAzioni();
     expect(screen.queryByRole("menuitem", { name: /Esporta/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Esporta/ })).toBeNull();
   });
 });
 

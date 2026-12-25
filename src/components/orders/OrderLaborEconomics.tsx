@@ -44,7 +44,9 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
       <p className="mt-3 text-sm text-muted-foreground">{t("Il dettaglio economico per persona e le tariffe sono riservati al personale autorizzato.")}</p>
     </section>;
   }
-  if (employees.isPending || teams.isPending) return <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento ore e costi…")}</p>;
+  if (employees.isPending || teams.isPending) return <RiquadroCommessa vista icona={<UsersRound />} titolo={t("Dipendenti e operai interni")}>
+    <p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Caricamento ore e costi…")}</p>
+  </RiquadroCommessa>;
   const retry = () => { void employees.refetch(); void teams.refetch(); void pendingReports?.refetch?.(); void cedolini.refetch(); };
   if (employees.isError || teams.isError) return <div role="alert" className="rounded-lg border p-4">
     <p>{t("Impossibile caricare tutti i costi della manodopera. Nessun totale parziale viene mostrato.")}</p>
@@ -89,12 +91,20 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
     ] : []),
     { titolo: t("Budget"), chiave: "budget", destra: true, valore: (p) => p.budget, cella: (p) => p.budget == null ? "—" : money(p.budget) },
   ];
+  /** Dove si correggono i numeri di questa tabella: sulla riga di «Colonne». */
+  const collegamenti = (
+    <nav aria-label={t("Collegamenti")} className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      {readRates && <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to="/azienda/personale?tab=profili">{t("Gestisci tariffe in Personale e HR")}</Link>}
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario#section-rapportini`}>{t("Verifica rapportini")}</Link>
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=squadra#section-statistiche`}>{t("Ore giorno per giorno")}</Link>
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=lavorazioni#section-lavorazioni`}>{t("Budget nelle lavorazioni")}</Link>
+    </nav>
+  );
   return <div id="section-manodopera-costi" className="scroll-mt-24 space-y-4">
-    <HrOreFatturabili orderId={orderId} />
-    <RiquadroCommessa
+    <RiquadroCommessa vista
       icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
       titolo={t("Dipendenti e operai interni")} conteggio={internal.people.length}
-      azioni={<Button variant="outline" size="sm" className="h-8" onClick={retry} disabled={employees.isFetching || teams.isFetching}><RefreshCw className="mr-1.5 h-3.5 w-3.5" />{t("Aggiorna costi")}</Button>}
+      azioni={<Button variant="outline" size="sm" onClick={retry} disabled={employees.isFetching || teams.isFetching}><RefreshCw className="h-4 w-4" />{t("Aggiorna costi")}</Button>}
       numeri={<NumeriCosti etichetta={t("Totali della manodopera")} voci={[
         { titolo: t("Ore registrate"), valore: hours(internal.hours), nota: internal.plannedHours != null ? t("su {ore}", { ore: hours(internal.plannedHours) }) : undefined },
         { titolo: t("Costo registrato"), valore: internal.unpricedPeople ? t("Da completare") : money(internal.cost) },
@@ -105,26 +115,21 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
     >
       <div className="space-y-2">
         {pendingUnknown && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Le ore in attesa non sono verificabili in questo momento. Il costo registrato non rappresenta il costo finale della commessa.")}</p>}
-        {pending > 0 && <p role="status" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{t("Rapportini in attesa: {n}. Il costo effettivo è ancora parziale. Lo scostamento sarà disponibile dopo la verifica.", { n: pending })}</p>}
-        {internal.unpricedPeople > 0 && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">{t("Ore registrate a costo zero per {n} persone: verifica i costi storici. Impostare la tariffa oggi non valorizza retroattivamente le ore già registrate.", { n: internal.unpricedPeople })}</p>}
+        {pending > 0 && <p role="status" className="text-xs font-semibold text-orange-800 dark:text-orange-300">{t("Rapportini in attesa: {n}. Il costo effettivo è ancora parziale. Lo scostamento sarà disponibile dopo la verifica.", { n: pending })}</p>}
+        {internal.unpricedPeople > 0 && <p role="alert" className="text-xs font-semibold text-orange-800 dark:text-orange-300">{t("Ore registrate a costo zero per {n} persone: verifica i costi storici. Impostare la tariffa oggi non valorizza retroattivamente le ore già registrate.", { n: internal.unpricedPeople })}</p>}
         {cedolini.isError && <p role="status" className="rounded-md border px-3 py-1.5 text-xs">{t("Cedolini non leggibili: resta visibile il solo costo registrato.")} <button type="button" className="underline" onClick={() => void cedolini.refetch()}>{t("Riprova")}</button></p>}
         {confronto && confronto.oreCoperte > 0 && confronto.differenza != null && <p className="rounded-md border bg-muted/20 px-3 py-1.5 text-xs">
           {Math.abs(confronto.differenza) < 0.005 ? t("Sulle {ore} con un cedolino la stima è giusta.", { ore: hours(confronto.oreCoperte) }) : <>{t(confronto.differenza > 0 ? "Sulle {ore} con un cedolino la stima è bassa di" : "Sulle {ore} con un cedolino la stima è alta di", { ore: hours(confronto.oreCoperte) })} <strong>{formatCurrency(Math.abs(confronto.differenza))}</strong>.</>}
           {confronto.oreScoperte > 0 && t(" Altre {ore} restano al costo registrato: senza cedolino o inserite a mano.", { ore: hours(confronto.oreScoperte) })} {t("Il margine della commessa usa ancora il costo registrato.")}
         </p>}
-        {!internal.people.length ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p> : (
+        {!internal.people.length ? <>{collegamenti}<p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p></> : (
           // Il clic sulla persona apre le sue ore e, se ci sono i cedolini, i suoi mesi: in pop-up.
           <TabellaCommessa nome="manodopera" etichetta={t("Costi dei dipendenti")} righe={internal.people} chiave={(p) => p.id} colonne={colonne}
-            onRiga={(p) => setDettaglio(p.id)} />
+            barra={collegamenti} onRiga={(p) => setDettaglio(p.id)} />
         )}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-          {readRates && <Link className="underline underline-offset-4" to="/azienda/personale?tab=profili">{t("Gestisci tariffe in Personale e HR")}</Link>}
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario#section-rapportini`}>{t("Verifica rapportini")}</Link>
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=squadra#section-statistiche`}>{t("Ore giorno per giorno")}</Link>
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=lavorazioni#section-lavorazioni`}>{t("Budget nelle lavorazioni")}</Link>
-        </div>
       </div>
     </RiquadroCommessa>
+    <HrOreFatturabili orderId={orderId} />
     {personaAperta && (
       <Dialog open onOpenChange={(o) => { if (!o) setDettaglio(null); }}>
         <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
@@ -141,14 +146,19 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
             { titolo: t("Costo registrato"), valore: personaAperta.unpriced ? t("Da completare") : money(personaAperta.cost) },
             { titolo: t("Budget"), valore: personaAperta.budget == null ? "—" : money(personaAperta.budget), tono: personaAperta.overBudget ? "rosso" : undefined },
           ]} />
+          {personaAperta.missingSavedRate && (
+            <p role="status" className="text-sm text-amber-800 dark:text-amber-300">
+              {t("Tariffa storica mancante. Il costo registrato resta valido. La media è calcolata dalle ore.")}
+            </p>
+          )}
           {aperto?.mesi.length ? (
             <TabellaCommessa etichetta={t("Costo mese per mese")} righe={aperto.mesi} chiave={(m) => m.mese} colonne={[
               { titolo: t("Mese"), principale: true, cella: (m) => <span className="font-medium">{m.mese.split("-").reverse().join("/")}</span> },
               { titolo: t("Costo del mese"), destra: true, cella: (m) => (m.costoMese != null ? formatCurrency(m.costoMese) : "—") },
               { titolo: t("Ore sul cedolino"), destra: true, cella: (m) => (m.oreMese != null ? hours(m.oreMese) : "—") },
               { titolo: t("Costo orario"), destra: true, cella: (m) => (m.orario != null ? `${formatCurrency(m.orario)} / h` : "—") },
-              { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-amber-800">{t("più di quelle sul cedolino")}</span>}</> },
-              { titolo: t("Costo"), destra: true, cella: (m) => m.coperto ? <span className="font-medium">{formatCurrency(m.costo ?? 0)}</span> : <><span>{formatCurrency(m.costoRegistrato)}</span><span className="block text-xs text-amber-800">{t("{motivo}: costo registrato", { motivo: m.motivo })}</span></> },
+              { titolo: t("Ore in commessa"), destra: true, cella: (m) => <>{hours(m.oreCommessa)}{m.oltreIlCedolino && <span className="block text-xs text-orange-800 dark:text-orange-300">{t("più di quelle sul cedolino")}</span>}</> },
+              { titolo: t("Costo"), destra: true, cella: (m) => m.coperto ? <span className="font-medium">{formatCurrency(m.costo ?? 0)}</span> : <><span>{formatCurrency(m.costoRegistrato)}</span><span className="block text-xs text-orange-800 dark:text-orange-300">{t("{motivo}: costo registrato", { motivo: m.motivo })}</span></> },
               { titolo: t("Registrato"), destra: true, cella: (m) => formatCurrency(m.costoRegistrato) },
             ]} />
           ) : (
@@ -157,7 +167,7 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
         </DialogContent>
       </Dialog>
     )}
-    <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-medium">{t("Come si calcolano ore e costi")}</summary>
+    <details className="rounded-2xl border bg-card px-4 py-3 text-sm"><summary className="cursor-pointer font-medium">{t("Come si calcolano ore e costi")}</summary>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-muted-foreground">
         <li><strong>{t("Ore:")}</strong> {t("vengono dai rapportini approvati e dalle rettifiche inserite a mano. I rapportini in attesa non contano finché non vengono approvati.")}</li>
         <li><strong>{t("Costo registrato:")}</strong> {t("all'approvazione, ore × tariffa di quel giorno, e poi non cambia più. La tariffa è quella scritta sulla scheda oppure, se manca, lordo × mensilità + oneri, diviso le ore produttive dell'anno. È una stima, non lo stipendio pagato.")}</li>
@@ -175,14 +185,14 @@ export function OrderDitteEconomics({ orderId }: { orderId: string }) {
   const money = (value: number | null) => value == null ? t("Da verificare") : formatCurrency(value);
   const { teams, allowed } = useOrderLaborEconomics(orderId);
   if (!allowed) return null;
-  if (teams.isPending) return <p role="status" className="p-4 text-sm text-muted-foreground">{t("Caricamento costi delle ditte…")}</p>;
+  if (teams.isPending) return <p role="status" className="sr-only">{t("Caricamento costi delle ditte…")}</p>;
   if (teams.isError) return <div role="alert" className="rounded-lg border p-4"><p>{t("Impossibile caricare i costi delle ditte. Nessun totale parziale viene mostrato.")}</p><Button variant="outline" size="sm" className="mt-2" onClick={() => void teams.refetch()}>{t("Riprova")}</Button></div>;
   const external = teams.data ?? [];
   // Senza ditte affidate nelle lavorazioni non c'è niente da dire: un riquadro a zero è solo rumore.
   if (!external.length) return null;
   const subcontractNet = sumLaborAmounts(external.map(externalLaborNet));
   return (
-    <details className="rounded-lg border bg-white p-3 text-sm">
+    <details className="rounded-2xl border bg-card px-4 py-3 text-sm">
       <summary className="flex cursor-pointer flex-wrap items-center gap-2 font-medium"><Building2 className="h-4 w-4" aria-hidden="true" />{t("Ditte esterne e subappalti: costo per lavorazione")}
         <span className="font-normal text-muted-foreground">{t(external.length === 1 ? "· {n} lavorazione, {importo} netto IVA" : "· {n} lavorazioni, {importo} netto IVA", { n: external.length, importo: money(subcontractNet) })}</span>
       </summary>
@@ -190,7 +200,7 @@ export function OrderDitteEconomics({ orderId }: { orderId: string }) {
         <TabellaCommessa etichetta={t("Costi delle ditte")} righe={[...external].sort((a, b) => (a.fase?.position ?? 1e9) - (b.fase?.position ?? 1e9))} chiave={(row) => row.id} colonne={[
           { titolo: t("Ditta"), principale: true, cella: (row) => <>
             <span className="font-medium">{row.team?.name ?? t("Ditta non disponibile")}</span>
-            {row.team?.kind === "interna" && <p role="alert" className="text-xs text-amber-800">{t("Squadra interna registrata fra le ditte: verifica l'attribuzione, senza duplicarne i costi.")}</p>}
+            {row.team?.kind === "interna" && <p role="alert" className="text-xs text-orange-800 dark:text-orange-300">{t("Squadra interna registrata fra le ditte: verifica l'attribuzione, senza duplicarne i costi.")}</p>}
           </> },
           { titolo: t("Fase"), cella: (row) => row.fase?.name ?? t("intera commessa") },
           /* Le ditte sono in reverse charge (31/10/2026): il previsto è senza IVA. «IVA inclusa» era rimasto da prima. */

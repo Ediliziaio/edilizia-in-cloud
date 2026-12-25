@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Info } from "lucide-react";
+import { ChevronRight, Info } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import {
   Area,
@@ -30,6 +30,8 @@ const CHIAVE_SERIE: Record<SerieGrafico, { dato: "sold" | "collected" | "due"; c
   incassato: { dato: "collected", confronto: "comparison.incassato" },
   da_incassare: { dato: "due", confronto: "comparison.daIncassare" },
 };
+/** Spazio per gli importi a sinistra: i pulsanti dei mesi rientrano della stessa misura. */
+const LARGHEZZA_ASSE = 72;
 const monthName = (month: OrderChartMonth) =>
   new Date(`${month.key}-01T12:00:00`).toLocaleDateString(intlCampo(), {
     month: "long",
@@ -53,7 +55,7 @@ export function OrderMonthDetails({
         {month.current && ` · ${t("in corso")}`}
       </p>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 tabular-nums">
-        <dt className="text-blue-700">{t("Acquisito")}</dt>
+        <dt className="text-[color:var(--serie-acquisito)]">{t("Acquisito")}</dt>
         <dd className="text-right font-semibold">
           {chartMoney(month.venduto)}
         </dd>
@@ -153,6 +155,10 @@ export function OrdersMonthlyChart({
   const current = data.find((month) => month.current);
   const selected = data.find((month) => month.key === selectedMonth);
   const hasFuture = data.some((month) => month.count === null);
+  const annoSolo = /^\d{4}$/.test(period);
+  // Una fila di mesi sola (24/12/2026): i pulsanti stanno sotto le barre e fanno anche da asse. Con più di un anno
+  // non ci starebbero allineati: tornano le etichette dell'asse e i pulsanti vanno a capo sotto.
+  const mesiSottoLeBarre = !!onSelectMonth && data.length <= 12;
   const select = (key: string) =>
     onSelectMonth?.(key === selectedMonth ? null : key);
   const animation = {
@@ -163,12 +169,14 @@ export function OrdersMonthlyChart({
   const spiegazione = [
     view === "count" ? t("Commesse create per mese.") : t("Per mese di creazione. Incassato su quelle commesse, indipendentemente dalla data dell’incasso."),
     hasFuture ? t("I mesi futuri senza dati restano vuoti; il mese in corso è parziale.") : t("Gli importi si riferiscono alle commesse create in ciascun mese."),
+    ...(onSelectMonth ? [t("Seleziona un mese per aggiornare l’elenco e il riepilogo.")] : []),
   ].join(" ");
   return (
     <section aria-label={t("Andamento commesse")} className="flex min-w-0 flex-1 flex-col">
       {/* 07/12/2026: la spiegazione sta nella «i» del titolo. Due righe di testo rendevano il grafico
           più alto del riepilogo accanto, e sotto il riepilogo restava una striscia blu vuota. */}
-      <h3 className="flex items-center gap-1.5 text-base font-semibold tracking-tight text-slate-950">
+      <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1">
+      <h3 className="titolo-pannello flex items-center gap-1.5 text-base font-bold tracking-tight text-slate-950">
         <span>{t("Andamento commesse")} <span className="font-normal text-slate-500">· {period}</span></span>
         <span
           role="img"
@@ -180,11 +188,33 @@ export function OrdersMonthlyChart({
           <Info className="h-3.5 w-3.5" aria-hidden="true" />
         </span>
       </h3>
-      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+        <div
+          className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600"
+          aria-label={t("Legenda grafico")}
+        >
+          {view === "money" ? (
+            <>
+              {linee.map((linea) => (
+                <span key={linea.id} className="inline-flex items-center gap-1.5">
+                  <i className="h-2 w-2 rounded-full" style={{ background: linea.colore }} />
+                  {linea.nome}
+                </span>
+              ))}
+              <span className="text-slate-500">{t("IVA inclusa")}</span>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-2 w-2 rounded-full" style={{ background: "var(--serie-acquisito, #1e293b)" }} />
+              {t("Numero commesse")}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <div
           role="group"
           aria-label={t("Visualizzazione andamento")}
-          className="inline-flex gap-1 rounded-lg bg-slate-100 p-1"
+          className="inline-flex gap-0.5 rounded-lg bg-slate-100 p-0.5"
         >
           {(
             [
@@ -200,7 +230,7 @@ export function OrdersMonthlyChart({
                 setAnimateInteraction(event.detail > 0);
                 setView(item.value);
               }}
-              className={`orders-chart-control rounded-md px-2 py-1 text-xs font-medium ${view === item.value ? "bg-white text-slate-950 shadow-sm" : "text-slate-500 hover:text-slate-900"}`}
+              className={`orders-chart-control h-7 rounded-md px-2.5 text-xs ${view === item.value ? "bg-white font-semibold text-[color:var(--blu)] shadow-sm" : "font-medium text-slate-500 hover:text-slate-900"}`}
             >
               {item.label}
             </button>
@@ -210,7 +240,7 @@ export function OrdersMonthlyChart({
           <div
             role="group"
             aria-label={t("Stile grafico")}
-            className="inline-flex gap-1 rounded-lg border border-slate-200 p-0.5"
+            className="inline-flex gap-0.5 rounded-lg bg-slate-100 p-0.5"
           >
             {(
               [
@@ -226,7 +256,7 @@ export function OrdersMonthlyChart({
                   setAnimateInteraction(event.detail > 0);
                   setShape(item.value);
                 }}
-                className={`orders-chart-control rounded-md px-2 py-1 text-xs ${shape === item.value ? "bg-blue-50 font-medium text-blue-800" : "text-slate-500"}`}
+                className={`orders-chart-control h-7 rounded-md px-2.5 text-xs ${shape === item.value ? "bg-white font-semibold text-[color:var(--blu)] shadow-sm" : "font-medium text-slate-500 hover:text-slate-900"}`}
               >
                 {item.label}
               </button>
@@ -241,7 +271,7 @@ export function OrdersMonthlyChart({
               setAnimateInteraction(event.detail > 0);
               comparison.onToggle();
             }}
-            className={`orders-chart-control rounded-lg border px-2 py-1 text-xs font-medium ${comparison.enabled ? "border-blue-200 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-600"}`}
+            className={`orders-chart-control h-8 rounded-lg border px-2.5 text-xs font-medium ${comparison.enabled ? "border-orange-200 bg-orange-50 text-orange-800" : "border-slate-200 text-slate-600"}`}
           >
             {t("Confronta {anno}", { anno: comparison.year })}
           </button>
@@ -276,28 +306,7 @@ export function OrdersMonthlyChart({
         </div>
       )}
       <div
-        className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600"
-        aria-label={t("Legenda grafico")}
-      >
-        {view === "money" ? (
-          <>
-            {linee.map((linea) => (
-              <span key={linea.id} className="inline-flex items-center gap-1.5">
-                <i className="h-2 w-2 rounded-full" style={{ background: linea.colore }} />
-                {linea.nome}
-              </span>
-            ))}
-            <span className="text-slate-500">{t("IVA inclusa")}</span>
-          </>
-        ) : (
-          <span className="inline-flex items-center gap-1.5">
-            <i className="h-2 w-2 rounded-full bg-slate-800" />
-            {t("Numero commesse")}
-          </span>
-        )}
-      </div>
-      <div
-        className={`mt-1 h-[126px] shrink-0 ${onSelectMonth ? "cursor-pointer" : ""}`}
+        className={`relative mt-2 min-h-[150px] flex-1 ${onSelectMonth ? "cursor-pointer" : ""}`}
         role="img"
         aria-label={
           view === "money"
@@ -305,10 +314,12 @@ export function OrdersMonthlyChart({
             : t("Numero di commesse create per mese")
         }
       >
-        <ResponsiveContainer width="100%" height={126}>
+        {/* Riempie il pannello, alto quanto il riepilogo accanto; assoluto perché l'altezza la decide il pannello e non il grafico. */}
+        <div className="absolute inset-0">
+        <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
-            margin={{ top: 18, right: 12, left: 0, bottom: 0 }}
+            margin={{ top: 18, right: 4, left: 0, bottom: mesiSottoLeBarre ? 2 : 0 }}
             accessibilityLayer
             onClick={(state) => {
               const key = clickedOrderChartMonth(state, data);
@@ -341,10 +352,13 @@ export function OrdersMonthlyChart({
             />
             <XAxis
               dataKey="mese"
-              tickFormatter={(label: string) => /^\d{4}$/.test(period) ? label.split(" ")[0] : label}
+              // Ogni mese ha la sua fascia anche con le linee: i pulsanti sotto restano in colonna.
+              scale="band"
+              height={mesiSottoLeBarre ? 1 : 30}
+              tickFormatter={(label: string) => annoSolo ? label.split(" ")[0] : label}
               tickLine={false}
               axisLine={false}
-              tick={{ fontSize: 10, fill: "#64748b" }}
+              tick={mesiSottoLeBarre ? false : { fontSize: 10, fill: "#64748b" }}
               minTickGap={8}
               tickMargin={10}
             />
@@ -352,7 +366,7 @@ export function OrdersMonthlyChart({
               key={view}
               tickLine={false}
               axisLine={false}
-              width={76}
+              width={LARGHEZZA_ASSE}
               tick={{ fontSize: 10, fill: "#64748b" }}
               allowDecimals={view === "money"}
               tickFormatter={(value) =>
@@ -364,7 +378,8 @@ export function OrdersMonthlyChart({
             {current && current.key !== selected?.key && (
               <ReferenceLine
                 x={current.mese}
-                label={{ value: t("In corso"), position: "insideTop", fontSize: 10, fill: "#475569" }}
+                // Sull'ultimo mese la scritta centrata uscirebbe tagliata dal bordo destro.
+                label={{ value: t("In corso"), position: current.key === data[data.length - 1]?.key ? "insideTopRight" : "insideTop", fontSize: 10, fill: "#475569" }}
                 stroke="#94a3b8"
                 strokeDasharray="4 4"
               />
@@ -372,8 +387,8 @@ export function OrdersMonthlyChart({
             {selected && (
               <ReferenceLine
                 x={selected.mese}
-                label={selected.current ? { value: t("In corso"), position: "insideTop", fontSize: 10 } : undefined}
-                stroke="#f97316"
+                label={selected.current ? { value: t("In corso"), position: selected.key === data[data.length - 1]?.key ? "insideTopRight" : "insideTop", fontSize: 10 } : undefined}
+                stroke="var(--serie-incassato, #f97316)"
                 strokeWidth={2}
                 strokeDasharray="3 3"
               />
@@ -411,7 +426,7 @@ export function OrdersMonthlyChart({
                   dataKey="comparison.commesse"
                   name={t("Commesse {anno}", { anno: comparison!.year })}
                   type="monotone"
-                  stroke="#1e293b"
+                  stroke="var(--serie-acquisito, #1e293b)"
                   strokeWidth={2}
                   strokeDasharray="6 4"
                   dot={false}
@@ -428,8 +443,8 @@ export function OrdersMonthlyChart({
                       dataKey={CHIAVE_SERIE[linea.id].dato}
                       name={linea.nome}
                       fill={linea.colore}
-                      radius={[5, 5, 0, 0]}
-                      maxBarSize={24}
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={18}
                       {...animation}
                     />
                   ))}
@@ -458,7 +473,7 @@ export function OrdersMonthlyChart({
                 dataKey="count"
                 name={t("Numero commesse")}
                 type="monotone"
-                stroke="#1e293b"
+                stroke="var(--serie-acquisito, #1e293b)"
                 strokeWidth={2.5}
                 dot={{ r: 3, fill: "#fff", strokeWidth: 2 }}
                 activeDot={{ r: 5 }}
@@ -467,10 +482,11 @@ export function OrdersMonthlyChart({
               />
             )}
             {view === "count" && selected && selected.count !== null && (
-              <ReferenceDot x={selected.mese} y={selected.count} r={5} fill="#f97316" stroke="white" strokeWidth={2} />
+              <ReferenceDot x={selected.mese} y={selected.count} r={5} fill="var(--serie-incassato, #f97316)" stroke="white" strokeWidth={2} />
             )}
           </ComposedChart>
         </ResponsiveContainer>
+        </div>
       </div>
       {onSelectMonth && (
         <div className="mt-1">
@@ -490,7 +506,8 @@ export function OrdersMonthlyChart({
           <div
             role="group"
             aria-label={t("Filtra commesse per mese")}
-            className="grid grid-cols-6 gap-1 lg:grid-cols-12"
+            className={mesiSottoLeBarre ? "grid pr-1" : "grid grid-cols-6 gap-1 lg:grid-cols-12"}
+            style={mesiSottoLeBarre ? { paddingLeft: LARGHEZZA_ASSE, gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` } : undefined}
           >
             {data.map((month) => (
               <button
@@ -505,22 +522,19 @@ export function OrdersMonthlyChart({
                     : monthName(month)
                 }
                 onClick={() => select(month.key)}
-                className="orders-month-chip rounded-md border border-slate-200 py-1 text-[11px] text-slate-600"
+                className="orders-month-chip min-w-0 rounded-md py-1 text-xs text-slate-600"
               >
-                {/^\d{4}$/.test(period) ? month.mese.split(" ")[0] : month.mese}
+                {annoSolo || mesiSottoLeBarre && data.length > 6 ? month.mese.split(" ")[0] : month.mese}
               </button>
             ))}
           </div>
 
         </div>
       )}
-      <div className="mt-1 flex flex-wrap items-start justify-between gap-2 text-[11px] text-slate-500">
-        <p>
-          {t("Seleziona un mese per aggiornare l’elenco e il riepilogo.")}
-        </p>
+      <div className="mt-1 text-xs text-slate-500">
         <details className="min-w-0 max-w-full">
-          <summary className="orders-chart-control cursor-pointer rounded text-slate-600 underline underline-offset-2">
-            {t("Dati mese per mese")}
+          <summary className="orders-chart-control ml-auto flex w-fit cursor-pointer list-none items-center gap-1 rounded font-semibold text-[color:var(--blu)] hover:underline [&::-webkit-details-marker]:hidden">
+            {t("Dati mese per mese")}<ChevronRight className="size-3.5" aria-hidden="true" />
           </summary>
           <div className="mt-3 max-w-full overflow-x-auto rounded-lg border border-slate-200">
             <table className="w-full text-left text-xs tabular-nums">

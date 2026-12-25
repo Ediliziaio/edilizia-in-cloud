@@ -7,6 +7,7 @@
  * sola fattura di quel fornitore, importo uguale al centesimo) la trova già pronta da confermare; negli altri
  * casi si vede la proposta e si sceglie. In ogni caso conferma una persona: qui niente si collega da solo.
  */
+import { useSaldiRicevute } from "@/hooks/useSaldiRicevute";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -15,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DialogContentOperativo as DialogContent } from "@/components/orders/generali/design/ContestoOperativo";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
@@ -65,6 +67,7 @@ const testoImporto = (n: number) => (Math.round(n * 100) / 100).toString().repla
 
 export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaCollegare; onChiudi: () => void }) {
   const t = useT();
+  const saldi = useSaldiRicevute(nota.company_id, "all");
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
     queryKey: ["nota-credito-collega", nota.id],
@@ -115,7 +118,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
   const collegata = (data?.storni.length ?? 0) > 0;
   const candidate = useMemo(() => data?.candidate ?? [], [data?.candidate]);
   const scelte = candidate.filter((c) => importi[c.id] !== undefined);
-  const assegnato = scelte.reduce((s, c) => s + Math.round(leggiImporto(importi[c.id]) * 100), 0) / 100;
+  const assegnato = scelte.reduce((s, c) => s + Math.round((leggiImporto(importi[c.id]) || 0) * 100), 0) / 100;
   const nonAssegnato = Math.max(0, Math.round((importoNota - assegnato) * 100) / 100);
   const problema = problemaQuote(scelte.map((c) => ({ importo: leggiImporto(importi[c.id]), capienza: capienza(c) })), importoNota);
   const daContabilizzare = scelte.filter((c) => !c.company_cost_id && !c.storico_esterno);
@@ -244,6 +247,7 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
             ) : (
               <ul className="max-h-72 divide-y overflow-y-auto rounded-md border">
                 {elenco.map((c) => {
+                  const residuo = saldi.data?.get(c.id)?.residuo;
                   const scelta = importi[c.id] !== undefined;
                   const piena = capienza(c) <= 0;
                   return (
@@ -263,18 +267,20 @@ export function CollegaNotaCreditoDialog({ nota, onChiudi }: { nota: NotaDaColle
                             ? t("Storico: pagata fuori dal gestionale")
                             : !c.company_cost_id
                               ? t("Non ancora contabilizzata")
-                              : Number(c.aperto) > 0 ? t("Da pagare {aperto}", { aperto: formatCurrency(c.aperto) }) : t("Niente da pagare")}
+                              : residuo == null || saldi.isError ? t("Saldo da verificare")
+                              : Number(residuo) > 0 ? t("Da pagare {aperto}", { aperto: formatCurrency(residuo) }) : t("Niente da pagare")}
                           {Number(c.stornato) > 0 ? ` · ${t("già stornati {stornato}", { stornato: formatCurrency(c.stornato) })}` : ""}
                         </span>
                       </label>
                       {scelta && (
-                        <Input
-                          value={importi[c.id]}
-                          onChange={(e) => setImporti((p) => ({ ...p, [c.id]: e.target.value }))}
-                          inputMode="decimal"
-                          aria-label={t("Importo da stornare sulla fattura {numero}", { numero: c.numero_fattura ?? "" })}
-                          className="h-8 w-24 text-right tabular-nums"
-                        />
+                        <div className="w-24 shrink-0">
+                          <CampoNumeroIT
+                            testo={importi[c.id]}
+                            onTesto={(testo) => setImporti((p) => ({ ...p, [c.id]: testo }))}
+                            aria-label={t("Importo da stornare sulla fattura {numero}", { numero: c.numero_fattura ?? "" })}
+                            className="h-8 text-right tabular-nums"
+                          />
+                        </div>
                       )}
                     </li>
                   );

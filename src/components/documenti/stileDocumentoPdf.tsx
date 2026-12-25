@@ -9,7 +9,7 @@ import type { ReactNode } from "react";
 import { Font, Image, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { PieSocietario } from "@/components/preventivi/pdf/FoglioCondizioniPDF";
 import {
-  accentoDocumento, colore, pagina, riquadro, sezione, tabella, testata,
+  accentoDocumento, evidenzaDocumento, colore, pagina, riquadro, sezione, tabella, testata,
 } from "../../../supabase/functions/_shared/stileDocumenti";
 import { margineInferiorePiede, misurePiede, personalizzazioneDocumento } from "../../../supabase/functions/_shared/personalizzazioneDocumenti";
 import { normalizzaAllineamentoLogo, normalizzaScalaLogo, type AllineamentoLogo } from "../../../supabase/functions/_shared/dimensioniLogo";
@@ -23,6 +23,17 @@ export const LARGHEZZA_UTILE = A4_LARGHEZZA - pagina.margineLaterale * 2;
 /** L'accento del documento: il colore della veste, poi quello dell'azienda, poi il predefinito. */
 export function accentoPdf(companyId: string | null | undefined, coloreAzienda?: string | null): string {
   return accentoDocumento({ coloreVeste: personalizzazioneDocumento(companyId).piedeColore, coloreAzienda });
+}
+
+/**
+ * Il colore delle evidenze (filetto della testata, numero che conta): il secondario dell'azienda, se l'ha scelto.
+ * Senza è l'accento. `modello` è il colore scelto nei Modelli PDF per quel documento, che vince su tutti e due.
+ */
+export function evidenzaPdf(companyId: string | null | undefined, colori: { marchio?: string | null; secondario?: string | null; modello?: string | null }): string {
+  return evidenzaDocumento({
+    coloreVeste: personalizzazioneDocumento(companyId).piedeColore, coloreModello: colori.modello,
+    coloreAzienda: colori.marchio, secondarioAzienda: colori.secondario,
+  });
 }
 
 /** Stili fissi (senza accento): pagina, tabella, riquadro, firme. */
@@ -99,6 +110,7 @@ export function TestataDocumento({ logo, ragioneSociale, titolo, sotto, stato, a
   /** Righe sotto il titolo: numero · data, periodo… */
   sotto?: Array<string | null | undefined | false>;
   stato?: string | null;
+  /** Il filetto: `evidenzaPdf`, che senza un secondario è l'accento. */
   accento: string;
   companyId?: string | null;
   /** Ripetuta su ogni foglio. */

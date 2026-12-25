@@ -154,3 +154,24 @@ it('propone l’unica fattura già collegata al DDT senza chiedere di riselezion
   expect(screen.getByRole('button', { name: 'Salva il confronto prezzi' })).toBeDisabled();
   expect(m.rpc.mock.calls.every(([nome]) => rpcDiLettura.has(nome))).toBe(true);
 });
+it("la proposta si legge con la virgola, «1.250» è milleduecentocinquanta e un prezzo illeggibile non parte", async () => {
+  m.documento.mockResolvedValue({ data: { id: 'fattura', righe: [{ descrizione: 'Rete', quantita: 1.125, unita_misura: 'mq', prezzo_unitario: 10.5, imponibile: 11.8125 }] }, error: null });
+  apri();
+  await formOptions().findByRole('option', { name: /2020-45/ });
+  changeFormControl(screen.getByLabelText('Fattura dello stesso fornitore'), { target: { value: 'fattura' } });
+  await waitFor(() => expect(screen.getByLabelText('Prezzo in fattura Rete')).toHaveValue('10,5'));
+  expect(screen.getByLabelText('Quantità fatturata Rete')).toHaveValue('1,125');
+  const salvate = () => m.rpc.mock.calls.filter(([nome]) => nome === 'ddt_valorizza_da_fattura');
+  const conPrezzo = (testo: string) => {
+    fireEvent.change(screen.getByLabelText('Prezzo in fattura Rete'), { target: { value: testo } });
+    fireEvent.click(screen.getByLabelText(/Ho confrontato le righe/));
+    fireEvent.click(screen.getByRole('button', { name: 'Salva il confronto prezzi' }));
+  };
+  conPrezzo('dodici');
+  expect(screen.getByRole('alert')).toHaveTextContent('Numero non valido');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Salva il confronto prezzi' })).toBeEnabled());
+  expect(salvate()).toHaveLength(0);
+  conPrezzo('1.250');
+  await waitFor(() => expect(salvate()).toHaveLength(1));
+  expect(salvate()[0][1].p_righe).toEqual([{ riga_id: 'riga', quantita: 1.125, prezzo_unitario: 1250 }]);
+});

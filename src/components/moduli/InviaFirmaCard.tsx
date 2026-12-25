@@ -1,3 +1,4 @@
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
 import {RiepilogoCommerciale} from "./RiepilogoCommerciale";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
 import { ControlloPreventivo } from "./ControlloPreventivo";
@@ -49,6 +50,7 @@ export interface PropsInvio {
   nomeModello?: string | null;
   companyId: string;
   moduleKey: ModuloCommessa | "computo";
+  statoProgetto?: string;
   /** Il numero già scritto sul documento: il preventivo prende quello, se è libero. */
   numeroDocumento?: string | null;
   progettoId: string;
@@ -104,7 +106,7 @@ export function InviaFirmaCard(props: PropsInvio) {
 
   // Quote-ombra collegata al progetto (null = mai preparata). React Query:
   // niente fetch-in-effect e refetch pulito dopo l'invio.
-  const { data: quote = null, isLoading: loading, refetch } = useQuery<ModuleQuoteRow | null>({
+  const { data: quote = null, isLoading: loading, isError: erroreFirma, refetch } = useQuery<ModuleQuoteRow | null>({
     queryKey: ["module-quote", props.companyId, props.moduleKey, props.progettoId],
     enabled: !!props.companyId && !!props.progettoId,
     refetchInterval: ({ state }) => state.data?.sent_at && !esitoOffertaModulo(state.data) ? 15_000 : false,
@@ -140,7 +142,10 @@ export function InviaFirmaCard(props: PropsInvio) {
     setWorking(true);
     try {
       // Le clausole da approvare a parte si leggono dal PDF stesso: il cliente approva quelle del suo contratto.
-      const { risultato: pdfBlob, clausole } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      const { risultato: pdfBlob, clausole, campiNonValidi } = await conClausoleDelDocumento(() => props.generaPdfBlob("firma"));
+      if (campiNonValidi.length > 0) {
+        throw new Error(t("Nel contratto c'è un dato scritto male: {campi}. Correggilo o lascialo vuoto.", { campi: campiNonValidi.join(", ") }));
+      }
       const row = await (props.preparaPreventivo ?? upsertModuleQuote)({
         companyId: props.companyId,
         userId: user.id,
@@ -291,7 +296,7 @@ export function InviaFirmaCard(props: PropsInvio) {
             <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t("Chi firma")}>
               {(["privato", "azienda"] as const).map((v) => (
                 <Button key={v} type="button" role="radio" aria-checked={chiFirma === v} size="sm" className="min-h-11"
-                  variant={chiFirma === v ? "default" : "outline"} onClick={() => setChiFirma(v)}>
+                  variant={chiFirma === v ? "scelta" : "outline"} onClick={() => setChiFirma(v)}>
                   {v === "privato" ? t("Privato") : t("Azienda (con P.IVA)")}
                 </Button>
               ))}
@@ -365,10 +370,17 @@ export function InviaFirmaCard(props: PropsInvio) {
       <span>{props.disabled ? props.disabledReason : senzaPermesso ? t(SERVE_IL_PERMESSO) : esito ? FRASI_OFFERTA_MODULO[esito] : t("Solo prova locale")}</span>
     </div>;
   }
+  const progettoAperto = props.moduleKey === "computo" || ["bozza", "da_consegnare", "consegnato", "in_valutazione"].includes(props.statoProgetto ?? "");
+  const faseCommerciale = progettoAperto && !demo && !loading && !erroreFirma && !esito && permessi.canEditPreventivi && !permessi.solaLettura && (
+    <FaseCommerciale companyId={props.companyId} id={props.progettoId}
+      computo={props.moduleKey === "computo"} modulo={props.moduleKey === "computo" ? undefined : props.moduleKey}
+      status={quote?.status ?? "bozza"} disabilitato={props.moduleKey === "computo" && props.disabled} />
+  );
   if (isMobile && props.onIndietro) {
     const pdfDisponibile = props.pdfDisponibile ?? !props.disabled;
     return (
       <>
+        {faseCommerciale}
         {stato && (
           <div className={cn("flex items-center gap-2 rounded-xl px-3 py-2", stato.cls)}>
             <stato.icon className="h-4 w-4 shrink-0" />
@@ -421,7 +433,10 @@ export function InviaFirmaCard(props: PropsInvio) {
     );
   }
 
+  // Da computer lo stato commerciale sta nella testata (StatoCommercialeModulo); dal telefono il computo lo tiene qui.
   return (
+    <>
+    {props.moduleKey === "computo" && isMobile && faseCommerciale}
     <Card className="border-emerald-200 bg-emerald-50/40">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">
@@ -507,5 +522,6 @@ export function InviaFirmaCard(props: PropsInvio) {
         {dialogInvio}
       </CardContent>
     </Card>
+    </>
   );
 }

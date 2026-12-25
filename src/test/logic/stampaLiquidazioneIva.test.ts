@@ -20,6 +20,40 @@ describe("prospetto di stampa della liquidazione IVA", () => {
     expect(t.daVersare).toBe(440);
   });
 
+  it("il credito si riporta di mese in mese: il totale è quello dell'ultimo periodo, non la somma", () => {
+    const t = totaliLiquidazioneIva([
+      { periodo: "Gennaio", righi: righi({ vp4: 0, vp5: 1000, vp14_debito: 0, vp14_credito: 1000 }), stato: "Confermata" },
+      { periodo: "Febbraio", righi: righi({ vp4: 0, vp5: 500, vp8: 1000, vp14_debito: 0, vp14_credito: 1500 }), stato: "Confermata" },
+    ]);
+    expect(t.aCredito).toBe(1500);
+    expect(t.daVersare).toBe(0);
+  });
+
+  it("un debito sotto la soglia si versa col mese dopo: nel totale si conta una volta", () => {
+    const righe: RigaLiquidazioneIva[] = [
+      { periodo: "Gennaio", righi: righi({ vp14_debito: 80 }), stato: "Confermata" },
+      { periodo: "Febbraio", righi: righi({ vp7: 80, vp14_debito: 380 }), stato: "Confermata" },
+      { periodo: "Marzo", righi: righi({ vp14_debito: 0, vp14_credito: 120 }), stato: "Confermata" },
+    ];
+    expect(totaliLiquidazioneIva(righe)).toMatchObject({ daVersare: 380, aCredito: 120 });
+    const html = htmlLiquidazioniIva({ azienda, anno: 2026, trimestrale: false, righe });
+    expect(html).toContain("Credito a fine periodo");
+    expect(html).toContain("Credito dell'ultimo periodo confermato, da riportare");
+  });
+
+  it("il saldo del quarto trimestre va in dichiarazione, non fra i versamenti", () => {
+    expect(totaliLiquidazioneIva([
+      { periodo: "3° trimestre", righi: righi({ vp14_debito: 300 }), stato: "Confermata" },
+      { periodo: "4° trimestre", righi: righi({ vp14_debito: 900 }), stato: "Confermata", saldoAnnuale: true },
+    ]).daVersare).toBe(300);
+  });
+
+  it("la stima conta anche il credito riportato, quando il calcolo c'è", () => {
+    const stima = { vp2: 0, vp3: 0, vp4: 1000, vp5: 400 };
+    expect(risultatoLiquidazioneIva({ periodo: "Marzo", stima: { ...stima, risultato: -250 }, stato: "Da confermare" })).toMatch(/^Stima: a credito 250,00/);
+    expect(risultatoLiquidazioneIva({ periodo: "Marzo", stima, stato: "Da confermare" })).toMatch(/^Stima: da versare 600,00/);
+  });
+
   it("dice il risultato: versare, credito, stima o saldo annuale", () => {
     expect(risultatoLiquidazioneIva({ periodo: "Gennaio", righi: righi(), stato: "Confermata" })).toContain("Da versare");
     expect(risultatoLiquidazioneIva({ periodo: "Gennaio", righi: righi({ vp14_debito: 0, vp14_credito: 120 }), stato: "Confermata" })).toContain("A credito");

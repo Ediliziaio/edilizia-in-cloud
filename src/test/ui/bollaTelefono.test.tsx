@@ -209,7 +209,7 @@ it("la riga che l'AI non ha reso si aggiunge dal testo che il telefono aveva gi�
   fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
   // Quantità e unità arrivano dalla stessa riga di testo.
   expect(await screen.findByDisplayValue("Isolante guaina 13mm")).toBeInTheDocument();
-  expect(screen.getByLabelText("Quantità riga 4")).toHaveValue(60);
+  expect(screen.getByLabelText("Quantità riga 4")).toHaveValue("60");
   expect(screen.getByLabelText("UM riga 4")).toHaveValue("m");
   expect(screen.queryByText("Sul foglio si vedevano anche queste righe")).not.toBeInTheDocument();
   expect(screen.queryByText(/si vedevano 4 righe/)).not.toBeInTheDocument();

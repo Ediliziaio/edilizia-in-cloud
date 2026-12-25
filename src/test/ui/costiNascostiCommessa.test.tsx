@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { ReactNode } from "react";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const ordini = vi.hoisted(() => ({ letti: { isPending: true, isError: false, data: undefined as unknown } }));
 
 // jsdom has no layout observer; these checks exercise visibility and saving, not sizing.
 beforeAll(() => vi.stubGlobal("ResizeObserver", class {
@@ -15,7 +17,7 @@ afterAll(() => vi.unstubAllGlobals());
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "company" }, user: { id: "u1" } }) }));
 vi.mock("@/contexts/BillingModeContext", () => ({ useBillingMode: () => ({ isNative: true }) }));
 vi.mock("@/hooks/useShipmentDDTPDF", () => ({ useShipmentDDTPDF: () => ({ generate: vi.fn() }) }));
-vi.mock("@/hooks/useMaterialProcurement", () => ({ useMaterialProcurement: () => ({ isPending: true, isError: false, data: undefined as unknown }) }));
+vi.mock("@/hooks/useMaterialProcurement", () => ({ useMaterialProcurement: () => ordini.letti }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => {
     const q: Record<string, unknown> = {};
@@ -132,6 +134,7 @@ describe("finestra di modifica dell'articolo", () => {
 });
 
 describe("nuova commessa: elenco compatto e doppioni", () => {
+  beforeEach(() => { ordini.letti = { isPending: false, isError: false, data: [] }; });
   const apriMenu = (nome: string) => fireEvent.pointerDown(screen.getByRole("button", { name: `Azioni su ${nome}` }), { button: 0, ctrlKey: false });
 
   it("una riga per articolo con lo stato della scala del dettaglio, senza «Non pagato»", () => {
@@ -140,6 +143,24 @@ describe("nuova commessa: elenco compatto e doppioni", () => {
     expect(screen.getByText("Da ordinare")).toBeInTheDocument();
     expect(screen.queryByText("Non pagato")).toBeNull();
     expect(screen.getAllByText(/620,00/).length).toBeGreaterThan(0);
+  });
+
+  it("lo stato è quello degli ordini: merce arrivata non è «Da ordinare», e il fornitore è chi l'ha venduta", () => {
+    ordini.letti.data = [{ id: "poi", order_item_id: "i1", quantity: 2, quantity_received: 2, unit_of_measure: "pz", purchase_orders: { id: "po", oda_number: "ODA-1", status: "ricevuto", supplier_id: "f2" } }];
+    avvolgi(<OrderItemsList items={[voce, { ...voce, id: undefined, name: "Riga appena scritta", position: 1 }]} onItemsChange={vi.fn()} editable vista="compatta" />);
+    expect(screen.getByText("Consegnato")).toBeInTheDocument();
+    expect(screen.getAllByText("Da ordinare")).toHaveLength(1);
+  });
+
+  it("finché gli ordini non sono letti, o se la lettura fallisce, non inventa «Da ordinare»", () => {
+    ordini.letti = { isPending: true, isError: false, data: undefined };
+    const { unmount } = avvolgi(<OrderItemsList items={[voce]} onItemsChange={vi.fn()} editable vista="compatta" />);
+    expect(screen.queryByText("Da ordinare")).toBeNull();
+    unmount();
+    ordini.letti = { isPending: false, isError: true, data: undefined };
+    avvolgi(<OrderItemsList items={[voce]} onItemsChange={vi.fn()} editable vista="compatta" />);
+    expect(screen.queryByText("Da ordinare")).toBeNull();
+    expect(screen.getByText("Stato non letto")).toBeInTheDocument();
   });
 
   it("«Duplica» apre la copia e, se resta uguale, propone di sommare la quantità", () => {

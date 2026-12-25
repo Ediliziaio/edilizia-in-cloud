@@ -1,17 +1,20 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Input } from "@/components/ui/input";
+import { AlertCircle, Building2, ExternalLink } from "lucide-react";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Building2, Search, Link2, AlertCircle, ExternalLink } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { cn } from "@/lib/utils";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { StatoTesto } from "../StatoTesto";
 
 /**
  * Tesoreria per azienda: SOLA LETTURA dello stato vero.
@@ -172,112 +175,47 @@ export default function CompanyTesoreriaCard() {
   }
 
   const filtri: Array<{ id: Filtro; label: string; n: number }> = [
-    { id: "tutte", label: "Tutte", n: companies.length },
+    { id: "tutte", label: "Tutti gli stati", n: companies.length },
     { id: "enabled", label: "Attiva", n: conteggi.enabled },
     { id: "preview", label: "Anteprima", n: conteggi.preview },
     { id: "disabled", label: "Spenta", n: conteggi.disabled },
   ];
 
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 max-sm:hidden">
-              <Building2 className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <CardTitle className="text-base">Tesoreria per azienda</CardTitle>
-              <CardDescription className="max-sm:hidden">
-                Stato vero della funzionalità «Tesoreria». Si cambia da Funzionalità, non da qui.
-              </CardDescription>
-            </div>
-          </div>
-          <Button asChild variant="outline" size="sm">
-            <Link to="/admin/feature-flags">
-              Cambia in Funzionalità
-              <ExternalLink className="ml-1 h-3 w-3" />
-            </Link>
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {isLoading ? (
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <Skeleton key={i} className="h-12 w-full rounded-lg" />
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <div className="flex gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1 [scrollbar-width:none]" role="group" aria-label="Filtra per stato">
-                {filtri.map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    aria-pressed={filtro === f.id}
-                    onClick={() => setFiltro(f.id)}
-                    className={cn(
-                      "whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium",
-                      filtro === f.id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
-                    )}
-                  >
-                    {f.label} <span className="tabular-nums text-muted-foreground">{f.n}</span>
-                  </button>
-                ))}
-              </div>
-              {companies.length > 5 && (
-                <div className="relative sm:ml-auto sm:w-72">
-                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    placeholder="Cerca azienda…"
-                    aria-label="Cerca azienda"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-              )}
-            </div>
-            {filtered.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                {companies.length === 0 ? "Nessuna azienda" : "Nessuna azienda con questi filtri"}
-              </p>
-            ) : (
-              <ul className="grid max-h-[520px] grid-cols-1 gap-1.5 overflow-y-auto lg:grid-cols-2 2xl:grid-cols-3">
-                {filtered.map((c) => (
-                  <li key={c.id} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-sm font-medium">{c.name}</p>
-                      <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <span>{ETICHETTA_FONTE[c.fonte]}</span>
-                        {c.active_connections > 0 && (
-                          <>
-                            <span aria-hidden="true">·</span>
-                            <Link2 className="h-3 w-3" />
-                            {c.active_connections} {c.active_connections === 1 ? "conto collegato" : "conti collegati"}
-                          </>
-                        )}
-                      </p>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "shrink-0",
-                        c.livello === "enabled" && "border-emerald-300 bg-emerald-50 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200",
-                        c.livello === "preview" && "border-amber-300 bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-200",
-                      )}
-                    >
-                      {ETICHETTA_LIVELLO[c.livello]}
-                    </Badge>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+    <div className="space-y-3">
+      <ComandiPagina azioni={
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO} title="Lo stato qui si legge soltanto: si cambia da Funzionalità">
+          <Link to="/admin/feature-flags"><ExternalLink aria-hidden="true" />Cambia in Funzionalità</Link>
+        </Button>
+      } />
+
+      <BarraElenco label="Cerca e filtra le aziende"
+        destra={!isLoading && <span className="text-xs tabular-nums text-muted-foreground" title="Stato vero della funzionalità «Tesoreria»">{filtered.length} di {companies.length} aziende</span>}>
+        <CampoRicerca etichetta="Cerca azienda…" valore={search} onCambia={setSearch} />
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
+          <SelectTrigger aria-label="Filtra per stato" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {filtri.map((f) => <SelectItem key={f.id} value={f.id}>{f.label} ({f.n})</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : filtered.length === 0 ? (
+            <StatoVuoto icona={Building2} titolo={companies.length === 0 ? "Nessuna azienda" : "Nessuna azienda con questi filtri"} />
+          ) : (
+            <ElencoTabella nome="Tesoreria per azienda" righe={filtered} chiave={(c) => c.id} colonne={[
+              { titolo: "Azienda", cella: (c) => c.name, classe: "max-w-md truncate", suggerimento: (c) => c.name },
+              { titolo: "Tesoreria", cella: (c) => <StatoTesto tono={c.livello === "preview" ? "attenzione" : undefined}><span className={c.livello === "enabled" ? "font-medium text-foreground" : undefined}>{ETICHETTA_LIVELLO[c.livello]}</span></StatoTesto>, telefono: "destra" },
+              { titolo: "Da dove viene", cella: (c) => ETICHETTA_FONTE[c.fonte], classe: "text-muted-foreground" },
+              { titolo: "Conti collegati", cella: (c) => c.active_connections || "—", numero: true },
+            ]} />
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

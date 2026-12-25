@@ -13,7 +13,7 @@ describe("Quantità decimali nei moduli magazzino", () => {
   it("scarica una frazione intera del valore digitato e rifiuta il superamento del disponibile", () => {
     const save = vi.fn();
     render(<StockMovementDialog open onOpenChange={vi.fn()} onSave={save} type="scarico" itemName="Guaina" maxQuantity={0.75} canViewCosts={false} />);
-    const quantity = screen.getByRole("spinbutton");
+    const quantity = screen.getByLabelText("Quantità *");
     fireEvent.change(quantity, { target: { value: "0.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Scarica" }));
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ quantity: 0.5 }));
@@ -24,7 +24,7 @@ describe("Quantità decimali nei moduli magazzino", () => {
   it("rifiuta frazioni per articoli tracciati per singolo seriale", () => {
     const save = vi.fn();
     render(<StockMovementDialog open onOpenChange={vi.fn()} onSave={save} type="carico" itemName="Motore serializzato" serialized />);
-    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0.5" } });
+    fireEvent.change(screen.getByLabelText("Quantità *"), { target: { value: "0.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Carica" }));
     expect(save).not.toHaveBeenCalled();
   });
@@ -33,7 +33,8 @@ describe("Quantità decimali nei moduli magazzino", () => {
     render(<StockItemDialog open onOpenChange={vi.fn()} onSave={save} canViewCosts={false} editingItem={{ id: "i", name: "Guaina", quantity: 12.75, unita_misura: "m", min_stock_level: 1.5, unit_cost: 25, vat_rate: 22, tracking_mode: "fungible" } as StockItem} />);
     const salva = screen.getByRole("button", { name: "Salva" });
     expect(salva).toBeDisabled();
-    const soglia = screen.getByDisplayValue("1.5");
+    const soglia = screen.getByLabelText("Soglia Minima");
+    expect(soglia).toHaveValue("1,5");
     fireEvent.change(soglia, { target: { value: "2147483648" } });
     expect(salva).toBeDisabled();
     fireEvent.change(soglia, { target: { value: "2" } });
@@ -49,11 +50,10 @@ it("un articolo misurabile conserva l’unità scelta e rifiuta costi negativi",
   render(<StockItemDialog open onOpenChange={vi.fn()} onSave={save} />);
   fireEvent.change(screen.getByPlaceholderText("Es: Motore tapparella"), { target: { value: "Cavo" } });
   fireEvent.change(screen.getByLabelText("Unità di misura"), { target: { value: "m" } });
-  const numbers = screen.getAllByRole("spinbutton");
-  fireEvent.change(numbers[0], { target: { value: "2.75" } });
-  fireEvent.change(numbers[1], { target: { value: "-3" } });
+  fireEvent.change(screen.getByLabelText("Giacenza iniziale"), { target: { value: "2.75" } });
+  fireEvent.change(screen.getByLabelText("Costo Unitario (€)"), { target: { value: "-3" } });
   expect(screen.getByRole("button", { name: "Aggiungi" })).toBeDisabled();
-  fireEvent.change(numbers[1], { target: { value: "12.5" } });
+  fireEvent.change(screen.getByLabelText("Costo Unitario (€)"), { target: { value: "12.5" } });
   fireEvent.click(screen.getByRole("button", { name: "Aggiungi" }));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({ quantity: 2.75, unit_cost: 12.5, unita_misura: "m" }));
 });
@@ -80,9 +80,8 @@ it("un costo facoltativo richiede quantità e prezzo prima di salvare",()=>{
   expect(screen.getByRole("button",{name:"Aggiungi"})).toBeDisabled();
   expect(screen.getByText(/Indica quantità e costo/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Unità di misura"),{target:{value:"m"}});
-  const numeri=screen.getAllByRole("spinbutton");
-  fireEvent.change(numeri[0],{target:{value:"2.75"}});
-  fireEvent.change(numeri[1],{target:{value:"4"}});
+  fireEvent.change(screen.getByLabelText("Giacenza iniziale"),{target:{value:"2.75"}});
+  fireEvent.change(screen.getByLabelText("Costo Unitario (€)"),{target:{value:"4"}});
   fireEvent.click(screen.getByRole("button",{name:"Aggiungi"}));
   expect(save).toHaveBeenCalledWith(expect.objectContaining({quantity:2.75,unit_cost:4,registerCost:true}));
 });

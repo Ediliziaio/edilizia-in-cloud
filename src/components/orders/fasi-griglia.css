@@ -62,6 +62,8 @@
 .sal-quantity-field { display: grid; grid-template-columns: 62px minmax(0, 1fr); align-items: center; gap: 5px; }
 .sal-quantity-field > input { width: 62px; }
 .sal-quantity-field > small { overflow-wrap: anywhere; }
+/* Perché un numero non si legge (`CampoNumeroIT`): sotto il campo e la sua unità, a tutta larghezza. */
+:is(.sal-quantity-field, .sal-percent-field) > .campo-numero-motivo { order: 1; grid-column: 1 / -1; margin-top: 0; }
 .sal-phase-table .sal-subphase-row .sal-contract-cell { padding-right: 16px; }
 .sal-phase-table .sal-phase-main > td { vertical-align: top; }
 .sal-phase-table .sal-phase-main > :is(.sal-money-cell, td:last-child) { padding-top: 5px; }

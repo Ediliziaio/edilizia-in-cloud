@@ -4,14 +4,15 @@ import { Sparkles } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetDescription,
-  SheetTrigger,
-} from "@/components/ui/sheet";
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -40,27 +41,27 @@ export function SilvioPreventivi({
   };
   if (quoteChatReleaseFlag() === "false") return null;
   return (
-    <Sheet open={open} onOpenChange={apri}>
-      <SheetTrigger asChild>
+    <Dialog open={open} onOpenChange={apri}>
+      <DialogTrigger asChild>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          className="h-9 gap-1.5 border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 hover:text-teal-900 dark:bg-teal-950 dark:text-teal-100"
+          className={BOTTONE_SECONDARIO}
         >
           <Sparkles size={15} />
-          {t("Chiedi a Silvio")}
+          <span className="md:max-lg:sr-only">{t("Chiedi a Silvio")}</span>
         </Button>
-      </SheetTrigger>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-md">
-        <SheetHeader>
-          <SheetTitle className="flex items-center gap-2">
-            <Sparkles className="size-5 text-teal-700" />
+      </DialogTrigger>
+      <DialogContent className="p-5 sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Sparkles className="size-5 text-orange-600" />
             Silvio
-          </SheetTitle>
-          <SheetDescription>{t("Preventivi")}</SheetDescription>
-        </SheetHeader>
-        <div className="my-4 space-y-3">
+          </DialogTitle>
+          <DialogDescription>{t("Preventivi")}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-3">
           <p className="whitespace-pre-line rounded-xl bg-muted p-4 text-sm">{contesto}</p>
           {children && <div onClick={() => apri(false)}>{children}</div>}
           {domande.map((d) => (
@@ -68,7 +69,7 @@ export function SilvioPreventivi({
               type="button"
               key={d}
               onClick={() => scrivi(t(d))}
-              className="block w-full rounded-lg border p-3 text-left text-sm hover:border-teal-600"
+              className="block w-full rounded-lg border p-3 text-left text-sm hover:border-orange-300"
             >
               {t(d)}
             </button>
@@ -80,7 +81,7 @@ export function SilvioPreventivi({
             onChange={(e) => scrivi(e.target.value)}
           />
           <Button
-            className="w-full bg-teal-800 text-white hover:bg-teal-900"
+            className="w-full"
             type="button"
             disabled={!testo.trim()}
             onClick={invia}
@@ -88,7 +89,7 @@ export function SilvioPreventivi({
             {t("Invia nella chat di Silvio")}
           </Button>
         </div>
-      </SheetContent>
-    </Sheet>
+      </DialogContent>
+    </Dialog>
   );
 }

@@ -97,6 +97,7 @@ import {
 import { useOfferteSerramento } from "@/hooks/useOfferteSerramento";
 import { calcolaFornituraSerramento, type FornituraSerramento } from "@/lib/serramenti/fornitureConfigurazione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 
 export interface ListinoPickResult {
   family_id: string;
@@ -446,8 +447,8 @@ export function ListinoPickerDialog({
     ? controllaMisure(anteprimaDisegno.viste[0].disegno) : [], [anteprimaDisegno, larghezzaMm, altezzaMm]);
   const articoloDaPrezzare = !offertaId && listinoSenzaPrezzoDiVendita(selectedFamily);
   // Il prezzo a pezzo scritto a mano per l'articolo senza tariffa: vuoto = si scrive dopo, nella riga.
-  const prezzoScritto = prezzoManuale.trim() === "" ? null : Number(prezzoManuale.replace(",", "."));
-  const prezzoManualeNonValido = articoloDaPrezzare && prezzoScritto !== null && !(Number.isFinite(prezzoScritto) && prezzoScritto >= 0);
+  const prezzoScritto = numeroScritto(prezzoManuale);
+  const prezzoManualeNonValido = articoloDaPrezzare && Number.isNaN(prezzoScritto);
   const prezzoAMano = articoloDaPrezzare && prezzoScritto !== null && !prezzoManualeNonValido ? prezzoScritto : null;
   const metriQuadri = larghezzaMm && altezzaMm ? (larghezzaMm * altezzaMm) / 1_000_000 : null;
 

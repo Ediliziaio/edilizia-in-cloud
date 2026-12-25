@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Wallet, Save, Loader2, Link as LinkIcon, Copy, Check, CreditCard, Building2, AlertCircle, CheckCircle2, Sparkles } from "lucide-react";
+import { Save, Loader2, Link as LinkIcon, Copy, Check } from "lucide-react";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { ElencoDati, Riquadro } from "./Riquadro";
 import type { Company } from "@/types/auth";
 
 // NB: "comped" = regalata (demo, partner, early adopter). Non contabilizzata
@@ -64,15 +65,6 @@ function formatIban(iban: string): string {
   return cleaned.replace(/(.{4})/g, "$1 ").trim();
 }
 
-const METHOD_ICONS: Record<PaymentMethodType, React.ComponentType<{ className?: string }>> = {
-  none: Wallet,
-  stripe: CreditCard,
-  bank_transfer: Building2,
-  sepa_debit: Building2,
-  comped: Sparkles,
-  other: Wallet,
-};
-
 const METHOD_LABELS: Record<PaymentMethodType, string> = {
   none: "Non configurato",
   stripe: "Carta di credito (Stripe)",
@@ -98,16 +90,6 @@ export function PaymentMethodCard({
   const [copied, setCopied] = useState(false);
   const [copiedIban, setCopiedIban] = useState(false);
   const [checkoutPeriod, setCheckoutPeriod] = useState<"monthly" | "yearly">("monthly");
-
-  useEffect(() => {
-    setMethod((company.payment_method as PaymentMethodType) || "none");
-    setIban(company.bank_iban || "");
-    setAccountHolder(company.bank_account_holder || "");
-    setBankName(company.bank_name || "");
-    setNotes(company.payment_notes || "");
-    // S2-02: re-hydrate solo al cambio di company.id (no loop con i singoli campi)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company.id]);
 
   const handleSave = () => {
     onSave({
@@ -151,202 +133,107 @@ export function PaymentMethodCard({
     )) ||
     ((method === "other" || method === "comped") && notes !== (company.payment_notes || ""));
 
-  const MethodIcon = METHOD_ICONS[method] ?? Wallet;
-  const isConfigured = method !== "none";
+  const banca = method === "bank_transfer" || method === "sepa_debit";
+  const copia = (fatto: boolean) => (fatto ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />);
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <MethodIcon className="h-5 w-5" />
-            Metodo di Pagamento
-          </CardTitle>
-          {isConfigured && (
-            <Badge variant="default" className="text-xs">
-              {METHOD_LABELS[method]}
-            </Badge>
-          )}
-        </div>
-        <CardDescription>Configura come l'azienda paga l'abbonamento</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <Label>Tipo di pagamento</Label>
+    <Riquadro titolo="Metodo di Pagamento" nota="Come l'azienda paga l'abbonamento">
+      <div className="space-y-3 p-3">
+        <div className="space-y-1">
+          <Label htmlFor="tipo-pagamento">Tipo di pagamento</Label>
           <Select value={method} onValueChange={(v) => setMethod(v as PaymentMethodType)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
+            <SelectTrigger id="tipo-pagamento"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="none">
-                <div className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Non configurato</div>
-              </SelectItem>
-              <SelectItem value="stripe">
-                <div className="flex items-center gap-2"><CreditCard className="h-4 w-4" /> Carta di credito (Stripe)</div>
-              </SelectItem>
-              <SelectItem value="bank_transfer">
-                <div className="flex items-center gap-2"><Building2 className="h-4 w-4" /> Bonifico IBAN</div>
-              </SelectItem>
-              <SelectItem value="sepa_debit">
-                <div className="flex items-center gap-2"><Building2 className="h-4 w-4" /> Addebito SEPA</div>
-              </SelectItem>
-              <SelectItem value="comped">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-violet-600" /> Regalata (non pagante)
-                </div>
-              </SelectItem>
-              <SelectItem value="other">
-                <div className="flex items-center gap-2"><Wallet className="h-4 w-4" /> Altro provider</div>
-              </SelectItem>
+              {(Object.keys(METHOD_LABELS) as PaymentMethodType[]).map((m) => <SelectItem key={m} value={m}>{METHOD_LABELS[m]}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
 
-        {/* Sezione dedicata stato "comped": spiega l'impatto business */}
         {method === "comped" && (
-          <div className="rounded-lg border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/30 p-3 space-y-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-600" />
-              <p className="text-sm font-semibold text-violet-900 dark:text-violet-100">
-                Azienda regalata
-              </p>
-            </div>
-            <p className="text-xs text-violet-800/80 dark:text-violet-200/80">
-              L'azienda ha accesso gratuito per policy (demo, partner, early adopter,
-              referral). <strong>Non verrà contabilizzata nel MRR</strong> della
-              piattaforma. Usa le <em>Note interne</em> per tracciare il motivo.
-            </p>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Motivo / Note interne</Label>
-              <Textarea
-                placeholder="Es. Demo per evento Milano 2025 · Partner strategico · Referral senior..."
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                rows={2}
-                className="text-sm bg-background"
-              />
+          <div className="space-y-2">
+            <AvvisoScheda>
+              <strong>Azienda regalata.</strong> Ha accesso gratuito per policy (demo, partner, early adopter, referral) e{" "}
+              <strong>non viene contata nel MRR</strong> della piattaforma. Scrivi qui sotto il motivo.
+            </AvvisoScheda>
+            <div className="space-y-1">
+              <Label htmlFor="motivo-regalo">Motivo / Note interne</Label>
+              <Textarea id="motivo-regalo" placeholder="Es. Demo per evento Milano 2025 · Partner strategico · Referral senior..." value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
             </div>
           </div>
         )}
 
         {method === "stripe" && (
-          <div className="space-y-3 pt-2">
-            {company.stripe_customer_id && (
-              <div className="flex justify-between py-2 border-b text-sm">
-                <span className="text-muted-foreground">Stripe Customer ID</span>
-                <span className="font-medium font-mono text-xs">{company.stripe_customer_id}</span>
-              </div>
-            )}
+          <div className="space-y-2">
+            {company.stripe_customer_id && <ElencoDati dati={[["Stripe Customer ID", company.stripe_customer_id]]} />}
             {onGenerateCheckout && (
               <div className="flex flex-wrap items-center gap-2">
                 <Select value={checkoutPeriod} onValueChange={(v) => setCheckoutPeriod(v as "monthly" | "yearly")}>
-                  <SelectTrigger className="h-8 w-28 text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
+                  <SelectTrigger aria-label="Periodo del pagamento" className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="monthly">Mensile</SelectItem>
                     <SelectItem value="yearly">Annuale</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button variant="outline" size="sm" onClick={() => onGenerateCheckout(checkoutPeriod)} disabled={isGeneratingCheckout}>
-                  {isGeneratingCheckout ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <LinkIcon className="h-3 w-3 mr-1" />}
-                  Genera Link Pagamento
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onGenerateCheckout(checkoutPeriod)} disabled={isGeneratingCheckout}>
+                  {isGeneratingCheckout ? <Loader2 className="animate-spin" /> : <LinkIcon />}Genera Link Pagamento
                 </Button>
               </div>
             )}
             {checkoutUrl && (
-              <div className="p-3 bg-muted rounded-lg space-y-2">
-                <p className="text-sm font-medium">Link di pagamento generato:</p>
-                <div className="flex items-center gap-2">
-                  <code className="text-xs font-mono break-all flex-1">{checkoutUrl}</code>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={handleCopy}>
-                    {copied ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
-                  </Button>
-                </div>
+              <div className="flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+                <span className="shrink-0 text-muted-foreground">Link di pagamento generato:</span>
+                <span className="min-w-0 flex-1 truncate" title={checkoutUrl}>{checkoutUrl}</span>
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={handleCopy} title="Copia link" aria-label="Copia link di pagamento">{copia(copied)}</Button>
               </div>
             )}
           </div>
         )}
 
-        {(method === "bank_transfer" || method === "sepa_debit") && (
-          <div className="space-y-3 pt-2">
-            {/* IBAN field with validation */}
-            <div className="space-y-2">
-              <Label>IBAN</Label>
+        {banca && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="iban-azienda">IBAN</Label>
               <div className="flex gap-2">
-                <div className="flex-1 relative">
-                  <Input
-                    value={iban}
-                    onChange={(e) => setIban(e.target.value)}
-                    placeholder="IT60 X054 2811 1010 0000 0123 456"
-                    className={ibanValidation ? (ibanValidation.valid ? "border-emerald-500 pr-8" : "border-destructive pr-8") : ""}
-                    onBlur={(e) => {
-                      if (e.target.value) setIban(formatIban(e.target.value));
-                    }}
-                  />
-                  {ibanValidation && (
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
-                      {ibanValidation.valid
-                        ? <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-                        : <AlertCircle className="h-4 w-4 text-destructive" />}
-                    </div>
-                  )}
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-10 w-10 shrink-0"
-                  disabled={!iban}
-                  onClick={handleCopyIban}
-                  title="Copia IBAN"
-                >
-                  {copiedIban ? <Check className="h-4 w-4 text-primary" /> : <Copy className="h-4 w-4" />}
-                </Button>
+                <Input
+                  id="iban-azienda"
+                  value={iban}
+                  onChange={(e) => setIban(e.target.value)}
+                  placeholder="IT60 X054 2811 1010 0000 0123 456"
+                  aria-invalid={ibanValidation ? !ibanValidation.valid : undefined}
+                  className={ibanValidation ? (ibanValidation.valid ? "border-emerald-500" : "border-destructive") : ""}
+                  onBlur={(e) => { if (e.target.value) setIban(formatIban(e.target.value)); }}
+                />
+                <Button variant="ghost" size="icon" className="h-9 w-9 shrink-0" disabled={!iban} onClick={handleCopyIban} title="Copia IBAN" aria-label="Copia IBAN">{copia(copiedIban)}</Button>
               </div>
-              {ibanValidation && !ibanValidation.valid && ibanValidation.message && (
-                <p className="text-xs text-destructive">{ibanValidation.message}</p>
-              )}
-              {ibanValidation?.valid && (
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">✓ {ibanValidation.message}</p>
+              {ibanValidation?.message && (
+                <p className={ibanValidation.valid ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-destructive"}>{ibanValidation.message}</p>
               )}
             </div>
-
-            <div className="space-y-2">
-              <Label>Intestatario conto</Label>
-              <Input value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} placeholder="Nome azienda o persona" />
+            <div className="space-y-1">
+              <Label htmlFor="intestatario-conto">Intestatario conto</Label>
+              <Input id="intestatario-conto" value={accountHolder} onChange={(e) => setAccountHolder(e.target.value)} placeholder="Nome azienda o persona" />
             </div>
-
-            <div className="space-y-2">
-              <Label>Nome banca</Label>
-              <Input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Es. Intesa Sanpaolo" />
+            <div className="space-y-1">
+              <Label htmlFor="nome-banca">Nome banca</Label>
+              <Input id="nome-banca" value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="Es. Intesa Sanpaolo" />
             </div>
-
-            {/* Campo BIC/SWIFT rimosso: non esiste una colonna in DB e il
-                valore digitato veniva silenziosamente perso (write-to-nowhere).
-                Se servirà per bonifici esteri: migration companies.bank_bic +
-                salvataggio in handleSave. */}
+            {/* Il BIC non c'è perché manca la colonna nel database: il valore andrebbe perso. */}
           </div>
         )}
 
         {method === "other" && (
-          <div className="space-y-2 pt-2">
-            <Label>Note / Dettagli provider</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Es. PayPal, Satispay, dettagli di contatto..." rows={3} />
+          <div className="space-y-1">
+            <Label htmlFor="note-provider">Note / Dettagli provider</Label>
+            <Textarea id="note-provider" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Es. PayPal, Satispay, dettagli di contatto..." rows={3} />
           </div>
         )}
 
         {hasChanges && (
-          <Button
-            onClick={handleSave}
-            disabled={isSaving || (ibanValidation !== null && !ibanValidation.valid)}
-            size="sm"
-            className="mt-2"
-          >
-            {isSaving ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Save className="h-3 w-3 mr-1" />}
-            Salva metodo di pagamento
+          <Button onClick={handleSave} disabled={isSaving || (ibanValidation !== null && !ibanValidation.valid)} size="sm" className={BOTTONE_NUOVO}>
+            {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}Salva metodo di pagamento
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Riquadro>
   );
 }

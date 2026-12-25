@@ -9,9 +9,10 @@ import { progressioneIniziale, identitaVoceProgressiva, voceProgressivaInclusa }
  * è dichiarata «solo per te»: non esce mai nel PDF del cliente. Le misure non cambiano la quantità da sole: si
  * applicano con un pulsante, e se la quantità della voce è diversa lo dicono.
  */
-import { useState, type ComponentProps } from "react";
+import { useState } from "react";
 import { ChevronDown, Plus, Ruler, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -34,32 +35,9 @@ interface Props {
   embedded?: boolean;
 }
 
-const num = (raw: string): number | null => {
-  const t = raw.trim();
-  if (!t) return null;
-  const v = Number(t.replace(",", "."));
-  return Number.isFinite(v) ? v : null;
-};
 const it = (v: number) => v.toLocaleString(intlCampo(), { maximumFractionDigits: 4 });
 const DIMENSIONI = [["parti", "Parti uguali"], ["lunghezza", "Lunghezza"], ["larghezza", "Larghezza"], ["altezza", "Altezza"]] as const;
 const GRIGLIA_MISURA = "md:grid-cols-[minmax(0,1fr)_4rem_4.5rem_4.5rem_4.5rem_4.5rem_1.75rem]";
-
-/**
- * Input numerico con virgola decimale italiana. Un campo controllato che tenesse solo il
- * valore numerico perderebbe la virgola appena digitata ("12," diventa 12, il campo si
- * rimette a mostrare "12" e il tasto dopo si attacca diventando "125" invece di "12,5").
- * Qui il testo digitato resta quello dell'utente finché il valore esterno non cambia per un
- * motivo diverso dalla digitazione (annulla, «Usa come quantità», ecc.).
- */
-function CampoDecimale({ valore, onValore, className, ...props }: { valore: number | null; onValore: (v: number | null) => void } & Omit<ComponentProps<typeof Input>, "value" | "onChange" | "inputMode">) {
-  const [testo, setTesto] = useState(() => (valore == null ? "" : String(valore).replace(".", ",")));
-  const [valorePrecedente, setValorePrecedente] = useState(valore);
-  if (valore !== valorePrecedente) {
-    setValorePrecedente(valore);
-    if (num(testo) !== valore) setTesto(valore == null ? "" : String(valore).replace(".", ","));
-  }
-  return <Input {...props} inputMode="decimal" className={className} value={testo} onChange={(e) => { setTesto(e.target.value); onValore(num(e.target.value)); }} />;
-}
 
 export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embedded = false }: Props) {
   const tr = useT();
@@ -94,8 +72,8 @@ export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embe
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${idBase}-ore`} className="text-xs">{tr("Ore previste (ore-persona)")}</Label>
-              <CampoDecimale id={`${idBase}-ore`} valore={voce.ore_previste ?? null} placeholder={tr("stima dal costo")} className="h-8"
-                onValore={(v) => onChange({ ore_previste: v })} />
+              <CampoDecimale id={`${idBase}-ore`} value={voce.ore_previste ?? null} placeholder={tr("stima dal costo")} className="h-8"
+                onCommit={(v) => onChange({ ore_previste: v })} />
             </div>
             <div className="space-y-1">
               <Label htmlFor={`${idBase}-marca`} className="text-xs">{tr("Marca")}</Label>
@@ -131,9 +109,9 @@ export function VoceDettagli({ voce, onChange, idBase, defaultOpen = false, embe
                         {DIMENSIONI.map(([campo, label]) => (
                           <label key={campo} className="min-w-0">
                             <span className="mb-1 block text-xs font-medium md:hidden">{tr(label)}</span>
-                            <CampoDecimale aria-label={tr("{label}, misura {i}", { label: tr(label), i: i + 1 })} valore={m[campo] ?? null}
+                            <CampoDecimale aria-label={tr("{label}, misura {i}", { label: tr(label), i: i + 1 })} value={m[campo] ?? null}
                               className="h-10 text-base tabular-nums md:h-8 md:text-xs"
-                              onValore={(v) => setMisura(i, { [campo]: v ?? (campo === "parti" ? 0 : null) })} />
+                              onCommit={(v) => setMisura(i, { [campo]: v ?? (campo === "parti" ? 0 : null) })} />
                           </label>
                         ))}
                         <span className="text-xs tabular-nums md:text-right"><span className="mr-1 text-muted-foreground md:hidden">{tr("Totale")}</span><strong>{it(quantitaRigaMisura(m))}</strong></span>

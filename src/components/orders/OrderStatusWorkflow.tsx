@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Check, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DA_FARE } from "@/components/orders/RiquadroNumero";
 import { statusVisits } from "@/lib/orders/statusHistory";
 import { statoProposto, type AvanzamentoLavorazioni } from "@/lib/orders/statoCommessa";
+import { cn } from "@/lib/utils";
 import type { OrderStatus } from "@/lib/orderUtils";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -22,6 +24,8 @@ interface Props {
   /** Chi ha fatto l'ultimo cambio, se si è potuto leggere. */
   ultimoAutore?: string | null;
   formatoData: (iso: string) => string;
+  /** Nella fascia sottile della commessa: nome e fase su una riga; pipeline e storico restano nel menu. */
+  inFascia?: boolean;
 }
 
 const CAMBI_NEL_MENU = 5;
@@ -30,7 +34,7 @@ const CAMBI_NEL_MENU = 5;
  * Lo stato della commessa nel suo riquadro: si legge il nome, un clic sul nome lo
  * cambia. Sotto, a che fase è arrivata. Chi l'ha cambiato e quando stanno nel menu.
  */
-export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipelineName, pipelinePhase, statusHistory = [], canEdit, canChangeStatus, onStatusChange, workProgress, ultimoAutore, formatoData }: Props) {
+export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipelineName, pipelinePhase, statusHistory = [], canEdit, canChangeStatus, onStatusChange, workProgress, ultimoAutore, formatoData, inFascia }: Props) {
   const t = useT();
   const cambia = canEdit ? onStatusChange : undefined;
   const suggerito = cambia ? statoProposto(statuses, currentStatusId, workProgress) : null;
@@ -43,24 +47,27 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipeli
   const visite = statusVisits(statusHistory);
   const nome = attuale?.name ?? t("Stato non impostato");
 
+  // Senza stato, chi può sceglierlo legge cosa fare e non un avviso grigio.
+  const daScegliere = !attuale && !!cambia && ordinati.length > 0;
+
   const etichetta = (
     <>
-      <span aria-hidden="true" className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: colore }} />
-      <span className="min-w-0 break-words text-left">{nome}</span>
+      {!daScegliere && <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", !inFascia && "mt-1.5")} style={{ backgroundColor: colore }} />}
+      <span className={cn("min-w-0 text-left", inFascia ? "truncate" : "break-words", daScegliere && DA_FARE)}>{daScegliere ? t("Scegli lo stato") : nome}</span>
     </>
   );
 
   return (
-    <div className="mt-2">
+    <div className={inFascia ? "flex w-full min-w-0 flex-wrap items-baseline gap-x-2" : "flex flex-wrap items-center gap-x-2 gap-y-1"}>
       {cambia ? (
         <DropdownMenu>
           <DropdownMenuTrigger
             aria-label={t("Stato commessa: {nome}. Cambia stato", { nome })}
             title={t("Cambia stato")}
-            className="-mx-1 flex max-w-full items-start gap-2 rounded px-1 text-sm font-semibold text-slate-900 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-base"
+            className={cn("flex max-w-full items-start gap-2 rounded text-[color:var(--blu)] hover:bg-white dark:hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", inFascia ? "items-center text-xs font-bold leading-4" : "-mx-1 px-1 text-sm font-extrabold xl:text-base")}
           >
             {etichetta}
-            <ChevronDown className="mt-1 h-3.5 w-3.5 shrink-0 text-slate-500" aria-hidden="true" />
+            <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-500", !inFascia && "mt-1")} aria-hidden="true" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="max-h-[min(70vh,30rem)] w-72 overflow-y-auto">
             {pipelineName && <>
@@ -98,19 +105,17 @@ export function OrderStatusWorkflow({ orderId, statuses, currentStatusId, pipeli
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <p className="flex items-start gap-2 text-sm font-semibold text-slate-900 sm:text-base">{etichetta}</p>
+        <p className={inFascia ? "flex min-w-0 items-center gap-2 text-xs font-bold leading-4 text-[color:var(--blu)]" : "flex items-start gap-2 text-sm font-semibold text-slate-900 sm:text-base"}>{etichetta}</p>
       )}
-      {pipelineName && <p className="mt-1 break-words text-xs text-muted-foreground">{t("Pipeline")}: {pipelineName}{pipelinePhase ? ` · ${pipelinePhase}` : ""}</p>}
-      {posizione >= 0 && (
-        <>
-          <p className="mt-1 text-xs text-muted-foreground">{t("Fase {n} di {totale}", { n: posizione + 1, totale: percorso.length })}</p>
-          <span role="progressbar" aria-label={t("Fase della commessa")} aria-valuenow={posizione + 1} aria-valuemin={1} aria-valuemax={percorso.length} className="mt-2 block h-1 overflow-hidden rounded-full bg-slate-100">
-            <span className="block h-full rounded-full" style={{ width: `${((posizione + 1) / percorso.length) * 100}%`, backgroundColor: colore }} />
-          </span>
-        </>
+      {pipelineName && !inFascia && <p className="order-last w-full break-words text-xs text-muted-foreground">{t("Pipeline")}: {pipelineName}{pipelinePhase ? ` · ${pipelinePhase}` : ""}</p>}
+      {posizione >= 0 && <p className={inFascia ? "text-[10px] leading-4 text-muted-foreground" : "ml-auto text-xs text-muted-foreground"}>{t("Fase {n} di {totale}", { n: posizione + 1, totale: percorso.length })}</p>}
+      {posizione >= 0 && !inFascia && (
+        <span role="progressbar" aria-label={t("Fase della commessa")} aria-valuenow={posizione + 1} aria-valuemin={1} aria-valuemax={percorso.length} className="block h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+          <span className="block h-full rounded-full" style={{ width: `${((posizione + 1) / percorso.length) * 100}%`, backgroundColor: colore }} />
+        </span>
       )}
       {proposto && (
-        <button type="button" onClick={() => cambia?.(proposto.id)} className="mt-2 text-left text-xs font-medium text-primary underline-offset-2 hover:underline">
+        <button type="button" onClick={() => cambia?.(proposto.id)} className={`${inFascia ? "" : "order-last w-full "}text-left text-xs font-medium text-primary underline-offset-2 hover:underline`}>
           {t("Lavorazioni finite: passa a «{stato}»", { stato: proposto.name })}
         </button>
       )}

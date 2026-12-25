@@ -1,5 +1,5 @@
 /**
- * «Accettalo tu, senza documento» (29/11/2026): il lavoro extra concordato a voce entra nel contratto
+ * «Accettala tu, senza documento» (29/11/2026): il lavoro extra concordato a voce entra nel contratto
  * dal primo passo, senza PDF, senza link e senza firma — e solo per chi ha il permesso sulle varianti.
  */
 import "@testing-library/jest-dom/vitest";
@@ -56,13 +56,13 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     disegna();
     fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
     compila();
-    fireEvent.click(await screen.findByRole("button", { name: /Accettalo tu, senza documento/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Accettala tu, senza documento/ }));
     await waitFor(() => expect(mock.request.mock.calls.map(c => c[1])).toEqual(["save", "approve_interno"]));
     expect(mock.request.mock.calls[1][2]).toEqual({ confirmed: true, signer_name: "Mario Rossi" });
     expect(mock.open).not.toHaveBeenCalled();
     expect(mock.invoke).not.toHaveBeenCalled();
     expect(await screen.findByText(/Accettato in azienda, senza documento/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Apri la proposta PDF" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Apri il PDF della variante" })).not.toBeInTheDocument();
   });
 
   it("se la conferma viene annullata non succede niente", async () => {
@@ -70,8 +70,8 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     disegna();
     fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
     compila();
-    fireEvent.click(await screen.findByRole("button", { name: /Accettalo tu, senza documento/ }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Accettalo tu, senza documento/ })).not.toBeDisabled());
+    fireEvent.click(await screen.findByRole("button", { name: /Accettala tu, senza documento/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /Accettala tu, senza documento/ })).not.toBeDisabled());
     expect(mock.request).not.toHaveBeenCalled();
   });
 
@@ -81,7 +81,7 @@ describe("Lavoro extra accettato in azienda, senza documento", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nuova variante" }));
     await screen.findByLabelText("Titolo *");
     await waitFor(() => expect(screen.getByRole("button", { name: "Avanti: guarda il PDF" })).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: /Accettalo tu/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Accettala tu/ })).not.toBeInTheDocument();
   });
   it("il diniego granulare ferma la conferma senza togliere la modifica della bozza", async () => {
     mock.approvalOverride = "deny";

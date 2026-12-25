@@ -1,7 +1,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { Button } from "@/components/controllo-gestione/ui/stile";
 
 interface ErrorBlockProps {
   title?: string;
@@ -16,7 +16,7 @@ export function ErrorBlock({
 }: ErrorBlockProps) {
   const t = useT();
   return (
-    <Alert variant="destructive" className="rounded-2xl">
+    <Alert variant="destructive" className="rounded-xl">
       <AlertTriangle className="h-4 w-4" />
       <AlertTitle>{t(title)}</AlertTitle>
       <AlertDescription className="space-y-3">

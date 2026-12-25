@@ -1,17 +1,19 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { formatCurrencyCompact } from "@/lib/formatters";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-import type { RiepilogoPeriodo as Riepilogo, Somma } from "@/lib/finance/riepilogoPeriodoTipi";
+import type { RiepilogoDirezione, RiepilogoPeriodo as Riepilogo } from "@/lib/finance/riepilogoPeriodoTipi";
 import { saldoNettoAtteso, type SettimanaScadenzario } from "@/lib/finance/settimanaScadenzario";
 
 const eur = (n: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true }).format(n);
+const segno = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + eur(Math.abs(n));
 
-export type RiquadroPeriodo = "scade" | "pagato" | "aperto" | "arretrato";
+export type RiquadroPeriodo = "incassare" | "pagare" | "saldo" | "arretrato" | "settimana";
 
 interface Props {
   riepilogo: Riepilogo | undefined;
   inErrore?: boolean;
-  /** Il riquadro acceso, se la vista coincide con uno. */
+  /** Il numero acceso, se la vista coincide con uno. */
   attivo: RiquadroPeriodo | null;
   /** Senza inizio di periodo non c'è arretrato da mostrare. */
   conArretrato: boolean;
@@ -27,100 +29,90 @@ interface Props {
   settimanaInErrore?: boolean;
 }
 
-function Riga({ nome, breve, s, tono, extra, extraTono, coperto }: { nome: string; breve: string; s: Somma; tono?: string; extra?: string; extraTono?: string; coperto?: string }) {
-  return (
-    <p className="flex min-w-0 items-baseline gap-1 text-xs leading-tight">
-      <span className="w-[2.6rem] shrink-0 truncate text-[10px] text-muted-foreground sm:w-[4.2rem] sm:text-xs">
-        <span className="sm:hidden">{breve}</span><span className="hidden sm:inline">{nome}</span>
-      </span>
-      <span className={cn("shrink-0 text-xs font-bold tabular-nums sm:text-sm", tono)}>{eur(s.importo)}</span>
-      {/* Da telefono il numero delle scadenze e lo scaduto non c'entrano: restano nel titolo del riquadro e nell'elenco. */}
-      <span className="hidden min-w-0 truncate text-[10px] text-muted-foreground sm:inline">{s.n}{extra ? <> · <span className={extraTono}>{extra}</span></> : ""}{coperto ? <> · <span data-testid="di-cui-effetti" className="text-sky-700 dark:text-sky-400">{coperto}</span></> : ""}</span>
-    </p>
-  );
-}
+const ROSSO = "text-rose-600 dark:text-rose-400";
 
-const segno = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "") + eur(Math.abs(n));
-
-/** Due numeri in fila bassa, sempre presenti (altezza fissa: nulla si sposta cambiando mese). */
-function FilaSaldo({ r, settimana, settimanaInErrore, inAttesaDate }: { r: Riepilogo | undefined; settimana?: SettimanaScadenzario; settimanaInErrore?: boolean; inAttesaDate?: boolean }) {
+/** Le due direzioni in due righe piccole: «incassare 700 €» e «pagare 90 €». */
+function Coppia({ incassare, pagare, rosso }: { incassare: number; pagare: number; rosso?: boolean }) {
   const t = useT();
-  const saldo = r && !inAttesaDate ? saldoNettoAtteso(r) : null;
-  const chip = (etichetta: string, valore: string | null, titolo: string) => (
-    <p title={titolo} className="flex h-7 min-w-0 items-baseline gap-1.5 rounded-lg border bg-card px-2.5 py-1 text-xs leading-5">
-      <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{etichetta}</span>
-      <span className="min-w-0 truncate font-bold tabular-nums">{valore ?? "—"}</span>
-    </p>
+  const riga = (nome: string, n: number, segno: "+" | "−", colore: string) => (
+    <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] max-sm:justify-start max-sm:gap-0 sm:gap-1.5 sm:text-xs">
+      <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>
+      <span className="min-w-0 truncate text-[10px] text-muted-foreground max-sm:sr-only sm:text-[11px]">{nome}</span>
+      <span className={cn("shrink-0 font-bold tabular-nums", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
+    </span>
   );
-  const sett = settimanaInErrore ? t("Non disponibile") : settimana
-    ? `${eur(settimana.incassare.importo)} ${t("da incassare")} · ${eur(settimana.pagare.importo)} ${t("da pagare")}${settimana.troncato ? "+" : ""}`
-    : null;
-  return (
-    <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label={t("Saldo e settimana")}>
-      {/* Oltre il tetto di righe il saldo è parziale, come i riquadri: lo dice il «(parziale)». */}
-      {chip(t("Saldo netto atteso"), saldo === null ? null : segno(saldo) + (r?.troncato ? ` (${t("parziale")})` : ""),
-        t("Da incassare meno da pagare, sulle scadenze del periodo e dei filtri scelti (gli stessi dei riquadri). Non include le rate di commessa non ancora fatturate, che stanno nel Previsionale."))}
-      {chip(t("Questa settimana"), sett,
-        t("Ancora da incassare e da pagare con scadenza da oggi a domenica, con i filtri di fornitore, cantiere e modalità: non dipende dal mese mostrato. Lo scaduto è in «Arretrato»."))}
-    </div>
-  );
+  return <span className="block">{riga(t("Incassare"), incassare, "+", "text-sky-600 dark:text-sky-400")}{riga(t("Pagare"), pagare, "−", "text-orange-600 dark:text-orange-400")}</span>;
 }
 
-export function RiepilogoPeriodo(props: Props) {
-  return <>
-    <RiquadriPeriodo {...props} />
-    <FilaSaldo r={props.riepilogo} settimana={props.settimana} settimanaInErrore={props.settimanaInErrore} inAttesaDate={props.inAttesaDate} />
-  </>;
-}
-
-/** Quattro riquadri del periodo: cosa scade, cosa è saldato, cosa resta, cosa è rimasto indietro. Ognuno è un filtro. */
-function RiquadriPeriodo({ riepilogo: r, inErrore, attivo, conArretrato, onScegli, className, inAggiornamento, inAttesaDate }: Props) {
+/**
+ * Una riga di numeri al posto di quattro riquadri e due pillole (22/12/2026): cosa resta da
+ * incassare e da pagare nel periodo, il saldo, l'arretrato e la settimana. Ognuno è un filtro
+ * dell'elenco; sotto le prime due cifre c'è quanto è già a posto sul totale che scade.
+ * Da telefono tre numeri: saldo e settimana restano fra i periodi e le linguette.
+ */
+export function RiepilogoPeriodo({ riepilogo: r, inErrore, attivo, conArretrato, onScegli, className, inAggiornamento, inAttesaDate, settimana, settimanaInErrore }: Props) {
   const t = useT();
-  const vuoto = (s?: Somma) => s ?? { n: 0, importo: 0 };
-  const riquadro = (id: RiquadroPeriodo, titolo: string, corpo: ReactNode, disabilitato = false, avviso?: string) => (
-    <button type="button" key={id} disabled={disabilitato || inAggiornamento} aria-busy={inAggiornamento || undefined} aria-pressed={attivo === id} onClick={() => onScegli(id)}
-      className={cn("flex h-[78px] min-w-0 flex-col justify-between rounded-xl border bg-card px-3 py-2 text-left transition-colors enabled:hover:bg-muted/50 disabled:opacity-60", inAggiornamento && "opacity-50",
-        attivo === id && "border-foreground/40 bg-muted/60 ring-1 ring-foreground/20")}>
-      <span className="flex items-baseline gap-1 truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-        {titolo.includes("|") ? <><span className="sm:hidden">{titolo.split("|")[0]}</span><span className="hidden sm:inline">{titolo.split("|")[1]}</span></> : titolo}{avviso && <span className="font-medium normal-case text-muted-foreground">{avviso}</span>}
+  const voce = (id: RiquadroPeriodo, titolo: string, corpo: ReactNode, { spento = false, spiega, soloGrande = false, avviso }: { spento?: boolean; spiega?: string; soloGrande?: boolean; avviso?: string } = {}) => (
+    <button type="button" key={id} disabled={spento} aria-busy={inAggiornamento || undefined} aria-pressed={attivo === id} title={spiega} onClick={() => onScegli(id)}
+      className={cn("flex h-[66px] min-w-0 flex-col justify-between bg-card px-2 py-1.5 text-left transition-colors enabled:hover:bg-muted/50 max-sm:px-1.5 sm:px-3", inAggiornamento && "opacity-50",
+        soloGrande && "max-lg:hidden", attivo === id && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 enabled:hover:bg-orange-50 dark:bg-orange-950/40")}>
+      <span className="flex items-baseline gap-1 truncate text-[10px] font-semibold uppercase leading-3 tracking-wide text-muted-foreground">
+        {titolo}{avviso && <span className="font-medium normal-case">{avviso}</span>}
       </span>
       {corpo}
     </button>
   );
-  const caricamento = !r;
-  const segnaposto = (id: RiquadroPeriodo, titolo: string) => riquadro(id, titolo, inAttesaDate
+  const avviso = r?.troncato ? t("parziale") : undefined;
+  const attesa = inAttesaDate
     ? <span className="text-xs text-muted-foreground">{t("Scegli le date")}</span>
     : inErrore ? <span className="text-xs text-destructive">{t("Non disponibile")}</span>
-    : <span className="space-y-1.5" aria-busy="true"><span className="block h-3 w-3/4 animate-pulse rounded bg-muted" /><span className="block h-3 w-2/3 animate-pulse rounded bg-muted" /></span>, true);
-  if (caricamento) {
-    return <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-2 gap-2 lg:grid-cols-4", className)}>
-      {segnaposto("scade", t("Scade")+"|"+t("Scade nel periodo"))}{segnaposto("pagato", t("Pagato")+"|"+t("Pagato / incassato"))}
-      {segnaposto("aperto", t("Aperto")+"|"+t("Da incassare / pagare"))}{segnaposto("arretrato", t("Arretrato")+"|"+t("Arretrato"))}
-    </div>;
-  }
-  const avviso = r.troncato ? t("parziale") : undefined;
-  // «di cui X in assegni»: la quota aperta già coperta da effetti non scaduti (non è pagata, non è scaduta).
-  const diCuiEffetti = (c?: Somma) => (c && c.importo > 0 ? t("di cui {importo} in assegni", { importo: eur(c.importo) }) : undefined);
+    : <span className="space-y-1.5" aria-busy="true"><span className="block h-4 w-2/3 animate-pulse rounded bg-muted" /><span className="block h-2.5 w-3/4 animate-pulse rounded bg-muted" /></span>;
+
+  const direzione = (id: "incassare" | "pagare", titolo: string, d: RiepilogoDirezione | undefined) => {
+    // Si premono anche senza cifre (in arrivo o in errore): sono l'unico modo di filtrare incassi e pagamenti.
+    if (!d) return voce(id, titolo, attesa);
+    const fatto = id === "incassare"
+      ? t("Incassati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) })
+      : t("Pagati {fatto} su {totale}", { fatto: eur(d.saldato.importo), totale: eur(d.totale.importo) });
+    const scaduto = d.scaduto.importo > 0 ? t("{importo} scaduti", { importo: eur(d.scaduto.importo) }) : null;
+    // Da telefono la colonna è stretta: cifre abbreviate, invece di una riga tagliata a metà.
+    const breve = d.scaduto.importo > 0
+      ? t("{importo} scaduti", { importo: formatCurrencyCompact(d.scaduto.importo) })
+      : id === "incassare"
+        ? t("{fatto} incassati", { fatto: formatCurrencyCompact(d.saldato.importo) })
+        : t("{fatto} pagati", { fatto: formatCurrencyCompact(d.saldato.importo) });
+    const effetti = d.coperto && d.coperto.importo > 0 ? t("{importo} in assegni", { importo: eur(d.coperto.importo) }) : null;
+    return voce(id, titolo, <>
+      <span className="flex min-w-0 items-baseline gap-1.5">
+        <span className="shrink-0 text-[15px] font-bold leading-5 tabular-nums max-sm:text-sm sm:text-base sm:leading-5">{eur(d.aperto.importo)}</span>
+        <span className="hidden min-w-0 truncate text-[11px] text-muted-foreground sm:inline">
+          {d.aperto.n}{scaduto && <> · <span className={cn("font-medium", ROSSO)}>{scaduto}</span></>}{effetti && <> · <span data-testid="di-cui-effetti" className="text-sky-700 dark:text-sky-400">{effetti}</span></>}
+        </span>
+      </span>
+      <span className="truncate text-[11px] leading-[14px] text-muted-foreground"><span className={cn("sm:hidden", scaduto && ROSSO)}>{breve}</span><span className="hidden sm:inline">{fatto}</span></span>
+    </>, { avviso, spiega: [t("{n} scadenze aperte", { n: d.aperto.n }), scaduto, effetti, fatto].filter(Boolean).join(" · ") });
+  };
+
+  const saldo = r ? saldoNettoAtteso(r) : null;
+  const conLimite = r && conArretrato && r.arretrato;
   return (
-    <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-2 gap-2 lg:grid-cols-4", className)}>
-      {riquadro("scade", t("Scade")+"|"+t("Scade nel periodo"), <>
-        <Riga nome={t("Entrate")} breve={t("Entr.")} s={r.entrate.totale} />
-        <Riga nome={t("Uscite")} breve={t("Usc.")} s={r.uscite.totale} />
-      </>, false, avviso)}
-      {riquadro("pagato", t("Pagato")+"|"+t("Pagato / incassato"), <>
-        <Riga nome={t("Incassato")} breve={t("Incass.")} s={r.entrate.saldato} />
-        <Riga nome={t("Pagato")} breve={t("Pagato")} s={r.uscite.saldato} />
-      </>, false, avviso)}
-      {riquadro("aperto", t("Aperto")+"|"+t("Da incassare / pagare"), <>
-        <Riga nome={t("Incassare")} breve={t("Incass.")} s={r.entrate.aperto} extra={r.entrate.scaduto.importo > 0 ? t("scaduto {importo}", { importo: eur(r.entrate.scaduto.importo) }) : undefined} extraTono="font-medium text-rose-600 dark:text-rose-400" coperto={diCuiEffetti(r.entrate.coperto)} />
-        <Riga nome={t("Pagare")} breve={t("Pagare")} s={r.uscite.aperto} extra={r.uscite.scaduto.importo > 0 ? t("scaduto {importo}", { importo: eur(r.uscite.scaduto.importo) }) : undefined} extraTono="font-medium text-rose-600 dark:text-rose-400" coperto={diCuiEffetti(r.uscite.coperto)} />
-      </>, false, avviso)}
-      {conArretrato && r.arretrato
-        ? riquadro("arretrato", t("Arretrato")+"|"+t("Arretrato dai mesi prima"), <>
-            <Riga nome={t("Incassare")} breve={t("Incass.")} s={vuoto(r.arretrato.entrate)} tono={r.arretrato.entrate.importo > 0 ? "text-rose-600 dark:text-rose-400" : undefined} />
-            <Riga nome={t("Pagare")} breve={t("Pagare")} s={vuoto(r.arretrato.uscite)} tono={r.arretrato.uscite.importo > 0 ? "text-rose-600 dark:text-rose-400" : undefined} />
-          </>, false, avviso)
-        : riquadro("arretrato", t("Arretrato")+"|"+t("Arretrato dai mesi prima"), <span className="text-xs text-muted-foreground">{t("Scegli un mese o un anno")}</span>, true)}
+    <div role="group" aria-label={t("Riepilogo del periodo")} className={cn("grid grid-cols-[1fr_1fr_1.3fr] gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-[1.35fr_1.35fr_0.9fr_1fr_1fr]", className)}>
+      {direzione("incassare", t("Da incassare"), r?.entrate)}
+      {direzione("pagare", t("Da pagare"), r?.uscite)}
+      {voce("saldo", t("Saldo netto atteso"), saldo === null ? attesa : <>
+        <span className={cn("text-base font-bold leading-5 tabular-nums", saldo < 0 && ROSSO)}>{segno(saldo)}</span>
+        <span className="truncate text-[11px] leading-[14px] text-muted-foreground">{t("incassi meno pagamenti")}</span>
+      </>, { spento: saldo === null, soloGrande: true, avviso,
+        spiega: t("Da incassare meno da pagare, nel periodo e con i filtri scelti. Le rate di commessa non ancora fatturate non ci sono: stanno nel Previsionale.") })}
+      {voce("arretrato", t("Arretrato"), !r ? attesa
+        : conLimite ? <Coppia incassare={r.arretrato!.entrate.importo} pagare={r.arretrato!.uscite.importo} rosso />
+        : <span className="text-xs text-muted-foreground">{t("Scegli un mese o un anno")}</span>,
+      { spento: !conLimite, avviso, spiega: t("Ancora aperto dai mesi prima del periodo scelto.") })}
+      {voce("settimana", t("Questa settimana"), settimanaInErrore ? <span className="text-xs text-destructive">{t("Non disponibile")}</span>
+        : settimana ? <Coppia incassare={settimana.incassare.importo} pagare={settimana.pagare.importo} />
+        : <span className="text-base font-bold leading-5 text-muted-foreground">—</span>,
+      { spento: !settimana || settimanaInErrore, soloGrande: true, avviso: settimana?.troncato ? t("parziale") : undefined,
+        spiega: t("Da incassare e da pagare con scadenza da oggi a domenica, con gli stessi filtri: non dipende dal mese mostrato. Lo scaduto è in «Arretrato».") })}
     </div>
   );
 }

@@ -29,10 +29,11 @@
 import React from "react";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { riepilogoRendiconto, type CantiereDelRendiconto } from "@/lib/appalto/fattura";
-import { modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
+import { fondoRigaAlternata, modelloPdfStandard, type ModelloPdf } from "@/lib/modelliPdf/catalogo";
+import { testiDocumento } from "../../../supabase/functions/_shared/testoDocumento";
 import type { CantiereAllegato } from "@/lib/appalto/giornaleAllegato";
 import {
-  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
+  Firme, PiedeDocumento, TestataDocumento, TitoloSezione, accentoPdf, evidenzaPdf, colore, margineInferioreDocumento, pagina, riquadro, st, tabella,
 } from "@/components/documenti/stileDocumentoPdf";
 
 const styles = StyleSheet.create({
@@ -104,6 +105,8 @@ export interface RendicontoAzienda {
   logo_url?: string | null;
   /** Il colore principale dell'azienda: l'accento del documento, se si legge su bianco. */
   colore?: string | null;
+  /** Il secondario dell'azienda, se scelto: filetto, totale e netto. */
+  coloreSecondario?: string | null;
 }
 
 export interface RendicontoCommittente {
@@ -141,14 +144,11 @@ export interface RendicontoAppaltoPDFProps {
 }
 
 /**
- * Cosa conta il totale (11/11/2026), scritto sotto i totali in 8 pt. Le righe vengono da
- * appalto_rendiconto_righe: manodopera e straordinari (appalto_rendiconto_crea_righe, con la
- * maggiorazione) e le voci extra del rapportino (rapportino_voce_applica). Materiali e mezzi
- * del rapportino non diventano righe. I lavori in economia sullo stesso periodo contano altro
- * (NOTA_TOTALE_ECONOMIA): finché il titolare non decide se unirli, ciascuno lo dice.
+ * Cosa conta il totale, scritto sotto i totali in 8 pt: le righe stampate, e basta. Fino al 22/12/2026 diceva
+ * «materiali e mezzi non sono compresi», falso dal 27/11/2026: da allora (`rendiconto_prende_tutto`) anche materiali,
+ * mezzi e trasporti diventano righe di appalto_rendiconto_righe. Frase decisa dal titolare: non elencare le categorie.
  */
-export const NOTA_TOTALE_RENDICONTO =
-  "Comprende manodopera, straordinari e voci extra dei rapportini; materiali e mezzi non sono compresi.";
+export const NOTA_TOTALE_RENDICONTO = "Comprende le voci elencate in questo rendiconto.";
 
 /* ── Formattazione ──────────────────────────────────────────────────── */
 
@@ -232,26 +232,28 @@ function Numero({ etichetta, valore, accento, fondo, grassetto }: {
 
 /* ── Il documento ───────────────────────────────────────────────────── */
 
-export function RendicontoAppaltoPDF({
-  numero,
-  periodoDal,
-  periodoAl,
-  statoEtichetta,
-  azienda,
-  committente,
-  contrattoNome,
-  riferimentoCommittente,
-  cantieri,
-  totale,
-  ritenutaPct,
-  ritenuta,
-  netto,
-  note,
-  societarie = [],
-  giornale = [],
-  companyId,
-  modello,
-}: RendicontoAppaltoPDFProps) {
+export function RendicontoAppaltoPDF(props: RendicontoAppaltoPDFProps) {
+  // Helvetica non ha «≥», spunte ed emoji: senza questo passaggio uscivano come caratteri a caso.
+  const {
+    numero,
+    periodoDal,
+    periodoAl,
+    statoEtichetta,
+    azienda,
+    committente,
+    contrattoNome,
+    riferimentoCommittente,
+    cantieri,
+    totale,
+    ritenutaPct,
+    ritenuta,
+    netto,
+    note,
+    societarie = [],
+    giornale = [],
+    companyId,
+    modello,
+  } = testiDocumento(props);
   const righeTotali = cantieri.reduce((s, c) => s + c.righe.length, 0);
   const riepilogo = riepilogoRendiconto(cantieri);
   // Il modello dell'azienda (Modelli PDF → «Rendiconto d'appalto / SAL»); senza, lo standard, che
@@ -260,6 +262,8 @@ export function RendicontoAppaltoPDF({
   const carattere = CARATTERI[m.carattere] ?? CARATTERI.helvetica;
   const G = { fontFamily: carattere.grassetto };
   const corpoLibero = m.dimensioneTesto || pagina.corpo;
+  // «Dimensione testi liberi» vale anche per le note e il giornale, come negli altri documenti; le righe restano fisse.
+  const D = m.dimensioneTesto ? { fontSize: m.dimensioneTesto } : {};
   const fondo = m.coloreRiquadri || undefined;
   const lato = m.margine ? m.margine * PUNTI_PER_MM : pagina.margineLaterale;
   const stilePagina = { fontFamily: carattere.normale, paddingHorizontal: lato };
@@ -267,6 +271,7 @@ export function RendicontoAppaltoPDF({
   // Lo stile unico (10/11/2026): il logo su bianco a sinistra, senza ripetere il nome; senza logo il nome. La veste
   // propria (Vulcano) decide la misura del logo e il piè; i Modelli PDF la scalano e la spostano.
   const accento = accentoPdf(companyId, m.colore || azienda.colore);
+  const evidenza = evidenzaPdf(companyId, { marchio: azienda.colore, secondario: azienda.coloreSecondario, modello: m.colore });
   const righePiede = societarie.length ? societarie : [azienda.name];
   const margineBasso = margineInferioreDocumento(companyId, righePiede.length);
   /** Il piè, uguale su ogni foglio: nota di pagina e numerazione come li vuole il modello. */
@@ -276,13 +281,13 @@ export function RendicontoAppaltoPDF({
   );
   /** La testata, uguale sui due fogli: titolo del modello, logo con la sua misura e il suo posto. */
   const testata = (titolo: string, sotto: string[]) => (
-    <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+    <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={evidenza}
       titolo={titolo} sotto={sotto} scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo}
       carattereGrassetto={carattere.grassetto} />
   );
   /** Il fondo di una riga di dettaglio: righe alternate, se il modello le vuole. */
   const fondoRiga = (i: number) =>
-    m.righeAlternate && i % 2 === 1 ? { backgroundColor: fondo || colore.fondoTenue } : {};
+    m.righeAlternate && i % 2 === 1 ? { backgroundColor: fondoRigaAlternata(m) } : {};
   const sotto = [
     `N° ${numero} · dal ${giornoIT(periodoDal)} al ${giornoIT(periodoAl)}`,
     `${righeTotali} ${righeTotali === 1 ? "voce" : "voci"} su ${cantieri.length} ${cantieri.length === 1 ? "cantiere" : "cantieri"}`,
@@ -299,7 +304,7 @@ export function RendicontoAppaltoPDF({
         {piede}
 
         {/* 1-2. Testata: chi manda il rendiconto, e che rendiconto è */}
-        <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={accento}
+        <TestataDocumento logo={logoTestata} ragioneSociale={azienda.name} companyId={companyId} accento={evidenza}
           titolo={m.titolo || "Rendiconto lavori in appalto"} sotto={sotto} stato={statoEtichetta}
           scalaLogo={m.scalaLogo} allineamentoLogo={m.allineamentoLogo} carattereGrassetto={carattere.grassetto} />
 
@@ -353,7 +358,7 @@ export function RendicontoAppaltoPDF({
             {riepilogo.ore > 0 ? <Numero etichetta="Ore lavorate" valore={quantita(riepilogo.ore)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
             {riepilogo.giornate > 0 ? <Numero etichetta="Giornate" valore={quantita(riepilogo.giornate)} fondo={fondo} grassetto={carattere.grassetto} /> : null}
             <Numero etichetta={cantieri.length === 1 ? "Cantiere" : "Cantieri"} valore={String(cantieri.length)} fondo={fondo} grassetto={carattere.grassetto} />
-            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={accento} fondo={fondo} grassetto={carattere.grassetto} />
+            <Numero etichetta="Totale" valore={`€ ${soldi(totale)}`} accento={evidenza} fondo={fondo} grassetto={carattere.grassetto} />
           </View>
           <View style={[styles.thead, fondo ? { backgroundColor: fondo } : {}]}>
             <Text style={[styles.th, styles.rDesc, G]}>Voce</Text>
@@ -434,12 +439,12 @@ export function RendicontoAppaltoPDF({
           {ritenutaPct > 0 ? (
             <View style={styles.totaleRiga}>
               <Text style={styles.totaleLabel}>Ritenuta a garanzia {quantita(ritenutaPct)}%</Text>
-              <Text style={[styles.totaleValore, G]}>− € {soldi(ritenuta)}</Text>
+              <Text style={[styles.totaleValore, G]}>- € {soldi(ritenuta)}</Text>
             </View>
           ) : null}
           <View style={styles.totaleNetto}>
             <Text style={[styles.nettoLabel, G]}>Netto da fatturare</Text>
-            <Text style={[st.rNumero, G, { color: accento }]}>€ {soldi(netto)}</Text>
+            <Text style={[st.rNumero, G, { color: evidenza }]}>€ {soldi(netto)}</Text>
           </View>
           <Text style={[st.nota, { marginTop: 3 }]}>{NOTA_TOTALE_RENDICONTO}</Text>
         </View>
@@ -457,7 +462,7 @@ export function RendicontoAppaltoPDF({
           {note ? (
             <View style={[styles.note, fondo ? { backgroundColor: fondo } : {}]}>
               <Text style={st.rEtichetta}>Note</Text>
-              <Text style={styles.noteTesto}>{note}</Text>
+              <Text style={[styles.noteTesto, D]}>{note}</Text>
             </View>
           ) : null}
           {m.conclusione ? (
@@ -482,8 +487,8 @@ export function RendicontoAppaltoPDF({
                   <Text style={{ fontFamily: carattere.grassetto, fontSize: riquadro.valoreCorpo - 1, color: colore.inchiostro, marginBottom: 2 }}>
                     {giornoIT(g.data)}{g.meteo ? ` · ${g.meteo}` : ""}{g.personale != null ? ` · ${g.personale} persone` : ""}
                   </Text>
-                  <Text style={styles.noteTesto}>{g.lavorazioni}</Text>
-                  {g.materiali ? <Text style={styles.noteTesto}>Materiali: {g.materiali}</Text> : null}
+                  <Text style={[styles.noteTesto, D]}>{g.lavorazioni}</Text>
+                  {g.materiali ? <Text style={[styles.noteTesto, D]}>Materiali: {g.materiali}</Text> : null}
                   {g.firmatoDa ? <Text style={[styles.infoTenue, { marginTop: 2 }]}>Firmata da {g.firmatoDa}{g.firmatoIl ? ` il ${giornoIT(g.firmatoIl.slice(0, 10))}` : ""}</Text> : null}
                 </View>
               ))}

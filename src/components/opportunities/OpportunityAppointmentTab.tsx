@@ -1,3 +1,4 @@
+import { RIQUADRO, TITOLO_SEZIONE } from "./stileSezioni";
 import { AvvisoOrariCalendario } from "./AvvisoOrariCalendario";
 import { PrimeDisponibilita } from "./PrimeDisponibilita";
 import { commercialRpc } from "@/lib/commercial/api";
@@ -16,8 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { CalendarIcon, Loader2, Trash2, Clock, Car, Pencil, AlertTriangle, CheckCircle2, Copy, MessageCircle, Video } from "lucide-react";
+import { CalendarIcon, CalendarPlus, ChevronDown, MapPin, SlidersHorizontal, Loader2, Trash2, Clock, Car, Pencil, AlertTriangle, CheckCircle2, Copy, MessageCircle, Video } from "lucide-react";
 import { format, getDay, addMinutes, parse } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -769,15 +769,34 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
     },
   });
 
+  const senzaCalendari = !statoCalendari.isError && !statoCalendari.isLoading && !calendars.length;
+  const mancanti = [
+    !selectedCalendar && tr("Calendario"), !date && tr("Data"), !orarioInizio && tr("Ora inizio"),
+    luogoObbligatorio && tr("Sede"), linkErrato && tr("Link della videochiamata"),
+  ].filter(Boolean) as string[];
+  const campoTipo = (
+          <div className="space-y-1 min-w-0">
+            <Label className="text-xs text-muted-foreground">{tr("Tipo")}</Label>
+            <Select value={appointmentType} onValueChange={v=>{modifica();setAppointmentType(v);setModello("")}}>
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {appointmentTypes.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+  );
+
   return (
-    <div ref={inizioAgenda} className="space-y-5 max-sm:space-y-3">
+    <div ref={inizioAgenda} className="space-y-3">
       {/* Conferma al cliente, subito dopo la prenotazione */}
       {conferma && (
         <div className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 space-y-2">
           <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
             <CheckCircle2 className="h-4 w-4" /> {tr("Appuntamento prenotato — vuoi confermarlo al cliente?")}
           </div>
-          <p className="whitespace-pre-wrap rounded-md bg-white/80 p-2 text-xs text-emerald-950">{conferma.testo}</p>
+          <p className="whitespace-pre-wrap rounded-md bg-white/80 p-2 text-xs text-emerald-950 [overflow-wrap:anywhere]">{conferma.testo}</p>
           <div className="flex flex-wrap gap-2">
             {conferma.link && (
               <Button asChild size="sm" className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-700">
@@ -807,18 +826,18 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           {appuntamentiInProgramma.map((appt) => (
             <div
               key={appt.id}
-              className="rounded-lg border border-primary/20 bg-primary/5 p-3 cursor-pointer hover:border-primary/40 transition-colors"
+              className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 cursor-pointer hover:border-primary/40 transition-colors"
               onClick={() => {if(!solaLettura)handleOpenAppointmentDialog(appt)}}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="text-sm space-y-0.5 min-w-0">
+              <div className="flex items-start justify-between gap-2 max-sm:flex-col">
+                <div className="text-sm space-y-0.5 min-w-0 [overflow-wrap:anywhere]">
                   <p className="font-semibold truncate">{appt.title}</p>
                   <p className="text-muted-foreground">
                     {format(new Date(`${appt.appointment_date}T00:00:00`), "EEEE d MMMM yyyy", { locale: dateFnsCampo() })}
                     {appt.appointment_time && ` ${tr("alle {ora}", { ora: appt.appointment_time.substring(0, 5) })}`}
                   </p>
                   <p className="text-xs text-muted-foreground">{tr("Calendario:")} {appt.marketing_calendars?.name || "—"}</p>
-                  <Badge variant="outline" className="mt-1">{appt.status}</Badge>
+                  <Badge variant="outline" className="mt-1 bg-background">{tr(STATUS_OPTIONS.find(o=>o.value===appt.status)?.label ?? appt.status)}</Badge>
                 </div>
                 <div className={cn("flex items-center gap-1 shrink-0",solaLettura && "hidden")}>
                   <Button size="sm" variant="outline" disabled={solaLettura} onClick={e=>{e.stopPropagation();handleOpenAppointmentDialog(appt)}}>
@@ -842,7 +861,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
                     <li key={appt.id} className="flex items-center gap-2 px-3 py-1.5 cursor-pointer hover:bg-muted/50" onClick={() => {if(!solaLettura)handleOpenAppointmentDialog(appt)}}>
                       <span className="tabular-nums text-muted-foreground">{format(new Date(`${appt.appointment_date}T00:00:00`), "dd/MM/yyyy")}{appt.appointment_time ? ` ${appt.appointment_time.substring(0, 5)}` : ""}</span>
                       <span className="truncate flex-1">{appt.title}</span>
-                      <Badge variant="outline" className="text-[10px]">{appt.status}</Badge>
+                      <Badge variant="outline" className="text-[10px]">{tr(STATUS_OPTIONS.find(o=>o.value===appt.status)?.label ?? appt.status)}</Badge>
                     </li>
                   ))}
                 </ul>
@@ -852,35 +871,40 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         </div>
       )}
 
-      {/* Mobile no: una riga vuota in cima alla scheda. */}
-      {contactAppointments.length>0 && <Separator className="max-sm:hidden" />}
-
       {statoStorico.isError && <p role="alert">{tr("Storico non disponibile")} <Button variant="outline" size="sm" onClick={()=>void statoStorico.refetch()}>{tr("Riprova")}</Button></p>}
       {solaLettura && <p className="text-sm text-muted-foreground">{tr("Appuntamenti in sola lettura")}</p>}
-      {!solaLettura && <fieldset className="space-y-4 min-w-0" disabled={bookMutation.isPending || deleteMutation.isPending} onChangeCapture={()=>modifica()}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-semibold">{tr("Nuovo appuntamento")}</h3>
-          {modificato && <Button variant="ghost" size="sm" onClick={()=>{
+      {!solaLettura && <fieldset className="space-y-3 min-w-0" disabled={bookMutation.isPending || deleteMutation.isPending} onChangeCapture={()=>modifica()}>
+        {/* Quattro riquadri nell'ordine in cui si decide (23/12/2026): che incontro, quando, dove, altri dettagli.
+            Il pulsante resta sempre visibile in fondo, con quello che manca. */}
+        <section className={cn("space-y-3", RIQUADRO)}>
+        <div className="flex min-h-7 items-center justify-between gap-2">
+          <h3 className={TITOLO_SEZIONE}><CalendarPlus className="h-4 w-4 shrink-0 text-primary"/>{tr("Nuovo appuntamento")}</h3>
+          {modificato && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs text-muted-foreground tap-compact" onClick={()=>{
             resetOre();setVideo(false);setUrlVideo(undefined);setModello("");setTitle("");setTitoloToccato(false);setDescription("");setDate(undefined);
             setManualDuration("");setAppointmentType(tipoPredefinito);setAssegnatarioToccato(false);setAssignedTo("");
             setStatus("confermato");setReminderMinutes(promemoriaPredefinito);setAddressData(indirizzoCliente());modifica(false);
           }}>{tr("Scarta bozza")}</Button>}
         </div>
-        {!isPlatformCrm && <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {!isPlatformCrm && <div className="flex flex-wrap gap-1.5">
           {modelli.map(m=><button type="button" key={m.nome} aria-pressed={modello===m.nome}
-            className={cn("text-left px-3 py-2 rounded-lg border hover:border-primary focus-visible:ring-2",modello===m.nome?"border-primary text-primary bg-primary/5":"bg-background")}
+            title={tr(m.sede === null ? "Luogo a scelta" : m.sede ? "In sede" : "Dal cliente")}
+            className={cn("inline-flex h-9 sm:h-8 items-center gap-1.5 rounded-full border px-3 text-[13px] tap-compact transition-colors hover:border-primary focus-visible:ring-2",modello===m.nome?"border-primary bg-primary/10 font-semibold text-primary":"bg-background font-medium")}
             onClick={()=>impostaModello(m)}>
-            <span className="block text-sm font-semibold">{tr(m.nome)}</span>
-            <span className="text-xs text-muted-foreground">{m.durata} min · {tr(m.sede === null ? "Luogo a scelta" : m.sede ? "In sede" : "Dal cliente")}</span>
+            {tr(m.nome)}<span className="text-xs font-normal text-muted-foreground max-sm:hidden">{m.durata} min</span>
           </button>)}
         </div>}
-        {statoCalendari.isError ? <p role="alert">{tr("Calendari non disponibili")} <Button size="sm" variant="outline" onClick={()=>void statoCalendari.refetch()}>{tr("Riprova")}</Button></p> :
-          !statoCalendari.isLoading && !calendars.length && <p role="status">{tr("Nessun calendario attivo per questa azienda.")}</p>}
-        {erroreTeam && <p role="alert">{tr("Elenco degli incaricati non disponibile.")}</p>}
+        {statoCalendari.isError && <p role="alert" className="text-sm">{tr("Calendari non disponibili")} <Button size="sm" variant="outline" onClick={()=>void statoCalendari.refetch()}>{tr("Riprova")}</Button></p>}
+        {erroreTeam && <p role="alert" className="text-sm">{tr("Elenco degli incaricati non disponibile.")}</p>}
         <div className="grid sm:grid-cols-2 gap-3">
-      {/* Calendar select */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">{tr("Calendario")} <span className="text-destructive">*</span></Label>
+          {isPlatformCrm && campoTipo}
+          <div className="space-y-1 min-w-0">
+            <Label className="text-xs text-muted-foreground">{tr("Calendario")} <span className="text-destructive">*</span></Label>
+            {senzaCalendari ? <p role="status" className="flex min-h-9 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0"/>
+              <span className="min-w-0 flex-1">{tr("Nessun calendario attivo per questa azienda.")}</span>
+              {(permessi.isAdmin || permessi.canEditSettingsCustomization) && <a className="shrink-0 font-semibold underline underline-offset-2" target="_blank" rel="noopener noreferrer"
+                href={`/${isPlatformCrm ? "admin" : "azienda"}/impostazioni/calendari`}>{tr("Nuovo calendario")}</a>}
+            </p> :
         <Select value={calendarId} onValueChange={(v) => { cambiaCalendario(v); }}>
           <SelectTrigger className="h-9"><SelectValue placeholder={tr("Seleziona un calendario...")} /></SelectTrigger>
           <SelectContent>
@@ -888,30 +912,10 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
             ))}
           </SelectContent>
-        </Select>
-      </div>
-
-      {/* Title */}
-      <div className="space-y-1.5">
-        <Label className="text-sm">{tr("Titolo dell'appuntamento")}</Label>
-        <Input value={titoloEffettivo} onChange={(e) => { setTitoloToccato(true); setTitle(e.target.value); }} placeholder={tr("Appuntamento con {contactName}", { contactName: String(contactName ?? "") })} className="h-9" />
-      </div>
-
-      </div>
-        <div className="grid sm:grid-cols-2 gap-2">
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Tipo")}</Label>
-            <Select value={appointmentType} onValueChange={v=>{modifica();setAppointmentType(v);setModello("")}}>
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {appointmentTypes.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        </Select>}
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Assegna a")}</Label>
+          <div className="space-y-1 min-w-0">
+            <Label className="text-xs text-muted-foreground">{tr("Assegna a")}</Label>
             <Select disabled={onlyAssigned} value={assignedTo || "none"} onValueChange={(v) => { modifica();setAssegnatarioToccato(true); setAssignedTo(v === "none" ? "" : v); }}>
               <SelectTrigger className="h-9"><SelectValue placeholder={tr("Nessun assegnatario")} /></SelectTrigger>
               <SelectContent>
@@ -925,126 +929,14 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             </Select>
           </div>
         </div>
+        {!remoto && <RilievoAppuntamentoCampo stato={rilievo} compatto />}
+        </section>
 
-      {!isPlatformCrm && !inSede && <div className="flex flex-wrap gap-1.5">
-        <Button type="button" size="sm" variant={video?"outline":"default"} onClick={()=>{modifica();setVideo(false)}}>{tr("Di persona")}</Button>
-        <Button type="button" size="sm" variant={video?"default":"outline"} onClick={()=>{modifica();setVideo(true)}}><Video className="h-4 w-4"/>{tr("Videochiamata")}</Button>
-        {!video && <Button type="button" size="sm" variant="outline" onClick={()=>{
-          modifica();indirizzoPrecompilato.current=true;setAddressData(emptyAddress);
-        }}>{tr("Altro luogo")}</Button>}
-        {!video && selectedCalendar?.base_formatted_address && <Button type="button" size="sm" variant="outline" onClick={()=>{
-          modifica();indirizzoPrecompilato.current=true;
-          const base=selectedCalendar.base_formatted_address || "";
-          setAddressData({...emptyAddress,address_line:base,formatted_address:base,lat:selectedCalendar.base_lat,lng:selectedCalendar.base_lng});
-        }}>{tr("Sede del calendario")}</Button>}
-      </div>}
-      {video ? <label className="block space-y-1 text-sm">{tr("Link della videochiamata")}
-        <Input type="url" value={linkVideochiamata} onChange={e=>setUrlVideo(e.target.value)} placeholder="https://…" />
-        {linkErrato && <span className="text-xs text-destructive">{tr("Inserisci un link HTTPS completo.")}</span>}
-      </label> : isPlatformCrm ? (
-        /* CRM di piattaforma: la demo è in videochiamata, niente indirizzo, mappa né chilometri. */
-        <div className="rounded-lg border bg-muted/30 p-3 space-y-2 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-          <Label className="text-sm font-medium flex items-center gap-1.5"><Video className="h-3.5 w-3.5" /> {tr("Videochiamata")}</Label>
-          {linkVideochiamata ? (
-            <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm">
-              <a href={linkVideochiamata.startsWith("http") ? linkVideochiamata : `https://${linkVideochiamata}`} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-primary underline-offset-2 hover:underline">{linkVideochiamata}</a>
-              <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 px-2" onClick={() => { void navigator.clipboard?.writeText(linkVideochiamata); toast.success(tr("Link copiato")); }}>
-                <Copy className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          ) : (
-            <p className="flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-              <span>{selectedCalendar ? tr("Il calendario «{name}» non ha un link di videochiamata. Aggiungilo in Impostazioni → Appuntamenti e prenotazioni.", { name: String(selectedCalendar.name ?? "") }) : tr("Scegli un calendario: il link della videochiamata arriva da lì.")}</span>
-            </p>
-          )}
-          <p className="text-xs text-muted-foreground">{tr("Il link viene salvato nell'appuntamento e scritto nel messaggio di conferma al cliente.")}</p>
-        </div>
-      ) : (
-        <>
-      {/* Mobile: senza riquadro intorno, i campi stanno in fila con gli altri. */}
-      <div className="rounded-lg border bg-muted/30 p-3 space-y-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-        <div className="flex flex-wrap gap-2 items-center text-xs">
-          <strong>{tr("Luogo dell’incontro")}</strong>
-          {inSede && showroom.length > 1 && <Select value={idShowroom} onValueChange={scegliSede}>
-            <SelectTrigger aria-label={tr("Sede")} className="h-9"><SelectValue placeholder={tr("Scegli la sede")} /></SelectTrigger>
-            <SelectContent>{showroom.map(s => <SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}</SelectContent>
-          </Select>}
-          {inSede && showroom.length === 1 && <span>{showroom[0].nome}</span>}
-          {!inSede && indirizzoOpportunita && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{
-            modifica();indirizzoPrecompilato.current=true;
-            setAddressData({...emptyAddress,address_line:indirizzoOpportunita,formatted_address:indirizzoOpportunita});
-          }}>{tr("Dall’opportunità")}</Button>}
-          {!inSede && contactInfo?.address && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{modifica();setAddressData(indirizzoCliente())}}>{tr("Dal contatto")}</Button>}
-          <span className="text-muted-foreground">{tr("Vale solo per questo appuntamento.")}</span>
-        </div>
-        <AddressAutocomplete label={tr("Indirizzo")} value={addressData} onChange={v=>{modifica();indirizzoPrecompilato.current=true;setAddressData(v)}}/>
-        {luogoObbligatorio && <p className="text-xs text-amber-800">{!showroom.length ? tr("Sede non disponibile. Scegli un altro modello.") : tr("Indica la sede dell’incontro.")}</p>}
-        <RilievoAppuntamentoCampo stato={rilievo} />
-        {(addressData.formatted_address || addressData.address_line) && (addressData.lat == null || addressData.lng == null) && (
-          <p className="text-xs text-muted-foreground">
-            {tr("Per calcolare i km, rimuovi l’indirizzo e sceglilo dai suggerimenti.")}
-          </p>
-        )}
-        {addressData.lat != null && addressData.lng != null && (
-          <>
-            <AddressMapPreview lat={addressData.lat} lng={addressData.lng} formattedAddress={addressData.formatted_address} />
-            {baseDistance && (
-              <div className="flex items-center gap-2 text-sm bg-background rounded-md border px-3 py-1.5">
-                <Car className="h-3.5 w-3.5 text-primary" />
-                {baseDistance.duration_text && <span className="font-medium">{baseDistance.duration_text}</span>}
-                <span className={baseDistance.duration_text ? "text-muted-foreground" : "font-medium"}>
-                  {baseDistance.duration_text ? "- " : "≈ "}{baseDistance.distance_text}
-                </span>
-                <span className="text-xs text-muted-foreground ml-auto">
-                  {baseDistance.stima ? tr("in linea d'aria dalla base") : tr("dalla base calendario")}
-                </span>
-              </div>
-            )}
-            {selectedCalendar && !selectedCalendar.base_lat && (
-              <p className="flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
-                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                <span>{tr("Il calendario «{name}» non ha un indirizzo base, quindi non si possono calcolare i km. Impostalo in Impostazioni → Appuntamenti e prenotazioni.", { name: String(selectedCalendar.name ?? "") })}</span>
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Calendar Suggestions */}
-      {addressData.lat != null && addressData.lng != null && date && (
-        <CalendarSuggestions
-          suggestions={calendarSuggestions}
-          isLoading={suggestionsLoading}
-          onSelect={handleSuggestionSelect}
-          selectedCalendarId={calendarId}
-        />
-      )}
-
-      {/* Same-day appointments with distances */}
-      {sameDayWithCoords.length > 0 && addressData.lat != null && (
-        <div className="text-xs text-muted-foreground space-y-1">
-          <p className="font-medium text-foreground text-sm">{tr("Altri appuntamenti del giorno")}</p>
-          {sameDayWithCoords.map((a) => (
-            <div key={a.id} className="flex items-center gap-2">
-              <Clock className="h-3 w-3" />
-              <span>
-                {a.appointment_time?.substring(0, 5)} — {a.title || a.formatted_address || tr("Appuntamento")}
-                {addressData.lat != null && addressData.lng != null && a.lat != null && a.lng != null && (
-                  <span className="ml-1 text-muted-foreground">{tr("· ≈ {distanza} da qui", { distanza: testoKm(distanzaLineaAria(addressData.lat, addressData.lng, a.lat, a.lng) * 1000) })}</span>
-                )}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-
-        </>
-      )}
-
-      {/* Date picker */}
-      <div className="space-y-1.5">
-        <Label className="text-sm font-medium">{tr("Data")} <span className="text-destructive">*</span></Label>
+        <section className={cn("space-y-3", RIQUADRO)}>
+        <h3 className={TITOLO_SEZIONE}><Clock className="h-4 w-4 shrink-0 text-primary"/>{tr("Quando")}</h3>
+        <div className="grid grid-cols-3 sm:grid-cols-[1.7fr_1fr_1fr_1fr] gap-2 sm:gap-3">
+          <div className="space-y-1 max-sm:col-span-3 min-w-0">
+            <Label className="text-xs text-muted-foreground">{tr("Data")} <span className="text-destructive">*</span></Label>
         <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
           <PopoverTrigger asChild>
             <Button variant="outline" className={cn("w-full justify-start text-left font-normal h-9", !date && "text-muted-foreground")}>
@@ -1056,14 +948,66 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             <Calendar mode="single" selected={date} onSelect={(d) => { modifica();setDate(d);resetOre(); setDatePickerOpen(false); }} disabled={(d) => d < new Date(new Date().setHours(0, 0, 0, 0))} autoFocus className="p-3 pointer-events-auto" />
           </PopoverContent>
         </Popover>
-      </div>
-
-      {/* Scorciatoie di data */}
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">{tr("Ora inizio")}</Label>
+            <Input
+              type="time"
+              step={900}
+              value={manualStartTime}
+              onChange={(e) => {
+                const v = e.target.value;
+                setManualStartTime(v);
+                // Sync end-time = start + durata
+                const dur = Number(manualDuration) || 60;
+                setManualEndTime(v?addMinutesToTimeStr(v, dur):"");
+                // Deselezione slot se l'orario è diverso
+                if (v !== selectedSlot) setSelectedSlot("");
+              }}
+              className="h-9"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">{tr("Ora fine")}</Label>
+            <Input
+              type="time"
+              step={900}
+              value={manualEndTime}
+              onChange={(e) => {
+                const v = e.target.value;
+                setManualEndTime(v);
+                // Sync durata
+                const newDur = diffMinutesTimeStr(manualStartTime, v);
+                if (newDur != null) setManualDuration(String(newDur));
+                setSelectedSlot("");
+              }}
+              className="h-9"
+            />
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">{tr("Durata")}</Label>
+            <Select
+              value={manualDuration}
+              onValueChange={(v) => {
+                modifica();setSelectedSlot("");setManualDuration(v);
+                if (manualStartTime) setManualEndTime(addMinutesToTimeStr(manualStartTime, Number(v) || 60));
+              }}
+            >
+              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {!DURATION_OPTIONS.some(o=>o.value===manualDuration)&&<SelectItem value={manualDuration}>{manualDuration} min</SelectItem>}
+                {DURATION_OPTIONS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
       <div className="flex flex-wrap gap-1.5">
         {scorciatoieData().map((sc) => (
           <Button
             key={sc.chiave} type="button" size="sm"
-            variant={date && format(date, "yyyy-MM-dd") === format(sc.data, "yyyy-MM-dd") ? "default" : "outline"}
+            variant={date && format(date, "yyyy-MM-dd") === format(sc.data, "yyyy-MM-dd") ? "scelta" : "outline"}
             className="h-7 px-2.5 text-xs"
             onClick={() => { modifica();setDate(sc.data);resetOre(); }}
           >
@@ -1071,7 +1015,6 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           </Button>
         ))}
       </div>
-
       {selectedCalendar && !date && <PrimeDisponibilita azienda={companyId} calendario={calendarId} calendari={calendariDelTitolare}
         titolare={ownerCalendario} cliente={contactId} incaricato={assignedTo} parametri={parametri}
         scegli={(giorno,ora)=>{
@@ -1105,7 +1048,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               {freeSlots.map((slot) => (
                 <Button
                   key={slot}
-                  variant={selectedSlot === slot ? "default" : "outline"}
+                  variant={selectedSlot === slot ? "scelta" : "outline"}
                   size="sm"
                   className="h-8 min-w-[64px]"
                   onClick={() => {
@@ -1125,77 +1068,147 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
           )}
         </div>
       )}
+      {problema && <div role="alert" className="text-sm border rounded-lg bg-amber-50 p-3 text-amber-900">
+        {tr(problema)}
+        {conflitti.map(c=><p key={c.id}>{c.inizio?.slice(0,5)} – {c.fine?.slice(0,5)} · {c.titolo}</p>)}
+      </div>}
+      {fuoriFascia && <label className="flex gap-2 items-center text-sm text-amber-800">
+        <input type="checkbox" checked={fuoriOrario===firma} onChange={e=>setFuoriOrario(e.target.checked?firma:"")}/>
+        {tr("Confermo di voler prenotare fuori dall’orario di apertura del calendario.")}
+      </label>}
+        </section>
 
-      {/* 2026-05-27 (user request): Orario manuale + Tipo + Assegnatario +
-          Stato + Promemoria — stessi campi della dialog appuntamento commessa.
-          Lo slot-picker sopra popola automaticamente, ma l'utente può
-          override (es. orari 14:23). */}
-      <div className="space-y-3 rounded-lg border bg-muted/20 p-3 max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-        <div>
-          <Label className="text-sm font-medium">{tr("Orario appuntamento")}</Label>
-          <p className="text-[11px] text-muted-foreground mt-0.5 max-sm:hidden">
-            {tr("Imposta inizio e fine; la durata resta sincronizzata.")}
+        <section className={cn("space-y-3", RIQUADRO)}>
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-2">
+          <h3 className={TITOLO_SEZIONE}>{remoto ? <Video className="h-4 w-4 shrink-0 text-primary"/> : <MapPin className="h-4 w-4 shrink-0 text-primary"/>}{remoto ? tr("Videochiamata") : tr("Dove")}</h3>
+          {!isPlatformCrm && !inSede && <div className="inline-flex rounded-lg border bg-muted/40 p-0.5">
+            {[false,true].map(v=><button type="button" key={String(v)} aria-pressed={video===v}
+              className={cn("inline-flex h-8 sm:h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium tap-compact transition-colors",video===v?"bg-background text-primary shadow-sm":"text-muted-foreground hover:text-foreground")}
+              onClick={()=>{modifica();setVideo(v)}}>{v && <Video className="h-3.5 w-3.5"/>}{v ? tr("Videochiamata") : tr("Di persona")}</button>)}
+          </div>}
+        </div>
+      {video ? <label className="block space-y-1 text-sm">{tr("Link della videochiamata")}
+        <Input type="url" value={linkVideochiamata} onChange={e=>setUrlVideo(e.target.value)} placeholder="https://…" />
+        {linkErrato && <span className="text-xs text-destructive">{tr("Inserisci un link HTTPS completo.")}</span>}
+      </label> : isPlatformCrm ? (
+        /* CRM di piattaforma: la demo è in videochiamata, niente indirizzo, mappa né chilometri. */
+        <div className="space-y-2">
+          {linkVideochiamata ? (
+            <div className="flex items-center gap-2 rounded-md border bg-background px-3 py-1.5 text-sm">
+              <a href={linkVideochiamata.startsWith("http") ? linkVideochiamata : `https://${linkVideochiamata}`} target="_blank" rel="noopener noreferrer" className="min-w-0 flex-1 truncate text-primary underline-offset-2 hover:underline">{linkVideochiamata}</a>
+              <Button type="button" variant="ghost" size="sm" className="h-7 shrink-0 px-2" onClick={() => { void navigator.clipboard?.writeText(linkVideochiamata); toast.success(tr("Link copiato")); }}>
+                <Copy className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          ) : (
+            <p className="flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+              <span>{selectedCalendar ? tr("Il calendario «{name}» non ha un link di videochiamata. Aggiungilo in Impostazioni → Appuntamenti e prenotazioni.", { name: String(selectedCalendar.name ?? "") }) : tr("Scegli un calendario: il link della videochiamata arriva da lì.")}</span>
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">{tr("Il link viene salvato nell'appuntamento e scritto nel messaggio di conferma al cliente.")}</p>
+        </div>
+      ) : (
+        <>
+        <div className="flex flex-wrap gap-1.5 items-center text-xs">
+          {inSede && showroom.length > 1 && <Select value={idShowroom} onValueChange={scegliSede}>
+            <SelectTrigger aria-label={tr("Sede")} className="h-9"><SelectValue placeholder={tr("Scegli la sede")} /></SelectTrigger>
+            <SelectContent>{showroom.map(s => <SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}</SelectContent>
+          </Select>}
+          {inSede && showroom.length === 1 && <span>{showroom[0].nome}</span>}
+          {!inSede && indirizzoOpportunita && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{
+            modifica();indirizzoPrecompilato.current=true;
+            setAddressData({...emptyAddress,address_line:indirizzoOpportunita,formatted_address:indirizzoOpportunita});
+          }}>{tr("Dall’opportunità")}</Button>}
+          {!inSede && contactInfo?.address && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{modifica();setAddressData(indirizzoCliente())}}>{tr("Dal contatto")}</Button>}
+          {!inSede && selectedCalendar?.base_formatted_address && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{
+            modifica();indirizzoPrecompilato.current=true;
+            const base=selectedCalendar.base_formatted_address || "";
+            setAddressData({...emptyAddress,address_line:base,formatted_address:base,lat:selectedCalendar.base_lat,lng:selectedCalendar.base_lng});
+          }}>{tr("Sede del calendario")}</Button>}
+          {!inSede && <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={()=>{
+            modifica();indirizzoPrecompilato.current=true;setAddressData(emptyAddress);
+          }}>{tr("Altro luogo")}</Button>}
+          <span className="text-muted-foreground">{tr("Vale solo per questo appuntamento.")}</span>
+        </div>
+        <AddressAutocomplete label={tr("Indirizzo")} value={addressData} onChange={v=>{modifica();indirizzoPrecompilato.current=true;setAddressData(v)}}/>
+        {luogoObbligatorio && <p className="text-xs text-amber-800">{!showroom.length ? tr("Sede non disponibile. Scegli un altro modello.") : tr("Indica la sede dell’incontro.")}</p>}
+        {(addressData.formatted_address || addressData.address_line) && (addressData.lat == null || addressData.lng == null) && (
+          <p className="text-xs text-muted-foreground">
+            {tr("Per calcolare i km, rimuovi l’indirizzo e sceglilo dai suggerimenti.")}
           </p>
-        </div>
-        <div className="grid grid-cols-3 gap-2">
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Ora inizio")}</Label>
-            <Input
-              type="time"
-              step={900}
-              value={manualStartTime}
-              onChange={(e) => {
-                const v = e.target.value;
-                setManualStartTime(v);
-                // Sync end-time = start + durata
-                const dur = Number(manualDuration) || 60;
-                setManualEndTime(v?addMinutesToTimeStr(v, dur):"");
-                // Deselezione slot se l'orario è diverso
-                if (v !== selectedSlot) setSelectedSlot("");
-              }}
-              className="h-9"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Ora fine")}</Label>
-            <Input
-              type="time"
-              step={900}
-              value={manualEndTime}
-              onChange={(e) => {
-                const v = e.target.value;
-                setManualEndTime(v);
-                // Sync durata
-                const newDur = diffMinutesTimeStr(manualStartTime, v);
-                if (newDur != null) setManualDuration(String(newDur));
-                setSelectedSlot("");
-              }}
-              className="h-9"
-            />
-          </div>
-          <div className="space-y-1">
-            <Label className="text-xs">{tr("Durata")}</Label>
-            <Select
-              value={manualDuration}
-              onValueChange={(v) => {
-                modifica();setSelectedSlot("");setManualDuration(v);
-                if (manualStartTime) setManualEndTime(addMinutesToTimeStr(manualStartTime, Number(v) || 60));
-              }}
-            >
-              <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {!DURATION_OPTIONS.some(o=>o.value===manualDuration)&&<SelectItem value={manualDuration}>{manualDuration} min</SelectItem>}
-                {DURATION_OPTIONS.map((o) => (
-                  <SelectItem key={o.value} value={o.value}>{tr(o.label)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+        )}
+        {addressData.lat != null && addressData.lng != null && (
+          <>
+            <AddressMapPreview lat={addressData.lat} lng={addressData.lng} formattedAddress={addressData.formatted_address} />
+            {baseDistance && (
+              <div className="flex items-center gap-2 text-sm bg-background rounded-md border px-3 py-1.5">
+                <Car className="h-3.5 w-3.5 text-primary" />
+                {baseDistance.duration_text && <span className="font-medium">{baseDistance.duration_text}</span>}
+                <span className={baseDistance.duration_text ? "text-muted-foreground" : "font-medium"}>
+                  {baseDistance.duration_text ? "- " : "≈ "}{baseDistance.distance_text}
+                </span>
+                <span className="text-xs text-muted-foreground ml-auto">
+                  {baseDistance.stima ? tr("in linea d'aria dalla base") : tr("dalla base calendario")}
+                </span>
+              </div>
+            )}
+            {selectedCalendar && !selectedCalendar.base_lat && (
+              <p className="flex items-start gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                <span>{tr("Il calendario «{name}» non ha un indirizzo base, quindi non si possono calcolare i km. Impostalo in Impostazioni → Appuntamenti e prenotazioni.", { name: String(selectedCalendar.name ?? "") })}</span>
+              </p>
+            )}
+          </>
+        )}
+      {/* Calendar Suggestions */}
+      {addressData.lat != null && addressData.lng != null && date && (
+        <CalendarSuggestions
+          suggestions={calendarSuggestions}
+          isLoading={suggestionsLoading}
+          onSelect={handleSuggestionSelect}
+          selectedCalendarId={calendarId}
+        />
+      )}
 
-        <div className="grid grid-cols-2 gap-2">
+      {/* Same-day appointments with distances */}
+      {sameDayWithCoords.length > 0 && addressData.lat != null && (
+        <div className="text-xs text-muted-foreground space-y-1">
+          <p className="font-medium text-foreground text-sm">{tr("Altri appuntamenti del giorno")}</p>
+          {sameDayWithCoords.map((a) => (
+            <div key={a.id} className="flex items-center gap-2">
+              <Clock className="h-3 w-3" />
+              <span>
+                {a.appointment_time?.substring(0, 5)} — {a.title || a.formatted_address || tr("Appuntamento")}
+                {addressData.lat != null && addressData.lng != null && a.lat != null && a.lng != null && (
+                  <span className="ml-1 text-muted-foreground">{tr("· ≈ {distanza} da qui", { distanza: testoKm(distanzaLineaAria(addressData.lat, addressData.lng, a.lat, a.lng) * 1000) })}</span>
+                )}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+        </>
+      )}
+        </section>
+
+        <details className={cn("group/altri space-y-3", RIQUADRO)}>
+          <summary className={cn("cursor-pointer list-none [&::-webkit-details-marker]:hidden", TITOLO_SEZIONE)}>
+            <SlidersHorizontal className="h-4 w-4 shrink-0 text-primary"/><span className="shrink-0">{tr("Altri dettagli")}</span>
+            <span className="min-w-0 flex-1 truncate text-xs font-normal text-muted-foreground group-open/altri:invisible">
+              {[titoloEffettivo, tr(STATUS_OPTIONS.find(o=>o.value===status)?.label ?? status),
+                reminderMinutes==="none" ? tr("Nessun promemoria") : tr("Promemoria")+": "+tr(REMINDER_OPTIONS.find(o=>o.value===reminderMinutes)?.label ?? `${reminderMinutes} min`)].filter(Boolean).join(" · ")}
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open/altri:rotate-180"/>
+          </summary>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className={cn("space-y-1 min-w-0", isPlatformCrm && "sm:col-span-2")}>
+              <Label className="text-xs text-muted-foreground">{tr("Titolo dell'appuntamento")}</Label>
+        <Input value={titoloEffettivo} onChange={(e) => { setTitoloToccato(true); setTitle(e.target.value); }} placeholder={tr("Appuntamento con {contactName}", { contactName: String(contactName ?? "") })} className="h-9" />
+            </div>
+            {!isPlatformCrm && campoTipo}
           <div className="space-y-1">
-            <Label className="text-xs">{tr("Stato")}</Label>
+            <Label className="text-xs text-muted-foreground">{tr("Stato")}</Label>
             <Select value={status} onValueChange={v=>{modifica();setStatus(v)}}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -1206,7 +1219,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">{tr("Promemoria")}</Label>
+            <Label className="text-xs text-muted-foreground">{tr("Promemoria")}</Label>
             <Select value={reminderMinutes} onValueChange={v=>{modifica();setReminderMinutes(v)}}>
               <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -1216,37 +1229,29 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
               </SelectContent>
             </Select>
           </div>
-        </div>
-      </div>
-
-      {problema && <div role="alert" className="text-sm border rounded-lg bg-amber-50 p-3 text-amber-900">
-        {tr(problema)}
-        {conflitti.map(c=><p key={c.id}>{c.inizio?.slice(0,5)} – {c.fine?.slice(0,5)} · {c.titolo}</p>)}
-      </div>}
-      {fuoriFascia && <label className="flex gap-2 items-center text-sm text-amber-800">
-        <input type="checkbox" checked={fuoriOrario===firma} onChange={e=>setFuoriOrario(e.target.checked?firma:"")}/>
-        {tr("Confermo di voler prenotare fuori dall’orario di apertura del calendario.")}
-      </label>}
-
-      {/* Description */}
-      <div className="space-y-1.5">
-        <Label className="text-sm">{tr("Descrizione")}</Label>
-        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr("Note aggiuntive...")} rows={3} />
-      </div>
-
+          </div>
+          <div className="space-y-1">
+            <Label className="text-xs text-muted-foreground">{tr("Descrizione")}</Label>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={tr("Note aggiuntive...")} rows={2} />
+          </div>
       {gestisciModelli && modello && !isPlatformCrm && <div className="text-xs">
         {preferenze.isError ? <span>{tr("Impostazioni aziendali non disponibili. Sono attivi i valori standard.")}</span> :
           <Button type="button" size="sm" variant="outline" className="whitespace-normal h-auto text-left" disabled={salvaPreferenza.isPending || preferenze.isLoading || !DURATION_OPTIONS.some(o=>o.value===manualDuration)}
           onClick={()=>salvaPreferenza.mutate()}>{tr("Salva durata e promemoria per tutta l’azienda")} · {modello}</Button>}
       </div>}
-      {date && orarioInizio && !problema && !erroreAgenda && !inVerifica && <div className="border rounded-lg bg-primary/5 p-3 text-sm space-y-1">
-        <strong>{titoloEffettivo}</strong>
-        <p>{format(date,"dd/MM/yyyy")} · {orarioInizio} – {orarioFine} · {selectedCalendar?.name}</p>
-        <p>{remoto ? linkVideochiamata : addressData.formatted_address || addressData.address_line}</p>
-      </div>}
-      {/* Book button */}
+        </details>
+
+        {/* Sempre in vista: nel pop-up questa scheda non ha altri pulsanti in fondo. */}
+        <div className="sticky -bottom-4 sm:-bottom-5 z-10 -mx-4 !-mb-4 flex items-center justify-between gap-x-3 gap-y-2 border-t bg-background px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:!-mb-5 sm:px-5 sm:pb-2.5 max-sm:flex-col max-sm:items-stretch">
+          <p className="min-w-0 text-xs [overflow-wrap:anywhere]">
+            {mancanti.length ? <span className="text-muted-foreground">{tr("Mancano:")} {mancanti.join(", ")}</span>
+              : date && !problema && !erroreAgenda && !inVerifica ? <>
+                <strong className="text-sm">{format(date,"EEE d MMM",{locale:dateFnsCampo()})} · {orarioInizio} – {orarioFine}</strong>
+                <span className="block text-muted-foreground">{[selectedCalendar?.name, remoto ? linkVideochiamata : addressData.formatted_address || addressData.address_line].filter(Boolean).join(" · ")}</span>
+              </> : null}
+          </p>
       <Button
-        className="w-full"
+        className="shrink-0 max-sm:w-full"
         disabled={linkErrato || !!problema || (fuoriFascia && fuoriOrario!==firma) || luogoObbligatorio || erroreAgenda || inVerifica || solaLettura || !selectedCalendar || !date || (!selectedSlot && !manualStartTime) || bookMutation.isPending}
         title={solaLettura ? tr("Sei in sola lettura") : undefined}
         onClick={()=>{if(prenotazione.current)return;prenotazione.current=true;onBooking?.(true);bookMutation.mutate()}}
@@ -1254,6 +1259,7 @@ export function OpportunityAppointmentTab({ contactId, companyId, opportunityId,
         {bookMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
         {tr("Prenota appuntamento")}
       </Button>
+        </div>
       </fieldset>}
       <AlertDialog open={!!annulla} onOpenChange={v=>{if(!v)setAnnulla(null)}}>
         <AlertDialogContent><AlertDialogHeader>

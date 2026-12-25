@@ -1,4 +1,7 @@
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { usePermissions } from "@/hooks/usePermissions";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, FiltriTablet } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { cn } from "@/lib/utils";
 import { Suspense, useState, useMemo } from "react";
 import { etichettaMetodo } from "@/lib/finance/metodoScadenza";
@@ -12,8 +15,7 @@ import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { ArrowDownLeft, ArrowUpRight, BarChart3, BookOpen, Bot, ChevronLeft, ChevronRight, Download, ExternalLink, Landmark, FileSpreadsheet, FileText, Loader2, MoreHorizontal, Pencil, Plus, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, BarChart3, BookOpen, ChevronLeft, ChevronRight, Download, ExternalLink, Landmark, FileSpreadsheet, FileText, Loader2, MoreHorizontal, Pencil, Plus, Printer, RefreshCw, Search, Trash2 } from "lucide-react";
 import { CercaConFiltri, DateFiltro, DettaglioFiltri, GruppoFiltri, KpiMobili, PannelloFiltri, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { perchePrimaNotaNonModificabile, usePrimaNota, type PrimaNotaEntry } from "@/hooks/usePrimaNota";
@@ -29,7 +31,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { NotaRiga } from "@/components/shared/NotaRiga";
-import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
+import { useIntestazioneAzienda } from "@/hooks/useIntestazioneAzienda";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { costruisciRegistro, htmlRegistroPrimaNota, periodoInLettere, righeExcelPrimaNota } from "@/lib/contabilita/registroPrimaNota";
 import { useNavigate } from "react-router-dom";
@@ -39,10 +41,10 @@ import { useRicercaUrl } from "@/hooks/useRicercaUrl";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { DaVerificareCard } from "@/components/contabilita/DaVerificareCard";
 import { toast } from "sonner";
-import { NumeroVeloce } from "@/components/charts/grafici/NumeroVeloce";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useSelezioneRighe } from "@/hooks/useSelezioneRighe";
 import { useLedgerAuthorization } from "@/hooks/useLedgerAuthorization";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
 import { perchePrimaNotaNonEliminabile } from "@/hooks/usePrimaNota";
 import { BarraSelezioneRighe, ErroriOperazioneRighe } from "@/components/shared/BarraSelezioneRighe";
 import { linkFattura, linkTesoreriaMovimento } from "@/lib/finance/collegamentiFinanza";
@@ -104,14 +106,14 @@ function origineMovimento(e: PrimaNotaEntry) {
 function PrimaNotaInner() {
   const t = useT();
   const navigate = useNavigate();
-  const vistaCompatta = useIsMobile(1024);
+  const vistaCompatta = useIsMobile();
   const [tabella, setTabella] = useState(false);
   const [graficoAperto, setGraficoAperto] = useState(leggiGraficoAperto);
   const alternaGrafico = () => setGraficoAperto((v) => {
     try { localStorage.setItem(CHIAVE_GRAFICO_MESI, v ? "0" : "1"); } catch { /* solo comodità */ }
     return !v;
   });
-  const { effectiveCompany } = useAuth();
+  const { effectiveCompany, role } = useAuth();
   const contiPrimaNota = useContiPrimaNota(effectiveCompany?.id);
   /**
    * I filtri stanno nell'indirizzo e si ricordano (01/12/2026). Prima stavano tutti in
@@ -128,6 +130,15 @@ function PrimaNotaInner() {
   const contoFiltro = filtriUrl.valori.conto;
   const setContoFiltro = (v: string) => filtriUrl.imposta("conto", v);
   const ledgerAccess = useLedgerAuthorization();
+  const permessi = usePermissions();
+  // Le stesse regole del database (prima_nota_manuale_access, prima_nota_allinea_fonti). Chi ha
+  // «Prima nota» registra i movimenti, lo studio solo con la delega operativa, la sola lettura mai:
+  // prima i pulsanti c'erano per tutti e il rifiuto arrivava al salvataggio.
+  const puoContabilita = useContabilitaPuoScrivere(effectiveCompany?.id);
+  const scrivePrimaNota = role !== "accountant" && !permessi.solaLettura;
+  const puoRegistrare = puoContabilita || scrivePrimaNota;
+  const puoAllineare = puoContabilita || (scrivePrimaNota
+    && (permessi.canViewBilling || permessi.canViewScadenzario || permessi.canViewTesoreria || permessi.canManagePayments));
   const confirm = useConfirm();
   const apriOrigine = (e: PrimaNotaEntry) => navigate(e.bank_transaction_id ? linkTesoreriaMovimento(e.bank_transaction_id) : e.documento_fiscale_id ? linkFattura(e.documento_fiscale_id, true) : e.cost_id ? `/azienda/costi?costo=${encodeURIComponent(e.cost_id)}` : e.scadenza_id ? "/azienda/scadenzario" : e.invoice_id ? linkFattura(e.invoice_id, false) : "/azienda/documenti");
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -179,7 +190,7 @@ function PrimaNotaInner() {
   const nAltriFiltri = Number(direction !== "") + Number(autoView !== "tutte");
   const periodoLabel = periodiRapidi.find(p => p.value === periodoScelto)?.label ?? t("Personalizzato");
   const filtroConto = <Select value={contoFiltro} onValueChange={v => { setContoFiltro(v); setPage(1); }}>
-    <SelectTrigger className="h-8 w-full text-xs sm:w-56" aria-label={t("Filtra per conto")}><SelectValue /></SelectTrigger>
+    <SelectTrigger className="h-8 w-auto max-w-[220px] shrink-0 gap-1 text-xs" aria-label={t("Filtra per conto")}><SelectValue /></SelectTrigger>
     <SelectContent>{contiFiltro.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}</SelectContent>
   </Select>;
 
@@ -316,18 +327,7 @@ function PrimaNotaInner() {
   // registro si legge dal primo giorno, col saldo che cammina.
   const [stampa, setStampa] = useState<string | null>(null);
   const [preparo, setPreparo] = useState(false);
-  const anagrafica = useAnagraficaAzienda();
-  const intestazione = {
-    ragione_sociale: anagrafica.data?.ragione_sociale ?? "",
-    partita_iva: anagrafica.data?.partita_iva ?? null,
-    codice_fiscale: anagrafica.data?.codice_fiscale ?? null,
-    indirizzo_via: anagrafica.data?.indirizzo_via ?? null,
-    indirizzo_numero_civico: anagrafica.data?.indirizzo_numero_civico ?? null,
-    indirizzo_cap: anagrafica.data?.indirizzo_cap ?? null,
-    indirizzo_comune: anagrafica.data?.indirizzo_comune ?? null,
-    indirizzo_provincia: anagrafica.data?.indirizzo_provincia ?? null,
-    logo_url: anagrafica.data?.logo_url ?? null,
-  };
+  const intestazione = useIntestazioneAzienda();
 
   const preparaRegistro = async () => {
     const tutte = await fetchAllForExport();
@@ -396,47 +396,29 @@ function PrimaNotaInner() {
   const eurTondo = (v: number) => new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
   const testoSaldo = isSaldoLoading ? "…" : saldoError && !saldo ? "—" : undefined;
   if (!ledgerAccess.read) return <div role="status" className="p-6">{t("Non hai il permesso di consultare questa sezione.")}</div>;
-  return (
-    <div className="space-y-3">
-      <AllineamentoPrimaNota company={effectiveCompany?.id} open={allineaAperto} onOpenChange={setAllineaAperto} />
-      {/* Header */}
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <BookOpen className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Prima Nota")}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{t("Movimenti di cassa e banca, incassi, pagamenti e saldo progressivo.")}</p>
-            </div>
-          </div>
-        <div className="flex gap-2 flex-wrap">
-          {/* Contabilità → Da verificare: un pulsante con il numero, l'elenco in una finestra (16/11/2026). */}
-          <span className="max-sm:hidden"><DaVerificareCard companyId={effectiveCompany?.id} variante="pillola" /></span>
-          <DropdownMenu>
+  const altreAzioni = <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" className="h-8 w-8 max-lg:size-11" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
+              <Button variant="outline" size="icon" className="h-8 w-8 max-md:size-11" aria-label={t("Altre azioni")} title={t("Altre azioni")}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
-              <DropdownMenuItem
+              {puoAllineare && <DropdownMenuItem
                 className="gap-2"
                 onSelect={() => setAllineaAperto(true)}
                 title={t("Importa automaticamente da movimenti bancari riconciliati e fatture pagate")}
               >
                 <RefreshCw className="h-4 w-4" />
                 {t("Allinea banca e fatture")}
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/contabilita-generale?vista=scritture")}>
                 <BookOpen className="h-4 w-4" />
                 {t("Scritture Dare/Avere")}
               </DropdownMenuItem>
-              <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/tesoreria")}>
+              {permessi.canViewTesoreria && <DropdownMenuItem className="gap-2" onSelect={() => navigate("/azienda/tesoreria")}>
                 <Landmark className="h-4 w-4" />
                 {t("Banca e riconciliazione")}
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
               <DropdownMenuSeparator />
               <DropdownMenuItem className="gap-2" onSelect={() => { void apriStampa(); }} disabled={preparo}>
                 {preparo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Printer className="h-4 w-4" />}
@@ -451,18 +433,38 @@ function PrimaNotaInner() {
                 {t("Esporta CSV")}
               </DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
-          {/* Solo da computer: la tabella con le colonne c'è da lg in su. */}
-          <span className="hidden lg:inline-flex"><SceltaColonne colonne={colonnePrimaNota} /></span>
-          <DropdownMenu><DropdownMenuTrigger asChild><Button disabled={!ledgerAccess.create} size="sm" className={cn(BOTTONE_NUOVO, "max-lg:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
+          </DropdownMenu>;
+  const nuovaRegistrazione = puoRegistrare && (puoContabilita ? <DropdownMenu><DropdownMenuTrigger asChild><Button disabled={!ledgerAccess.create} size="sm" className={cn(BOTTONE_NUOVO, "max-md:h-11 max-sm:px-3 max-sm:text-sm")}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
               <DropdownMenuItem onSelect={() => { if (ledgerAccess.create) setNewOpen(true); }}>{t("Movimento di cassa o banca")}</DropdownMenuItem>
               <DropdownMenuItem onSelect={() => navigate(`/azienda/contabilita-generale?vista=scritture&nuova=scrittura&anno=${fromDate.slice(0, 4)}`)}>{t("Scrittura Dare/Avere · stipendi e altri costi")}</DropdownMenuItem>
             </DropdownMenuContent>
-          </DropdownMenu>
+          </DropdownMenu> : <Button size="sm" className={cn(BOTTONE_NUOVO, "max-md:h-11 max-sm:px-3 max-sm:text-sm")} onClick={() => setNewOpen(true)}><Plus className="h-3.5 w-3.5" />{t("Nuova registrazione")}</Button>);
+  return (
+    <div className="space-y-3">
+      <AllineamentoPrimaNota company={effectiveCompany?.id} open={allineaAperto} onOpenChange={setAllineaAperto} />
+      {/* Header */}
+      {vistaCompatta ? <TestataScheda titolo={t("Prima Nota")} icona={BookOpen} azioni={<>{altreAzioni}<DaVerificareCard companyId={effectiveCompany?.id} variante="pillola" /></>} nuovo={nuovaRegistrazione} /> :
+      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
+              <BookOpen className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl font-bold leading-tight tracking-tight text-foreground">{t("Prima Nota")}</h1>
+              <p className="mt-0.5 text-sm text-slate-500">{t("Movimenti di cassa e banca, incassi, pagamenti e saldo progressivo.")}</p>
+            </div>
+          </div>
+        <div className="flex gap-2 flex-wrap">
+          {/* Contabilità → Da verificare: un pulsante con il numero, l'elenco in una finestra (16/11/2026). */}
+          <span className="max-sm:hidden"><DaVerificareCard companyId={effectiveCompany?.id} variante="pillola" /></span>
+          {altreAzioni}
+          {/* Le scritture Dare/Avere sono di chi tiene la contabilità: a chi registra solo i movimenti il pulsante apre subito il modulo. */}
+          {nuovaRegistrazione}
         </div>
         </div>
-      </div>
+      </div>}
 
       {/* 25/11/2026: anche da computer i tre comandi stanno nel «⋯» («Allinea banca e fatture» è la
           verifica dell'allineamento): il riquadro con la frase era una fascia di 60px sopra l'elenco. */}
@@ -481,20 +483,14 @@ function PrimaNotaInner() {
           soloPdf
         />
       )}
-      {/* I numeri del periodo filtrato, nella stessa veste delle fatture e dello Scadenzario
-          (16/11/2026): riquadri chiari con l'entrata a cascata, al posto della testata blu. */}
-      <div className="hidden grid-cols-4 gap-2 lg:grid">
-        <NumeroVeloce indice={0} etichetta={t("Entrate")} valore={saldo?.entrate || 0} testo={testoSaldo} tono="buono" nota={t("nel periodo filtrato")} />
-        <NumeroVeloce indice={1} etichetta={t("Uscite")} valore={saldo?.uscite || 0} testo={testoSaldo} tono={(saldo?.uscite || 0) > 0 ? "cattivo" : "neutro"} nota={t("nel periodo filtrato")} />
-        <NumeroVeloce
-          indice={2}
-          etichetta={t("Saldo netto")}
-          valore={saldo?.saldo || 0}
-          testo={testoSaldo}
-          tono={(saldo?.saldo || 0) >= 0 ? "buono" : "cattivo"}
-          nota={t("entrate meno uscite")}
-        />
-        <NumeroVeloce indice={3} etichetta={t("Movimenti")} testo={String(totalCount ?? 0)} nota={t("registrazioni nel periodo")} />
+      {/* I numeri del periodo filtrato: la stessa fascia delle altre pagine (24/12/2026). */}
+      <div className="max-md:hidden">
+        <OperationalSummary compatto fascia label={t("Riepilogo")} title={t("Riepilogo")} icon={BookOpen}>
+          <OperationalSummaryMetric label={t("Entrate")} value={testoSaldo ?? eurTondo(saldo?.entrate || 0)} hint={t("nel periodo filtrato")} tone="green" isLoading={isSaldoLoading} />
+          <OperationalSummaryMetric label={t("Uscite")} value={testoSaldo ?? eurTondo(saldo?.uscite || 0)} hint={t("nel periodo filtrato")} tone="red" isLoading={isSaldoLoading} />
+          <OperationalSummaryMetric label={t("Saldo netto")} value={testoSaldo ?? eurTondo(saldo?.saldo || 0)} hint={t("entrate meno uscite")} tone={(saldo?.saldo || 0) < 0 ? "red" : "blue"} isLoading={isSaldoLoading} />
+          <OperationalSummaryMetric label={t("Movimenti")} value={String(totalCount ?? 0)} hint={t("registrazioni nel periodo")} tone="blue" />
+        </OperationalSummary>
       </div>
 
       {/* Entrate e uscite degli ultimi 6 mesi (16/11/2026): stessa veste dei grafici del
@@ -511,10 +507,10 @@ function PrimaNotaInner() {
       {/* Mobile: entrate e uscite del periodo, nome e cifra (al posto del
           riquadro blu con tre numeri, icone e spiegazioni). */}
       <KpiMobili
-        className="lg:hidden"
+        className="md:hidden"
         voci={[
-          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: "text-green-700" },
-          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: "text-destructive" },
+          { label: t("Entrate"), valore: testoSaldo ?? eurTondo(saldo?.entrate || 0), tono: (saldo?.entrate || 0) > 0 ? "text-green-700" : "text-foreground" },
+          { label: t("Uscite"), valore: testoSaldo ?? eurTondo(saldo?.uscite || 0), tono: (saldo?.uscite || 0) > 0 ? "text-destructive" : "text-foreground" },
         ]}
       />
       {saldoError && (
@@ -526,7 +522,7 @@ function PrimaNotaInner() {
 
       {/* Mobile: ricerca e bottone dei filtri. */}
       <CercaConFiltri
-        className="lg:hidden"
+        className="md:hidden"
         segnaposto={t("Cerca movimenti")}
         valore={search}
         onCambia={(v) => { setSearch(v); setPage(1); }}
@@ -538,14 +534,17 @@ function PrimaNotaInner() {
         <p className="text-xs text-muted-foreground">{t("La ricerca include tutte le date.")}</p>
       )}
 
-      {/* Filters */}
-      {/* Una riga di filtri senza riquadro attorno; la ricerca non scende sotto
-          i 220px (a 1024 si riduceva a «C…») e, se non c'è posto, gli altri
-          filtri vanno a capo. */}
-      <div className="hidden flex-wrap items-center gap-2 lg:flex">
-        {filtroConto}
-        {/* Search — full width on mobile, flexible on desktop */}
-        <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+      {/* La barra comune: cercare e filtrare a sinistra, colonne e grafico a destra. */}
+      <BarraElenco label={t("Filtri")} className="max-md:hidden" destra={<>
+        {conGrafico && (
+          <Button size="sm" variant={graficoAperto ? "secondary" : "outline"} className={cn(BOTTONE_SECONDARIO, "shrink-0")}
+            aria-expanded={graficoAperto} title={t("Andamento nei mesi")} onClick={alternaGrafico}>
+            <BarChart3 aria-hidden="true" /><span className="md:max-lg:sr-only">{t("Grafico")}</span>
+          </Button>
+        )}
+        <SceltaColonne colonne={colonnePrimaNota} compatto />
+      </>}>
+        <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder={t("Cerca...")}
@@ -555,53 +554,41 @@ function PrimaNotaInner() {
             className="pl-8 h-8 text-xs"
           />
         </div>
-        {/* Second row on mobile: toggles + direction */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <ToggleGroup
-            type="single"
-            value={autoView}
-            onValueChange={(v) => { if (v) { setAutoView(v as typeof autoView); setPage(1); } }}
-            className="border rounded-md"
-          >
-            <ToggleGroupItem value="tutte" className="text-xs h-8 px-3">{t("Tutte")}</ToggleGroupItem>
-            <ToggleGroupItem value="auto" className="text-xs h-8 px-3">
-              <Bot className="h-3 w-3 mr-1" /> {t("Auto")}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="manuali" className="text-xs h-8 px-3">{t("Manuali")}</ToggleGroupItem>
-          </ToggleGroup>
-          <Select
-            value={direction || "all"}
-            onValueChange={(v) => {
-              setDirection(v === "all" ? "" : (v as "entrata" | "uscita"));
-              setPage(1);
-            }}
-          >
-            <SelectTrigger aria-label={t("Filtra movimenti per direzione")} className="h-8 w-[110px] text-xs"><SelectValue placeholder={t("Direzione")} /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("Tutte")}</SelectItem>
-              <SelectItem value="entrata">{t("Entrate")}</SelectItem>
-              <SelectItem value="uscita">{t("Uscite")}</SelectItem>
-            </SelectContent>
-          </Select>
+        {filtroConto}
+        <Select value={autoView} onValueChange={(v) => { setAutoView(v as typeof autoView); setPage(1); }}>
+          <SelectTrigger aria-label={t("Tipo di registrazione")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs max-lg:hidden"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutte">{t("Tutti i tipi")}</SelectItem>
+            <SelectItem value="auto">{t("Auto")}</SelectItem>
+            <SelectItem value="manuali">{t("Manuali")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select
+          value={direction || "all"}
+          onValueChange={(v) => {
+            setDirection(v === "all" ? "" : (v as "entrata" | "uscita"));
+            setPage(1);
+          }}
+        >
+          <SelectTrigger aria-label={t("Filtra movimenti per direzione")} className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs max-lg:hidden"><SelectValue placeholder={t("Direzione")} /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("Entrate e uscite")}</SelectItem>
+            <SelectItem value="entrata">{t("Entrate")}</SelectItem>
+            <SelectItem value="uscita">{t("Uscite")}</SelectItem>
+          </SelectContent>
+        </Select>
+        <div className="flex shrink-0 items-center gap-1">
+          <Input type="date" aria-label={t("Movimenti dal")} value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} className="h-8 w-32 px-2 text-xs md:max-lg:w-[7.25rem] md:max-lg:px-1.5" />
+          <span aria-hidden="true" className="text-xs text-muted-foreground">–</span>
+          <Input type="date" aria-label={t("Movimenti al")} value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} className="h-8 w-32 px-2 text-xs md:max-lg:w-[7.25rem] md:max-lg:px-1.5" />
         </div>
-        {/* Date range */}
-        <div className="flex items-center gap-2">
-          <Input type="date" aria-label={t("Movimenti dal")} value={fromDate} onChange={(e) => { setFromDate(e.target.value); setPage(1); }} className="h-8 w-full text-xs sm:w-36" />
-          <span className="text-muted-foreground text-sm shrink-0">→</span>
-          <Input type="date" aria-label={t("Movimenti al")} value={toDate} onChange={(e) => { setToDate(e.target.value); setPage(1); }} className="h-8 w-full text-xs sm:w-36" />
-        </div>
-        {conGrafico && (
-          <Button size="sm" variant={graficoAperto ? "secondary" : "outline"} className={cn(BOTTONE_SECONDARIO, "ml-auto shrink-0")}
-            aria-expanded={graficoAperto} title={t("Andamento nei mesi")} onClick={alternaGrafico}>
-            <BarChart3 aria-hidden="true" />{t("Grafico")}
-          </Button>
-        )}
-      </div>
+        <FiltriTablet attivi={nAltriFiltri} onApri={() => setFiltriMobileAperti(true)} />
+      </BarraElenco>
 
       {/* Sul telefono niente selezione multipla: le eliminazioni in blocco si fanno da computer. */}
       {/* Da computer la casella «tutta la pagina» sta nell'intestazione della tabella (25/11/2026):
           la barra compare quando c'è qualcosa di selezionato. */}
-      {ledgerAccess.remove && entries.length > 0 && (selezione.selezionate.length > 0 || (vistaCompatta && !tabella)) && <div className="max-sm:hidden"><BarraSelezioneRighe
+      {puoRegistrare && ledgerAccess.remove && entries.length > 0 && (selezione.selezionate.length > 0 || (vistaCompatta && !tabella)) && <div className="max-sm:hidden"><BarraSelezioneRighe
         nome={t("i movimenti")} selezionate={selezione.selezionate.length} consentite={eliminabili.length}
         tutte={selezione.tutte} parziale={selezione.parziale}
         entrate={eliminabili.filter((e) => e.direction === "entrata").reduce((n, e) => n + Number(e.amount), 0)}
@@ -609,7 +596,7 @@ function PrimaNotaInner() {
         azione={t("Elimina selezionate")} inCorso={removeMany.isPending} escluse={escluse}
         onPagina={selezione.pagina} onAzione={() => void eliminaSelezionate()} /></div>}
       <ErroriOperazioneRighe errori={erroriEliminazione} />
-      {ledgerAccess.reverse && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
+      {puoRegistrare && ledgerAccess.reverse && selezione.selezionate.length > 0 && <div className="mb-3 space-y-2">
         {eliminabili.length === 0 && <p className="text-sm text-muted-foreground">{t("Le registrazioni selezionate hanno collegamenti da gestire nella schermata di origine.")}</p>}
         <StornaPagamentiCosto righe={selezione.selezionate} />
       </div>}
@@ -658,7 +645,7 @@ function PrimaNotaInner() {
             </li>
           ) : [r.e].map(e => (
             <li key={e.id} className="flex items-center data-[selected=true]:bg-primary/5" data-selected={selezione.ids.has(e.id)}>
-              {ledgerAccess.remove && (
+              {puoRegistrare && ledgerAccess.remove && (
                 <label className="grid size-11 shrink-0 place-items-center max-sm:hidden">
                   <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)}
                     disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />
@@ -730,7 +717,7 @@ function PrimaNotaInner() {
                       setDettaglioId(e.id);
                     }
                   }}>
-                  <td className="p-3" onClick={event => event.stopPropagation()}>{ledgerAccess.remove && <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)} disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />}</td>
+                  <td className="p-3" onClick={event => event.stopPropagation()}>{puoRegistrare && ledgerAccess.remove && <Checkbox aria-label={t("Seleziona {description}", { description: String(e.description ?? "") })} checked={selezione.ids.has(e.id)} disabled={removeMany.isPending} onCheckedChange={() => selezione.alterna(e.id)} />}</td>
                   {(() => {
                     const celle: Record<string, React.ReactNode> = {
                       data: <div className="flex items-center gap-1.5">
@@ -783,11 +770,12 @@ function PrimaNotaInner() {
                     <div className="flex items-center justify-end gap-0.5">
                     <NotaRiga
                       nota={e.notes}
-                      solaLettura={!ledgerAccess.edit}
+
                       titolo={`${format(new Date(e.entry_date), "dd/MM/yyyy", { locale: dateFnsCampo() })} · ${e.description}`}
+                      solaLettura={!puoRegistrare || !ledgerAccess.edit}
                       onSalva={(nota) => updateNotes(e.id, nota)}
                     />
-                    {ledgerAccess.edit && !perchePrimaNotaNonModificabile(e) && (
+                    {puoRegistrare && ledgerAccess.edit && !perchePrimaNotaNonModificabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -799,7 +787,7 @@ function PrimaNotaInner() {
                         <Pencil className="h-3.5 w-3.5" />
                       </Button>
                     )}
-                    {ledgerAccess.remove && !perchePrimaNotaNonEliminabile(e) && (
+                    {puoRegistrare && ledgerAccess.remove && !perchePrimaNotaNonEliminabile(e) && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -825,7 +813,7 @@ function PrimaNotaInner() {
       {/* Pagination — mobile: solo precedente/successiva. Il contenitore c'è
           solo quando la paginazione compare (niente margine vuoto sul desktop). */}
       {!isLoading && totalCount > 25 && (
-        <div className="max-lg:hidden">
+        <div className="max-md:hidden">
           <TablePagination
             currentPage={page}
             totalPages={totalPages}
@@ -837,7 +825,7 @@ function PrimaNotaInner() {
         </div>
       )}
       {!isLoading && totalPages > 1 && (
-        <div className="flex items-center justify-between lg:hidden">
+        <div className="flex items-center justify-between md:hidden">
           <Button variant="outline" size="icon" className="size-11" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label={t("Pagina precedente")}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
@@ -920,7 +908,7 @@ function PrimaNotaInner() {
           </dl>
           {dettaglio.prima_nota_gruppi && <QuoteDelMovimento gruppo={dettaglio.prima_nota_gruppi} correnteId={dettaglio.id} onApri={setDettaglioId}
             apribile={id => entriesWithBalance.some(e => e.id === id)}
-            puoAnnullare={ledgerAccess.reverse} onAnnullato={() => setDettaglioId(null)} />}
+            puoAnnullare={puoRegistrare && ledgerAccess.reverse} onAnnullato={() => setDettaglioId(null)} />}
           {dettaglio.notes && <div><p className="text-xs text-muted-foreground">{t("Note")}</p><p className="whitespace-pre-wrap break-words text-sm">{dettaglio.notes}</p></div>}
           <div className="space-y-3 border-y py-3 text-sm">
             <div>
@@ -937,20 +925,20 @@ function PrimaNotaInner() {
             </div>
             {perchePrimaNotaNonModificabile(dettaglio) && <p className="text-xs text-muted-foreground">{t("Per correggere importo e data, apri la registrazione di origine.")}</p>}
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2 max-lg:[&>button]:min-h-11">
-            {vistaCompatta && !tabella && <NotaRiga solaLettura={!ledgerAccess.edit} nota={dettaglio.notes} titolo={dettaglio.description}
-              onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
-            {ledgerAccess.remove && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
-            {ledgerAccess.reverse && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
+          <div className="flex flex-wrap items-center justify-end gap-2 max-md:[&>button]:min-h-11">
+            {vistaCompatta && !tabella && <NotaRiga  nota={dettaglio.notes} titolo={dettaglio.description}
+              solaLettura={!puoRegistrare || !ledgerAccess.edit} onSalva={(nota) => updateNotes(dettaglio.id, nota)} />}
+            {puoRegistrare && ledgerAccess.remove && !perchePrimaNotaNonEliminabile(dettaglio) && <Button variant="destructive" disabled={remove.isPending || removeMany.isPending} onClick={() => void eliminaSingola(dettaglio)}>{t("Elimina registrazione")}</Button>}
+            {puoRegistrare && ledgerAccess.reverse && <StornaPagamentiCosto righe={[dettaglio]} onFatto={() => setDettaglioId(null)} />}
             {perchePrimaNotaNonModificabile(dettaglio) && <Button variant="outline" onClick={() => apriOrigine(dettaglio)}>{t("Apri origine")}</Button>}
             {dettaglio.documenti_fiscali?.id && <Button variant="outline" onClick={() => navigate(linkFattura(dettaglio.documenti_fiscali!.id, true))}>{t("Apri documento")}</Button>}
-            {ledgerAccess.edit && (perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>)}
+            {puoRegistrare && ledgerAccess.edit && (perchePrimaNotaNonModificabile(dettaglio) ? <ModificaCollegamentiMovimento key={dettaglio.id} movimento={dettaglio} /> : <Button onClick={() => { setModificaDalDettaglio(true); setDaModificare(dettaglio); setDettaglioId(null); }}>{t("Modifica movimento e collegamenti")}</Button>)}
           </div>
         </DialogContent>}
       </Dialog>
       <NewEntryDialog
         scopedAuthorization={ledgerAccess.scoped}
-        open={newOpen && ledgerAccess.create}
+        open={newOpen && puoRegistrare && ledgerAccess.create}
         onOpenChange={setNewOpen}
         onConfirm={(_p, richiesta) => {
           if (!richiesta) throw new Error("Richiesta di registrazione mancante");
@@ -959,7 +947,7 @@ function PrimaNotaInner() {
         isPending={create.isPending}
       />
       <NewEntryDialog
-        open={!!daModificare && ledgerAccess.edit}
+        open={!!daModificare && puoRegistrare && ledgerAccess.edit}
         entry={daModificare}
         mostraAllegato={modificaDalDettaglio}
         onOpenChange={(v) => { if (!v) { if (modificaDalDettaglio) setDettaglioId(daModificare?.id ?? null); setModificaDalDettaglio(false); setDaModificare(null); } }}

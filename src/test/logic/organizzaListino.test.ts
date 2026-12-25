@@ -141,6 +141,15 @@ describe("numeri scritti a mano", () => {
     expect(scriviPercentuale(null)).toBe("");
   });
 
+  it("un supplemento in euro riaperto e salvato resta quello che era, anche sopra i mille", () => {
+    // Il campo si riempie con `scriviPercentuale` e si rilegge con `leggiPercentuale`: «+12.500» tornava 12,5.
+    for (const supplemento of [1250, 12500, 1250.5, -1200]) {
+      expect(leggiPercentuale(scriviPercentuale(supplemento))).toBe(supplemento);
+    }
+    expect(leggiPercentuale("1.250")).toBe(1250);
+    expect(leggiPercentuale("+1.250,50")).toBe(1250.5);
+  });
+
   it("legge gli importi con virgola e punto delle migliaia", () => {
     expect(leggiImporto("600")).toBe(600);
     expect(leggiImporto("600,50")).toBe(600.5);

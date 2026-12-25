@@ -123,7 +123,6 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
   const corpo = <>
       {detail.isPending ? <p role="status">{t("Caricamento pagamento…")}</p> : detail.isError ? <p role="alert">{detail.error.message} <Button variant="link" onClick={() => void detail.refetch()}>{t("Riprova")}</Button></p> : d && <>
         {!inline && <ExpensePaymentSummary totale={Number(d.totale)} pagato={Number(d.pagato)} residuo={Number(d.residuo)} />}
-        {Number(d.compensato) > 0 && <p className="text-sm text-muted-foreground">{t("Del saldo già coperto, {importo} provengono da anticipi compensati.", { importo: formatCurrency(Number(d.compensato)) })}</p>}
         {d.da_verificare && <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">{t("I pagamenti registrati non tornano col dovuto: vanno controllati prima di aggiungerne altri. Non aggiungere un pagamento per correggere uno stato.")}</p>}
         {/* 23/11/2026: pagata per il gestionale (o segnata a mano), ma senza un movimento collegato. */}
         {/* 28/11/2026: segnata pagata ma senza nessun pagamento scritto. Il residuo la conta già da
@@ -146,8 +145,25 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
           </ul>
         </section>}
         <ExpenseSalLinks costId={costId} companyId={d.company_id}/>
-        <div className="max-w-full overflow-x-auto rounded-lg border"><table className="w-full min-w-[42rem] text-sm [&_th]:whitespace-nowrap"><caption className="sr-only">{t("Pagamenti già registrati")}</caption><thead className="bg-muted/40"><tr><th className="p-3 text-left">{t("Data")}</th><th className="p-3 text-left">{t("Operazione")}</th><th className="p-3 text-right">{t("Importo")}</th><th className="p-3 text-left">{t("Conto e banca")}</th><th className="p-3 text-right"><span className="sr-only">{t("Togli il pagamento")}</span></th></tr></thead><tbody>
-          {d.movimenti.map(m => <tr key={m.id} className="border-t"><td className="p-3 whitespace-nowrap">{m.data.split('-').reverse().join('/')}</td><td className="p-3">{m.fonte === 'prova' ? t("Pagamento confermato dalla banca") : m.fonte === 'banca' ? t("Pagamento in banca") : m.storno_di ? t("Storno del pagamento") : d.movimenti.some(r => r.storno_di === m.id) ? t("Pagamento annullato") : m.direzione === 'entrata' ? t("Rimborso") : t("Pagamento")}{m.metodo && <p className="text-xs text-muted-foreground">{m.metodo}</p>}{m.riferimento && <p className="text-xs text-muted-foreground">{m.riferimento}</p>}</td><td className="whitespace-nowrap p-3 text-right tabular-nums">{m.direzione === 'entrata' ? '− ' : ''}{formatCurrency(m.importo)}</td><td className="min-w-28 p-3 text-xs"><span className="font-medium">{m.conto && !['banca','cassa'].includes(m.conto) ? m.conto : m.conto === 'cassa' ? t("Cassa") : t("Conto non indicato")}</span><p className="text-muted-foreground">{m.banca ? t("Riconciliato con la banca") : m.storno_di ? '—' : t("Non riconciliato")}</p>{!m.banca && !m.storno_di && m.direzione==='uscita' && !['contanti','cash','mp01'].includes((m.metodo??'').toLowerCase()) && !(!m.bank_account_id && /^cassa/i.test(m.conto??'')) && !d.movimenti.some(r=>r.storno_di===m.id) && !permissions.solaLettura && (permissions.canViewTesoreria || permissions.canManagePayments || permissions.isAdmin) && (!payments.scoped||payments.link) && <ExpenseBankLink companyId={d.company_id} costId={costId} paymentId={m.id} date={m.data}/>}</td>
+        <div className="max-w-full overflow-x-auto rounded-lg border">
+          <table className="w-full min-w-[54rem] whitespace-nowrap text-sm tabular-nums [&_th]:whitespace-nowrap [&_th]:p-2 [&_td]:px-2 [&_td]:py-2 [&_tr>*+*]:border-l">
+            <caption className="sr-only">{t("Pagamenti già registrati")}</caption>
+            <thead className="bg-muted/40 text-left"><tr>
+              <th scope="col">{t("Data")}</th>
+              <th scope="col">{t("Operazione")}</th>
+              <th scope="col">{t("Metodo")}</th>
+              <th scope="col" className="text-right">{t("Importo")}</th>
+              <th scope="col">{t("Conto")}</th>
+              <th scope="col">{t("Riconciliazione")}</th>
+              <th scope="col" className="text-right">{t("Azioni")}</th>
+            </tr></thead>
+            <tbody>
+              {Number(d.compensato)>0 && <tr className="border-t bg-muted/20">
+                <td>—</td><td>{t("Anticipi compensati")}</td><td>{t("Compensazione")}</td>
+                <td className="whitespace-nowrap text-right">{formatCurrency(Number(d.compensato))}</td>
+                <td>—</td><td>{t("Non richiesta")}</td><td className="text-right">—</td>
+              </tr>}
+          {d.movimenti.map(m => <tr key={m.id} className="border-t"><td className="p-3 whitespace-nowrap">{m.data.split('-').reverse().join('/')}</td><td className="p-3">{m.fonte === 'prova' ? t("Pagamento confermato dalla banca") : m.fonte === 'banca' ? t("Pagamento in banca") : m.storno_di ? t("Storno del pagamento") : d.movimenti.some(r => r.storno_di === m.id) ? t("Pagamento annullato") : m.direzione === 'entrata' ? t("Rimborso") : t("Pagamento")}</td><td>{m.metodo || "—"}{m.riferimento && <p className="text-xs text-muted-foreground">{m.riferimento}</p>}</td><td className="whitespace-nowrap p-3 text-right tabular-nums">{m.direzione === 'entrata' ? '− ' : ''}{formatCurrency(m.importo)}</td><td className="min-w-28 p-3 text-xs"><span className="font-medium">{m.conto && !['banca','cassa'].includes(m.conto) ? m.conto : m.conto === 'cassa' ? t("Cassa") : t("Conto non indicato")}</span></td><td className="text-xs"><p className="text-muted-foreground">{m.banca ? t("Riconciliato con la banca") : m.storno_di ? '—' : t("Non riconciliato")}</p>{!m.banca && !m.storno_di && m.direzione==='uscita' && !['contanti','cash','mp01'].includes((m.metodo??'').toLowerCase()) && !(!m.bank_account_id && /^cassa/i.test(m.conto??'')) && !d.movimenti.some(r=>r.storno_di===m.id) && !permissions.solaLettura && (permissions.canViewTesoreria || permissions.canManagePayments || permissions.isAdmin) && (!payments.scoped||payments.link) && <ExpenseBankLink companyId={d.company_id} costId={costId} paymentId={m.id} date={m.data}/>}</td>
             {/* 26/11/2026: il comando che mancava. La strada (storno del saldo rapido o
                 eliminazione del pagamento) la sceglie il database; qui si mostra solo quando c'è,
                 e il motivo quando non c'è. */}
@@ -156,8 +172,16 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
               : puoTogliere && !m.non_annullabile && m.versione
               ? <TogliPagamentoCosto companyId={d.company_id} pagamentoId={m.id} versione={m.versione} importo={Number(m.importo)} data={m.data}/>
               : <span className="text-xs text-muted-foreground" title={m.non_annullabile ?? undefined}>{m.non_annullabile ? <span className="block w-32 whitespace-normal text-left">{m.non_annullabile}</span> : "—"}</span>}</td></tr>)}
-          {!d.movimenti.length && <tr><td colSpan={5} className="p-3 text-center text-muted-foreground">{t("Nessun pagamento registrato.")}</td></tr>}
-        </tbody></table></div>
+          {!d.movimenti.length && !(Number(d.compensato)>0) && <tr><td colSpan={7} className="p-3 text-center text-muted-foreground">{t("Nessun pagamento registrato.")}</td></tr>}
+        </tbody>
+            {Number(d.compensato)>0 && <tfoot className="border-t bg-muted/40 font-semibold">
+              <tr><th scope="row" colSpan={3} className="text-left">{t("Totale coperto")}</th>
+                <td className="text-right whitespace-nowrap">{formatCurrency(Number(d.pagato))}</td>
+                <td colSpan={3}>{t("Residuo")} · {formatCurrency(Number(d.residuo))}</td>
+              </tr>
+            </tfoot>}
+          </table>
+        </div>
         {compensazione && <AnticipoFornitoreForm costId={costId} residuo={Number(d.residuo)} onClose={() => setCompensazione(false)} />}
         {editing && <div className="commessa-payment-form space-y-3 rounded-lg border bg-muted/20 p-4"><p className="text-sm font-medium">{t("Registra un pagamento già eseguito")}</p><p className="text-xs text-muted-foreground">{t("Indica solo questa quota. Puoi aggiungerne altre, anche in contanti o da un’altra banca.")}</p>
           <div className="grid grid-cols-2 gap-3"><div><Label htmlFor="expense-amount">{t("Importo")}</Label><Input id="expense-amount" inputMode="decimal" value={amount} onChange={e=>{setAmount(e.target.value);resetRequest();}}/></div><div><Label htmlFor="expense-date">{conEffetto ? (method === 'assegno' ? t("Data dell'assegno") : t("Data effetto")) : t("Data")}</Label><Input id="expense-date" type="date" max={conEffetto ? undefined : oggi} value={date} onChange={e=>{setDate(e.target.value);resetRequest();}}/></div></div>
@@ -185,7 +209,7 @@ export function ExpensePaymentDialog({ costId, onClose, importoProposto, apriInR
     <div className="flex flex-wrap justify-end gap-2">{azioni}</div>
   </div>;
   return <Dialog open onOpenChange={open => {if (!open && !pay.isPending) onClose();}}>
-    <DialogContent struttura="scorrevole" ampiezza="modulo" className="max-w-2xl max-h-[90dvh] overflow-y-auto" onPointerDownOutside={e => {if (pay.isPending) e.preventDefault();}}>
+    <DialogContent struttura="scorrevole" ampiezza="spazio" className="max-w-6xl max-h-[90dvh] overflow-y-auto" onPointerDownOutside={e => {if (pay.isPending) e.preventDefault();}}>
       <DialogHeader><DialogTitle>{d?.nome ?? t("Pagamento fornitore")}</DialogTitle><DialogDescription>{t("Più pagamenti sulla stessa fattura, anche con metodi, date e conti diversi.")}</DialogDescription></DialogHeader>
       {corpo}
       <DialogFooter>{azioni}</DialogFooter>

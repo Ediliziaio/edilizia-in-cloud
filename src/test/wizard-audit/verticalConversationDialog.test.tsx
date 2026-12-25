@@ -179,6 +179,15 @@ describe('Trascinare un file nella chat di Silvio', () => {
     await screen.findByText('Usa PNG, JPEG o PDF per la lettura visiva.');
   });
 });
+describe('Indirizzo e note del preventivo', () => {
+  it('arrivano a Silvio col messaggio e non si vedono nella chat', async () => {
+    const p = { ...props(), datiLavoro: 'Indirizzo dei lavori: Via Roma 1, Milano.' };
+    render(<VerticalWizardAiDialog {...p} />); send();
+    await waitFor(() => expect(p.transport).toHaveBeenCalledOnce());
+    expect(p.transport.mock.calls[0][0].messages.some((m) => m.text.includes('Via Roma 1'))).toBe(true);
+    expect(screen.queryByText(/Via Roma 1/)).toBeNull();
+  });
+});
 describe('DWG nei configuratori tecnici', () => {
   it.each(['serramenti', 'fotovoltaico'] as const)('usa lo stesso contratto CAD nel modulo %s senza alterare configurazione e prezzi', async module => {
     vi.mocked(readCadLocally).mockResolvedValue(cadReading());
@@ -472,7 +481,7 @@ describe("isolated native conversation modal", () => {
     expect(screen.getByText("Riepilogo: 16")).toBeInTheDocument();
     expect(p.onCommit).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole("button", { name: "Conferma e applica al wizard" }),
+      screen.getByRole("button", { name: "Conferma e applica al preventivo" }),
     );
     await waitFor(() => expect(p.onCommit).toHaveBeenCalledTimes(1));
     expect(p.onClose).toHaveBeenCalledOnce();
@@ -558,7 +567,7 @@ describe("isolated native conversation modal", () => {
     await screen.findByText("Anteprima: 16");
     fireEvent.click(screen.getByRole("button", { name: "Rivedi e applica" }));
     const button = screen.getByRole("button", {
-      name: "Conferma e applica al wizard",
+      name: "Conferma e applica al preventivo",
     });
     act(() => {
       button.click();
@@ -568,6 +577,23 @@ describe("isolated native conversation modal", () => {
     await act(async () => reject(new Error("Rollback eseguito")));
     expect(screen.getByRole("alert")).toHaveTextContent("Rollback");
     expect(p.onClose).not.toHaveBeenCalled();
+  });
+  it("con la X chiede solo se c'è qualcosa da perdere, in un pop-up, e si può restare", async () => {
+    const vuota = props();
+    const { unmount } = render(<VerticalWizardAiDialog {...vuota} />);
+    fireEvent.click(screen.getAllByRole("button", { name: "Chiudi" })[0]);
+    expect(vuota.onClose).toHaveBeenCalledOnce();
+    unmount();
+    const p = props();
+    render(<VerticalWizardAiDialog {...p} />);
+    send();
+    await screen.findByRole("button", { name: "Conferma proposta nella bozza" });
+    fireEvent.click(screen.getAllByRole("button", { name: "Chiudi" })[0]);
+    expect(screen.getByRole("alertdialog", { name: "Chiudere senza salvare?" })).toBeInTheDocument();
+    expect(p.onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continua a lavorare" }));
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conferma proposta nella bozza" })).toBeInTheDocument();
   });
   it("cancels without applying any proposal", async () => {
     const p = props();
@@ -579,7 +605,7 @@ describe("isolated native conversation modal", () => {
     fireEvent.click(
       screen.getAllByRole("button", { name: "Chiudi" })[0],
     );
-    fireEvent.click(screen.getByRole("button", { name: "Scarta e chiudi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Chiudi senza salvare" }));
     expect(p.onClose).toHaveBeenCalledOnce();
     expect(p.onCommit).not.toHaveBeenCalled();
     expect(p.applyProposal).not.toHaveBeenCalled();

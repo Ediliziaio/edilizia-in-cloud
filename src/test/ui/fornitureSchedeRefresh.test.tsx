@@ -130,6 +130,16 @@ it('un salvataggio aggiorna una sola volta sia la scheda locale sia la seconda s
   clients.forEach(client => client.clear());
 });
 
+// 23/12/2026: creata la richiesta o l'ordine, i numeri accanto alle viste dei materiali restavano quelli di prima.
+it.each([['order-conteggi-viste', 'commessa'], ['order-material-usage', 'commessa']].map(key => ({ key })))('una modifica agli acquisti rilegge $key', async ({ key }) => {
+  const { refreshPurchasingQueries } = await import('@/lib/orders/financialRefresh');
+  const client = new QueryClient();
+  client.setQueryData(key, 1);
+  refreshPurchasingQueries(client, false);
+  await waitFor(() => expect(client.getQueryState(key)?.isInvalidated).toBe(true));
+  client.clear();
+});
+
 it.each([['bank-candidati'], ['bank-movimenti-workspace'], ['fatture-ricevute-pagamento','saldi']].map(key => ({key})))('accorpa 39 segnali su $key senza perdere la modifica finale', async ({key}) => {
   const { refreshFinancialQueries } = await import('@/lib/orders/financialRefresh');
   const client = new QueryClient();

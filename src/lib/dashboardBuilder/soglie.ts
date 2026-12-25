@@ -21,7 +21,7 @@ export type Fascia = "male" | "attenzione" | "bene";
 export const COLORE_FASCIA: Record<Fascia, string> = {
   bene: "text-emerald-700 dark:text-emerald-400",
   attenzione: "text-amber-700 dark:text-amber-400",
-  male: "text-rose-700 dark:text-rose-400",
+  male: "text-red-700 dark:text-red-400",
 };
 
 const numero = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);

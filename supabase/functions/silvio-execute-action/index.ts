@@ -1056,7 +1056,7 @@ async function markPaymentReceived(
   // Aggiorna pagamento
   const updateObj: Record<string, unknown> = {};
   updateObj[cols.paid] = true;
-  updateObj[cols.date] = new Date().toISOString();
+  updateObj[cols.date] = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Rome" });
 
   const { error: updateErr } = await ctx.supabase.from("orders").update(updateObj).eq("id", orderId).eq("company_id", ctx.companyId);
   if (updateErr) return { ok: false, message: `DB error: ${updateErr.message}` };

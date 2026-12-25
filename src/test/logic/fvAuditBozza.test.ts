@@ -27,7 +27,7 @@ const COMPILATO: WizardData = {
   layout_tetto: [{ centro_lat: 40.85, centro_lng: 14.26, orientamento: "PORTRAIT", segment_index: 1 }, { centro_lat: 40.851, centro_lng: 14.261 }],
   azimut_tetto: "SE 152°", inclinazione_tetto: 30, perdita_ombreggiamento_pct: 0.1,
   numero_pannelli_scelti: 20, potenza_kwp: 10.8, con_accumulo: true, capacita_accumulo_kwh: 10, con_wallbox: true, con_ottimizzatori: true,
-  pannello_id: "p-1", inverter_id: "i-1", accumulo_id: "a-1", kit_bundle_id: "k-1", kit_nome: "Kit 6 kW", kit_prezzo: 9900,
+  pannello_id: "p-1", inverter_id: "i-1", accumulo_id: "a-1", dettagli_componenti: { "i-1": { quantita: 2, prezzo: 1500 }, "a-1": { quantita: 3, kwh: 5 } }, kit_bundle_id: "k-1", kit_nome: "Kit 6 kW", kit_prezzo: 9900,
   prezzo_vendita_manuale: 11000, iva_aliquota: 0.22, layout_overlay: { x: 5, y: -3, rot: 12, cols: 4 }, tariffa_installazione_id: "t-1",
   prodotti_extra: [
     { uid: "u-1", listino_id: "l-1", descrizione: "Wallbox 7 kW", quantita: 1, prezzo_vendita: 900, prezzo_acquisto: 600 },
@@ -39,6 +39,7 @@ const COMPILATO: WizardData = {
   modalita_pagamento: { tranche: [{ label: "Acconto", pct: 50 }, { label: "Saldo", pct: 50 }], note: "bonifico", anticipo_pct: 20 },
   // Le condizioni contrattuali decise per questo preventivo (ultima fase).
   condizioni_nel_pdf: false, condizioni_testo: "<p>Condizioni scritte per questo cliente</p>",
+  contratto_valori: { unita_immobiliare: "Int. 4" }, condizioni_origine: { modello_id: "m-1", versione: 2 },
 };
 
 const salvaERilegge = (data: WizardData, step = 5): WizardData | undefined => {

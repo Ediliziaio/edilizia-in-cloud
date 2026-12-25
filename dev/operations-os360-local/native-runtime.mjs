@@ -3,7 +3,8 @@ import {execFileSync,spawn} from 'node:child_process';
 import {readFileSync,writeFileSync,mkdirSync,existsSync,chmodSync} from 'node:fs';
 import {randomBytes,createHmac} from 'node:crypto';
 import {resolve} from 'node:path';
-export const PRIVATE=resolve('work/operations-os360/native/runtime-private.json');
+// Una seconda copia legge le chiavi locali di quella principale (OS360_RUNTIME), senza duplicarle.
+export const PRIVATE=resolve(process.env.OS360_RUNTIME||'work/operations-os360/native/runtime-private.json');
 export function docker(args,options={}){return execFileSync('docker',['--context','colima',...args],{encoding:'utf8',maxBuffer:12e6,...options});}
 export function loadNativeRuntime(){const v=JSON.parse(readFileSync(PRIVATE,'utf8'));if(!/^eic-(history|os360)-[a-z0-9-]+$/.test(v.databaseContainer))throw new Error('Container locale non valido');return v;}
 export function initNativeRuntime(databaseContainer){

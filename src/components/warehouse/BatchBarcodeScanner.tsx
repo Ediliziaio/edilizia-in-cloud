@@ -1,4 +1,4 @@
-import { leggiQuantitaNonNegativa } from "@/lib/magazzino/quantitaMovimento";
+import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
 /**
  * BatchBarcodeScanner — scanner continuo per carico/scarico/ODA.
  *
@@ -706,12 +706,12 @@ function BatchBarcodeScannerSession({
     <Sheet open={open} onOpenChange={onOpenChange}>
       {/* v8.6.118 — Sheet full-screen su mobile (h-[100svh]) per dare massimo
           spazio alla camera. Su desktop resta 90svh come prima. */}
-      <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1 [&>button]:text-white">
+      <SheetContent side="bottom" className="h-[100dvh] max-h-[100dvh] sm:h-[90dvh] sm:max-h-[90dvh] flex flex-col gap-0 overflow-hidden p-0 [&>div[aria-hidden=true]]:hidden [&>button]:min-h-11 [&>button]:min-w-11 [&>button]:top-1 [&>button]:right-1">
         {/* Header compatto: padding ridotto su mobile per piu spazio camera */}
-        <SheetHeader className="bg-[#193b64] text-white pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b shrink-0 text-left">
+        <SheetHeader className="bg-background pl-4 pr-14 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 border-b shrink-0 text-left">
           <div className="flex items-center justify-between gap-2">
-            <SheetTitle className="text-white text-sm sm:text-base flex items-center gap-2 min-w-0">
-              <ScanLine className="h-4 w-4 sm:h-5 sm:w-5 text-amber-400 shrink-0" />
+            <SheetTitle className="text-sm sm:text-base flex items-center gap-2 min-w-0">
+              <ScanLine className="h-4 w-4 sm:h-5 sm:w-5 text-orange-600 dark:text-orange-300 shrink-0" />
               <span className="truncate">
                 {mode === "lookup"
                   ? tr("Cerca articolo")
@@ -728,13 +728,13 @@ function BatchBarcodeScannerSession({
                 </Badge>
               )}
               {mode !== "lookup" && (
-                <Badge variant="outline" className="border-white/30 text-white text-xs">
+                <Badge variant="outline" className="text-xs">
                   {entries.length} {entries.length === 1 ? tr("riga") : tr("righe")}
                 </Badge>
               )}
             </div>
           </div>
-          <SheetDescription className="text-xs text-blue-100 break-words">{contextLabel || tr("Inquadra il codice e controlla l’articolo prima di continuare.")}</SheetDescription>
+          <SheetDescription className="text-xs break-words">{contextLabel || tr("Inquadra il codice e controlla l’articolo prima di continuare.")}</SheetDescription>
         </SheetHeader>
 
         {/* v8.6.119 — Camera area FULL-VIEWPORT su mobile (flex-1) per
@@ -763,7 +763,7 @@ function BatchBarcodeScannerSession({
               />
               {(isStarting || scannerPaused || (!cameraReady && !cameraError)) && (
                 <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-white px-4 text-center" role="status">
-                  {isStarting ? <Loader2 className="h-7 w-7 animate-spin" /> : <ScanLine className="h-7 w-7 text-amber-400" />}
+                  {isStarting ? <Loader2 className="h-7 w-7 animate-spin" /> : <ScanLine className="h-7 w-7 text-orange-400" />}
                   <p className="text-sm font-medium">{isStarting ? tr("Avvio fotocamera…") : lookupResult ? tr("Codice letto: verifica i dettagli sotto") : userPaused ? tr("Scansione in pausa") : tr("Preparazione fotocamera…")}</p>
                 </div>
               )}
@@ -812,7 +812,7 @@ function BatchBarcodeScannerSession({
               aria-label={tr("Inserimento codice scanner")}
             >
               {cameraError && (
-                <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+                <Alert className="border-orange-200 bg-card">
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription className="text-xs">{tr("{cameraError} Puoi riprovare la fotocamera o inserire il codice.", { cameraError: String(cameraError ?? "") })}</AlertDescription>
                 </Alert>
@@ -898,7 +898,7 @@ function BatchBarcodeScannerSession({
                   </div>
                   <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
                     <div
-                      className={`h-full transition-all ${done ? "bg-emerald-500" : "bg-violet-500"}`}
+                      className={`h-full transition-all ${done ? "bg-emerald-500" : "bg-primary"}`}
                       style={{ width: `${pct}%` }}
                     />
                   </div>
@@ -978,11 +978,11 @@ function BatchBarcodeScannerSession({
                   Caso d'uso: 30 pannelli fotovoltaici nuovi -> 1 click invece
                   di 30 dialog 'crea articolo'. */}
               {noMatchCount >= 2 && onRequestCreateItem && (
-                <div className="rounded-lg border-2 border-amber-300 bg-amber-50 dark:bg-amber-950/30 dark:border-amber-700 p-3 mb-2 flex items-start gap-3">
-                  <PackagePlus className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="rounded-lg border border-orange-200 bg-card p-3 mb-2 flex items-start gap-3">
+                  <PackagePlus className="h-5 w-5 text-orange-600 shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">{tr("{noMatchCount} scansioni non riconosciute", { noMatchCount: String(noMatchCount ?? "") })}</p>
-                    <p className="text-xs text-amber-800 dark:text-amber-200 mt-0.5">
+                    <p className="text-sm font-semibold text-orange-800 dark:text-orange-300">{tr("{noMatchCount} scansioni non riconosciute", { noMatchCount: String(noMatchCount ?? "") })}</p>
+                    <p className="text-xs text-orange-800 dark:text-orange-300 mt-0.5">
                       {tr("Probabilmente sono tutti seriali dello stesso modello (es. pannelli SPR-P7). Crea 1 articolo unico → li collego tutti.")}
                     </p>
                     <Button
@@ -990,7 +990,7 @@ function BatchBarcodeScannerSession({
                       size="sm"
                       onClick={handleCreateUnicoFromAllNoMatch}
                       disabled={creatingForUuid !== null}
-                      className="mt-2 min-h-11 h-auto py-2 whitespace-normal gap-2 bg-amber-600 hover:bg-amber-700 text-white"
+                      className="mt-2 min-h-11 h-auto py-2 whitespace-normal gap-2 bg-orange-600 hover:bg-orange-700 text-white"
                     >
                       {creatingForUuid !== null ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1059,7 +1059,7 @@ function BatchBarcodeScannerSession({
                 <div
                   className={`rounded-md border px-2 py-1.5 text-center ${
                     noMatchCount > 0 || invalidSerializedCount > 0
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      ? "border-orange-200 bg-orange-50 text-orange-800"
                       : "bg-emerald-50 text-emerald-700 border-emerald-200"
                   }`}
                 >
@@ -1097,9 +1097,9 @@ function BatchBarcodeScannerSession({
                 className="min-w-0 flex-1 h-14 sm:h-11 text-sm font-medium whitespace-normal leading-tight"
               >
                 {onBack ? (
-                  <ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                  <ArrowLeft className="h-5 w-5 sm:h-4 sm:w-4" />
                 ) : (
-                  <X className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                  <X className="h-5 w-5 sm:h-4 sm:w-4" />
                 )}
                 {onBack ? backLabel : tr("Chiudi")}
               </Button>
@@ -1111,12 +1111,12 @@ function BatchBarcodeScannerSession({
               >
                 {isConfirming ? (
                   <>
-                    <Loader2 className="h-5 w-5 sm:h-4 sm:w-4 mr-2 animate-spin" />
+                    <Loader2 className="h-5 w-5 sm:h-4 sm:w-4 animate-spin" />
                     {tr("Salvataggio...")}
                   </>
                 ) : (
                   <>
-                    <CheckCircle2 className="h-5 w-5 sm:h-4 sm:w-4 mr-2" />
+                    <CheckCircle2 className="h-5 w-5 sm:h-4 sm:w-4" />
                     {confirmLabel} ({entries.length})
                   </>
                 )}
@@ -1152,15 +1152,15 @@ function ConfirmAddPanel({
   const t = useT();
   const matched = !!result.stockItemId;
   const serialized = result.trackingMode === "serialized";
-  const [quantityText, setQuantityText] = useState(String(Math.min(1, maxQuantity)));
-  const qty = Number(quantityText.trim().replace(",", "."));
+  const [quantityText, setQuantityText] = useState(testoDelNumero(Math.min(1, maxQuantity)));
+  const qty = numeroScritto(quantityText) ?? 0;
   const quantityValid = Number.isFinite(qty) && qty > 0 && qty <= maxQuantity && (result.unitOfMeasure !== "pz" || Number.isInteger(qty));
   const [creating, setCreating] = useState(false);
 
   return (
     <div className="rounded-xl border-2 border-primary/40 bg-primary/5 p-4 space-y-4">
       <div className="flex items-start gap-3">
-        <div className={`rounded-full p-2 shrink-0 ${matched ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
+        <div className={`rounded-full p-2 shrink-0 ${matched ? "bg-emerald-100 text-emerald-700" : "bg-orange-50 text-orange-800"}`}>
           {matched ? <Package className="h-5 w-5" /> : <PackagePlus className="h-5 w-5" />}
         </div>
         <div className="min-w-0 flex-1">
@@ -1172,7 +1172,7 @@ function ConfirmAddPanel({
           ) : (
             <>
               <p className="font-semibold text-sm leading-tight">{t("Articolo non trovato")}</p>
-              <p className="text-xs text-amber-700 mt-0.5">{t("Crealo per associarlo a questo codice")}</p>
+              <p className="text-xs text-orange-800 mt-0.5">{t("Crealo per associarlo a questo codice")}</p>
             </>
           )}
           <p className="text-[11px] font-mono text-muted-foreground mt-1 truncate">{result.rawCode}</p>
@@ -1186,28 +1186,28 @@ function ConfirmAddPanel({
         <div className="space-y-2">
           <Label htmlFor="scanner-confirm-quantity" className="text-sm">{t("Quantità")}{result.unitOfMeasure ? ` (${result.unitOfMeasure})` : ""}</Label>
           <div className="flex items-center gap-2">
-            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Riduci quantità da aggiungere")} disabled={!quantityValid || qty <= 1} onClick={() => setQuantityText(String(Math.max(0, qty - 1)))}>−</Button>
+            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Riduci quantità da aggiungere")} disabled={!quantityValid || qty <= 1} onClick={() => setQuantityText(testoDelNumero(Math.max(0, qty - 1)))}>−</Button>
             <Input id="scanner-confirm-quantity" type="text" inputMode="decimal" value={quantityText} onChange={event => setQuantityText(event.target.value)} aria-invalid={!quantityValid} aria-describedby={!quantityValid ? "scanner-quantity-error" : undefined} className="h-12 min-w-0 flex-1 text-base text-center font-semibold tabular-nums" />
-            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Aumenta quantità da aggiungere")} disabled={!quantityValid || qty + 1 > maxQuantity} onClick={() => setQuantityText(String(qty + 1))}>+</Button>
+            <Button type="button" size="icon" variant="outline" className="h-12 w-12 shrink-0" aria-label={t("Aumenta quantità da aggiungere")} disabled={!quantityValid || qty + 1 > maxQuantity} onClick={() => setQuantityText(testoDelNumero(qty + 1))}>+</Button>
           </div>
-          {Number.isFinite(maxQuantity) && <p className="text-xs text-muted-foreground">{t("Residuo disponibile: {maxQuantity}", { maxQuantity: maxQuantity.toLocaleString(intlCampo()) })}</p>}
+          {Number.isFinite(maxQuantity) && <p className="text-xs text-muted-foreground">{t("Residuo disponibile: {maxQuantity}", { maxQuantity: maxQuantity.toLocaleString(intlCampo(), { useGrouping: true }) })}</p>}
           {!quantityValid && <p id="scanner-quantity-error" role="alert" className="text-xs text-destructive">{t("Inserisci una quantità positiva entro il residuo")}{result.unitOfMeasure === "pz" ? t(", senza decimali") : ""}.</p>}
         </div>
       )}
 
       <div className="flex gap-2">
         <Button type="button" variant="ghost" onClick={onCancel} className="min-h-12 flex-1">
-          <X className="h-4 w-4 mr-1" /> {t("Annulla")}
+          <X className="h-4 w-4" /> {t("Annulla")}
         </Button>
         {matched ? (
           <Button type="button" disabled={!serialized && !quantityValid} onClick={() => onConfirmAdd(serialized ? Math.max(1, result.serialNumbers.length || 1) : qty)} className="min-h-12 min-w-0 flex-[2] whitespace-normal leading-tight">
-            <Check className="h-4 w-4 mr-1" /> {t("Conferma e aggiungi")}
+            <Check className="h-4 w-4" /> {t("Conferma e aggiungi")}
           </Button>
         ) : (
           <Button type="button" disabled={!canCreate || creating}
             onClick={async () => { setCreating(true); try { await onCreate(); } finally { setCreating(false); } }}
             className="min-h-12 min-w-0 flex-[2] whitespace-normal leading-tight">
-            {creating ? <Loader2 className="h-4 w-4 mr-1 animate-spin" /> : <PackagePlus className="h-4 w-4 mr-1" />} {t("Crea articolo")}
+            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackagePlus className="h-4 w-4" />} {t("Crea articolo")}
           </Button>
         )}
       </div>
@@ -1233,12 +1233,12 @@ function LookupResultPanel({
 
   return (
     <div className="space-y-3">
-      <div className={`rounded-lg border p-4 ${matched ? "bg-emerald-50 border-emerald-200" : "bg-amber-50 border-amber-200"}`}>
+      <div className={`rounded-lg border p-4 ${matched ? "bg-emerald-50 border-emerald-200" : "bg-orange-50 border-orange-200"}`}>
         <div className="flex items-start gap-3">
           {matched ? (
             <CheckCircle2 className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
           ) : (
-            <AlertCircle className="h-5 w-5 text-amber-600 mt-0.5 shrink-0" />
+            <AlertCircle className="h-5 w-5 text-orange-600 mt-0.5 shrink-0" />
           )}
           <div className="flex-1 min-w-0">
             {matched ? (
@@ -1267,22 +1267,22 @@ function LookupResultPanel({
         {matched ? (
           <>
             <Button onClick={onFilterInTable} className="min-h-12 w-full justify-start whitespace-normal text-left">
-              <Filter className="h-4 w-4 mr-2" />
+              <Filter className="h-4 w-4" />
               {t("Filtra in tabella")}
             </Button>
             <Button onClick={onEditItem} variant="outline" className="min-h-12 w-full justify-start whitespace-normal text-left">
-              <Edit className="h-4 w-4 mr-2" />
+              <Edit className="h-4 w-4" />
               {t("Modifica articolo")}
             </Button>
           </>
         ) : (
           <Button onClick={onCreateNew} className="min-h-12 w-full justify-start whitespace-normal text-left">
-            <Plus className="h-4 w-4 mr-2" />
+            <Plus className="h-4 w-4" />
             {t("Crea nuovo articolo con questo codice")}
           </Button>
         )}
         <Button onClick={onScanAgain} variant="ghost" className="min-h-12 w-full justify-start whitespace-normal text-left">
-          <ScanLine className="h-4 w-4 mr-2" />
+          <ScanLine className="h-4 w-4" />
           {t("Scansiona di nuovo")}
         </Button>
       </div>
@@ -1320,12 +1320,12 @@ function EntryRow({
   return (
     <div
       className={`rounded-lg border p-3 flex flex-col sm:flex-row sm:items-center gap-3 ${
-        noMatch ? "border-amber-300 bg-amber-50/40 dark:bg-amber-950/20" : "bg-card"
+        noMatch ? "border-orange-200 bg-card" : "bg-card"
       }`}
     >
       <div className="flex-1 min-w-0">
         <p className="text-sm font-medium truncate">
-          {entry.itemName ?? <span className="text-amber-700">{t("Codice non riconosciuto")}</span>}
+          {entry.itemName ?? <span className="text-orange-800">{t("Codice non riconosciuto")}</span>}
         </p>
         <p className="text-[11px] text-muted-foreground font-mono truncate">
           {entry.rawCode}
@@ -1340,16 +1340,9 @@ function EntryRow({
               <Input
                 type="text"
                 inputMode="decimal"
-                defaultValue={Number.isFinite(entry.purchasePrice) ? String(entry.purchasePrice) : ""}
+                defaultValue={Number.isFinite(entry.purchasePrice) ? testoDelNumero(entry.purchasePrice) : ""}
                 aria-invalid={Number.isNaN(entry.purchasePrice)}
-                onChange={(e) => {
-                  const raw = e.target.value.trim().replace(",", ".");
-                  if (raw === "") {
-                    onPriceChange?.(undefined);
-                    return;
-                  }
-                  onPriceChange?.(leggiQuantitaNonNegativa(raw) ?? Number.NaN);
-                }}
+                onChange={(e) => onPriceChange?.(numeroScritto(e.target.value) ?? undefined)}
                 placeholder="—"
                 className="h-11 w-24 pl-5 text-base tabular-nums"
                 aria-label={t("Prezzo d'acquisto per {articolo}", { articolo: String(entry.itemName ?? entry.rawCode ?? "") })}
@@ -1360,7 +1353,7 @@ function EntryRow({
         {entry.ambiguous && !noMatch && (
           <Badge
             variant="outline"
-            className="mt-1 gap-1 border-amber-300 bg-amber-50 text-amber-700 text-[10px] dark:bg-amber-950/30 dark:text-amber-300"
+            className="mt-1 gap-1 border-orange-200 bg-orange-50 text-orange-800 text-[10px] dark:bg-orange-950/50 dark:text-orange-300"
           >
             <AlertCircle className="h-3 w-3" />
             {t("Da verificare")}
@@ -1389,7 +1382,7 @@ function EntryRow({
             size="sm"
             onClick={onCreateFromNoMatch}
             disabled={creating}
-            className="h-11 gap-1.5 bg-amber-600 hover:bg-amber-700 text-white"
+            className="h-11 gap-1.5 bg-orange-600 hover:bg-orange-700 text-white"
           >
             {creating ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -1412,7 +1405,7 @@ function EntryRow({
             >
               <Minus className="h-3.5 w-3.5" />
             </Button>
-            <span className="min-w-8 text-center text-sm font-medium tabular-nums">{entry.quantity.toLocaleString(intlCampo())} {entry.unitOfMeasure || ""}</span>
+            <span className="min-w-8 text-center text-sm font-medium tabular-nums">{entry.quantity.toLocaleString(intlCampo(), { useGrouping: true })} {entry.unitOfMeasure || ""}</span>
             <Button
               type="button"
               variant="outline"

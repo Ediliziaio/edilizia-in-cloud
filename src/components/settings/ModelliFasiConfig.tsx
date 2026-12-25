@@ -1,6 +1,7 @@
 // src/components/settings/ModelliFasiConfig.tsx
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState } from "react";
-import { Copy, Eye, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { Copy, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
@@ -31,7 +32,8 @@ const dettaglio = (m: ModelloFasi, t: (testo: string, valori?: Record<string, st
 };
 
 const testoMancanti = (n: number, t: (testo: string, valori?: Record<string, string | number>) => string): string => (n === 1 ? t("Ti manca 1 modello di partenza.") : t("Ti mancano {n} modelli di partenza.", { n }));
-const AVVISO = "rounded-lg border border-dashed p-4 text-sm text-muted-foreground";
+const AVVISO = "rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground";
+const ICONA = "h-9 w-9 shrink-0";
 
 /** `evidenziata`: la sezione è quella a cui porta l'indirizzo con l'àncora (`…/modelli-fasi#modelli`). */
 export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata?: boolean }) {
@@ -68,15 +70,17 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
       <SezioneImpostazione
         id="modelli"
         titolo={t("Modelli di fasi")}
-        descrizione={t("Li trovi nella commessa: Lavorazioni → Aggiungi fasi → Usa un modello. Ogni fase può avere sottofasi. Le modifiche si applicano con «Salva modello». Modificare un modello non cambia le commesse già avviate.")}
-        azione={puoAgire ? <Button size="sm" onClick={() => setBozza(bozzaVuota())}><Plus className="mr-1 h-4 w-4" />{t("Nuovo modello")}</Button> : undefined}
+        descrizione={t("Li trovi nella commessa, in Lavorazioni → Aggiungi fasi. Cambiare un modello non tocca le commesse già avviate.")}
+        azione={puoAgire ? <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaVuota()) }}>
+          <Button size="sm" onClick={() => setBozza(bozzaVuota())}><Plus className="mr-1 h-4 w-4" />{t("Nuovo modello")}</Button>
+        </NuovoInTestata> : undefined}
         evidenziata={evidenziata}
       >
-        <div className="space-y-3 px-4 py-4">
+        <div className="space-y-2 px-4 py-3">
           {isLoading && <p role="status" className={AVVISO}>{t("Caricamento modelli…")}</p>}
-          {(isError || (!isLoading && !disponibile)) && <div role="alert" className={AVVISO}><p>{t("Non riesco a leggere i modelli aziendali. Gli standard sotto sono solo un riferimento.")}</p><Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div>}
+          {(isError || (!isLoading && !disponibile)) && <div role="alert" className={`${AVVISO} flex flex-wrap items-center justify-between gap-2`}><p>{t("Non riesco a leggere i modelli aziendali. Gli standard sotto sono solo un riferimento.")}</p><Button size="sm" variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div>}
           {preparazione && !busy && (
-            <div className={`${AVVISO} space-y-2`}><p>{t("Importa gli standard per personalizzarli. Le commesse esistenti non cambiano.")}</p><Button size="sm" variant="outline" onClick={() => preparaModelli({ modelli: modelliPerInizializzare(modelliStandard), soloMancanti: false })}>{t("Importa modelli standard")}</Button></div>
+            <div className={`${AVVISO} flex flex-wrap items-center justify-between gap-2`}><p>{t("Importa gli standard per personalizzarli. Le commesse esistenti non cambiano.")}</p><Button size="sm" variant="outline" onClick={() => preparaModelli({ modelli: modelliPerInizializzare(modelliStandard), soloMancanti: false })}>{t("Importa modelli standard")}</Button></div>
           )}
           {inizializza.isPending && (
             <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{t("Preparo i tuoi modelli…")}</p>
@@ -91,9 +95,9 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
             <p className={AVVISO}>{t("Sono i modelli di partenza. Chi gestisce le impostazioni delle commesse li potrà fare suoi e cambiarli.")}</p>
           )}
 
-          {elenco.length > 0 && <div className="flex flex-wrap items-center gap-3">
-            <Input aria-label={t("Cerca nei modelli di fasi")} placeholder={t("Cerca un modello, una fase o una sottofase…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} className="max-w-md" />
-            <span role="status" className="text-xs text-muted-foreground">{t("{n} di {n2} modelli", { n: filtrati.length, n2: elenco.length })}</span>
+          {elenco.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Input aria-label={t("Cerca nei modelli di fasi")} placeholder={t("Cerca un modello o una fase…")} value={ricerca} onChange={(e) => setRicerca(e.target.value)} className="h-9 w-full sm:w-72" />
+            {ricerca.trim() !== "" && <span role="status" className="text-xs text-muted-foreground">{t("{n} di {n2} modelli", { n: filtrati.length, n2: elenco.length })}</span>}
           </div>}
           {elenco.length > 0 && filtrati.length === 0 && <p className={AVVISO}>{t("Nessun modello corrisponde alla ricerca.")} <Button variant="link" size="sm" onClick={() => setRicerca("")}>{t("Mostra tutti")}</Button></p>}
           {elenco.length === 0 ? (
@@ -101,19 +105,19 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
               {t("Non hai modelli. Creane uno con «Nuovo modello», oppure rimetti quelli di partenza. Puoi anche salvare le fasi di una commessa già fatta: «Aggiungi fasi» → «Salva come modello».")}
             </p>
           ) : (
-            <ul className="divide-y rounded-lg border">
+            <ul className="-mx-2 grid gap-x-6 lg:grid-cols-2">
               {filtrati.map((m) => (
-                <li key={m.id} className="flex flex-wrap items-center gap-2 p-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="break-words text-sm font-medium">{m.nome}</p>
-                    <p className="break-words text-xs text-muted-foreground">{dettaglio(m, t)}</p>
-                  </div>
-                  <Button variant="ghost" size="icon" className="h-11 w-11" title={t("Anteprima {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Anteprima {nome}", { nome: String(m.nome ?? "") })} onClick={() => setAnteprima(m)}><Eye className="h-4 w-4" /></Button>
+                <li key={m.id} className="flex min-w-0 items-center gap-1 border-b border-border/60 px-2 py-1">
+                  {/* Il nome apre l'anteprima: un'icona in meno per riga. */}
+                  <button type="button" className="group min-w-0 flex-1 rounded-sm py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" title={t("Anteprima {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Anteprima {nome}", { nome: String(m.nome ?? "") })} onClick={() => setAnteprima(m)}>
+                    <span className="block break-words text-sm font-medium group-hover:underline">{m.nome}</span>
+                    <span className="block text-xs text-muted-foreground sm:truncate">{dettaglio(m, t)}</span>
+                  </button>
                   {puoAgire && m.origine === "azienda" && (
                     <>
-                      <Button variant="ghost" size="icon" className="h-11 w-11" title={t("Modifica {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Modifica {nome}", { nome: String(m.nome ?? "") })} onClick={() => setBozza(bozzaDaModello(m, false))}><Pencil className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" className="h-11 w-11" title={t("Duplica {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Duplica {nome}", { nome: String(m.nome ?? "") })} onClick={() => setBozza(bozzaDaModello(m, true))}><Copy className="h-4 w-4" /></Button>
-                      <Button variant="ghost" size="icon" className="h-11 w-11 text-rose-600" title={t("Elimina {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Elimina {nome}", { nome: String(m.nome ?? "") })} onClick={() => setDaEliminare(m)}><Trash2 className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className={ICONA} title={t("Modifica {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Modifica {nome}", { nome: String(m.nome ?? "") })} onClick={() => setBozza(bozzaDaModello(m, false))}><Pencil className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className={ICONA} title={t("Duplica {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Duplica {nome}", { nome: String(m.nome ?? "") })} onClick={() => setBozza(bozzaDaModello(m, true))}><Copy className="h-4 w-4" /></Button>
+                      <Button variant="ghost" size="icon" className={`${ICONA} text-rose-600`} title={t("Elimina {nome}", { nome: String(m.nome ?? "") })} aria-label={t("Elimina {nome}", { nome: String(m.nome ?? "") })} onClick={() => setDaEliminare(m)}><Trash2 className="h-4 w-4" /></Button>
                     </>
                   )}
                 </li>
@@ -122,9 +126,9 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
           )}
 
           {puoAgire && mancanti > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <p className="text-xs text-muted-foreground">{testoMancanti(mancanti, t)}</p>
-              <Button size="sm" variant="outline" disabled={inizializza.isPending} onClick={ripristina}>
+              <Button size="sm" variant="ghost" className="h-8" disabled={inizializza.isPending} onClick={ripristina}>
                 <RotateCcw className="mr-1 h-4 w-4" />{t("Ripristina i predefiniti")}
               </Button>
             </div>

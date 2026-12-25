@@ -22,7 +22,7 @@ import { IconaMeteo } from "@/components/programmazione/IconaMeteo";
 import { coloreIntervento } from "@/components/programmazione/aspetto";
 import { weatherCodeToLabel, type WeatherDay } from "@/hooks/useWeatherForecast";
 import type { FaseGiorno } from "@/hooks/useProgrammazioneGiornata";
-import { giornoDelCantiere, testoGiornoCantiere, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
+import { cantiereInCorso, giornoDellaCommessa, testoGiornoCantiere, type CommessaGiorno, type EsternoGiorno, type Intervento, type MerceGiorno, type MezzoGiorno, type PersonaGiorno } from "@/lib/programmazione/giornata";
 
 interface RigaRapportino {
   id: string;
@@ -41,7 +41,7 @@ interface RigaRapportino {
 function statoRapportino(r: RigaRapportino): { testo: string; classe: string } {
   if (r.stato === "rifiutato") return { testo: "Rifiutato", classe: "bg-rose-50 text-rose-700 ring-rose-200" };
   if (r.approvato || r.stato === "approvato") return { testo: "Approvato", classe: "bg-emerald-50 text-emerald-700 ring-emerald-200" };
-  if (r.stato === "inviato") return { testo: "Da approvare", classe: "bg-amber-50 text-amber-800 ring-amber-200" };
+  if (r.stato === "inviato") return { testo: "Da approvare", classe: "bg-orange-50 text-orange-800 ring-orange-200" };
   return { testo: "Bozza", classe: "bg-slate-50 text-slate-600 ring-slate-200" };
 }
 
@@ -89,7 +89,7 @@ function RapportiniEFoto({ orderId, companyId }: { orderId: string; companyId: s
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">{righe.length} {righe.length === 1 ? "rapportino recente" : "rapportini recenti"}</span>
-        {daApprovare > 0 && <span className="rounded-full bg-amber-50 px-3 py-1 font-medium text-amber-800 ring-1 ring-amber-200">{daApprovare} da approvare</span>}
+        {daApprovare > 0 && <span className="rounded-full bg-orange-50 px-3 py-1 font-medium text-orange-800 ring-1 ring-orange-200">{daApprovare} da approvare</span>}
         <span className="rounded-full bg-slate-100 px-3 py-1 text-slate-600">{tutteLeFoto.length} foto</span>
         <Link to={`/azienda/ordini/${orderId}`} className="ml-auto inline-flex items-center gap-1 text-sm font-medium text-orange-700 hover:underline">
           Tutti i rapportini e i rendiconti <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
@@ -157,8 +157,9 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
   modificabile: boolean;
 }) {
   const colore = coloreIntervento(i);
-  const g = commessa ? giornoDelCantiere(giorno, commessa.dal ?? null, commessa.al ?? null) : null;
-  const fatto = commessa?.avanzamento != null && commessa.avanzamento > 0 ? commessa.avanzamento : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : null;
+  const cantiere = cantiereInCorso(i, commessa);
+  const g = giornoDellaCommessa(giorno, cantiere);
+  const fatto = cantiere?.avanzamento != null && cantiere.avanzamento > 0 ? cantiere.avanzamento : fasi.length ? fasi.reduce((t, f) => t + (f.percentuale ?? 0), 0) / fasi.length : null;
   const tempo = g?.di ? Math.min(100, Math.max(0, ((g.n - 1) / g.di) * 100)) : null;
   const mezzi = i.mezzi.map((id) => mezzoDi.get(id)).filter((m): m is MezzoGiorno => !!m);
   const esterni = (i.esterni ?? []).map((id) => esternoDi.get(id)).filter((e): e is EsternoGiorno => !!e);
@@ -184,12 +185,12 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
           </DialogHeader>
 
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
-            {modificabile && <Button size="sm" onClick={onModifica} className="gap-1.5 bg-orange-500 hover:bg-orange-600"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Modifica intervento</Button>}
+            {modificabile && <Button size="sm" onClick={onModifica} className="gap-1.5"><Pencil className="h-3.5 w-3.5" aria-hidden="true" />Modifica intervento</Button>}
             {i.orderId && <Button size="sm" variant="outline" asChild><Link to={`/azienda/ordini/${i.orderId}`}><HardHat className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Apri la commessa</Link></Button>}
           </div>
 
           <Tabs defaultValue="panoramica">
-            <TabsList className="grid h-auto w-full grid-cols-4 rounded-xl bg-slate-100 p-1 sm:flex sm:w-auto sm:justify-start">
+            <TabsList className="grid h-auto w-full grid-cols-4 sm:flex sm:w-auto sm:justify-start">
               <TabsTrigger value="panoramica" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Info</span><span className="hidden sm:inline">Panoramica</span></TabsTrigger>
               {conCommessa && <TabsTrigger value="rapportini" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm">Rapportini<span className="hidden sm:inline">&nbsp;e foto</span></TabsTrigger>}
               {conCommessa && <TabsTrigger value="pagamenti" className="min-w-0 px-1 text-xs sm:px-3 sm:text-sm"><span className="sm:hidden">Incassi</span><span className="hidden sm:inline">Pagamenti</span></TabsTrigger>}
@@ -205,7 +206,7 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
                   </div>
                   {fatto != null && (
                     <div className="relative mt-2 h-2.5 overflow-hidden rounded-full bg-white ring-1 ring-slate-200">
-                      <div className={cn("h-full rounded-full", tempo != null && fatto + 15 < tempo ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.min(100, fatto)}%` }} />
+                      <div className={cn("h-full rounded-full", tempo != null && fatto + 15 < tempo ? "bg-orange-500" : "bg-emerald-500")} style={{ width: `${Math.min(100, fatto)}%` }} />
                       {tempo != null && <div className="absolute inset-y-0 w-0.5 bg-slate-600" style={{ left: `${tempo}%` }} title={`Tempo passato: ${Math.round(tempo)}%`} />}
                     </div>
                   )}
@@ -228,23 +229,23 @@ export function SchedaLavoro({ aperto, onChiudi, onModifica, i, giorno, companyI
               <div className="grid gap-4 md:grid-cols-2">
                 <section aria-label="Chi c'è oggi" className="rounded-xl border border-slate-200 p-4">
                   <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-slate-800"><Users className="h-4 w-4 text-slate-400" aria-hidden="true" />Chi c'è oggi · {i.persone.length}{i.servono ? ` di ${i.servono}` : ""}</h4>
-                  {i.persone.length === 0 && esterni.length === 0 ? <p className="text-sm text-amber-700">Nessuno assegnato.</p> : (
+                  {i.persone.length === 0 && esterni.length === 0 ? <p className="text-sm text-orange-700">Nessuno assegnato.</p> : (
                     <ul className="space-y-1 text-sm">
-                      {i.persone.map((id) => { const p = personaDi.get(id); return p ? <li key={id} className="flex items-center gap-1.5"><span className="text-slate-800">{p.nome} {p.cognome}</span>{p.mansione && <span className="text-xs text-slate-400">· {p.mansione}</span>}{i.capoId === id && <Crown className="h-3.5 w-3.5 text-amber-500" aria-label="Capo" />}{p.assenza && <span className="text-xs text-rose-700">· {p.assenza.toLowerCase()}</span>}</li> : null; })}
-                      {esterni.map((e) => <li key={e.id} className="text-violet-800">{e.nome} <span className="text-xs text-slate-400">· subappalto</span></li>)}
+                      {i.persone.map((id) => { const p = personaDi.get(id); return p ? <li key={id} className="flex items-center gap-1.5"><span className="text-slate-800">{p.nome} {p.cognome}</span>{p.mansione && <span className="text-xs text-slate-400">· {p.mansione}</span>}{i.capoId === id && <Crown className="h-3.5 w-3.5 text-orange-500" aria-label="Capo" />}{p.assenza && <span className="text-xs text-rose-700">· {p.assenza.toLowerCase()}</span>}{p.fuoriElenco && <span className="text-xs text-orange-700">· {p.fuoriElenco}</span>}</li> : null; })}
+                      {esterni.map((e) => <li key={e.id} className="text-violet-800">{e.nome} <span className="text-xs text-slate-400">· subappalto</span>{e.fuoriElenco && <span className="text-xs text-orange-700"> · {e.fuoriElenco}</span>}</li>)}
                     </ul>
                   )}
                   {mezzi.length > 0 && (
                     <p className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2 text-sm text-slate-700">
-                      <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{mezzi.map((m) => m.nome).join(", ")}
+                      <Truck className="h-4 w-4 text-slate-400" aria-hidden="true" />{mezzi.map((m) => m.fuoriElenco ? `${m.nome} (${m.fuoriElenco})` : m.nome).join(", ")}
                     </p>
                   )}
                 </section>
                 <section aria-label="Da sapere" className="space-y-3 rounded-xl border border-slate-200 p-4 text-sm">
                   <h4 className="flex items-center gap-1.5 font-semibold text-slate-800"><FileText className="h-4 w-4 text-slate-400" aria-hidden="true" />Da sapere</h4>
-                  {i.note ? <p className="whitespace-pre-wrap rounded-lg bg-amber-50 p-2 text-slate-800">{i.note}</p> : <p className="text-slate-400">Nessuna nota per la squadra.</p>}
+                  {i.note ? <p className="whitespace-pre-wrap rounded-lg bg-orange-50 p-2 text-slate-800">{i.note}</p> : <p className="text-slate-400">Nessuna nota per la squadra.</p>}
                   {merce.map((m) => (
-                    <p key={m.id} className="flex items-start gap-1.5 text-amber-900"><Package className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <p key={m.id} className="flex items-start gap-1.5 text-orange-900"><Package className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span><strong>{m.numero}</strong>{m.fornitore ? ` · ${m.fornitore}` : ""}: {m.magazzino ? `da ritirare a ${m.magazzino}` : "consegna in cantiere"}</span></p>
                   ))}
                   {commessa?.cliente && <p className="text-slate-600">Cliente: <span className="font-medium text-slate-800">{commessa.cliente}</span></p>}

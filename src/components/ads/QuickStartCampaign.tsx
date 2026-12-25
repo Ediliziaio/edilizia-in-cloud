@@ -578,7 +578,6 @@ export function QuickStartCampaign({
           size="lg"
           onClick={handleParse}
           disabled={parsing || !briefValid || !companyId}
-          className="bg-gradient-to-r from-blue-600 to-violet-600 text-white shadow-md hover:from-blue-700 hover:to-violet-700"
         >
           {parsing ? (
             <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {tr("AI sta preparando…")}</>

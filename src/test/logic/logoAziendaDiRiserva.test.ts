@@ -132,7 +132,7 @@ describe("chi usa il logo aziendale come riserva", () => {
 
   it("preventivo fotovoltaico: il logo del modello, altrimenti quello aziendale", () => {
     const sorgente = leggi("supabase/functions/fv-genera-pdf/index.ts");
-    expect(sorgente).toMatch(/\.select\("name, vat_number, pec, phone, email, website, brand_primary_color, recensioni_online, logo_url"\)/);
+    expect(sorgente).toMatch(/\.select\("name, vat_number, pec, phone, email, website, brand_primary_color, brand_secondary_color, recensioni_online, logo_url"\)/);
     expect(sorgente).toMatch(/logo_url: logoDiRiserva\(\s*template\.logo_url as string \| null \| undefined,\s*\(company as \{ logo_url\?: string \| null \}\)\.logo_url,\s*\)/);
   });
 
@@ -162,8 +162,8 @@ describe("chi usa il logo aziendale come riserva", () => {
 
   it("l'anteprima del modello fotovoltaico mostra lo stesso logo del PDF", () => {
     const editor = leggi("src/components/fotovoltaico/FotovoltaicoTemplateEditor.tsx");
-    expect(editor).toContain("const logoAnteprima = (form.logo_url as string | null) || effectiveCompany?.logo_url || null;");
-    expect(editor).not.toContain("logoUrl={(form.logo_url as string | null) ?? null}");
+    expect(editor).toContain("const logoAnteprima = form.logo_url?.trim() || effectiveCompany?.logo_url || null;");
+    expect(editor.match(/logoUrl=\{[^}]*\}/g)).toEqual(["logoUrl={logoAnteprima}", "logoUrl={logoAnteprima}"]);
   });
 
   it("la pagina di login white label riceve il logo nuovo da qualunque pagina lo si cambi", () => {

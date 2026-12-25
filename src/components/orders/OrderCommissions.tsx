@@ -1,41 +1,31 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { CalendarIcon, Check, ChevronDown, Loader2, MinusCircle, MoreHorizontal, Pencil, Plus, PlusCircle, RotateCcw, Trash2, Undo2, UserCheck } from "lucide-react";
+import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { queryKeys } from "@/lib/queryKeys";
-import { toast } from "sonner";
 import { formatCurrency } from "@/lib/formatters";
-
-import { format } from "date-fns";
-import { UserCheck, Percent, DollarSign, Receipt, CalendarIcon, Check, Loader2, Plus, Trash2, History, MinusCircle, PlusCircle, RotateCcw } from "lucide-react";
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { useConfirm } from "@/components/ui/confirm-dialog";
-import { Switch } from "@/components/ui/switch";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { cn } from "@/lib/utils";
+import { parseDecimalITStrict } from "@/lib/parseDecimalIT";
+import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { calculateCommissionGross, calculateStoredCommissionNet, type CompensationMode } from "@/lib/commissions";
 import { useCommercialiCommessa, type OrderSalesperson } from "@/hooks/useCommercialiCommessa";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Card } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 interface CommissionLedgerEntry {
   id: string;
@@ -51,16 +41,40 @@ interface CommissionLedgerEntry {
 
 interface OrderCommissionsProps {
   orderId: string;
+  /** Contratto più varianti approvate: la stessa base su cui il database calcola la percentuale sul venduto. */
   totalAmount: number;
+  /** Incassato al netto dell'IVA. */
   collectedAmount: number;
-  vatRate: number;
   readOnly?: boolean;
 }
 
-const COMMISSION_TYPE_LABELS: Record<string, { label: string; icon: React.ReactNode }> = {
-  fixed: { label: "Fisso", icon: <DollarSign className="h-3 w-3" /> },
-  percentage_sold: { label: "% sul venduto", icon: <Percent className="h-3 w-3" /> },
-  percentage_collected: { label: "% sull'incassato", icon: <Receipt className="h-3 w-3" /> },
+interface Venditore {
+  id: string;
+  first_name: string;
+  last_name: string;
+  commission_type: string;
+  commission_value: number;
+  compensation_mode?: CompensationMode | null;
+}
+
+/** Quello che si sta scrivendo: si salva solo col pulsante, non a ogni tasto. */
+interface Bozza {
+  tipo: string;
+  valore: string;
+  decurtazione: string;
+  prevista: string | null;
+}
+
+type Modifica = Partial<Pick<OrderSalesperson,
+  "commission_type" | "commission_value" | "deduction_amount" | "is_paid" | "paid_date" | "payment_expected_date">>;
+
+const testoNumero = (n: number | null | undefined) => String(n ?? 0).replace(".", ",");
+const giorno = (d: Date) => format(d, "yyyy-MM-dd");
+/** Campo vuoto = zero; testo illeggibile o negativo = null. */
+const leggi = (testo: string): number | null => {
+  if (!testo.trim()) return 0;
+  const n = parseDecimalITStrict(testo);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 };
 
 const COMMISSION_LEDGER_LABELS: Record<string, string> = {
@@ -84,33 +98,20 @@ function ledgerAmount(entry: CommissionLedgerEntry): number {
   return Number.isFinite(amount) ? amount : 0;
 }
 
-export function OrderCommissions({
-  orderId,
-  totalAmount,
-  collectedAmount,
-  vatRate,
-  readOnly = false,
-}: OrderCommissionsProps) {
+export function OrderCommissions({ orderId, totalAmount, collectedAmount, readOnly = false }: OrderCommissionsProps) {
   const t = useT();
   const queryClient = useQueryClient();
   const { effectiveCompany } = useAuth();
   const confirm = useConfirm();
 
-  // Dialog state for paid date selection
-  const [paidDialogOpen, setPaidDialogOpen] = useState(false);
-  const [paidDialogSp, setPaidDialogSp] = useState<OrderSalesperson | null>(null);
-  const [selectedPaidDate, setSelectedPaidDate] = useState<Date>(new Date());
+  const [daPagare, setDaPagare] = useState<OrderSalesperson | null>(null);
+  const [dataPagamento, setDataPagamento] = useState<Date>(new Date());
+  const [inModifica, setInModifica] = useState<string | null>(null);
+  const [aggiungi, setAggiungi] = useState(false);
+  const [venditoreId, setVenditoreId] = useState("");
+  const [bozza, setBozza] = useState<Bozza | null>(null);
 
-  // Dialog for adding a new salesperson
-  /** Provvigione col form di modifica aperto (null = tutte compatte).
-      Il form era SEMPRE aperto: 319px di campi per un solo venditore, su una
-      provvigione gia' decisa. Ora si apre solo quando serve davvero. */
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [addDialogOpen, setAddDialogOpen] = useState(false);
-  const [selectedSalespersonId, setSelectedSalespersonId] = useState("");
-
-  // Fetch available salespeople for add dialog
-  const { data: availableSalespeople = [] } = useQuery({
+  const venditoriLetti = useQuery({
     queryKey: ["salespeople-active", effectiveCompany?.id],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -120,16 +121,9 @@ export function OrderCommissions({
         .eq("is_active", true)
         .order("last_name");
       if (error) throw error;
-      return data as {
-        id: string;
-        first_name: string;
-        last_name: string;
-        commission_type: string;
-        commission_value: number;
-        compensation_mode?: CompensationMode | null;
-      }[];
+      return data as Venditore[];
     },
-    enabled: !!effectiveCompany?.id && addDialogOpen,
+    enabled: !!effectiveCompany?.id && aggiungi,
   });
 
   const { data: commercialiLetti, isLoading, isError: erroreLettura, refetch } = useCommercialiCommessa(orderId);
@@ -145,216 +139,110 @@ export function OrderCommissions({
         .select("id, order_salesperson_id, entry_type, amount_delta, balance_after, source, description, effective_date, created_at")
         .eq("order_id", orderId)
         .order("created_at", { ascending: false });
-
       if (error) {
         if (error.code === "42P01" || error.code === "PGRST205") return [];
         throw error;
       }
-
       return (data as unknown as CommissionLedgerEntry[]) ?? [];
     },
     enabled: !!orderId,
   });
 
-  const ledgerByOrderSalesperson = useMemo(() => {
-    const groups = new Map<string, CommissionLedgerEntry[]>();
+  const movimentiPerVenditore = useMemo(() => {
+    const gruppi = new Map<string, CommissionLedgerEntry[]>();
     commissionLedger.forEach((entry) => {
-      const entries = groups.get(entry.order_salesperson_id) ?? [];
-      entries.push(entry);
-      groups.set(entry.order_salesperson_id, entries);
+      gruppi.set(entry.order_salesperson_id, [...(gruppi.get(entry.order_salesperson_id) ?? []), entry]);
     });
-    return groups;
+    return gruppi;
   }, [commissionLedger]);
 
-  const calculateCommission = (type: string, value: number, compensationMode?: string | null) => {
-    return calculateCommissionGross({
-      commissionType: type,
-      commissionValue: value,
-      compensationMode,
-      totalAmount,
-      collectedAmount,
-    });
+  // La provvigione è un costo: con lei cambiano margine, cassa e scadenze, non solo questo riquadro.
+  const ricarica = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.orderSalespeople.byOrder(orderId) });
+    void queryClient.invalidateQueries({ queryKey: ["oes-salespeople", orderId] });
+    void queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] });
+    refreshFinancialQueries(queryClient);
   };
 
-  const updateCommissionMutation = useMutation({
-    mutationFn: async (data: Partial<OrderSalesperson> & { id: string }) => {
-      const { error } = await supabase
-        .from("order_salespeople")
-        .update({
-          commission_type: data.commission_type,
-          commission_value: data.commission_value,
-          commission_amount: data.commission_amount,
-          deduction_amount: data.deduction_amount,
-          is_paid: data.is_paid,
-          paid_date: data.paid_date,
-          payment_expected_date: data.payment_expected_date,
-        })
-        .eq("id", data.id);
-
+  // Si manda solo ciò che cambia: riscrivere tipo e valore farebbe ricalcolare l'importo anche segnando un pagamento.
+  const aggiorna = useMutation({
+    mutationFn: async ({ id, ...modifica }: Modifica & { id: string }) => {
+      // Senza permesso il database non dà errore: aggiorna zero righe. Si chiede l'id per non dire «salvato» a vuoto.
+      const { data, error } = await supabase.from("order_salespeople").update(modifica).eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("nessuna riga aggiornata");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orderSalespeople.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["oes-salespeople", orderId] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.commissionLedger(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["esposizione-commessa", orderId] });
-      toast.success(t("Provvigione aggiornata"), { description: t("Le modifiche sono state salvate.") });
+      ricarica();
+      chiudi();
+      setDaPagare(null);
+      toast.success(t("Provvigione aggiornata"));
     },
     onError: () => {
       toast.error(t("Errore"), { description: t("Impossibile aggiornare la provvigione.") });
     },
   });
 
-  // Add salesperson to order
-  const addSalespersonMutation = useMutation({
-    mutationFn: async (spId: string) => {
-      const sp = availableSalespeople.find(s => s.id === spId);
-      if (!sp) throw new Error(t("Venditore non trovato"));
-      const commAmount = calculateCommissionGross({
-        commissionType: sp.commission_type,
-        commissionValue: sp.commission_value,
-        compensationMode: sp.compensation_mode,
-        totalAmount,
-        collectedAmount,
-      });
-      const { error } = await supabase.from("order_salespeople").insert({
-        order_id: orderId,
-        salesperson_id: spId,
-        commission_type: sp.commission_type,
-        commission_value: sp.commission_value,
-        commission_amount: commAmount,
-      });
+  const assegna = useMutation({
+    mutationFn: async (nuovo: { salesperson_id: string; commission_type: string; commission_value: number; commission_amount: number }) => {
+      const { error } = await supabase.from("order_salespeople").insert({ order_id: orderId, ...nuovo });
       if (error) throw error;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orderSalespeople.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["oes-salespeople", orderId] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.commissionLedger(orderId) });
+      ricarica();
+      chiudi();
       toast.success(t("Commerciale aggiunto"));
-      setAddDialogOpen(false);
-      setSelectedSalespersonId("");
     },
     onError: () => toast.error(t("Errore nell'aggiunta del commerciale")),
   });
 
-  // Remove salesperson from order
-  const removeSalespersonMutation = useMutation({
-    mutationFn: async (recordId: string) => {
-      const { error } = await supabase.from("order_salespeople").delete().eq("id", recordId);
+  const rimuovi = useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await supabase.from("order_salespeople").delete().eq("id", id).select("id");
       if (error) throw error;
+      if (!data?.length) throw new Error("nessuna riga rimossa");
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.orderSalespeople.byOrder(orderId) });
-      queryClient.invalidateQueries({ queryKey: ["oes-salespeople", orderId] });
-      queryClient.invalidateQueries({ queryKey: queryKeys.orders.commissionLedger(orderId) });
+      ricarica();
       toast.success(t("Commerciale rimosso"));
     },
     onError: () => toast.error(t("Errore nella rimozione del commerciale")),
   });
 
-  // When toggling paid: if turning ON, open dialog; if turning OFF, clear date directly
-  const handleTogglePaid = (sp: OrderSalesperson) => {
-    if (!sp.is_paid) {
-      // Opening dialog to pick paid date
-      setPaidDialogSp(sp);
-      setSelectedPaidDate(new Date());
-      setPaidDialogOpen(true);
-    } else {
-      // Turning off: clear paid status
-      updateCommissionMutation.mutate({
-        id: sp.id,
-        is_paid: false,
-        paid_date: null,
-        commission_type: sp.commission_type,
-        commission_value: sp.commission_value,
-        commission_amount: sp.commission_amount,
-        deduction_amount: sp.deduction_amount,
-        payment_expected_date: sp.payment_expected_date,
-      });
-    }
+  function chiudi() {
+    setInModifica(null);
+    setAggiungi(false);
+    setVenditoreId("");
+    setBozza(null);
+  }
+
+  const lorda = (tipo: string, valore: number, compensationMode?: string | null) => calculateCommissionGross({
+    commissionType: tipo, commissionValue: valore, compensationMode, totalAmount, collectedAmount,
+  });
+
+  /** «5% sul venduto»: la regola, non solo il suo nome. */
+  const regola = (tipo: string, valore: number, compensationMode?: string | null) => {
+    if (compensationMode === "fixed_only") return t("solo fisso");
+    if (tipo === "fixed") return t("Importo fisso");
+    if (tipo === "percentage_sold") return t("{n}% sul venduto", { n: testoNumero(valore) });
+    if (tipo === "percentage_collected") return t("{n}% sull'incassato", { n: testoNumero(valore) });
+    return tipo;
   };
 
-  // Confirm paid date from dialog
-  const handleConfirmPaidDate = () => {
-    if (!paidDialogSp) return;
-    const dateStr = format(selectedPaidDate, "yyyy-MM-dd");
-    updateCommissionMutation.mutate({
-      id: paidDialogSp.id,
-      is_paid: true,
-      paid_date: dateStr,
-      commission_type: paidDialogSp.commission_type,
-      commission_value: paidDialogSp.commission_value,
-      commission_amount: paidDialogSp.commission_amount,
-      deduction_amount: paidDialogSp.deduction_amount,
-      payment_expected_date: paidDialogSp.payment_expected_date,
-    });
-    setPaidDialogOpen(false);
-    setPaidDialogSp(null);
-  };
+  const netto = (sp: OrderSalesperson) => calculateStoredCommissionNet(sp.commission_amount, sp.deduction_amount);
+  const totale = orderSalespeople.reduce((somma, sp) => somma + netto(sp), 0);
+  const totaleDaPagare = orderSalespeople.reduce((somma, sp) => somma + (sp.is_paid ? 0 : netto(sp)), 0);
 
-  // Update expected payment date
-  const handleUpdateExpectedDate = (sp: OrderSalesperson, date: Date | undefined) => {
-    updateCommissionMutation.mutate({
-      id: sp.id,
-      payment_expected_date: date ? format(date, "yyyy-MM-dd") : null,
-      commission_type: sp.commission_type,
-      commission_value: sp.commission_value,
-      commission_amount: sp.commission_amount,
-      deduction_amount: sp.deduction_amount,
-      is_paid: sp.is_paid,
-      paid_date: sp.paid_date,
-    });
-  };
-
-  const handleUpdateCommission = (sp: OrderSalesperson, type: string, value: number) => {
-    const newAmount = calculateCommission(type, value, sp.salesperson.compensation_mode);
-    updateCommissionMutation.mutate({
-      id: sp.id,
-      commission_type: type,
-      commission_value: value,
-      commission_amount: newAmount,
-      deduction_amount: sp.deduction_amount,
-      is_paid: sp.is_paid,
-      paid_date: sp.paid_date,
-      payment_expected_date: sp.payment_expected_date,
-    });
-  };
-
-  const handleUpdateDeduction = (sp: OrderSalesperson, deduction: number) => {
-    updateCommissionMutation.mutate({
-      id: sp.id,
-      commission_type: sp.commission_type,
-      commission_value: sp.commission_value,
-      commission_amount: sp.commission_amount,
-      deduction_amount: deduction,
-      is_paid: sp.is_paid,
-      paid_date: sp.paid_date,
-      payment_expected_date: sp.payment_expected_date,
-    });
-  };
-
-  const totalCommissions = orderSalespeople.reduce((sum, sp) => {
-    return sum + calculateStoredCommissionNet(sp.commission_amount, sp.deduction_amount);
-  }, 0);
-
-  const unpaidCommissions = orderSalespeople
-    .filter(sp => !sp.is_paid)
-    .reduce((sum, sp) => {
-      return sum + calculateStoredCommissionNet(sp.commission_amount, sp.deduction_amount);
-    }, 0);
+  const valore = bozza ? leggi(bozza.valore) : null;
+  const decurtazione = bozza ? leggi(bozza.decurtazione) : null;
+  const percentualeAlta = bozza?.tipo !== "fixed" && (valore ?? 0) > 100;
+  const bozzaValida = valore !== null && decurtazione !== null && !percentualeAlta;
 
   if (isLoading) {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5" />
-            {t("Provvigioni Venditori")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-center py-8">
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-        </CardContent>
+      <Card className="rounded-2xl p-3 shadow-none sm:px-4">
+        <TestataSezione livello="h3" icona={<UserCheck />} titolo={t("Provvigioni Venditori")}
+          azioni={<Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />} />
       </Card>
     );
   }
@@ -364,378 +252,348 @@ export function OrderCommissions({
       {t("Commerciali e provvigioni non disponibili.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
     </p>;
   }
-  if (orderSalespeople.length === 0) {
-    return (
-      <>
-        <Card>
-          <CardHeader className="pb-2">
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-sm font-medium text-gray-600">
-                <UserCheck className="h-4 w-4" />
-                {t("Provvigioni Venditori")}
-              </CardTitle>
-              {!readOnly && (
-                <Button variant="outline" size="sm" className="text-xs" onClick={() => setAddDialogOpen(true)}>
-                  <Plus className="h-3.5 w-3.5 mr-1" /><span className="max-sm:hidden">{t("Aggiungi Commerciale")}</span><span className="sm:hidden">{t("Aggiungi")}</span>
-                </Button>
-              )}
-            </div>
-          </CardHeader>
-          {/* Telefono: senza commerciali il riquadro è una riga sola (titolo e «Aggiungi»). */}
-          <CardContent className="max-sm:hidden">
-            <p className="text-sm text-muted-foreground">{t("Nessun commerciale assegnato a questa commessa.")}</p>
-          </CardContent>
-        </Card>
-        {renderAddDialog()}
-      </>
-    );
-  }
 
   return (
     <>
-      <Card>
-        <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-sm font-medium text-gray-600">
-              <UserCheck className="h-4 w-4" />
-              {t("Provvigioni Venditori")}
-            </CardTitle>
-            {!readOnly && (
-              <Button variant="outline" size="sm" className="text-xs" onClick={() => setAddDialogOpen(true)}>
-                <Plus className="h-3.5 w-3.5 mr-1" />{t("Aggiungi")}
+      <Card className="rounded-2xl shadow-none">
+        <div className="p-3 sm:px-4">
+          {/* Telefono: senza commerciali il riquadro è una riga sola (titolo e «Aggiungi»). */}
+          <TestataSezione livello="h3" icona={<UserCheck />} titolo={t("Provvigioni Venditori")}
+            sotto={orderSalespeople.length === 0 && <span className="max-sm:hidden">{t("Nessun commerciale assegnato a questa commessa.")}</span>}
+            azioni={!readOnly && (
+              <Button variant="outline" size="sm" onClick={() => { chiudi(); setAggiungi(true); }}>
+                <Plus className="h-4 w-4" /><span className="max-sm:hidden">{t("Aggiungi Commerciale")}</span><span className="sm:hidden">{t("Aggiungi")}</span>
               </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {orderSalespeople.map((sp) => {
-            const currentAmount = calculateStoredCommissionNet(sp.commission_amount, sp.deduction_amount);
-            const ledgerEntries = ledgerByOrderSalesperson.get(sp.id) ?? [];
+            )} />
+        </div>
 
-            return (
-              <div
-                key={sp.id}
-                className={cn(
-                  "p-4 border rounded-lg space-y-3",
-                  sp.is_paid && "bg-muted/50"
-                )}
-              >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className="font-medium">
-                      {sp.salesperson?.first_name} {sp.salesperson.last_name}
-                    </span>
-                    <Badge variant="outline" className="gap-1 text-xs">
-                      {COMMISSION_TYPE_LABELS[sp.commission_type]?.icon}
-                      {COMMISSION_TYPE_LABELS[sp.commission_type] ? t(COMMISSION_TYPE_LABELS[sp.commission_type].label) : null}
-                    </Badge>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span className="text-lg font-semibold">
-                      {formatCurrency(currentAmount)}
-                    </span>
-                    {!readOnly && (
-                      <>
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={sp.is_paid}
-                            onCheckedChange={() => handleTogglePaid(sp)}
-                          />
-                          <span className="text-sm text-muted-foreground">
-                            {sp.is_paid ? t("Pagata") : t("Da pagare")}
-                          </span>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          aria-label={t(editingId === sp.id ? "Chiudi la provvigione di {nome}" : "Modifica la provvigione di {nome}", { nome: `${sp.salesperson?.first_name} ${sp.salesperson?.last_name}` })}
-                          onClick={() => setEditingId(editingId === sp.id ? null : sp.id)}
-                        >
-                          {editingId === sp.id ? t("Chiudi") : t("Modifica")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-red-500 hover:text-red-700 hover:bg-red-50"
-                          aria-label={t("Rimuovi provvigione di {nome}", { nome: `${sp.salesperson?.first_name} ${sp.salesperson.last_name}` })}
-                          onClick={async () => {
-                            if (
-                              await confirm({
-                                title: t("Rimuovere il venditore dalla commessa?"),
-                                description: t("La provvigione di {nome} verrà rimossa da questa commessa.", { nome: `${sp.salesperson?.first_name} ${sp.salesperson.last_name}` }),
-                                confirmLabel: t("Rimuovi"),
-                                variant: "destructive",
-                              })
-                            ) {
-                              removeSalespersonMutation.mutate(sp.id);
-                            }
-                          }}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    )}
-                    {readOnly && sp.is_paid && (
-                      <Badge variant="secondary" className="gap-1">
-                        <Check className="h-3 w-3" />
-                        {t("Pagata")}
-                      </Badge>
-                    )}
-                  </div>
-                </div>
+        {orderSalespeople.length > 0 && (
+          <ul className="divide-y border-t">
+            {orderSalespeople.map(rigaVenditore)}
+          </ul>
+        )}
 
-                {!readOnly && editingId === sp.id && (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-2">
-                      <Label className="text-xs">{t("Tipo")}</Label>
-                      <Select
-                        value={sp.commission_type}
-                        onValueChange={(type) =>
-                          handleUpdateCommission(sp, type, sp.commission_value)
-                        }
-                      >
-                        <SelectTrigger className="h-8">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="fixed">{t("Importo Fisso")}</SelectItem>
-                          <SelectItem value="percentage_sold">{t("% sul Venduto")}</SelectItem>
-                          <SelectItem value="percentage_collected">{t("% sull'Incassato")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-xs">
-                        {sp.commission_type === "fixed" ? t("Importo (€)") : t("Percentuale (%)")}
-                      </Label>
-                      <Input
-                        type="number"
-                        step={sp.commission_type === "fixed" ? "0.01" : "0.1"}
-                        value={sp.commission_value}
-                        onChange={(e) =>
-                          handleUpdateCommission(
-                            sp,
-                            sp.commission_type,
-                            parseFloat(e.target.value) || 0
-                          )
-                        }
-                        className="h-8"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label className="text-xs">{t("Decurtazione (€)")}</Label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        defaultValue={sp.deduction_amount || 0}
-                        onBlur={(e) =>
-                          handleUpdateDeduction(sp, parseFloat(e.target.value) || 0)
-                        }
-                        className="h-8"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {/* Data prevista: visibile solo col form aperto */}
-                {!sp.is_paid && !readOnly && editingId === sp.id && (
-                  <div className="space-y-2">
-                    <Label className="text-xs">{t("Data pagamento prevista")}</Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant="outline"
-                          className={cn(
-                            "h-8 w-full justify-start text-left font-normal text-sm",
-                            !sp.payment_expected_date && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-3 w-3" />
-                          {sp.payment_expected_date
-                            ? format(new Date(sp.payment_expected_date), "d MMMM yyyy", { locale: dateFnsCampo() })
-                            : t("Seleziona data prevista")}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={sp.payment_expected_date ? new Date(sp.payment_expected_date) : undefined}
-                          onSelect={(date) => handleUpdateExpectedDate(sp, date)}
-                          autoFocus
-                          className={cn("p-3 pointer-events-auto")}
-                        />
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                )}
-
-                {!sp.is_paid && readOnly && sp.payment_expected_date && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("Pagamento previsto il {data}", { data: format(new Date(sp.payment_expected_date), "d MMMM yyyy", { locale: dateFnsCampo() }) })}
-                  </p>
-                )}
-
-                {sp.paid_date && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("Pagata il {data}", { data: format(new Date(sp.paid_date), "d MMMM yyyy", { locale: dateFnsCampo() }) })}
-                  </p>
-                )}
-
-                {ledgerEntries.length > 0 && (
-                  <div className="rounded-md border bg-muted/30 px-3 py-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-                        <History className="h-3.5 w-3.5" />
-                        {t("Movimenti provvigione")}
-                      </div>
-                      <Badge variant="secondary" className="text-[11px]">
-                        {t("Saldo {importo}", { importo: formatCurrency(Number(ledgerEntries[0]?.balance_after ?? currentAmount)) })}
-                      </Badge>
-                    </div>
-                    <div className="mt-2 space-y-1">
-                      {ledgerEntries.slice(0, 4).map((entry) => {
-                        const amount = ledgerAmount(entry);
-                        const label = entry.description || (COMMISSION_LEDGER_LABELS[entry.entry_type] ? t(COMMISSION_LEDGER_LABELS[entry.entry_type]) : t("Movimento"));
-
-                        return (
-                          <div key={entry.id} className="flex items-center justify-between gap-3 text-xs">
-                            <div className="flex min-w-0 items-center gap-2">
-                              {amount > 0 ? (
-                                <PlusCircle className="h-3.5 w-3.5 shrink-0 text-green-600" />
-                              ) : amount < 0 ? (
-                                <MinusCircle className="h-3.5 w-3.5 shrink-0 text-red-600" />
-                              ) : (
-                                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                              )}
-                              <span className="truncate">{label}</span>
-                              <span className="shrink-0 text-muted-foreground">
-                                {format(new Date(entry.created_at), "dd/MM HH:mm", { locale: dateFnsCampo() })}
-                              </span>
-                            </div>
-                            <span
-                              className={cn(
-                                "shrink-0 font-medium",
-                                amount > 0 && "text-green-700",
-                                amount < 0 && "text-red-700",
-                                amount === 0 && "text-muted-foreground"
-                              )}
-                            >
-                              {amount === 0 ? t("evento") : formatCurrency(amount)}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                    {ledgerEntries.length > 4 && (
-                      <p className="mt-1 text-[11px] text-muted-foreground">
-                        {t("+{n} movimenti precedenti", { n: ledgerEntries.length - 4 })}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-
-          {/* Summary */}
-          <div className="pt-4 border-t space-y-2">
-            <div className="flex justify-between text-sm">
-              <span>{t("Totale Provvigioni")}{orderSalespeople.some(sp => (sp.deduction_amount || 0) > 0) ? ` ${t("(netto decurtazioni)")}` : ""}</span>
-              <span className="font-medium">{formatCurrency(totalCommissions)}</span>
+        {orderSalespeople.length > 1 && (
+          <dl className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t px-4 py-3 text-sm sm:px-4">
+            <div className="flex items-baseline gap-2">
+              <dt className="text-muted-foreground">{t("Da pagare")}</dt>
+              <dd className="tabular-nums">{formatCurrency(totaleDaPagare)}</dd>
             </div>
-            {unpaidCommissions > 0 && (
-              <div className="flex justify-between text-sm text-muted-foreground">
-                <span>{t("Da pagare")}</span>
-                <span className="text-destructive">{formatCurrency(unpaidCommissions)}</span>
-              </div>
-            )}
-          </div>
-
-        </CardContent>
+            <div className="flex items-baseline gap-2">
+              <dt className="text-muted-foreground">{t("Totale Provvigioni")}</dt>
+              <dd className="font-semibold tabular-nums">{formatCurrency(totale)}</dd>
+            </div>
+          </dl>
+        )}
       </Card>
 
-      {/* Dialog for selecting paid date */}
-      <Dialog open={paidDialogOpen} onOpenChange={setPaidDialogOpen}>
+      <Dialog open={!!daPagare} onOpenChange={(aperto) => { if (!aperto) setDaPagare(null); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("Data pagamento provvigione")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col items-center gap-4 py-4">
-            {paidDialogSp && (
+            {daPagare && (
               <p className="text-sm text-muted-foreground">
                 {t("Provvigione di")}{" "}
-                <span className="font-medium text-foreground">
-                  {paidDialogSp.salesperson.first_name} {paidDialogSp.salesperson.last_name}
-                </span>
+                <span className="font-medium text-foreground">{nome(daPagare)} · {formatCurrency(netto(daPagare))}</span>
               </p>
             )}
             <Calendar
               mode="single"
-              selected={selectedPaidDate}
-              onSelect={(date) => date && setSelectedPaidDate(date)}
+              selected={dataPagamento}
+              onSelect={(date) => date && setDataPagamento(date)}
               autoFocus
-              className={cn("p-3 pointer-events-auto")}
+              className="pointer-events-auto p-3"
             />
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setPaidDialogOpen(false)}>
-              {t("Annulla")}
-            </Button>
-            <Button onClick={handleConfirmPaidDate}>
+            <Button variant="outline" onClick={() => setDaPagare(null)}>{t("Annulla")}</Button>
+            <Button
+              disabled={aggiorna.isPending}
+              onClick={() => daPagare && aggiorna.mutate({ id: daPagare.id, is_paid: true, paid_date: giorno(dataPagamento) })}
+            >
               {t("Conferma pagamento")}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {renderAddDialog()}
+      {finestraAggiungi()}
     </>
   );
 
-  function renderAddDialog() {
-    const alreadyAssignedIds = orderSalespeople.map(sp => sp.salesperson_id);
-    const unassigned = availableSalespeople.filter(s => !alreadyAssignedIds.includes(s.id));
+  function nome(sp: OrderSalesperson) {
+    return `${sp.salesperson.first_name} ${sp.salesperson.last_name}`.trim();
+  }
+
+  function rigaVenditore(sp: OrderSalesperson) {
+    const movimenti = movimentiPerVenditore.get(sp.id) ?? [];
+    const soloFisso = sp.salesperson.compensation_mode === "fixed_only";
+    const daImpostare = !soloFisso && !sp.is_paid && Number(sp.commission_value) === 0;
+    const inRitardo = !sp.is_paid && !!sp.payment_expected_date && sp.payment_expected_date < giorno(new Date());
+    // Una provvigione pagata resta la cifra versata: se poi il venduto cambia, lo si dice.
+    const adesso = sp.is_paid && sp.commission_type === "percentage_sold"
+      ? calculateStoredCommissionNet(lorda(sp.commission_type, sp.commission_value, sp.salesperson.compensation_mode), sp.deduction_amount)
+      : null;
+    const dataLunga = (iso: string) => format(new Date(iso), "d MMMM yyyy", { locale: dateFnsCampo() });
+
     return (
-      <Dialog open={addDialogOpen} onOpenChange={setAddDialogOpen}>
+      <li key={sp.id} className="px-4 py-3 sm:px-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0 flex-1 basis-40">
+            <p className="font-medium">{nome(sp)}</p>
+            <p className="text-sm text-muted-foreground">
+              {regola(sp.commission_type, sp.commission_value, sp.salesperson.compensation_mode)}
+              {Number(sp.deduction_amount) > 0 && <> · {t("Decurtazione")} {formatCurrency(sp.deduction_amount)}</>}
+            </p>
+            {daImpostare && <p className="text-sm text-orange-800 dark:text-orange-300">{t("Provvigione a zero: imposta la percentuale o l'importo.")}</p>}
+            {adesso !== null && Math.abs(adesso - netto(sp)) > 0.01 && (
+              <p className="text-sm text-orange-800 dark:text-orange-300">
+                {t("Col venduto di adesso sarebbe {importo}. Per ricalcolarla, annulla il pagamento.", { importo: formatCurrency(adesso) })}
+              </p>
+            )}
+            {!sp.is_paid && sp.payment_expected_date && (
+              <p className={cn("text-sm", inRitardo ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
+                {t("Pagamento previsto il {data}", { data: dataLunga(sp.payment_expected_date) })}
+              </p>
+            )}
+          </div>
+
+          <div className="text-right">
+            <p className="text-lg font-semibold tabular-nums">{formatCurrency(netto(sp))}</p>
+            <p className={cn("flex items-center justify-end gap-1 text-xs", sp.is_paid ? "text-green-700" : "text-muted-foreground")}>
+              {sp.is_paid && <Check className="h-3 w-3" />}
+              {sp.is_paid ? (sp.paid_date ? t("Pagata il {data}", { data: dataLunga(sp.paid_date) }) : t("Pagata")) : t("Da pagare")}
+            </p>
+          </div>
+
+          {!readOnly && (
+            <div className="flex items-center gap-1 max-sm:w-full max-sm:justify-end">
+              {!sp.is_paid && netto(sp) > 0 && (
+                <Button variant="outline" size="sm" onClick={() => { setDataPagamento(new Date()); setDaPagare(sp); }}>
+                  {t("Segna pagata")}
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("Azioni sulla provvigione di {nome}", { nome: nome(sp) })}>
+                    <MoreHorizontal className="h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => {
+                    setBozza({
+                      tipo: sp.commission_type, valore: testoNumero(sp.commission_value),
+                      decurtazione: testoNumero(sp.deduction_amount), prevista: sp.payment_expected_date,
+                    });
+                    setInModifica(sp.id);
+                  }}>
+                    <Pencil className="mr-2 h-4 w-4" />{t("Modifica")}
+                  </DropdownMenuItem>
+                  {sp.is_paid && (
+                    <DropdownMenuItem onSelect={() => aggiorna.mutate({ id: sp.id, is_paid: false, paid_date: null })}>
+                      <Undo2 className="mr-2 h-4 w-4" />{t("Annulla pagamento")}
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => void chiediRimozione(sp)}>
+                    <Trash2 className="mr-2 h-4 w-4" />{t("Rimuovi")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )}
+        </div>
+
+        {!readOnly && inModifica === sp.id && bozza && (
+          <form className="mt-3 space-y-3 rounded-lg bg-muted/40 p-3" onSubmit={(e) => {
+            e.preventDefault();
+            if (!bozzaValida || valore === null || decurtazione === null) return;
+            const modifica: Modifica = {};
+            if (bozza.tipo !== sp.commission_type) modifica.commission_type = bozza.tipo;
+            if (valore !== Number(sp.commission_value)) modifica.commission_value = valore;
+            if (decurtazione !== Number(sp.deduction_amount)) modifica.deduction_amount = decurtazione;
+            if (bozza.prevista !== sp.payment_expected_date) modifica.payment_expected_date = bozza.prevista;
+            if (Object.keys(modifica).length === 0) chiudi();
+            else aggiorna.mutate({ id: sp.id, ...modifica });
+          }}>
+            {campiRegola(sp.id, sp.salesperson.compensation_mode, sp)}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={chiudi}>{t("Annulla")}</Button>
+              <Button type="submit" size="sm" disabled={!bozzaValida || aggiorna.isPending}>{t("Salva")}</Button>
+            </div>
+          </form>
+        )}
+
+        {movimenti.length > 0 && (
+          <Collapsible className="mt-1">
+            <CollapsibleTrigger className="group flex items-center gap-1 py-1 text-xs text-muted-foreground hover:text-foreground">
+              <ChevronDown className="h-3.5 w-3.5 transition-transform group-data-[state=open]:rotate-180" />
+              {t("Movimenti ({n})", { n: movimenti.length })}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul className="max-h-56 space-y-1 overflow-y-auto py-1">
+                {movimenti.map((entry) => {
+                  const importo = ledgerAmount(entry);
+                  const Icona = importo > 0 ? PlusCircle : importo < 0 ? MinusCircle : RotateCcw;
+                  return (
+                    <li key={entry.id} className="flex items-center gap-2 text-xs">
+                      <Icona className={cn("h-3.5 w-3.5 shrink-0", importo > 0 ? "text-green-600" : importo < 0 ? "text-red-600" : "text-muted-foreground")} />
+                      <span className="min-w-0 flex-1">
+                        {entry.description || (COMMISSION_LEDGER_LABELS[entry.entry_type] ? t(COMMISSION_LEDGER_LABELS[entry.entry_type]) : t("Movimento"))}
+                        <span className="ml-2 text-muted-foreground">{format(new Date(entry.created_at), "dd/MM/yy HH:mm", { locale: dateFnsCampo() })}</span>
+                      </span>
+                      {importo !== 0 && <span className="shrink-0 font-medium tabular-nums">{formatCurrency(importo)}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        )}
+      </li>
+    );
+  }
+
+  async function chiediRimozione(sp: OrderSalesperson) {
+    const ok = await confirm({
+      title: t("Rimuovere il venditore dalla commessa?"),
+      description: t("La provvigione di {nome} verrà rimossa da questa commessa.", { nome: nome(sp) }),
+      confirmLabel: t("Rimuovi"),
+      variant: "destructive",
+    });
+    if (ok) rimuovi.mutate(sp.id);
+  }
+
+  /** Tipo e valore, uguali per chi si aggiunge e per chi si modifica; decurtazione e data solo in modifica. */
+  function campiRegola(id: string, compensationMode: string | null | undefined, sp?: OrderSalesperson) {
+    if (!bozza) return null;
+    const fisso = bozza.tipo === "fixed";
+    const cambia = (parte: Partial<Bozza>) => setBozza({ ...bozza, ...parte });
+    // Regola non toccata: vale l'importo già calcolato dal database.
+    const invariata = !!sp && bozza.tipo === sp.commission_type && valore === Number(sp.commission_value);
+    const base = invariata ? Number(sp.commission_amount) : lorda(bozza.tipo, valore ?? 0, compensationMode);
+    return (
+      <>
+        <div className={cn("grid gap-3", sp ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-2")}>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-tipo`} className="text-xs">{t("Tipo")}</Label>
+            <Select value={bozza.tipo} onValueChange={(tipo) => cambia({ tipo })}>
+              <SelectTrigger id={`${id}-tipo`}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="percentage_sold">{t("% sul Venduto")}</SelectItem>
+                <SelectItem value="percentage_collected">{t("% sull'Incassato")}</SelectItem>
+                <SelectItem value="fixed">{t("Importo Fisso")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor={`${id}-valore`} className="text-xs">{fisso ? t("Importo (€)") : t("Percentuale (%)")}</Label>
+            <Input id={`${id}-valore`} inputMode="decimal" value={bozza.valore}
+              aria-invalid={valore === null || percentualeAlta} onChange={(e) => cambia({ valore: e.target.value })} />
+          </div>
+          {sp && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${id}-decurtazione`} className="text-xs">{t("Decurtazione (€)")}</Label>
+                <Input id={`${id}-decurtazione`} inputMode="decimal" value={bozza.decurtazione}
+                  aria-invalid={decurtazione === null} onChange={(e) => cambia({ decurtazione: e.target.value })} />
+              </div>
+              {!sp.is_paid && (
+                <div className="space-y-1.5">
+                  <Label htmlFor={`${id}-prevista`} className="text-xs">{t("Data pagamento prevista")}</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button id={`${id}-prevista`} type="button" variant="outline" className={cn("w-full justify-start px-3 font-normal", !bozza.prevista && "text-muted-foreground")}>
+                        <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
+                        <span className="truncate">{bozza.prevista ? format(new Date(bozza.prevista), "d MMM yyyy", { locale: dateFnsCampo() }) : t("Seleziona data prevista")}</span>
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar
+                        mode="single"
+                        selected={bozza.prevista ? new Date(bozza.prevista) : undefined}
+                        onSelect={(date) => cambia({ prevista: date ? giorno(date) : null })}
+                        autoFocus
+                        className="pointer-events-auto p-3"
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+        {bozzaValida ? (
+          <p className="text-sm text-muted-foreground">
+            {t("Provvigione")}{" "}
+            <span className="font-semibold tabular-nums text-foreground">{formatCurrency(calculateStoredCommissionNet(base, decurtazione))}</span>
+            {bozza.tipo === "percentage_collected" && <> · {t("Cresce con gli incassi della commessa.")}</>}
+          </p>
+        ) : (
+          <p role="alert" className="text-sm text-destructive">
+            {percentualeAlta ? t("La percentuale non può superare 100.") : t("Scrivi un numero valido, per esempio 2,5.")}
+          </p>
+        )}
+      </>
+    );
+  }
+
+  function finestraAggiungi() {
+    const venditori = venditoriLetti.data ?? [];
+    const assegnati = new Set(orderSalespeople.map(sp => sp.salesperson_id));
+    const liberi = venditori.filter(v => !assegnati.has(v.id));
+    const scelto = liberi.find(v => v.id === venditoreId);
+    const soloFisso = scelto?.compensation_mode === "fixed_only";
+    return (
+      <Dialog open={aggiungi} onOpenChange={(aperto) => { if (!aperto) chiudi(); }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t("Aggiungi Commerciale")}</DialogTitle>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            {unassigned.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("Tutti i commerciali sono già assegnati a questa commessa.")}</p>
+          <div className="space-y-4 py-2">
+            {venditoriLetti.isError ? (
+              <p role="alert" className="text-sm">
+                {t("Commerciali e provvigioni non disponibili.")} <button type="button" className="underline" onClick={() => void venditoriLetti.refetch()}>{t("Riprova")}</button>
+              </p>
+            ) : !venditoriLetti.data ? (
+              <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
+            ) : liberi.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {venditori.length === 0 ? t("Non c'è ancora nessun commerciale attivo.") : t("Tutti i commerciali sono già assegnati a questa commessa.")}{" "}
+                <Link className="underline" to="/azienda/impostazioni/persone?tab=venditori">{t("Apri impostazioni")}</Link>
+              </p>
             ) : (
-              <Select value={selectedSalespersonId} onValueChange={setSelectedSalespersonId}>
-                <SelectTrigger>
+              <Select value={venditoreId} onValueChange={(id) => {
+                const v = liberi.find(x => x.id === id);
+                setVenditoreId(id);
+                if (v) setBozza({ tipo: v.commission_type, valore: testoNumero(v.commission_value), decurtazione: "0", prevista: null });
+              }}>
+                <SelectTrigger aria-label={t("Commerciale")}>
                   <SelectValue placeholder={t("Seleziona commerciale")} />
                 </SelectTrigger>
                 <SelectContent>
-                  {unassigned.map(sp => (
-                    <SelectItem key={sp.id} value={sp.id}>
-                      {sp.first_name} {sp.last_name}
-                      <span className="text-muted-foreground ml-2 text-xs">
-                        ({sp.compensation_mode === "fixed_only"
-                          ? t("solo fisso")
-                          : sp.commission_type === "fixed"
-                            ? formatCurrency(sp.commission_value)
-                            : `${sp.commission_value}%`})
-                      </span>
-                    </SelectItem>
-                  ))}
+                  {liberi.map(v => <SelectItem key={v.id} value={v.id}>{v.first_name} {v.last_name}</SelectItem>)}
                 </SelectContent>
               </Select>
             )}
+            {scelto && (soloFisso
+              ? <p className="text-sm text-muted-foreground">{t("Ha solo un compenso fisso: su questa commessa la provvigione è zero.")}</p>
+              : campiRegola("nuovo", scelto.compensation_mode))}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => { setAddDialogOpen(false); setSelectedSalespersonId(""); }}>
-              {t("Annulla")}
-            </Button>
+            <Button variant="outline" onClick={chiudi}>{t("Annulla")}</Button>
             <Button
-              disabled={!selectedSalespersonId || addSalespersonMutation.isPending}
-              onClick={() => addSalespersonMutation.mutate(selectedSalespersonId)}
+              disabled={!scelto || !bozza || !bozzaValida || assegna.isPending}
+              onClick={() => {
+                if (!scelto || !bozza || valore === null) return;
+                assegna.mutate({
+                  salesperson_id: scelto.id, commission_type: bozza.tipo, commission_value: valore,
+                  commission_amount: lorda(bozza.tipo, valore, scelto.compensation_mode),
+                });
+              }}
             >
-              {addSalespersonMutation.isPending && <Loader2 className="h-4 w-4 mr-1 animate-spin" />}
+              {assegna.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               {t("Aggiungi")}
             </Button>
           </DialogFooter>

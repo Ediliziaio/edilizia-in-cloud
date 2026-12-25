@@ -29,6 +29,18 @@ describe("parseLooseNumber", () => {
     expect(parseLooseNumber("12.345,67")).toBe(12345.67);
   });
 
+  it("formato IT: solo il punto delle migliaia", () => {
+    expect(parseLooseNumber("1.250")).toBe(1250);
+    expect(parseLooseNumber("€ 12.500")).toBe(12500);
+    expect(parseLooseNumber("0.500")).toBe(0.5);
+  });
+
+  it("con l'unità scritta dietro il numero si legge lo stesso", () => {
+    expect(parseLooseNumber("1.250 €/pz")).toBe(1250);
+    expect(parseLooseNumber("12,50 €/mq")).toBe(12.5);
+    expect(parseLooseNumber("-1.250")).toBe(-1250);
+  });
+
   it("formato EN: migliaia con virgola, decimali con punto", () => {
     expect(parseLooseNumber("1,234.56")).toBe(1234.56);
   });
@@ -56,6 +68,11 @@ describe("parsePositiveInt", () => {
   it("arrotonda decimali", () => {
     expect(parsePositiveInt("1200.6")).toBe(1201);
     expect(parsePositiveInt("1200,4")).toBe(1200);
+  });
+
+  it("una misura scritta col punto delle migliaia non diventa un millimetro", () => {
+    expect(parsePositiveInt("1.200")).toBe(1200);
+    expect(parsePositiveInt("1.200 mm")).toBe(1200);
   });
 
   it("scarta negativi e zero", () => {

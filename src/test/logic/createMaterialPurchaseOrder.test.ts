@@ -29,7 +29,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: state.rpc, f
 import { createMaterialPurchaseOrder } from "@/lib/orders/createMaterialPurchaseOrder";
 import { useAzioniMateriali, useMaterialiPerFase } from "@/hooks/useMaterialiPerFase";
 import { waitFor } from "@testing-library/react";
-import { loadMaterialCoverage } from "@/hooks/useMaterialProcurement";
+import { loadMaterialCoverage, loadOrderMaterialCoverage } from "@/hooks/useMaterialProcurement";
 const item = { id: "a", name: "Pavimento", quantity: 10, purchase_price: 20, vat_rate: 0, supplier_id: "s", status: "da_ordinare" };
 const row = { id: "r", order_item_id: "a", quantity: 4, quantity_received: 2, purchase_orders: { id: "old", oda_number: "ODA-1", status: "confermato" } };
 const input = () => ({ companyId: "company", orderId: "order", supplierId: "s", items: [item] });
@@ -125,6 +125,14 @@ describe("OdA commessa: preflight reale e mutazioni simulate", () => {
     state.pages = [Array.from({ length: 500 }, (_, i) => ({ ...row, id: String(i) })), [row]];
     expect(await loadMaterialCoverage("company", ["a"])).toHaveLength(501);
     expect(state.calls.map(c => c.range)).toEqual([[0, 499], [500, 999]]);
+  });
+  it("la copertura per commessa resta dentro azienda e commessa, a pagine, e non nasconde gli errori", async () => {
+    state.pages = [Array.from({ length: 500 }, (_, i) => ({ ...row, id: String(i) })), [row]];
+    expect(await loadOrderMaterialCoverage("company", "order")).toHaveLength(501);
+    expect(state.calls.map(c => c.range)).toEqual([[0, 499], [500, 999]]);
+    expect(state.calls[0].filters).toEqual(expect.arrayContaining([["company_id", "company"], ["purchase_orders.company_id", "company"], ["order_items.order_id", "order"], ["neq:purchase_orders.status", "annullato"]]));
+    state.coverageError = new Error("lettura"); await expect(loadOrderMaterialCoverage("company", "order")).rejects.toThrow("lettura");
+    await expect(loadOrderMaterialCoverage("company", "")).rejects.toThrow("mancante");
   });
   it("non nasconde un errore di lettura", async () => {
     state.coverageError = new Error("lettura"); await expect(loadMaterialCoverage("company", ["a"])).rejects.toThrow("lettura");

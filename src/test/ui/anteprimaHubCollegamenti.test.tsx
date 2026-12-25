@@ -1,0 +1,170 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useState } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AnteprimaHub } from "@/components/marketing/preventivi/AnteprimaHub";
+import type { UnifiedRow } from "@/components/marketing/preventivi/UnifiedPreventiviList";
+
+const finti = vi.hoisted(() => ({ righe: {} as Record<string, unknown>, permessi: {} as Record<string, boolean>, genera: vi.fn(), apri: vi.fn(), lette: [] as string[] }));
+vi.mock("@/lib/campo/lingua/LinguaCampo", () => ({ intlCampo: () => "it-IT", useT: () => (s: string, v?: Record<string, string>) => s.replace(/\{(\w+)\}/g, (_, k: string) => v?.[k] ?? "") }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => finti.permessi }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u" }, effectiveCompany: { id: "a" } }) }));
+vi.mock("@/components/marketing/preventivi/CronologiaInvii", () => ({ CronologiaInvii: (): null => null }));
+vi.mock("@/components/tasks/LinkedTasks", () => ({ LinkedTasks: (): null => null }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: (tabella: string) => {
+  const riga = finti.righe[tabella] ?? null;
+  const lista = { data: riga ? [riga] : [], error: null as null };
+  const q: Record<string, unknown> = { maybeSingle: () => Promise.resolve({ data: riga, error: null }), then: (f: (v: unknown) => unknown) => Promise.resolve(lista).then(f) };
+  for (const m of ["select", "eq", "is", "in", "or", "order", "limit", "range"]) q[m] = (c?: unknown) => { if (m === "select") finti.lette.push(`${tabella}: ${String(c)}`); return q; };
+  return q;
+} } }));
+
+vi.mock("@/lib/preventivi/pdfDalPopup", async (vero) => ({ ...(await vero<object>()), generaPdfDalPopup: finti.genera }));
+vi.mock("@/components/orders/filePreviewUtils", () => ({ openAttachmentInTab: finti.apri }));
+
+const computo: UnifiedRow = {
+  id: "d", tipo: "computo", numero: "OFF-1", cliente: "Rossi", commerciale_id: null, commerciale_nome: null,
+  stato_unif: "bozza", stato_raw: "bozza", totale: 100, data: "2026-12-22", href: "/computo",
+};
+const sposta = vi.fn(() => Promise.resolve());
+const monta = (r: UnifiedRow) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+  <AnteprimaHub r={r} company="a" chiudi={() => undefined} sposta={sposta} targaStato={{ label: "Vinto", className: "" }} />
+</MemoryRouter></QueryClientProvider>);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  finti.lette = [];
+  finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true, canViewMarketingOpportunities: true, canViewCustomers: true, canViewOrders: true };
+  finti.righe = {
+    computo_preventivo_drafts: { contatto: "c1", cliente: "", opportunita: "o1", indirizzo: "Via Roma 1" },
+    marketing_contacts: { id: "c1", first_name: "Mario", last_name: "Rossi", company_name: "Rossi Srl", phone: "333", email: null },
+    marketing_opportunities: { id: "o1", name: "Tetto Rossi", value: 5000, contact_id: "c1", stage: { name: "Trattativa" } },
+  };
+});
+afterEach(cleanup);
+
+it("contatto, opportunità e telefono del computo si vedono e si aprono", async () => {
+  monta(computo);
+  expect(await screen.findByRole("link", { name: /Mario Rossi · Rossi Srl/ })).toHaveAttribute("href", "/azienda/marketing/contatti/c1");
+  expect(screen.getByRole("link", { name: /Tetto Rossi/ })).toHaveAttribute("href", "/azienda/marketing/opportunita?apri=o1");
+  expect(screen.getByText(/Opportunità · Trattativa/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "333" })).toHaveAttribute("href", "tel:333");
+});
+
+it("chi non può aprire le schede vede il nome, senza un collegamento morto", async () => {
+  finti.permessi = { canEditPreventivi: false };
+  monta(computo);
+  expect(await screen.findByText(/Mario Rossi · Rossi Srl/)).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: /Mario Rossi|Tetto Rossi/ })).toBeNull();
+});
+
+it("venditore senza costi, margini e commesse: non li riceve e il popup non dice che non esistono", async () => {
+  finti.permessi = { canEditPreventivi: true, canViewMarketingContacts: true };
+  finti.righe = { fv_progetti: { id: "f", cliente_id: "c9", opportunita_crm_id: "o9", ordine_id: null } };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "emesso", stato_unif: "in_corso", firmaIgnota: true });
+  expect(await screen.findByText("Contatto collegato, ma non visibile da qui")).toBeInTheDocument();
+  expect(screen.getByText("Opportunità collegata, ma non visibile da qui")).toBeInTheDocument();
+  expect(screen.getByText("Non visibile per il tuo ruolo")).toBeInTheDocument();
+  expect(screen.queryByText("Nessuna commessa")).toBeNull();
+  expect(screen.queryByText(/Collega quello che manca/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Stato commerciale: In corso" })).toBeInTheDocument();
+  expect(finti.lette.join("\n")).toMatch(/fv_progetti/);
+  expect(finti.lette.join("\n")).not.toMatch(/costo_(?!kwh)|costi|margine/);
+});
+
+it("amministratore con la scheda eliminata: lo dice, e propone di ricollegarla", async () => {
+  finti.permessi = { ...finti.permessi, isAdmin: true };
+  finti.righe = { sr_progetti: { id: "s", cliente_id: "c9", opportunita_id: "o9" } };
+  monta({ ...computo, id: "s", tipo: "serramenti" });
+  expect(await screen.findByText("La scheda del contatto non esiste più")).toBeInTheDocument();
+  expect(screen.getByText("L'opportunità collegata non esiste più")).toBeInTheDocument();
+  expect(screen.getAllByRole("link", { name: /Collega quello che manca/ }).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/ma non visibile da qui/)).toBeNull();
+});
+
+it("fotovoltaico: con la firma chiesta è «Inviato al cliente», con la data", async () => {
+  finti.righe = { fv_progetti: { id: "f" } };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "emesso", stato_unif: "in_corso", inviatoIl: "2026-12-20T10:00:00Z" });
+  expect(await screen.findByText("Firma chiesta al cliente il 20/12/2026.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Stato commerciale: Inviato al cliente" })).toBeInTheDocument();
+});
+
+it("fotovoltaico in bozza: i dati dell'impianto sono nel popup e il bottone porta alla modifica", async () => {
+  finti.righe = {
+    fv_progetti: { id: "f", potenza_kwp: 6.3, payback_anni: 7.4, risparmio_anno1: 1840, numero_pannelli_scelti: 14, consumo_annuo_kwh: 5200, capienza_irpef_warning: "Reddito basso" },
+    fv_componenti_progetto: { id: "c", descrizione: "Inverter ibrido", quantita: 1, prezzo_unitario_vendita: 0 },
+  };
+  monta({ ...computo, id: "f", tipo: "fotovoltaico", stato_raw: "bozza", href: "/azienda/marketing/fotovoltaico/f/modifica" });
+  expect(await screen.findByText("6,3 kWp")).toBeInTheDocument();
+  expect(screen.getByText("7,4 anni")).toBeInTheDocument();
+  expect(screen.getByText("5.200 kWh")).toBeInTheDocument();
+  expect(screen.getByText("Reddito basso")).toBeInTheDocument();
+  expect(screen.getByText("Inverter ibrido")).toBeInTheDocument();
+  expect(screen.queryByText("0,00 €")).toBeNull();
+  expect(screen.getByRole("link", { name: "Modifica preventivo" })).toHaveAttribute("href", "/azienda/marketing/fotovoltaico/f/modifica");
+});
+
+it("un computo vinto a mano si riapre dal popup, agendo sul documento del cliente", async () => {
+  finti.righe.quotes = { id: "q1", status: "accettata", signed_at: null, refused_at: null, total: 100 };
+  monta({ ...computo, stato_unif: "vinto", stato_raw: "accettata", senzaFirma: true });
+  const menu = await screen.findByRole("button", { name: "Stato commerciale: Vinta (Senza Firma digitale)" });
+  await waitFor(() => expect(menu).toBeEnabled());
+  fireEvent.keyDown(menu, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: "Riapri il preventivo" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Conferma" }));
+  await waitFor(() => expect(sposta).toHaveBeenCalledWith(
+    expect.objectContaining({ id: "q1", tipo: "classico" }), "in_corso", expect.objectContaining({ tabella: "quotes", da: "accettata", a: "bozza" })));
+});
+
+const firmata = { id: "q1", status: "accettata", signed_at: "2026-12-20T11:00:00Z", signed_by_name: "Mario Rossi", total: 100 };
+
+it("il contratto caricato resta nel popup, si riapre, e il preventivo è «senza firma digitale»", async () => {
+  finti.righe.quotes = { ...firmata, firma_modo: "carta", contratto_firmato: { bucket: "quote-pdfs", path: "a/contratti-carta/q1/1-c.pdf", name: "c.pdf" } };
+  monta({ ...computo, stato_unif: "vinto", stato_raw: "accettata" });
+  fireEvent.click(await screen.findByRole("button", { name: "Apri il contratto firmato" }));
+  expect(finti.apri).toHaveBeenCalledWith("a/contratti-carta/q1/1-c.pdf", "quote-pdfs");
+  expect(screen.getByText("Firmato su carta")).toBeInTheDocument();
+  expect(screen.getByText("Vinta (Senza Firma digitale)")).toBeInTheDocument();
+});
+
+it("la firma fatta dal link si chiama «con Firma digitale»", async () => {
+  finti.righe.quotes = { ...firmata, firma_modo: "digitale" };
+  monta({ ...computo, stato_unif: "vinto", stato_raw: "accettata" });
+  expect(await screen.findByText("Vinta con Firma digitale")).toBeInTheDocument();
+});
+
+it("serramento firmato ma documento non leggibile: mai dichiarata una firma digitale", async () => {
+  finti.righe = { sr_progetti: { id: "s", firmato_il: "2026-11-21", stato: "accettato" } };
+  monta({ ...computo, id: "s", tipo: "serramenti", stato_unif: "vinto", stato_raw: "accettato" });
+  expect(await screen.findByText("21/11/2026")).toBeInTheDocument();
+  expect(screen.getByText("Vinta (Senza Firma digitale)")).toBeInTheDocument();
+  expect(screen.queryByText("Vinta con Firma digitale")).toBeNull();
+});
+
+it("«Stampa PDF» offre le versioni e mostra quella scelta", async () => {
+  finti.genera.mockResolvedValue({ blob: new Blob(["%PDF-"]), nomeFile: "x.pdf" });
+  URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn();
+  monta(computo);
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Stampa PDF" }), { key: "Enter" });
+  expect(await screen.findAllByRole("menuitem")).toHaveLength(5);
+  fireEvent.click(screen.getByRole("menuitem", { name: /Computo senza prezzi/ }));
+  expect(await screen.findByTitle("Anteprima PDF")).toHaveAttribute("src", expect.stringMatching(/^blob:x/));
+  expect(screen.getByRole("button", { name: "Stampa" })).toBeInTheDocument();
+  expect(finti.genera).toHaveBeenCalledWith(expect.objectContaining({ tipo: "computo", id: "d", versione: "senza-prezzi" }));
+});
+
+it("chiuso con Esc, il cursore torna sul preventivo da cui si era aperto", async () => {
+  function Elenco() {
+    const [aperto, apri] = useState(false);
+    return <><button onClick={() => apri(true)}>OFF-1 riga</button>{aperto && <AnteprimaHub r={computo} company="a" chiudi={() => apri(false)} />}</>;
+  }
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Elenco /></MemoryRouter></QueryClientProvider>);
+  const riga = screen.getByRole("button", { name: "OFF-1 riga" });
+  riga.focus();
+  fireEvent.click(riga);
+  fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await waitFor(() => expect(riga).toHaveFocus());
+});

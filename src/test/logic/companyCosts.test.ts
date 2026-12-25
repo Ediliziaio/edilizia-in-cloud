@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { validateCostFormData } from "@/hooks/useCompanyCostsMutations";
-import { buildEmployeeCosts, buildOrderItemCosts } from "@/lib/costsUtils";
+import { condizioniCosto, validateCostFormData } from "@/hooks/useCompanyCostsMutations";
+import { buildEmployeeCosts, buildOrderItemCosts, buildMonthlyDistribution } from "@/lib/costsUtils";
 import { addMonths, format, startOfMonth } from "date-fns";
 
 describe("company costs derived from order items", () => {
@@ -134,4 +134,22 @@ describe("stipendi sintetici dai dipendenti attivi", () => {
       expect(r.is_paid).toBe(chiuso);
     }
   });
+});
+
+it("il grafico tiene la stima di contratto nel totale senza creare un pagamento", () => {
+  const data = format(new Date(), "yyyy-MM-dd");
+  const costo = {id:"c",amount:100,due_date:data,paid_date:data,is_paid:true,cost_type:"fixed"};
+  const mesi = buildMonthlyDistribution([costo,
+    {...costo,id:"employee-salary-1",amount:2000},
+    {...costo,id:"annullato",annullato_il:data},
+  ], []);
+  expect(mesi.find(m=>m.isCurrent)).toMatchObject({Fissi:2100, PagatoEffettivo:100, Sostenuto:100});
+});
+
+it("riapre la spesa conservando dilazione, preavviso zero e quote senza trascinarle sulla successiva", () => {
+  const prima = {trigger_evento:"fattura",giorni_dilazione:30,giorni_preavviso:0,allocations:[{order_id:"a",pct:60},{order_id:"b",pct:40}]};
+  expect(condizioniCosto(prima)).toEqual(prima);
+  expect(condizioniCosto({...prima,allocations:JSON.stringify(prima.allocations)})).toEqual(prima);
+  expect(condizioniCosto({})).toEqual({trigger_evento:"data_fissa",giorni_dilazione:0,giorni_preavviso:7,allocations:[]});
+  expect(()=>condizioniCosto({allocations:"{"})).toThrow();
 });

@@ -100,9 +100,6 @@ export function LinkExistingPurchaseOrderDialog({
       refreshMaterialQueries(queryClient);
       queryClient.invalidateQueries({ queryKey: ["linked-purchase-orders", orderId] });
       queryClient.invalidateQueries({ queryKey: ["unlinked-purchase-orders", companyId] });
-      // Il Conto economico legge gli OdA con ["oes-oda"]: senza questa
-      // invalidazione il margine restava quello vecchio per 2 minuti.
-      queryClient.invalidateQueries({ queryKey: ["oes-oda", orderId] });
       toast.success(t("OdA collegato alla commessa"));
       onOpenChange(false);
     },

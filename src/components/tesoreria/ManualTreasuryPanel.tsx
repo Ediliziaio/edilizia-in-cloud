@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Skeleton } from "@/components/ui/skeleton";
 import { Wallet, Plus, ListOrdered, Pencil } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
+import { parseImportoIt } from "@/lib/controlloGestione/indiciBanca";
 import { useManualTreasury, type ManualAccount } from "@/hooks/useManualTreasury";
 import { ManualTransactionsSheet } from "./ManualTransactionsSheet";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -26,12 +27,17 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
 
   async function submitCreate() {
     if (!form.name.trim() || !canViewBankBalances || solaLettura) return;
-    await createAccount.mutateAsync({ name: form.name.trim(), iban: form.iban, opening_balance: Number(String(form.opening).replace(",", ".")) || 0 });
+    const opening = parseImportoIt(form.opening) ?? 0;
+    if (!Number.isFinite(opening)) {
+      toast.error(t("Inserisci un saldo di apertura valido."));
+      return;
+    }
+    await createAccount.mutateAsync({ name: form.name.trim(), iban: form.iban, opening_balance: opening });
     resetForm(); setCreateOpen(false); onAfterCreate?.();
   }
   async function submitEdit() {
     if (!editing || !canViewBankBalances || solaLettura || !form.name.trim()) return;
-    const opening = Number(form.opening.trim().replace(",", "."));
+    const opening = parseImportoIt(form.opening) ?? 0;
     if (!Number.isFinite(opening)) {
       toast.error(t("Inserisci un saldo di apertura valido."));
       return;
@@ -75,7 +81,7 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
       ) : (
         <>
         {/* Mobile: un conto per riga, si tocca per i movimenti (via matita e bottone). */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {accounts.map((a) => (
             <button
               key={a.id}
@@ -101,7 +107,7 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
                     {a.iban && <p className="text-xs text-muted-foreground truncate">{a.iban}</p>}
                   </div>
                   <button className="text-muted-foreground hover:text-foreground" aria-label={t("Modifica conto")}
-                    disabled={!canViewBankBalances || solaLettura} onClick={() => { setEditing(a); setForm({ name: a.display_name || a.account_name || "", iban: a.iban || "", opening: String(a.opening_balance ?? 0) }); }}>
+                    disabled={!canViewBankBalances || solaLettura} onClick={() => { setEditing(a); setForm({ name: a.display_name || a.account_name || "", iban: a.iban || "", opening: String(a.opening_balance ?? 0).replace(".", ",") }); }}>
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
                 </div>

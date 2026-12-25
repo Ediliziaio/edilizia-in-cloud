@@ -1,5 +1,5 @@
 import { stimaTrasferta } from "@/lib/marketing/agendaCommerciale";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, ChevronLeft, ChevronRight, ChevronDown, ClipboardCopy, LocateFixed, MapPin, Route, Truck, Users } from "lucide-react";
@@ -40,6 +40,8 @@ interface Props {
   puoProporre?: (tipo: TipoCandidato, id: string, voce?: VoceMappa) => boolean;
   onProposta?: (proposta: PropostaMappa, destinazione: Destinazione) => void;
   vendite?: boolean; lavori?: boolean; consumo?: boolean; nuovo?: () => void;
+  /** In fondo alla barra dei filtri (es. «Mappa del giorno | Cantieri conclusi»). */
+  inBarra?: ReactNode;
 }
 
 const fascia = (inizio: number | null, fine: number | null, t: FnT) => inizio == null ? t("Orario non definito") :
@@ -79,8 +81,7 @@ const statoPresenza = (tipo: string) => tipo === "uscita" ? "Uscita registrata" 
 
 export default function MappaOperativa({
   giorno, onGiorno, state, onState, voci, ambito, personale = false, loading, erroreDati,
-  modifica, registroMezzi, onRiprova, onScheda, puoProporre, onProposta, vendite = false, lavori = false, consumo, nuovo,
-}: Props) {
+  modifica, registroMezzi, onRiprova, onScheda, puoProporre, onProposta, vendite = false, lavori = false, consumo, nuovo, inBarra }: Props) {
   const t = useT();
   const { effectiveCompany, company: home, user } = useAuth();
   const canConsultSites = Boolean(useActionPermissions().decide("trasversale.2.1", true).allowed);
@@ -578,10 +579,10 @@ export default function MappaOperativa({
   };
 
   return <section className="min-w-0 space-y-3" aria-label={t("Vista Mappa operativa")}>
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-background p-2">
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 dark:bg-background [&_button]:h-8 [&_button]:text-xs [&_input]:h-8 [&_input]:text-xs [&_select]:h-8 [&_select]:text-xs">
       <div className="flex items-center gap-1">
         <Button size="icon" variant="ghost" aria-label={t("Giorno precedente")} onClick={() => cambiaData(dataAdiacente(giorno, -1))}><ChevronLeft className="size-4" /></Button>
-        <Input className="w-36" aria-label={t("Giorno della mappa")} type="date" value={giorno} onChange={e => cambiaData(e.target.value)} />
+        <Input className="w-36 md:max-lg:w-32" aria-label={t("Giorno della mappa")} type="date" value={giorno} onChange={e => cambiaData(e.target.value)} />
         <Button size="icon" variant="ghost" aria-label={t("Giorno successivo")} onClick={() => cambiaData(dataAdiacente(giorno, 1))}><ChevronRight className="size-4" /></Button>
       </div>
       <Button variant="outline" size="sm" onClick={() => cambiaData(partiNelFuso(new Date()).giorno)}>{t("Oggi")}</Button>
@@ -601,7 +602,8 @@ export default function MappaOperativa({
         <option value="">{t("Tutti gli stati")}</option>{stati.map(s => <option key={s} value={s}>{t(etichettaStato(s))}</option>)}
         {state.stato && !stati.includes(state.stato) && <option value={state.stato}>{t(etichettaStato(state.stato))}</option>}
       </select>
-      {(vendite || lavori) && <Button variant="outline" className="ml-auto" onClick={() => avviaPosizione("destinazione")}><LocateFixed className="size-4" /> {t("Chi è più vicino?")}</Button>}</>}
+      {(vendite || lavori) && <Button variant="outline" size="sm" aria-label={t("Chi è più vicino?")} title={t("Chi è più vicino?")} onClick={() => avviaPosizione("destinazione")}><LocateFixed className="size-4" /> <span className="md:max-lg:hidden">{t("Chi è più vicino?")}</span></Button>}</>}
+      {inBarra && <div className="ml-auto max-sm:ml-0">{inBarra}</div>}
     </div>
 
     {(erroreDati || posizioni.isError || presenze.isError || assegnati.isError) && <p role="alert" className="rounded-md border border-amber-200 bg-amber-50 p-2 text-sm text-amber-900">

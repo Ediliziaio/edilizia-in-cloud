@@ -75,7 +75,7 @@ export function SmsCampagneList() {
       {campagne.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12 gap-3 text-center">
-            <BarChart3 className="h-8 w-8 text-muted-foreground/40" />
+            <BarChart3 aria-hidden="true" className="eic-icona-vuoto" />
             <p className="text-sm text-muted-foreground">{t("Nessuna campagna SMS. Crea la prima.")}</p>
           </CardContent>
         </Card>
@@ -91,11 +91,11 @@ export function SmsCampagneList() {
                   </div>
                   <p className="text-xs text-muted-foreground truncate mb-2">{c.messaggio}</p>
                   {canReadResults && <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    <span>{t("📤 {inviati} inviati", { inviati: c.inviati.toLocaleString(intlCampo()) })}</span>
-                    <span>{t("✅ {consegnati} consegnati", { consegnati: c.consegnati.toLocaleString(intlCampo()) })}</span>
+                    <span>{t("📤 {inviati} inviati", { inviati: c.inviati.toLocaleString(intlCampo()) }).replace("📤", "").trim()}</span>
+                    <span>{t("✅ {consegnati} consegnati", { consegnati: c.consegnati.toLocaleString(intlCampo()) }).replace("✅", "").trim()}</span>
                     {c.errori > 0 && <span className="text-destructive">{t("❌ {errori} errori", { errori: c.errori.toLocaleString(intlCampo()) })}</span>}
                     {c.costo_totale > 0 && (
-                      <span>💶 {new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(c.costo_totale)}</span>
+                      <span>{new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(c.costo_totale)}</span>
                     )}
                     <span>{format(new Date(c.created_at), "d MMM yyyy", { locale: dateFnsCampo() })}</span>
                   </div>}

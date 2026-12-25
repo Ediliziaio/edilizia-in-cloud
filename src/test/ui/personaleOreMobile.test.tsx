@@ -9,6 +9,7 @@ vi.mock('@/hooks/useFleetTrackAccess',()=>({useFleetTrackAccess:()=>false}));
 vi.mock('@/hooks/useSubscriptionLimits',()=>({useSubscriptionLimits:()=>({isScopriPlan:state.scopri})}));
 vi.mock('@/components/subscription/UpgradeScopriBanner',()=>({UpgradeScopriWall:()=> <p>Piano HR richiesto</p>}));
 vi.mock('@/components/personale/DailyHoursPanel',()=>({DailyHoursPanel:()=> <section aria-label="Registro ore di cantiere">Registro ore</section>}));
+vi.mock('@/components/personale/UsciteDimenticate',()=>({UsciteDimenticate:():null=>null}));
 vi.mock('@/pages/azienda/personale/tabs/TabTimbrature',()=>({TabTimbrature:()=> <section aria-label="Timbrature">Timbrature</section>}));
 vi.mock('@/pages/azienda/personale/tabs/TabPresenze',()=>({TabPresenze:()=> <section aria-label="Presenze desktop">Presenze desktop</section>}));
 import PersonalePage from '@/pages/azienda/personale/PersonalePage';

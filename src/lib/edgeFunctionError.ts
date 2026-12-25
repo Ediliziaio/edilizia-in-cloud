@@ -47,3 +47,14 @@ export async function edgeErrorDetail(
   }
   return error instanceof Error ? error.message : fallback;
 }
+
+/**
+ * Il motivo scritto dalla funzione, oppure la frase di riserva. A differenza di edgeErrorMessage non restituisce
+ * mai il messaggio di trasporto di supabase-js («Failed to send a request…»), che è in inglese e non aiuta nessuno.
+ */
+export async function motivoEdge(error: unknown, riserva: string): Promise<string> {
+  const stato = (error as { context?: { status?: number } } | null)?.context?.status;
+  if (!stato) return riserva;
+  const motivo = await edgeErrorMessage(error, riserva);
+  return motivo === (error as Error).message ? riserva : motivo;
+}

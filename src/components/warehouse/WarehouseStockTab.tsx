@@ -1,5 +1,8 @@
+import { useSearchParams } from "react-router-dom";
 import "./WarehouseCompact.css";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, MenuAltre, type VoceAltre } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { useEffect, useRef, useState, useMemo, useCallback, memo, lazy, Suspense, type ReactNode, type MouseEvent as ReactMouseEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +44,7 @@ import {
 } from "@/components/ui/select";
 import { exportToCSV } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
+import { valoreGiacenza } from "@/lib/magazzino/valoreGiacenza";
 import { logger } from "@/utils/logger";
 import { StockItemDialog } from "./StockItemDialog";
 import { StockMovementDialog } from "./StockMovementDialog";
@@ -108,9 +112,15 @@ const decodeColumns = (raw: string): OptionalColumn[] => {
 
 interface WarehouseStockTabProps {
   warehouseFilter?: string | null;
-  warehouseSelect?: ReactNode;
+  /** I pulsanti della pagina, in testata accanto al titolo. */
   primaryActions?: ReactNode;
-  additionalMenuItems?: ReactNode;
+  /** L'azione arancione della testata. */
+  nuovo?: ReactNode;
+  /** Inventario | Lotti | Valore, a destra nella barra. */
+  sottoViste?: ReactNode;
+  altreVoci?: VoceAltre[];
+  /** Solo nel menu del computer. */
+  esportazioni?: ReactNode;
   onReorder?: () => void;
   onRegisterArrival?: (item?: StockItem) => void;
   actionRequest?: {
@@ -130,7 +140,7 @@ export default function WarehouseStockTab(props: WarehouseStockTabProps) {
   return <WarehouseStockSession key={`${effectiveCompany?.id}:${user?.id}`} {...props} />;
 }
 
-function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, warehouseSelect, primaryActions, additionalMenuItems, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
+function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, readOnly: readOnlyProp = false, showMovementActions = true, onActionHandled, metricFilter = "all", onMetricFilterChange, primaryActions, nuovo, sottoViste, altreVoci, esportazioni, onReorder, onRegisterArrival }: WarehouseStockTabProps) {
   const t = useT();
   const { effectiveCompany, user } = useAuth();
   const permissions = usePermissions();
@@ -149,6 +159,8 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
     item?.warehouse_id ?? warehouseFilter ?? defaultWarehouse?.id ?? null;
 
   const [tableContainer, setTableContainer] = useState<HTMLDivElement | null>(null);
+  const [params, setParams] = useSearchParams();
+  const linkedItem = params.get("articolo");
   const [searchQuery, setSearchQuery] = useState("");
   // Gli articoli a zero restano fuori finché non si chiedono; la scelta resta ricordata.
   const [mostraAZero, setMostraAZero] = useState(() => {
@@ -415,9 +427,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
       amount: totalAmount,
       vat_rate: vatRate,
       supplier_id: supplierId || null,
-      due_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      due_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       is_paid: true,
-      paid_date: costPaidDate || new Date().toISOString().slice(0, 10),
+      paid_date: costPaidDate || new Date().toLocaleDateString("en-CA"),
       category: costCategory || "Magazzino",
       recurrence: "once",
     });
@@ -609,6 +621,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
     if (lottoFilter !== "all") {
       items = lottoStockItemId ? items.filter((i) => i.id === lottoStockItemId) : [];
     }
+    if (linkedItem) items = items.filter(item=>item.id===linkedItem);
     if (!searchQuery) return items;
     const q = searchQuery.toLowerCase();
     return items.filter(
@@ -618,11 +631,11 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
         (item.internal_code && item.internal_code.toLowerCase().includes(q)) ||
         (item.barcode && item.barcode.toLowerCase().includes(q))
     );
-  }, [stockItems, searchQuery, sectionFilter, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
+  }, [linkedItem, stockItems, searchQuery, sectionFilter, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
 
   // Chi cerca un nome o usa un filtro vuole vedere tutto ciò che corrisponde, zeri compresi
   // (anche per caricare un articolo finito).
-  const nascondeAZero = !mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all";
+  const nascondeAZero = !linkedItem && !mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all";
   const { visibili: filtered, nascosti: aZeroNascosti } = useMemo(
     () => separaArticoliAZero(tuttiFiltrati, nascondeAZero, inArrivo),
     [tuttiFiltrati, nascondeAZero, inArrivo],
@@ -672,7 +685,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   }, [readOnly]);
 
   // Il cambio di perimetro annulla la selezione prima che le righe siano utilizzabili.
-  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter }), [companyId, warehouseFilter, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter]);
+  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter }), [companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter]);
   const [previousSelectionScope, setPreviousSelectionScope] = useState(selectionScope);
   if (previousSelectionScope !== selectionScope) {
     setPreviousSelectionScope(selectionScope);
@@ -780,25 +793,48 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           </DialogContent>
         </Dialog>
 
-        {/* Barra senza riquadro attorno (25/11/2026): 32px invece di 54, come le schede di Commesse. */}
-        <div aria-label={t("Strumenti giacenze")} role="region" className="rounded-xl border bg-card p-2.5 shadow-sm">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap">
-            <div className={cn(RICERCA_BARRA, "col-span-2 max-sm:w-full sm:w-auto sm:flex-[1_1_10rem] sm:max-w-72")}>
+        <ComandiPagina
+          azioni={<>
+            {!readOnly && permissions.canEditOrders && <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-2xl:hidden")} onClick={() => setReservation({})}>{t("Prenota")}</Button>}
+            {primaryActions ?? (!readOnly && showMovementActions && <Button size="sm" className={BOTTONE_SECONDARIO} variant="outline" onClick={() => setUscitaOpen(true)}>{t("Preleva")}</Button>)}
+            <MenuAltre etichetta={t("Altre azioni del magazzino")} bottoneRef={toolsTriggerRef} larghezza="max-h-[75vh] w-64 overflow-y-auto" voci={[
+              !readOnly && permissions.canEditOrders && { etichetta: t("Prenota per una commessa"), icona: CalendarClock, onSelect: () => setReservation({}), classe: "2xl:hidden" },
+              ...[
+                !readOnly && { etichetta: t("Aggiungi articolo"), icona: Plus, onSelect: () => { setEditingItem(null); setDialogOpen(true); } },
+                { etichetta: t("Cerca con QR / barcode"), icona: ScanLine, onSelect: () => setQuickScanOpen(true) },
+                hasSerialized && { etichetta: `${t("Seriali azienda")}${serialCount > 0 ? ` (${serialCount})` : ""}`, icona: Barcode, onSelect: () => setSerialsView({ mode: "all" }) },
+                !readOnly && { etichetta: t("Zone e planimetria"), icona: MapPin, onSelect: () => setZonesDialogOpen(true) },
+                !readOnly && { etichetta: t("Importa CSV/XLSX"), icona: Upload, onSelect: () => setImportOpen(true), soloComputer: true },
+                { etichetta: t("Esporta elenco filtrato"), icona: Download, onSelect: () => exportRows(false), disabled: isLoading || isError || filtered.length === 0, soloComputer: true },
+                !readOnly && showMovementActions && { etichetta: t("Ricevi da ordine fornitore"), icona: Package, onSelect: () => setOdaReceiveOpen(true) },
+              ].map((v) => v && { ...v, gruppo: t("Articoli e inventario") }),
+              ...(altreVoci ?? []).map((v) => ({ ...v, gruppo: t("Magazzino") })),
+            ]}>{esportazioni}</MenuAltre>
+          </>}
+          nuovo={nuovo ?? (!primaryActions && !readOnly && showMovementActions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>)}
+        />
+
+        <BarraElenco label={t("Strumenti giacenze")} destra={<><DropdownMenu>
+            <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="hidden h-8 w-8 shrink-0 md:inline-flex" title={t("Colonne")} aria-label={t("Colonne")}><Columns3 className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>{t("Colonne aggiuntive")}</DropdownMenuLabel>
+              {OPTIONAL_COLUMNS.filter((c) => (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0)).map((c) => <DropdownMenuCheckboxItem key={c.key} checked={optionalColumns.includes(c.key)} onSelect={(e) => e.preventDefault()} onCheckedChange={(checked) => setOptionalColumns((current) => checked ? [...current.filter((key) => key !== c.key), c.key] : current.filter((key) => key !== c.key))}>{t(c.label)}</DropdownMenuCheckboxItem>)}
+              <DropdownMenuSeparator /><DropdownMenuItem onClick={() => setOptionalColumns([])}>{t("Ripristina colonne essenziali")}</DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>{sottoViste}</>}>
+            <div className={RICERCA_ELENCO}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 text-xs max-sm:h-11" />
+              <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
             </div>
-            {warehouseSelect && <div className="min-w-0 sm:w-auto">{warehouseSelect}</div>}
-            <Button variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-11 [&_svg]:h-3.5 [&_svg]:w-3.5" onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><Button variant="outline" className="hidden h-8 gap-1.5 px-2.5 text-xs md:inline-flex" title={t("Colonne")}><Columns3 className="h-3.5 w-3.5" /><span className="max-2xl:sr-only">{t("Colonne")}</span></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>{t("Colonne aggiuntive")}</DropdownMenuLabel>
-                {OPTIONAL_COLUMNS.filter((c) => (!("costs" in c) || canViewCosts) && (c.key !== "zone" || sections.length > 0)).map((c) => <DropdownMenuCheckboxItem key={c.key} checked={optionalColumns.includes(c.key)} onSelect={(e) => e.preventDefault()} onCheckedChange={(checked) => setOptionalColumns((current) => checked ? [...current.filter((key) => key !== c.key), c.key] : current.filter((key) => key !== c.key))}>{t(c.label)}</DropdownMenuCheckboxItem>)}
-                <DropdownMenuSeparator /><DropdownMenuItem onClick={() => setOptionalColumns([])}>{t("Ripristina colonne essenziali")}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            {linkedItem && <Button variant="outline" size="sm" onClick={()=>{
+              const next = new URLSearchParams(params);
+              next.delete("articolo");
+              setParams(next, {replace:true});
+              setStockPage(0);
+            }}>{t("Articolo")} · {t("Rimuovi filtri")}</Button>}
+            <Button variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9")} onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
-            <p className="col-span-2 whitespace-nowrap text-xs text-muted-foreground tabular-nums sm:col-span-1" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
+            <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
           ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (
@@ -807,32 +843,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </Button>
           ) : null}
           {onReorder && !readOnly && metricFilter === "low_stock" && lowStockItems.length > 0 && <Button size="sm" variant="outline" onClick={onReorder}>{t("Riordina sotto scorta")}</Button>}
-            <div className="col-span-2 grid grid-cols-3 gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:items-center">
-              {primaryActions}
-              {/* «Prenota» sta in «Altro» sotto i 1536px: le azioni restano su una riga con la ricerca. */}
-              {!readOnly && permissions.canEditOrders && <Button variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-2xl:hidden" onClick={() => setReservation({})}>{t("Prenota")}</Button>}
-              {!primaryActions && !readOnly && showMovementActions && <>
-                <Button className="h-8 px-3 text-xs" onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>
-                <Button className="h-8 px-2.5 text-xs" variant="outline" onClick={() => setUscitaOpen(true)}>{t("Preleva")}</Button>
-              </>}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button ref={toolsTriggerRef} variant="outline" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-11 [&_svg]:h-3.5 [&_svg]:w-3.5" aria-label={t("Altre azioni del magazzino")}><MoreVertical className="h-4 w-4" />{t("Altro")}</Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="max-h-[75vh] w-64 overflow-y-auto">
-                  {!readOnly && permissions.canEditOrders && <DropdownMenuItem className="2xl:hidden" onClick={() => setReservation({})}><CalendarClock className="mr-2 h-4 w-4" />{t("Prenota per una commessa")}</DropdownMenuItem>}
-                  <DropdownMenuLabel>{t("Articoli e inventario")}</DropdownMenuLabel>
-                  {!readOnly && puoCreareArticoli && <DropdownMenuItem onClick={() => { setEditingItem(null); setDialogOpen(true); }}><Plus className="mr-2 h-4 w-4" />{t("Aggiungi articolo")}</DropdownMenuItem>}
-                  <DropdownMenuItem onClick={() => setQuickScanOpen(true)}><ScanLine className="mr-2 h-4 w-4" />{t("Cerca con QR / barcode")}</DropdownMenuItem>
-                  {hasSerialized && <DropdownMenuItem onClick={() => setSerialsView({ mode: "all" })}><Barcode className="mr-2 h-4 w-4" />{t("Seriali azienda")}{serialCount > 0 ? ` (${serialCount})` : ""}</DropdownMenuItem>}
-                  {!readOnly && <DropdownMenuItem onClick={() => setZonesDialogOpen(true)}><MapPin className="mr-2 h-4 w-4" />{t("Zone e planimetria")}</DropdownMenuItem>}
-                  {!readOnly && puoCreareArticoli && <DropdownMenuItem onClick={() => setImportOpen(true)}><Upload className="mr-2 h-4 w-4" />{t("Importa CSV/XLSX")}</DropdownMenuItem>}
-                  <DropdownMenuItem onClick={() => exportRows(false)} disabled={isLoading || isError || filtered.length === 0}><Download className="mr-2 h-4 w-4" />{t("Esporta elenco filtrato")}</DropdownMenuItem>
-                  {!readOnly && showMovementActions && <DropdownMenuItem onClick={() => setOdaReceiveOpen(true)}><Package className="mr-2 h-4 w-4" />{t("Ricevi da ordine fornitore")}</DropdownMenuItem>}
-                  {additionalMenuItems && <><DropdownMenuSeparator />{additionalMenuItems}</>}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </div>
+        </BarraElenco>
 
         <Sheet open={filtersOpen} onOpenChange={setFiltersOpen}>
           <SheetContent className="flex flex-col overflow-y-auto">
@@ -880,7 +891,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                     onClick={handleBatchMove}
                     disabled={!batchTargetSection || batchMoveMutation.isPending}
                   >
-                    <MoveRight className="h-4 w-4 mr-1" />
+                    <MoveRight className="h-4 w-4" />
                     {t("Sposta")}
                   </Button>
                 </>
@@ -890,7 +901,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 size="sm"
                 onClick={() => { setSelectedIds(new Set()); setBatchTargetSection(""); }}
               >
-                <X className="h-4 w-4 mr-1" />
+                <X className="h-4 w-4" />
                 {t("Deseleziona")}
               </Button>
             </CardContent>
@@ -977,7 +988,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </Card>
 
             {/* Mobile: Lista a cards */}
-            <ul className="md:hidden divide-y overflow-hidden rounded-lg border bg-card">
+            <ul className="md:hidden elenco-telefono divide-y overflow-hidden rounded-lg border bg-card">
               {paginatedItems.map((item) => (
                 <StockItemMobileCard
                   key={item.id}
@@ -1018,7 +1029,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 onClick={() => setStockPage(Math.max(0, stockPage - 1))}
                 disabled={stockPage === 0}
               >
-                <ChevronLeft className="h-4 w-4 mr-1" />
+                <ChevronLeft className="h-4 w-4" />
                 {t("Precedente")}
               </Button>
               <Button
@@ -1028,7 +1039,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                 disabled={stockPage >= stockTotalPages - 1}
               >
                 {t("Successiva")}
-                <ChevronRight className="h-4 w-4 ml-1" />
+                <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
           </div>
@@ -1304,15 +1315,17 @@ const DraggableStockRow = memo(function DraggableStockRow({
     onHistory();
   };
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
+  const notaProvvisorio = valore.provvisorio && <span className="mr-1 text-[11px] text-muted-foreground" title={t("Prezzo provvisorio: si conferma con la fattura del fornitore")}>{t("provvisorio")}</span>;
   const um = item.unita_misura || "";
   return (
     <TableRow
       ref={setNodeRef}
       onClick={apriDallaRiga}
-      className={cn("group cursor-pointer [&>td]:whitespace-nowrap [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-sm", isLow && "bg-amber-50/50 dark:bg-amber-950/10", isDragging && "opacity-40")}
+      className={cn("group cursor-pointer [&>td]:whitespace-nowrap [&>td]:px-2 [&>td]:py-1.5 [&>td]:text-sm", isDragging && "opacity-40")}
     >
       {/* Casella e nome fermi a sinistra: se la tabella scorre di lato, il nome resta in vista. */}
-      <TableCell className={cn("sticky left-0 z-10 w-8 group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
+      <TableCell className={"sticky left-0 z-10 w-8 bg-card group-hover:bg-muted"}>
         {!readOnly && (
           <Checkbox
             checked={isSelected}
@@ -1321,7 +1334,7 @@ const DraggableStockRow = memo(function DraggableStockRow({
           />
         )}
       </TableCell>
-      <TableCell className={cn("sticky left-8 z-10 shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted", isLow ? "bg-amber-50" : "bg-card")}>
+      <TableCell className={"sticky left-8 z-10 bg-card shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted"}>
         <div className="warehouse-stock-name flex items-center gap-1.5">
           {!readOnly && hasSections && <button type="button" className="shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
           <button type="button" className="min-w-0 truncate text-left font-medium text-foreground hover:text-primary hover:underline" onClick={onHistory}
@@ -1364,10 +1377,10 @@ const DraggableStockRow = memo(function DraggableStockRow({
         {inArrivo && inArrivo.quantita > 0 ? <InArrivoNota inArrivo={inArrivo} /> : <span className="text-xs text-muted-foreground">—</span>}
       </TableCell>}
       {optionalColumns.includes("threshold") && <TableCell className="text-right tabular-nums text-muted-foreground">{item.min_stock_level ? formattaQuantitaMovimento(item.min_stock_level) : "—"}</TableCell>}
-      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-amber-700">{t("Da definire")}</span> : formatCurrency(item.unit_cost)}</TableCell>}
-      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="text-right tabular-nums">{item.prezzo_da_definire ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : formatCurrency(item.unit_cost * item.quantity)}</TableCell>}
+      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.costo == null ? <span className="text-xs text-orange-800">{t("Da definire")}</span> : <>{notaProvvisorio}{formatCurrency(valore.costo)}</>}</TableCell>}
+      {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.valore == null ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : <>{notaProvvisorio}{formatCurrency(valore.valore)}</>}</TableCell>}
       {optionalColumns.includes("supplier") && <TableCell className="max-w-[140px] truncate" title={supplierName}>{supplierName || <span className="text-muted-foreground">—</span>}</TableCell>}
-      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-amber-300 bg-amber-50 text-amber-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
+      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-orange-200 bg-orange-50 text-orange-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
       <TableCell className="text-right">
           <DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={t("Azioni {name}", { name: String(item.name ?? "") })}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
@@ -1433,6 +1446,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
   const unita = item.unita_misura || t("unità");
   const impegnato = Number(item.quantity_reserved ?? 0);
   const disponibile = Number(item.quantity_available ?? item.quantity);
+  const valore = valoreGiacenza(item);
   const dettagli = [
     impegnato > 0 ? t("{n} disponibili", { n: formattaQuantitaMovimento(disponibile) }) : null,
     impegnato > 0 ? t("{n} impegnati", { n: formattaQuantitaMovimento(impegnato) }) : null,
@@ -1440,7 +1454,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
     item.tracking_mode === "serialized" ? t("con seriali") : null,
   ].filter(Boolean).join(" · ");
   return (
-    <li className={cn("flex items-center gap-2 py-2 pl-3 pr-1", isLow && "bg-amber-50/60 dark:bg-amber-950/10")}>
+    <li className="flex items-center gap-2 py-2 pl-3 pr-1">
       {!readOnly && (
         <Checkbox
           checked={isSelected}
@@ -1450,20 +1464,20 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
         />
       )}
       <button type="button" className="min-w-0 flex-1 text-left" onClick={onHistory} aria-label={t("Dettaglio {name}", { name: String(item.name ?? "") })}>
-        <span className="block truncate text-sm font-medium">{item.name}</span>
+        <span className="line-clamp-2 text-sm font-medium leading-snug">{item.name}</span>
         {(dettagli || inArrivo) && (
-          <span className={cn("block truncate text-xs", isLow ? "text-amber-700 dark:text-amber-500" : "text-muted-foreground")}>
+          <span className={cn("block truncate text-xs", isLow ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground")}>
             {dettagli}{dettagli && inArrivo ? " · " : ""}{inArrivo ? t("{valore} in arrivo", { valore: formattaQuantitaMovimento(Number(inArrivo.quantita)) }) : ""}
           </span>
         )}
       </button>
       <div className="shrink-0 text-right">
-        <p className={cn("whitespace-nowrap text-sm font-semibold tabular-nums", isLow && "text-amber-700 dark:text-amber-500")}>
+        <p className={cn("whitespace-nowrap text-sm font-semibold tabular-nums", isLow && "text-orange-800 dark:text-orange-300")}>
           {formattaQuantitaMovimento(Number(item.quantity))} <span className="text-xs font-normal text-muted-foreground">{unita}</span>
         </p>
         {canViewCosts && (
           <p className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
-            {item.prezzo_da_definire ? t("da valorizzare") : formatCurrency(item.unit_cost * item.quantity)}
+            {valore.valore == null ? t("da valorizzare") : <>{valore.provvisorio && `${t("provvisorio")} `}{formatCurrency(valore.valore)}</>}
           </p>
         )}
       </div>

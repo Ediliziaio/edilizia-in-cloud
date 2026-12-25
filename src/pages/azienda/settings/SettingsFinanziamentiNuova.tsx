@@ -641,7 +641,7 @@ export default function SettingsFinanziamentiNuova() {
                   <Button
                     type="button"
                     variant={
-                      form.finanziaria_modalita === "nuova" ? "default" : "outline"
+                      form.finanziaria_modalita === "nuova" ? "scelta" : "outline"
                     }
                     size="sm"
                     aria-pressed={form.finanziaria_modalita === "nuova"}

@@ -31,12 +31,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const COLORE: Record<StatoPagamento, string> = {
-  pagata: "bg-emerald-100 text-emerald-800",
-  parziale: "bg-sky-100 text-sky-800",
-  scaduta: "bg-rose-100 text-rose-800",
-  da_pagare: "bg-amber-100 text-amber-800",
+  pagata: "bg-emerald-50 text-emerald-700",
+  parziale: "bg-amber-50 text-amber-800",
+  scaduta: "bg-red-50 text-red-700",
+  da_pagare: "bg-amber-50 text-amber-800",
   da_registrare: "bg-slate-100 text-slate-700",
-  nota_credito: "bg-violet-100 text-violet-800",
+  nota_credito: "bg-slate-100 text-slate-700",
   stornata: "bg-slate-100 text-slate-700",
 };
 
@@ -121,22 +121,26 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
     );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          ["Fatturato", totali.fatturato, ""],
-          ["Pagato", totali.pagato, "text-emerald-700"],
-          ["Da pagare su costi registrati", totali.daPagare, totali.daPagare > 0 ? "text-amber-700" : ""],
-          ["Scaduto", totali.scaduto, totali.scaduto > 0 ? "text-rose-700" : ""],
-          ["Da registrare", totali.daRegistrare, ""],
-          ["Note di credito", totali.noteCredito, ""],
-        ].map(([nome, valore, cls]) => (
-          <div key={nome as string} className="rounded-lg border p-2.5">
-            <p className="text-xs text-muted-foreground">{t(nome as string)}</p>
-            <p className={`text-base font-semibold tabular-nums ${cls}`}>{formatCurrency(valore as number)}</p>
-          </div>
-        ))}
-      </div>
+    <div className="space-y-3">
+      {(righe.length > 0 || aperte.length > 0) && (
+        <div className="grid grid-cols-2 gap-2 md:auto-cols-fr md:grid-flow-col md:grid-cols-none">
+          {[
+            { nome: t("Fatturato"), valore: totali.fatturato },
+            { nome: t("Pagato"), valore: totali.pagato, tinta: "text-emerald-700" },
+            { nome: "Fatture da pagare", valore: totali.daPagare, scaduto: totali.scaduto },
+            // Le note di credito compaiono solo quando ci sono; «da registrare» lo dice l'avviso qui sotto.
+            ...(totali.noteCredito !== 0 ? [{ nome: t("Note di credito"), valore: totali.noteCredito }] : []),
+          ].map((r) => (
+            <div key={r.nome} className="rounded-xl border bg-card px-3 py-2">
+              <p className="truncate text-xs text-muted-foreground">
+                {r.nome}
+                {!!r.scaduto && <span className="text-red-700 max-[1359px]:hidden"> · {Math.round(r.scaduto).toLocaleString("it-IT", { useGrouping: true })} € scaduti</span>}
+              </p>
+              <p className={`text-base font-semibold tabular-nums ${r.tinta ?? ""}`}>{formatCurrency(r.valore)}</p>
+            </div>
+          ))}
+        </div>
+      )}
       {totali.daRegistrare > 0 && (
         <p className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-700">
           {t("Hai {importo} di fatture da registrare. Prima di disporre un pagamento, verifica i versamenti già registrati sui SAL e collega i documenti corrispondenti.", { importo: formatCurrency(totali.daRegistrare) })}{" "}
@@ -147,12 +151,12 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
       {aperte.length > 0 && (
         <section className="space-y-1.5">
           <h3 className="text-sm font-semibold">{t("Rate e RiBa da pagare")}</h3>
-          <ul className="divide-y rounded-lg border text-sm">
+          <ul className="divide-y rounded-xl border bg-card text-sm">
             {aperte.slice(0, 30).map((r) => {
               const scaduta = !!r.scadenza && r.scadenza < giorno;
               return (
                 <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
-                  <span className={scaduta ? "text-rose-700" : ""}>
+                  <span className={scaduta ? "text-red-700" : ""}>
                     {r.scadenza ? formatDateIt(r.scadenza) : t("Senza data")} · {t(METODO[r.metodo ?? ""] ?? "Pagamento")}
                     {scaduta && ` ${t("· scaduta")}`}
                   </span>
@@ -164,21 +168,21 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
         </section>
       )}
 
-      <div className="flex gap-2">
-        <Button size="sm" variant={vista === "fatture" ? "default" : "outline"} onClick={() => setVista("fatture")}>{t("Fatture ({n})", { n: righe.length })}</Button>
-        <Button size="sm" variant={vista === "conto" ? "default" : "outline"} onClick={() => setVista("conto")}>
+      {righe.length > 0 && <div className="flex gap-2">
+        <Button size="sm" variant={vista === "fatture" ? "scelta" : "outline"} onClick={() => setVista("fatture")}>{t("Fatture ({n})", { n: righe.length })}</Button>
+        <Button size="sm" variant={vista === "conto" ? "scelta" : "outline"} onClick={() => setVista("conto")}>
           {t("Estratto conto")}
         </Button>
-      </div>
+      </div>}
 
       {righe.length === 0 ? (
-        <p className="py-4 text-sm text-muted-foreground">
+        <p className="rounded-xl border bg-card px-4 py-8 text-center text-sm text-muted-foreground">
           {partitaIva ? t("Nessuna fattura ricevuta da questo fornitore.") : t("Nessuna fattura ricevuta da questo fornitore: aggiungi la P.IVA in anagrafica per trovare quelle arrivate dallo SDI.")}
         </p>
       ) : vista === "fatture" ? (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
+            <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">{t("Fattura")}</th>
                 <th className="px-3 py-2 text-left font-medium">{t("Stato")}</th>
@@ -206,9 +210,9 @@ export function FattureDebitiFornitore({ supplierId, partitaIva }: { supplierId:
           </table>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border">
+        <div className="overflow-x-auto rounded-xl border bg-card">
           <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-xs text-muted-foreground">
+            <thead className="border-b text-xs text-muted-foreground">
               <tr>
                 <th className="px-3 py-2 text-left font-medium">{t("Data")}</th>
                 <th className="px-3 py-2 text-left font-medium">{t("Movimento")}</th>

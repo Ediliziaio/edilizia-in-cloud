@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -106,7 +108,7 @@ function StepIndicator({ current }: { current: Step }) {
               className={cn(
                 "flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors",
                 isActive
-                  ? "bg-eic-navy text-white"
+                  ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
                   : isDone
                   ? "bg-green-100 text-green-700"
                   : "bg-gray-100 text-gray-400"
@@ -134,6 +136,7 @@ function StepIndicator({ current }: { current: Step }) {
 
 export default function ChiusuraIntervento() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user, effectiveCompany } = useAuth();
@@ -371,9 +374,9 @@ export default function ChiusuraIntervento() {
   // ── Render ─────────────────────────────────────────────────────────────────
 
   return (
-    <div className="p-6 space-y-6 max-w-2xl">
+    <div className="p-6 space-y-6 max-w-2xl max-md:space-y-3 max-md:p-0">
       {/* Header */}
-      <div className="flex items-start gap-3">
+      {telefono ? <TestataScheda titolo={t("Chiusura Intervento")} icona={ClipboardList} indietro={{ etichetta: t("Indietro"), onClick: goBack }} sotto={ticket.subject} /> : <div className="flex items-start gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -383,10 +386,10 @@ export default function ChiusuraIntervento() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-gray-900">{t("Chiusura Intervento")}</h1>
+          <h1 className="text-xl font-bold text-foreground">{t("Chiusura Intervento")}</h1>
           <p className="text-sm text-gray-500 mt-0.5 line-clamp-1">{ticket.subject}</p>
         </div>
-      </div>
+      </div>}
 
       {/* Step indicator */}
       <div className="overflow-x-auto">
@@ -398,7 +401,7 @@ export default function ChiusuraIntervento() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <Info className="h-4 w-4 text-eic-navy" />
+              <Info className="h-4 w-4 text-primary" />
               {t("Riepilogo Intervento")}
             </CardTitle>
           </CardHeader>
@@ -466,7 +469,7 @@ export default function ChiusuraIntervento() {
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button onClick={goNext} className="gap-2 bg-eic-navy hover:bg-[#162d4a]">
+              <Button onClick={goNext} className="gap-2">
                 {t("Avanti")}
                 <ArrowLeft className="h-4 w-4 rotate-180" />
               </Button>
@@ -480,7 +483,7 @@ export default function ChiusuraIntervento() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-eic-navy" />
+              <ClipboardList className="h-4 w-4 text-primary" />
               {t("Note di Chiusura")}
             </CardTitle>
           </CardHeader>
@@ -556,7 +559,7 @@ export default function ChiusuraIntervento() {
                 <ArrowLeft className="h-4 w-4 mr-2" />
                 {t("Indietro")}
               </Button>
-              <Button onClick={goNext} className="gap-2 bg-eic-navy hover:bg-[#162d4a]">
+              <Button onClick={goNext} className="gap-2">
                 {t("Avanti — Firma")}
                 <PenTool className="h-4 w-4" />
               </Button>
@@ -570,7 +573,7 @@ export default function ChiusuraIntervento() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base flex items-center gap-2">
-              <PenTool className="h-4 w-4 text-eic-navy" />
+              <PenTool className="h-4 w-4 text-primary" />
               {t("Firma Tecnico Digitale")}
             </CardTitle>
           </CardHeader>

@@ -80,7 +80,7 @@ export function svgTettoDocumento(g: Geometria, vista: "pianta" | "3d", lato = 0
   const treD = vista === "3d";
   // Guarda la falda principale dal lato esposto: una camera fissa può mostrarla
   // quasi di taglio quando azimut e pendenza coincidono con la direzione vista.
-  const angolo = (azimutVistaTettoFv(g.falde.map(f => ({ id: f.id, azimut: f.azimut, area: f.superficie })), g.pannelli) + (Number.isFinite(lato) ? lato * 90 : 0)) * rad, d = { x: Math.sin(angolo), y: Math.cos(angolo) };
+  const angolo = (azimutVistaTettoFv(g.falde.map(f => ({ id: f.id, azimut: f.azimut, pendenza: f.inclinazione, area: f.superficie })), g.pannelli) + (Number.isFinite(lato) ? lato * 90 : 0)) * rad, d = { x: Math.sin(angolo), y: Math.cos(angolo) };
   const proietta = (p: P3): PuntoFv => treD ? { x: -d.y * p.x + d.x * p.y, y: (d.x * p.x + d.y * p.y) * Math.sin(55 * rad) - p.z * Math.cos(55 * rad) } : { x: p.x, y: -p.y };
   const tutti = g.falde.flatMap(f => f.punti.flatMap(p => treD ? [p, { ...p, z: 0 }] : [p]));
   const ps = tutti.map(proietta), minX = Math.min(...ps.map(p => p.x)), minY = Math.min(...ps.map(p => p.y));

@@ -45,11 +45,11 @@ export function PianoPbx() {
   return (
     <details className="min-w-0 border-t pt-3">
       <summary className="cursor-pointer font-semibold">
-        Menu e code per Asterisk 20
+        File per il tecnico del centralino
       </summary>
       <p className="my-3 text-xs leading-5 text-muted-foreground">
-        Bozza da scaricare per il tecnico. Usa gli interni SIP del centralino
-        fisico, separati dai codici vocali dell’AI. Nessuna modifica alla linea.
+        Menu e code di risposta per centralini Asterisk 20, da scaricare e dare
+        al tecnico. Usa gli interni SIP del centralino fisico, separati dai codici vocali dell’AI. Nessuna modifica alla linea.
         Il piano si perde uscendo dalla pagina.
       </p>
       <fieldset disabled={busy} className="min-w-0 space-y-3">

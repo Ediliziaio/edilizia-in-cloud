@@ -7,7 +7,7 @@
  */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileInput, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { euro } from "@/lib/clienti/schedaCliente";
 import { numeroPreventivo, preventiviImportabili, type PreventivoCommittente } from "@/lib/preventivi/preventiviCommittente";
@@ -21,14 +21,16 @@ type Riga = Pick<PreventivoCommittente, "id" | "quote_number" | "title" | "total
 
 const giornoIT = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "—");
 
-export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, onScelto }: {
+export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, onScelto, aperto, onAperto }: {
   orderId: string;
   companyId: string;
   customerId: string | null;
   onScelto: (quoteId: string) => void;
+  /** Si apre dal menu «Importa» del registro varianti. */
+  aperto: boolean;
+  onAperto: (aperto: boolean) => void;
 }) {
   const t = useT();
-  const [aperto, setAperto] = useState(false);
   const [scelto, setScelto] = useState<string | null>(null);
 
   const elenco = useQuery({
@@ -58,15 +60,12 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
   const righe = elenco.data ?? [];
   return (
     <>
-      <Button size="sm" variant="outline" className="gap-1.5" onClick={() => { setScelto(null); setAperto(true); }}>
-        <FileInput className="h-4 w-4" /> {t("Importa da preventivo")}
-      </Button>
-      <Dialog open={aperto} onOpenChange={setAperto}>
+      <Dialog open={aperto} onOpenChange={(o) => { if (!o) setScelto(null); onAperto(o); }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("Importa da preventivo")}</DialogTitle>
             <DialogDescription>
-              {t("I preventivi accettati di questo cliente non ancora usati. Il prescelto diventa un lavoro extra con le sue voci e il suo importo; all'approvazione nasce la fase nelle lavorazioni.")}
+              {t("I preventivi accettati di questo cliente non ancora usati. Il prescelto diventa una variante con le sue voci e il suo importo; all'approvazione nasce la fase nelle lavorazioni.")}
             </DialogDescription>
           </DialogHeader>
           {elenco.isLoading ? (
@@ -74,7 +73,7 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
           ) : elenco.isError ? (
             <p className="text-sm text-destructive">{t("Non riesco a leggere i preventivi: riprova tra poco.")}</p>
           ) : righe.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Nessun preventivo accettato da importare: quelli già diventati una commessa o un lavoro extra non si usano una seconda volta.")}</p>
+            <p className="text-sm text-muted-foreground">{t("Nessun preventivo accettato da importare: quelli già diventati una commessa o una variante non si usano una seconda volta.")}</p>
           ) : (
             <ul className="max-h-80 divide-y overflow-y-auto rounded-md border" role="radiogroup" aria-label={t("Preventivi accettati")}>
               {righe.map((q) => (
@@ -95,8 +94,8 @@ export function ImportaDaPreventivoCommessa({ orderId, companyId, customerId, on
             </ul>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setAperto(false)}>{t("Annulla")}</Button>
-            <Button disabled={!scelto} onClick={() => { if (scelto) { setAperto(false); onScelto(scelto); } }}>{t("Apri il lavoro extra")}</Button>
+            <Button variant="outline" onClick={() => onAperto(false)}>{t("Annulla")}</Button>
+            <Button disabled={!scelto} onClick={() => { if (scelto) { onAperto(false); onScelto(scelto); } }}>{t("Apri la variante")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

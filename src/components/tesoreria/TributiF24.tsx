@@ -94,7 +94,7 @@ export function TributiF24({ company, movement: m, onFatto }: { company: string;
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-muted-foreground">{t("Oppure registralo come «Tributi pagati»:")}</span>
         {TIPI_TRIBUTO.map((x) => (
-          <Button key={x.id} size="sm" variant={scelto === x.id ? "default" : "outline"} className="h-6 px-2 text-xs" disabled={!!inCorso}
+          <Button key={x.id} size="sm" variant={scelto === x.id ? "scelta" : "outline"} className="h-6 px-2 text-xs" disabled={!!inCorso}
             aria-pressed={scelto === x.id} onClick={() => { setTipo(x.id); setConferma(false); }}>
             {t(x.label)}
           </Button>

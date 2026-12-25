@@ -1,3 +1,5 @@
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalHelp } from "@/components/orders/OperationalHelp";
 /**
  * Registro infortuni, quasi-incidenti e situazioni pericolose (Sicurezza cantiere → scheda «Infortuni», 23/11/2026).
  *
@@ -173,17 +175,16 @@ export function RegistroEventiSicurezza({ companyId, puoScrivere }: { companyId:
 
   return (
     <section className="space-y-3" aria-labelledby="titolo-registro-eventi">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 id="titolo-registro-eventi" className="text-base font-semibold">{t("Infortuni e quasi-incidenti")}</h2>
-        <span className="text-sm text-muted-foreground">{aperte === 1 ? t("1 da gestire") : t("{n} da gestire", { n: String(aperte ?? "") })}</span>
-        <div className="ms-auto flex gap-1 rounded-lg border p-1">
-          <Button size="sm" variant={soloAperte ? "default" : "ghost"} onClick={() => setSoloAperte(true)}>{t("Da gestire")}</Button>
-          <Button size="sm" variant={soloAperte ? "ghost" : "default"} onClick={() => setSoloAperte(false)}>{t("Tutte")}</Button>
-        </div>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {t("Le segnalano gli operai dall'app (Altro → Sicurezza: segnala). Chi segue la sicurezza riceve subito un avviso.")}
-      </p>
+      <BarraElenco label={t("Infortuni e quasi-incidenti")} destra={
+        <VisteElenco label={t("Mostra")} valore={soloAperte ? "aperte" : "tutte"} onCambia={(v) => setSoloAperte(v === "aperte")} viste={[
+          { id: "aperte", nome: t("Da gestire") },
+          { id: "tutte", nome: t("Tutte") },
+        ]} />
+      }>
+        <h2 id="titolo-registro-eventi" className="text-sm font-semibold max-sm:sr-only">{t("Infortuni e quasi-incidenti")}</h2>
+        <span className="text-xs text-muted-foreground max-sm:hidden">{aperte === 1 ? t("1 da gestire") : t("{n} da gestire", { n: String(aperte ?? "") })}</span>
+        <span className="contents max-sm:hidden"><OperationalHelp>{t("Le segnalano gli operai dall'app (Altro → Sicurezza: segnala). Chi segue la sicurezza riceve subito un avviso.")}</OperationalHelp></span>
+      </BarraElenco>
       {eventi.isLoading ? (
         <p className="text-sm text-muted-foreground">{t("Caricamento…")}</p>
       ) : eventi.isError ? (

@@ -16,6 +16,14 @@ import { toast } from "sonner";
 import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { OfficeSelect } from "@/components/orders/OfficeSelect";
+import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { usePeriodoDocumenti } from "@/hooks/usePeriodoDocumenti";
+import { EmptyRow } from "@/components/orders/EmptyRow";
+import { RiquadroCommessa } from "@/components/orders/TabellaCommessa";
+import { BOTTONE_NUOVO, TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,7 +39,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { format } from "date-fns";
-import { GiornaleCard } from "@/components/orders/GiornaleCard";
+import { GiornaleCard, GiornaleTabella } from "@/components/orders/GiornaleCard";
 import { EntityCustomFieldsSection } from "@/components/shared/EntityCustomFieldsSection";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useFotoGiornaleFirmate } from "@/hooks/useFotoGiornaleFirmate";
@@ -42,7 +50,7 @@ import {
 import {
   MAX_FOTO_PER_RAPPORTINO, avvisiPreparazione, avvisoCaricamento, postiLiberi, preparaFoto, type FotoPronta,
 } from "@/lib/campo/preparaFoto";
-import { messaggioErroreGiornale, paginaDelGiorno, regoleGiornale } from "@/lib/campo/statoGiornale";
+import { messaggioErroreGiornale, paginaDelGiorno, regoleGiornale, statoGiornale } from "@/lib/campo/statoGiornale";
 import { oreLeggibili, personeDelGiorno, type RapportinoPresenze } from "@/lib/campo/presenzeGiornale";
 import { leggiBozzaGiornale, type BozzaLetta } from "@/lib/campo/leggiBozzaGiornale";
 import {
@@ -157,6 +165,11 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   const { isScopriPlan } = useSubscriptionLimits();
   const [searchParams] = useSearchParams();
   const paginaDaAprire = searchParams.get("pagina");
+  // Dentro Commesse → Rapportini vale il periodo della scheda, lo stesso di Rapportini e Rendiconti.
+  const periodo = usePeriodoDocumenti();
+  const dal = incorporata ? periodo.intervallo?.da ?? null : null;
+  const al = incorporata ? periodo.intervallo?.a ?? null : null;
+  const periodoValido = !incorporata || !!periodo.intervallo;
   const { lat: gpsLat, lng: gpsLng, status: gpsStatus, requestPosition } = useGPS(companyId || null);
 
   const [isExporting, setIsExporting] = useState(false);
@@ -213,7 +226,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
 
   // Fetch giornale entries
   const { data: entries = [], isLoading, isError: entriesError } = useQuery({
-    queryKey: ["giornale-lavori", companyId, selectedOrderId, paginaDaAprire],
+    queryKey: ["giornale-lavori", companyId, selectedOrderId, paginaDaAprire, dal, al],
     queryFn: async ({ signal }) => {
       let q = supabase
         .from("giornale_lavori")
@@ -222,6 +235,8 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
         .order("data_lavori", { ascending: false })
         .limit(200);
       if (selectedOrderId) q = q.eq("order_id", selectedOrderId);
+      if (dal) q = q.gte("data_lavori", dal);
+      if (al) q = q.lte("data_lavori", al);
       const { data, error } = await q;
       if (error) throw error;
       if (paginaDaAprire && !(data ?? []).some((r) => r.id === paginaDaAprire) && (!selectedOrderId || selectedOrderId === searchParams.get("ordine"))) {
@@ -231,7 +246,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       }
       return data || [];
     },
-    enabled: reportAuthorization.journal && !!companyId,
+    enabled: reportAuthorization.journal && !!companyId && periodoValido,
   });
 
   // Le foto già salvate del report in correzione: si vedono e, con il permesso di modifica, si tolgono.
@@ -860,72 +875,54 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
   if (!reportAuthorization.journal) return <p role="status" className="p-4 text-sm text-muted-foreground">{tr("Non hai il permesso di consultare il giornale dei lavori.")}</p>;
   if (isScopriPlan) return <UpgradeScopriWall type="generic" inline />;
 
-  const Titolo = orderIdFisso ? "h2" : "h1";
 
   const azioni = (
-    <div className="flex shrink-0 items-center gap-2">
+    <div className={orderIdFisso ? "contents" : "flex shrink-0 items-center gap-2"}>
       {/* Su telefono niente export: qui era icon-only, ma un pulsante che
           scarica un PDF resta un download anche senza etichetta. */}
       {!isMobile && (
-        <Button variant="outline" size="sm" className="border-slate-200 bg-white/80 hover:bg-white" onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
+        <Button variant="outline" size="sm" className={orderIdFisso ? undefined : "border-slate-200 bg-white/80 hover:bg-white"} onClick={() => setEsporta({ dal: "", al: "", soloFirmate: false })} disabled={isExporting}>
           {isExporting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
           <span className="ml-1">{isExporting ? tr("Generazione...") : tr("Esporta PDF")}</span>
         </Button>
       )}
       {canEditGiornale && (
-        <Button size="sm" className="bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600" onClick={openNew}>
+        <Button size="sm" className={orderIdFisso ? undefined : "bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200 hover:from-orange-600 hover:to-amber-600"} onClick={openNew}>
           <Plus className="h-4 w-4" />
-          <span className="hidden sm:inline ml-1">{tr("Report")}</span>
+          <span className={orderIdFisso ? undefined : "hidden sm:inline ml-1"}>{tr("Report")}</span>
         </Button>
       )}
     </div>
   );
 
-  return (
-    <div className={incorporata ? "space-y-3" : "space-y-6"}>
-      {/* Header */}
-      {!incorporata && <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-4 shadow-sm sm:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
-              <NotebookPen className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <Titolo className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</Titolo>
-              <p className="text-xs text-slate-600 sm:text-sm">{orderIdFisso ? tr("Una pagina per ogni giorno di questa commessa") : tr("Diario ufficiale del cantiere")}</p>
-            </div>
-          </div>
-          {azioni}
-        </div>
-      </div>}
+  const sceltaCommessa = !orderIdFisso && (incorporata ? (
+    <OfficeSelect label={tr("Commessa")} value={selectedOrderId} onValueChange={setSelectedOrderId} className="h-8 w-72 text-xs max-sm:h-10 max-sm:w-full"
+      options={[{ value: "", label: tr("Tutte le commesse") }, ...orders.map((o) => ({ value: o.id, label: [o.order_code, o.description].filter(Boolean).join(" — ") }))]} />
+  ) : <Select
+      value={selectedOrderId || "__all__"}
+      onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
+    >
+      <SelectTrigger className="flex-1 sm:max-w-xs">
+        <SelectValue placeholder={tr("Tutte le commesse")} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="__all__">{tr("Tutte le commesse")}</SelectItem>
+        {orders.map((o: any) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>);
+  const gpsAttivo = gpsStatus === "success" && (
+    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+      <MapPin className="h-3 w-3 text-green-500" />
+      <span>{tr("GPS attivo")}</span>
+    </div>
+  );
 
-      {/* Order selector */}
-      {(!orderIdFisso || gpsStatus === "success" || incorporata) && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">
-        {!orderIdFisso && <Select
-          value={selectedOrderId || "__all__"}
-          onValueChange={(v) => setSelectedOrderId(v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger className="flex-1 sm:max-w-xs">
-            <SelectValue placeholder={tr("Tutti gli ordini")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">{tr("Tutti gli ordini")}</SelectItem>
-            {orders.map((o: any) => (
-              <SelectItem key={o.id} value={o.id}>
-                {o.order_code ? `#${o.order_code} — ` : ""}{o.description}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>}
-        {gpsStatus === "success" && (
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3 w-3 text-green-500" />
-            <span>{tr("GPS attivo")}</span>
-          </div>
-        )}
-        {incorporata && <div className="sm:ml-auto">{azioni}</div>}
-      </div>}
-
+  const elenco = (
+    <>
       {/* Errore di caricamento — non mascherare con l'empty-state "Nessun report" */}
       {(entriesError || ordersError) && (
         <Alert variant="destructive">
@@ -940,6 +937,12 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           <Skeleton className="h-24 w-full" />
           <Skeleton className="h-24 w-full" />
         </div>
+      ) : entries.length === 0 && orderIdFisso ? (
+        <EmptyRow icon={NotebookPen}>{tr("Nessun report giornaliero")}</EmptyRow>
+      ) : !periodoValido ? (
+        <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{tr("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
+      ) : entries.length === 0 && incorporata ? (
+        !entriesError && <DocumentiVuoti icona={NotebookPen} mesePrima={periodo.mesePrima} tuttiIPeriodi={periodo.tuttiIPeriodi}>{tr("Nessun report giornaliero")}</DocumentiVuoti>
       ) : entries.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-16 text-center space-y-4">
@@ -951,12 +954,14 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
               </p>
             </div>
             {canEditGiornale && (
-              <Button onClick={openNew}>
+              <Button variant="outline" onClick={openNew}>
                 <Plus className="h-4 w-4 mr-2" /> {tr("Aggiungi report")}
               </Button>
             )}
           </CardContent>
         </Card>
+      ) : orderIdFisso ? (
+        <GiornaleTabella righe={entries as Parameters<typeof GiornaleTabella>[0]["righe"]} onApri={openEdit} />
       ) : (
         <div className="space-y-3">
           {entries.map((entry: any) => (
@@ -968,6 +973,60 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
           ))}
         </div>
       )}
+    </>
+  );
+
+  return (
+    <div className={incorporata ? "space-y-3" : "space-y-6"}>
+      {/* Nella scheda Rapportini di Commesse la testata è quella comune: qui solo i comandi, a destra. */}
+      {incorporata && (
+        <TestataScheda
+          titolo={tr("Giornale dei Lavori")}
+          azioni={isExporting ? <Loader2 className="h-4 w-4 animate-spin text-slate-400" aria-label={tr("Generazione...")} /> : undefined}
+          altre={!isMobile ? [{ etichetta: tr("Esporta PDF"), icona: Download, disabled: isExporting, onSelect: () => setEsporta({ dal: "", al: "", soloFirmate: false }) }] : undefined}
+          nuovo={canEditGiornale ? (
+            <Button size="sm" className={BOTTONE_NUOVO} aria-label={tr("Scrivi report")} onClick={openNew}>
+              <NotebookPen className="h-3.5 w-3.5" /><span className="testo-intero">{tr("Scrivi report")}</span><span className="testo-minimo">{tr("Scrivi")}</span>
+            </Button>
+          ) : undefined}
+        />
+      )}
+      {incorporata && (
+        <OperationalSummary compatto fascia label={tr("Giornale")} title={tr("Giornale")} icon={NotebookPen} destra={periodo.comando}>
+          {!isLoading && !entriesError && periodoValido && <>
+            <OperationalSummaryMetric label={tr("Report")} value={entries.length} />
+            <OperationalSummaryMetric label={tr("Commesse")} value={new Set(entries.map((e) => e.order_id)).size} />
+            <OperationalSummaryMetric label={tr("Da firmare")} value={entries.filter((e) => statoGiornale(e) === "bozza").length} tone="amber" />
+          </>}
+        </OperationalSummary>
+      )}
+      {/* Header */}
+      {!incorporata && !orderIdFisso && <div className="rounded-2xl border border-slate-200 bg-card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 to-eic-amber-strong text-white shadow-sm shadow-orange-200">
+              <NotebookPen className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-xl font-bold text-slate-950 sm:text-2xl">{tr("Giornale dei Lavori")}</h1>
+              <p className="text-xs text-slate-600 sm:text-sm">{tr("Diario ufficiale del cantiere")}</p>
+            </div>
+          </div>
+          {azioni}
+        </div>
+      </div>}
+
+      {/* Order selector */}
+      {incorporata ? <BarraElenco label={tr("Filtri")}>{sceltaCommessa}{gpsAttivo}</BarraElenco>
+        : !orderIdFisso && <div className="flex flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:flex-row sm:items-center">{sceltaCommessa}{gpsAttivo}</div>}
+
+      {/* Nella commessa la stessa testata delle altre schede (23/12/2026). */}
+      {orderIdFisso ? (
+        <RiquadroCommessa vista icona={<NotebookPen />} titolo={tr("Giornale lavori")} conteggio={isLoading ? undefined : entries.length}
+          riassunto={tr("Una pagina per ogni giorno di questa commessa")} avvisi={gpsAttivo} azioni={azioni}>
+          <div className="space-y-3">{elenco}</div>
+        </RiquadroCommessa>
+      ) : elenco}
 
       {/* ───── Sheet inserimento ───── */}
       <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) resetForm(); setSheetOpen(open); }}>
@@ -1546,7 +1605,7 @@ function GiornaleCorpo({ orderIdFisso, incorporata, selectedOrderId, setSelected
       {canEditGiornale && (
       <button
         onClick={openNew}
-        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 active:scale-95 transition-all"
+        className="md:hidden fixed right-4 z-40 flex items-center justify-center h-14 w-14 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-lg active:scale-95 transition-all"
         aria-label={tr("Nuovo report giornaliero")}
         // safe-area sull'OFFSET, non come padding interno: il padding schiacciava
         // il content-box del cerchio h-14 e l'icona finiva decentrata/clippata

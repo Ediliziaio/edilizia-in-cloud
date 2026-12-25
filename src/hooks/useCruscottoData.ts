@@ -5,30 +5,17 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState, useMemo, useCallback } from "react";
-import { subDays, format, addDays, differenceInCalendarDays, startOfDay } from "date-fns";
+import { subDays, format, differenceInCalendarDays, startOfDay } from "date-fns";
 import type { DashboardStats } from "@/hooks/useMarketingDashboard";
-import { getDateRange } from "@/lib/dateRangeUtils";
 import { safeNumber } from "@/lib/numberUtils";
 import type { ScadutoPerEta } from "@/lib/finance/incassiScaduti";
 import { queryKeys } from "@/lib/queryKeys";
-import { copertura, margineCommesseNelPeriodo, type RigaMargineCommessa } from "@/lib/cruscottoMargine";
-import { leggiEconomiaCommesse } from "@/lib/economiaCommesse";
+import { usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { leggiVendutoCommesse, vendutoFra, vendutoPerMese } from "@/lib/cruscotto/vendutoCommesse";
 import { fineFinestraGiorni, giornoLocale, scaduto as scadutoComune } from "@/lib/kpi/definizioniComuni";
 
 // Re-export for backward compatibility with existing consumers
 export { safeNumber } from "@/lib/numberUtils";
-
-export type CruscottoDatePreset = "today" | "yesterday" | "last7" | "last30" | "month" | "quarter" | "custom";
-
-export interface CruscottoFiltersState {
-  datePreset: CruscottoDatePreset;
-  dateFrom: Date;
-  dateTo: Date;
-  assignedUserIds: string[];
-  sources: string[];
-  pipelineId: string | null;
-  statusId: string | null;
-}
 
 /** Scaduto verso i clienti per età (rate della finanziaria escluse), IVA inclusa. */
 export type { ScadutoPerEta };
@@ -98,19 +85,16 @@ export interface OperationsData {
 }
 
 export interface FinanceData {
+  /** Venduto del periodo e di quello prima, IVA inclusa: la formula della pagina Commesse. */
   revenueThisMonth: number;
   revenuePrevMonth: number;
-  marginThisMonth: number;
-  marginPrevMonth: number;
-  /** commesse del periodo che entrano nel margine (con costi) e quelle lasciate fuori */
-  marginOrdersWithCosts?: number;
-  marginOrdersWithoutCosts?: number;
+  /** Quante commesse fanno il venduto del periodo. */
+  revenueCount?: number;
   cashFlowNet: number;
   thisMonthIncome: number;
   thisMonthOutflow: number;
   pendingRevenue: number;
   supplierDebt: number;
-  collectedThisMonth?: number | null;
   /** incassato nel periodo del filtro e nel periodo precedente (stessa durata), IVA inclusa */
   collectedInPeriod?: number;
   collectedPrevPeriod?: number;
@@ -138,20 +122,6 @@ export interface TodayData {
   overdueCount: number;
   suppliersDueAmount: number;
   suppliersDue: Array<{ id: string; name: string; amount: number; due_date: string; category?: string }>;
-  revenueInRange: number;
-  collectedInRange: number;
-}
-
-export interface CashFlowForecastData {
-  incoming30: number;
-  incoming60: number;
-  incoming90: number;
-  /** Credito senza data (la parte non pianificata delle commesse): non entra né negli attesi né nello scaduto. */
-  daPianificare: number;
-  daPianificareRate: number;
-  monthRevenue: number;
-  quarterRevenue: number;
-  ytdRevenue: number;
 }
 
 export interface CompanyTargets {
@@ -169,11 +139,6 @@ interface InstallmentRow {
   amount: number;
   expected_date: string | null;
   finanziamento: boolean;
-}
-
-interface OrderCostRow {
-  id: string;
-  total_amount: number | null;
 }
 
 /** Un costo non ancora pagato, come lo leggono sia il riquadro finanza sia «da pagare nei prossimi 7 giorni». */
@@ -222,17 +187,9 @@ export function useCruscottoData() {
   const companyId = effectiveCompany?.id;
   const queryClient = useQueryClient();
 
-  const [filters, setFilters] = useState<CruscottoFiltersState>({
-    datePreset: "last30",
-    dateFrom: subDays(new Date(), 30),
-    dateTo: new Date(),
-    assignedUserIds: [],
-    sources: [],
-    pipelineId: null,
-    statusId: null,
-  });
-
-  const dateRange = useMemo(() => getDateRange(filters.datePreset, filters.dateFrom, filters.dateTo), [filters.datePreset, filters.dateFrom, filters.dateTo]);
+  // Il periodo è quello scelto in cima, comune alle quattro dashboard (23/12/2026).
+  const periodo = usePeriodoCruscotti();
+  const dateRange = useMemo(() => ({ from: periodo.da, to: periodo.a }), [periodo.da, periodo.a]);
   // Il periodo in giorni di calendario italiani, e il precedente della stessa durata.
   // In giorni, non in millisecondi: col cambio dell'ora (25 ottobre) una
   // durata in millisecondi spostava l'inizio del periodo precedente di un giorno.
@@ -254,15 +211,15 @@ export function useCruscottoData() {
   // periodo, per un numero che nessun riquadro mostra.
   const [serveMarketing, setServeMarketing] = useState(false);
   const { data: marketingData, isLoading: marketingLoading, error: marketingError } = useQuery({
-    queryKey: queryKeys.cruscotto.marketing(companyId, dateRange.from.toISOString(), dateRange.to.toISOString(), filters.assignedUserIds, filters.sources, filters.pipelineId),
+    queryKey: queryKeys.cruscotto.marketing(companyId, dateRange.from.toISOString(), dateRange.to.toISOString(), [], [], null),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_marketing_dashboard_stats", {
         p_company_id: companyId!,
         p_date_from: dateRange.from.toISOString(),
         p_date_to: dateRange.to.toISOString(),
-        p_assigned_user_ids: filters.assignedUserIds.length > 0 ? filters.assignedUserIds : null,
-        p_sources: filters.sources.length > 0 ? filters.sources : null,
-        p_pipeline_id: filters.pipelineId,
+        p_assigned_user_ids: null,
+        p_sources: null,
+        p_pipeline_id: null,
       });
       if (error) throw error;
       return data as unknown as DashboardStats;
@@ -318,7 +275,7 @@ export function useCruscottoData() {
 
   const workQuery = useCruscottoWorkOrders(companyId);
   const { data: ticketCount = 0, isLoading: opsLoading, error: opsError } = useQuery({
-    queryKey: [...queryKeys.cruscotto.operations(companyId, filters.statusId), "tickets-non-risolti-v3"],
+    queryKey: [...queryKeys.cruscotto.operations(companyId, null), "tickets-non-risolti-v3"],
     enabled: !!companyId,
     staleTime: 120_000,
     queryFn: async () => {
@@ -331,62 +288,66 @@ export function useCruscottoData() {
   });
 
   const monthStart = format(new Date(new Date().getFullYear(), new Date().getMonth(), 1), "yyyy-MM-dd");
-  const todayDate = format(new Date(), "yyyy-MM-dd");
+  // 23/12/2026: qui si leggeva anche l'incassato del mese, che in pagina stava accanto a quello
+  // del periodo scelto e a quello del grafico: tre «Incassato» diversi. Ne resta uno, del periodo.
   const collectionsQuery = useQuery({
-    queryKey: ["cruscotto", "recorded-income-v1", companyId, monthStart, todayDate],
+    queryKey: ["cruscotto", "rate-senza-data-v1", companyId],
     enabled: !!companyId,
     staleTime: 120_000,
     queryFn: async () => {
-      if (!companyId) throw new Error("Azienda non selezionata");
-      // Incassato del mese dal database: il saldo pagato conta per il suo residuo, come nella scheda.
-      const [incassato, undated] = await Promise.all([
-        // 08/11/2026: l'azienda va passata. La versione senza leggeva get_my_company_id():
-        // con due schede su due aziende, l'incassato era di quella scelta per ultima.
-        (supabase as any).rpc("incassato_rate_periodo", { p_company_id: companyId, p_da: monthStart, p_a: todayDate }) as Promise<{ data: number | null; error: unknown }>,
-        // rate pagate senza data: il cestino non conta (rate_incassi lo esclude).
-        // 14/11/2026: una funzione che conta sulle sole rate dell'azienda; la vista
-        // delle rate calcolava i diritti su tutte le rate del database (2,5 s).
-        (supabase as any).rpc("cruscotto_rate_pagate_senza_data", { p_company_id: companyId }) as Promise<{ data: number | null; error: unknown }>,
-      ]);
-      if (incassato.error) throw incassato.error;
-      if (undated.error) throw undated.error;
-      return { amount: safeNumber(incassato.data), undated: safeNumber(undated.data) };
+      // rate pagate senza data: il cestino non conta (rate_incassi lo esclude).
+      // 14/11/2026: una funzione che conta sulle sole rate dell'azienda; la vista
+      // delle rate calcolava i diritti su tutte le rate del database (2,5 s).
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data, error } = await (supabase as any).rpc("cruscotto_rate_pagate_senza_data", { p_company_id: companyId });
+      if (error) throw error;
+      return { undated: safeNumber(data) };
     },
   });
 
+  // Il venduto (23/12/2026): UNA lettura per il periodo, per quello prima e per i dodici mesi del
+  // grafico, con la formula della pagina Commesse (IVA inclusa). Parte da undici mesi fa, o da
+  // prima se il periodo scelto è più lontano.
+  const inizioPeriodoPrima = useMemo(() => startOfDay(subDays(dateRange.from, periodoGiorni.giorni)), [dateRange.from, periodoGiorni.giorni]);
+  const dalVenduto = useMemo(() => {
+    const oggiOra = new Date();
+    const undiciMesiFa = new Date(oggiOra.getFullYear(), oggiOra.getMonth() - 11, 1);
+    return inizioPeriodoPrima < undiciMesiFa ? inizioPeriodoPrima : undiciMesiFa;
+  }, [inizioPeriodoPrima]);
+  const vendutoQuery = useQuery({
+    queryKey: ["cruscotto", "venduto-commesse-v1", companyId, format(dalVenduto, "yyyy-MM-dd")],
+    enabled: !!companyId,
+    staleTime: STALE_LETTURE_CONDIVISE,
+    queryFn: () => leggiVendutoCommesse(companyId!, dalVenduto),
+  });
+  const vendutoPeriodo = useMemo(() => vendutoFra(vendutoQuery.data ?? [], dateRange.from, dateRange.to), [vendutoQuery.data, dateRange]);
+  const vendutoPrima = useMemo(
+    () => vendutoFra(vendutoQuery.data ?? [], inizioPeriodoPrima, new Date(startOfDay(dateRange.from).getTime() - 1)),
+    [vendutoQuery.data, inizioPeriodoPrima, dateRange.from],
+  );
+  const vendutoMesi = useMemo(() => (vendutoQuery.data ? vendutoPerMese(vendutoQuery.data, new Date()) : null), [vendutoQuery.data]);
+  // Le commesse degli ultimi dodici mesi, gli stessi del grafico: su queste si calcola il margine.
+  const commesseAnno = useMemo(() => {
+    const adesso = new Date();
+    return vendutoFra(vendutoQuery.data ?? [], new Date(adesso.getFullYear(), adesso.getMonth() - 11, 1), adesso).ids;
+  }, [vendutoQuery.data]);
+
   // Merge ops + payments via useMemo (no waterfall)
   const opsData = useMemo<OperationsData>(() => {
-    const open = (workQuery.data ?? []).filter(o => o.work_state === "open" && (!filters.statusId || o.current_status_id === filters.statusId));
+    const open = (workQuery.data ?? []).filter(o => o.work_state === "open");
     const base = { totalOrders: workQuery.data?.length ?? 0, completedOrders: (workQuery.data ?? []).filter(o => o.work_state === "completed").length, supportOrders: (workQuery.data ?? []).filter(o => o.work_state === "support").length, activeOrders: open.length, lateOrders: open.filter(o => isLateWork(o)).length, openTickets: ticketCount };
     const rateScadute = scadutoRate(paymentsData ?? [], giornoLocale());
     return { ...base, overduePayments: rateScadute.quante, overdueAmount: rateScadute.importo };
-  }, [workQuery.data, ticketCount, filters.statusId, paymentsData]);
+  }, [workQuery.data, ticketCount, paymentsData]);
 
   // Le stesse rate dello «Scaduto da incassare» in cima, divise per età
   const scaduto = useMemo(() => scadutoPerEta(paymentsData ?? [], format(new Date(), "yyyy-MM-dd")), [paymentsData]);
 
   // Finance data
   const { data: rawFinanceData, isLoading: financeLoading, error: financeError } = useQuery({
-    queryKey: [...queryKeys.cruscotto.finance(companyId, dateRange.from.toISOString(), dateRange.to.toISOString()), "scheduled-month-v2"],
+    queryKey: [...queryKeys.cruscotto.finance(companyId, dateRange.from.toISOString(), dateRange.to.toISOString()), "incassato-e-costi-v3"],
     queryFn: async () => {
-      const dateFromStr = dateRange.from.toISOString();
-      const dateToStr = dateRange.to.toISOString();
-      const prevFromStr = startOfDay(subDays(dateRange.from, periodoGiorni.giorni)).toISOString();
-      const prevToStr = new Date(startOfDay(dateRange.from).getTime() - 1).toISOString();
-
-      const [currentOrdersRes, prevOrdersRes, costsRes, collectedInPeriod, collectedPrevPeriod] = await Promise.all([
-        readAllOrderRows<OrderCostRow>((from, to) => supabase.from("orders")
-          .select("id, total_amount")
-          .eq("company_id", companyId!)
-          .is("deleted_at", null)
-          .gte("created_at", dateFromStr).lte("created_at", dateToStr)
-          .order("id").range(from, to)),
-        readAllOrderRows<OrderCostRow>((from, to) => supabase.from("orders")
-          .select("id, total_amount")
-          .eq("company_id", companyId!)
-          .is("deleted_at", null)
-          .gte("created_at", prevFromStr).lte("created_at", prevToStr)
-          .order("id").range(from, to)),
+      const [costsRes, collectedInPeriod, collectedPrevPeriod] = await Promise.all([
         // 14/11/2026: fuori i costi delle commesse nel cestino (entravano nel debito ma non nella cassa dei 12 mesi).
         Promise.all([leggiCostiDaPagare(), leggiCommesseCestinate()]).then(([costi, cestinate]) => {
           const fuori = new Set(cestinate.map((o) => o.id));
@@ -396,32 +357,7 @@ export function useCruscottoData() {
         leggiIncassato(periodoGiorni.da, periodoGiorni.a),
         leggiIncassato(periodoGiorni.prevDa, periodoGiorni.prevA),
       ]);
-
-      // Margine dalla vista condivisa v_ordine_marginalita, sulle sole commesse
-      // del periodo (quelle lette sopra, non cestinate): la vista non filtra il cestino.
-      // 14/11/2026: economia_commesse sui soli id (la vista rifaceva tutte le commesse).
-      const marginiDi = (orders: OrderCostRow[]): Promise<RigaMargineCommessa[]> =>
-        leggiEconomiaCommesse<RigaMargineCommessa>(orders.map(o => o.id));
-      const [marginiCorrenti, marginiPrecedenti] = await Promise.all([marginiDi(currentOrdersRes), marginiDi(prevOrdersRes)]);
-
-      // Venduto = contratto più varianti approvate, come il preventivo totale della scheda commessa.
-      const calc = (orders: OrderCostRow[], margini: Array<RigaMargineCommessa & { variazioni_approvate?: number | null }>) => ({
-        revenue: orders.reduce((s, o) => s + safeNumber(o.total_amount), 0)
-          + margini.reduce((s, m) => s + safeNumber(m.variazioni_approvate), 0),
-        margin: margineCommesseNelPeriodo(margini),
-        copertura: copertura(margini),
-      });
-
-      const curr = calc(currentOrdersRes, marginiCorrenti);
-      const prev = calc(prevOrdersRes, marginiPrecedenti);
-
       return {
-        revenueThisMonth: curr.revenue,
-        revenuePrevMonth: prev.revenue,
-        marginThisMonth: curr.margin,
-        marginPrevMonth: prev.margin,
-        marginOrdersWithCosts: curr.copertura.conCosti,
-        marginOrdersWithoutCosts: curr.copertura.senzaCosti,
         costs: costsRes,
         supplierDebt: costsRes.reduce((sum, cost) => sum + registeredCostAmount(cost), 0),
         collectedInPeriod,
@@ -438,12 +374,9 @@ export function useCruscottoData() {
     // Crediti arretrati senza la rata della finanziaria (come «Rate scadute»); nel mese entra.
     const flows = scheduledMonthFlows((paymentsData ?? []).filter(r => !r.finanziamento || (r.expected_date ?? "") >= monthStart), base?.costs ?? []);
     return {
-      revenueThisMonth: base?.revenueThisMonth ?? 0,
-      revenuePrevMonth: base?.revenuePrevMonth ?? 0,
-      marginThisMonth: base?.marginThisMonth ?? 0,
-      marginPrevMonth: base?.marginPrevMonth ?? 0,
-      marginOrdersWithCosts: base?.marginOrdersWithCosts ?? 0,
-      marginOrdersWithoutCosts: base?.marginOrdersWithoutCosts ?? 0,
+      revenueThisMonth: vendutoPeriodo.importo,
+      revenuePrevMonth: vendutoPrima.importo,
+      revenueCount: vendutoPeriodo.quante,
       cashFlowNet: flows.net,
       thisMonthIncome: flows.incoming,
       thisMonthOutflow: flows.outgoing,
@@ -451,13 +384,12 @@ export function useCruscottoData() {
       collectedUndatedCount: collectionsQuery.data?.undated ?? 0,
       priorReceivables: flows.priorReceivables,
       priorPayables: flows.priorPayables,
-      collectedThisMonth: collectionsQuery.data?.amount ?? null,
       collectedInPeriod: base?.collectedInPeriod ?? 0,
       collectedPrevPeriod: base?.collectedPrevPeriod ?? 0,
       pendingRevenue: (paymentsData ?? []).reduce((sum, row) => sum + Math.max(0, safeNumber(row.amount)), 0),
       supplierDebt: base?.supplierDebt ?? 0,
     };
-  }, [rawFinanceData, paymentsData, collectionsQuery.data, monthStart]);
+  }, [rawFinanceData, vendutoPeriodo, vendutoPrima, paymentsData, collectionsQuery.data, monthStart]);
 
   // Company targets/thresholds
   const { data: companyTargets, error: targetsError } = useQuery({
@@ -501,7 +433,7 @@ export function useCruscottoData() {
   // Da pagare ai fornitori nei prossimi 7 giorni e rate scadute (il ripiego dello scaduto).
   // 18/12/2026: qui si leggevano anche lead, appuntamenti e costi pagati del periodo (tre
   // richieste più le commesse archiviate, rifatte a ogni cambio di filtro) che nessun riquadro
-  // mostrava. Venduto e incassato sono quelli del riquadro «Numeri del periodo» (una regola sola).
+  // mostrava.
   const oggi = giornoLocale();
   const { data: rawTodayData, isLoading: todayLoading, error: todayError } = useQuery({
     queryKey: [...queryKeys.cruscotto.today(companyId, oggi, oggi), "scadenze-7-giorni-v4"],
@@ -529,92 +461,16 @@ export function useCruscottoData() {
       };
     },
   });
-  const todayData = useMemo<TodayData | null>(() => rawTodayData ? {
-    ...rawTodayData,
-    revenueInRange: financeData.revenueThisMonth,
-    collectedInRange: financeData.collectedInPeriod ?? 0,
-  } : null, [rawTodayData, financeData.revenueThisMonth, financeData.collectedInPeriod]);
-
-  // Cash flow forecast + revenue by period
-  const { data: cashFlowForecast, isLoading: forecastLoading, error: forecastError } = useQuery<CashFlowForecastData>({
-    queryKey: queryKeys.cruscotto.cashFlowForecast(companyId),
-    enabled: !!companyId,
-    staleTime: 300_000,
-    queryFn: async () => {
-      const now = new Date();
-      const todayStr = format(now, "yyyy-MM-dd");
-      const in30 = format(addDays(now, 30), "yyyy-MM-dd");
-      const in60 = format(addDays(now, 60), "yyyy-MM-dd");
-      const in90 = format(addDays(now, 90), "yyyy-MM-dd");
-
-      const tutte = await leggiRate();
-      const all = tutte.filter((i): i is InstallmentRow & { expected_date: string } =>
-        !!i.expected_date && i.expected_date >= todayStr && i.expected_date <= in90);
-      // 14/11/2026: il credito senza data non si vedeva da nessuna parte (Demo 2: 5,2M €).
-      const senzaData = tutte.filter((i) => !i.expected_date && !i.finanziamento && i.amount > 0);
-      const incoming30 = all.filter(i => i.expected_date <= in30).reduce((s, i) => s + i.amount, 0);
-      const incoming60 = all.filter(i => i.expected_date <= in60).reduce((s, i) => s + i.amount, 0);
-      const incoming90 = all.reduce((s, i) => s + i.amount, 0);
-
-      // istanti in ora italiana: «…-01-01T00:00:00» senza fuso il database lo leggeva in UTC
-      const yearStart = new Date(now.getFullYear(), 0, 1).toISOString();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-      const quarterStart = new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1).toISOString();
-
-      // Venduto dell'anno, del trimestre e del mese: contratto più varianti approvate,
-      // come il riquadro «Venduto» (una lettura sola, a pagine).
-      const [ordiniAnno, variantiAnno] = await Promise.all([
-        readAllOrderRows<{ id: string; total_amount: number | null; created_at: string }>((from, to) => supabase
-          .from("orders").select("id, total_amount, created_at").eq("company_id", companyId!).is("deleted_at", null)
-          .gte("created_at", yearStart).order("id").range(from, to)),
-        readAllOrderRows<{ order_id: string; impatto_economico: number | null }>((from, to) => supabase
-          .from("ordini_variazione").select("id, order_id, impatto_economico, order:orders!inner(created_at, deleted_at)")
-          .eq("company_id", companyId!).eq("status", "approvato")
-          .gte("order.created_at", yearStart).is("order.deleted_at", null)
-          .order("id").range(from, to) as unknown as PromiseLike<{ data: { order_id: string; impatto_economico: number | null }[] | null; error: unknown }>),
-      ]);
-      const variantiPerCommessa = new Map<string, number>();
-      for (const v of variantiAnno) variantiPerCommessa.set(v.order_id, (variantiPerCommessa.get(v.order_id) ?? 0) + safeNumber(v.impatto_economico));
-      // 08/11/2026: fino a oggi. Una commessa con data di creazione futura (Ke Bei,
-      // 19/12) entrava nel venduto del mese.
-      const adesso = now.toISOString();
-      const venduto = (dal: string) => ordiniAnno
-        .filter(o => o.created_at >= dal && o.created_at <= adesso)
-        .reduce((s, o) => s + safeNumber(o.total_amount) + (variantiPerCommessa.get(o.id) ?? 0), 0);
-
-      return {
-        incoming30,
-        incoming60,
-        incoming90,
-        daPianificare: senzaData.reduce((s, i) => s + i.amount, 0),
-        daPianificareRate: senzaData.length,
-        ytdRevenue: venduto(yearStart),
-        monthRevenue: venduto(monthStart),
-        quarterRevenue: venduto(quarterStart),
-      };
-    },
-  });
-
-  const updateFilters = useCallback((partial: Partial<CruscottoFiltersState>) => {
-    setFilters((prev: CruscottoFiltersState) => {
-      const next = { ...prev, ...partial };
-      if (partial.datePreset && partial.datePreset !== "custom") {
-        const range = getDateRange(partial.datePreset);
-        next.dateFrom = range.from;
-        next.dateTo = range.to;
-      }
-      return next;
-    });
-  }, []);
+  const todayData: TodayData | null = rawTodayData ?? null;
 
   // «Ci sono contatti?» serve solo se, a letture finite e senza errori, l'azienda non ha né
   // commesse né venduto né costi né crediti né incassi: lo stesso controllo della pagina.
-  const restoCaricato = !(paymentsLoading || collectionsQuery.isLoading || workQuery.isLoading || opsLoading || financeLoading || todayLoading || forecastLoading);
+  const restoCaricato = !(paymentsLoading || collectionsQuery.isLoading || workQuery.isLoading || opsLoading || financeLoading || vendutoQuery.isLoading || todayLoading);
   const restoVuoto = !!companyId && restoCaricato
     && !((workQuery.data?.length ?? 0) > 0 || financeData.revenueThisMonth > 0)
     && !(financeData.supplierDebt > 0 || financeData.thisMonthOutflow > 0)
     && financeData.pendingRevenue === 0
-    && !(financeData.collectedThisMonth ?? 0);
+    && !(financeData.collectedInPeriod ?? 0);
   if (restoVuoto && !serveMarketing) setServeMarketing(true);
 
   const firstError =
@@ -624,9 +480,9 @@ export function useCruscottoData() {
     paymentsError ||
     opsError ||
     financeError ||
+    vendutoQuery.error ||
     targetsError ||
     todayError ||
-    forecastError ||
     null;
 
   return {
@@ -635,16 +491,19 @@ export function useCruscottoData() {
     scaduto,
     workOrders: workQuery.data ?? [],
     finance: financeData,
+    /** Venduto per mese («2026-12» → importo, IVA inclusa) degli ultimi dodici mesi; null finché non è letto. */
+    vendutoMesi,
+    commesseAnno,
+    /** Le commesse che fanno l'acquisito del periodo, con l'importo già calcolato. */
+    acquisitoPeriodo: vendutoPeriodo.righe,
+    vendutoError: vendutoQuery.error,
     financeError: financeError || paymentsError || collectionsQuery.error,
     operationsError: workQuery.error || opsError || paymentsError,
     todayError,
     weeklyAgenda,
     companyTargets: companyTargets || null,
     todayData,
-    cashFlowForecast: cashFlowForecast ?? null,
-    isLoading: paymentsLoading || collectionsQuery.isLoading || workQuery.isLoading || marketingLoading || opsLoading || financeLoading || todayLoading || forecastLoading,
+    isLoading: paymentsLoading || collectionsQuery.isLoading || workQuery.isLoading || marketingLoading || opsLoading || financeLoading || vendutoQuery.isLoading || todayLoading,
     error: firstError as Error | null,
-    filters,
-    updateFilters,
   };
 }

@@ -14,6 +14,7 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { Button } from "@/components/ui/button";
 import { PiedePreventivatore, StatoDelSalvataggio } from "@/components/preventivatore/PiedePreventivatore";
 import { BarraFasi } from "@/components/preventivatore/BarraFasi";
@@ -54,7 +55,8 @@ export function FvTabBar({ tabs, current, completed, allowJumpForward, onSelect,
     className={cn("sticky top-0 z-30", className)} ariaLabel="Fasi del preventivo fotovoltaico"
     passi={tabs.map(t => ({key:String(t.num),label:t.label,breve:t.breve}))}
     corrente={String(current)} completati={new Set([...completed].map(String))}
-    bloccati={new Set(tabs.filter(t => !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === tabs.find(next=>next.num>current)?.num)).map(t => String(t.num)))}
+    // Aperta anche la fase dopo una già fatta: chi torna indietro a correggere rientra da dov'era.
+    bloccati={new Set(tabs.filter((t, i) => !(completed.has(t.num) || t.num <= current || allowJumpForward || t.num === tabs.find(next=>next.num>current)?.num || (i > 0 && completed.has(tabs[i - 1].num)))).map(t => String(t.num)))}
     onSelect={key => onSelect(Number(key))} totale={totale} destra={destra} />;
 }
 
@@ -75,6 +77,8 @@ interface FvPageHeaderProps {
   chips?: ReactNode;
   /** Stringa info ultima modifica */
   lastModified?: string;
+  /** Da telefono: la freccia accanto al titolo, con lo stesso effetto di «Salva e chiudi». */
+  indietro?: { etichetta: string; onClick: () => void };
 }
 
 export function FvPageHeader({
@@ -85,13 +89,17 @@ export function FvPageHeader({
   actions,
   chips,
   lastModified,
+  indietro,
 }: FvPageHeaderProps) {
-  return <QuotePageHeader compatta
+  const telefono = useIsMobile();
+  // Il percorso è a filo dello schermo: da telefono la testata riprende il margine delle altre pagine.
+  return <div className="max-md:px-3 max-md:pb-2 max-md:pt-3 md:contents"><QuotePageHeader compatta
+    leading={telefono && indietro ? <button type="button" aria-label={indietro.etichetta} onClick={indietro.onClick} /> : undefined}
     className="rounded-none border-0 border-b px-3 shadow-none sm:px-6"
     title={title} subtitle={subtitle} numero={numero}
     stato={stato && <span className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-orange-700">{stato}</span>}
     chips={<span className="contents max-md:hidden">{chips}</span>}
-    lastModified={lastModified} actions={actions} />;
+    lastModified={lastModified} actions={actions} /></div>;
 }
 
 // ─── PANNELLO STEP (titolo + sottotitolo dei contenuti) ───────────────────────

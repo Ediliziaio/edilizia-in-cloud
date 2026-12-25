@@ -16,8 +16,7 @@
  * il gestionale (fatture del mese, o vendite chiuse nel CRM) e viene proposta;
  * i clienti a scaglioni progressivi hanno una riga sola, calcolata a scaglioni.
  *
- * Si puo' rieseguire: l'upsert su (service_client_id, periodo) aggiorna la riga
- * del mese invece di crearne un'altra, cosi' correggere una base non produce
+ * Si puo' rieseguire: una riga gia' registrata si aggiorna, e solo se corretta, cosi' correggere una base non produce
  * doppioni nel fatturato.
  */
 import { useMemo, useState } from "react";
@@ -31,27 +30,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, CalendarCheck, CheckCircle2, Sparkles } from "lucide-react";
-import type { ProvRiga } from "./ServiceBillingsDialog";
+import { AlertTriangle, Loader2, CalendarCheck, CheckCircle2, Sparkles } from "lucide-react";
+import { eur, oggiLocale } from "./formatoServizi";
+import { leggiTutto } from "./letturaServizi";
+import { RIGA_SCAGLIONI, daProporreNelMese, importoRiga, rigaScaglioniVuota, statoIncasso, type ProvRiga } from "./contiServizi";
+import { messaggioErrore } from "@/lib/messaggioErrore";
 import {
-  aliquotaEffettiva, leggiMese, meseLeggibile, normalizzaScaglioni, provvigioneAScaglioni, type ClienteMarketing, type Scaglione,
+  leggiMese, meseLeggibile, normalizzaScaglioni, type ClienteMarketing, type Scaglione,
 } from "@/components/admin/clienti-marketing/provvigioni";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const sb = () => supabase as any;
 
-// useGrouping esplicito (booleano, non la stringa "always" che TS non accetta):
-// il default CLDR italiano non raggruppa le migliaia sotto i 5 numeri, quindi
-// 2500 e 99500 uno sotto l'altro sembrerebbero formattati male.
-const eur = (n: number) =>
-  new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true })
-    .format(Math.round(n || 0));
-
 const fromMonthInput = (m: string) => `${m}-01`;
-const meseCorrente = () => new Date().toISOString().slice(0, 7);
-
-/** La riga «a scaglioni» di un cliente Marketing Edile: una sola, sul venduto del mese. */
-const RIGA_SCAGLIONI = "scaglioni";
+const meseCorrente = () => oggiLocale().slice(0, 7);
 
 interface ClienteAttivo {
   id: string;
@@ -60,6 +52,8 @@ interface ClienteAttivo {
   importo: number | null;
   ricorrenza: string | null;
   commerciale: string | null;
+  stato: string;
+  data_inizio: string | null;
   product_line_id: string;
   provvigione_scaglioni: unknown;
 }
@@ -73,27 +67,24 @@ interface DatiMese {
   clienti: ClienteAttivo[];
   lines: CommLine[];
   esistenti: BillingEsistente[];
-  giaAddebitati: Set<string>;
+  /** contratto → i mesi già registrati */
+  registrati: Map<string, string[]>;
   suggeriti: Map<string, Suggerimento>;
+  /** il venduto del gestionale non è arrivato: le basi vanno scritte a mano */
+  senzaSuggerimenti: boolean;
 }
 
 /** Riga in lavorazione nella schermata di chiusura. */
 interface RigaMese {
   cliente: ClienteAttivo;
   esisteGia: boolean;
+  /** toccata a mano: solo così una riga già registrata si riscrive */
+  cambiata: boolean;
   incassatoEsistente: number;
   righe: ProvRiga[];      // solo per i clienti a provvigione
   scaglioni: Scaglione[]; // solo per i clienti a scaglioni progressivi
   suggerimento: Suggerimento | null;
   dovuto: number;
-}
-
-/** L'importo di una riga di provvigione a partire dalla sua base. */
-function importoRiga(rg: ProvRiga, base_valore: number, scaglioni: Scaglione[]): ProvRiga {
-  if (rg.line_id === RIGA_SCAGLIONI) {
-    return { ...rg, base_valore, percentuale: aliquotaEffettiva(base_valore, scaglioni), importo: provvigioneAScaglioni(base_valore, scaglioni) };
-  }
-  return { ...rg, base_valore, importo: Math.round((base_valore * rg.percentuale) / 100) };
 }
 
 /**
@@ -102,41 +93,36 @@ function importoRiga(rg: ProvRiga, base_valore: number, scaglioni: Scaglione[]):
  * ricominciare da capo; per le righe nuove entra il venduto proposto dal
  * gestionale.
  */
-function costruisciRighe(data: DatiMese): RigaMese[] {
+function costruisciRighe(data: DatiMese, periodo: string): RigaMese[] {
   const perCliente = new Map(data.esistenti.map((e) => [e.service_client_id, e]));
   return data.clienti
-    // Un una-tantum si addebita una volta e basta: se e' gia' stato
-    // fatturato in un mese qualsiasi non deve ripresentarsi ogni chiusura,
-    // altrimenti un corso venduto a marzo continuerebbe a produrre un
-    // dovuto ad aprile, maggio, giugno.
-    .filter((c) => {
-      const unaTantum = c.billing_model === "una_tantum" || c.ricorrenza === "una_tantum";
-      if (!unaTantum) return true;
-      return !data.giaAddebitati.has(c.id) || perCliente.has(c.id);
-    })
+    // Una-tantum una volta sola, annuali una volta per anno contrattuale.
+    .filter((c) => daProporreNelMese(c, periodo, data.registrati.get(c.id) ?? []))
     .map((c) => {
       const esistente = perCliente.get(c.id);
       const isProv = c.billing_model === "provvigione";
       const suoi = data.lines.filter((l) => l.service_client_id === c.id);
       const scaglioni = isProv ? normalizzaScaglioni(c.provvigione_scaglioni) : [];
       const sugg = data.suggeriti.get(c.id) ?? null;
-      const baseProposta = (base: string) => (sugg && base === "fatturato" ? sugg.venduto : 0);
+      const baseProposta = (base: string) => (sugg && !esistente && base === "fatturato" ? sugg.venduto : 0);
       const righeProv: ProvRiga[] = isProv
         ? (esistente?.righe_provvigione?.length
             ? esistente.righe_provvigione
             : scaglioni.length
-              ? [importoRiga({ line_id: RIGA_SCAGLIONI, etichetta: "Provvigione a scaglioni", base: "fatturato", base_valore: 0, percentuale: 0, importo: 0 }, baseProposta("fatturato"), scaglioni)]
+              ? [importoRiga(rigaScaglioniVuota(), baseProposta("fatturato"), scaglioni)]
               : suoi.map((l) => importoRiga({
                   line_id: l.id, etichetta: l.etichetta ?? "", base: l.base,
                   base_valore: 0, percentuale: Number(l.percentuale) || 0, importo: 0,
                 }, baseProposta(l.base), scaglioni)))
         : [];
-      const dovuto = isProv
+      // Un mese già registrato vale quello che c'è scritto, anche a mano o a zero.
+      const dovuto = isProv && !esistente
         ? righeProv.reduce((s, r) => s + (Number(r.importo) || 0), 0)
         : Number(esistente?.importo_dovuto ?? c.importo ?? 0);
       return {
         cliente: c,
         esisteGia: !!esistente,
+        cambiata: false,
         incassatoEsistente: Number(esistente?.importo_incassato ?? 0),
         righe: righeProv,
         scaglioni,
@@ -158,24 +144,35 @@ export function ChiusuraMeseDialog({ open, onOpenChange, nomiServizi }: Props) {
 
   // Clienti attivi + le loro righe di provvigione + gli incassi gia' presenti
   // per il mese scelto (per non sovrascrivere quello che hai gia' incassato).
-  const { data, isLoading, dataUpdatedAt } = useQuery({
+  const { data, isLoading, isError, isFetching, error, refetch, dataUpdatedAt } = useQuery({
     queryKey: ["chiusura-mese", periodo],
-    enabled: open,
+    enabled: open && !!mese,
     // Le basi si scrivono a mano: un cambio di finestra non deve rifare la schermata.
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    // A ogni apertura si rilegge: nel frattempo può essere entrato un pagamento.
+    staleTime: 0,
     queryFn: async (): Promise<DatiMese> => {
       const [cli, lines, esistenti, storico, riepilogo] = await Promise.all([
         sb().from("aedix_service_clients")
-          .select("id,cliente_nome,billing_model,importo,ricorrenza,commerciale,product_line_id,provvigione_scaglioni")
+          .select("id,cliente_nome,billing_model,importo,ricorrenza,commerciale,stato,data_inizio,product_line_id,provvigione_scaglioni")
           .eq("stato", "attivo").order("cliente_nome"),
         sb().from("aedix_service_commission_lines").select("id,service_client_id,etichetta,base,percentuale").eq("attivo", true).order("ordine"),
         sb().from("aedix_service_billings").select("service_client_id,importo_dovuto,importo_incassato,righe_provvigione").eq("periodo", periodo),
-        // Chi e' gia' stato addebitato almeno una volta, in qualunque mese.
-        sb().from("aedix_service_billings").select("service_client_id"),
+        // In quali mesi e' gia' stato addebitato ogni contratto.
+        leggiTutto<{ service_client_id: string; periodo: string }>("aedix_service_billings", "service_client_id,periodo"),
         // Per i clienti marketing collegati a un'azienda il venduto del mese lo
         // sa gia' il gestionale (fatture, o vendite chiuse nel CRM): si propone.
         sb().rpc("admin_clienti_marketing_riepilogo", { p_mese: periodo }),
       ]);
+      // Una lettura fallita non è «nessun dato»: andare avanti vorrebbe dire
+      // riproporre importi già registrati. Solo il venduto proposto è facoltativo.
+      const fallita = cli.error ?? lines.error ?? esistenti.error;
+      if (fallita) throw fallita;
+      const registrati = new Map<string, string[]>();
+      for (const b of storico) {
+        registrati.set(b.service_client_id, [...(registrati.get(b.service_client_id) ?? []), b.periodo]);
+      }
       const suggeriti = new Map<string, Suggerimento>();
       for (const r of (riepilogo.data ?? []) as ClienteMarketing[]) {
         const l = leggiMese({ ...r, fatturato_mese: r.fatturato_mese == null ? null : Number(r.fatturato_mese), valore_vinto_mese: Number(r.valore_vinto_mese) || 0 }, false);
@@ -185,8 +182,9 @@ export function ChiusuraMeseDialog({ open, onOpenChange, nomiServizi }: Props) {
         clienti: (cli.data ?? []) as ClienteAttivo[],
         lines: (lines.data ?? []) as CommLine[],
         esistenti: (esistenti.data ?? []) as BillingEsistente[],
-        giaAddebitati: new Set(((storico.data ?? []) as { service_client_id: string }[]).map((b) => b.service_client_id)),
+        registrati,
         suggeriti,
+        senzaSuggerimenti: !!riepilogo.error,
       };
     },
   });
@@ -199,16 +197,22 @@ export function ChiusuraMeseDialog({ open, onOpenChange, nomiServizi }: Props) {
             <CalendarCheck className="h-4 w-4" /> Chiudi il mese
           </DialogTitle>
           <DialogDescription>
-            Registra in un colpo solo quanto ti devono tutti i clienti-servizio attivi.
+            Registra in un colpo solo quanto ti devono tutti i contratti attivi. Gli incassi già segnati non cambiano.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-1.5 border-b pb-3">
-          <Label className="text-xs text-muted-foreground">Mese</Label>
-          <Input type="month" value={mese} onChange={(e) => setMese(e.target.value)} className="w-[160px]" />
+        <div className="flex items-center gap-2">
+          <Label htmlFor="mese-chiusura" className="text-xs text-muted-foreground">Mese</Label>
+          <Input id="mese-chiusura" type="month" value={mese} onChange={(e) => setMese(e.target.value)} className="h-8 w-[160px]" />
         </div>
 
-        {isLoading || !data ? (
+        {!mese ? <p className="py-8 text-center text-sm text-muted-foreground">Scegli il mese da chiudere.</p> : isError ? (
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <AlertTriangle className="h-8 w-8 text-orange-500/60" />
+            <p className="text-sm text-muted-foreground">Non riesco a leggere i dati del mese: {messaggioErrore(error)}</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>Riprova</Button>
+          </div>
+        ) : isLoading || isFetching || !data ? (
           <div className="flex items-center justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
         ) : (
           // La chiave rimonta la schermata a ogni mese e a ogni lettura nuova dei
@@ -222,50 +226,67 @@ export function ChiusuraMeseDialog({ open, onOpenChange, nomiServizi }: Props) {
 
 function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: DatiMese; periodo: string; nomiServizi: Map<string, string>; onOpenChange: (open: boolean) => void }) {
   const qc = useQueryClient();
-  const [righe, setRighe] = useState<RigaMese[]>(() => costruisciRighe(data));
+  const [righe, setRighe] = useState<RigaMese[]>(() => costruisciRighe(data, periodo));
 
   const aggiornaBase = (idxCliente: number, idxRiga: number, base_valore: number) =>
     setRighe((prev) => prev.map((r, i) => {
       if (i !== idxCliente) return r;
       const nuove = r.righe.map((rg, j) => (j === idxRiga ? importoRiga(rg, base_valore, r.scaglioni) : rg));
-      return { ...r, righe: nuove, dovuto: nuove.reduce((s, rg) => s + rg.importo, 0) };
+      return { ...r, cambiata: true, righe: nuove, dovuto: nuove.reduce((s, rg) => s + rg.importo, 0) };
     }));
 
   const aggiornaDovuto = (idxCliente: number, dovuto: number) =>
-    setRighe((prev) => prev.map((r, i) => (i === idxCliente ? { ...r, dovuto } : r)));
+    setRighe((prev) => prev.map((r, i) => (i === idxCliente ? { ...r, dovuto, cambiata: true } : r)));
 
   const totale = useMemo(() => righe.reduce((s, r) => s + r.dovuto, 0), [righe]);
   const daCompilare = useMemo(
-    () => righe.filter((r) => r.cliente.billing_model === "provvigione" && r.dovuto === 0).length,
+    () => righe.filter((r) => !r.esisteGia && r.dovuto === 0).length,
     [righe],
   );
+
+  const daScrivere = righe.filter((r) => (r.esisteGia ? r.cambiata && r.dovuto >= 0 : r.dovuto > 0));
+  const negativi = righe.some((r) => r.dovuto < 0);
 
   const chiudi = useMutation({
     mutationFn: async () => {
       // Si scrivono solo le righe con un importo: un cliente a provvigione di
       // cui non conosci ancora la base non deve entrare a zero nel fatturato,
       // altrimenti sembra che quel mese non abbia prodotto nulla.
-      const payload = righe
-        .filter((r) => r.dovuto > 0)
+      // Quelle già registrate si riscrivono solo se corrette adesso.
+      const payload = daScrivere
         .map((r) => ({
           service_client_id: r.cliente.id,
           periodo,
           importo_dovuto: r.dovuto,
-          importo_incassato: r.incassatoEsistente,
-          stato: r.incassatoEsistente >= r.dovuto ? "incassato" : "dovuto",
+          // importo_incassato non si manda: chi c'è già tiene il suo, chi è nuovo parte da 0.
+          stato: statoIncasso(r.dovuto, r.incassatoEsistente),
           provvigione_commerciale: r.cliente.commerciale ?? null,
           righe_provvigione: r.cliente.billing_model === "provvigione" ? r.righe : [],
           updated_at: new Date().toISOString(),
         }));
       if (!payload.length) throw new Error("Nessun importo da registrare");
-      const { error } = await sb()
-        .from("aedix_service_billings")
-        .upsert(payload, { onConflict: "service_client_id,periodo" });
-      if (error) throw error;
+      const cambiato = () => new Error("Il mese è stato modificato nel frattempo: ho riletto i dati, ricontrolla e riprova.");
+      const nuove = payload.filter((p) => !daScrivere.some((r) => r.esisteGia && r.cliente.id === p.service_client_id));
+      if (nuove.length) {
+        const { error } = await sb().from("aedix_service_billings").insert(nuove);
+        if (error) throw error.code === "23505" ? cambiato() : error;
+      }
+      // Una riga già registrata tiene commerciale, società e note; e si tocca
+      // solo se l'incassato è ancora quello letto all'apertura.
+      for (const r of daScrivere.filter((x) => x.esisteGia)) {
+        const { data: scritte, error } = await sb().from("aedix_service_billings")
+          .update({
+            importo_dovuto: r.dovuto, stato: statoIncasso(r.dovuto, r.incassatoEsistente), updated_at: new Date().toISOString(),
+            ...(r.cliente.billing_model === "provvigione" ? { righe_provvigione: r.righe } : {}),
+          })
+          .eq("service_client_id", r.cliente.id).eq("periodo", periodo).eq("importo_incassato", r.incassatoEsistente).select("id");
+        if (error) throw error;
+        if (!scritte?.length) throw cambiato();
+      }
       return payload.length;
     },
     onSuccess: (n) => {
-      toast.success(`Mese chiuso su ${n} client${n === 1 ? "e" : "i"}`, {
+      toast.success(`${meseLeggibile(periodo)}: ${n === 1 ? "un contratto registrato" : `${n} contratti registrati`}`, {
         description: "Gli importi sono ora nel Fatturato Servizi.",
       });
       qc.invalidateQueries({ queryKey: ["admin", "service-billings"] });
@@ -275,7 +296,12 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
       qc.invalidateQueries({ queryKey: ["clienti-marketing"] });
       onOpenChange(false);
     },
-    onError: (e: Error) => toast.error("Chiusura non riuscita", { description: e.message }),
+    onError: (e: unknown) => {
+      toast.error("Chiusura non riuscita", { description: messaggioErrore(e) });
+      // Con la rete assente quello che è scritto resta a schermo; se i dati sono cambiati si rileggono.
+      if (e instanceof Error && e.message.startsWith("Il mese è stato modificato")) void qc.invalidateQueries({ queryKey: ["chiusura-mese"] });
+      void qc.invalidateQueries({ queryKey: ["admin", "service-billings-all"] });
+    },
   });
 
   return (
@@ -285,33 +311,35 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
         <span className="text-xl font-semibold tabular-nums">{eur(totale)}</span>
       </div>
 
+      {data.senzaSuggerimenti && (
+        <p className="text-[11px] text-orange-700 dark:text-orange-400">Il venduto dal gestionale non è disponibile adesso: scrivi le basi a mano o riapri più tardi.</p>
+      )}
       {righe.length === 0 ? (
         <div className="py-10 text-center text-sm text-muted-foreground">
-          Nessun cliente-servizio attivo. I clienti nascono da un'opportunità vinta, oppure dal pulsante “Nuovo cliente-servizio”.
+          Nessun contratto da registrare per questo mese.
         </div>
       ) : (
-        <div className="space-y-2">
+        <div className="divide-y rounded-lg border">
           {righe.map((r, i) => {
             const isProv = r.cliente.billing_model === "provvigione";
             return (
-              <div key={r.cliente.id} className="rounded-md border p-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-sm">{r.cliente.cliente_nome}</span>
-                  <Badge variant="outline" className="text-[10px]">
+              <div key={r.cliente.id} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 ${r.esisteGia ? "bg-emerald-500/[0.06]" : ""}`}>
+                <div className="flex min-w-0 flex-1 basis-64 items-center gap-2">
+                  <span className="truncate text-sm font-medium">{r.cliente.cliente_nome}</span>
+                  <Badge variant="outline" className="shrink-0 text-[10px]">
                     {nomiServizi.get(r.cliente.product_line_id) ?? "—"}
                   </Badge>
                   {r.esisteGia && (
-                    <span className="flex items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400">
-                      <CheckCircle2 className="h-3 w-3" /> già registrato
+                    <span className="flex shrink-0 items-center gap-1 text-[10px] text-emerald-700 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3 w-3" /> <span className="max-sm:sr-only">già registrato</span>
                     </span>
                   )}
-                  <span className="ml-auto text-sm font-semibold tabular-nums">{eur(r.dovuto)}</span>
                 </div>
 
                 {isProv ? (
-                  <div className="mt-2 space-y-1.5">
+                  <div className="w-full space-y-1 sm:pl-3">
                     {r.righe.length === 0 ? (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                      <p className="text-[11px] text-orange-700 dark:text-orange-400">
                         Cliente a provvigione senza righe configurate: apri la scheda del cliente e aggiungile.
                       </p>
                     ) : r.righe.map((rg, j) => (
@@ -322,7 +350,7 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
                             : <>{rg.etichetta || "Provvigione"} · {rg.percentuale}% su {rg.base === "incassato" ? "incassato" : "fatturato"}</>}
                         </span>
                         <Input
-                          type="number" className="h-8 w-[130px]" placeholder="base del mese"
+                          type="number" min={0} step="0.01" aria-label={`Venduto del mese di ${r.cliente.cliente_nome}`} className="h-8 w-32" placeholder="venduto"
                           value={rg.base_valore || ""}
                           onChange={(e) => aggiornaBase(i, j, Number(e.target.value))}
                         />
@@ -341,13 +369,13 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
                     )}
                   </div>
                 ) : (
-                  <div className="mt-2 flex items-center gap-2 text-xs">
-                    <span className="text-muted-foreground min-w-[150px]">
+                  <div className="flex items-center gap-2 text-xs">
+                    <span className="text-muted-foreground">
                       {r.cliente.billing_model === "una_tantum" ? "Una-tantum" : "Importo fisso"}
                       {r.cliente.ricorrenza ? ` · ${r.cliente.ricorrenza}` : ""}
                     </span>
                     <Input
-                      type="number" className="h-8 w-[130px]"
+                      type="number" min={0} step="0.01" aria-label={`Importo di ${r.cliente.cliente_nome}`} className="h-8 w-24 text-right"
                       value={r.dovuto || ""}
                       onChange={(e) => aggiornaDovuto(i, Number(e.target.value))}
                     />
@@ -362,13 +390,13 @@ function CorpoChiusura({ data, periodo, nomiServizi, onOpenChange }: { data: Dat
       <DialogFooter className="flex-col items-stretch gap-2 sm:flex-row sm:items-center">
         {daCompilare > 0 && (
           <p className="text-[11px] text-muted-foreground sm:mr-auto">
-            {daCompilare} client{daCompilare === 1 ? "e" : "i"} a provvigione senza base: {daCompilare === 1 ? "verrà escluso" : "verranno esclusi"} da questa chiusura.
+            {daCompilare === 1 ? "Un contratto senza importo resta" : `${daCompilare} contratti senza importo restano`} da registrare.
           </p>
         )}
         <Button variant="outline" onClick={() => onOpenChange(false)}>Annulla</Button>
-        <Button onClick={() => chiudi.mutate()} disabled={chiudi.isPending || totale <= 0}>
+        <Button onClick={() => chiudi.mutate()} disabled={chiudi.isPending || !daScrivere.length || negativi}>
           {chiudi.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Registra {eur(totale)}
+          {daScrivere.length ? `Registra ${daScrivere.length === 1 ? "un contratto" : `${daScrivere.length} contratti`} · ${eur(daScrivere.reduce((s, r) => s + r.dovuto, 0))}` : "Niente da registrare"}
         </Button>
       </DialogFooter>
     </>

@@ -6,8 +6,8 @@ const silvioSource = readFileSync("src/components/silvio/SilvioBellPopover.tsx",
 
 describe("topbar icon distinctness", () => {
   it("keeps changelog and Silvio triggers visually different", () => {
-    expect(changelogSource).toContain("<Megaphone className={cn(\"h-4 w-4\"");
-    expect(changelogSource).not.toContain("<Sparkles className={cn(\"h-4 w-4\"");
+    expect(changelogSource).toContain("<Megaphone className=");
+    expect(changelogSource).not.toContain("<Sparkles className=\"h-[18px]");
     expect(silvioSource).toContain("<Sparkles className={cn(");
   });
 });

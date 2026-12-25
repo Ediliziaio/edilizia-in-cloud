@@ -83,7 +83,7 @@ export function SegnalaProblemaDialog({ mezzoId, companyId, nome, targa, onClose
                 onClick={() => setTipo(t.value)}
                 className={cn(
                   "min-h-[44px] rounded-xl border px-2 text-xs font-semibold transition-colors",
-                  tipo === t.value ? "border-slate-900 bg-slate-900 text-white" : "bg-background text-foreground hover:bg-muted",
+                  tipo === t.value ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-background text-foreground hover:bg-muted",
                 )}
               >
                 {tr(t.label)}

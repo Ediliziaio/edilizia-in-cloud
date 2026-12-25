@@ -1,3 +1,5 @@
+import { useViewPreference } from "@/hooks/useViewPreference";
+import { readSelection, saveSelection } from "@/hooks/useMarketingSelection";
 import { AgendaRichiami } from "@/components/opportunities/AgendaRichiami";
 import { STATUS_OPTIONS } from "@/types/opportunities";
 import { enrichCommercialOpportunities } from "@/lib/commercial/api";
@@ -39,6 +41,7 @@ import {
   filterAndSortOpportunities,
   filtriPerServer, cambiaStatoFiltro, statiPreferiti,
   normalizeOpportunityUrlState,
+  strisciaDallIndirizzo,
   resolveOpportunityPipelineId,
   sanitizeOpportunitySearchTerm,
 } from "@/lib/marketingOpportunities";
@@ -55,7 +58,7 @@ import { OpportunityStatsStrip, type FiltroStrip } from "@/components/opportunit
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { formatCount } from "@/lib/formatters";
 import { CercaConFiltri, GruppoFiltri, PannelloFiltri, PilloleFiltro, SceltaFiltro } from "@/components/mobile/FiltriMobile";
 import { CreateListDialog } from "@/components/marketing/CreateListDialog";
@@ -125,16 +128,17 @@ function MarketingOpportunitiesContent() {
   // contatti. Gli amministratori ce l'hanno sempre; il database lo ricontrolla.
   const { data: pipelines = [], isLoading: loadingPipelines, error: pipelinesError, refetch: refetchPipelines } = usePipelines();
 
+  const [preferredView, rememberView] = useViewPreference<"list" | "kanban">("opportunities.view", "kanban", ["list","kanban"]);
   const { params: urlFilters, setParam: setURLParam, setParams: setURLParams } = useURLFilters({
     selectedPipelineId: { key: "pipeline", defaultValue: "" },
-    viewMode: { key: "view", defaultValue: "kanban" },
+    viewMode: { key: "view", defaultValue: preferredView as string },
     searchInput: { key: "q", defaultValue: "" },
     sortField: { key: "ordina", defaultValue: "created_at" },
     sortDir: { key: "dir", defaultValue: "desc" },
   });
   // I filtri erano già nell'indirizzo: mancava il ritorno dal menu, che va all'indirizzo
   // nudo (26/11/2026). La vista (kanban o elenco) non si ripristina: è una scelta a parte.
-  useOperationalViewMemory("opportunita", ["pipeline", "q", "ordina", "dir"], { restoreView: false });
+  useOperationalViewMemory("opportunita", ["q", "ordina", "dir"], { restoreView: false, nonRicordare: ["pipeline"] });
 
   const normalizedUrlState = useMemo(() => normalizeOpportunityUrlState({
     viewMode: urlFilters.viewMode,
@@ -142,10 +146,17 @@ function MarketingOpportunitiesContent() {
     sortDir: urlFilters.sortDir,
     searchInput: urlFilters.searchInput,
   }), [urlFilters.searchInput, urlFilters.sortDir, urlFilters.sortField, urlFilters.viewMode]);
+  const pipelineKey = companyId && user?.id && !viewAsUserId
+    ? JSON.stringify(["opportunities-pipeline-v1", companyId, user.id]) : null;
   const selectedPipelineId = useMemo(
-    () => resolveOpportunityPipelineId(urlFilters.selectedPipelineId, pipelines),
-    [pipelines, urlFilters.selectedPipelineId]
+    () => resolveOpportunityPipelineId(urlFilters.selectedPipelineId || readSelection(pipelineKey) || "", pipelines),
+    [pipelineKey, pipelines, urlFilters.selectedPipelineId]
   );
+  useEffect(() => {
+    if (!loadingPipelines && !pipelinesError && selectedPipelineId && selectedPipelineId === urlFilters.selectedPipelineId) {
+      saveSelection(pipelineKey, selectedPipelineId);
+    }
+  }, [loadingPipelines, pipelinesError, selectedPipelineId, pipelineKey, urlFilters.selectedPipelineId]);
   const commercialAccess = useCommercialCapabilities(companyId, 'pipeline', selectedPipelineId ? [selectedPipelineId] : []);
   const scrittura = !permissions.isLoading && !permissions.loadError && !permissions.solaLettura && permissions.canEditMarketingOpportunities;
   const canEditOpportunities = scrittura && !!selectedPipelineId && commercialAccess.can(selectedPipelineId, 'edit');
@@ -169,7 +180,7 @@ function MarketingOpportunitiesContent() {
   const viewMode = isMobile ? "list" : normalizedUrlState.viewMode;
   // Mobile: pannello dei filtri dal basso.
   const [filtriMobileAperti, setFiltriMobileAperti] = useState(false);
-  const setViewMode = useCallback((v: "kanban" | "list") => setURLParam("viewMode", v), [setURLParam]);
+  const setViewMode = useCallback((v: "kanban" | "list") => { rememberView(v); setURLParam("viewMode", v); }, [rememberView, setURLParam]);
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Sprint 2: seed filters from drill-down URL params (status, assigned_to, source)
@@ -210,7 +221,7 @@ function MarketingOpportunitiesContent() {
 
   // Clean up drill-down URL params once filters are seeded (keep URL tidy)
   useEffect(() => {
-    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto"];
+    const keysToStrip = ["status", "assigned_to", "source", "opportunity_id", "apri", "nuova_contatto", "ferme"];
     if (keysToStrip.some((k) => searchParamsRaw.has(k))) {
       const next = new URLSearchParams(searchParamsRaw);
       keysToStrip.forEach((k) => next.delete(k));
@@ -393,7 +404,7 @@ function MarketingOpportunitiesContent() {
   useImportaDaUrl(!permissions.isLoading && !!companyId && pipelinePronta, canCreateOpportunities && stages.length > 0, apriImportazione);
   // Filtro azionabile della strip: "Da fare" (prossime azioni scadute) o
   // "In stallo" (ferme oltre la soglia della fase). Un click sul KPI.
-  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(null);
+  const [filtroStrip, setFiltroStrip] = useState<FiltroStrip>(() => strisciaDallIndirizzo(searchParamsRaw));
 
   // Filtri, ricerca, «I miei deal» e striscia nella forma del database: li
   // applica lui, su tutte le opportunità della pipeline.
@@ -835,7 +846,16 @@ function MarketingOpportunitiesContent() {
       <div className="shrink-0 empty:hidden">
         <ImportazioniProgrammate companyId={companyId} oggetto="opportunita" onAnnullata={() => queryClient.invalidateQueries({ queryKey: queryKeys.opportunities.all })} />
       </div>
-      <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
+      {isMobile && (
+        <TestataScheda titolo={t("Opportunità")} icona={Target}
+          azioni={<>
+            {canEditOpportunities && <Button variant="outline" onClick={() => setCestinoOpen(true)}><Trash2 />{t("Cestino")}</Button>}
+            {canViewPipelineSettings && <Button variant="outline" onClick={() => navigate(pipelineSettingsPath)}><Settings2 />{t("Impostazioni pipeline")}</Button>}
+          </>}
+          nuovo={{ etichetta: t("Aggiungi opportunità"), disabled: stages.length === 0 || !canCreateOpportunities, onClick: () => setDialogOpen(true) }} />
+      )}
+      {isMobile && <PipelineSelector pipelines={pipelines} value={selectedPipelineId} onChange={setSelectedPipelineId} />}
+      {!isMobile && <div className="flex shrink-0 flex-nowrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 p-3 shadow-sm sm:flex-wrap sm:gap-3 max-md:rounded-none max-md:border-0 max-md:bg-none max-md:p-0 max-md:shadow-none">
         <div className="flex min-w-0 items-center gap-2 max-md:flex-1">
           {/* Titolo da computer come nelle altre schede (20px); sotto i 1024px lo dicono le pillole. */}
           <h1 className="min-w-0 shrink-0 text-xl font-bold leading-tight tracking-tight text-slate-900 max-lg:sr-only">{t("Opportunità")}</h1>
@@ -929,7 +949,7 @@ function MarketingOpportunitiesContent() {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      </div>}
       <div className="shrink-0 space-y-1">
         <OpportunityStatsStrip riepilogo={contatori} filtroAttivo={filtroStrip} onFiltro={setFiltroStrip}
           stati={filters.statuses} onStato={cambiaStati} />
@@ -972,14 +992,17 @@ function MarketingOpportunitiesContent() {
           «Tutti/Miei», filtri, ordinamento e campi. Prima erano due riquadri
           uno sotto l'altro, e la ricerca da sola occupava una riga intera:
           tutto spazio tolto alle colonne. Su mobile va su due righe. */}
-      <CercaConFiltri
-        className="shrink-0 md:hidden"
-        valore={searchInput}
-        onCambia={setSearchInput}
-        segnaposto={t("Cerca nome, telefono, email")}
-        filtriAttivi={filtriMobileAttivi}
-        onApriFiltri={() => setFiltriMobileAperti(true)}
-      />
+      <div className="flex shrink-0 items-center gap-2 md:hidden">
+        <CercaConFiltri
+          className="min-w-0 flex-1"
+          valore={searchInput}
+          onCambia={setSearchInput}
+          segnaposto={t("Cerca nome, telefono, email")}
+          filtriAttivi={filtriMobileAttivi}
+          onApriFiltri={() => setFiltriMobileAperti(true)}
+        />
+        {isMobile && <AgendaRichiami apri={setApriOppId} className="h-11 gap-1 px-2.5" classeTesto="sr-only" />}
+      </div>
       <PannelloFiltri
         aperto={filtriMobileAperti}
         onAperto={setFiltriMobileAperti}
@@ -1193,6 +1216,8 @@ function MarketingOpportunitiesContent() {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {!isMobile && <AgendaRichiami apri={setApriOppId} className="h-9 gap-1.5 rounded-xl px-2.5 text-xs md:h-8" classeTesto="hidden xl:inline" />}
+
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -1210,7 +1235,6 @@ function MarketingOpportunitiesContent() {
         </div>
       </div>
 
-      <AgendaRichiami apri={setApriOppId}/>
       {apriOppId && (erroreLink || (linkLetto && !oppDaAprire)) && <div role="alert" className="p-3 text-sm">
         {erroreLink ? t("Impossibile aprire l’opportunità.") : t("Opportunità non trovata o non accessibile.")}
         <Button variant="outline" onClick={() => void riprovaLink()}>{t("Riprova")}</Button>

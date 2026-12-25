@@ -1,4 +1,7 @@
-import { TestataScheda, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { TestataScheda, BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
@@ -246,10 +249,12 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
   disputed: "Contestazioni",
 };
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_COMPENSO: Record<VariableCompensationStatus, TonoStato> = { estimated: "grigio", matured: "arancio", held: "arancio", approval: "blu", payable: "verde", paid: "grigio", disputed: "rosso" };
 const STATUS_BADGE_CLASS: Record<VariableCompensationStatus, string> = {
   estimated: "border-slate-200 bg-slate-50 text-slate-700",
   matured: "border-amber-200 bg-amber-50 text-amber-800",
-  held: "border-orange-200 bg-orange-50 text-orange-800",
+  held: "border-allerta-200 bg-allerta-50 text-allerta-800",
   approval: "border-blue-200 bg-blue-50 text-blue-800",
   payable: "border-emerald-200 bg-emerald-50 text-emerald-800",
   paid: "border-slate-200 bg-slate-100 text-slate-700",
@@ -420,13 +425,14 @@ function calculateDraftAmounts(args: {
   bonus: number;
   deduction: number;
 }) {
-  const totalAmount = numeric(args.order?.total_amount);
+  // Venduto = contratto più varianti approvate, come nel database e nella scheda commessa.
+  const totalAmount = agreedContractValue(numeric(args.order?.total_amount), args.order?.variazioni ?? []);
   const collectedAmount = args.type === "percentage_collected" && args.order
     // Stessa base dell'incassato della scheda commessa: contratto più varianti, saldo come residuo,
     // rata della finanziaria compresa e il suo costo solo se il pagamento è a finanziamento.
     ? calculateCollectedNetFromInstallments({
       installments: args.order.installments ?? [],
-      totalAmount: agreedContractValue(totalAmount, args.order.variazioni ?? []),
+      totalAmount,
       vatRate: args.order.vat_rate ?? 22,
       financingCostMode: args.order.financing_cost_mode,
       financingCost: args.order.payment_type === "financing" ? args.order.financing_cost ?? 0 : 0,
@@ -487,6 +493,7 @@ function deriveDraftStatus(args: {
 
 export function OrderCommissionsOverview() {
   const t = useT();
+  const telefono = useIsMobile();
   const queryClient = useQueryClient();
   const { effectiveCompany } = useAuth();
   const [searchParams] = useSearchParams();
@@ -904,6 +911,43 @@ export function OrderCommissionsOverview() {
   const pageCount = Math.max(1, Math.ceil(filteredRows.length / 25));
   const currentPage = Math.min(page, pageCount);
   const visibleRows = compensiOrdinati.slice((currentPage - 1) * 25, currentPage * 25);
+  const menuCompenso = (row: (typeof visibleRows)[number]) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Azioni compenso")}>
+          <MoreHorizontal className="h-4 w-4" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        <DropdownMenuItem onClick={() => setSelectedRowId(row.id)}>
+          <FileText className="h-4 w-4 mr-2" />
+          {t("Dettaglio")}
+        </DropdownMenuItem>
+        {!readOnly && (
+          <>
+            <DropdownMenuSeparator />
+            {row.statusInfo.status === "paid" ? (
+              <DropdownMenuItem
+                onClick={() => setPaidMutation.mutate({ rows: [row], paid: false })}
+                disabled={setPaidMutation.isPending}
+              >
+                <Undo2 className="h-4 w-4 mr-2" />
+                {t("Annulla pagamento")}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem
+                onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.net }); }}
+                disabled={setPaidMutation.isPending || row.statusInfo.status !== "payable"}
+              >
+                <BadgeCheck className="h-4 w-4 mr-2 text-emerald-600" />
+                {t("Segna come pagato")}
+              </DropdownMenuItem>
+            )}
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
   const totals = useMemo(() => {
     return filteredRows.reduce(
@@ -1278,12 +1322,15 @@ export function OrderCommissionsOverview() {
     setAddDialogOpen(true);
   }
 
+  const noteImporti = t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) });
+  const quantiCompensi = t("{compensi} compensi · {beneficiari} beneficiari", { compensi: filteredRows.length, beneficiari: beneficiarySummaries.length });
+
   return (
     <div className="space-y-3 min-w-0">
       {/* Testata comune delle schede di Commesse (25/11/2026): «Aggiungi compenso» arancio come gli
           altri «Nuovo» (era blu, dentro la barra dei filtri), «Esporta» nel «⋯». */}
       <TestataScheda
-        titolo={t("Provvigioni e compensi")}
+        icona={Euro} titolo={t("Provvigioni e compensi")}
         azioni={!readOnly && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/azienda/impostazioni/persone?tab=venditori">{t("Configura venditori")}</Link></Button>}
         altre={[
           { gruppo: t("Esporta"), etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
@@ -1295,16 +1342,33 @@ export function OrderCommissionsOverview() {
         {t("Non è stato possibile caricare tutti i compensi. Gli importi potrebbero essere incompleti.")}
         <Button variant="outline" size="sm" className="ml-3" onClick={() => { queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview"] }); queryClient.invalidateQueries({ queryKey: ["orders-variable-compensations"] }); queryClient.invalidateQueries({ queryKey: ["orders-commissions-overview-ledger"] }); }}>{t("Riprova")}</Button>
       </div>}
-      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}>
+      <OperationalSummary compatto fascia label={t("Riepilogo provvigioni")} title={t("Compensi e pagamenti")} icon={WalletCards} columns={3} error={!!legacyError || !!genericError || !!ledgerError} note={t("Importi riferiti ai filtri attivi.")}
+        destra={<>
+            <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
+              <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="expected">{t("Pagamento previsto")}</SelectItem><SelectItem value="paid">{t("Pagamento effettuato")}</SelectItem><SelectItem value="created">{t("Inserimento compenso")}</SelectItem></SelectContent>
+            </Select>
+            <Select value={periodFilter} onValueChange={(value) => { setPeriodFilter(value as PeriodFilter); setPage(1); }}>
+              <SelectTrigger aria-label={t("Periodo")} className="h-8 w-auto text-xs max-sm:flex-1"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{t("Tutti i periodi")}</SelectItem>
+                <SelectItem value="current_month">{t("Mese corrente")}</SelectItem>
+                <SelectItem value="last_month">{t("Mese scorso")}</SelectItem>
+                <SelectItem value="current_year">{t("Anno corrente")}</SelectItem>
+              </SelectContent>
+            </Select>
+        </>}>
         <OperationalSummaryMetric label={t("Da pagare ora")} isLoading={isLoading} value={formatCurrency(totals.payable)} icon={WalletCards} tone="green" />
         <OperationalSummaryMetric label={t("In attesa")} isLoading={isLoading} value={formatCurrency(totals.held)} icon={Clock3} tone="orange" />
         <OperationalSummaryMetric label={t("Già pagato")} isLoading={isLoading} value={formatCurrency(totals.paid)} icon={CheckCircle2} tone="blue" />
       </OperationalSummary>
-      <p className="text-xs text-muted-foreground">{t("Importi riferiti ai filtri attivi · Totale netto {netto} · Premi {premi} · Decurtazioni {decurtazioni}. In attesa include stime, scadenze future, verifiche e blocchi.", { netto: formatCurrency(totals.net), premi: formatCurrency(totals.bonus), decurtazioni: formatCurrency(totals.deductions) })}</p>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm">
-        <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:overflow-x-auto">
-          <div className={cn(RICERCA_BARRA, "max-lg:w-full")}>
+      <BarraElenco label={t("Filtri")} classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          {view === "rows" && !telefono && <SceltaColonne colonne={compensi.scelta} compatto />}
+          <VisteElenco valore={view} onCambia={setView} label={t("Vista provvigioni")} viste={[{ id: "rows", nome: t("Elenco compensi") }, { id: "beneficiaries", nome: t("Per venditore / beneficiario") }]} />
+        </>}>
+          <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={search}
@@ -1314,10 +1378,8 @@ export function OrderCommissionsOverview() {
               className="h-8 pl-8 text-xs"
             />
           </div>
-          {/* Keep desktop filters and actions on a single line. */}
-          <div className="grid min-w-0 grid-cols-2 gap-2 lg:contents">
             <Select value={statusFilter} onValueChange={(value) => { setStatusFilter(value as StatusFilter); setPage(1); }}>
-              <SelectTrigger aria-label={t("Stato del compenso")} className={cn(TENDINA_STATO_BARRA, "max-lg:w-auto max-lg:min-w-0")}><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label={t("Stato del compenso")} className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:min-w-0 max-sm:flex-1")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 {Object.entries(STATUS_FILTER_LABELS).map(([value, label]) => (
                   <SelectItem key={value} value={value}>{t(label)}</SelectItem>
@@ -1325,7 +1387,7 @@ export function OrderCommissionsOverview() {
               </SelectContent>
             </Select>
             <Select value={beneficiaryFilter} onValueChange={(value) => { setBeneficiaryFilter(value); setPage(1); }}>
-              <SelectTrigger aria-label={t("Beneficiario")} className="h-8 min-w-0 text-xs lg:w-[170px] lg:shrink-0"><SelectValue placeholder={t("Beneficiario")} /></SelectTrigger>
+              <SelectTrigger aria-label={t("Beneficiario")} className="h-8 w-[170px] text-xs max-sm:w-auto max-sm:min-w-0 max-sm:flex-1"><SelectValue placeholder={t("Beneficiario")} /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tutti i beneficiari")}</SelectItem>
                 {filterBeneficiaries.map(([id, name]) => (
@@ -1333,45 +1395,20 @@ export function OrderCommissionsOverview() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={periodFilter} onValueChange={(value) => { setPeriodFilter(value as PeriodFilter); setPage(1); }}>
-              <SelectTrigger aria-label={t("Periodo")} className="h-8 col-span-2 min-w-0 text-xs lg:w-[145px] lg:shrink-0"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tutti i periodi")}</SelectItem>
-                <SelectItem value="current_month">{t("Mese corrente")}</SelectItem>
-                <SelectItem value="last_month">{t("Mese scorso")}</SelectItem>
-                <SelectItem value="current_year">{t("Anno corrente")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground lg:contents">
-            <span className="lg:sr-only">{t("Date riferite a:")}</span>
-            <Select value={dateBasis} onValueChange={(value) => { setDateBasis(value as typeof dateBasis); setPage(1); }}>
-              <SelectTrigger aria-label={t("Data di riferimento del periodo")} className="h-8 w-full text-xs lg:w-[180px] lg:shrink-0"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="expected">{t("Pagamento previsto")}</SelectItem><SelectItem value="paid">{t("Pagamento effettuato")}</SelectItem><SelectItem value="created">{t("Inserimento compenso")}</SelectItem></SelectContent>
-            </Select>
-          </div>
           {(search || statusFilter !== "all" || beneficiaryFilter !== "all" || periodFilter !== "all") && <Button variant="ghost" size="sm" className="h-8 shrink-0 whitespace-nowrap px-2.5 text-xs" onClick={() => { setSearch(""); setStatusFilter("all"); setBeneficiaryFilter("all"); setPeriodFilter("all"); setPage(1); }}>{t("Azzera filtri")}</Button>}
-        </div>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 overflow-x-auto">
-        <div className="flex shrink-0 gap-0.5 whitespace-nowrap rounded-lg border p-0.5" aria-label={t("Vista provvigioni")}>
-          <Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "rows" ? "secondary" : "ghost"} aria-pressed={view === "rows"} onClick={() => setView("rows")}>{t("Elenco compensi")}</Button>
-          <Button size="sm" className="h-7 px-2.5 text-xs" variant={view === "beneficiaries" ? "secondary" : "ghost"} aria-pressed={view === "beneficiaries"} onClick={() => setView("beneficiaries")}>{t("Per venditore / beneficiario")}</Button>
-        </div>
-        <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{t("{compensi} compensi · {beneficiari} beneficiari", { compensi: filteredRows.length, beneficiari: beneficiarySummaries.length })}</span>
-      </div>
+      </BarraElenco>
       {periodFilter !== "all" && dateBasis === "expected" && <p className="text-xs text-muted-foreground">{t("I compensi senza una data prevista non rientrano nel periodo scelto. Seleziona “Tutti i periodi” per vederli.")}</p>}
       <div className="min-w-0">
         {view === "beneficiaries" && <Card>
-          <CardHeader>
+          <CardHeader className="space-y-0.5 px-3 py-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <UsersRound className="h-4 w-4" />
               {t("Beneficiari")}
+              <span className="text-xs font-normal text-muted-foreground">{quantiCompensi}</span>
             </CardTitle>
-            <CardDescription>{t("Commerciali, partner, tecnici o altri soggetti remunerati.")}</CardDescription>
+            <CardDescription className="text-xs" title={t("Commerciali, partner, tecnici o altri soggetti remunerati.")}>{noteImporti}</CardDescription>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
+          <CardContent className="overflow-x-auto px-3 pb-3">
             <Table className="min-w-[700px]">
               <TableHeader><TableRow><TableHead>{t("Venditore / beneficiario")}</TableHead><TableHead>{t("Compensi")}</TableHead><TableHead className="text-right">{t("Da pagare ora")}</TableHead><TableHead className="text-right">{t("In attesa")}</TableHead><TableHead className="text-right">{t("Pagato")}</TableHead><TableHead>{t("Azioni")}</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -1389,17 +1426,28 @@ export function OrderCommissionsOverview() {
         </Card>}
 
         {view === "rows" && <Card>
-          <CardHeader>
+          <CardHeader className="space-y-0.5 px-3 py-2">
             <CardTitle className="flex items-center gap-2 text-base">
               <Euro className="h-4 w-4" />
               {t("Elenco compensi")}
+              <span className="text-xs font-normal text-muted-foreground">{quantiCompensi}</span>
             </CardTitle>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardDescription>{t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}</CardDescription>
-              <SceltaColonne colonne={compensi.scelta} compatto />
-            </div>
+            <CardDescription className="text-xs" title={t("Una riga per compenso. Apri il dettaglio per vedere calcolo, date e situazione del pagamento.")}>{noteImporti}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="px-3 pb-3 max-md:p-0">
+            {telefono ? (
+              visibleRows.length === 0 ? <p className="px-3 py-8 text-center text-sm text-muted-foreground">{isLoading ? t("Caricamento…") : t("Nessun compenso nel periodo selezionato.")}</p> : (
+              <ElencoTelefono etichetta={t("Elenco compensi")}>
+                {visibleRows.map((row) => (
+                  <RigaElenco key={row.id} onApri={() => setSelectedRowId(row.id)} azioni={menuCompenso(row)}
+                    titolo={row.beneficiaryName}
+                    nota={note(t(row.role), row.order && orderName(row.order), row.order && row.customerName)}
+                    altraNota={note(formatRule(row.ruleType, row.ruleValue, t), row.paidDate ? `${t("Pagato il")} ${formatDate(row.paidDate)}` : `${t("Previsto")} ${formatDate(row.expectedDate) || t("Da definire")}`, row.deductions > 0 && `${t("Decurtazioni")} ${formatCurrency(row.deductions)}`)}
+                    valore={formatCurrency(row.net)}
+                    stato={<StatoRiga tono={TONO_COMPENSO[row.statusInfo.status]}>{t(row.statusInfo.label)}</StatoRiga>} />
+                ))}
+              </ElencoTelefono>)
+            ) : (
             <div className="overflow-x-auto -mx-3 sm:mx-0 px-3 sm:px-0">
               <Table className="min-w-[1100px] [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_td]:py-2.5">
                 <TableHeader>
@@ -1489,41 +1537,7 @@ export function OrderCommissionsOverview() {
                         <TableCell>
                           <div className="flex items-center gap-1">
                           <Button variant="outline" size="sm" className="h-8" onClick={() => setSelectedRowId(row.id)}>{t("Apri dettaglio")}</Button>
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={t("Azioni compenso")}>
-                                <MoreHorizontal className="h-4 w-4" />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-52">
-                              <DropdownMenuItem onClick={() => setSelectedRowId(row.id)}>
-                                <FileText className="h-4 w-4 mr-2" />
-                                {t("Dettaglio")}
-                              </DropdownMenuItem>
-                              {!readOnly && (
-                                <>
-                                  <DropdownMenuSeparator />
-                                  {row.statusInfo.status === "paid" ? (
-                                    <DropdownMenuItem
-                                      onClick={() => setPaidMutation.mutate({ rows: [row], paid: false })}
-                                      disabled={setPaidMutation.isPending}
-                                    >
-                                      <Undo2 className="h-4 w-4 mr-2" />
-                                      {t("Annulla pagamento")}
-                                    </DropdownMenuItem>
-                                  ) : (
-                                    <DropdownMenuItem
-                                      onClick={() => { setPaymentDate(format(new Date(), "yyyy-MM-dd")); setLiquidateTarget({ name: row.beneficiaryName, rows: [row], amount: row.net }); }}
-                                      disabled={setPaidMutation.isPending || row.statusInfo.status !== "payable"}
-                                    >
-                                      <BadgeCheck className="h-4 w-4 mr-2 text-emerald-600" />
-                                      {t("Segna come pagato")}
-                                    </DropdownMenuItem>
-                                  )}
-                                </>
-                              )}
-                            </DropdownMenuContent>
-                          </DropdownMenu>
+                          {menuCompenso(row)}
                           </div>
                         </TableCell>
                         ),
@@ -1534,6 +1548,7 @@ export function OrderCommissionsOverview() {
                 </TableBody>
               </Table>
             </div>
+            )}
             {pageCount > 1 && <div className="mt-4 flex items-center justify-between gap-2 text-sm">
               <span className="text-muted-foreground">{t("Pagina {pagina} di {pagine} · {n} compensi", { pagina: currentPage, pagine: pageCount, n: filteredRows.length })}</span>
               <div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>{t("Precedente")}</Button><Button variant="outline" size="sm" disabled={currentPage === pageCount} onClick={() => setPage(currentPage + 1)}>{t("Successiva")}</Button></div>

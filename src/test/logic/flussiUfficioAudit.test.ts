@@ -1,3 +1,4 @@
+import { parseImportoIt } from "@/lib/controlloGestione/indiciBanca";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
@@ -79,14 +80,16 @@ it("il solo avanzamento del rapportino attiva bozza e avviso di uscita", () => {
 it("la selezione di massa usa gli ID del filtro corrente anche a parità di conteggio", () => {
   const file = "src/pages/azienda/UnifiedTasks.tsx";
   const codice=estrai(file,"  const selezioneVisibile","  const toggleSort") + "\nselectPage(); [...selezioneVisibile]";
-  const tasks=[{id:"c"},{id:"d"}];
+  const editableRows=[{id:"c"},{id:"d"}];
   const selectedIds=new Set(["a","b"]);
   let next=new Set<string>();
-  const run=(ids:Set<string>)=>esegui(codice,{tasks,pageTasks:tasks,selectedIds:ids,setSelectedIds:(fn:(ids:Set<string>)=>Set<string>)=>{next=fn(ids)}});
+  const run=(ids:Set<string>)=>esegui(codice,{editableRows,selectedIds:ids,setSelectedIds:(fn:(ids:Set<string>)=>Set<string>)=>{next=fn(ids)}});
   expect(run(selectedIds)).toEqual([]);
+  expect([...next]).toEqual(["a","b","c","d"]);
   expect(run(next)).toEqual(["c","d"]);
+  expect([...next]).toEqual(["a","b"]);
   expect(run(next)).toEqual([]);
-  expect(readFileSync(file, "utf8")).toContain("selectedIds={selezioneVisibile}");
+  expect(readFileSync(file, "utf8")).toContain("scelte={editableRows.filter(task => selezioneVisibile.has(task.id))}");
 });
 
 it("le mutazioni dei documenti aggiornano anche i contatori delle scadenze", () => {
@@ -141,7 +144,7 @@ it("la rinomina di un conto invia soltanto il nome cambiato", async () => {
   const modifica = esegui(codice + "\nsubmitEdit", {
     editing: { id: "conto-a", display_name: "Prima", iban: null, opening_balance: 100 },
     form: { name: "Dopo", iban: "", opening: "100" },
-    canViewBankBalances: true, solaLettura: false, updateAccount: { mutateAsync },
+    canViewBankBalances: true, solaLettura: false, updateAccount: { mutateAsync }, parseImportoIt,
     setEditing: vi.fn(), resetForm: vi.fn(),
   });
   await modifica();

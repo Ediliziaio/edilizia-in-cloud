@@ -35,7 +35,10 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-export function EmailTemplatesTab() {
+export function EmailTemplatesTab({ inSecondoPiano = false }: {
+  /** C'è già un'azione più importante nella pagina: «Nuovo modello» diventa un bottone chiaro. */
+  inSecondoPiano?: boolean;
+}) {
   const tr = useT();
   const access = useMarketingEmailAccess();
   const { effectiveCompany: company } = useAuth();
@@ -194,7 +197,7 @@ export function EmailTemplatesTab() {
             <FolderPlus className="mr-1 h-4 w-4" />{" "}
             <span className="hidden sm:inline">{tr("Crea cartella")}</span>
           </Button>
-          <Button size="sm" disabled={!access.edit} onClick={nuovoModello}>
+          <Button size="sm" variant={inSecondoPiano ? "outline" : "default"} disabled={!access.edit} onClick={nuovoModello}>
             <Plus className="mr-1 h-4 w-4" /> {tr("Nuovo modello")}
           </Button>
         </div>
@@ -242,7 +245,7 @@ export function EmailTemplatesTab() {
       ) : templates.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
-            <FileText className="h-9 w-9 text-muted-foreground" />
+            <FileText aria-hidden="true" className="eic-icona-vuoto" />
             {cercando ? (
               <>
                 <p className="font-medium text-foreground">{tr("Nessun modello con questa ricerca")}</p>
@@ -252,11 +255,11 @@ export function EmailTemplatesTab() {
               <p className="font-medium text-foreground">{tr("Questa cartella è vuota")}</p>
             ) : (
               <>
-                <p className="font-medium text-foreground">{tr("Ancora nessun modello")}</p>
+                <p className="text-lg font-bold text-[color:var(--blu)]">{tr("Ancora nessun modello")}</p>
                 <p className="max-w-md text-sm text-muted-foreground">
                   {tr("Un modello è un'email pronta da riusare: la scrivi una volta e la usi per tutte le campagne.")}
                 </p>
-                <Button size="sm"
+                <Button size="sm" variant="outline"
                       disabled={!access.edit}
                       onClick={nuovoModello}>
                   <Plus className="mr-1 h-4 w-4" />{" "}
@@ -268,13 +271,13 @@ export function EmailTemplatesTab() {
         </Card>
       ) : (
         <>
-          <Table>
+          <Table wrapperClassName="rounded-xl border bg-card">
             <TableHeader>
               <TableRow>
                 <TableHead>{tr("Titolo")}</TableHead>
-                <TableHead className="hidden md:table-cell">{tr("Oggetto")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{tr("Aggiornato il")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{tr("Cartella")}</TableHead>
+                <TableHead>{tr("Oggetto")}</TableHead>
+                <TableHead>{tr("Aggiornato il")}</TableHead>
+                <TableHead className="md:max-lg:hidden">{tr("Cartella")}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -284,11 +287,11 @@ export function EmailTemplatesTab() {
                 // su ogni riga. L'oggetto invece aiuta a riconoscerli.
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => { setEditTemplate(t); setDialogOpen(true); }}>
                   <TableCell className="font-medium">{t.name}</TableCell>
-                  <TableCell className="hidden max-w-xs truncate text-muted-foreground md:table-cell">{t.subject || "—"}</TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  <TableCell className="max-w-xs truncate text-muted-foreground">{t.subject || "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">
                     {format(new Date(t.updated_at), "dd MMM yyyy", { locale: dateFnsCampo() })}
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  <TableCell className="text-muted-foreground md:max-lg:hidden">
                     {t.folder_id ? (folders.find((f: any) => f.id === t.folder_id)?.name || "—") : "—"}
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>

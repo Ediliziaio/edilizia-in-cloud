@@ -1,12 +1,14 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { RfqSupplier } from "@/hooks/useSupplierRfqs";
 import { TRASPORTO_LABELS } from "@/lib/acquisti/confronto";
 import { toast } from "sonner";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
+import { prezzoNelCampo } from "@/lib/orders/prezzoNelCampo";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 export function RdoCondizioniOfferta({
   fornitore: f,
@@ -24,9 +26,7 @@ export function RdoCondizioniOfferta({
   const t = useT();
   const [editing, setEditing] = useState(false);
   const [tipo, setTipo] = useState(f.trasporto_tipo ?? "da_confermare");
-  const [costo, setCosto] = useState(
-    f.costo_trasporto == null ? "" : String(f.costo_trasporto),
-  );
+  const [costo, setCosto] = useState(prezzoNelCampo(f.costo_trasporto));
   const [note, setNote] = useState(f.disponibilita_note ?? "");
   const [busy, setBusy] = useState(false);
   const nome = f.suppliers?.name ?? t("Fornitore");
@@ -35,11 +35,8 @@ export function RdoCondizioniOfferta({
     onEditingChange(false);
   };
   const salva = async () => {
-    const value = costo.trim() === "" ? null : Number(costo);
-    if (
-      tipo === "extra" &&
-      (value == null || !Number.isFinite(value) || value < 0)
-    ) {
+    const value = numeroScritto(costo);
+    if (tipo === "extra" && (value == null || Number.isNaN(value))) {
       toast.error(t("Indica un costo di trasporto maggiore o uguale a zero."));
       return;
     }
@@ -70,9 +67,7 @@ export function RdoCondizioniOfferta({
                 aria-label={t("Modifica trasporto e disponibilità {nome}", { nome: String(nome ?? "") })}
                 onClick={() => {
                   setTipo(f.trasporto_tipo ?? "da_confermare");
-                  setCosto(
-                    f.costo_trasporto == null ? "" : String(f.costo_trasporto),
-                  );
+                  setCosto(prezzoNelCampo(f.costo_trasporto));
                   setNote(f.disponibilita_note ?? "");
                   setEditing(true);
                   onEditingChange(true);
@@ -115,14 +110,11 @@ export function RdoCondizioniOfferta({
               <Label htmlFor={`costo-${f.id}`}>
                 {t("Costo trasporto, IVA esclusa (€)")}
               </Label>
-              <Input
+              <CampoNumeroIT
                 id={`costo-${f.id}`}
-                type="number"
-                min="0"
-                step="0.01"
-                value={costo}
+                testo={costo}
+                onTesto={setCosto}
                 disabled={busy}
-                onChange={(e) => setCosto(e.target.value)}
               />
             </div>
           )}

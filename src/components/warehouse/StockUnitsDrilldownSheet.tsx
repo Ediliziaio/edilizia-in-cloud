@@ -65,13 +65,13 @@ const STATUS_LABELS: Record<StockUnitStatus | "all", string> = {
 
 const STATUS_BADGE: Record<StockUnitStatus, string> = {
   available: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  reserved: "bg-amber-50 text-amber-700 border-amber-200",
+  reserved: "bg-orange-50 text-orange-800 border-orange-200",
   shipped: "bg-blue-50 text-blue-700 border-blue-200",
-  installed: "bg-violet-50 text-violet-700 border-violet-200",
+  installed: "bg-slate-100 text-slate-700 border-slate-200",
   returned: "bg-slate-50 text-slate-700 border-slate-200",
   defective: "bg-rose-50 text-rose-700 border-rose-200",
   scrapped: "bg-zinc-50 text-zinc-700 border-zinc-200",
-  inventory_missing: "bg-amber-50 text-amber-800 border-amber-200",
+  inventory_missing: "bg-orange-50 text-orange-800 border-orange-200",
 };
 
 export function StockUnitsDrilldownSheet(props: StockUnitsDrilldownSheetProps) {
@@ -151,7 +151,7 @@ function StockUnitsDrilldownSheetSession({
               onClick={() => setExportOpen(true)}
               title={t("Esporta lista per registrazione garanzia fornitore")}
             >
-              <ShieldCheck className="h-3.5 w-3.5 mr-1.5" />
+              <ShieldCheck className="h-3.5 w-3.5" />
               {t("Esporta per garanzia ({n})", { n: units.length })}
             </Button>
           </div>

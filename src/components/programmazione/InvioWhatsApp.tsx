@@ -1,5 +1,5 @@
 /**
- * Il pannello «Manda su WhatsApp» del riepilogo: scegli da quale numero dell'azienda (Business o Locale),
+ * Il pannello «Manda su WhatsApp» del riepilogo: scegli da quale numero dell'azienda (Business o QR Code),
  * poi «Invia a tutti» o «Invia» sulla singola persona. Ogni riga dice com'è andata: inviato, da mandare a mano
  * (fuori dalle 24 ore di Meta senza modello), senza numero, errore. Niente parte senza un clic.
  */
@@ -17,8 +17,8 @@ function Esito({ esito }: { esito: EsitoInvio | "in_corso" | undefined }) {
   if (!esito) return null;
   if (esito === "in_corso") return <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />Invio…</span>;
   if (esito.stato === "inviato") return <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />Inviato{esito.conModello ? " (modello)" : ""}</span>;
-  if (esito.stato === "senza_numero") return <span className="text-xs text-amber-700">Senza numero nella scheda</span>;
-  if (esito.stato === "da_mandare_a_mano") return <span className="text-xs text-amber-700" title={esito.motivo}>Da mandare a mano</span>;
+  if (esito.stato === "senza_numero") return <span className="text-xs text-orange-700">Senza numero nella scheda</span>;
+  if (esito.stato === "da_mandare_a_mano") return <span className="text-xs text-orange-700" title={esito.motivo}>Da mandare a mano</span>;
   return <span className="inline-flex items-center gap-1 text-xs text-rose-700" title={esito.motivo}><TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />Non inviato</span>;
 }
 
@@ -35,7 +35,7 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
   const numeri: NumeroMittente[] = useMemo(() => [
     ...(meta.data ?? []).filter((n) => n.stato === "active").map((n) => ({ id: n.id, canale: "meta" as const, etichetta: `WhatsApp Business · ${n.display_name || n.nome_account || n.numero || "numero"}` })),
     // Il gemello del WhatsApp Locale non ha uno stato Meta: se il telefono non è collegato lo dice l'invio.
-    ...(locale.data ?? []).map((n) => ({ id: n.id, canale: "openwa" as const, etichetta: `WhatsApp Locale · ${n.display_name || n.nome_account || n.numero || "telefono"}` })),
+    ...(locale.data ?? []).map((n) => ({ id: n.id, canale: "openwa" as const, etichetta: `WhatsApp QR Code · ${n.display_name || n.nome_account || n.numero || "telefono"}` })),
   ], [meta.data, locale.data]);
   const [scelto, setScelto] = useState<string | null>(null);
   const numero = numeri.find((n) => n.id === scelto) ?? numeri[0] ?? null;
@@ -78,7 +78,7 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
       <div className="rounded-xl bg-emerald-50/70 p-3 ring-1 ring-emerald-100">
         {caricamento ? <p className="text-sm text-slate-500">Cerco i numeri WhatsApp dell'azienda…</p>
           : numeri.length === 0 ? (
-            <p className="text-sm text-slate-700">Nessun numero WhatsApp collegato all'azienda: copia i messaggi o aprili in WhatsApp dal tuo telefono. Collegando un numero (Business o Locale) partono da qui con un clic.</p>
+            <p className="text-sm text-slate-700">Nessun numero WhatsApp collegato all'azienda: copia i messaggi o aprili in WhatsApp dal tuo telefono. Collegando un numero (Business o QR Code) partono da qui con un clic.</p>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
               <label className="grid gap-1 text-xs font-medium text-slate-600">Manda dal numero
@@ -111,7 +111,7 @@ export function InvioWhatsApp({ companyId, giorno, destinatari, puoInviare, onCo
             <li key={d.personaId} className={cn("rounded-xl border p-3", esito && esito !== "in_corso" && esito.stato === "inviato" ? "border-emerald-200 bg-emerald-50/30" : "border-slate-200")}>
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <span className="text-sm font-semibold text-slate-900">{d.nome}</span>
-                {n ? <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3" aria-hidden="true" />+{n}</span> : <span className="text-xs text-amber-700">nessun telefono</span>}
+                {n ? <span className="inline-flex items-center gap-1 text-xs text-slate-500"><Phone className="h-3 w-3" aria-hidden="true" />+{n}</span> : <span className="text-xs text-orange-700">nessun telefono</span>}
                 <Esito esito={esito} />
                 <span className="ml-auto flex gap-1.5">
                   <Button variant="ghost" size="sm" className="h-8 gap-1" onClick={() => onCopia(d.testo)}><Copy className="h-3.5 w-3.5" aria-hidden="true" />Copia</Button>

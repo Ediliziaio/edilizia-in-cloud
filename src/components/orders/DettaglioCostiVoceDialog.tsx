@@ -1,6 +1,6 @@
 import { raggruppaCosti, type VistaCosti } from "@/lib/orders/analisiPrevisione";
 import { costiDellaVoce, type CostoDellaVoce, type FiltroCostiVoce } from "@/lib/orders/filtroDettaglioConto";
-import { costiPerDestinazione } from "@/lib/orders/quoteCostoCommessa";
+import { useDocumentiCostoCommessa } from "@/hooks/useDocumentiCostoCommessa";
 /**
  * Conto economico della commessa → «cosa c'è dentro questo numero» (18/12/2026).
  *
@@ -39,7 +39,7 @@ const db = supabase as any;
 
 const dataIt = (iso?: string | null) => (iso && !iso.startsWith("9999") ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
 
-export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, onClose }: {
+export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, nelConto, riepilogoAcquisti, onClose }: {
   orderId: string;
   titolo: string;
   filtro: FiltroCostiVoce;
@@ -47,6 +47,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
   manodopera?: number;
   /** Il numero che il conto mostra per questa riga: se le fatture non lo coprono, si dice quanto manca. */
   nelConto?: number;
+  riepilogoAcquisti?: React.ReactNode;
   onClose: () => void;
 }) {
   const t = useT();
@@ -68,31 +69,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
     },
   });
   const vociAzienda = useVociCantiereAzienda();
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["company-costs", "commessa-dettaglio-voce", orderId, companyId, permissions.actionPermissionsRevision],
-    enabled: attivo,
-    staleTime: 60_000,
-    queryFn: async () => {
-      if (!attivo) throw new Error("Accesso negato");
-      const campi = "id, name, amount, category, order_id, allocations, purchase_order_id, order_external_team_id, order_work_phase_id, documento_riferimento, documento_data, ripartizione_categorie, conto_generale_id, supplier_id, suppliers(name, tipo)";
-      const [diretti, ripartiti] = await Promise.all([
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", companyId).eq("order_id", orderId).is("annullato_il", null).order("id").range(da, a)),
-        allPaymentRows<CostoDellaVoce>((da, a) => db.from("company_costs").select(campi).eq("company_id", companyId)
-          .contains("allocations", JSON.stringify([{ order_id: orderId }])).is("annullato_il", null).order("id").range(da, a)),
-      ]);
-      const costi = await costiPerDestinazione(db, [...new Map([...diretti, ...ripartiti].map((c) => [c.id, c])).values()], orderId);
-      const fatture = new Map<string, { id: string; numero: string | null; data: string | null }>();
-      for (let i = 0; i < costi.length; i += 100) {
-        const blocco = costi.slice(i, i + 100).map((c) => c.id);
-        const { data: righe, error } = await db.from("fatture_ricevute").select("id, company_cost_id, numero_fattura, data_fattura").eq("company_id", companyId).in("company_cost_id", blocco);
-        if (error) throw error;
-        for (const f of (righe ?? []) as Array<{ id: string; company_cost_id: string; numero_fattura: string | null; data_fattura: string | null }>) {
-          fatture.set(f.company_cost_id, { id: f.id, numero: f.numero_fattura, data: f.data_fattura });
-        }
-      }
-      return { costi, fatture };
-    },
-  });
+  const { data, isLoading, isError, refetch } = useDocumentiCostoCommessa(orderId, !!permissions.canViewOrderPayables);
   const righe = useMemo(() => costiDellaVoce(data?.costi ?? [], filtro, orderId, vociAzienda.mappa), [data, filtro, orderId, vociAzienda.mappa]);
   if (!attivo) return null;
   const sub = filtro.per === "voce" && filtro.voce === "subappalti";
@@ -124,7 +101,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
             </DialogDescription>
           </DialogHeader>
           {isError || vociAzienda.isError ? (
-            <p role="alert" className="rounded-md border border-amber-300 p-3 text-sm">{t("Non riesco a leggere i costi della commessa.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
+            <p role="alert" className="rounded-md border border-orange-200 p-3 text-sm">{t("Non riesco a leggere i costi della commessa.")} <button type="button" className="underline" onClick={() => void refetch()}>{t("Riprova")}</button></p>
           ) : isLoading ? <Skeleton className="h-40 w-full" /> : (
             <div className="space-y-3">
               <dl className="flex flex-wrap gap-x-8 gap-y-1 text-sm">
@@ -134,14 +111,15 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                 {nelConto != null && <div><dt className="text-xs text-muted-foreground">{t("Nel conto")}</dt><dd className="font-semibold tabular-nums">{formatCurrency(nelConto)}</dd></div>}
                 {sub && nelConto != null && Math.abs(Math.round((nelConto - totaleCosti) * 100)) > 0 && (
                   <div><dt className="text-xs text-muted-foreground">{t("Consuntivo meno documenti e costi collegati")}</dt>
-                    <dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>
+                    <dd className="font-semibold tabular-nums text-orange-800">{formatCurrency(nelConto - totaleCosti)}</dd></div>
                 )}
-                {!sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-amber-700">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
+                {!riepilogoAcquisti && !sub && nelConto != null && nelConto - totaleCosti >= 0.01 && <div><dt className="text-xs text-muted-foreground">{t("Ordinato, senza fattura")}</dt><dd className="font-semibold tabular-nums text-orange-800">{formatCurrency(nelConto - totaleCosti)}</dd></div>}
               </dl>
+              {riepilogoAcquisti}
               {righe.length > 0 && <div role="group" aria-label="Raggruppa documenti" className="flex flex-wrap gap-1">
                 {(["documenti","fornitore","fase","mese"] as const).map((v,i) =>
                   <button type="button" key={v} aria-pressed={vista === v} onClick={() => scegli(v)}
-                    className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:bg-primary aria-pressed:text-primary-foreground">
+                    className="rounded-md border px-3 py-1.5 text-xs font-medium aria-pressed:bg-orange-50 dark:aria-pressed:bg-orange-500/15 aria-pressed:text-orange-700 dark:aria-pressed:text-orange-300">
                     {["Documenti","Fornitore","Fase","Mese documento"][i]}
                   </button>)}
               </div>}
@@ -191,7 +169,7 @@ export function DettaglioCostiVoceDialog({ orderId, titolo, filtro, manodopera, 
                               {f ? <button type="button" className="max-w-full break-words text-left text-primary underline underline-offset-2" onClick={(e) => { e.stopPropagation(); setFatturaAperta(f.id); }}>{documento}</button> : documento}
                             </td>
                             <td className="py-1.5 pr-2 max-sm:hidden">
-                              <span title={cc.titolo} className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-xs ${cc.mancante ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>{cc.testo}</span>
+                              <span title={cc.titolo} className={`inline-block max-w-full truncate rounded px-1.5 py-0.5 align-middle text-xs ${cc.mancante ? "bg-orange-50 text-orange-800" : "bg-slate-100 text-slate-700"}`}>{cc.testo}</span>
                               {/* Aprendo una fase, gli ordini o un fornitore si vede anche dove va il costo nel conto. */}
                               {filtro.per !== "voce" && filtro.per !== "conto" && (
                                 <VoceCantiereDelCosto className="mt-0.5 block w-fit" costo={c} tipoFornitore={c.suppliers?.tipo} importo={quota} mappa={vociAzienda.mappa} />

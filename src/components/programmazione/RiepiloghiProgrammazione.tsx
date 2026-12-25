@@ -16,7 +16,7 @@ const STATO_FASE: Record<string, { testo: string; tono: string }> = {
   da_iniziare: { testo: "Da iniziare", tono: "bg-slate-100 text-slate-600" },
   in_corso: { testo: "In corso", tono: "bg-sky-50 text-sky-700" },
   completata: { testo: "Completata", tono: "bg-emerald-50 text-emerald-700" },
-  sospesa: { testo: "Sospesa", tono: "bg-amber-50 text-amber-700" },
+  sospesa: { testo: "Sospesa", tono: "bg-orange-50 text-orange-700" },
 };
 
 function statoFase(s: string) {
@@ -106,7 +106,7 @@ export function RiepilogoFase({ fase, giorno, scelta, onScegli, children, serviz
         <div className="border-t border-slate-100 p-2">
           <button type="button" onClick={() => { onScegli(scelta ? null : fase.id); setAperto(false); }}
             className={cn("flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-medium",
-              scelta ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-orange-500 text-white hover:bg-orange-600")}>
+              scelta ? "bg-slate-100 text-slate-700 hover:bg-slate-200" : "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300 hover:bg-orange-100")}>
             {scelta ? (servizio ? "Rimuovi lavorazione" : "Lavorano su tutto il cantiere") : <><Check className="h-3.5 w-3.5" /> Oggi lavorano su questa</>}
           </button>
         </div>
@@ -175,7 +175,7 @@ export function RiepilogoCommessa({ orderId, giorno, fasi, faseScelta, onScegliF
                   <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(indirizzo)}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 hover:text-slate-900">
                     <MapPin className="h-3 w-3 shrink-0 text-slate-400" aria-hidden="true" />{indirizzo}
                   </a>
-                ) : <p className="flex items-center gap-1.5 italic text-amber-700"><MapPin className="h-3 w-3" aria-hidden="true" />Indirizzo del cantiere da completare</p>}
+                ) : <p className="flex items-center gap-1.5 italic text-orange-700"><MapPin className="h-3 w-3" aria-hidden="true" />Indirizzo del cantiere da completare</p>}
                 {c.client_phone && <a href={`tel:${c.client_phone}`} className="flex items-center gap-1.5 hover:text-slate-900"><Phone className="h-3 w-3 text-slate-400" aria-hidden="true" />{c.client_phone}</a>}
                 <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="inline-flex items-center gap-1.5"><CalendarDays className="h-3 w-3 text-slate-400" aria-hidden="true" />{data(c.work_start_date)} → {data(c.work_end_date)}</span>

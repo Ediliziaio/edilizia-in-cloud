@@ -1,4 +1,7 @@
-import { companyWaInvoke, useCompanyWhatsappLocale, type CompanyWaMessage } from "@/hooks/useCompanyWhatsappLocale";
+import { allegatoMedia, leggiAllegati, type AllegatoConversazione } from "@/lib/conversazioni/allegati";
+import { contactFile, contactMessages } from "./ContactWaFiles";
+import { AllegatiMessaggio } from "@/components/conversazioni/AllegatiMessaggio";
+import { useCompanyWhatsappLocale } from "@/hooks/useCompanyWhatsappLocale";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,6 +40,7 @@ interface TimelineEvent {
   direction?: "outbound" | "inbound";
   /** Solo per messaggi: canale + stato per i meta sotto la bolla. */
   channelLabel?: string;
+  files?: AllegatoConversazione[];
   status?: string;
   metadata?: Record<string, any>;
   /** Una riga che si disegna da sé (gli invii del registro: area, allegati, link). */
@@ -185,7 +189,7 @@ export function UnifiedContactTimeline({
       }
       const { data, error } = await supabase
         .from("whatsapp_messages")
-        .select("id, content_text, direction, created_at, message_type, media_url, delivery_status, delivery_error")
+        .select("id, content_text, direction, created_at, message_type, media_url, media_storage_path, contact_id, metadata, delivery_status, delivery_error")
         .eq("company_id", companyId)
         .or(filtri.join(","))
         .order("created_at", { ascending: false })
@@ -206,8 +210,7 @@ export function UnifiedContactTimeline({
     queryKey: ["unified_wa_locale", contactId, companyId],
     queryFn: async () => {
       if(companyId !== "00000000-0000-0000-0000-000000000001") {
-        const r=await companyWaInvoke<{messages:CompanyWaMessage[]}>('messages',companyId,{contact_id:contactId});
-        return r.messages.map(m=>({...m,media_url:m.media_path}));
+        return contactMessages(companyId, contactId);
       }
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const { data, error } = await (supabase as any)
@@ -242,7 +245,7 @@ export function UnifiedContactTimeline({
       }
       const { data, error } = await supabase
         .from("email_inbox")
-        .select("id, subject, raw_text, raw_html, from_email, received_at")
+        .select("id, subject, raw_text, raw_html, attachments, from_email, received_at")
         .eq("company_id", companyId)
         .or(orParts.join(","))
         .neq("is_personale", true)
@@ -262,7 +265,7 @@ export function UnifiedContactTimeline({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("email_outbox")
-        .select("id, subject, body_text, body_html, to_emails, status, sent_at, created_at")
+        .select("id, subject, body_text, body_html, attachments, to_emails, status, sent_at, created_at")
         .eq("company_id", companyId)
         .contains("to_emails", [emailLower])
         .neq("status", "draft")
@@ -504,9 +507,15 @@ export function UnifiedContactTimeline({
     for (const wa of waMessaggi) {
       const inviato = wa.direction === "outbound";
       const testo = wa.content_text || (wa.media_url ? "📎 Allegato" : "(messaggio)");
+      const path = wa.media_storage_path?.startsWith(companyId + "/") ? wa.media_storage_path : undefined;
+      const meta = wa.metadata as { mime_type?: string; filename?: string } | null;
+      const media = wa.contact_id === contactId ? allegatoMedia(wa.media_url, testo, wa.id,
+        typeof meta?.mime_type === "string" ? meta.mime_type : wa.message_type ?? undefined, path, path ? "whatsapp-media" : undefined) : undefined;
+      if (media && typeof meta?.filename === "string") media.nome = meta.filename;
       const nonConsegnato = inviato && wa.delivery_status === "failed";
       events.push({
         id: `wa-${wa.id}`,
+        files: media ? [media] : [],
         type: "message_whatsapp",
         category: "message",
         direction: inviato ? "outbound" : "inbound",
@@ -530,11 +539,14 @@ export function UnifiedContactTimeline({
         type: "message_whatsapp_locale",
         category: "message",
         direction: wl.direction === "inbound" ? "inbound" : "outbound",
-        channelLabel: "WA Locale",
+        channelLabel: "WhatsApp QR Code",
+        files: !platformLocal && wl.media_url
+          ? [contactFile(wl.id, wl.media_url, "media_type" in wl && typeof wl.media_type === "string" ? wl.media_type : undefined)]
+          : undefined,
         status: wl.direction === "outbound" ? wl.status : undefined,
         icon: <MessageSquare className="h-3 w-3" />,
         color: "",
-        title: "WA Locale",
+        title: "WhatsApp QR Code",
         description: wl.body || (wl.media_url ? "📎 Allegato" : "(messaggio)"),
         timestamp: wl.created_at,
       });
@@ -551,6 +563,7 @@ export function UnifiedContactTimeline({
         icon: <Mail className="h-3 w-3" />,
         color: "",
         title: "Email",
+        files: leggiAllegati(em.attachments, em.id),
         description: emailBody(em.subject, em.raw_text, em.raw_html),
         metadata: { ref: chiaveDettaglio("email_inbox", em.id), oggetto: em.subject, da: em.from_email },
         timestamp: em.received_at,
@@ -569,6 +582,7 @@ export function UnifiedContactTimeline({
         icon: <Mail className="h-3 w-3" />,
         color: "",
         title: "Email",
+        files: leggiAllegati(em.attachments, em.id),
         description: emailBody(em.subject, em.body_text, em.body_html),
         metadata: { ref: chiaveDettaglio("email_outbox", em.id), oggetto: em.subject, a: (em.to_emails ?? [])[0] },
         timestamp: em.sent_at || em.created_at,
@@ -729,7 +743,7 @@ export function UnifiedContactTimeline({
     // ASCENDENTE: i più vecchi sopra, i più recenti in fondo (stile chat).
     events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
     return events;
-  }, [activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, inviiEmail, preventivi, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
+  }, [companyId, contactId, platformLocal, activities, messages, waMessaggi, emailInbox, emailOutbox, emailLogs, inviiEmail, preventivi, callLogs, appointments, notes, waLocale, sequenze, automazioni, chiamateDaFare, tasks, t]);
 
   const filtroAttivo = FILTER_OPTIONS.find((o) => o.key === filter) ?? FILTER_OPTIONS[0];
   const filtered = filter === "all" ? allEvents : allEvents.filter(filtroAttivo.match);
@@ -763,7 +777,7 @@ export function UnifiedContactTimeline({
         {FILTER_OPTIONS.filter((opt) => opt.key === "all" || opt.key === filter || allEvents.some(opt.match)).map((opt) => (
           <Button
             key={opt.key}
-            variant={filter === opt.key ? "default" : "ghost"}
+            variant={filter === opt.key ? "scelta" : "ghost"}
             size="sm"
             // tap-compact: su telefono la regola dei 44px li gonfiava in blocchi.
             // Telefono: 11px (a 10px, con i numeri a 9, non si leggevano).
@@ -866,6 +880,7 @@ export function UnifiedContactTimeline({
                               {perc?.via && <p><span className="font-medium text-foreground/70">{t("Tramite:")}</span> {perc.via}</p>}
                             </div>
                             <div className="px-3 pb-2.5 pt-1.5">
+                              {!!event.files?.length && <AllegatiMessaggio companyId={companyId} files={event.files} />}
                               {oggetto && <p className="text-[13px] font-semibold leading-snug">{oggetto}</p>}
                               <p className="mt-1 whitespace-pre-wrap break-words text-[13px] leading-snug">{testo || t("(vuota)")}</p>
                             </div>
@@ -887,7 +902,10 @@ export function UnifiedContactTimeline({
                           {riga && (
                             <p className={cn("mb-0.5 text-[10px]", out ? "text-emerald-100" : "text-muted-foreground")}>{riga}</p>
                           )}
-                          <p>{event.description || t("(vuoto)")}</p>
+                          {(!event.files?.length || !["Allegato", "📎 Allegato"].includes(event.description ?? "")) && <p>{event.description || t("(vuoto)")}</p>}
+                          {!!event.files?.length && <div className="w-56 max-w-full text-foreground">
+                            <AllegatiMessaggio companyId={companyId} files={event.files} />
+                          </div>}
                           <div
                             className={cn(
                               "mt-0.5 flex items-center justify-end gap-1 text-[10px] max-sm:text-[11px]",

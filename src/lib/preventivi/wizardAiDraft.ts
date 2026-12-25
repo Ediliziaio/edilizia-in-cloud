@@ -26,6 +26,8 @@ export type WizardAiChange = {
   kind: "aggiunta" | "modifica" | "esclusione";
   chapter: string;
   nota?: string;
+  /** Era un prezzo indicativo e l'utente l'ha accettato: importi e testi restano uguali. */
+  prezzoConfermato?: boolean;
   before?: WizardAiAmounts;
   after?: WizardAiAmounts;
 };
@@ -370,6 +372,9 @@ export function reconcileComputoDraft(
     // Titles and descriptions have separate excerpt limits in the AI protocol.
     // Renaming a row must not replace its complete native description with the excerpt.
     const changedDescription = !prior || prior.description !== line.description;
+    // Un prezzo indicativo che l'utente ha confermato o riscritto è dell'impresa: niente fonte, che il PDF del
+    // cliente stamperebbe. Vuota e non nulla, perché chi riceve la riga con nullo tiene quella vecchia.
+    const stimaSuperata = !!old && line.pricing?.origin === 'manual' && !line.reference && !!wizardAiPricingFromSource(old.fonte);
     const sameStoredText = old && materializedNativeText(old) === materializedNativeText({descrizione:line.title,descrizione_estesa:line.description});
     const row: NativeComputoRow = {
       ...(old ?? {
@@ -392,7 +397,7 @@ export function reconcileComputoDraft(
       prezzo_unitario: line.price,
       ordine: rows.length,
       provenienza_prezzo: provenienzaDaChat(line, old?.provenienza_prezzo),
-      ...(line.reference || line.estimate || line.pricing && line.pricing.origin !== 'manual' ? {fonte:wizardAiPriceSource(line)} : {}),
+      ...(line.reference || line.estimate || line.pricing && line.pricing.origin !== 'manual' ? {fonte:wizardAiPriceSource(line)} : stimaSuperata ? {fonte:''} : {}),
       progressione_dati: nativeSalesProgression(line,options.allowIncomplete === true,old?.progressione_dati),
       // Una riga presa dal listino aziendale porta il collegamento alla voce e la fonte del prezzo.
       ...(line.reference && isListinoSourceId(line.reference.sourceId)
@@ -427,6 +432,9 @@ export function reconcileComputoDraft(
         unit: row.unita_misura,
         price: row.prezzo_unitario,
       },
+      ...(old && prior && (prior.pricing?.origin === 'ai-estimate' || prior.pricing?.origin === 'demo') && line.pricing?.origin === 'manual'
+        && old.prezzo_unitario === row.prezzo_unitario && old.quantita === row.quantita && old.unita_misura === row.unita_misura
+        && prior.title === line.title && prior.description === line.description ? { prezzoConfermato: true } : {}),
     });
   }
   return {

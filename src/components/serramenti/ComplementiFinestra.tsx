@@ -3,7 +3,8 @@
  * dell'offerta: tapparella, zanzariera, cassonetto, persiana.
  *
  * Ogni riga ha le sue misure (il cassonetto anche la profondità), i pezzi, le
- * varianti e il prezzo del listino, che si rifà quando cambiano. «Cambia
+ * varianti e il prezzo del listino, che si rifà quando cambiano; scritto a mano
+ * resta quello, con sotto il ritorno al listino. «Cambia
  * modello» riapre il listino sulla sua tipologia: la tapparella blindata su una
  * finestra sola. Le regole stanno in lib/serramenti/complementiFinestra.
  */
@@ -29,12 +30,14 @@ import { scelteDopo } from "@/lib/listino/scelteVariante";
 import { haProfondita, nomeBreve, nomeComplemento, prezzoComplemento } from "@/lib/serramenti/complementiFinestra";
 import { formatEuro } from "@/lib/serramenti/format";
 import { useListinoGriglia } from "@/lib/serramenti/queries";
-import { misuraDaTesto, quantitaDaTesto } from "@/lib/serramenti/righePreventivo";
+import { arrotondaPrezzo, haPrezzoAMano, scelteDellaRiga, segnaPrezzoAMano } from "@/lib/serramenti/prezzoAManoRiga";
+import { misuraDaTesto, prezzoDaTesto, quantitaDaTesto } from "@/lib/serramenti/righePreventivo";
 import { ATTESA_MISURA_MS, CampoNumeroVivo } from "@/components/serramenti/CampoNumeroVivo";
 import { cn } from "@/lib/utils";
 import { SR_ACCESSORI_TIPI, type SrAccessorioRow, type SrSerramentoRow } from "@/types/serramenti";
 import { BarraComplementi } from "./BarraComplementi";
 import { SceltaVariante } from "./SceltaVariante";
+import { TornaAlListino } from "./TornaAlListino";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type PatchComplemento = (patch: Partial<SrAccessorioRow>) => void;
@@ -58,7 +61,8 @@ function MiniaturaComplemento({ famiglia }: { famiglia: FamilyWithAxes | null | 
 /**
  * Il prezzo di un complemento del listino, rifatto quando cambiano misure, pezzi
  * o varianti: prima una tapparella allargata o passata a motorizzata restava al
- * prezzo di prima. «Misura libera» resta al prezzo scritto dal commerciale.
+ * prezzo di prima. «Misura libera» e un prezzo scritto a mano restano com'è scritto:
+ * cambia solo la casella della griglia, da cui si legge il costo.
  */
 function useRicalcoloComplemento(
   a: SrAccessorioRow,
@@ -70,6 +74,7 @@ function useRicalcoloComplemento(
   const { family: famiglia, isLoading: famigliaInCaricamento } = useFamily(a.family_id);
   const modalita = famiglia?.modalita_prezzo_base ?? a.modalita_prezzo ?? null;
   const prezzoAutomatico = !!a.family_id && modalita !== "misura_libera";
+  const prezzoAMano = prezzoAutomatico && haPrezzoAMano(a);
   const datiInArrivo = !!a.family_id && (grigliaInCaricamento || famigliaInCaricamento);
   const ricalcoloInSospeso = useRef<{
     L: number | null;
@@ -87,7 +92,7 @@ function useRicalcoloComplemento(
     if (famiglia.modalita_prezzo_base === "griglia" && griglia.length === 0) return null;
     const esito = prezzoComplemento({
       famiglia,
-      valori: scelte,
+      valori: scelteDellaRiga(scelte),
       larghezza: L,
       altezza: H,
       quantita: Q || 1,
@@ -107,10 +112,10 @@ function useRicalcoloComplemento(
     const scelte = patch.valori_assi ?? a.valori_assi ?? {};
     const prezzo = prezzoDaListino(L, H, Q, scelte);
     if (prezzo) {
-      onPatch({ ...patch, prezzo_unitario: prezzo.unitario, ...(prezzo.voce ? { listino_voce_id: prezzo.voce } : {}) });
+      onPatch({ ...patch, ...(prezzoAMano ? {} : { prezzo_unitario: prezzo.unitario }), ...(prezzo.voce ? { listino_voce_id: prezzo.voce } : {}) });
       return;
     }
-    if (prezzoAutomatico && datiInArrivo) ricalcoloInSospeso.current = { L, H, Q, scelte };
+    if (prezzoAutomatico && !prezzoAMano && datiInArrivo) ricalcoloInSospeso.current = { L, H, Q, scelte };
     onPatch(patch);
   };
 
@@ -120,6 +125,7 @@ function useRicalcoloComplemento(
     const attesa = ricalcoloInSospeso.current;
     if (!attesa || datiInArrivo) return;
     ricalcoloInSospeso.current = null;
+    if (prezzoAMano) return; // nel frattempo il prezzo è stato scritto a mano
     const prezzo = prezzoDaListino(attesa.L, attesa.H, attesa.Q, attesa.scelte);
     if (!prezzo) return;
     onPatch({
@@ -133,6 +139,22 @@ function useRicalcoloComplemento(
     // Scatta solo quando i dati arrivano: il ricalcolo usa la richiesta salvata.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [datiInArrivo]);
+
+  const esitoAdesso = prezzoDaListino(a.larghezza_mm, a.altezza_mm, a.quantita ?? 1, a.valori_assi ?? {});
+  const daListino = esitoAdesso ? arrotondaPrezzo(esitoAdesso.unitario) : null;
+  /** Il prezzo scritto nel campo: su una voce del listino resta segnato «a mano», uguale al listino torna a seguirlo. */
+  const salvaPrezzo = (scritto: number | null) => {
+    if (!prezzoAutomatico) {
+      onPatch({ prezzo_unitario: scritto });
+      return;
+    }
+    if (scritto === null) return;
+    const prezzo = arrotondaPrezzo(scritto);
+    onPatch({ prezzo_unitario: prezzo, valori_assi: segnaPrezzoAMano(a.valori_assi, prezzo === daListino ? null : prezzo) });
+  };
+  const tornaAlListino = prezzoAMano && daListino !== null
+    ? { importo: formatEuro(daListino), onClick: () => onPatch({ prezzo_unitario: daListino, valori_assi: segnaPrezzoAMano(a.valori_assi, null) }) }
+    : null;
 
   const fuoriMisura = useMemo(() => {
     if (!famiglia || famiglia.modalita_prezzo_base !== "griglia" || griglia.length === 0) return false;
@@ -163,7 +185,10 @@ function useRicalcoloComplemento(
     assi,
     scelteRiga,
     prezzoAutomatico,
-    mancaMisura: prezzoAutomatico && conMisure && (!a.larghezza_mm || !a.altezza_mm),
+    prezzoAMano,
+    salvaPrezzo,
+    tornaAlListino,
+    mancaMisura: prezzoAutomatico && !prezzoAMano && conMisure && (!a.larghezza_mm || !a.altezza_mm),
   };
 }
 
@@ -216,7 +241,7 @@ export function ComplementoRiga({
   a, tariffePrezzi, supplierLineMap, onPatch, onElimina, onCambiaModello, finestre,
 }: RigaProps) {
   const tr = useT();
-  const { famiglia, aggiorna, fuoriMisura, assi, scelteRiga, prezzoAutomatico, mancaMisura } =
+  const { famiglia, aggiorna, fuoriMisura, assi, scelteRiga, prezzoAutomatico, prezzoAMano, salvaPrezzo, tornaAlListino, mancaMisura } =
     useRicalcoloComplemento(a, tariffePrezzi, supplierLineMap, onPatch);
   const dalListino = !!a.family_id;
   const nome = a.descrizione || nomeBreve(a.tipo);
@@ -333,18 +358,20 @@ export function ComplementoRiga({
             </div>
             <div className="w-24">
               <Label htmlFor={`${a.id}-prezzo`} className="text-[10px] text-muted-foreground">{tr("Prezzo cad. (€)")}</Label>
-              <Input
+              <CampoNumeroVivo
                 id={`${a.id}-prezzo`}
-                key={`${a.id}-prezzo-${a.prezzo_unitario ?? ""}`}
-                type="number"
                 step="0.01"
-                defaultValue={a.prezzo_unitario ?? ""}
-                onBlur={(e) => {
-                  const valore = e.target.value ? Number(e.target.value) : null;
-                  if (valore !== a.prezzo_unitario) onPatch({ prezzo_unitario: valore });
+                inputMode="decimal"
+                valore={a.prezzo_unitario}
+                // Una voce col suo prezzo di listino non resta senza prezzo: il campo svuotato riprende quello di prima.
+                daTesto={(testo) => {
+                  const scritto = prezzoDaTesto(testo);
+                  return scritto === null && prezzoAutomatico ? undefined : scritto;
                 }}
-                title={prezzoAutomatico ? tr("Dal listino: si ricalcola quando cambi misure, pezzi o varianti.") : undefined}
-                className={cn("h-8 px-2 text-xs", daPrezzare && "border-amber-300 bg-amber-50/60")}
+                attesaMs={ATTESA_MISURA_MS}
+                onCambia={salvaPrezzo}
+                title={prezzoAutomatico && !prezzoAMano ? tr("Dal listino: si ricalcola quando cambi misure, pezzi o varianti.") : undefined}
+                className={cn("h-8 px-2 text-xs", daPrezzare && "border-amber-300 bg-amber-50/60", prezzoAMano && "border-orange-300 font-semibold")}
               />
             </div>
             <div className="ml-auto min-w-[4.5rem] pb-1.5 text-right">
@@ -355,6 +382,8 @@ export function ComplementoRiga({
               )}
             </div>
           </div>
+          {/* Sul telefono l'area da toccare resta alta 44 px, ma non apre un vuoto sotto il totale. */}
+          {tornaAlListino && <div className="text-right"><TornaAlListino {...tornaAlListino} className="mt-0 max-md:-mb-2.5 max-md:-mt-3.5" /></div>}
         </div>
       </div>
 

@@ -24,7 +24,7 @@ export function RendicontoAssistenza(props: Props) {
     return record as Documento | null;
   } });
   if (documento.isLoading) return <p className="text-sm text-muted-foreground">Caricamento rendiconto…</p>;
-  if (documento.isError) return <p role="alert" className="rounded-lg border border-amber-300 p-3 text-sm">Non riesco a caricare il rendiconto. Riprova più tardi. <Button variant="link" onClick={() => void documento.refetch()}>Riprova</Button></p>;
+  if (documento.isError) return <p role="alert" className="rounded-lg border border-allerta-300 p-3 text-sm">Non riesco a caricare il rendiconto. Riprova più tardi. <Button variant="link" onClick={() => void documento.refetch()}>Riprova</Button></p>;
   return <EditorRendiconto key={`${companyId}:${ticketId}`} {...props} iniziale={documento.data ?? null} />;
 }
 

@@ -5,10 +5,9 @@ import { UniformSelect } from "@/components/ui/uniform-select";
  * (valore dalla RPC hr_persona_kpi_auto), input "aggiorna valore" per i manuali
  * (scrive hr_kpi_valori sul periodo corrente YYYY-MM) + mini-trend recharts.
  */
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { useHrKpi, useHrKpiValori, useHrKpiAuto, useHrKpiMutations } from "@/hooks/useHrKpi";
 import type { HrKpi, HrKpiValore, KpiUnita, KpiDirezione, KpiAuto } from "@/types/hr";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Gauge, Plus, Trash2, Loader2, Zap, Check } from "lucide-react";
 import { LineChart, Line, ResponsiveContainer, Tooltip } from "recharts";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { HrQueryError } from "./HrQueryError";
 
 /** Periodo corrente in formato YYYY-MM. */
 function currentPeriodo(): string {
@@ -60,16 +60,20 @@ interface KpiCardProps {
   onSetValore: (v: number) => void;
   onDelete: () => void;
   saving: boolean;
+  caricamento: boolean;
 }
 
-function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: KpiCardProps) {
+function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving, caricamento }: KpiCardProps) {
   const t = useT();
   const isAuto = kpi.tipo === "auto";
   const mine = valori.filter((v) => v.kpi_id === kpi.id);
   const currentManual = mine.find((v) => v.periodo_label === periodo)?.valore ?? null;
   const value = isAuto ? autoValue(auto, kpi.auto_metric) : currentManual;
 
-  const [input, setInput] = useState<string>(currentManual != null ? String(currentManual) : "");
+  // Finché non si scrive niente il campo segue il valore salvato, anche se arriva dopo; ciò che si scrive resta.
+  const [bozza, setInput] = useState<string | null>(null);
+  const input = bozza ?? (currentManual != null ? String(currentManual) : "");
+  const idValore = useId();
 
   const pct = useMemo(() => {
     if (value == null || kpi.target == null || Number(kpi.target) === 0) return null;
@@ -87,12 +91,11 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
   );
 
   return (
-    <Card>
-      <CardContent className="p-4 space-y-3">
+    <div className="space-y-3 rounded-lg border p-3">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="font-medium text-sm">{kpi.nome}</span>
+              <h4 className="text-sm font-medium">{kpi.nome}</h4>
               {isAuto && (
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-violet-100 text-violet-800 border-violet-200">
                   <Zap className="h-3 w-3 mr-0.5" />{t("auto")}
@@ -106,7 +109,7 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
           {!isAuto && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive shrink-0" title={t("Elimina KPI")}>
+                <Button type="button" size="icon" variant="ghost" className="h-8 w-8 shrink-0 text-destructive max-sm:h-11 max-sm:w-11" title={t("Elimina KPI")} aria-label={t("Elimina KPI")}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </AlertDialogTrigger>
@@ -125,7 +128,11 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
         </div>
 
         <div className="flex items-baseline gap-2">
-          <span className={`text-2xl font-bold ${onTarget ? "text-green-600" : ""}`}>{fmtVal(value, kpi.unita)}</span>
+          {caricamento ? (
+            <span role="status" className="text-xs text-muted-foreground">{t("Caricamento…")}</span>
+          ) : (
+            <span className={`text-2xl font-bold ${onTarget ? "text-green-600" : ""}`}>{fmtVal(value, kpi.unita)}</span>
+          )}
           {kpi.target != null && (
             <span className="text-xs text-muted-foreground">{t("/ obiettivo {target}", { target: fmtVal(kpi.target, kpi.unita) })}</span>
           )}
@@ -153,8 +160,9 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
         {!isAuto && (
           <div className="flex items-end gap-2 pt-1">
             <div className="flex-1">
-              <Label className="text-xs text-muted-foreground">{t("Valore {periodo}", { periodo: String(periodo ?? "") })}</Label>
+              <Label htmlFor={idValore} className="text-xs text-muted-foreground">{t("Valore {periodo}", { periodo: String(periodo ?? "") })}</Label>
               <Input
+                id={idValore}
                 type="number"
                 step="0.1"
                 value={input}
@@ -163,6 +171,7 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
               />
             </div>
             <Button
+              type="button"
               size="sm"
               variant="outline"
               disabled={saving || input === "" || Number.isNaN(Number(input))}
@@ -172,8 +181,7 @@ function KpiCard({ kpi, valori, auto, periodo, onSetValore, onDelete, saving }: 
             </Button>
           </div>
         )}
-      </CardContent>
-    </Card>
+    </div>
   );
 }
 
@@ -184,23 +192,31 @@ const EMPTY_NEW = { nome: "", unita: "num" as KpiUnita, target: "", direzione: "
 export function HrKpiBlock({ profiloId, companyId }: Props) {
   const t = useT();
   const periodo = currentPeriodo();
-  const { data: kpis = [], isLoading } = useHrKpi(profiloId);
+  const elenco = useHrKpi(profiloId);
+  const kpis = useMemo(() => elenco.data ?? [], [elenco.data]);
+  const uid = useId();
   const kpiIds = useMemo(() => kpis.map((k) => k.id), [kpis]);
-  const { data: valori = [] } = useHrKpiValori(profiloId, kpiIds);
-  const { data: auto } = useHrKpiAuto(profiloId, periodo);
+  const storico = useHrKpiValori(profiloId, kpiIds);
+  const calcolati = useHrKpiAuto(profiloId, periodo);
+  const valori = storico.data ?? [];
+  const auto = calcolati.data;
+  const erroreValori = (kpis.some((k) => k.tipo !== "auto") && storico.isError)
+    || (kpis.some((k) => k.tipo === "auto") && calcolati.isError);
   const { create, remove, setValore } = useHrKpiMutations(profiloId, companyId);
 
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_NEW);
 
   const saveNew = async () => {
-    await create.mutateAsync({
-      nome: form.nome,
-      unita: form.unita,
-      direzione: form.direzione,
-      target: form.target === "" ? null : Number(form.target),
-      tipo: "manuale",
-    });
+    try {
+      await create.mutateAsync({
+        nome: form.nome,
+        unita: form.unita,
+        direzione: form.direzione,
+        target: form.target === "" ? null : Number(form.target),
+        tipo: "manuale",
+      });
+    } catch { return; } // l'avviso lo mostra già il salvataggio: la finestra resta com'è
     setForm(EMPTY_NEW);
     setOpen(false);
   };
@@ -208,34 +224,34 @@ export function HrKpiBlock({ profiloId, companyId }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-muted-foreground">{t("KPI & PERFORMANCE")}</h4>
+        <h3 className="text-sm font-semibold text-foreground">{t("KPI e performance")}</h3>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
-            <Button size="sm" variant="outline"><Plus className="h-4 w-4 mr-1" />{t("KPI manuale")}</Button>
+            <Button type="button" size="sm" variant="outline"><Plus className="h-4 w-4 mr-1" />{t("KPI manuale")}</Button>
           </DialogTrigger>
           <DialogContent className="max-w-md">
             <DialogHeader><DialogTitle>{t("Nuovo KPI manuale")}</DialogTitle></DialogHeader>
             <div className="space-y-3">
               <div>
-                <Label>{t("Nome *")}</Label>
-                <Input value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder={t("es. Preventivi chiusi")} />
+                <Label htmlFor={`${uid}-nome`}>{t("Nome *")}</Label>
+                <Input id={`${uid}-nome`} value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder={t("es. Preventivi chiusi")} />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <Label>{t("Unità")}</Label>
-                  <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  <Label htmlFor={`${uid}-unita`}>{t("Unità")}</Label>
+                  <UniformSelect id={`${uid}-unita`} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     value={form.unita} onChange={(e) => setForm((f) => ({ ...f, unita: e.target.value as KpiUnita }))}>
                     {UNITA.map((u) => <option key={u} value={u}>{t(u)}</option>)}
                   </UniformSelect>
                 </div>
                 <div>
-                  <Label>{t("Obiettivo")}</Label>
-                  <Input type="number" step="0.1" value={form.target}
+                  <Label htmlFor={`${uid}-obiettivo`}>{t("Obiettivo")}</Label>
+                  <Input id={`${uid}-obiettivo`} type="number" step="0.1" value={form.target}
                     onChange={(e) => setForm((f) => ({ ...f, target: e.target.value }))} />
                 </div>
                 <div className="col-span-2">
-                  <Label>{t("Direzione")}</Label>
-                  <UniformSelect className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  <Label htmlFor={`${uid}-direzione`}>{t("Direzione")}</Label>
+                  <UniformSelect id={`${uid}-direzione`} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                     value={form.direzione} onChange={(e) => setForm((f) => ({ ...f, direzione: e.target.value as KpiDirezione }))}>
                     <option value="su">{t("Più alto è meglio")}</option>
                     <option value="giu">{t("Più basso è meglio")}</option>
@@ -244,8 +260,8 @@ export function HrKpiBlock({ profiloId, companyId }: Props) {
               </div>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setOpen(false)}>{t("Annulla")}</Button>
-              <Button onClick={saveNew} disabled={create.isPending || !form.nome.trim()}>
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>{t("Annulla")}</Button>
+              <Button type="button" onClick={saveNew} disabled={create.isPending || !form.nome.trim()}>
                 {create.isPending && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}{t("Crea")}
               </Button>
             </DialogFooter>
@@ -253,8 +269,14 @@ export function HrKpiBlock({ profiloId, companyId }: Props) {
         </Dialog>
       </div>
 
-      {isLoading ? (
+      {erroreValori && (
+        <HrQueryError label={t("Valori dei KPI non disponibili")} onRetry={() => Promise.all([storico.refetch(), calcolati.refetch()])} />
+      )}
+
+      {elenco.isLoading ? (
         <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
+      ) : elenco.isError ? (
+        <HrQueryError label={t("KPI non disponibili")} onRetry={elenco.refetch} />
       ) : kpis.length === 0 ? (
         <div className="text-center py-8 text-sm text-muted-foreground">
           <Gauge className="h-8 w-8 mx-auto mb-2 opacity-40" />
@@ -270,6 +292,7 @@ export function HrKpiBlock({ profiloId, companyId }: Props) {
               auto={auto}
               periodo={periodo}
               saving={setValore.isPending}
+              caricamento={k.tipo === "auto" ? calcolati.isLoading : storico.isLoading}
               onSetValore={(v) => setValore.mutate({ kpiId: k.id, periodo, valore: v })}
               onDelete={() => remove.mutate(k.id)}
             />

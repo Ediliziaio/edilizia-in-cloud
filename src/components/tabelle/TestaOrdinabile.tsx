@@ -27,17 +27,17 @@ export function TestaOrdinabile({
   const attiva = ordinamento?.chiave === chiave;
   const verso = attiva ? (ordinamento!.crescente ? "ascending" : "descending") : "none";
   if (!onOrdina) {
-    return <th scope="col" className={cn(destra ? "text-right" : "text-left", className)}>{etichetta}</th>;
+    return <th scope="col" data-colonna={chiave} className={cn(destra ? "text-right" : "text-left", className)}>{etichetta}</th>;
   }
   const Icona = !attiva ? ArrowUpDown : ordinamento!.crescente ? ArrowUp : ArrowDown;
   return (
-    <th scope="col" aria-sort={verso} className={cn(destra ? "text-right" : "text-left", className)}>
+    <th scope="col" data-colonna={chiave} aria-sort={verso} className={cn(destra ? "text-right" : "text-left", className)}>
       <button
         type="button"
         onClick={() => onOrdina(chiave)}
         title={t("Ordina per questa colonna")}
         className={cn(
-          "group inline-flex max-w-full items-center gap-1 rounded px-0.5 -mx-0.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "group inline-flex max-w-full items-center gap-1 rounded px-0.5 -mx-0.5 align-middle hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           destra && "flex-row-reverse",
           attiva && "text-foreground",
         )}

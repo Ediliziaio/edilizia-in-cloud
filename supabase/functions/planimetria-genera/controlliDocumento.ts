@@ -1,9 +1,11 @@
 import type { PiantaGenerata } from "./generazione.ts";
 import type { RispostaAI } from "./rispostaAI.ts";
+import { sigleComeDomande } from "./sigle.ts";
 import type { RiferimentoVerifica, VerificaLettura } from "../../../shared/planimetrie/letturaTipi.ts";
 
 /** Collega i dubbi ai soli oggetti realmente costruiti. Ambiguità nel riferimento: niente associazione forzata. */
-export function collegaControlliDocumento(g: PiantaGenerata, r: RispostaAI): PiantaGenerata {
+export function collegaControlliDocumento(costruita: PiantaGenerata, r: RispostaAI): PiantaGenerata {
+  const { pianta: g, domande } = sigleComeDomande(costruita);
   const verifiche: VerificaLettura[] = (r.verifiche_documento ?? []).map((v, i) => {
     const numerica = ["larghezza", "profondita", "altezza"].includes(v.campo);
     const campo = numerica && v.ambito_misura !== (v.apertura_indice ? "vano_apertura" : "totale_locale") ? "contorno" as const : v.campo;
@@ -22,5 +24,5 @@ export function collegaControlliDocumento(g: PiantaGenerata, r: RispostaAI): Pia
       ...(v.valori_cm.length ? { valoriLettiCm: v.valori_cm } : {}),
     };
   });
-  return { ...g, planimetria: { ...g.planimetria, letturaDocumento: { avvisiIniziali: [], superficiScritteMq: {}, verifiche } } };
+  return { ...g, planimetria: { ...g.planimetria, letturaDocumento: { avvisiIniziali: [], superficiScritteMq: {}, verifiche: [...domande, ...verifiche] } } };
 }

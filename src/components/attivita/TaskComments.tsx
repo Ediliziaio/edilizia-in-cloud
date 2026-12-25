@@ -1,6 +1,11 @@
+import { quickIntent } from "@/lib/attivita/quickIntent";
+import { giornoRoma } from "@/lib/attivita/squadra";
+import { shiftWorkDay } from "@/lib/campo/workDay";
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { UserPlus } from "lucide-react";
 import { TaskSearch } from "./TaskFilter";
 import { matchesTask } from "@/lib/attivita/workspace";
-import { AtSign, Ellipsis, X, Users } from "lucide-react";
+import { AtSign, Ellipsis, MessageSquare, X, Users } from "lucide-react";
 import {
   Popover,
   PopoverTrigger,
@@ -15,7 +20,7 @@ import {
 import { filtroRicercaComando } from "@/lib/search/commandFilter";
 import { readDraft, writeDraft } from "@/lib/attivita/draft";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode, useId } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,16 +28,29 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Send, Trash2 } from "lucide-react";
-import { format } from "date-fns";
+import { format, isSameDay, isToday, isYesterday } from "date-fns";
+import { useTaskLog } from "./taskRecord";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { toast } from "sonner";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { logTaskActivity } from "@/lib/taskActivityLog";
+import { fraseBreve } from "@/lib/attivita/cronologia";
+import { useTaskStatuses } from "@/hooks/useTaskStatuses";
 import { caricaProfiliPerId } from "@/lib/profilesLookup";
 
 interface TaskCommentsProps {
+  /** Mostra anche le modifiche alla scheda, giorno per giorno. */
+  activity?: boolean;
   onCountChange?: (count: number) => void;
   participants?: { id: string; name: string }[];
   pins?: Set<string>;
+  /** Il commento può diventare subito un incarico per una persona. */
+  assign?: {
+    people: { value: string; label: string }[];
+    run: (job: { comment: string; person: string; due: string; subject: string; priority: string }) => void;
+  };
+  /** Righe sotto al testo del messaggio: a chi è stato assegnato. */
+  below?: (comment: { id: string }) => ReactNode;
   more?: (comment: { id: string; content: string }) => ReactNode;
   tools?: (comment: { id: string; content: string }) => ReactNode;
   assignee?: string | null;
@@ -44,10 +62,19 @@ interface TaskCommentsProps {
   taskTitle?: string;
 }
 
+function DayLine({ children }: { children: ReactNode }) {
+  return <div className="flex items-center gap-2 py-2 text-xs font-medium before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+    <span className="rounded-full border px-3 py-0.5">{children}</span>
+  </div>;
+}
+
 export function TaskComments({
   onCountChange,
+  activity,
   participants = [],
   pins,
+  assign,
+  below,
   tools,
   more,
   assignee,
@@ -60,6 +87,7 @@ export function TaskComments({
 }: TaskCommentsProps) {
   const t = useT();
   const tr = t;
+  const confirm = useConfirm();
   const { user, role, isImpersonating } = useAuth();
   const queryClient = useQueryClient();
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -67,7 +95,7 @@ export function TaskComments({
 
   const [title, setTitle] = useState<string | null>(null);
   const [linked, link] = useState(false);
-  const follow = useMutation({
+  const follow = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async () => {
       if (!user || !companyId || !title?.trim() || readOnly) throw Error();
       const { error } = await supabase.from("tasks").insert({
@@ -115,6 +143,14 @@ export function TaskComments({
     people: string[];
     office?: string;
   }>({ key: draftKey, people: [] });
+  const [given, give] = useState<{ key: string; person: string; due: string | null } | null>(null);
+  const [assignOpen, openAssign] = useState(false);
+  const target = given?.key === draftKey ? assign?.people.find((p) => p.value === given.person) : undefined;
+  const today = giornoRoma(new Date());
+  const intent = quickIntent(content.replace(/\s+/g, " "), today);
+  const picked = useRef(false);
+  const due = given?.due ?? (intent.due || shiftWorkDay(today, 1));
+  const dueOk = !!due && due >= today;
   const [messageSearch, filterMessages] = useState("");
   const [search, setSearch] = useState("");
   function togglePerson(id: string, checked: boolean) {
@@ -239,10 +275,14 @@ export function TaskComments({
     (!search || filtroRicercaComando(office.data.nome, search) > 0)
       ? office.data
       : null;
-  const addMutation = useMutation({
+  const addMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (text: string) => {
       if (!user) throw new Error(t("Non autenticato"));
+      const job = target && assign && dueOk
+        ? { comment: crypto.randomUUID(), person: target.value, due, subject: (intent.title || text).slice(0, 200), priority: intent.priority, run: assign.run }
+        : null;
       const { error } = await supabase.from("task_comments").insert({
+        ...(job ? { id: job.comment } : {}),
         task_id: taskId,
         user_id: user.id,
         ...(notify && assignee ? { mention_user_id: assignee } : {}),
@@ -261,8 +301,14 @@ export function TaskComments({
         description: "ha aggiunto un commento",
         metadata: { preview: text.slice(0, 120) },
       });
+      return job;
     },
-    onSuccess: () => {
+    onSuccess: (job) => {
+      if (job) {
+        const { run, ...order } = job;
+        run(order);
+      }
+      give(null);
       queryClient.invalidateQueries({ queryKey });
       queryClient.invalidateQueries({
         queryKey: ["task-activity-log", companyId, taskId],
@@ -278,7 +324,7 @@ export function TaskComments({
     onError: (e: any) => toast.error(e.message),
   });
 
-  const deleteMutation = useMutation({
+  const deleteMutation = useMutation({ meta: { avvisoProprio: true },
     mutationFn: async (id: string) => {
       const { error } = await supabase
         .from("task_comments")
@@ -300,6 +346,7 @@ export function TaskComments({
         queryKey: ["task-activity-log", companyId, taskId],
       });
     },
+    onError: (e: Error) => toast.error(t("Eliminazione non riuscita"), { description: e.message }),
   });
 
   const shown = comments.filter((c) =>
@@ -310,41 +357,98 @@ export function TaskComments({
       c.profile?.last_name,
     ),
   );
-  const mention = content.match(/(?:^|\s)@([^@\n]{0,40})$/);
+  const log = useTaskLog(companyId, activity ? taskId : undefined);
+  const { statuses } = useTaskStatuses(companyId);
+  const events = messageSearch ? [] : (log.data ?? []).filter((e) => !String(e.event_type ?? "").startsWith("task_comment"));
+  // I fissati restano in cima; il resto è una sola linea del tempo, dal più vecchio al più recente.
+  const pinned = shown.filter((m) => pins?.has(m.id));
+  type LogRow = NonNullable<typeof log.data>[number];
+  const timeline = [
+    ...shown.filter((m) => !pins?.has(m.id)).map((message) => ({ at: message.created_at as string, message, event: null as LogRow | null })),
+    ...events.map((event) => ({ at: event.created_at as string, message: null as (typeof comments)[number] | null, event })),
+  ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  // La stessa modifica ripetuta di seguito dalla stessa persona è una riga sola, con quante volte.
+  const storia = timeline.reduce<Array<(typeof timeline)[number] & { volte: number }>>((rows, row) => {
+    const prima = rows.at(-1);
+    if (row.event && prima?.event && prima.event.actor_name === row.event.actor_name
+      && prima.event.description === row.event.description && isSameDay(new Date(prima.at), new Date(row.at)))
+      rows[rows.length - 1] = { ...row, volte: prima.volte + 1 };
+    else rows.push({ ...row, volte: 1 });
+    return rows;
+  }, []);
+  const day = (iso: string) => {
+    const date = new Date(iso);
+    return isToday(date) ? t("Oggi") : isYesterday(date) ? t("Ieri") : format(date, "EEEE d MMMM yyyy", { locale: dateFnsCampo() });
+  };
+  const list = useRef<HTMLDivElement>(null);
+  const last = timeline.at(-1)?.at;
+  useEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const toEnd = () => { box.scrollTop = box.scrollHeight; };
+    toEnd();
+    if (typeof ResizeObserver === "undefined") return;
+    // Finché il pannello è chiuso la lista non ha altezza: si va in fondo quando compare.
+    let visible = box.clientHeight > 0;
+    const observer = new ResizeObserver(() => {
+      const now = box.clientHeight > 0;
+      // Il nome dell’incaricato compare sotto l’ultimo messaggio dopo l’invio: chi è in fondo ci resta.
+      if (now && (!visible || box.scrollHeight - box.scrollTop - box.clientHeight < 80)) toEnd();
+      visible = now;
+    });
+    observer.observe(box);
+    if (box.lastElementChild) observer.observe(box.lastElementChild);
+    return () => observer.disconnect();
+  }, [last]);
+  // «@»: chi avvisare (solo chi è già coinvolto, come vuole il database) o a chi affidare il lavoro.
+  const at = content.lastIndexOf("@");
+  const mention = readOnly || addMutation.isPending ? null : content.match(/(?:^|\s)@([^@\n]{0,40})$/);
+  const query = mention?.[1].toLowerCase() ?? "";
+  const matches = (label: string) => !!mention && label.toLowerCase().includes(query);
+  const [menu, setMenu] = useState({ query: "", index: 0, closedAt: -1 });
+  type Pick = { id: string; label: string; kind: "office" | "notify" | "assign" };
+  const picks: Pick[] = !mention || menu.closedAt === at ? [] : [
+    ...(office.data && matches(office.data.nome) ? [{ id: office.data.id, label: office.data.nome, kind: "office" as const }] : []),
+    ...[...choices].filter(([id, label]) => matches(label) && (id === assignee || others.length < 10 || others.includes(id)))
+      .map(([id, label]) => ({ id, label, kind: "notify" as const })),
+    ...(assign?.people ?? []).filter((p) => matches(p.label)).map((p) => ({ id: p.value, label: p.label, kind: "assign" as const })),
+  ];
+  const menuOpen = picks.length > 0;
+  const activePick = menu.query === query ? Math.min(menu.index, picks.length - 1) : 0;
+  const menuId = useId();
+  function choose(pick: Pick) {
+    // Un incarico mostra già la persona sotto al testo: la «@» si toglie. Un avviso resta scritto.
+    const next = content.slice(0, at) + (pick.kind === "assign" ? "" : "@" + pick.label + " ");
+    if (next.length > 1000) return;
+    setContent(next);
+    if (pick.kind === "assign") give({ key: draftKey, person: pick.id, due: null });
+    else if (pick.kind === "office") toggleOffice(pick.id);
+    else togglePerson(pick.id, true);
+    editor.current?.focus();
+  }
+  useEffect(() => {
+    if (!menuOpen) return;
+    // Esc chiude solo l'elenco: va fermato prima che lo senta la finestra dell'attività.
+    const close = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      setMenu({ query: "", index: 0, closedAt: at });
+    };
+    window.addEventListener("keydown", close, true);
+    return () => window.removeEventListener("keydown", close, true);
+  }, [menuOpen, at]);
+  useEffect(() => {
+    if (menuOpen) document.getElementById(menuId + "-" + activePick)?.scrollIntoView?.({ block: "nearest" });
+  }, [menuOpen, activePick, menuId]);
+  const sending = useRef(false);
   const handleSubmit = () => {
-    if (readOnly || addMutation.isPending || !content.trim()) return;
-    addMutation.mutate(content.trim());
+    if (sending.current || readOnly || addMutation.isPending || !content.trim() || (target && !dueOk)) return;
+    sending.current = true;
+    addMutation.mutate(content.trim(), { onSettled: () => { sending.current = false; } });
   };
 
-  return (
-    <div className="space-y-3">
-      <h3 className="sr-only">
-        {t("Commenti")} · {comments.length}
-      </h3>
-      {isSuccess && !comments.length && (
-        <p className="py-2 text-center text-sm text-muted-foreground">
-          {t("Nessun messaggio in questa conversazione.")}
-        </p>
-      )}
-      {(comments.length > 2 || messageSearch) && (
-        <TaskSearch
-          value={messageSearch}
-          change={filterMessages}
-          label={t("Cerca nei messaggi")}
-        />
-      )}
-      {messageSearch && !shown.length && (
-        <p className="text-sm text-muted-foreground">{t("Nessun risultato")}</p>
-      )}
-      {shown.length > 0 && (
-        <div className="divide-y max-h-[300px] overflow-y-auto">
-          {shown
-            .sort(
-              (a, b) =>
-                Number(pins?.has(b.id) ?? false) -
-                Number(pins?.has(a.id) ?? false),
-            )
-            .map((c) => (
+  const renderMessage = (c: (typeof comments)[number]) => (
               <div
                 key={c.id}
                 className={
@@ -371,7 +475,7 @@ export function TaskComments({
                         : t("Utente")}
                     </span>
                     <span className="text-[11px] text-muted-foreground">
-                      {format(new Date(c.created_at), "d MMM HH:mm", {
+                      {format(new Date(c.created_at), pins?.has(c.id) ? "d MMM HH:mm" : "HH:mm", {
                         locale: dateFnsCampo(),
                       })}
                     </span>
@@ -388,8 +492,9 @@ export function TaskComments({
                   >
                     {c.content}
                   </p>
+                  {below?.(c)}
                   {!readOnly && (
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-primary [&>button]:min-h-9">
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 text-xs font-medium text-muted-foreground [&>button]:min-h-8 [&>button:hover]:text-primary">
                       <button
                         type="button"
                         onClick={() => {
@@ -431,15 +536,66 @@ export function TaskComments({
                 </div>
                 {!readOnly && c.user_id === user?.id && (
                   <button
-                    onClick={() => deleteMutation.mutate(c.id)}
+                    type="button"
+                    disabled={deleteMutation.isPending}
+                    onClick={async () => {
+                      if (await confirm({ title: t("Elimina commento") + "?", confirmLabel: t("Elimina"), variant: "destructive" }))
+                        deleteMutation.mutate(c.id);
+                    }}
                     aria-label={t("Elimina commento")}
-                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-all shrink-0 mt-1"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive transition-all shrink-0 mt-1"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
                 )}
               </div>
-            ))}
+  );
+  return (
+    <div className="task-comments space-y-3">
+      <h3 className="sr-only">
+        {t("Commenti")} · {comments.length}
+      </h3>
+      {isSuccess && !comments.length && !events.length && (
+        <div className="flex flex-col items-center gap-2 py-5 text-center text-sm text-muted-foreground">
+          <MessageSquare aria-hidden size={22} className="text-primary/70" />
+          <p>{t("Nessun messaggio in questa conversazione.")}</p>
+          {!readOnly && !content && (!!choices.size || office.data) && (
+            <button type="button" className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-medium text-foreground hover:bg-muted"
+              onClick={() => { setContent("@"); editor.current?.focus(); }}>
+              <AtSign size={15} />{t("Menziona")}
+            </button>
+          )}
+        </div>
+      )}
+      {(comments.length > 7 || messageSearch) && (
+        <TaskSearch
+          value={messageSearch}
+          change={filterMessages}
+          label={t("Cerca nei messaggi")}
+        />
+      )}
+      {messageSearch && !shown.length && (
+        <p className="text-sm text-muted-foreground">{t("Nessun risultato")}</p>
+      )}
+      {(pinned.length > 0 || timeline.length > 0) && (
+        <div ref={list} tabIndex={0} role="log" aria-label={t("Commenti")} className="task-message-list max-h-[300px] overflow-y-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40">
+          {pinned.length > 0 && <DayLine>{t("Fissati")}</DayLine>}
+          {pinned.map(renderMessage)}
+          {storia.map(({ at, message, event, volte }, i) => (
+            <Fragment key={message?.id ?? event?.id ?? i}>
+              {(!i || day(at) !== day(storia[i - 1].at)) && <DayLine>{day(at)}</DayLine>}
+              {message ? renderMessage(message) : event && (
+                <p className="flex items-baseline gap-3 px-1 py-1 text-xs text-muted-foreground">
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span>{event.actor_name || t("Utente")}</span>{" "}
+                    {fraseBreve(event, statuses, t)}
+                    {volte > 1 && ` ×${volte}`}
+                  </span>
+                  <time dateTime={at} className="shrink-0 text-[11px]">{format(new Date(at), "HH:mm")}</time>
+                </p>
+              )}
+            </Fragment>
+          ))}
         </div>
       )}
 
@@ -494,74 +650,59 @@ export function TaskComments({
           </button>
         </div>
       )}
-      {mention && !readOnly && (
-        <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
-          {office.data &&
-            office.data.nome
-              .toLowerCase()
-              .includes(mention[1].toLowerCase()) && (
-              <button
-                type="button"
-                className="min-h-10 rounded-lg border px-2"
-                onClick={() => {
-                  const next =
-                    content.slice(0, content.lastIndexOf("@")) +
-                    "@" +
-                    office.data.nome +
-                    " ";
-                  if (next.length <= 1000) {
-                    setContent(next);
-                    toggleOffice(office.data?.id);
-                  }
-                }}
-              >
-                @{office.data.nome}
-              </button>
-            )}
-          {[...choices]
-            .filter(([, label]) =>
-              label.toLowerCase().includes(mention[1].toLowerCase()),
-            )
-            .map(([id, label]) => (
-              <button
-                type="button"
-                className="min-h-10 rounded-lg border px-2"
-                key={id}
-                disabled={
-                  addMutation.isPending ||
-                  (id !== assignee &&
-                    others.length >= 10 &&
-                    !others.includes(id))
-                }
-                onClick={() => {
-                  const next =
-                    content.slice(0, content.lastIndexOf("@")) +
-                    "@" +
-                    label +
-                    " ";
-                  if (next.length > 1000) return;
-                  setContent(next);
-                  togglePerson(id, true);
-                }}
-              >
-                @{label}
-              </button>
-            ))}
-        </div>
-      )}
       {!readOnly && (
-        <div className="rounded-xl border border-input bg-background shadow-sm focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
+        <div className="task-composer-area">
+        <div className="task-composer relative rounded-xl border border-input bg-background shadow-sm focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/10">
+        {menuOpen && (
+          <div id={menuId} role="listbox" aria-label={t("Scegli una persona")}
+            className="absolute -inset-x-px bottom-full z-20 mb-1.5 max-h-64 overflow-y-auto overscroll-contain rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg">
+            {picks.map((pick, i) => {
+              const group = pick.kind === "assign" ? "Assegna a" : "Avvisa";
+              const first = !i || (pick.kind === "assign") !== (picks[i - 1].kind === "assign");
+              return <Fragment key={pick.kind + pick.id}>
+                {first && <p aria-hidden className={"px-2 pb-1 pt-2 text-xs font-semibold text-muted-foreground" + (i ? " mt-1 border-t" : "")}>{t(group)}</p>}
+                <button type="button" role="option" tabIndex={-1} id={menuId + "-" + i} aria-selected={i === activePick}
+                  aria-label={t(group) + " " + pick.label}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseMove={() => { if (i !== activePick) setMenu({ query, index: i, closedAt: -1 }); }}
+                  onClick={() => choose(pick)}
+                  className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-start text-sm aria-selected:bg-muted">
+                  <span aria-hidden className={"grid size-6 shrink-0 place-items-center rounded-full text-[10px] font-semibold " + (pick.kind === "assign" ? "bg-orange-100 text-orange-800 dark:bg-orange-950 dark:text-orange-200" : "bg-primary/10 text-primary")}>
+                    {pick.kind === "office" ? <Users size={14} /> : pick.label.split(/\s+/).slice(0, 2).map((p) => p[0]).join("").toUpperCase()}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate">{pick.label}</span>
+                  {pick.kind === "assign" ? <UserPlus size={14} aria-hidden className="shrink-0 text-eic-orange-deep dark:text-orange-300" /> : <AtSign size={14} aria-hidden className="shrink-0 text-muted-foreground" />}
+                </button>
+              </Fragment>;
+            })}
+          </div>
+        )}
           <Textarea
             ref={editor}
             aria-label={t("Scrivi un commento...")}
             disabled={addMutation.isPending}
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={t("Scrivi un commento...")}
+            placeholder={t(choices.size || office.data || assign ? "Scrivi un commento, o @ per una persona" : "Scrivi un commento...")}
+            aria-autocomplete="list"
+            aria-controls={menuOpen ? menuId : undefined}
+            aria-activedescendant={menuOpen ? menuId + "-" + activePick : undefined}
             rows={2}
             className="task-message-input min-h-14 max-h-40 resize-none border-0 bg-transparent text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0 [field-sizing:content]"
             maxLength={1000}
             onKeyDown={(e) => {
+              if (menuOpen && !e.nativeEvent.isComposing && !e.metaKey && !e.ctrlKey) {
+                if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                  e.preventDefault();
+                  setMenu({ query, index: (activePick + (e.key === "ArrowDown" ? 1 : picks.length - 1)) % picks.length, closedAt: -1 });
+                  return;
+                }
+                if (e.key === "Enter" || e.key === "Tab") {
+                  e.preventDefault();
+                  choose(picks[activePick]);
+                  return;
+                }
+              }
               if (
                 e.key === "Enter" &&
                 (e.metaKey || e.ctrlKey) &&
@@ -572,10 +713,55 @@ export function TaskComments({
               }
             }}
           />
-          <div className="flex items-end gap-2 border-t border-border/60 px-1.5 py-1">
-            {(!!choices.size || office.data) && (
+          {assign && target && <div className="px-1.5 pb-1.5">
+                  <span className="task-one-line flex min-h-9 w-full items-center gap-1.5 rounded-lg bg-orange-50 ps-2.5 text-xs font-medium text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+                    <UserPlus size={14} aria-hidden className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate" title={target.label}>{target.label}</span>
+                    {intent.priority !== "normale" && <span className="shrink-0 font-semibold">{t(intent.priority[0].toUpperCase() + intent.priority.slice(1))}</span>}
+                    <input type="date" required aria-label={t("Scadenza")} title={t("Scadenza")} value={due} min={today} aria-invalid={!dueOk} disabled={addMutation.isPending}
+                      onBlur={() => { if (!due) give({ key: draftKey, person: target.value, due: null }); }}
+                      onChange={(e) => give({ key: draftKey, person: target.value, due: e.target.value })}
+                      className="w-32 shrink-0 rounded bg-transparent aria-[invalid=true]:text-destructive text-xs tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+                    <button type="button" aria-label={t("Annulla assegnazione")} title={t("Annulla assegnazione")} disabled={addMutation.isPending}
+                      onClick={() => { give(null); editor.current?.focus(); }}
+                      className="grid size-9 shrink-0 place-items-center rounded-lg hover:bg-orange-100 dark:hover:bg-orange-900">
+                      <X size={14} aria-hidden />
+                    </button>
+                  </span>
+          </div>}
+          <div className="flex items-end gap-2 px-1.5 pb-1.5">
+            {(!!choices.size || office.data || !!assign) && (
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                <Popover onOpenChange={() => setSearch("")}>
+                {assign && !target && (
+                  <Popover open={assignOpen} onOpenChange={openAssign}>
+                    <PopoverTrigger asChild>
+                      <button type="button" disabled={addMutation.isPending || !assign.people.length}
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-primary">
+                        <UserPlus size={14} aria-hidden className="text-eic-orange-deep dark:text-orange-300" />{t("Assegna a")}
+                      </button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" aria-label={t("Assegna a")} className="w-72 max-w-[calc(100vw-24px)] rounded-xl p-0"
+                      onCloseAutoFocus={(e) => { if (!picked.current) return; picked.current = false; e.preventDefault(); editor.current?.focus(); }}>
+                      <Command label={t("Assegna a")} loop className="rounded-xl"
+                        filter={(_, query, keywords) => filtroRicercaComando(keywords?.[0] ?? "", query)}>
+                        <CommandInput placeholder={t("Cerca per nome")} aria-label={t("Cerca per nome")} />
+                        <CommandList className="max-h-60 overscroll-contain p-1">
+                          <CommandEmpty>{t("Nessun risultato")}</CommandEmpty>
+                          {assign.people.map((p) => (
+                            <CommandItem key={p.value} value={p.value} keywords={[p.label]} className="min-h-10 gap-2 rounded-lg"
+                              onSelect={() => { picked.current = true; give({ key: draftKey, person: p.value, due: null }); openAssign(false); }}>
+                              <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-orange-100 text-[10px] font-semibold text-orange-800 dark:bg-orange-950 dark:text-orange-200">
+                                {p.label.split(/\s+/).slice(0, 2).map((s) => s[0]).join("").toUpperCase()}
+                              </span>
+                              <span className="truncate">{p.label}</span>
+                            </CommandItem>
+                          ))}
+                        </CommandList>
+                      </Command>
+                    </PopoverContent>
+                  </Popover>
+                )}
+                {(!!choices.size || office.data) && <Popover onOpenChange={() => setSearch("")}>
                   <PopoverTrigger asChild>
                     <button
                       type="button"
@@ -645,7 +831,7 @@ export function TaskComments({
                       )}
                     </div>
                   </PopoverContent>
-                </Popover>
+                </Popover>}
                 {selectedOffice && (
                   <button
                     type="button"
@@ -674,15 +860,16 @@ export function TaskComments({
             )}
             <Button
               size="sm"
-              className="ms-auto size-9 shrink-0 rounded-lg p-0 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+              className={(target ? "gap-1.5 bg-eic-orange-deep px-3 text-white hover:bg-orange-700" : "size-9 p-0") + " ms-auto h-9 shrink-0 rounded-lg disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"}
               type="button"
               onClick={handleSubmit}
-              disabled={!content.trim() || addMutation.isPending}
-              aria-label={t("Invia commento")}
+              disabled={!content.trim() || addMutation.isPending || (!!target && !dueOk)}
+              aria-label={target ? undefined : t("Invia commento")}
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-4 w-4" />{target && t("Assegna")}
             </Button>
           </div>
+        </div>
         </div>
       )}
     </div>

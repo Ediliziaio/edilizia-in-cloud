@@ -15,7 +15,7 @@ export interface DatiRendiconto {
   /** «2027-03-15». */
   data: string;
   operazione: { nome: string; codice: string | null; modello: string; unitaNome: string };
-  azienda: { nome: string; partitaIva: string | null; indirizzo: string | null; email: string | null; telefono: string | null; logo: string | null };
+  azienda: { nome: string; partitaIva: string | null; indirizzo: string | null; email: string | null; telefono: string | null; logo: string | null; colore?: string | null; coloreSecondario?: string | null };
   investitore: { nome: string; tipo: TipoFonte; tipoNome: string; email: string | null };
   /** Media dell'avanzamento delle commesse dentro, pesata sull'importo (o semplice, senza importi). */
   avanzamento: number | null;

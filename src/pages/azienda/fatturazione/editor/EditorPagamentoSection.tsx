@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, Trash2, AlertTriangle, ChevronDown } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { CampoDecimale } from "@/components/ui/campo-decimale";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectGroup, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "@/components/ui/calendar";
@@ -12,7 +13,7 @@ import { CalendarIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { format, parseISO, addDays, differenceInCalendarDays, isMatch } from "date-fns";
 import { METODI_PAGAMENTO_SDI } from "@/types/fatturazione";
-import { parseDecimalIT } from "@/lib/parseDecimalIT";
+import { numeriIlleggibili, numeroDelCampo } from "@/lib/fatturazione/numeriIlleggibili";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { IbanAddebitoCliente } from "@/components/fatturazione/IbanAddebitoCliente";
 import { eAddebitoSulCliente } from "@/lib/fatturazione/addebitoCliente";
@@ -38,6 +39,7 @@ const PRESET_DAYS: { label: string; days: number[] }[] = [
   { label: "30gg", days: [30] },
   { label: "60gg", days: [60] },
   { label: "30/60", days: [30, 60] },
+  { label: "60/90", days: [60, 90] },
   { label: "30/60/90", days: [30, 60, 90] },
 ];
 
@@ -187,7 +189,7 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
       scadenza: {
         numero_rata: scadenze.length + 1,
         data_scadenza: format(addDays(baseDate, 30), "yyyy-MM-dd"),
-        importo: Math.max(0, Math.round(((state.totale_da_pagare ?? 0) - scadenze.reduce((s, r) => s + r.importo, 0)) * 100) / 100),
+        importo: Math.max(0, Math.round(((state.totale_da_pagare ?? 0) - scadenze.reduce((s, r) => s + (r.importo || 0), 0)) * 100) / 100),
         metodo_pagamento: (state.metodo_pagamento_codice ?? "MP05") as ScadenzaPagamento["metodo_pagamento"],
         pagato: false,
       },
@@ -210,12 +212,13 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
   const nettoCents = Math.round(Number(state.totale_da_pagare ?? 0) * 100);
   const sumCents = scadenze.reduce((s, sc) => s + Math.round(Number(sc.importo) * 100), 0);
   const rataZero = nettoCents > 0 && scadenze.some(sc => Math.round(Number(sc.importo) * 100) === 0);
-  const mismatch = scadenze.length > 0 && (sumCents !== nettoCents || rataZero);
+  // Con un numero che non si legge il totale è parziale: «Ripartisci in parti uguali» rifarebbe le rate su quello.
+  const mismatch = scadenze.length > 0 && !numeriIlleggibili(state).length && (sumCents !== nettoCents || rataZero);
   const ibanValue = state.iban_pagamento ?? "";
   const ibanValid = !ibanValue || validateIBAN(ibanValue);
 
   return (
-    <div className="rounded-lg border bg-card p-4 space-y-3 border-l-[3px] border-l-emerald-400/60 shadow-sm">
+    <div className="rounded-lg border bg-card p-4 space-y-3">
       <Label className="text-[11px] font-bold uppercase tracking-wider text-emerald-600/80 dark:text-emerald-400/80">{t("Metodo di pagamento")}</Label>
 
       {/* Metodo pagamento */}
@@ -289,16 +292,15 @@ export function EditorPagamentoSection({ state, dispatch, disabled }: Props) {
                   />
                 </PopoverContent>
               </Popover>
-              <Input
-                type="number"
-                aria-label={t("Importo rata {numero}", { numero: i + 1 })}
-                min="0"
-                step="0.01"
-                value={sc.importo}
-                onChange={(e) => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { importo: parseDecimalIT(e.target.value) } })}
-                className="h-8 w-24 text-xs text-right px-2"
-                disabled={disabled}
-              />
+              <div className="w-24">
+                <CampoDecimale
+                  aria-label={t("Importo rata {numero}", { numero: i + 1 })}
+                  value={sc.importo}
+                  onCommit={(...letto) => dispatch({ type: "UPDATE_SCADENZA", index: i, scadenza: { importo: numeroDelCampo(...letto) } })}
+                  className="h-8 text-xs text-right px-2"
+                  disabled={disabled}
+                />
+              </div>
               {!disabled && (
                 <Button type="button" variant="ghost" size="icon" aria-label={t("Rimuovi la scadenza")} className="h-7 w-7" onClick={() => dispatch({ type: "REMOVE_SCADENZA", index: i })}>
                   <Trash2 className="h-2.5 w-2.5 text-destructive" />

@@ -43,7 +43,8 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
   const t = useT();
   const confirm = useConfirm();
   const { offerti } = useModelliPagamento();
-  const { rateConSal } = useSalLegatiARate(orderId);
+  // Finché i SAL legati non sono letti il piano non si cambia: rifarlo ne perderebbe il legame.
+  const { rateConSal, isLoading: salInLettura, isError: salNonLetti } = useSalLegatiARate(orderId);
   const sostituisci = useSostituisciRate(orderId);
   const [aperto, setAperto] = useState(false);
   const [scelto, setScelto] = useState("");
@@ -73,7 +74,7 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
   };
 
   const senzaRate = installments.length === 0;
-  const puoScegliere = !salPayment && standard && offerti.length > 0 && cambio.ok;
+  const puoScegliere = !salPayment && standard && offerti.length > 0 && cambio.ok && !salInLettura && !salNonLetti;
 
   return (
     <div className="space-y-2">
@@ -94,18 +95,18 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
       {!senzaRate && puoScegliere && (
         <div className="flex justify-end">
           <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setAperto(true)}>
-            <Banknote className="mr-1 h-3.5 w-3.5" />{t("Cambia il piano")}
+            <Banknote className="h-3.5 w-3.5" />{t("Cambia il piano")}
           </Button>
         </div>
       )}
 
       {!salPayment && saldo && (
-        <div role="status" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">
-          <p className="font-medium text-amber-900">{t("Il saldo salvato non torna con il totale")}</p>
-          <p className="text-xs text-amber-800">
+        <div role="status" className="space-y-2 rounded-lg border border-orange-200 bg-card p-3 text-sm">
+          <p className="font-medium text-orange-800">{t("Il saldo salvato non torna con il totale")}</p>
+          <p className="text-xs text-orange-800">
             {t("Salvato {salvato}; col totale con IVA risulta {calcolato}. Le previsioni di cassa e gli avvisi leggono quello salvato.", { salvato: formatCurrency(saldo.salvato), calcolato: formatCurrency(saldo.calcolato) })}
           </p>
-          <Button size="sm" variant="outline" className="border-amber-400 bg-white text-amber-900" disabled={sostituisci.isPending} onClick={() => { void allinea(); }}>
+          <Button size="sm" variant="outline" className="border-orange-400 bg-white text-orange-800" disabled={sostituisci.isPending} onClick={() => { void allinea(); }}>
             {t("Allinea il saldo a {importo}", { importo: formatCurrency(saldo.calcolato) })}
           </Button>
         </div>

@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "@/hooks/use-toast";
 import type { MarketingAppointment } from "@/types/marketingCalendar";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { useGoogleCalendarSync } from "@/hooks/useGoogleCalendarSync";
 import { useAppleCalendarSync } from "@/hooks/useAppleCalendarSync";
 import {
@@ -172,68 +173,41 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
   ];
 
   return (
-    <div className="space-y-4 max-sm:space-y-3">
-      {/* Sub-tabs con count badge — telefono: scorrimento orizzontale, più strette. */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b max-sm:gap-0">
-        {subTabs.map((t) => {
-          const active = subTab === t.key;
-          return (
-            <button
-              key={t.key}
-              onClick={() => {
-                setSubTab(t.key);
-                setPage(0);
-              }}
-              className={cn(
-                "tap-compact inline-flex items-center gap-1.5 pb-2 pt-1 px-3 text-sm font-medium border-b-2 transition-colors max-sm:flex-1 max-sm:justify-center max-sm:gap-1 max-sm:whitespace-nowrap max-sm:px-1 max-sm:text-xs",
-                active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {t.label}
-              <span
-                className={cn(
-                  "inline-flex items-center justify-center text-[10px] rounded px-1.5 py-0.5 tabular-nums font-semibold",
-                  active
-                    ? "bg-primary/15 text-primary"
-                    : "bg-muted text-muted-foreground"
-                )}
-              >
-                {t.count}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Search */}
-      <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label={tr("Origine")} className="flex flex-wrap gap-1 rounded-lg bg-muted p-1">
-        {(["all","crm","google"] as const).map(key=>(
-          <button type="button" key={key} aria-pressed={origin===key} onClick={()=>{setOrigin(key);setPage(0)}}
-            className={cn("inline-flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium max-sm:px-2 max-sm:text-xs",origin===key?"bg-background shadow-sm":"text-muted-foreground hover:text-foreground")}>
-            {key==="google" && <CalendarBrand provider="google" className="size-4"/>}
-            {key==="all"?tr("Tutte"):key==="crm"?tr("Gestionale"):tr("Google Calendar")}
-          </button>
-        ))}
-      </div>
-      <Button type="button" variant={unlinked ? "secondary" : "outline"} aria-pressed={unlinked}
-        onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
-      <span className="text-xs text-muted-foreground" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
-      <div className="relative w-full max-w-sm">
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-          className="pl-9"
+    <div className="space-y-3">
+      <BarraElenco
+        label={tr("Filtri")}
+        classeFiltri="max-sm:flex-wrap"
+        destra={<>
+          <span className="flex h-8 items-center whitespace-nowrap text-xs text-muted-foreground max-sm:hidden" aria-live="polite">{tr("Risultati")} · {filtered.length}</span>
+          <VisteElenco
+            label={tr("Stato")}
+            valore={subTab}
+            onCambia={(v) => { setSubTab(v); setPage(0); }}
+            viste={subTabs.map((t) => ({ id: t.key, nome: `${t.label} ${t.count}` }))}
+            className="max-sm:w-full max-sm:overflow-x-auto"
+          />
+        </>}
+      >
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="absolute left-2.5 top-2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder={tr("Titolo, cliente, venditore o indirizzo…")}
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        <VisteElenco
+          label={tr("Origine")}
+          valore={origin}
+          onCambia={(v) => { setOrigin(v); setPage(0); }}
+          viste={[{ id: "all", nome: tr("Tutte") }, { id: "crm", nome: tr("Gestionale") }, { id: "google", nome: tr("Google Calendar") }]}
         />
-      </div>
-
-      </div>
+        <Button type="button" size="sm" className="h-8 px-2.5 text-xs" variant={unlinked ? "scelta" : "outline"} aria-pressed={unlinked}
+          onClick={() => { setUnlinked(!unlinked); setPage(0); }}>{tr("Senza cliente")}</Button>
+      </BarraElenco>
       {/* Telefono: righe (titolo, cliente · giorno e ora, stato); la tabella a 7 colonne al computer. */}
-      <div className="divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
+      <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border sm:hidden">
         {paged.length === 0 ? (
           <p className="px-3 py-4 text-center text-[13px] text-muted-foreground">
             {search.trim()
@@ -327,10 +301,7 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
               paged.map((apt, idx) => (
                 <TableRow
                   key={apt.id}
-                  className={cn(
-                    "cursor-pointer transition-colors",
-                    idx % 2 === 1 ? "bg-muted/30 hover:bg-muted/60" : "hover:bg-muted/40"
-                  )}
+                  className="cursor-pointer transition-colors hover:bg-muted/40"
                   onClick={() => onClickAppointment(apt)}
                 >
                   <TableCell className="text-muted-foreground text-xs">
@@ -356,11 +327,12 @@ export default function MarketingAppointmentsList({ appointments, onRefresh, onC
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <Select
                       disabled={readOnly}
-                      value={apt.status}
+                      // Uno stato che non è fra i nostri (importato da fuori) lascia scritto «Stato», non un riquadro vuoto.
+                      value={MARKETING_APPOINTMENT_STATUS_OPTIONS.some((o) => o.value === apt.status) ? apt.status : ""}
                       onValueChange={(v) => handleStatusChange(apt.id, v)}
                     >
-                      <SelectTrigger className="h-7 text-xs w-32">
-                        <SelectValue />
+                      <SelectTrigger className="h-7 text-xs w-32" aria-label={tr("Stato")}>
+                        <SelectValue placeholder={tr("Stato")} />
                       </SelectTrigger>
                       <SelectContent>
                         {MARKETING_APPOINTMENT_STATUS_OPTIONS.map((option) => (

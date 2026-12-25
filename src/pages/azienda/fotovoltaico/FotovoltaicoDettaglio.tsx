@@ -1,5 +1,9 @@
+import { fontePvgis } from "../../../../supabase/functions/_shared/fvMappa";
+import { FaseCommerciale } from "@/components/marketing/preventivi/FaseCommerciale";
+import { statoDocumentoFv, useFirmeFvRichieste } from "@/hooks/useFirmeFvRichieste";
 import {estrattoFotovoltaico,type FormatoFv} from "@/lib/preventivi/estrattiSettore";
 import { DEMO_COMPANY_2_ID } from "@/lib/constants/demoCompany";
+import { contrattoConCampi } from "@/lib/condizioni/letturaPreventivo";
 import { useAuth } from "@/contexts/AuthContext";
 import { SimulaFirmaFv } from "@/components/fotovoltaico/ControlloFotovoltaico";
 import { FvIntestazioneProgetto } from "@/components/fotovoltaico/FvIntestazioneProgetto";
@@ -12,7 +16,8 @@ import {FvAllegatiTecniciPreventivo} from "@/components/fotovoltaico/FvAllegatiT
  */
 
 import { useState } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
+import { useParams, Link, Navigate, useNavigate } from "react-router-dom";
+import { linkFotovoltaico } from "@/lib/preventivi/linkPreventivo";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -47,7 +52,9 @@ import {
   useManodoperaProgetto,
   useServiziProgetto,
   useEliminaProgetto,
+  useTemplatePdf,
 } from "@/lib/fotovoltaico/queries";
+import { clienteDelProgetto, giorniValiditaFv, haCopiaFirmataOnline } from "@/lib/fotovoltaico/clienteProgetto";
 import { FvCard, FvKpi, FvChip, FvCallout } from "@/lib/fotovoltaico/wizardUI";
 import { importoPreventivoFv, type ImportoPreventivoFvInput } from "@/lib/fotovoltaico/importoPreventivo";
 import { stampaPreventivoNativo } from "@/lib/fotovoltaico/htmlToPdf";
@@ -71,7 +78,7 @@ import { messaggioErrore } from "@/lib/messaggioErrore";
 const STATI_LABEL = {
   bozza: { label: "Bozza", variant: "default" as const },
   configurato: { label: "Configurato", variant: "navy" as const },
-  emesso: { label: "Emesso", variant: "orange" as const },
+  emesso: { label: "PDF pronto", variant: "orange" as const },
   firmato: { label: "Firmato", variant: "green" as const },
   annullato: { label: "Annullato", variant: "red" as const },
 };
@@ -97,9 +104,11 @@ export default function FotovoltaicoDettaglio() {
 
   const [firmaRichiestaId, setFirmaRichiestaId] = useState<string | null>(null);
   const firmaInAttesa = firmaRichiestaId === id;
-  const { data: progetto, isLoading } = useProgetto(id, firmaInAttesa);
+  const { data: progetto, isLoading, isFetching } = useProgetto(id, firmaInAttesa);
+  const { richieste: firmeFv, ignota: firmaIgnota } = useFirmeFvRichieste(progetto?.company_id, id ?? null);
   const kitId=(progetto as {kit_bundle_id?:string|null}|undefined)?.kit_bundle_id;
   const queryClient = useQueryClient();
+  const { data: modelloAzienda } = useTemplatePdf();
   const { data: componenti = [] } = useComponentiProgetto(id);
   const { data: manodopera = [] } = useManodoperaProgetto(id);
   const { data: servizi = [] } = useServiziProgetto(id);
@@ -117,7 +126,10 @@ export default function FotovoltaicoDettaglio() {
     // In firma le condizioni contrattuali ci sono sempre: il preventivo firmato è il contratto. Il fotovoltaico
     // congela la pagina già emessa, quindi se quella è la versione «senza» si rigenera adesso con le condizioni
     // dentro — ed è questa che il cliente legge e firma.
-    if ((progetto as { pdf_vendita_con_condizioni?: boolean | null }).pdf_vendita_con_condizioni === false) {
+    // Lo stesso se il contratto ha campi da compilare: la pagina già emessa può averli vuoti o coi valori di prima.
+    // È il server a dire se un dato è scritto male, con la stessa regola del PDF.
+    if ((progetto as { pdf_vendita_con_condizioni?: boolean | null }).pdf_vendita_con_condizioni === false
+      || await contrattoConCampi(progetto as unknown as Parameters<typeof contrattoConCampi>[0])) {
       // Il disegno dei pannelli sul tetto, l'orientamento e l'inclinazione arrivano dalla chiamata, non dal
       // progetto: senza, il documento rigenerato perderebbe la vista dall'alto che il cliente ha già visto.
       const tetto = progetto as {
@@ -134,6 +146,9 @@ export default function FotovoltaicoDettaglio() {
         },
       });
       if (error) {
+        // La funzione dice cosa non va nel contratto: è quello che serve a chi sta mandando in firma.
+        const corpo = await (error as { context?: Response }).context?.clone?.().json().catch((): null => null) as { error?: string } | null | undefined;
+        if (corpo?.error?.startsWith("Nel contratto c'è un dato")) throw new Error(corpo.error);
         throw new Error("Il preventivo da firmare va rigenerato con le condizioni contrattuali, e la generazione non è riuscita. Riprova.");
       }
       await queryClient.invalidateQueries({ queryKey: ["fv", "progetto"] });
@@ -149,6 +164,7 @@ export default function FotovoltaicoDettaglio() {
       note: params.customMessage,
     });
     setFirmaRichiestaId(progetto.id);
+    void queryClient.invalidateQueries({ queryKey: ["fv-firme-richieste"] });
     return { signature_link: res.firma_link };
   };
 
@@ -179,6 +195,11 @@ export default function FotovoltaicoDettaglio() {
     );
   }
 
+  // Una bozza si apre per lavorarci, da qualunque collegamento si arrivi. Si aspetta la lettura fresca:
+  // appena emesso, quella vecchia direbbe ancora «bozza» e riporterebbe indietro.
+  const pagina = linkFotovoltaico(progetto.id, progetto.stato, canManagePreventivo && permissions.canEditMarketingOpportunities && !permissions.solaLettura);
+  if (!isFetching && pagina.endsWith("/modifica")) return <Navigate to={pagina} replace />;
+
   const stato = STATI_LABEL[progetto.stato as keyof typeof STATI_LABEL] ?? STATI_LABEL.bozza;
   const disegnoTetto = leggiDisegnoCommerciale(progetto.layout_overlay);
   const fotoTetto = disegnoTetto?.mappa?.fotoSolar;
@@ -193,18 +214,24 @@ export default function FotovoltaicoDettaglio() {
   const formatPct = (n: number | null | undefined, frac = 1) =>
     n == null ? "—" : `${(Number(n) * 100).toFixed(frac)}%`;
 
+  // Chi ha firmato su carta non ha una copia firmata online: si apre il documento normale, la
+  // scansione caricata sta nel riquadro del contratto firmato.
+  const firmatoOnline = haCopiaFirmataOnline(progetto as { stato?: string | null; firma_modo?: string | null });
+  const nomeCliente = clienteDelProgetto(progetto);
+  const giorniValidita = giorniValiditaFv(progetto.modello_snapshot, modelloAzienda);
+
   const handleScarica = async (
     path: string | null,
     tipo: string,
     options?: { autoPrint?: boolean },
   ) => {
     if (!path) {
-      toast.error(t("Anteprima non ancora generata. Completa il wizard fino allo Step 8."));
+      toast.error(t("Il documento non è ancora pronto: apri il preventivo e premi «Genera ed emetti preventivo»."));
       return;
     }
     setScaricando(tipo);
     try {
-      if (progetto.stato === "firmato" && tipo === "vendita") {
+      if (firmatoOnline && tipo === "vendita") {
         const file = await pdfFirmatoPreventivo({ companyId: progetto.company_id, progettoId: progetto.id, tipo: "fv" });
         if (!file) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
         await scaricaCopiaPdf(file);
@@ -242,13 +269,13 @@ export default function FotovoltaicoDettaglio() {
   // La stampa nativa conserva testo e grafici del documento emesso e delle schede tecniche.
   const handleScaricaPdf = async (path: string | null, tipo: string, formato?:FormatoFv) => {
     if (!path) {
-      toast.error(t("Anteprima non ancora generata. Completa il wizard fino allo Step 8."));
+      toast.error(t("Il documento non è ancora pronto: apri il preventivo e premi «Genera ed emetti preventivo»."));
       return;
     }
     setScaricando(tipo);
     const tid = toast.loading(t("Preparazione stampa…"));
     try {
-      if (progetto.stato === "firmato") {
+      if (firmatoOnline) {
         const file = await pdfFirmatoPreventivo({ companyId: progetto.company_id, progettoId: progetto.id, tipo: "fv" });
         if (!file) throw new Error("La copia firmata non è disponibile. Riprova senza rigenerare il documento.");
         if (!await scaricaCopiaPdf(file)) { toast.dismiss(tid); return; }
@@ -374,10 +401,10 @@ export default function FotovoltaicoDettaglio() {
                 key={progetto.id + progetto.pdf_vendita_url}
                 companyId={progetto.company_id} progettoId={progetto.id} utente={user.id}
                 abilitato={canManagePreventivo} modello={progetto.numero}
-                cliente={[progetto.cliente_nome,progetto.cliente_cognome].filter(Boolean).join(" ")}
+                cliente={nomeCliente ?? ""}
                 email={progetto.cliente_email ?? ""} totale={Number(progetto.prezzo_vendita_iva_inclusa)}
                 iva={(progetto as {iva_aliquota?:unknown}).iva_aliquota}
-                giorni={Number(progetto.modello_snapshot?.template?.scadenza_validita_preventivo_giorni ?? 30)}
+                giorni={giorniValidita}
                 conCondizioni={(progetto as {pdf_vendita_con_condizioni?:boolean}).pdf_vendita_con_condizioni===true}
                 leggi={async()=>{
                   const path=progetto.pdf_vendita_url;
@@ -400,10 +427,10 @@ export default function FotovoltaicoDettaglio() {
                 open={!demoFv && firmaOpen && puoRichiedereFirma}
                 onOpenChange={setFirmaOpen}
                 clientEmail={progetto.cliente_email ?? null}
-                clientName={[progetto.cliente_nome, progetto.cliente_cognome].filter(Boolean).join(" ") || null}
+                clientName={nomeCliente}
                 clientPhone={progetto.cliente_telefono}
                 quoteNumber={progetto.numero}
-                validityDays={Number(progetto.modello_snapshot?.template?.scadenza_validita_preventivo_giorni) || 30}
+                validityDays={giorniValidita}
                 onSend={handleSendFirma}
                 isSending={richiediFirma.isPending}
               />
@@ -423,12 +450,14 @@ export default function FotovoltaicoDettaglio() {
             }
             onConvertito={() => queryClient.invalidateQueries({ queryKey: ["fv", "progetto", progetto.company_id, progetto.id] })}
             codice={progetto.numero}
-            clientName={[progetto.cliente_nome, progetto.cliente_cognome].filter(Boolean).join(" ") || null}
+            clientName={nomeCliente}
           />
         )}
         </>}/>
 
       <div className="max-w-[1400px] mx-auto px-4 sm:px-8 py-6 space-y-5 max-sm:space-y-3 max-sm:py-3">
+        {progettoApribile && canManagePreventivo && !permissions.solaLettura &&
+          <FaseCommerciale companyId={progetto.company_id} id={progetto.id} modulo="fv" status={firmaInAttesa ? "inviata" : statoDocumentoFv(progetto.stato, firmeFv?.get(progetto.id), firmaIgnota)} />}
         {/* KPI cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 max-sm:gap-2">
           <FvKpi
@@ -450,9 +479,9 @@ export default function FotovoltaicoDettaglio() {
             unit="€"
           />
           <FvKpi
-            label={t("Payback")}
-            value={progetto.payback_anni ?? "—"}
-            unit="anni"
+            label={t("Rientro")}
+            value={progetto.payback_anni == null ? "—" : Number(progetto.payback_anni).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}
+            unit={t("anni")}
             variant="green"
           />
           <FvKpi
@@ -543,7 +572,7 @@ export default function FotovoltaicoDettaglio() {
                 />
               </FvCard>
               <FvCard title={t("Tetto e impianto")}>
-                <Row label={t("Fonte della produzione")} value={progetto.fonte_dati_tetto === "pvgis" ? "PVGIS" : progetto.fonte_dati_tetto === "solar_api" ? "Google Solar" : "Stima manuale"} />
+                <Row label={t("Fonte della produzione")} value={progetto.fonte_dati_tetto === "pvgis" ? fontePvgis(progetto.qualita_dati_tetto) : progetto.fonte_dati_tetto === "solar_api" ? "Google Solar" : "Stima manuale"} />
                 <Row label={t("Foto del tetto")} value={fotoTetto ? "Google Solar" : disegnoTetto?.mappa ? "Google Maps" : "Non prevista"} />
                 {fotoTetto && <><Row label={t("Data della foto")} value={new Date(`${fotoTetto.data}T12:00:00`).toLocaleDateString(intlCampo())} /><Row label={t("Qualità della foto")} value={`${({ HIGH: "Alta", MEDIUM: "Media", BASE: "Base" })[fotoTetto.qualita]} · ${Math.round(fotoTetto.risoluzione * 100)} cm/pixel`} /></>}
                 {verificaTetto && <Row label={t("Misure del tetto")} value={verificaTetto.confermata ? "Confrontate con il rilievo" : "Indicative, da verificare"} />}
@@ -586,8 +615,8 @@ export default function FotovoltaicoDettaglio() {
                   }
                 />
                 <Row label={t("Autoconsumo")} value={formatPct(progetto.autoconsumo_pct)} />
-                <Row label={t("NPV 25 anni")} value={formatEur(progetto.npv_25_anni)} />
-                <Row label="IRR" value={formatPct(progetto.irr_pct, 2)} />
+                <Row label={t("Guadagno netto 25 anni")} value={formatEur(progetto.npv_25_anni)} />
+                <Row label={t("Rendimento annuo")} value={formatPct(progetto.irr_pct, 2)} />
                 <Row
                   label={t("CO₂ evitata")}
                   value={
@@ -674,14 +703,14 @@ export default function FotovoltaicoDettaglio() {
                         <TableCell className="text-right tabular-nums">{c.quantita ?? 1}</TableCell>
                         {isAdmin && (
                           <TableCell className="text-right tabular-nums text-slate-600">
-                            € {((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_netto) || 0)).toFixed(2)}
+                            {formatEur((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_netto) || 0), 2)}
                           </TableCell>
                         )}
                         <TableCell className="text-right tabular-nums">
-                          € {(Number(c.prezzo_unitario_vendita) || 0).toFixed(2)}
+                          {formatEur(Number(c.prezzo_unitario_vendita) || 0, 2)}
                         </TableCell>
                         <TableCell className="text-right tabular-nums font-semibold">
-                          € {((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_vendita) || 0)).toFixed(2)}
+                          {formatEur((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_vendita) || 0), 2)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -704,13 +733,13 @@ export default function FotovoltaicoDettaglio() {
                         )}
                       </div>
                       <p className="shrink-0 font-semibold text-sm tabular-nums">
-                        € {((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_vendita) || 0)).toFixed(2)}
+                        {formatEur((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_vendita) || 0), 2)}
                       </p>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                      <span className="tabular-nums">{c.quantita ?? 1} × € {(Number(c.prezzo_unitario_vendita) || 0).toFixed(2)}</span>
+                      <span className="tabular-nums">{c.quantita ?? 1} × {formatEur(Number(c.prezzo_unitario_vendita) || 0, 2)}</span>
                       {isAdmin && (
-                        <span className="tabular-nums">{t("netto € {valore}", { valore: ((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_netto) || 0)).toFixed(2) })}</span>
+                        <span className="tabular-nums">{t("netto € {valore}", { valore: ((Number(c.quantita) || 1) * (Number(c.prezzo_unitario_netto) || 0)).toLocaleString(intlCampo(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }) })}</span>
                       )}
                     </div>
                   </div>
@@ -732,7 +761,7 @@ export default function FotovoltaicoDettaglio() {
                           <span className="text-slate-400 text-xs">({m.ore} h)</span>
                         </span>
                         <span className="tabular-nums font-semibold">
-                          € {((Number(m.ore) || 0) * (Number(m.tariffa_oraria_vendita) || 0)).toFixed(2)}
+                          {formatEur((Number(m.ore) || 0) * (Number(m.tariffa_oraria_vendita) || 0), 2)}
                         </span>
                       </div>
                     ))}
@@ -745,9 +774,12 @@ export default function FotovoltaicoDettaglio() {
                         key={s.id}
                         className="flex justify-between text-sm py-1.5 border-b border-slate-100 last:border-0"
                       >
-                        <span className="text-slate-700">{s.descrizione}</span>
+                        <span className="text-slate-700">
+                          {s.descrizione}
+                          {Number(s.quantita ?? 1) !== 1 && <span className="text-slate-400 text-xs"> × {Number(s.quantita).toLocaleString(intlCampo())}</span>}
+                        </span>
                         <span className="tabular-nums font-semibold">
-                          € {s.prezzo_vendita.toFixed(2)}
+                          {formatEur((Number(s.quantita ?? 1) || 0) * (Number(s.prezzo_vendita) || 0), 2)}
                         </span>
                       </div>
                     ))}
@@ -762,7 +794,7 @@ export default function FotovoltaicoDettaglio() {
             <FvCard title={t("Incentivi applicati")}>
               {(progetto.incentivi_applicati ?? []).length === 0 && (
                 <p className="text-sm text-slate-500">
-                  {t("Nessun incentivo calcolato. Ricalcola dal wizard.")}
+                  {t("Nessun incentivo calcolato: apri il preventivo e rifai il conto.")}
                 </p>
               )}
               <div className="space-y-2">
@@ -803,7 +835,7 @@ export default function FotovoltaicoDettaglio() {
                       title={t("Anteprima non ancora generata")}
                       icon={<FileText className="h-4 w-4" />}
                     >
-                      {t("Completa il wizard fino allo Step 8 e premi \"Genera ed emetti preventivo\". Verrà creato un documento HTML configurabile (cover, viste tetto, componenti, produzione, flussi energetici, risparmio, costi futuri, piano economico, cassa 25 anni, CO₂, garanzie, iter pratiche, FAQ, firma).")}
+                      {t("Il documento non è ancora pronto: apri il preventivo e premi «Genera ed emetti preventivo».")}
                     </FvCallout>
                   </div>
                 </>

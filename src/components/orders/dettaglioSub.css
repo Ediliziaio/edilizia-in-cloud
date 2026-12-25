@@ -34,22 +34,22 @@
   display: flex;
   justify-content: flex-start;
   height: auto;
-  padding: 0 var(--spazio);
-  gap: 24px;
-  background: transparent;
-  border-radius: 0;
-  border-bottom: 1px solid hsl(var(--border));
+  gap: 4px;
+  margin: 0 var(--spazio);
+  padding: 4px;
+  border: 1px solid var(--vetro-bordo, #e2e8f0);
+  border-radius: 12px;
+  background: var(--vetro, #fff);
 }
 .ce-drawer .ce-scelta button {
   background: transparent;
   color: hsl(var(--muted-foreground));
-  padding: 10px 2px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
   box-shadow: none;
 }
-.ce-drawer .ce-scelta button[data-state="active"] { color: hsl(var(--primary)); border-bottom-color: currentColor; }
+.ce-drawer .ce-scelta button[data-state="active"] { background: var(--scelta-fondo, #fff7ed); color: var(--blu, #1b3f6b); border-color: var(--scelta-bordo, #fed7aa); font-weight: 700; }
 .ce-drawer .ce-corpo {
   min-height: 0;
   overflow: auto;
@@ -104,11 +104,11 @@
   padding: 9px 12px;
   margin-bottom: 12px;
   border-radius: 6px;
-  background: #fffbeb;
-  color: #92400e;
+  background: hsl(33 100% 96%);
+  color: hsl(15 79% 34%);
 }
 .ce-calcolo span:last-child { margin-left: auto; font-size: 12px; }
-.ce-differenza { color: #b45309; font-weight: 600; }
+.ce-differenza { color: hsl(17 88% 40%); font-weight: 600; }
 .ce-differenza small { font-size: 12px; }
 .ce-tabella .ce-rilievi > td { padding: 0 18px 16px; background: hsl(var(--muted)/.25); }
 .ce-rilievi .ce-tabella { background: hsl(var(--background)); border-radius: 6px; }
@@ -116,7 +116,7 @@
 .ce-condizioni { display: flex; flex-wrap: wrap; gap: 6px 26px; padding: 12px 0; }
 .ce-corpo details { border-top: 1px solid hsl(var(--border)); margin-top: 18px; padding-top: 14px; }
 .ce-corpo summary { color: hsl(var(--primary)); font-weight: 500; cursor: pointer; }
-.ce-corpo [role="alert"] { color: #92400e; background: #fffbeb; padding: 8px 12px; border-radius: 6px; margin-top: 12px; }
+.ce-corpo [role="alert"] { color: hsl(15 79% 34%); background: hsl(33 100% 96%); padding: 8px 12px; border-radius: 6px; margin-top: 12px; }
 @media (max-width: 980px) {
   .ce-indicatori { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px 0; }
   .ce-indicatori div { padding: 0 10px; }

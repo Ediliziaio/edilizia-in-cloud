@@ -3,6 +3,8 @@
  * Estratto dal file monolite originale per facilitare manutenzione.
  */
 
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -259,46 +261,41 @@ export interface AgentToolHealth {
 // CONSTANTS
 // ============================================================================
 
-export const MODE_COLORS: Record<Policy["mode"], string> = {
-  auto: "bg-emerald-100 text-emerald-700 border-emerald-300",
-  auto_notify: "bg-amber-100 text-amber-700 border-amber-300",
-  approval_required: "bg-rose-100 text-rose-700 border-rose-300",
-  blocked: "bg-slate-100 text-slate-700 border-slate-300",
-};
-
 export const MODE_LABELS: Record<Policy["mode"], string> = {
-  auto: "🟢 Auto",
-  auto_notify: "🟡 Auto+Notify",
-  approval_required: "🔴 Approval",
-  blocked: "⛔ Bloccato",
+  auto: "Da solo",
+  auto_notify: "Da solo, avvisando",
+  approval_required: "Solo dopo il tuo OK",
+  blocked: "Bloccata",
 };
 
-export const STATUS_COLORS: Record<string, string> = {
-  queued: "bg-blue-100 text-blue-700",
-  awaiting_approval: "bg-amber-100 text-amber-700",
-  running: "bg-violet-100 text-violet-700",
-  done: "bg-emerald-100 text-emerald-700",
-  failed: "bg-rose-100 text-rose-700",
-  cancelled: "bg-slate-100 text-slate-700",
+type StatoConTono = { nome: string; tono: TonoNumero };
+
+export const STATI_AZIONE: Record<string, StatoConTono> = {
+  queued: { nome: "In coda", tono: "neutro" },
+  awaiting_approval: { nome: "Da approvare", tono: "attenzione" },
+  running: { nome: "In corso", tono: "neutro" },
+  done: { nome: "Fatta", tono: "buono" },
+  failed: { nome: "Fallita", tono: "critico" },
+  cancelled: { nome: "Annullata", tono: "spento" },
 };
 
-export const AGENT_STATUS_COLORS: Record<string, string> = {
-  draft: "bg-slate-100 text-slate-700",
-  planning: "bg-blue-100 text-blue-700",
-  queued: "bg-blue-100 text-blue-700",
-  running: "bg-violet-100 text-violet-700",
-  completed: "bg-emerald-100 text-emerald-700",
-  failed: "bg-rose-100 text-rose-700",
-  skipped: "bg-slate-100 text-slate-700",
-  waiting_approval: "bg-amber-100 text-amber-700",
-  cancelled: "bg-slate-100 text-slate-700",
+export const STATI_MISSIONE: Record<string, StatoConTono> = {
+  draft: { nome: "Bozza", tono: "spento" },
+  planning: { nome: "Pianificazione", tono: "neutro" },
+  queued: { nome: "In coda", tono: "neutro" },
+  running: { nome: "In lavoro", tono: "neutro" },
+  completed: { nome: "Completata", tono: "buono" },
+  failed: { nome: "Fallita", tono: "critico" },
+  skipped: { nome: "Saltata", tono: "spento" },
+  waiting_approval: { nome: "Da rivedere", tono: "attenzione" },
+  cancelled: { nome: "Annullata", tono: "spento" },
 };
 
-export const AGENT_RISK_COLORS: Record<AgentRegistry["risk_level"], string> = {
-  low: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  medium: "bg-amber-50 text-amber-700 border-amber-200",
-  high: "bg-orange-50 text-orange-700 border-orange-200",
-  critical: "bg-rose-50 text-rose-700 border-rose-200",
+export const RISCHI: Record<AgentRegistry["risk_level"], StatoConTono> = {
+  low: { nome: "Basso", tono: "buono" },
+  medium: { nome: "Medio", tono: "neutro" },
+  high: { nome: "Alto", tono: "attenzione" },
+  critical: { nome: "Critico", tono: "critico" },
 };
 
 export const MAX_AGENTI_PER_MISSIONE = 5;
@@ -311,18 +308,6 @@ export const AGENT_EXPERTISE: Record<string, string> = {
   product_tech_agent: "bug, UX, performance e architettura",
   customer_success_agent: "ticket, churn, onboarding e retention",
   qa_compliance_agent: "prove, rischi, GDPR e qualita output",
-};
-
-export const AGENT_STATUS_LABELS: Record<string, string> = {
-  draft: "Bozza",
-  planning: "Pianificazione",
-  queued: "In coda",
-  running: "In lavoro",
-  completed: "Completata",
-  failed: "Fallita",
-  skipped: "Saltata",
-  waiting_approval: "Review richiesta",
-  cancelled: "Annullata",
 };
 
 export const TASK_STATUS_LABELS: Record<string, string> = {
@@ -430,20 +415,20 @@ export function inferAgentKeysForObjective(
 export function getMissionPhase(
   mission: AgentMissionSummary,
   tasks: AgentTask[],
-): { label: string; description: string; tone: string } {
+): { label: string; description: string; tono: TonoNumero } {
   if (mission.status === "waiting_approval") {
     return {
       label: "Review umana richiesta",
       description:
         "Gli agenti hanno finito. Silvio ha trovato rischi o prove deboli e aspetta una tua validazione.",
-      tone: "border-amber-200 bg-amber-50 text-amber-800",
+      tono: "attenzione",
     };
   }
   if (mission.status === "completed") {
     return {
       label: "Sintesi pronta",
       description: "Missione chiusa: sintesi e prossimo passo sono disponibili.",
-      tone: "border-emerald-200 bg-emerald-50 text-emerald-800",
+      tono: "buono",
     };
   }
   if (mission.status === "failed") {
@@ -451,7 +436,7 @@ export function getMissionPhase(
       label: "Errore missione",
       description:
         mission.last_error ?? "La missione si e fermata: apri i task per vedere il punto di rottura.",
-      tone: "border-rose-200 bg-rose-50 text-rose-800",
+      tono: "critico",
     };
   }
 
@@ -460,14 +445,14 @@ export function getMissionPhase(
     return {
       label: `${runningTask.agent_key} sta lavorando`,
       description: "Sta leggendo tool, memoria e blackboard per produrre il contributo.",
-      tone: "border-violet-200 bg-violet-50 text-violet-800",
+      tono: "neutro",
     };
   }
 
   return {
-    label: AGENT_STATUS_LABELS[mission.status] ?? mission.status,
+    label: STATI_MISSIONE[mission.status]?.nome ?? mission.status,
     description: "La missione e in preparazione o in coda per gli agenti.",
-    tone: "border-blue-200 bg-blue-50 text-blue-800",
+    tono: "neutro",
   };
 }
 

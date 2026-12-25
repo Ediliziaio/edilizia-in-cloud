@@ -302,7 +302,7 @@ const REGISTRO_STORICO: Record<string, DefinizioneMetrica> = {
     natura: "flusso",
     direzione: "su_bene",
     unita: "euro",
-    significato: "Margine delle commesse aperte nel periodo: ricavi della commessa meno i costi che le sono attribuiti.",
+    significato: "Sulle commesse create nel periodo: contratto e varianti meno i costi registrati finora. A lavori in corso non è il guadagno.",
     formula: "Somma del margine (vista marginalità della commessa) per le commesse create nel periodo.",
     fonte: "Marginalità per commessa (v_ordine_marginalita)",
     dataRiferimento: "Data di creazione della commessa",
@@ -310,7 +310,7 @@ const REGISTRO_STORICO: Record<string, DefinizioneMetrica> = {
     filtri: ["period"],
     limiti: [
       "Non è l'utile: mancano i costi generali non attribuiti alle commesse.",
-      "Una commessa senza costi registrati mostra un margine pieno: va letto insieme ai costi non attribuiti.",
+      "Mancano i costi ancora da sostenere: una commessa senza costi registrati conta per il contratto intero.",
     ],
     dettaglio: { href: "/azienda/cruscotto/aziendale", etichetta: "Apri il Cruscotto Economico" },
     versione: 1,

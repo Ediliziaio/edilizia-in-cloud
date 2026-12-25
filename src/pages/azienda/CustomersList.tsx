@@ -1,7 +1,12 @@
 import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
+import { StatoRiga } from "@/components/shared/ElencoTelefono";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { DaSistemare } from "@/components/shared/DaSistemare";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -11,9 +16,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Users, Plus, Search, Mail, Phone, ClipboardList, KeyRound, Copy, Check,
   Pencil, Trash2, Download, Upload, MoreVertical, AlertTriangle, ArrowUpDown,
-  Calendar, UserCheck, ChevronLeft, ChevronRight,
-  UserPlus, ShoppingBag, ShieldOff, Filter, FileSpreadsheet,
-  FileText, ChevronDown, X, CreditCard, HardHat, MapPin, StickyNote, Sparkles, MoreHorizontal,
+  Calendar, UserCheck, ChevronLeft, ChevronRight, ShieldOff, Filter, FileSpreadsheet,
+  FileText, X, CreditCard, HardHat, MapPin, StickyNote,
   TrendingUp,
 } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -102,6 +106,7 @@ const traduciColonneClienti: TraduciPreferenza = (valore) => {
 function CustomersListInner() {
   const t = useT();
   const isMobile = useIsMobile();
+  const telefono = useIsMobile(640);
   const navigate = useNavigate();
   /**
    * Clienti e committenti sono due elenchi, non due filtri (28/10/2026).
@@ -135,9 +140,6 @@ function CustomersListInner() {
   const setFilterSalesperson = (v: string) => filtriUrl.imposta("venditore", v);
   const filterOrders = filtriUrl.valori.ordini;
   const setFilterOrders = (v: string) => filtriUrl.imposta("ordini", v);
-  // Filtri quick mobile collapsible (uniformato a pattern OrdersFilters)
-  const [quickFiltersOpen, setQuickFiltersOpen] = useState(false);
-
   // Advanced filters
   const filterHasPhone = filtriUrl.valori.telefono as YesNoAll;
   const setFilterHasPhone = (v: YesNoAll) => filtriUrl.imposta("telefono", v);
@@ -154,9 +156,7 @@ function CustomersListInner() {
   const [advOpen, setAdvOpen] = useState(false);
 
   const sortField = filtriUrl.valori.ordina as SortField;
-  const setSortField = (v: SortField) => filtriUrl.imposta("ordina", v);
   const sortDir = filtriUrl.valori.verso as SortDir;
-  const setSortDir = (v: SortDir) => filtriUrl.imposta("verso", v);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [importOpen, setImportOpen] = useState(false);
@@ -193,8 +193,8 @@ function CustomersListInner() {
   const puoEliminareClienti = canEditCustomers && !azioneNegata(customerPermissions, "can_view_customers.4");
   // «Esporta Clienti»: senza, nessuna delle voci di esportazione (gli
   // amministratori ce l'hanno sempre). Il database lo ricontrolla.
-  const esporta = useEsportaClientiAuthorization();
-  const canExportClients = customerPermissions.canExportClients && esporta.clienti;
+  const permessiEsporta = useEsportaClientiAuthorization();
+  const canExportClients = customerPermissions.canExportClients && permessiEsporta.clienti;
 
   const portalEnabled = (effectiveCompany as { customer_portal_enabled?: boolean } | null)
     ?.customer_portal_enabled === true;
@@ -478,13 +478,13 @@ function CustomersListInner() {
                 msg = body?.error ?? msg;
               }
             } catch { /* ignore */ }
-            errors.push(`${id}: ${msg}`);
+            errors.push(msg);
             continue;
           }
-          if (data?.error) { errors.push(`${id}: ${data.error}`); continue; }
+          if (data?.error) { errors.push(String(data.error)); continue; }
           success++;
         } catch (e) {
-          errors.push(`${id}: ${e instanceof Error ? e.message : "Errore"}`);
+          errors.push(e instanceof Error ? e.message : "Errore");
         }
       }
       return { success, errors };
@@ -493,10 +493,14 @@ function CustomersListInner() {
       queryClient.invalidateQueries({ queryKey: queryKeys.customersList.all });
       setBulkDeleteOpen(false);
       setSelectedIds(new Set());
+      // Il motivo vero arriva dal server (già in italiano): prima qui c'era una
+      // frase fissa sugli «ordini associati» che copriva qualunque errore, e il
+      // 21/12/2026 ha nascosto per tre settimane un guasto della cancellazione.
+      const motivi = [...new Set(errors)];
       toast({
         title: t("Eliminati {n} clienti", { n: success }),
         description: errors.length > 0
-          ? t("{n} errori. Alcuni clienti potrebbero avere ordini associati.", { n: errors.length })
+          ? motivi.join(" · ")
           : t("Tutti i clienti selezionati sono stati eliminati."),
         variant: errors.length > 0 ? "destructive" : "default",
       });
@@ -864,219 +868,104 @@ function CustomersListInner() {
       })
       .filter((row) => row.anomalies.length > 0)
   ), [customers]);
-  const anomalyTotals = useMemo(() => ({
-    total: anomalyRows.length,
-    high: anomalyRows.filter((row) => row.severity === "high").length,
-    medium: anomalyRows.filter((row) => row.severity === "medium").length,
-    low: anomalyRows.filter((row) => row.severity === "low").length,
-  }), [anomalyRows]);
-  const topAnomalyRows = useMemo(() => {
+  const daSistemare = useMemo(() => {
     const weight: Record<CustomerAnomalySeverity | "ok", number> = { high: 0, medium: 1, low: 2, ok: 3 };
-    return [...anomalyRows]
-      .sort((a, b) => weight[a.severity] - weight[b.severity] || b.anomalies.length - a.anomalies.length)
-      .slice(0, 3);
+    return [...anomalyRows].sort((a, b) => weight[a.severity] - weight[b.severity] || b.anomalies.length - a.anomalies.length);
   }, [anomalyRows]);
+
+  const esporta = !isMobile && canExportClients;
+  const vociEsporta = (gruppo: string, quali: "page" | "all" | "selected"): VoceAltre[] => [
+    { gruppo, etichetta: "CSV", icona: FileText, onSelect: () => handleExport("csv", quali) },
+    { gruppo, etichetta: "Excel", icona: FileSpreadsheet, onSelect: () => handleExport("xlsx", quali) },
+    { gruppo, etichetta: "PDF", icona: FileText, onSelect: () => handleExport("pdf", quali) },
+  ];
+  // Niente importazione né esportazione da telefono; l'esportazione anche senza «Esporta Clienti».
+  const altreAzioni: VoceAltre[] = telefono ? [] : [
+    { etichetta: t("Importa clienti"), icona: Upload, onSelect: () => setImportOpen(true) },
+    ...(esporta ? vociEsporta(t("Pagina corrente"), "page") : []),
+    ...(esporta ? vociEsporta(t("Tutti i filtrati"), "all") : []),
+    ...(esporta && selectedIds.size > 0 ? vociEsporta(t("Solo {n} selezionati", { n: selectedIds.size }), "selected") : []),
+  ];
 
   // ── Render ─────────────────────────────────────────────
   return (
-    // 25/11/2026: blocchi a 16px l'uno dall'altro anche da tablet (erano 24).
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-3 py-3 sm:py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-3 sm:gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-2.5 sm:gap-3">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <Users className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            {/* Da tablet Clienti/Committenti sta accanto al titolo (25/11/2026): era una riga sotto. */}
-            <div className="min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
-              <h1 className="text-lg font-bold leading-tight tracking-tight text-slate-900 sm:text-xl">
-                {sonoCommittenti ? t("Committenti") : t("Clienti")}
-              </h1>
-              <p className="hidden sm:block mt-0.5 text-sm text-slate-500">
-                {sonoCommittenti
-                  ? t("Le imprese che ti passano lavori in appalto: contratto, listino concordato e lavori che ti danno.")
-                  : t("Gestisci anagrafica, ordini, accessi al portale e import da file o AI.")}
-              </p>
-              {moduloAppaltatori && (
-                <div className="mt-2 inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs font-medium shadow-sm sm:mt-0">
-                  {([
-                    { v: "privato" as const, label: t("Clienti") },
-                    { v: "appaltatore" as const, label: t("Committenti") },
-                  ]).map(({ v, label }) => (
-                    <button
-                      key={v}
-                      type="button"
-                      aria-pressed={divisione === v}
-                      onClick={() => cambiaDivisione(v)}
-                      className={cn(
-                        "rounded-md px-3 py-1.5 transition-colors sm:py-1 max-sm:min-h-9 max-sm:px-4 max-sm:text-[13px]",
-                        divisione === v ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100",
-                      )}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-          {/* Importa ed Esporta in un menu solo (prima due bottoni). Niente
-              export su telefono né senza «Esporta Clienti»; niente import da
-              telefono (il menu si vede da 640px). */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("Importa ed esporta clienti")} className="hidden h-8 w-8 sm:inline-flex">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={() => setImportOpen(true)}>
-                <Upload className="h-4 w-4 mr-2" /> {t("Importa clienti")}
-                <Sparkles className="ml-auto h-3.5 w-3.5 text-primary" />
-              </DropdownMenuItem>
-              {!isMobile && canExportClients && (
-                <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[11px]">{t("Pagina corrente")}</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleExport("csv", "page")}>
-                  <FileText className="h-4 w-4 mr-2" /> CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport("xlsx", "page")}>
-                  <FileSpreadsheet className="h-4 w-4 mr-2" /> Excel
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport("pdf", "page")}>
-                  <FileText className="h-4 w-4 mr-2" /> PDF
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="text-[11px]">{t("Tutti i filtrati")}</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handleExport("csv", "all")}>
-                  <FileText className="h-4 w-4 mr-2" /> CSV
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport("xlsx", "all")}>
-                  <FileSpreadsheet className="h-4 w-4 mr-2" /> Excel
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => handleExport("pdf", "all")}>
-                  <FileText className="h-4 w-4 mr-2" /> PDF
-                </DropdownMenuItem>
-                {selectedIds.size > 0 && (
-                  <>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[11px]">{t("Solo {n} selezionati", { n: selectedIds.size })}</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => handleExport("csv", "selected")}>
-                      <FileText className="h-4 w-4 mr-2" /> CSV
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleExport("xlsx", "selected")}>
-                      <FileSpreadsheet className="h-4 w-4 mr-2" /> Excel
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => handleExport("pdf", "selected")}>
-                      <FileText className="h-4 w-4 mr-2" /> PDF
-                    </DropdownMenuItem>
-                  </>
-                )}
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-
-          {/* I numeri dell'appalto: ha senso solo nella divisione committenti, e
-              solo per chi vede gli importi delle commesse (è la rotta a
-              chiederlo). */}
-          {sonoCommittenti && customerPermissions.canViewOrderAmounts && (
-            <Button asChild size="sm" variant="outline">
-              <Link to="/azienda/committenti/numeri">
-                <TrendingUp className="mr-1.5 h-4 w-4" />
-                <span className="hidden sm:inline">{t("I numeri")}</span>
-              </Link>
-            </Button>
+    <PaginaAzienda
+      titolo={sonoCommittenti ? t("Committenti") : t("Clienti")}
+      icona={Users}
+      accanto={moduloAppaltatori && (
+        <VisteElenco
+          label={t("Clienti e committenti")}
+          valore={divisione}
+          onCambia={cambiaDivisione}
+          viste={[{ id: "privato", nome: t("Clienti") }, { id: "appaltatore", nome: t("Committenti") }]}
+          className="max-sm:[&>button]:h-8 max-sm:[&>button]:px-4"
+        />
+      )}
+      azioni={sonoCommittenti && customerPermissions.canViewOrderAmounts && (
+        // I numeri dell'appalto: solo per i committenti e per chi vede gli importi (lo chiede la rotta).
+        <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}>
+          <Link to="/azienda/committenti/numeri" aria-label={t("I numeri")}>
+            <TrendingUp aria-hidden="true" />
+            <span className="hidden sm:inline">{t("I numeri")}</span>
+          </Link>
+        </Button>
+      )}
+      altre={altreAzioni}
+      nuovo={canEditCustomers ? (
+        // La rotta chiede canEditCustomers: senza, il bottone portava a una pagina «Accesso negato».
+        <Button asChild size="sm" className={BOTTONE_NUOVO}>
+          <Link to={sonoCommittenti ? "/azienda/clienti/nuovo?tipo=committente" : "/azienda/clienti/nuovo"}>
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sm:hidden">{t("Nuovo")}</span>
+            <span className="hidden sm:inline">{t("Nuovo Cliente")}</span>
+          </Link>
+        </Button>
+      ) : {
+        etichetta: t("Nuovo Cliente"), breve: t("Nuovo"), disabled: true, onClick: () => undefined,
+        title: customerPermissions.solaLettura ? t("Sei in sola lettura") : t("Non hai il permesso di modifica"),
+      }}
+    >
+      {/* Da telefono no: si cerca un cliente, i numeri sono da scrivania. */}
+      <div className="max-sm:hidden">
+        <OperationalSummary compatto fascia label={t("Anagrafica")} title={t("Anagrafica")} icon={Users} error={!!statsError}>
+          <OperationalSummaryMetric label={t("Totale clienti")} value={stats?.total ?? 0} hint={t("In anagrafica")} isLoading={statsLoading} />
+          <OperationalSummaryMetric
+            label={t("Nuovi questo mese")}
+            value={<>{stats?.month_current ?? 0}{trend && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">{trend.positive ? "+" : "−"}{trend.value}%</span>}</>}
+            hint={`${t("Mese scorso")}: ${stats?.month_previous ?? 0}`}
+            isLoading={statsLoading}
+          />
+          <OperationalSummaryMetric label={t("Con ordini")} value={stats?.with_orders ?? 0} isLoading={statsLoading} />
+          <OperationalSummaryMetric label={t("Senza accesso al portale")} value={stats?.portal_disabled ?? 0} hint={t("Cliente solo anagrafica: nessun accesso al portale.")} isLoading={statsLoading} />
+          {/* Dati mancanti nei clienti visibili: era una striscia gialla larga quanto la pagina. */}
+          {daSistemare.length > 0 && (
+            <DaSistemare n={daSistemare.length} intro={t("Controllo operativo sui clienti visibili: dati mancanti, portale, venditore e cantiere.")}>
+              {daSistemare.map((riga) => (
+                <li key={riga.customer.id}>
+                  <Link to={`${schedaBase}/${riga.customer.id}`} className="block px-3 py-1.5 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none">
+                    <span className="block truncate text-sm font-semibold">{riga.fullName}</span>
+                    <span className={cn("block text-xs", riga.severity === "low" ? "text-muted-foreground" : riga.severity === "high" ? "text-red-600 dark:text-red-300" : "text-orange-700 dark:text-orange-300")}>
+                      {riga.anomalies.map((a) => a.label).join(" · ")}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </DaSistemare>
           )}
-
-          {/* New customer — la rotta chiede canEditCustomers: senza, il bottone
-              portava a una pagina «Accesso negato». */}
-          {puoCreareClienti ? (
-            <Button asChild size="sm" variant="brand" className="h-8 px-3 text-xs">
-              <Link to={sonoCommittenti ? "/azienda/clienti/nuovo?tipo=committente" : "/azienda/clienti/nuovo"}>
-                <Plus className="mr-1.5 h-4 w-4" />
-                <span className="sm:hidden">{t("Nuovo")}</span>
-                <span className="hidden sm:inline">{t("Nuovo Cliente")}</span>
-              </Link>
-            </Button>
-          ) : (
-            <Button size="sm" variant="brand" className="h-8 px-3 text-xs" disabled title={customerPermissions.solaLettura ? t("Sei in sola lettura") : t("Non hai il permesso di modifica")}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              <span className="sm:hidden">{t("Nuovo")}</span>
-              <span className="hidden sm:inline">{t("Nuovo Cliente")}</span>
-            </Button>
-          )}
-          </div>
-        </div>
+        </OperationalSummary>
       </div>
 
-      {/* Testata navy famiglia (come Costi/Commesse/Personale/Assistenza):
-          i numeri dell'anagrafica clienti. "Con ordini"/"Solo anagrafica"
-          restano nascosti su mobile (una riga pulita coi 2 principali). */}
-      {/* Mobile no: i numeri erano già nascosti e restava un riquadro blu vuoto
-          con scritto «Clienti». */}
-      {/* Senza l'etichetta «Clienti»: ripeteva il titolo della pagina. */}
-      {/* 25/11/2026: i quattro numeri su una riga sola (87 → 34px); la nota di ogni
-          numero è nel suo titolo, la variazione del mese resta scritta. */}
-      <div className="hidden rounded-xl bg-eic-navy-deep px-3 py-1.5 sm:block">
-        {statsLoading ? (
-          <div className="flex items-center gap-6 py-0.5">
-            {[...Array(4)].map((_, i) => (
-              <Skeleton key={i} className="h-4 w-28 bg-white/20" />
-            ))}
-          </div>
-        ) : statsError ? (
-          <div className="flex items-center gap-2 text-sm">
-            <AlertTriangle className="h-4 w-4 shrink-0 text-orange-300" />
-            <p className="font-semibold text-white">{t("Dashboard non disponibile")}</p>
-            <p className="truncate text-xs text-blue-100">
-              {statsError instanceof Error ? statsError.message : t("Errore statistiche")}
-            </p>
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            {([
-              { label: t("Totale clienti"), value: stats?.total ?? 0, sub: "in anagrafica", icon: Users, tone: "text-blue-100" },
-              {
-                label: t("Nuovi questo mese"),
-                value: stats?.month_current ?? 0,
-                sub: trend != null ? `${trend.positive ? "+" : ""}${trend.value}% vs mese scorso` : "vs mese scorso",
-                icon: UserPlus,
-                tone: "text-emerald-300",
-                subScritta: trend != null,
-              },
-              { label: t("Con ordini"), value: stats?.with_orders ?? 0, sub: "almeno 1 ordine", icon: ShoppingBag, tone: "text-blue-100" },
-              { label: t("Senza accesso al portale"), value: stats?.portal_disabled ?? 0, sub: "clienti con accesso disattivato", icon: ShieldOff, tone: "text-blue-100" },
-            ]).map(({ label, value, sub, icon: Icon, tone, subScritta }) => (
-              <span key={label} title={sub} className="flex min-w-0 items-center gap-2 text-sm">
-                <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />
-                <span className="text-blue-100">{label}</span>
-                <span className="text-lg font-semibold tabular-nums leading-6 text-white">{value}</span>
-                {subScritta && <span className="text-[11px] text-blue-50/70">{sub}</span>}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Search + Filters — pattern uniformato a OrdersFilters (Commesse):
-          Mobile: search + Filtri avanzati sempre visibili → toggle "Filtri rapidi" mostra 2 select
-          Desktop: tutto inline una riga */}
-      {/* Da tablet una riga sola sullo sfondo, come in Commesse: era un
-          riquadro su due righe per la ricerca e due tendine. */}
-      <div className="sm:flex sm:items-center sm:gap-2 sm:overflow-x-auto sm:pb-1">
-        {/* Riga 1: Search + Filtri avanzati button + Clear */}
-        <div className="flex items-center gap-2 sm:contents">
-          <div className={RICERCA_BARRA}>
+      <BarraElenco
+        label={t("Cerca tra i clienti")}
+        destra={<span className="hidden shrink-0 sm:inline-flex"><SceltaColonne colonne={colonneClienti} compatto /></span>}
+      >
+          <div className={RICERCA_ELENCO}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t("Cerca cliente…")}
               value={searchQuery}
               onChange={(e) => wrapSet(setSearchQuery)(e.target.value)}
-              className="pl-8 pr-9 h-10 sm:h-8 sm:text-xs max-sm:h-9 max-sm:bg-white"
+              className="h-8 pl-8 pr-9 sm:text-xs max-sm:h-9 max-sm:bg-white dark:max-sm:bg-card"
               aria-label={t("Cerca per nome, email, telefono o codice fiscale")}
             />
             {searchQuery && (
@@ -1090,64 +979,10 @@ function CustomersListInner() {
               </button>
             )}
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            className="tap-compact relative h-10 sm:h-8 sm:px-2.5 sm:text-xs shrink-0 max-sm:h-9 max-sm:bg-white sm:order-last"
-            onClick={() => setAdvOpen(true)}
-            aria-label={t("Apri filtri avanzati")}
-            title={t("Filtri avanzati")}
-          >
-            <Filter className="h-4 w-4 sm:mr-1.5 sm:h-3.5 sm:w-3.5" />
-            <span className="hidden sm:inline">{t("Filtri avanzati")}</span>
-            {activeFiltersCount > 0 && (
-              <Badge className="ml-1 sm:ml-2 h-5 min-w-[20px] px-1 text-[10px] bg-primary flex items-center justify-center">
-                {activeFiltersCount}
-              </Badge>
-            )}
-          </Button>
-          {activeFiltersCount > 0 && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={clearAllFilters}
-              className="text-muted-foreground h-10 w-10 sm:h-8 sm:w-8 shrink-0 sm:order-last"
-              aria-label={t("Azzera tutti i filtri")}
-              title={t("Azzera filtri")}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
-
-        {/* Toggle "Filtri rapidi" — solo mobile (su desktop i 2 select sono sempre visibili) */}
-        <button
-          type="button"
-          onClick={() => setQuickFiltersOpen((v) => !v)}
-          // Mobile no: una riga in più sotto la ricerca per due filtri poco usati.
-          className="mt-2 hidden w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-          aria-expanded={quickFiltersOpen}
-          aria-label={t("Apri filtri rapidi")}
-        >
-          <span className="flex items-center gap-1.5">
-            <UserCheck className="h-3.5 w-3.5 text-slate-400" />
-            {t("Filtri rapidi")}
-            {(filterSalesperson !== "all" || filterOrders !== "all") && (
-              <span className="bg-orange-500 text-white text-[10px] rounded-full w-4 h-4 inline-flex items-center justify-center font-bold">
-                {[filterSalesperson !== "all", filterOrders !== "all"].filter(Boolean).length}
-              </span>
-            )}
-          </span>
-          <ChevronDown className={cn("h-3.5 w-3.5 text-slate-400 transition-transform", quickFiltersOpen && "rotate-180")} />
-        </button>
-
-        {/* Filtri rapidi (Venditore + Ordini): collapsed mobile, sempre visibili desktop */}
-        <div className={cn(
-          "mt-2 grid grid-cols-2 gap-2 sm:contents",
-          !quickFiltersOpen && "max-sm:hidden",
-        )}>
+          {/* Venditore e ordini da tablet in su; da telefono bastano ricerca e filtri avanzati. */}
+          <div className="hidden min-w-0 items-center gap-2 sm:contents">
           <Select value={filterSalesperson} onValueChange={wrapSet(setFilterSalesperson)}>
-            <SelectTrigger aria-label={t("Filtra clienti per venditore")} className="w-full h-10 sm:h-8 sm:w-[180px] sm:text-xs min-w-0">
+            <SelectTrigger aria-label={t("Filtra clienti per venditore")} className="h-8 w-[180px] min-w-0 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <UserCheck className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <SelectValue placeholder={t("Venditore")} />
@@ -1165,7 +1000,7 @@ function CustomersListInner() {
           </Select>
 
           <Select value={filterOrders} onValueChange={wrapSet(setFilterOrders)}>
-            <SelectTrigger aria-label={t("Filtra clienti per presenza di ordini")} className="w-full h-10 sm:h-8 sm:w-[160px] sm:text-xs min-w-0">
+            <SelectTrigger aria-label={t("Filtra clienti per presenza di ordini")} className="h-8 w-[160px] min-w-0 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <ClipboardList className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <SelectValue placeholder={t("Ordini")} />
@@ -1178,8 +1013,35 @@ function CustomersListInner() {
             </SelectContent>
           </Select>
         </div>
-        <span className="hidden shrink-0 sm:inline-flex"><SceltaColonne colonne={colonneClienti} compatto /></span>
-      </div>
+          <Button
+            variant="outline"
+            size="sm"
+            className="tap-compact relative h-8 shrink-0 max-sm:h-9 max-sm:bg-white sm:px-2.5 sm:text-xs dark:max-sm:bg-card"
+            onClick={() => setAdvOpen(true)}
+            aria-label={t("Apri filtri avanzati")}
+            title={t("Filtri avanzati")}
+          >
+            <Filter className="h-4 w-4 sm:mr-1.5 sm:h-3.5 sm:w-3.5" />
+            <span className="hidden sm:inline">{t("Filtri avanzati")}</span>
+            {activeFiltersCount > 0 && (
+              <Badge className="ml-1 sm:ml-2 h-5 min-w-[20px] px-1 text-[10px] bg-primary flex items-center justify-center">
+                {activeFiltersCount}
+              </Badge>
+            )}
+          </Button>
+          {activeFiltersCount > 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={clearAllFilters}
+              className="h-8 w-8 shrink-0 text-muted-foreground max-sm:h-9"
+              aria-label={t("Azzera tutti i filtri")}
+              title={t("Azzera filtri")}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+      </BarraElenco>
 
       <Sheet open={advOpen} onOpenChange={setAdvOpen}>
         <SheetContent side="right" className="flex h-full w-full flex-col gap-0 p-0 sm:max-w-md">
@@ -1276,55 +1138,9 @@ function CustomersListInner() {
         </SheetContent>
       </Sheet>
 
-      {/* Analisi anomalie: strumento da scrivania → nascosto su mobile
-          ("il troppo non va bene" sul telefono). */}
-      {customers.length > 0 && anomalyTotals.total > 0 && (
-        <Card className="hidden md:block border-l-4 border-l-amber-500 bg-amber-50/40 dark:bg-amber-950/10">
-          {/* 25/11/2026: più bassa (77 → ~44px): ogni cliente su una riga sola. */}
-          <CardContent className="py-1.5">
-            <div className="flex flex-col gap-2 xl:flex-row xl:items-center xl:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-semibold text-slate-900" title={t("Controllo operativo sui clienti visibili: dati mancanti, portale, venditore e cantiere.")}>{t("Anomalie clienti")}</h2>
-                  <Badge variant="outline" className="border-red-300 bg-white text-red-700">{t("{n} critiche", { n: anomalyTotals.high ?? 0 })}</Badge>
-                  <Badge variant="outline" className="border-amber-300 bg-white text-amber-700">{t("{n} da gestire", { n: anomalyTotals.medium ?? 0 })}</Badge>
-                  <Badge variant="outline" className="border-slate-300 bg-white text-slate-700">{t("{n} leggere", { n: anomalyTotals.low ?? 0 })}</Badge>
-                </div>
-              </div>
-
-              <div className="grid min-w-0 flex-1 gap-2 md:grid-cols-3">
-                {topAnomalyRows.map((row) => {
-                  const main = row.anomalies[0];
-                  const Icon = main.icon;
-                  const colorClass = row.severity === "high"
-                    ? "border-red-200 bg-red-50 text-red-800"
-                    : row.severity === "medium"
-                      ? "border-amber-200 bg-amber-50 text-amber-800"
-                      : "border-slate-200 bg-white text-slate-800";
-                  return (
-                    <button
-                      key={row.customer.id}
-                      type="button"
-                      onClick={() => navigate(`${schedaBase}/${row.customer.id}`)}
-                      className={`flex min-w-0 items-center gap-2 rounded-lg border px-2.5 py-1 text-left transition hover:shadow-sm ${colorClass}`}
-                    >
-                      <Icon className="h-3.5 w-3.5 shrink-0" />
-                      <span className="shrink-0 truncate text-xs font-semibold max-w-[55%]">{row.fullName}</span>
-                      <span className="min-w-0 truncate text-[11px] opacity-80">
-                        {main.label}{row.anomalies.length > 1 ? ` +${row.anomalies.length - 1}` : ""}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <Card className="border-l-4 border-l-primary bg-primary/5">
+        <Card className="border-primary/30 bg-primary/5">
           <CardContent className="py-3 flex flex-wrap items-center gap-3 justify-between">
             <div className="flex items-center gap-2">
               <Badge className="bg-primary text-primary-foreground">{selectedIds.size}</Badge>
@@ -1427,7 +1243,7 @@ function CustomersListInner() {
       ) : (
         <Card>
           {/* Mobile card list */}
-          <div className="sm:hidden divide-y">
+          <div className="sm:hidden elenco-telefono divide-y">
             {customers.map((customer) => {
               const initials = formatInitials(customer);
               const fullName = formatDisplayName(customer);
@@ -1448,31 +1264,31 @@ function CustomersListInner() {
                         {initials}
                       </AvatarFallback>
                     </Avatar>
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate text-sm font-semibold leading-tight">{fullName}</p>
-                      <p className={cn("truncate text-xs", cleanPhone || cleanEmail ? "text-muted-foreground" : "text-amber-700")}>
-                        {cleanPhone || cleanEmail || t("Nessun contatto")}
-                        {customer.city ? ` · ${customer.city}` : ""}
-                      </p>
-                    </div>
-                    {severity !== "ok" && (
-                      <span
-                        className={cn(
-                          "shrink-0 text-[11px] font-medium",
-                          severity === "high" ? "text-red-600" : severity === "medium" ? "text-amber-600" : "text-slate-500",
+                    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                      <span className="riga-elenco-fila">
+                        <span className="riga-elenco-titolo">{fullName}</span>
+                        {customer.order_count > 0 && (
+                          <span className="riga-elenco-stato inline-flex items-center gap-1" title={`${customer.order_count} ${customer.order_count === 1 ? "commessa" : "commesse"}`}>
+                            <ClipboardList className="h-3 w-3" aria-hidden="true" />
+                            <span className="sr-only">{t("Commesse:")} </span>{customer.order_count}
+                          </span>
                         )}
-                        title={anomalies.map((a) => a.label).join(", ")}
-                      >
-                        {/* In parole (collaudo 23/11/2026): «⚠ 4» da solo non diceva cosa fare. */}
-                        ⚠ {anomalies.length === 1 ? anomalies[0].label : t("{n} da sistemare", { n: anomalies.length })}
                       </span>
-                    )}
-                    {customer.order_count > 0 && (
-                      <span className="flex shrink-0 items-center gap-0.5 text-[11px] text-muted-foreground" title={`${customer.order_count} ${customer.order_count === 1 ? "commessa" : "commesse"}`}>
-                        <ClipboardList className="h-3 w-3" aria-hidden="true" />
-                        <span className="sr-only">{t("Commesse:")} </span>{customer.order_count}
+                      <span className="riga-elenco-fila">
+                        <span className="riga-elenco-nota">
+                          {cleanPhone || cleanEmail || <StatoRiga tono="arancio">{t("Nessun contatto")}</StatoRiga>}
+                          {customer.city ? ` · ${customer.city}` : ""}
+                        </span>
+                        {severity !== "ok" && (
+                          <span className="riga-elenco-stato" title={anomalies.map((a) => a.label).join(", ")}>
+                            {/* In parole (collaudo 23/11/2026): «⚠ 4» da solo non diceva cosa fare. */}
+                            <StatoRiga tono={severity === "high" ? "rosso" : severity === "medium" ? "arancio" : "grigio"}>
+                              {anomalies.length === 1 ? anomalies[0].label : t("{n} da sistemare", { n: anomalies.length })}
+                            </StatoRiga>
+                          </span>
+                        )}
                       </span>
-                    )}
+                    </span>
                   </Link>
                 </div>
               );
@@ -1577,7 +1393,7 @@ function CustomersListInner() {
                               <TooltipProvider delayDuration={200}>
                                 <Tooltip>
                                   <TooltipTrigger asChild>
-                                    <ShieldOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                                    <ShieldOff className="h-3.5 w-3.5 text-amber-600 shrink-0 dark:text-amber-300" />
                                   </TooltipTrigger>
                                   <TooltipContent>
                                     <p className="text-xs max-w-[200px]">
@@ -1607,10 +1423,10 @@ function CustomersListInner() {
                                   variant="outline"
                                   className={
                                     severity === "high"
-                                      ? "border-red-500/40 bg-red-50 text-red-700"
+                                      ? "border-red-500/40 bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300"
                                       : severity === "medium"
-                                        ? "border-amber-500/40 bg-amber-50 text-amber-700"
-                                        : "border-slate-300 text-slate-700"
+                                        ? "border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-500/10 dark:text-amber-300"
+                                        : "border-slate-300 text-slate-700 dark:border-border dark:text-muted-foreground"
                                   }
                                 >
                                   {severity === "high" ? t("Critico") : severity === "medium" ? t("Da gestire") : t("Da completare")}
@@ -1642,7 +1458,7 @@ function CustomersListInner() {
                             <span className="truncate max-w-[200px]">{cleanEmail}</span>
                           </a>
                         ) : (
-                          <span className="text-xs text-amber-700">{t("Email non inserita")}</span>
+                          <span className="text-xs text-amber-700 dark:text-amber-300">{t("Email non inserita")}</span>
                         )}
                       </TableCell>
                     )}
@@ -1744,7 +1560,7 @@ function CustomersListInner() {
                         ) : (
                           <Badge
                             variant={customer.order_count > 3 ? "default" : "secondary"}
-                            className={customer.order_count > 3 ? "bg-amber-100 text-amber-800 border-amber-200 font-bold" : ""}
+                            className={customer.order_count > 3 ? "bg-amber-100 text-amber-800 border-amber-200 font-bold dark:bg-amber-500/10 dark:text-amber-200 dark:border-amber-500/30" : ""}
                           >
                             {customer.order_count}
                           </Badge>
@@ -1927,7 +1743,7 @@ function CustomersListInner() {
                 </Button>
               </div>
             </div>
-            <div className="rounded-lg border border-orange-300/30 bg-orange-50/50 dark:bg-orange-900/10 p-4">
+            <div className="rounded-lg border border-orange-300/30 bg-orange-50/50 dark:bg-orange-900/10 p-4 dark:border-orange-500/30">
               <p className="text-sm">
                 <strong>{t("Importante:")}</strong> {t("Comunica questa password al cliente in modo sicuro.")}
               </p>
@@ -2013,7 +1829,7 @@ function CustomersListInner() {
         onImport={handleCustomersImport}
         portalEnabled={portalEnabled}
       />
-    </div>
+    </PaginaAzienda>
   );
 }
 

@@ -41,7 +41,10 @@ try {
   create table staff_permissions(company_id uuid,user_id uuid,sola_lettura boolean,can_view_preventivi boolean,can_edit_preventivi boolean,only_assigned boolean,only_my_warehouse boolean);
   create function ai_is_service_role() returns boolean language sql as $$select true$$;
   create function silvio_context_actor_roles(uuid,uuid) returns text[] language sql as $$select array['company_admin']$$;
-  create function do_recalculate_quote_totals(uuid) returns void language sql as $$select$$;
+  alter table quotes add column prezzo_manuale numeric, add column prezzo_manuale_iva_pct numeric,
+    add column discount_percent numeric, add column discount_amount numeric, add column updated_at timestamptz;
+  alter table quote_items add column is_optional boolean default false,
+    add column line_total numeric generated always as (round(quantity*unit_price,2)) stored;
   create table companies(id uuid,name text,phone text,email text,legal_city text,updated_at timestamptz,deleted_at timestamptz);
   insert into companies(id,name,updated_at) values('${company}','Demo','2026-01-01');
   create table admin_audit_log(user_id uuid,action text,target_type text,target_id text,details jsonb);
@@ -64,6 +67,7 @@ try {
   const atomic=sql("20290430140000_fv_bollette_mappa_scenari");
   const pos=atomic.indexOf("create or replace function public.fv_save_configuration_atomic");
   await db.exec(atomic.slice(pos,atomic.indexOf("$$;",pos)+3));
+  await db.exec(sql("20280923100000_quote_totals_rounding_parity"));
   await db.exec(sql("20261007160000_silvio_atomic_quote_draft"));
   await db.exec(sql("20291216063000_mcp_preventivi_personali"));
   await db.exec(sql("20291216063001_mcp_consensi_personali"));
@@ -81,6 +85,36 @@ try {
   await assert.rejects(classico(actor,panel),/Modello offerta non disponibile/);
   assert.deepEqual((await db.query("select template_id from quotes")).rows,[{template_id:inverter}]);
   assert.deepEqual((await db.query("select family_id from quote_items order by sort_order")).rows,[{family_id:panel},{family_id:null}]);
+  // T03. Lo sconto viene applicato nel DB di prova separatamente dalla bozza.
+  await db.exec("begin");
+  await db.exec(`
+    alter table quotes add column source text,add column contact_id uuid;
+    create table marketing_contacts(id uuid,company_id uuid,email text,phone text);
+    create table preventivo_impostazioni(company_id uuid,numero_prefisso text,numero_formato text);
+    create table quote_number_counters(company_id uuid,anno int,ultimo int,primary key(company_id,anno));
+    create function user_can_access_company(uuid) returns boolean language sql as $$select $1='${company}'::uuid$$;
+  `);
+  const numeratore=sql("20290312250000_numerazione_preventivi_senza_anno");
+  await db.exec(numeratore.slice(numeratore.indexOf("CREATE OR REPLACE FUNCTION public.generate_quote_number"),numeratore.indexOf("$function$;")+11));
+  await db.exec(sql("20281018150000_preventivo_da_silvio_numero_vero"));
+  await one("select mcp_bozza_con_modello($1,$2,$3,$4)",[company,actor,inverter,JSON.stringify({
+    p_client_name:"Rossi demo",p_client_address:"Via Esempio 1, Città Demo",p_validity_days:30,p_default_vat_rate:22,p_items:[
+      {name:"Finestra",quantity:6,unit_price:600},{name:"Portafinestra",quantity:1,unit_price:900},
+      {name:"Posa",quantity:7,unit_price:100}
+    ]
+  })]);
+  await db.exec("update quotes set discount_percent=5 where client_name='Rossi demo'; select do_recalculate_quote_totals(id) from quotes where client_name='Rossi demo'");
+  assert.deepEqual(await one("select (subtotal*100)::int base,(discount_amount*100)::int sconto,(vat_amount*100)::int iva,(total*100)::int totale from quotes where client_name='Rossi demo'"),
+    {base:520000,sconto:26000,iva:108680,totale:602680});
+  if(process.argv.includes("--pdf-classico")) {
+    const quote=await one("select to_jsonb(q) dati from quotes q where client_name='Rossi demo'");
+    assert.match(quote.dati.quote_number,/^OFF-\d{4}-001$/);
+    const items=(await db.query("select to_jsonb(i) dati from quote_items i where quote_id=$1 order by sort_order",[quote.dati.id])).rows.map(r=>r.dati);
+    const {provaPdfClassico}=await import("./mcp-pdf-classico.mjs");
+    await provaPdfClassico(quote.dati,items);
+  }
+  await db.exec("rollback");
+  console.log("OK · T03 preventivo classico SQL, 6026,80");
   const grant=client=>one("select mcp_oauth_upsert_grant($1,$2,'proponi',true)",[client,company]);
   await grant("Claude");await grant("ChatGPT");await grant("Claude");
   await db.exec(`set test.actor='${panel}'`);
@@ -223,6 +257,22 @@ try {
   assert.equal(await proposta("Claude",panel),null);
   assert.equal(await proposta("Claude",actor,panel),null);
   assert.equal((await one("select has_function_privilege('authenticated','public.mcp_stato_proposta(uuid,uuid,uuid,uuid,text)','execute') as consentito")).consentito,false);
+  const coda = sql("20290901661000_mcp_livello_proponi");
+  await db.exec(coda.slice(coda.indexOf("CREATE OR REPLACE FUNCTION public.agente_azione_decidi"),coda.indexOf("GRANT EXECUTE ON FUNCTION public.agente_azione_decidi")));
+  await db.exec(`alter table private.agente_azioni_in_attesa add column decisa_da uuid, add column motivo_rifiuto text, add column creato_il timestamptz default now();
+    insert into private.agente_azioni_in_attesa(id,kind,principal_id,actor_id,company_id,ambito,tool_name,stato,scadenza)
+    values ('${inverter}','oauth','${actor}','${actor}',null,'piattaforma','proroga_prova','in_attesa',now()+interval '1 day');`);
+  await db.exec(sql("20291225090001_mcp_proposte_personali"));
+  const proprie=async(client,azienda=company)=>(await one("select mcp_proposte_personali(id,$1,$2,'azienda',0) as elenco from mcp_oauth_grants where user_id=$1 and client_id=$3 and revoked_at is null",[actor,azienda,client])).elenco;
+  assert.equal((await proprie("Claude"))[0].id,panel);
+  assert.deepEqual(await proprie("ChatGPT"),[]);
+  assert.deepEqual(await proprie("Claude",panel),[]);
+  assert.equal((await one("select has_function_privilege('authenticated','public.mcp_proposte_personali(uuid,uuid,uuid,text,integer)','execute') as consentito")).consentito,false);
+  await assert.rejects(one("select agente_azione_decidi($1,'approva')",[inverter]),/altro amministratore/);
+  assert.equal((await one("select stato from private.agente_azioni_in_attesa where id=$1",[inverter])).stato,"in_attesa");
+  await db.exec(`update private.agente_azioni_in_attesa set actor_id='${panel}' where id='${inverter}'`);
+  assert.equal((await one("select agente_azione_decidi($1,'approva') as esito",[inverter])).esito.stato,"approvata");
+  assert.equal((await one("select agente_azione_decidi($1,'approva') as esito",[inverter])).esito.changed,false);
   console.log("OK · stato proposte isolato per collegamento, utente e azienda");
   // Testa la prenotazione reale, inclusi dedup e limiti del collegamento.
   const schemaRicevute=sql("20261008072044_mcp_connector_execution_safety");
@@ -237,6 +287,15 @@ try {
   await db.exec(limiti.slice(limiti.indexOf("CREATE FUNCTION public.mcp_reserve_tool_call(")));
   await db.exec(sql("20291216063007_mcp_lavori"));
   const collegamento=async client=>(await one("select id from mcp_oauth_grants where user_id=$1 and client_id=$2 and revoked_at is null",[actor,client])).id;
+  // T18. Lo stesso client cambia ambito, il secondo mantiene il suo consenso.
+  const altro=await collegamento("ChatGPT");
+  const attivi=async()=> (await db.query("select ambito,company_id from mcp_oauth_grants where user_id=$1 and client_id='Claude' and revoked_at is null",[actor])).rows;
+  for(const id of [null,company,panel,null,company]){
+    if(id) await one("select mcp_oauth_upsert_grant('Claude',$1,'proponi',false)",[id]);
+    else await one("select mcp_oauth_upsert_grant_piattaforma('Claude')");
+    assert.deepEqual(await attivi(),[{ambito:id?"azienda":"piattaforma",company_id:id}]);
+    assert.equal(await collegamento("ChatGPT"),altro);
+  }
   const claude=await collegamento("Claude"), gpt=await collegamento("ChatGPT");
   const prenota=async(hash="a",utente=actor)=> (await one(`select mcp_prenota_passo('oauth',$1,$2,repeat($3,64),false,'quotes:write',$4,$5,'crea_preventivo',null,$6,'azienda','{}') r`,[claude,panel,hash,company,utente,inverter])).r;
   const passi=async(id=claude,utente=actor,az=company,lavoro=inverter)=> (await one("select mcp_passi_lavoro($1,$2,$3,'azienda',$4,0) r",[id,utente,az,lavoro])).r;

@@ -12,6 +12,7 @@ import {
   conTotale,
   copiaComplemento,
   eComplemento,
+  eUnaFinestra,
   haGiaComplemento,
   misureCheSeguono,
   modelloDaRiprendere,
@@ -22,6 +23,7 @@ import {
   tipoComplemento,
   type ModelloRipreso,
 } from "@/lib/serramenti/complementiFinestra";
+import { segnaPrezzoAMano } from "@/lib/serramenti/prezzoAManoRiga";
 import { articoloEsempio, asseEsempio, valoreEsempio } from "@/lib/listino/esempiListino";
 import type { MacroListino, TipologiaListino } from "@/lib/listino/lineeListino";
 import type { SrAccessorioRow } from "@/types/serramenti";
@@ -135,6 +137,22 @@ describe("i complementi nel box della finestra", () => {
     expect(accettaComplementi(riga("a_corpo", "Fornitura a corpo", null), tutte)).toBe(false);
   });
 
+  it("«su tutte le finestre» salta le voci a mano che finestre non sono: un davanzale non prende la tapparella", () => {
+    const tutte = area?.tipologie ?? [];
+    const riga = (tipologia: string, tipologia_label: string | null, family_id: string | null = null) => ({ tipologia, tipologia_label, family_id });
+    for (const nome of ["Davanzale in marmo", "Davanzale finestra cucina", "Soglia porta-finestra", "Smontaggio vecchi infissi", "Controtelaio finestra 2 ante", "Trasporto al piano"]) {
+      expect(eUnaFinestra(riga("voce_manuale", nome), tutte), nome).toBe(false);
+    }
+    for (const nome of ["Finestra su misura", "Nuova finestra bagno", "Porta-finestra 2 ante", "Portafinestra cucina", "Scorrevole alzante 3000", "Vetrata fissa", "Serramento da AI", "Lucernario mansarda"]) {
+      expect(eUnaFinestra(riga("voce_manuale", nome), tutte), nome).toBe(true);
+    }
+    // Quelle del listino restano come prima, e così le tipologie scelte dall'elenco.
+    expect(eUnaFinestra(riga("finestra_2ante", "Finestra 2 ante", "fin"), tutte)).toBe(true);
+    expect(eUnaFinestra(riga("finestra_2ante", "Cucina nord"), tutte)).toBe(true);
+    expect(eUnaFinestra(riga("finestra_2ante", "Persiana 2 ante", "pers"), tutte)).toBe(false);
+    expect(eUnaFinestra(riga("a_corpo", "Finestre a corpo"), tutte)).toBe(false);
+  });
+
   it("riprende il modello più usato: la tapparella blindata di una finestra sola non diventa quella di tutte", () => {
     const tapparelle = tipologia("Tapparelle");
     // Due prodotti e nessuno ancora usato: si sceglie dal listino.
@@ -151,6 +169,18 @@ describe("i complementi nel box della finestra", () => {
     expect(modelloDi(tapparelle, [pvc(0), blindata(1)]).riga.famiglia.id).toBe("tap-pvc");
     // Una tipologia con un solo prodotto non chiede niente.
     expect(modelloDi(tipologia("Zanzariere"), []).riga.famiglia.nome).toBe("Zanzariera a rullo");
+  });
+
+  it("il prezzo a mano di una tapparella non passa alle altre: stesso modello, prezzo del listino", () => {
+    const tapparelle = tipologia("Tapparelle");
+    const scelte = { colore: "tap-grigio" };
+    const scontata = accessorio({ family_id: "tap-pvc", valori_assi: segnaPrezzoAMano(scelte, 60), prezzo_unitario: 60, position: 0 });
+    const normale = accessorio({ family_id: "tap-pvc", valori_assi: scelte, position: 2 });
+    const blindata = accessorio({ family_id: "tap-blind", valori_assi: {}, position: 1 });
+    expect(modelloDi(tapparelle, [scontata]).valori).toEqual(scelte);
+    // Due PVC uguali, una col prezzo a mano, contano due volte.
+    const blindataPrima = { ...blindata, position: -1 };
+    expect(modelloDi(tapparelle, [blindataPrima, scontata, normale]).riga.famiglia.id).toBe("tap-pvc");
   });
 
   it("tapparella: misure e pezzi della finestra, prezzo del listino con le varianti", () => {

@@ -1,11 +1,12 @@
 import { pianoQuadrato, scartoDocumenti } from "@/lib/orders/consuntivoCommessa";
 import { useState, type ReactNode } from 'react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Link } from 'react-router-dom';
-import { FileText, Search, X, Download } from 'lucide-react';
+import { CircleHelp, FileText, Download } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { OfficeSelect } from './OfficeSelect';
+import { BarraSezione, CercaSezione, FiltriSezione, NumeriSezione, TestataSezione } from './SezioneCommessa';
 import type { ContestoIncassiUnificati } from './FinancialSummary';
 import { documentoConIncassi, importoFatturaCommessa, riepilogoFattureCommessa, type FatturaCommessa } from '@/lib/orders/fattureCommessa';
 import { incassoQuotaCommessa } from '@/lib/fatturazione/incassoQuotaCommessa';
@@ -13,8 +14,10 @@ import { ripartoIncassiScadenze } from '@/lib/fatturazione/scadenzeFattura';
 import { isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatturazione/registroVendite';
 import { vociIncassi, statoVoceIncasso, voceAttiva, type VoceIncasso } from '@/lib/orders/elencoIncassi';
 import { formatCurrency } from '@/lib/formatters';
+import type { Installment } from '@/lib/orderUtils';
 import { useT } from '@/lib/campo/lingua/LinguaCampo';
 import { TabellaIncassi } from './TabellaIncassi';
+import { EmptyRow } from './EmptyRow';
 
 const CHIAVE_VISTA = 'eic:incassi-vista';
 const leggiVista = (): 'tabella' | 'schede' => { try { return localStorage.getItem(CHIAVE_VISTA) === 'schede' ? 'schede' : 'tabella'; } catch { return 'tabella'; } };
@@ -22,21 +25,15 @@ const leggiVista = (): 'tabella' | 'schede' => { try { return localStorage.getIt
 export interface FattureIncassiDati {
   documents: FatturaCommessa[]; loading?: boolean; error?: boolean;
   documentUrl?: (f: FatturaCommessa) => string; canDownload?: boolean;
-  onRetry: () => void; onDownload: (f: FatturaCommessa) => void; actions?: ReactNode;
+  onRetry: () => void; onDownload: (f: FatturaCommessa) => void;
+  /** I comandi della testata; come funzione ricevono le voci da mettere nel loro menu «Altro». */
+  actions?: ReactNode | ((altre?: ReactNode) => ReactNode);
+  /** «Crea fattura» sulla rata che non ne ha una. */
+  onCreaFattura?: (rata: Installment) => void;
 }
 const tipiDocumento: Record<string,string> = {fattura:'Fattura',fattura_pa:'Fattura PA',parcella:'Parcella',fattura_accompagnatoria:'Fattura accompagnatoria',acconto_fattura:'Fattura di acconto',acconto_parcella:'Acconto parcella',fattura_differita_b:'Fattura differita',fattura_riepilogativa:'Fattura riepilogativa',nota_credito:'Nota di credito',nota_debito:'Nota di debito',ddt:'DDT',proforma:'Proforma',preventivo:'Preventivo',invoice:'Fattura',credit_note:'Nota di credito'};
 const dataIt = (v?: string | null) => v ? v.slice(0,10).split('-').reverse().join('/') : '—';
 const urlDocumentoIncasso = (d: FatturaCommessa) => d.origine === 'importata' ? `/azienda/documenti/importata/${d.id}` : `/azienda/documenti/${d.id}/dettaglio`;
-
-/** Una cella del riepilogo: etichetta e importo sulla stessa riga. La nota sta nel
- *  titolo della cella — e sotto, scritta, solo quando porta un numero in più. */
-function Cifra({ etichetta, valore, nota, notaConNumero, inRitardo }: { etichetta: string; valore: string; nota: string; notaConNumero?: boolean; inRitardo?: boolean }) {
-  return <div title={nota}>
-    <dt>{etichetta}</dt>
-    <dd data-due={inRitardo}>{valore}</dd>
-    {notaConNumero ? <small>{nota}</small> : <small className="sr-only">{nota}</small>}
-  </div>;
-}
 
 export function DettaglioFatturaIncasso({ documento: d, onDownload, rataIncassata, documentUrl, canDownload = true }: {documentUrl?: (f: FatturaCommessa) => string; canDownload?: boolean; rataIncassata?: boolean; documento: FatturaCommessa; onDownload: (d:FatturaCommessa)=>void}) {
   const t = useT();
@@ -85,7 +82,25 @@ export function DettaglioFatturaIncasso({ documento: d, onDownload, rataIncassat
     )}
   </div>;
 }
-export function FattureIncassiElenco({ documents, loading, error, onRetry, onDownload, actions, piano, documentUrl, canDownload, vistaIniziale }: FattureIncassiDati & {piano: ContestoIncassiUnificati;
+/** La guida ai collegamenti: serve la prima volta, quindi sta dietro un pulsante e non in fondo alla pagina. */
+function ComeCollegare() {
+  const t = useT();
+  return <Dialog>
+    <DialogTrigger asChild><Button variant="ghost" size="sm" className="h-8 px-2 text-xs text-muted-foreground" title={t("Come collegare fatture, rate e SAL")}><CircleHelp className="h-3.5 w-3.5" aria-hidden />{t("Come funziona")}</Button></DialogTrigger>
+    <DialogContent className="max-w-2xl">
+      <DialogHeader><DialogTitle>{t("Come collegare fatture, rate e SAL")}</DialogTitle><DialogDescription className="sr-only">{t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}</DialogDescription></DialogHeader>
+      <div className="space-y-3 text-sm text-muted-foreground">
+          <p><strong className="text-foreground">{t("Commessa:")}</strong> {t("collega la fattura al lavoro a cui si riferisce. Il collegamento non registra un pagamento.")}</p>
+          <p><strong className="text-foreground">{t("Rata senza fattura:")}</strong> {t("resta nel piano previsto. «Collega fattura» abbina un documento già esistente della commessa; non ne crea uno nuovo.")}</p>
+          <p><strong className="text-foreground">{t("Incassi parziali:")}</strong> {t("apri «Registra incasso» e indica ogni versamento sulla stessa fattura. Ad esempio, su 1.000 €: 300 € + 400 € incassati, 300 € ancora da incassare. Se il movimento è già registrato, abbina il bonifico a quello senza aggiungere un altro incasso.")}</p>
+          <p><strong className="text-foreground">{t("Fattura unica:")}</strong> {t("può ricevere più versamenti. Usa «Ripartisci fattura su più rate»: scegli il documento e le rate che ne coprono il totale. Gli incassi coprono le quote nell’ordine del piano, senza creare altre fatture o pagamenti.")}</p>
+          <p><strong className="text-foreground">SAL:</strong> {t("da «Crea fattura» scegli un verbale emesso. Si prepara una bozza per la quota nuova rispetto al SAL precedente, oppure per il netto del certificato di pagamento. Controlla la bozza prima dell’emissione; un SAL già fatturato non va fatturato nuovamente.")}</p>
+      </div>
+    </DialogContent>
+  </Dialog>;
+}
+
+export function FattureIncassiElenco({ documents, loading, error, onRetry, onDownload, actions, piano, documentUrl, canDownload, vistaIniziale, onCreaFattura }: FattureIncassiDati & {piano: ContestoIncassiUnificati;
   /** Tabella (di serie, 07/12/2026) o schede; senza, vale l'ultima scelta di chi guarda. */
   vistaIniziale?: 'tabella' | 'schede'}) {
   const t = useT();
@@ -115,37 +130,43 @@ export function FattureIncassiElenco({ documents, loading, error, onRetry, onDow
     return matchState(v,filter) && matchKind && `${v.rata?.label ?? ''} ${d?.numero ?? v.rata?.fattura?.numero ?? ''} ${dataIt(d?.data_emissione)} ${d?.data_emissione ?? ''} ${statoVoceIncasso(v)}`.toLocaleLowerCase('it').includes(search.trim().toLocaleLowerCase('it'));
   });
   const rounding=stats.incassato == null ? 0 : Math.round((piano.incassatoPiano-stats.incassato)*100)/100;
-  return <section aria-label={t("Fatture e incassi della commessa")} className="income-documents-card income-unified rounded-xl border bg-background">
-    <div className="income-documents-header"><div className="min-w-0"><h3 className="flex items-center gap-2 font-semibold" title={t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}><FileText className="h-4 w-4 text-primary" aria-hidden />{t("Fatture e incassi")}</h3>{/* Da computer la frase sta nel titolo, come nelle altre testate: resta qui per i lettori di schermo. */}<p className="mt-1 text-xs text-muted-foreground sm:sr-only">{t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}</p></div><div className="income-document-actions">{actions}{piano.comandiBanca}</div></div>
-    {loading ? <Skeleton className="m-4 h-40" /> : error ? <div role="alert" className="m-4 rounded-lg border border-amber-300 p-3 text-sm">{t("Fatture e incassi non disponibili: riprova prima di gestire i collegamenti.")}<Button variant="outline" size="sm" onClick={onRetry}>{t("Riprova fatture")}</Button></div> : <>
-      {/* 26/11/2026: una riga sola invece di tre righe per cella (86 → 44px). La nota
-          che spiega e basta sta nel titolo della cella, come su Clienti; quella che porta
-          un altro numero (incassi sulle fatture, residuo delle emesse) resta scritta. */}
-      <dl aria-label={t("Riepilogo fatture e incassi")} className="income-documents-totals income-unified-totals">
-        <Cifra etichetta={t("Contratto")} valore={formatCurrency(piano.totalePiano)} nota={t("Totale del piano cliente")} />
-        <Cifra etichetta={t("Fatturato emesso")} valore={importoVisibile(stats.fatturato)} nota={t("Al netto delle note di credito")} />
-        <Cifra etichetta={suRate ? t("Incassato da piano rate") : t("Incassato")} valore={importoVisibile(incassatoEffettivo)}
-          nota={incassatoEffettivo !== stats.incassato ? t("Sulle fatture: {importo}", { importo: importoVisibile(stats.incassato) }) : t("Incassi effettivamente registrati")}
-          notaConNumero={incassatoEffettivo !== stats.incassato} />
-        <Cifra etichetta={fattureOltrePiano ? t("Da incassare") : t("Da incassare sul piano")} valore={importoVisibile(residuoVisibile)} inRitardo={residuoVisibile != null && residuoVisibile > 0}
-          nota={`${fattureOltrePiano ? t("Dal contratto: {importo}", { importo: importoVisibile(residuoContratto) }) + " · " : ""}${t("Su fatture emesse: {importo}", { importo: importoVisibile(stats.residuo) })}`}
-          notaConNumero={stats.residuo != null} />
-      </dl>
-      {!!scarto && <p role="alert" className="mx-4 mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">{t("Scarto di {importo} tra fatturato netto e somma di incassi documentali e residui. Verifica gli storni e i bonifici prima di confermare la cassa.", {importo:formatCurrency(scarto)})}</p>}
-      {(fatturatoOltreContratto>0 || incassatoOltreContratto>0 || (stats.residuo != null && stats.residuo>residuoPiano+0.005)) && <section aria-label={t("Fatture e incassi aggiuntivi")} className="mx-4 mb-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3 text-sm"><div className="flex flex-wrap gap-x-6 gap-y-2">{fatturatoOltreContratto>0 && <p>{t("Fatturato oltre il contratto:")} <strong>{formatCurrency(fatturatoOltreContratto)}</strong></p>}{incassatoOltreContratto>0 && <p>{t("Incassato oltre il contratto:")} <strong>{formatCurrency(incassatoOltreContratto)}</strong></p>}{stats.residuo != null && <p>{t("Residuo delle fatture emesse:")} <strong>{formatCurrency(stats.residuo)}</strong></p>}</div><p className="mt-1 text-xs text-muted-foreground">{t("Il contratto comprende le varianti approvate. Le fatture aggiuntive restano visibili e incassabili anche senza una rata collegata.")}</p></section>}
-      <div className="income-documents-filters">{/* 26/11/2026: il conteggio sta in fondo alla riga dei filtri, non su una riga sua. */}<div className="flex flex-wrap items-center gap-x-3 gap-y-1"><div className="income-document-tabs" role="group" aria-label={t("Filtra rate e fatture")}>{([['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate'],['tutte','Tutte']] as const).map(([k,label])=><button type="button" key={k} aria-pressed={filter===k} onClick={()=>setFilter(k)}>{t(label)}<span>{counts[k]}</span></button>)}</div><div className="income-document-tabs" role="group" aria-label={t("Come mostrare rate e fatture")}>{([['tabella','Tabella'],['schede','Schede']] as const).map(([k,label])=><button type="button" key={k} aria-pressed={vista===k} onClick={()=>setVista(k)}>{t(label)}</button>)}</div><p role="status" className="ml-auto text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p></div><div className="flex flex-wrap gap-2"><div className="relative min-w-0 flex-1 basis-64"><Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" aria-hidden /><Input aria-label={t("Cerca rata o fattura")} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t("Cerca rata, numero fattura o data…")} className="h-8 pl-8 pr-8 text-xs"/>{search && <button type="button" aria-label={t("Cancella ricerca incassi")} className="absolute right-1.5 top-1.5 p-0.5" onClick={()=>setSearch('')}><X className="h-3.5 w-3.5" aria-hidden /></button>}</div><OfficeSelect label={t("Mostra rate e documenti")} value={kind} onValueChange={setKind} className="income-document-kind" options={[{value:'tutti',label:t("Rate e documenti")},{value:'senza_fattura',label:t("Rate senza fattura")},{value:'senza_rata',label:t("Fatture senza rata")},{value:'fatture',label:t("Con fattura")},{value:'altri',label:t("Altri documenti e note di credito")}]}/></div></div>
-      {shown.length ? vista === 'tabella' ? <div className="px-4 pb-2"><TabellaIncassi voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} /></div> : <ul aria-label={t("Rate e fatture del cliente")} className="income-unified-list">{shown.map(scheda)}</ul> : <div className="m-4 rounded-lg border border-dashed p-5 text-center text-sm"><p>{t("Nessuna voce corrisponde ai filtri.")}</p><Button variant="link" size="sm" onClick={()=>{setFilter('tutte');setKind('tutti');setSearch('');}}>{t("Mostra tutte le voci")}</Button></div>}
-      <details className="income-unified-plan"><summary className="cursor-pointer text-sm font-medium">{t("Come collegare fatture, rate e SAL")}</summary>
-        <div className="space-y-2 pt-3 text-sm text-muted-foreground">
-          <p><strong className="text-foreground">{t("Commessa:")}</strong> {t("collega la fattura al lavoro a cui si riferisce. Il collegamento non registra un pagamento.")}</p>
-          <p><strong className="text-foreground">{t("Rata senza fattura:")}</strong> {t("resta nel piano previsto. «Collega fattura» abbina un documento già esistente della commessa; non ne crea uno nuovo.")}</p>
-          <p><strong className="text-foreground">{t("Incassi parziali:")}</strong> {t("apri «Registra incasso» e indica ogni versamento sulla stessa fattura. Ad esempio, su 1.000 €: 300 € + 400 € incassati, 300 € ancora da incassare. Se il movimento è già registrato, abbina il bonifico a quello senza aggiungere un altro incasso.")}</p>
-          <p><strong className="text-foreground">{t("Fattura unica:")}</strong> {t("può ricevere più versamenti. Usa «Ripartisci fattura su più rate»: scegli il documento e le rate che ne coprono il totale. Gli incassi coprono le quote nell’ordine del piano, senza creare altre fatture o pagamenti.")}</p>
-          <p><strong className="text-foreground">SAL:</strong> {t("da «Fattura» scegli un verbale emesso. Si prepara una bozza per la quota nuova rispetto al SAL precedente, oppure per il netto del certificato di pagamento. Controlla la bozza prima dell’emissione; un SAL già fatturato non va fatturato nuovamente.")}</p>
-        </div>
-      </details>
-      <details className="income-unified-plan"><summary className="cursor-pointer text-sm font-medium">{t("Contratto e dettagli del piano")}</summary>{piano.notePiano}</details>
-      <p className="income-documents-footnote">{t("I totali restano riferiti all’intera commessa.")}{Math.abs(rounding)===0.01 && piano.rate.every(r=>r.is_paid && r.documento_fiscale_id) ? ` ${t("Il piano comprende {importo} di arrotondamento rispetto agli incassi sulle fatture.", { importo: formatCurrency(Math.abs(rounding)) })}` : ''}</p>
+  const arrotondamento = Math.abs(rounding)===0.01 && piano.rate.every(r=>r.is_paid && r.documento_fiscale_id);
+  // Con un filtro acceso l'elenco è più corto dei totali: solo allora serve dirlo.
+  const filtrato = shown.length < counts.attive || filter==='aperte' || filter==='incassate';
+  const conteggio = <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} voci · ogni fattura è mostrata una sola volta", { n: shown.length, totale: all.length })}</p>;
+  // In tabella i comandi stanno sulla riga di «Colonne»: una riga sola.
+  const comandi = <>
+    <CercaSezione valore={search} onCambia={setSearch} etichetta={t("Cerca rata o fattura")} suggerimento={t("Cerca rata, numero fattura o data…")} svuota={t("Cancella ricerca incassi")} />
+    <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+      <OfficeSelect label={t("Mostra rate e documenti")} value={kind} onValueChange={setKind} className="income-document-kind" options={[{value:'tutti',label:t("Rate e documenti")},{value:'senza_fattura',label:t("Rate senza fattura")},{value:'senza_rata',label:t("Fatture senza rata")},{value:'fatture',label:t("Con fattura")},{value:'altri',label:t("Altri documenti e note di credito")}]}/>
+      <FiltriSezione modi etichetta={t("Come mostrare rate e fatture")} scelto={vista} onScegli={setVista} voci={[{ valore: 'tabella', nome: t("Tabella") },{ valore: 'schede', nome: t("Schede") }]} />
+    </div>
+    <FiltriSezione etichetta={t("Filtra rate e fatture")} scelto={filter} onScegli={setFilter}
+      voci={([['tutte','Tutte'],['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['annullate','Annullate e stornate']] as const)
+        .filter(([k])=>k==='attive' || k==='tutte' || k===filter || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />
+  </>;
+  return <section aria-label={t("Fatture e incassi della commessa")} className="income-unified space-y-3 rounded-2xl border bg-card p-3 sm:px-4 sm:pb-4">
+    <TestataSezione dettoSopra icona={<FileText />} titolo={t("Fatture e incassi")}
+      azioni={<><ComeCollegare />{piano.comandiBanca}{typeof actions === 'function' ? actions() : actions}</>} />
+    <p className="sr-only">{t("Rate, fatture anche senza rata e tutti i relativi incassi. Importi IVA inclusa.")}</p>
+    {loading ? <Skeleton className="h-40" /> : error ? <div role="alert" className="rounded-lg border p-3 text-sm">{t("Fatture e incassi non disponibili: riprova prima di gestire i collegamenti.")}<Button variant="outline" size="sm" onClick={onRetry}>{t("Riprova fatture")}</Button></div> : <>
+      <NumeriSezione etichetta={t("Riepilogo fatture e incassi")} voci={[
+        { nome: t("Contratto"), valore: formatCurrency(piano.totalePiano), nota: piano.composizioneContratto, spiega: piano.composizioneContratto ? undefined : t("Totale del piano cliente") },
+        { nome: t("Fatturato emesso"), valore: importoVisibile(stats.fatturato), spiega: t("Al netto delle note di credito") },
+        { nome: suRate ? t("Incassato da piano rate") : t("Incassato"), valore: importoVisibile(incassatoEffettivo),
+          ...(incassatoEffettivo !== stats.incassato ? { nota: t("Sulle fatture: {importo}", { importo: importoVisibile(stats.incassato) }) } : { spiega: t("Incassi effettivamente registrati") }) },
+        { nome: fattureOltrePiano ? t("Da incassare") : t("Da incassare sul piano"), valore: importoVisibile(residuoVisibile), daFare: residuoVisibile != null && residuoVisibile > 0,
+          [stats.residuo != null ? "nota" : "spiega"]: `${fattureOltrePiano ? t("Dal contratto: {importo}", { importo: importoVisibile(residuoContratto) }) + " · " : ""}${t("Su fatture emesse: {importo}", { importo: importoVisibile(stats.residuo) })}` },
+      ]} />
+      {!!scarto && <p role="alert" className="text-sm font-semibold text-orange-800 dark:text-orange-300">{t("Scarto di {importo} tra fatturato netto e somma di incassi documentali e residui. Verifica gli storni e i bonifici prima di confermare la cassa.", {importo:formatCurrency(scarto)})}</p>}
+      {(fatturatoOltreContratto>0 || incassatoOltreContratto>0 || (stats.residuo != null && stats.residuo>residuoPiano+0.005)) && <section aria-label={t("Fatture e incassi aggiuntivi")} className="rounded-xl border px-3 py-2 text-sm"><div className="flex flex-wrap gap-x-6 gap-y-2">{fatturatoOltreContratto>0 && <p>{t("Fatturato oltre il contratto:")} <strong>{formatCurrency(fatturatoOltreContratto)}</strong></p>}{incassatoOltreContratto>0 && <p>{t("Incassato oltre il contratto:")} <strong>{formatCurrency(incassatoOltreContratto)}</strong></p>}{stats.residuo != null && <p>{t("Residuo delle fatture emesse:")} <strong>{formatCurrency(stats.residuo)}</strong></p>}</div><p className="mt-1 text-xs text-muted-foreground">{t("Il contratto comprende le varianti approvate. Le fatture aggiuntive restano visibili e incassabili anche senza una rata collegata.")}</p></section>}
+      {!(vista === 'tabella' && shown.length) && <BarraSezione>{comandi}</BarraSezione>}
+      {!shown.length ? <EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setFilter('tutte');setKind('tutti');setSearch('');}}>{t("Mostra tutte le voci")}</Button>}>{t("Nessuna voce corrisponde ai filtri.")}</EmptyRow>
+        : vista === 'tabella' ? <TabellaIncassi onCreaFattura={onCreaFattura} barra={comandi} voci={shown} importoRata={piano.importoRata ?? (r => r.amount)} scheda={scheda} urlDocumento={d => documentUrl?.(d) ?? urlDocumentoIncasso(d)} tipoDocumento={d => tipiDocumento[d.tipo] ? t(tipiDocumento[d.tipo]) : d.tipo} />
+        : <ul aria-label={t("Rate e fatture del cliente")} className="income-unified-list">{shown.map(scheda)}</ul>}
+      {conteggio}
+      {piano.notePiano}
+      {(filtrato || arrotondamento) && <p className="income-documents-footnote">{filtrato && t("I totali restano riferiti all’intera commessa.")}{arrotondamento && ` ${t("Il piano comprende {importo} di arrotondamento rispetto agli incassi sulle fatture.", { importo: formatCurrency(Math.abs(rounding)) })}`}</p>}
     </>}
   </section>;
 }

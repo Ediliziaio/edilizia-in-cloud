@@ -1,6 +1,9 @@
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { originaleSdi } from "@/lib/fatturazione/scaricaXml";
-import { TENDINA_STATO_BARRA, RICERCA_BARRA } from "@/components/orders/TestataScheda";
-import { cn } from "@/lib/utils";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -8,16 +11,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { createTimeoutSignal, withClientTimeout } from "@/lib/query-timeout";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Download, RefreshCw, ExternalLink, FileText, Search, Eye, CheckCircle2, AlertTriangle, Clock, Pencil } from "lucide-react";
+import { Archive, Download, RefreshCw, ExternalLink, FileText, Search, Eye, AlertTriangle, Pencil } from "lucide-react";
 import { toast } from "sonner";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
 import { puoReinviare, isInvioInCorso, faseSdi, type FaseSdi } from "@/lib/fatturazione/sdiCassetto";
 import { FaseSdiBadge } from "@/components/fatturazione/FaseSdiBadge";
 import { fatturaXmlTabellareHtml } from "@/lib/fatturazione/fatturaXmlTabellare";
@@ -25,6 +27,7 @@ import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportat
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 const SDI_QUERY_TIMEOUT_MS = 12_000;
 
 /** Indenta XML grezzo per visualizzazione leggibile */
@@ -67,7 +70,6 @@ type CassettoSDIProps = {
 export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {}) {
   const t = useT();
   const isMobile = useIsMobile();
-  void embedded;
   const companyId = useEffectiveCompanyId();
   const currentYear = new Date().getFullYear();
   const [anno, setAnno] = useState(currentYear);
@@ -134,7 +136,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       const q = searchQuery.toLowerCase();
       result = result.filter(d =>
         d.numero?.toLowerCase().includes(q) ||
-        d.cliente_snapshot?.ragione_sociale?.toLowerCase().includes(q) ||
+        nomeCliente(d.cliente_snapshot as never).toLowerCase().includes(q) ||
         d.sdi_id_trasmissione?.toLowerCase().includes(q)
       );
     }
@@ -187,23 +189,14 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
     }
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">{t("Cassetto SDI")}</h1>
-              <p className="mt-0.5 text-sm text-slate-500">{t("Monitoraggio trasmissioni, ricevute e scarti dal Sistema di Interscambio.")}</p>
-            </div>
-          </div>
-        <div className="flex items-center gap-3">
+  const filtra = (stato: string) => setStatoFilter((s) => (s === stato ? "all" : stato));
+  const contenuto = (
+    <>
+      <OperationalSummary
+        compatto fascia label={t("Cassetto SDI")} title={t("Riepilogo")} icon={FileText}
+        destra={(
           <Select value={String(anno)} onValueChange={(v) => setAnno(Number(v))}>
-            <SelectTrigger className="h-8 w-[120px] text-xs">
+            <SelectTrigger aria-label={t("Anno")} className="h-8 w-auto gap-1 text-xs">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -212,51 +205,56 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
               ))}
             </SelectContent>
           </Select>
-        </div>
-        </div>
-      </div>
+        )}
+      >
+        <OperationalSummaryMetric label={t("Trasmesse")} value={kpi.trasmesse} hint={t("documenti inviati")} tone="blue" active={statoFilter === "all"} onClick={() => setStatoFilter("all")} />
+        <OperationalSummaryMetric label={t("Consegnate")} value={kpi.consegnate} hint={t("ricevute RC")} tone="blue" active={statoFilter === "inviate"} onClick={() => filtra("inviate")} />
+        <OperationalSummaryMetric label={t("Scartate")} value={kpi.scartate} hint={t("da correggere")} tone="orange" active={statoFilter === "scartate"} onClick={() => filtra("scartate")} />
+        <OperationalSummaryMetric label={t("In attesa")} value={kpi.inAttesa} hint={t("in lavorazione SDI")} tone="blue" active={statoFilter === "in_elaborazione"} onClick={() => filtra("in_elaborazione")} />
+      </OperationalSummary>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <OperationalKpiCard compact icon={FileText} label={t("Trasmesse")} value={kpi.trasmesse} hint={t("documenti inviati")} tone="blue" />
-        <OperationalKpiCard compact icon={CheckCircle2} label={t("Consegnate")} value={kpi.consegnate} hint={t("ricevute RC")} tone="green" />
-        <OperationalKpiCard compact icon={AlertTriangle} label={t("Scartate")} value={kpi.scartate} hint={t("da correggere")} tone={kpi.scartate > 0 ? "red" : "green"} />
-        <OperationalKpiCard compact icon={Clock} label={t("In attesa")} value={kpi.inAttesa} hint={t("in lavorazione SDI")} tone="amber" />
-      </div>
-
-      {/* Filters */}
-      <Card className="rounded-2xl border-slate-200 shadow-sm">
-        <CardContent className="p-2.5">
-          <div className="flex items-center gap-3">
-            <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder={t("Cerca per numero, cliente, ID SDI...")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-            <Select value={statoFilter} onValueChange={setStatoFilter}>
-              <SelectTrigger className={TENDINA_STATO_BARRA}>
-                <SelectValue placeholder={t("Stato SDI")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
-                <SelectItem value="in_elaborazione">{t("In elaborazione")}</SelectItem>
-                <SelectItem value="inviate">{t("Inviate")}</SelectItem>
-                <SelectItem value="scartate">{t("Scartate")}</SelectItem>
-                <SelectItem value="rifiutate">{t("Rifiutate dall'ente")}</SelectItem>
-                <SelectItem value="manuali">{t("XML da caricare")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardContent>
-      </Card>
+      <BarraElenco label={t("Ricerca documenti")}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder={t("Cerca per numero, cliente, ID SDI...")}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="h-8 pl-8 text-xs"
+          />
+        </div>
+        <Select value={statoFilter} onValueChange={setStatoFilter}>
+          <SelectTrigger aria-label={t("Stato SDI")} className={TENDINA_STATO_BARRA}>
+            <SelectValue placeholder={t("Stato SDI")} />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
+            <SelectItem value="in_elaborazione">{t("In elaborazione")}</SelectItem>
+            <SelectItem value="inviate">{t("Inviate")}</SelectItem>
+            <SelectItem value="scartate">{t("Scartate")}</SelectItem>
+            <SelectItem value="rifiutate">{t("Rifiutate dall'ente")}</SelectItem>
+            <SelectItem value="manuali">{t("XML da caricare")}</SelectItem>
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
       {/* Table */}
       <Card>
         <CardContent className="p-0">
+          {isMobile && !isLoading && !isError && filtered.length > 0 ? (
+            <ElencoTelefono etichetta={t("Cassetto SDI")}>
+              {filtered.map((doc) => (
+                <RigaElenco key={doc.id} titolo={nomeCliente(doc.cliente_snapshot as never) || "—"}
+                  nota={note(doc.numero, formatDateShort(doc.data_emissione), doc.sdi_notifica_tipo)}
+                  altraNota={doc.sdi_id_trasmissione && `${t("ID Trasmissione")} ${doc.sdi_id_trasmissione}`}
+                  valore={formatCurrency(doc.totale_documento)}
+                  stato={<FaseSdiBadge doc={doc} />}
+                  {...(puoReinviare(doc) && !isInvioInCorso(doc)
+                    ? { onApri: () => navigate(`/azienda/documenti/${doc.id}`), etichetta: `${t("Correggi e rimanda")}: ${doc.numero}` }
+                    : doc.sdi_file_xml_url || doc.sdi_id_trasmissione ? { onApri: () => void handlePreviewXml(doc.id, doc.numero), etichetta: `${t("Visualizza XML")}: ${doc.numero}` } : {})} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -304,8 +302,8 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                   filtered.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell className="font-mono font-medium">{doc.numero}</TableCell>
-                      <TableCell>{formatDateShort(doc.data_emissione)}</TableCell>
-                      <TableCell>{doc.cliente_snapshot?.ragione_sociale || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateShort(doc.data_emissione)}</TableCell>
+                      <TableCell>{nomeCliente(doc.cliente_snapshot as never) || "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(doc.totale_documento)}</TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{doc.sdi_id_trasmissione || "—"}</TableCell>
                       <TableCell><FaseSdiBadge doc={doc} /></TableCell>
@@ -358,24 +356,20 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
               </TableBody>
             </Table>
           </div>
+          )}
         </CardContent>
       </Card>
 
-      {/* AdE Links */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-sm">{t("Portali Agenzia delle Entrate")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <a href="https://ivaservizi.agenziaentrate.gov.it/portale/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-primary hover:underline">
-            <ExternalLink className="h-3.5 w-3.5" /> {t("Fatture e Corrispettivi")}
-          </a>
-          <a href="https://cassettofiscale.agenziaentrate.gov.it/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 text-sm text-primary hover:underline">
-            <ExternalLink className="h-3.5 w-3.5" /> {t("Cassetto Fiscale")}
-          </a>
-          <p className="text-xs text-muted-foreground mt-2">{t("Accesso con SPID, CIE o CNS")}</p>
-        </CardContent>
-      </Card>
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <span className="font-semibold text-foreground">{t("Portali Agenzia delle Entrate")}</span>
+        <a href="https://ivaservizi.agenziaentrate.gov.it/portale/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline">
+          <ExternalLink className="h-3.5 w-3.5" /> {t("Fatture e Corrispettivi")}
+        </a>
+        <a href="https://cassettofiscale.agenziaentrate.gov.it/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 text-primary hover:underline">
+          <ExternalLink className="h-3.5 w-3.5" /> {t("Cassetto Fiscale")}
+        </a>
+        <span>{t("Accesso con SPID, CIE o CNS")}</span>
+      </p>
 
       <Dialog open={xmlPreviewOpen} onOpenChange={open => {
         setXmlPreviewOpen(open);
@@ -413,6 +407,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
           )}
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
+  return embedded ? contenuto : <PaginaAzienda titolo={t("Cassetto SDI")} icona={Archive}>{contenuto}</PaginaAzienda>;
 }

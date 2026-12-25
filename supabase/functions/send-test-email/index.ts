@@ -7,6 +7,7 @@ import {
 } from "../_shared/authorizationEmail.ts";
 import { campaignAttachments } from "../_shared/campaignAttachments.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { PROVA_CANALE_ACCESSI } from "../_shared/canaleEmail.ts";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 
 import { getCorsHeaders } from "../_shared/headers.ts";
@@ -145,7 +146,9 @@ serveConMetriche("send-test-email", async (req) => {
         to:           [destinatario],
         subject:      superAdmin ? (subject || `[TEST] Email di verifica`) : oggettoProva(subject),
         html:         html || `<html><body><p>Test email</p></body></html>`,
-        templateName: "test_email",
+        // La prova del canale transazionale (pannello dei provider) deve uscire
+        // davvero da Resend, come le email di accesso che quel canale serve.
+        templateName: providerStream === "transactional" ? PROVA_CANALE_ACCESSI : "test_email",
         skipCredits:  true,
         adminClient:  adminClient,
         metadata:     { test_mode: true, requested_by: userId },

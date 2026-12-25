@@ -1,6 +1,7 @@
 import { documentoConIncassi, type FatturaCommessa } from "@/lib/orders/fattureCommessa";
 import { useQuery, useMutation, useQueryClient, type RefetchOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { pretendiRigheToccate } from "@/lib/impostazioni/erroriPerUtente";
 import { queryKeys } from "@/lib/queryKeys";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { importoDocumentoValido } from "@/lib/fatturazione/incassoQuotaCommessa";
@@ -87,15 +88,17 @@ export function useFattureByOrdine(ordineId: string | undefined) {
   // v8.6.101 — tenant isolation per impersonation
   const companyId = useEffectiveCompanyId();
   const query = useQuery({
-    queryKey: ["ordine-fatture", ordineId, companyId, "ambito-v1"],
+    queryKey: ["ordine-fatture", ordineId, companyId, "ambito-scheda-v2"],
     // Anche modifiche effettuate da un'altra sessione devono riesaminare le
     // collisioni; gli eventi realtime non sono garantiti per tutte le fonti.
     refetchInterval: 15_000,
     refetchOnWindowFocus: true,
     queryFn: async () => {
+      if (!companyId || !ordineId) throw new Error("Azienda o commessa non disponibile");
+      // La RPC controlla l’azienda della scheda anche quando un Super Admin ha più schede aperte.
       const { data, error } = await supabase.rpc("fattura_documenti_commessa_protetti" as never, {
         p_company: companyId, p_order: ordineId,
-      } as never) as unknown as { data: {
+      } as never).setHeader("x-azienda-scheda", companyId) as unknown as { data: {
         ambito?: "native" | "completo";
         attribuzioni?: Array<{ fattura_id: string; stato: string; importo: number | string | null }>;
         native?: FatturaJoined[]; importate?: FatturaJoined[];
@@ -225,19 +228,24 @@ export function useUnlinkFatturaOrdine() {
       fatturaId: string;
       ordineId: string;
     }) => {
-      const { error } = await supabase
+      const { data: legami, error } = await supabase
         .from("fattura_ordine" as never)
         .delete()
         .eq("fattura_id", fatturaId)
-        .eq("ordine_id", ordineId);
+        .eq("ordine_id", ordineId)
+        .select("id");
       if (error) throw error;
 
       // Clear shortcut if it matches
-      await supabase
+      const { data: scorciatoie, error: erroreScorciatoia } = await supabase
         .from("documenti_fiscali" as never)
         .update({ ordine_id: null } as never)
         .eq("id", fatturaId)
-        .eq("ordine_id", ordineId);
+        .eq("ordine_id", ordineId)
+        .select("id");
+      if (erroreScorciatoia) throw erroreScorciatoia;
+      // Il collegamento può stare in uno solo dei due posti: basta che uno sia cambiato.
+      pretendiRigheToccate([...((legami ?? []) as unknown[]), ...((scorciatoie ?? []) as unknown[])]);
     },
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ["fattura-ordini", vars.fatturaId] });
@@ -257,6 +265,7 @@ export function useSearchOrders(companyId: string | null, search: string) {
         .from("orders")
         .select("id, order_code, description, total_amount, customer:profiles!orders_customer_id_fkey(id, first_name, last_name)")
         .eq("company_id", companyId!)
+        .neq("order_type", "interna")
         .order("created_at", { ascending: false })
         .limit(20);
 

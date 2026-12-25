@@ -45,6 +45,7 @@ import { ForecastWorkspace } from "@/components/forecast/ForecastWorkspace";
 import { forecastFixture } from "@/test/fixtures/forecastDataset";
 import { exportToCSV } from "@/lib/csvExport";
 import type { ForecastDataset } from "@/hooks/useForecastLedger";
+import { impostaLetturaSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 const click = (element: HTMLElement) => {
   fireEvent.mouseDown(element, { button: 0, ctrlKey: false });
   fireEvent.click(element);
@@ -80,7 +81,10 @@ beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  impostaLetturaSenzaPrezzi(false);
+});
 
 describe("previsionale: schede e filtri comuni", () => {
   it("opens and dismisses chart movements in a side panel", () => {
@@ -111,13 +115,14 @@ describe("previsionale: schede e filtri comuni", () => {
   });
   it("shows quality exclusions separately and opens the actual undated rows", () => {
     mount();
-    const quality = screen.getByRole("complementary", {
-      name: "Qualità della previsione",
-    });
-    expect(quality).toHaveTextContent(
-      /Senza data, fuori piano: entrate 0,00.*uscite 500,00/,
-    );
-    click(within(quality).getByRole("button", { name: "1 senza data" }));
+    // Il numero nel riepilogo porta alla scheda che li elenca (23/12/2026: niente più fascia gialla).
+    click(screen.getByRole("button", { name: /^Da sistemare/ }));
+    expect(
+      screen.getByText(
+        /Senza data, fuori piano: entrate 0,00.*uscite 500,00/,
+      ),
+    ).toBeVisible();
+    click(screen.getByRole("button", { name: "Vedi Movimenti senza data" }));
     expect(screen.getByRole("tab", { name: "Movimenti" })).toHaveAttribute(
       "aria-selected",
       "true",
@@ -178,19 +183,14 @@ describe("previsionale: schede e filtri comuni", () => {
       screen.getByRole("spinbutton", { name: "Soglia di sicurezza in euro" }),
     ).toHaveValue(5000);
   });
-  it("opens with four primary tabs and keeps legacy details accessible", () => {
+  it("opens on the overview with every section in one bar", () => {
     mount();
     expect(screen.getByRole("tab", { name: "Panoramica" })).toHaveAttribute(
       "aria-selected",
       "true",
     );
-    for (const name of ["Scenari", "Movimenti", /Da sistemare/])
+    for (const name of ["Scenari", "Settimane", "Movimenti", /Da sistemare/, "Incassato", "Fonti e ipotesi"])
       expect(screen.getByRole("tab", { name })).toBeVisible();
-    expect(
-      screen.getByText("Dettagli e fonti").closest("details"),
-    ).not.toHaveAttribute("open");
-    click(screen.getByText("Dettagli e fonti"));
-    expect(screen.getByRole("tab", { name: "Settimane" })).toBeVisible();
     expect(screen.queryByRole("tab", { name: "Marginalità" })).toBeNull();
     expect(screen.getByText("Ti mancano")).toBeVisible();
     expect(screen.getByText(/per restare sopra/)).toBeVisible();
@@ -219,7 +219,7 @@ describe("previsionale: schede e filtri comuni", () => {
     });
     expect(
       screen.getAllByText("Non disponibile").length,
-    ).toBeGreaterThanOrEqual(3);
+    ).toBeGreaterThanOrEqual(2);
     expect(
       screen.getByRole("link", { name: "Completa in Tesoreria" }),
     ).toHaveAttribute("href", "/azienda/tesoreria");
@@ -234,14 +234,28 @@ describe("previsionale: schede e filtri comuni", () => {
         />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("alert")).toHaveTextContent("Conti bancari");
+    expect(screen.getByRole("alert")).toHaveTextContent("Previsione incompleta.");
     expect(screen.getByText("Sotto la soglia dal 14 ott")).toBeVisible();
     expect(
       screen.getByText(/Verifica prima di decidere: mancano F24/),
     ).toBeVisible();
     click(screen.getByRole("tab", { name: "Movimenti" }));
+    // I motivi e «Riprova» si aprono toccando le parole accanto ai numeri (23/12/2026).
+    click(screen.getByRole("button", { name: "Previsione incompleta." }));
+    expect(screen.getByText(/Non si sono caricate: F24, Conti bancari/)).toBeVisible();
     click(screen.getByRole("button", { name: "Riprova il caricamento" }));
     expect(refresh).toHaveBeenCalledOnce();
+  });
+  it("dice a chi non vede i costi che gli acquisti senza fattura mancano dalle uscite", () => {
+    const frase = /Gli acquisti ancora senza fattura non sono nelle uscite/;
+    const view = mount();
+    expect(screen.queryByText(frase)).toBeNull();
+    view.unmount();
+    impostaLetturaSenzaPrezzi(true);
+    mount();
+    // Il primo è quello del riepilogo, in cima; più sotto ce n'è uno anche nelle finestre di liquidità.
+    click(screen.getAllByRole("button", { name: "Dati parziali" })[0]);
+    expect(screen.getByText(frase)).toBeVisible();
   });
   it("exports the active scenario and declares excluded amounts", () => {
     mount();
@@ -473,7 +487,7 @@ describe("Dashboard di cassa", () => {
     fireEvent.keyDown(document, { key: "Escape" });
     expect(urlSearch()).toBe("?giorni=365");
     expect(
-      screen.getByRole("button", { name: /Saldo finale 13.000,00/ }),
+      screen.getByRole("button", { name: /^Saldo finale 13.000/ }),
     ).toBeVisible();
   });
   it("apre i movimenti dal calendario e naviga fra i mesi", async () => {
@@ -539,7 +553,7 @@ it("distingue il rientro di oggi da un secondo calo e applica lo scenario pruden
 it("il confronto a 60 giorni conserva la simulazione e la scheda Tesoreria",()=>{
  mount(forecastFixture,"/azienda/tesoreria?tab=previsioni");
  const panel=within(screen.getByRole("region",{name:"Simulazione liquidità"}));
- click(panel.getByText("+30 gg"));
+ changeFormControl(screen.getByRole("combobox",{name:"Scenario incassi"}),{target:{value:"30"}});
  click(panel.getByText(/60 giorni/));
  expect(urlSearch()).toContain("tab=previsioni");
  expect(urlSearch()).toContain("scenario=30");

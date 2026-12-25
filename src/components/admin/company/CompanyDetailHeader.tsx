@@ -1,25 +1,22 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { CompanyDeleteDialog } from "./CompanyDeleteDialog";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  ArrowLeft, Building2, Mail, LogIn, Calendar, MapPin, Globe,
-  MoreVertical, Pencil, PauseCircle, PlayCircle, Trash2, Download, Loader2,
-} from "lucide-react";
+import { ArrowLeft, Mail, LogIn, Calendar, MapPin, Globe, Pencil, PauseCircle, PlayCircle, Trash2, Download } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import type { Company, CompanyStatus } from "@/types/auth";
 import { statusConfig, sectorLabels } from "@/lib/companyUtils";
+
+const COLORE_STATO: Partial<Record<CompanyStatus, string>> = {
+  active: "text-emerald-700 dark:text-emerald-400", trial: "text-foreground", free: "text-foreground", expired: "text-destructive",
+};
 
 interface CompanyDetailHeaderProps {
   company: Company;
@@ -47,6 +44,7 @@ export function CompanyDetailHeader({
     ? differenceInDays(new Date(company.trial_ends_at), new Date())
     : null;
 
+  const telefono = useIsMobile();
   // Delete confirmation state
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   // Suspend confirmation state
@@ -54,170 +52,38 @@ export function CompanyDetailHeader({
 
   const isSuspended = companyStatus === "suspended";
 
+  const { city, province } = company as Company & { city?: string | null; province?: string | null };
+  const altre: VoceAltre[] = [
+    ...(onEdit ? [{ etichetta: "Modifica", icona: Pencil, onSelect: onEdit }] : []),
+    ...(onExport && !telefono ? [{ etichetta: "Esporta Dati", icona: Download, onSelect: onExport }] : []),
+    ...(isSuspended && onReactivate
+      ? [{ etichetta: "Riattiva Azienda", icona: PlayCircle, disabled: isUpdatingStatus, onSelect: onReactivate }]
+      : onSuspend ? [{ etichetta: "Sospendi Azienda", icona: PauseCircle, disabled: isUpdatingStatus, onSelect: () => setShowSuspendDialog(true) }] : []),
+    ...(onDelete ? [{ etichetta: "Elimina Azienda", icona: Trash2, onSelect: () => setShowDeleteDialog(true) }] : []),
+  ];
+
   return (
     <>
-      <Card className="overflow-hidden">
-        {/* Status accent bar */}
-        <div
-          className={`h-1 ${
-            companyStatus === "active"
-              ? "bg-emerald-500"
-              : companyStatus === "trial"
-              ? "bg-primary"
-              : companyStatus === "suspended"
-              ? "bg-muted-foreground"
-              : "bg-destructive"
-          }`}
-        />
-        <div className="p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-4">
-              <Button variant="ghost" size="icon" onClick={onBack} className="mt-1 shrink-0" aria-label="Torna all’elenco clienti">
-                <ArrowLeft className="h-5 w-5" />
-              </Button>
-              <div className="flex items-center gap-4">
-                {company.logo_url ? (
-                  <img width={56} height={56} loading="lazy"
-                    src={company.logo_url}
-                    alt={company.name}
-                    className="h-14 w-14 rounded-xl object-cover ring-2 ring-border"
-                  />
-                ) : (
-                  <div className="h-14 w-14 rounded-xl bg-primary/10 flex items-center justify-center ring-2 ring-border">
-                    <Building2 className="h-7 w-7 text-primary" />
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <h1 className="text-2xl font-bold text-foreground">{company.name}</h1>
-                    <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
-                    {companyStatus === "trial" && trialDaysLeft !== null && (
-                      <Badge
-                        variant="outline"
-                        className={
-                          trialDaysLeft <= 3
-                            ? "border-destructive/30 text-destructive"
-                            : "border-primary/30 text-primary"
-                        }
-                      >
-                        {trialDaysLeft > 0 ? `${trialDaysLeft}gg rimanenti` : "Scaduto"}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground flex-wrap">
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="h-3.5 w-3.5" />
-                      {company.email}
-                    </span>
-                    {sectorLabel && (
-                      <>
-                        <Separator orientation="vertical" className="h-3.5" />
-                        <span className="flex items-center gap-1.5">
-                          <Globe className="h-3.5 w-3.5" />
-                          {sectorLabel}
-                        </span>
-                      </>
-                    )}
-                    {(company as any).city && (
-                      <>
-                        <Separator orientation="vertical" className="h-3.5" />
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="h-3.5 w-3.5" />
-                          {(company as any).city}
-                          {(company as any).province ? ` (${(company as any).province})` : ""}
-                        </span>
-                      </>
-                    )}
-                    <Separator orientation="vertical" className="h-3.5" />
-                    <span className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5" />
-                      Creata il {createdDate}
-                      <span className="text-muted-foreground/60">({daysSinceCreation}gg fa)</span>
-                    </span>
-                  </div>
-
-                  {company.business_name && company.business_name !== company.name && (
-                    <p className="text-xs text-muted-foreground/70">
-                      Ragione sociale: {company.business_name}
-                      {company.vat_number ? ` · P.IVA: ${company.vat_number}` : ""}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button onClick={onImpersonate}>
-                <LogIn className="h-4 w-4 mr-2" />
-                Accedi come Admin
-              </Button>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon">
-                    <MoreVertical className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  {onEdit && (
-                    <DropdownMenuItem onClick={onEdit}>
-                      <Pencil className="h-4 w-4 mr-2" />
-                      Modifica
-                    </DropdownMenuItem>
-                  )}
-                  {onExport && (
-                    <DropdownMenuItem onClick={onExport} className="hidden sm:flex">
-                      <Download className="h-4 w-4 mr-2" />
-                      Esporta Dati
-                    </DropdownMenuItem>
-                  )}
-                  {(onSuspend || onReactivate) && (
-                    <>
-                      <DropdownMenuSeparator />
-                      {isSuspended && onReactivate ? (
-                        <DropdownMenuItem onClick={onReactivate} disabled={isUpdatingStatus}>
-                          {isUpdatingStatus ? (
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          ) : (
-                            <PlayCircle className="h-4 w-4 mr-2 text-emerald-600" />
-                          )}
-                          Riattiva Azienda
-                        </DropdownMenuItem>
-                      ) : onSuspend ? (
-                        <DropdownMenuItem
-                          onClick={() => setShowSuspendDialog(true)}
-                          disabled={isUpdatingStatus}
-                          className="text-amber-600 focus:text-amber-600"
-                        >
-                          {isUpdatingStatus ? (
-                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                          ) : (
-                            <PauseCircle className="h-4 w-4 mr-2" />
-                          )}
-                          Sospendi Azienda
-                        </DropdownMenuItem>
-                      ) : null}
-                    </>
-                  )}
-                  {onDelete && (
-                    <>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem
-                        onClick={() => setShowDeleteDialog(true)}
-                        className="text-destructive focus:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Elimina Azienda
-                      </DropdownMenuItem>
-                    </>
-                  )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </div>
-      </Card>
+      <ComandiPagina
+        azioni={<Button variant="ghost" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={onBack} aria-label="Torna all’elenco clienti"><ArrowLeft />Clienti</Button>}
+        altre={altre}
+        nuovo={<Button size="sm" className={BOTTONE_NUOVO} onClick={onImpersonate} aria-label="Accedi come Admin"><LogIn className="h-3.5 w-3.5" /><span className="sm:hidden">Accedi</span><span className="max-sm:hidden">Accedi come Admin</span></Button>}
+      />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {company.logo_url && <img width={24} height={24} loading="lazy" src={company.logo_url} alt={company.name} className="h-6 w-6 rounded object-cover" />}
+        <span className={cn("text-sm font-semibold", COLORE_STATO[companyStatus])}>{statusCfg.label}
+          {companyStatus === "trial" && trialDaysLeft !== null && (
+            <span className={cn("font-medium", trialDaysLeft <= 3 && "text-destructive")}> · {trialDaysLeft > 0 ? `${trialDaysLeft}gg rimanenti` : "Scaduto"}</span>
+          )}
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5"><Mail className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{company.email}</span></span>
+        {sectorLabel && <span className="flex items-center gap-1.5"><Globe className="h-3.5 w-3.5" />{sectorLabel}</span>}
+        {city && <span className="flex items-center gap-1.5"><MapPin className="h-3.5 w-3.5" />{city}{province ? ` (${province})` : ""}</span>}
+        <span className="flex items-center gap-1.5"><Calendar className="h-3.5 w-3.5" />Creata il {createdDate} ({daysSinceCreation}gg fa)</span>
+        {company.business_name && company.business_name !== company.name && (
+          <span>Ragione sociale: {company.business_name}{company.vat_number ? ` · P.IVA: ${company.vat_number}` : ""}</span>
+        )}
+      </div>
 
       {/* Suspend Confirmation Dialog */}
       <AlertDialog open={showSuspendDialog} onOpenChange={setShowSuspendDialog}>
@@ -231,7 +97,7 @@ export function CompanyDetailHeader({
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
             <AlertDialogAction
-              className="bg-amber-600 hover:bg-amber-700"
+              className="bg-orange-600 hover:bg-orange-700"
               onClick={() => {
                 onSuspend?.();
                 setShowSuspendDialog(false);

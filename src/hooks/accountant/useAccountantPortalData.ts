@@ -8,12 +8,12 @@
  *  - useAccountantInbox: inviti pending + richieste aperte
  */
 
-import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { retryAuthorizedRead } from "@/lib/retryAuthorizedRead";
+import { delegaDelloStudio } from "@/lib/commercialista/livelliAccesso";
 
 // ─── Types ─────────────────────────────────────────────────────────────────
 
@@ -87,6 +87,19 @@ export const accountantKeys = {
 
 // ─── useAccountantFirm ─────────────────────────────────────────────────────
 
+const chiaveStudio = (userId: string) => `studio-scelto-${userId}`;
+/** Lo studio da cui si sta lavorando in questa scheda: decide quale delega vale dentro l'azienda. */
+export function studioAttivo(userId: string | null | undefined): string | null {
+  if (!userId || typeof sessionStorage === "undefined") return null;
+  try { return sessionStorage.getItem(chiaveStudio(userId)); } catch { return null; }
+}
+function ricordaStudio(userId: string, firm: AccountantFirmRow | null): AccountantFirmRow | null {
+  if (firm?.id && typeof sessionStorage !== "undefined") {
+    try { sessionStorage.setItem(chiaveStudio(userId), firm.id); } catch { /* memoria della scheda non disponibile */ }
+  }
+  return firm;
+}
+
 export function useAccountantFirm() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -97,7 +110,7 @@ export function useAccountantFirm() {
     staleTime: 60_000,
     queryFn: async (): Promise<AccountantFirmRow | null> => {
       if (!userId) return null;
-      const scelto = typeof sessionStorage === "undefined" ? null : sessionStorage.getItem(`studio-scelto-${userId}`);
+      const scelto = studioAttivo(userId);
       if (scelto) {
         const { data, error } = await supabase.from("accountant_firm_members")
           .select("accountant_firms!inner(*)").eq("user_id", userId)
@@ -118,7 +131,7 @@ export function useAccountantFirm() {
 
       if (ownerError) throw ownerError;
       if (ownedFirms && ownedFirms.length > 0) {
-        return ownedFirms[0] as AccountantFirmRow;
+        return ricordaStudio(userId, ownedFirms[0] as AccountantFirmRow);
       }
 
       // 2. Altrimenti cerca firm dove è member attivo
@@ -127,12 +140,13 @@ export function useAccountantFirm() {
         .select("firm_id, role, status, accountant_firms!inner(*)")
         .eq("user_id", userId)
         .eq("status", "active")
+        .order("firm_id")
         .limit(1);
 
       if (memberError) throw memberError;
       if (memberships && memberships.length > 0) {
         const m = memberships[0] as { accountant_firms: AccountantFirmRow };
-        return m.accountant_firms;
+        return ricordaStudio(userId, m.accountant_firms);
       }
 
       return null;
@@ -169,45 +183,6 @@ export function useAccountantCompanyAccess(companyId: string | undefined) {
 
 // ─── useAccountantNotifications ────────────────────────────────────────────
 
-/**
- * Realtime sulle notifiche: va montato UNA volta sola (AccountantLayout).
- * Prima stava dentro useAccountantNotifications, chiamato anche da Dashboard
- * e Inbox: supabase.channel(nome) restituisce il canale già esistente e il
- * secondo .on() dopo subscribe() lanciava «cannot add postgres_changes
- * callbacks … after subscribe()» → il cruscotto e la inbox andavano in
- * errore critico per tutti.
- */
-export function useAccountantNotificationsRealtime() {
-  const { user } = useAuth();
-  const userId = user?.id ?? null;
-  const queryClient = useQueryClient();
-
-  // Subscribe real-time: INSERT/UPDATE su accountant_notifications per
-  // questo user → invalida cache → badge sidebar si aggiorna live.
-  // Polling 60s mantenuto come fallback se WS è giù.
-  useEffect(() => {
-    if (!userId) return;
-    const channel = supabase
-      .channel(`accountant-notifications-${userId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "accountant_notifications",
-          filter: `user_id=eq.${userId}`,
-        },
-        () => {
-          queryClient.invalidateQueries({ queryKey: accountantKeys.notifications(userId) });
-        },
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [userId, queryClient]);
-}
-
 export function useAccountantNotifications() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -216,7 +191,7 @@ export function useAccountantNotifications() {
     queryKey: accountantKeys.notifications(userId),
     enabled: !!userId,
     staleTime: 15_000,
-    refetchInterval: 60_000, // fallback polling se WS è giù
+    refetchInterval: 60_000, // la tabella non è pubblicata in tempo reale: si rilegge a intervalli
     queryFn: async (): Promise<AccountantNotificationRow[]> => {
       if (!userId) return [];
       const { data, error } = await supabase
@@ -322,9 +297,10 @@ export function useCurrentCommercialistaAccessMode(
 ) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const studio = studioAttivo(userId);
 
   return useQuery({
-    queryKey: ["accountant-current-access-mode", userId, companyId] as const,
+    queryKey: ["accountant-current-access-mode", userId, companyId, studio] as const,
     enabled: !!userId && !!companyId,
     staleTime: 30_000,
     refetchInterval: controllaRevoca ? 30_000 : false,
@@ -345,15 +321,14 @@ export function useCurrentCommercialistaAccessMode(
 
       const { data: access, error } = await supabase
         .from("accountant_company_access")
-        .select("access_mode")
+        .select("firm_id, access_mode")
         .in("firm_id", firmIds)
         .eq("company_id", companyId)
         .eq("status", "active");
 
       if (error) throw error;
-      const modalita = access?.map(riga => riga.access_mode) ?? [];
-      const priorita: AccountantAccessMode[] = ["operational", "approval_required", "read_only"];
-      return priorita.find(modo => modalita.includes(modo)) ?? null;
+      // Mai la delega più ampia fra più studi: vale quella dello studio attivo.
+      return delegaDelloStudio(access ?? [], studio);
     },
   });
 }

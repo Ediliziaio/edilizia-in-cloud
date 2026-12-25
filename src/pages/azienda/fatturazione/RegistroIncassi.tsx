@@ -1,4 +1,7 @@
-import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { VisteElenco } from "@/components/orders/BarraElenco";
+import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { useState, useMemo } from "react";
 import { format, startOfMonth, endOfMonth, isPast } from "date-fns";
 import { useDocumentiFiscali } from "@/hooks/useDocumentiFiscali";
@@ -9,10 +12,10 @@ import {
 } from "@/hooks/useMovimentiCassa";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { CampoNumeroIT } from "@/components/ui/campo-numero-it";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -25,7 +28,6 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetTrigger,
 } from "@/components/ui/sheet";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -36,27 +38,25 @@ import {
 import { cn } from "@/lib/utils";
 import {
   CalendarIcon,
-  Plus,
   Trash2,
   Loader2,
   Link as LinkIcon,
   Wallet,
-  TrendingUp,
-  AlertTriangle,
-  Clock,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate } from "react-router-dom";
-import { OperationalKpiCard } from "@/components/orders/OperationalKpiCard";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
+import { numeroScritto } from "@/lib/parseDecimalIT";
 import { METODI_INCASSO } from "@/lib/fatturazione/incassi";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BonificoParlanteFields } from "@/components/fatturazione/BonificoParlanteFields";
 import {
+  importiBonifico,
   validaBonifico,
   nuovoBonificoForm,
 } from "@/lib/fatturazione/bonificiParlanti";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 // La stessa lista di «Segna pagata»: lib/fatturazione/incassi.ts.
 const METODI = METODI_INCASSO;
@@ -151,17 +151,16 @@ export default function RegistroIncassi({
   const [formRiferimento, setFormRiferimento] = useState("");
   const [formNote, setFormNote] = useState("");
   const [bonifico, setBonifico] = useState(nuovoBonificoForm);
+  const importo = numeroScritto(formImporto);
   const parlante = formMetodo === "bonifico_parlante";
   const resetConferma = () => setBonifico((b) => ({ ...b, confermato: false }));
   const bonificoError = parlante
     ? validaBonifico({
         ...bonifico,
-        lordo: Number(formImporto),
+        ...importiBonifico(bonifico),
+        lordo: importo ?? NaN,
         data: format(formData, "yyyy-MM-dd"),
         riferimento: formRiferimento,
-        ritenuta: bonifico.ritenuta ? Number(bonifico.ritenuta) : NaN,
-        netto: bonifico.netto ? Number(bonifico.netto) : NaN,
-        commissioni: Number(bonifico.commissioni),
       })
     : null;
 
@@ -175,7 +174,7 @@ export default function RegistroIncassi({
     resetConferma();
     const inv = unpaidInvoices.find((d) => d.id === id);
     if (inv)
-      setFormImporto((inv.totale_da_pagare - inv.importo_pagato).toFixed(2));
+      setFormImporto((inv.totale_da_pagare - inv.importo_pagato).toFixed(2).replace(".", ","));
   };
 
   const handleSubmit = () => {
@@ -183,12 +182,12 @@ export default function RegistroIncassi({
       toast.error(t("Seleziona una fattura e inserisci l'importo"));
       return;
     }
-    const parsedImporto = Number(formImporto);
-    if (!Number.isFinite(parsedImporto) || parsedImporto <= 0) {
+    // Vuoto, zero o un testo che non si legge.
+    if (!importo) {
       toast.error(t("Inserisci un importo valido maggiore di zero"));
       return;
     }
-    if (selectedInvoice && parsedImporto > maxImporto + 0.005) {
+    if (selectedInvoice && importo > maxImporto + 0.005) {
       toast.error(t("L'importo supera il residuo della fattura"), {
         description: t("Residuo disponibile: {maxImporto}", { maxImporto: formatCurrency(maxImporto) }),
       });
@@ -201,7 +200,7 @@ export default function RegistroIncassi({
     createMovimento.mutate(
       {
         documento_id: formDocId,
-        importo: parsedImporto,
+        importo,
         metodo: formMetodo,
         data_movimento: format(formData, "yyyy-MM-dd"),
         riferimento: formRiferimento || undefined,
@@ -209,9 +208,7 @@ export default function RegistroIncassi({
         bonifico: parlante
           ? {
               ...bonifico,
-              ritenuta: Number(bonifico.ritenuta),
-              netto: Number(bonifico.netto),
-              commissioni: Number(bonifico.commissioni),
+              ...importiBonifico(bonifico),
             }
           : undefined,
       },
@@ -257,48 +254,25 @@ export default function RegistroIncassi({
   }, [allInvoices]);
 
   const urgencyStyles = {
-    scaduta: "bg-red-50 border-l-4 border-red-400",
-    oggi: "bg-amber-50 border-l-4 border-amber-400",
-    settimana: "bg-yellow-50 border-l-4 border-yellow-300",
-    futuro: "bg-muted/30 border-l-4 border-muted",
+    scaduta: "bg-red-50 dark:bg-red-500/10",
+    oggi: "bg-amber-50 dark:bg-amber-500/10",
+    settimana: "bg-yellow-50 dark:bg-yellow-500/10",
+    futuro: "bg-muted/30",
   };
 
-  return (
-    // Mobile, dentro l'hub Fatturazione: «contents», i figli stanno nella colonna
-    // dell'hub e il titolo (order -2) sale sopra le linguette (order -1).
-    <div
-      className={cn(
-        "space-y-6",
-        !embedded && "p-6 max-sm:space-y-3 max-sm:p-0",
-        embedded && "max-sm:contents max-sm:space-y-0",
-      )}
-    >
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/40 px-4 py-5 shadow-sm sm:px-6 max-sm:-order-2">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="flex min-w-0 items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-[0_4px_12px_rgba(249,115,22,0.3)]">
-              <Wallet className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900">
-                {t("Registro Incassi")}
-              </h1>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {t("Controlla incassi, scadenze e residui cliente in modo operativo.")}
-              </p>
-            </div>
-          </div>
+  const contenuto = (
+    <>
+          <AccantoPagina>
+            <VisteElenco
+              label={t("Registro incassi")}
+              valore={tab}
+              onCambia={setTab}
+              comeSchede
+              viste={[{ id: "incassi", nome: t("Incassi") }, { id: "scadenzario", nome: t("Fatture da incassare") }]}
+            />
+          </AccantoPagina>
+          <ComandiPagina nuovo={{ etichetta: t("Registra Incasso"), breve: t("Registra"), onClick: () => setSheetOpen(true) }} />
           <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-            <SheetTrigger asChild>
-              <Button
-                size="sm"
-                className={BOTTONE_NUOVO}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span className="max-sm:hidden">{t("Registra Incasso")}</span>
-                <span className="sm:hidden">{t("Registra")}</span>
-              </Button>
-            </SheetTrigger>
             {/* Mobile: pannello dal basso, campi brevi affiancati, via le note. */}
             <SheetContent
               side={isMobile ? "bottom" : "right"}
@@ -323,7 +297,7 @@ export default function RegistroIncassi({
                     <SelectContent>
                       {unpaidInvoices.map((inv) => (
                         <SelectItem key={inv.id} value={inv.id}>
-                          {inv.numero} — {inv.cliente_snapshot?.ragione_sociale}{" "}
+                          {inv.numero} — {nomeCliente(inv.cliente_snapshot as never)}{" "}
                           —{" "}
                           {formatCurrency(
                             inv.totale_da_pagare - inv.importo_pagato,
@@ -335,26 +309,24 @@ export default function RegistroIncassi({
                 </div>
 
                 <div>
-                  <Label className="text-sm">
+                  <Label htmlFor="incasso-importo" className="text-sm">
                     {parlante ? t("Lordo pagato dal cliente €") : t("Importo €")}
                   </Label>
-                  <Input
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    value={formImporto}
-                    onChange={(e) => {
-                      setFormImporto(e.target.value);
+                  <CampoNumeroIT
+                    id="incasso-importo"
+                    testo={formImporto}
+                    onTesto={(testo) => {
+                      setFormImporto(testo);
                       resetConferma();
                     }}
                   />
-                  {formImporto && parseFloat(formImporto) < maxImporto && (
+                  {importo !== null && importo < maxImporto && (
                     <p className="text-xs text-amber-600 mt-1 max-sm:text-[11px]">
                       <span className="max-sm:hidden">
                         {t("Incasso parziale — residuo:")}{" "}
                       </span>
                       <span className="sm:hidden">{t("Residuo")} </span>
-                      {formatCurrency(maxImporto - parseFloat(formImporto))}
+                      {formatCurrency(maxImporto - importo)}
                     </p>
                   )}
                 </div>
@@ -432,7 +404,7 @@ export default function RegistroIncassi({
 
                 {parlante && (
                   <BonificoParlanteFields
-                    lordo={Number(formImporto)}
+                    lordo={importo || 0}
                     data={format(formData, "yyyy-MM-dd")}
                     riferimento={formRiferimento}
                     value={bonifico}
@@ -463,63 +435,27 @@ export default function RegistroIncassi({
               </div>
             </SheetContent>
           </Sheet>
-        </div>
-      </div>
 
-      {/* KPI Cards */}
-      {/* Mobile: due numeri (incassato del mese e scaduto); gli altri due al desktop. */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 max-sm:gap-2">
-        <OperationalKpiCard
-          icon={TrendingUp}
-          label={t("Incassato mese")}
-          value={formatCurrency(kpis.incassatoMese)}
-          hint={t("netto di ritenute e commissioni registrate")}
-          tone="green"
-        />
-        <OperationalKpiCard
-          icon={Wallet}
-          label={t("Da incassare")}
-          value={formatCurrency(kpis.daIncassare)}
-          hint={t("fatture aperte")}
-          tone="blue"
-          className="max-sm:hidden"
-        />
-        <OperationalKpiCard
-          icon={AlertTriangle}
-          label={t("Scaduto")}
-          value={formatCurrency(kpis.scaduto)}
-          hint={t("da sollecitare")}
-          tone={kpis.scaduto > 0 ? "red" : "green"}
-        />
-        <OperationalKpiCard
-          icon={Clock}
-          label={t("Non scaduto")}
-          value={formatCurrency(kpis.saldo)}
-          hint={t("ancora nei termini")}
-          tone="amber"
-          className="max-sm:hidden"
-        />
-      </div>
+      {isMobile ? (
+        // Da telefono due numeri: incassato del mese e scaduto.
+        <KpiMobili voci={[
+          { label: t("Incassato mese"), valore: formatCurrency(kpis.incassatoMese), tono: "text-[color:var(--blu)]" },
+          { label: t("Scaduto"), valore: formatCurrency(kpis.scaduto), tono: kpis.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: () => setTab("scadenzario") },
+        ]} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Registro incassi")} title={t("Riepilogo")} icon={Wallet}>
+          <OperationalSummaryMetric label={t("Incassato mese")} value={formatCurrency(kpis.incassatoMese)} hint={t("netto di ritenute e commissioni registrate")} tone="blue" />
+          <OperationalSummaryMetric label={t("Da incassare")} value={formatCurrency(kpis.daIncassare)} hint={t("fatture aperte")} tone="blue" onClick={() => setTab("scadenzario")} />
+          <OperationalSummaryMetric label={t("Scaduto")} value={formatCurrency(kpis.scaduto)} hint={t("da sollecitare")} tone="orange" onClick={() => setTab("scadenzario")} />
+          <OperationalSummaryMetric label={t("Non scaduto")} value={formatCurrency(kpis.saldo)} hint={t("ancora nei termini")} tone="blue" />
+        </OperationalSummary>
+      )}
 
-      {/* Tabs */}
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="max-sm:grid max-sm:h-9 max-sm:w-full max-sm:grid-cols-2">
-          <TabsTrigger value="incassi" className="tap-compact max-sm:text-xs">
-            {t("Incassi")}
-          </TabsTrigger>
-          <TabsTrigger
-            value="scadenzario"
-            className="tap-compact max-sm:text-xs"
-          >
-            {t("Fatture da incassare")}
-          </TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="incassi">
+      {tab === "incassi" && <div>
           {/* Mobile: un incasso per riga (importo, metodo e riferimento, data),
               senza tabella a sette colonne e senza cestino. */}
           {!movLoading && (
-            <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+            <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
               {(movimenti ?? []).slice(0, quanteTelefono).map((m) => (
                 <button
                   key={m.id}
@@ -663,9 +599,9 @@ export default function RegistroIncassi({
               </CardContent>
             </Card>
           )}
-        </TabsContent>
+      </div>}
 
-        <TabsContent value="scadenzario">
+      {tab === "scadenzario" && <div>
           {/* Mobile: righe da ~52px, testo 13/11px, giorni al posto del badge. */}
           <div className="space-y-2 max-sm:space-y-1">
             {scadenzario.length === 0 && (
@@ -685,7 +621,7 @@ export default function RegistroIncassi({
                 <div className="flex items-center gap-4 max-sm:min-w-0">
                   <div className="max-sm:min-w-0">
                     <p className="font-medium text-sm max-sm:truncate max-sm:text-[13px] max-sm:leading-tight">
-                      {d.cliente_snapshot?.ragione_sociale}
+                      {nomeCliente(d.cliente_snapshot as never)}
                     </p>
                     <p className="text-xs text-muted-foreground max-sm:text-[11px]">
                       N° {d.numero}
@@ -724,8 +660,8 @@ export default function RegistroIncassi({
               </button>
             )}
           </div>
-        </TabsContent>
-      </Tabs>
-    </div>
+      </div>}
+    </>
   );
+  return embedded ? contenuto : <PaginaAzienda titolo={t("Registro incassi")} icona={Wallet}>{contenuto}</PaginaAzienda>;
 }

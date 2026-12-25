@@ -17,6 +17,7 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ContenutoNumero } from "@/components/ui/riquadro-numero";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { useSmsDashboard } from "@/hooks/useSmsDashboard";
@@ -65,16 +66,16 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
   }
 
   const kpis = [
-    { label: tr("Campagne inviate"), value: dashboard.campagneInviate.toLocaleString(intlCampo()), icon: MessageSquare, color: "text-blue-600" },
-    { label: tr("SMS inviati"), value: dashboard.smsTotali.toLocaleString(intlCampo()), icon: Send, color: "text-violet-600" },
-    { label: tr("Tasso consegna"), value: `${dashboard.tassoConsegnaMedio.toFixed(1).replace(".", ",")}%`, icon: CheckCircle2, color: "text-emerald-600" },
-    { label: tr("Costo totale"), value: new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(dashboard.costoTotale), icon: Euro, color: "text-orange-600" },
+    { label: tr("Campagne inviate"), value: dashboard.campagneInviate.toLocaleString(intlCampo()), icon: MessageSquare },
+    { label: tr("SMS inviati"), value: dashboard.smsTotali.toLocaleString(intlCampo()), icon: Send, arancio: true },
+    { label: tr("Tasso consegna"), value: `${dashboard.tassoConsegnaMedio.toFixed(1).replace(".", ",")}%`, icon: CheckCircle2 },
+    { label: tr("Costo totale"), value: new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", useGrouping: "always" }).format(dashboard.costoTotale), icon: Euro, arancio: true },
   ];
 
   // Telefono: il credito sta già in alto accanto al titolo; restano i quattro
   // numeri 2×2 (nome e cifra), le campagne migliori e il numero attivo.
   return (
-    <div className="space-y-6 max-md:space-y-3">
+    <div className="space-y-3">
       {/* Banner wallet */}
       {access.native && wallet && (
         <div className={`rounded-lg p-4 border max-md:hidden ${isBlocco() ? "bg-destructive/5 border-destructive/30" : isSottoSoglia() ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"}`}>
@@ -105,25 +106,17 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
       )}
 
       {/* KPI cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-md:gap-2">
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
         {kpis.map((kpi) => {
-          const Icon = kpi.icon;
           return (
-            <Card key={kpi.label}>
-              <CardContent className="p-4 max-md:px-2.5 max-md:py-2">
-                <div className="flex items-center justify-between mb-2 max-md:mb-0.5">
-                  <span className="text-xs text-muted-foreground font-medium uppercase tracking-wide max-md:truncate max-md:text-[11px] max-md:normal-case max-md:tracking-normal">{kpi.label}</span>
-                  <Icon className={`h-4 w-4 max-md:hidden ${kpi.color}`} />
-                </div>
-                <div className="text-2xl font-bold tabular-nums max-md:text-base">{kpi.value}</div>
-                <div className="text-xs text-muted-foreground mt-1 max-md:hidden">{tr("Mese corrente")}</div>
-              </CardContent>
-            </Card>
+            <div key={kpi.label} title={tr("Mese corrente")} className="eic-numero" data-colore={kpi.arancio ? "arancio" : undefined}>
+              <ContenutoNumero icon={kpi.icon} valore={kpi.value} etichetta={kpi.label} />
+            </div>
           );
         })}
       </div>
 
-      <div className="grid md:grid-cols-3 gap-4 max-md:gap-3">
+      <div className="grid gap-3 md:grid-cols-3">
         {/* Grafico trend */}
         <Card className="md:col-span-2 max-md:hidden">
           <CardHeader className="pb-2">
@@ -138,8 +131,8 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
                   <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={40} />
                   <Tooltip formatter={(v: number) => v.toLocaleString(intlCampo())} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="invii" name={tr("Inviati")} stroke="#8b5cf6" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="consegnati" name={tr("Consegnati")} stroke="#10b981" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="invii" name={tr("Inviati")} stroke="var(--blu)" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="consegnati" name={tr("Consegnati")} stroke="rgb(var(--brand-accent, 249 115 22))" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (
@@ -183,7 +176,7 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
         <Card>
           <CardContent className="p-4 max-md:px-3 max-md:py-2.5">
             <div className="flex items-center gap-3">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 max-md:hidden">
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 max-md:hidden">
                 <Phone className="h-4 w-4 text-primary" />
               </div>
               <div>

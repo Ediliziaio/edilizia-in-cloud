@@ -1,0 +1,47 @@
+/* Una riga sola quando c'è posto; altrimenti l'ultima novità scende sotto al titolo.
+   Conta lo spazio dell'elenco, non dello schermo. */
+.posta-lista { container-type: inline-size; }
+.posta-riga {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 0.125rem 0.75rem;
+  padding-inline-start: 1.125rem;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: "titolo priorita scadenza" "persona persona persona" "novita novita novita";
+}
+.posta-riga > * { min-width: 0; }
+/* Il pallino «da leggere» sta nel margine: non toglie una colonna a chi ha letto tutto. */
+.posta-punto { position: absolute; inset-inline-start: 0.25rem; top: 50%; translate: 0 -50%; }
+.posta-titolo { grid-area: titolo; }
+.posta-novita { grid-area: novita; }
+.posta-priorita { grid-area: priorita; }
+.posta-scadenza { grid-area: scadenza; }
+.posta-persona { grid-area: persona; }
+.posta-stato { grid-area: stato; }
+.posta-persona, .posta-stato, .posta-testa, .posta-novita:empty { display: none; }
+@container (max-width: 599px) {
+  /* Se l'attività è di un altro, il nome serve anche da telefono. */
+  .posta-riga[data-altrui] .posta-persona { display: block; color: hsl(var(--muted-foreground)); }
+  /* Da telefono il pallino si vede solo quando la priorità dice qualcosa. */
+  .posta-priorita[data-ordinaria] > span:first-child { display: none; }
+  .posta-priorita > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (min-width: 600px) {
+  .posta-riga {
+    grid-template-columns: minmax(0, 1fr) 8rem 6rem 5rem 5rem;
+    grid-template-areas: "titolo persona stato priorita scadenza" "novita novita novita novita novita";
+  }
+  .posta-testa { display: flex; }
+  .posta-testa .posta-novita { display: none; }
+  .posta-persona, .posta-stato { display: block; }
+}
+@container (min-width: 880px) {
+  .posta-riga { grid-template-columns: minmax(0, 1fr) 11rem 6rem 5rem 5rem; }
+  /* La colonna delle novità c'è solo se almeno un'attività ne ha: vuota toglierebbe spazio ai titoli. */
+  .posta-lista[data-novita] .posta-riga {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 9rem 6rem 5rem 5rem;
+    grid-template-areas: "titolo novita persona stato priorita scadenza";
+  }
+  .posta-lista[data-novita] :is(.posta-testa .posta-novita, .posta-novita:empty) { display: block; }
+}

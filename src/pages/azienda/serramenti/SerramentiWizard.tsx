@@ -18,6 +18,10 @@
  * Fluidità: il cambio step salva al volo (autosave) e naviga senza modale di
  * conferma "Modifiche non salvate" — coerente col bottone "Salva e continua".
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { PassoFacoltativo } from "@/components/moduli/PassoFacoltativo";
+import { StatoCommercialeModulo } from "@/components/moduli/StatoCommercialeModulo";
 import { DatiFiscaliCliente, SceltaTipoCliente } from "@/components/preventivatore/DatiFiscaliCliente";
 import { useState, useEffect, useId, useMemo, useRef } from "react";
 import { Cointestatario } from "@/components/preventivatore/Cointestatario";
@@ -111,6 +115,7 @@ import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export default function SerramentiWizard() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id?: string }>();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -613,6 +618,13 @@ export default function SerramentiWizard() {
   // AnteprimaPdfLive). L'impresa la vede solo chi può vedere i margini: la stessa
   // regola dello step Economia.
   const permissions = usePermissions();
+  // Da computer lo stato è uno solo, a destra: queste mosse stanno nel suo menu. Vinto, perso e riapri ci sono già.
+  const statoInAlto = permissions.canEditPreventivi && !permissions.solaLettura;
+  const altreMosse = [
+    ...(["accettato", "rifiutato"].includes(currentStato) ? [] : transizioniDisponibili.filter((m) => !["accettato", "rifiutato", "da_consegnare"].includes(m.next)))
+      .map((m) => ({ chiave: m.next, nome: tr(m.label), onSelect: () => { void handleChangeStato(m.next); } })),
+    ...(currentStato === "archiviato" ? [] : [{ chiave: "archiviato", nome: tr("Archivia"), onSelect: () => { void handleChangeStato("archiviato"); } }]),
+  ];
   const puoVedereImpresa = vistaImpresaConsentita(permissions);
   const [vistaAnteprima, setVistaAnteprima] = useState<VistaAnteprima>("cliente");
   const [anteprimaNascosta, impostaAnteprimaNascosta] = useAnteprimaNascosta();
@@ -786,6 +798,141 @@ export default function SerramentiWizard() {
     />
   ) : null;
 
+  const statoSr = <>
+              {/* Status badge azionabile: click → dropdown con transizioni
+                  consentite. Le azioni cambiano in base allo stato corrente
+                  (es. da "consegnato" → Accettato/Rifiutato/In valutazione). */}
+              {!isNew && detail && transizioniDisponibili.length > 0 ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      // tap-compact: senza, la regola dei 44px lo gonfiava a un riquadro giallo alto il doppio.
+                      className={`${statoInAlto ? "md:hidden" : ""} tap-compact text-[10px] h-5 px-1.5 rounded border inline-flex items-center gap-0.5 hover:opacity-80 transition-opacity max-md:order-2 max-md:h-6 max-md:rounded-full max-md:px-2 max-md:text-[11px] ${statoMeta.className}`}
+                      title={tr("Cambia stato preventivo")}
+                    >
+                      {tr(statoMeta.label)}
+                      <ChevronDown className="h-2.5 w-2.5" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-56">
+                    <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium border-b">
+                      {tr("Cambia stato")}
+                    </div>
+                    {transizioniDisponibili.map((t, idx) => (
+                      <DropdownMenuItem
+                        key={t.next}
+                        onClick={() => void handleChangeStato(t.next)}
+                        className="text-xs"
+                      >
+                        {tr(t.label)}
+                        {idx === 0 && transizioniDisponibili.length > 2 && (
+                          <span className="ml-auto text-[9px] text-muted-foreground">{tr("consigliato")}</span>
+                        )}
+                      </DropdownMenuItem>
+                    ))}
+                    {currentStato !== "archiviato" && (
+                      <>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                          onClick={() => void handleChangeStato("archiviato")}
+                          className="text-xs text-muted-foreground"
+                        >
+                          {tr("Archivia")}
+                        </DropdownMenuItem>
+                      </>
+                    )}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : !isNew && detail ? (
+                <Badge variant="outline" className={`${statoInAlto ? "md:hidden" : ""} text-[10px] max-md:order-2 max-md:text-[11px] ${statoMeta.className}`}>
+                  {tr(statoMeta.label)}
+                </Badge>
+              ) : null}
+  </>;
+  const revisioneSr = <>
+              {/* Badge revisione: visibile solo se revision_number > 1
+                  (es. "Rev. 2"). Click → toast info su parent_id (utente
+                  capisce che esiste una versione precedente). */}
+              {!isNew && detail && detail.progetto.revision_number > 1 && (
+                <Badge
+                  variant="outline"
+                  className="text-[10px] border-violet-300 bg-violet-50 text-violet-700 max-md:order-2"
+                  title={
+                    detail.progetto.parent_id
+                      ? tr("Revisione {n} di un preventivo precedente", { n: detail.progetto.revision_number ?? "" })
+                      : tr("Revisione {n}", { n: detail.progetto.revision_number ?? "" })
+                  }
+                >
+                  <GitBranch className="h-2.5 w-2.5 mr-0.5" />
+                  {tr("Rev.")} {detail.progetto.revision_number}
+                </Badge>
+              )}
+  </>;
+  const salvataggioSr = <>
+              {(updateMut.isPending || pendingWrites > 0) ? (
+                <span className="text-[10px] text-muted-foreground flex items-center gap-1 max-md:order-5 max-md:text-xs md:hidden">
+                  <Loader2 className="h-3 w-3 animate-spin" /> {tr("Salvataggio…")}
+                </span>
+              ) : dirty ? (
+                <span className="text-[10px] text-amber-600 max-md:order-5 max-md:text-xs md:hidden" title={tr("Le modifiche verranno salvate automaticamente entro 2 secondi")}>
+                  ● {tr("Modifiche non salvate")}
+                </span>
+              ) : null}
+  </>;
+  const azioniSr = <>
+          {!isNew && detail && <StatoCommercialeModulo companyId={detail.progetto.company_id} modulo="sr" progettoId={detail.progetto.id} statoProgetto={detail.progetto.stato} onCambiato={() => void refetch()} altre={altreMosse} />}
+          {modelloDelPreventivo}
+          {/* Duplica come revisione: crea copia del preventivo come nuova
+              revisione (parent_id linked). Utile per "Cliente vuole 3 offerte
+              base/medio/premium" senza ri-creare tutto da zero. */}
+          {!isNew && detail && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void handleDuplicateAsRevision()}
+              disabled={duplicaMut.isPending}
+              className="hidden md:inline-flex h-9 gap-1.5 border-violet-300 text-violet-700 hover:bg-violet-50"
+              title={tr("Crea una nuova revisione del preventivo (es. variante per il cliente)")}
+            >
+              {duplicaMut.isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              <span className="hidden lg:inline">{tr("Nuova revisione")}</span>
+              <span className="lg:hidden">{tr("Rev")}</span>
+            </Button>
+          )}
+          {/* Anteprima PDF veloce: sempre presente nell'header sticky.
+              Permette al commerciale di vedere come apparirà il PDF cliente
+              SENZA dover navigare allo Step finale. Disable se preventivo
+              nuovo (no id) o BOM vuoto (PDF sarebbe inutile). */}
+          {!isNew && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePreviewClick}
+              disabled={!canPreview}
+              className="hidden lg:inline-flex h-9 gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50"
+              title={
+                !hasContent
+                  ? tr("Aggiungi almeno un serramento o accessorio per vedere l'anteprima")
+                  : isGeneratingPdf
+                  ? tr("Generazione PDF in corso...")
+                  : tr("Apri anteprima PDF in nuova finestra")
+              }
+            >
+              {isGeneratingPdf ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+              <span className="hidden md:inline">{tr("Anteprima PDF")}</span>
+              <span className="md:hidden">PDF</span>
+            </Button>
+          )}
+  </>;
   return (
     // -m: il guscio va a bordo pagina (annulla il padding del contenitore che scorre). Al passo PDF da telefono la barra
     // di invio è fissa: sotto il contenuto serve lo spazio per non coprirne la fine.
@@ -855,6 +1002,17 @@ export default function SerramentiWizard() {
       </AlertDialog>
 
       {/* Testata: codice, stato, cliente, salvataggio e azioni. Non è fissa: la barra delle fasi sotto sì. */}
+      {telefono ? (
+        <div className="px-3 pb-2 pt-3">
+          <TestataScheda titolo={isNew ? modelDefinition?.title ?? tr("Nuovo preventivo") : detail?.progetto.code} azioni={azioniSr}
+            indietro={{ etichetta: tr("Esci dal preventivo"), onClick: () => { void esci(); }, disabled: statoSalvataggio === "salvando" }}
+            sotto={<>
+              {statoSr}{revisioneSr}
+              {detail?.progetto.cliente_nome && <span className="min-w-0 break-words">{[detail.progetto.cliente_nome, detail.progetto.cliente_cognome].filter(Boolean).join(" ")}</span>}
+              {salvataggioSr}
+            </>} />
+        </div>
+      ) : (
       <div className="border-b bg-white">
         <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3">
           {/* Spenta mentre si salva: la freccia aspetta il salvataggio, e ogni clic in più ne metteva un altro in coda. */}
@@ -879,73 +1037,8 @@ export default function SerramentiWizard() {
                   {[detail.progetto.cliente_nome, detail.progetto.cliente_cognome].filter(Boolean).join(" ")}
                 </Badge>
               )}
-              {/* Status badge azionabile: click → dropdown con transizioni
-                  consentite. Le azioni cambiano in base allo stato corrente
-                  (es. da "consegnato" → Accettato/Rifiutato/In valutazione). */}
-              {!isNew && detail && transizioniDisponibili.length > 0 ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      // tap-compact: senza, la regola dei 44px lo gonfiava a un riquadro giallo alto il doppio.
-                      className={`tap-compact text-[10px] h-5 px-1.5 rounded border inline-flex items-center gap-0.5 hover:opacity-80 transition-opacity max-md:order-2 max-md:h-6 max-md:rounded-full max-md:px-2 max-md:text-[11px] ${statoMeta.className}`}
-                      title={tr("Cambia stato preventivo")}
-                    >
-                      {tr(statoMeta.label)}
-                      <ChevronDown className="h-2.5 w-2.5" />
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    <div className="px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium border-b">
-                      {tr("Cambia stato")}
-                    </div>
-                    {transizioniDisponibili.map((t, idx) => (
-                      <DropdownMenuItem
-                        key={t.next}
-                        onClick={() => void handleChangeStato(t.next)}
-                        className="text-xs"
-                      >
-                        {tr(t.label)}
-                        {idx === 0 && transizioniDisponibili.length > 2 && (
-                          <span className="ml-auto text-[9px] text-muted-foreground">{tr("consigliato")}</span>
-                        )}
-                      </DropdownMenuItem>
-                    ))}
-                    {currentStato !== "archiviato" && (
-                      <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                          onClick={() => void handleChangeStato("archiviato")}
-                          className="text-xs text-muted-foreground"
-                        >
-                          {tr("Archivia")}
-                        </DropdownMenuItem>
-                      </>
-                    )}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : !isNew && detail ? (
-                <Badge variant="outline" className={`text-[10px] max-md:order-2 max-md:text-[11px] ${statoMeta.className}`}>
-                  {tr(statoMeta.label)}
-                </Badge>
-              ) : null}
-              {/* Badge revisione: visibile solo se revision_number > 1
-                  (es. "Rev. 2"). Click → toast info su parent_id (utente
-                  capisce che esiste una versione precedente). */}
-              {!isNew && detail && detail.progetto.revision_number > 1 && (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] border-violet-300 bg-violet-50 text-violet-700 max-md:order-2"
-                  title={
-                    detail.progetto.parent_id
-                      ? tr("Revisione {n} di un preventivo precedente", { n: detail.progetto.revision_number ?? "" })
-                      : tr("Revisione {n}", { n: detail.progetto.revision_number ?? "" })
-                  }
-                >
-                  <GitBranch className="h-2.5 w-2.5 mr-0.5" />
-                  {tr("Rev.")} {detail.progetto.revision_number}
-                </Badge>
-              )}
+              {statoSr}
+              {revisioneSr}
               {!isNew && modelDefinition && (
                 <span className="w-0 flex-1 truncate text-xs text-muted-foreground max-lg:hidden" title={modelDefinition.title}>
                   {modelDefinition.title}
@@ -954,69 +1047,13 @@ export default function SerramentiWizard() {
               {/* Telefono: codice e stato sulla prima riga, cliente e salvataggio sotto. */}
               <span aria-hidden className="hidden h-0 basis-full max-md:order-3 max-md:block" />
               {/* Da computer il salvataggio lo dice il piede: qui resta solo da telefono, dove il piede non ha lo stato. */}
-              {(updateMut.isPending || pendingWrites > 0) ? (
-                <span className="text-[10px] text-muted-foreground flex items-center gap-1 max-md:order-5 max-md:text-xs md:hidden">
-                  <Loader2 className="h-3 w-3 animate-spin" /> {tr("Salvataggio…")}
-                </span>
-              ) : dirty ? (
-                <span className="text-[10px] text-amber-600 max-md:order-5 max-md:text-xs md:hidden" title={tr("Le modifiche verranno salvate automaticamente entro 2 secondi")}>
-                  ● {tr("Modifiche non salvate")}
-                </span>
-              ) : null}
+              {salvataggioSr}
             </div>
           </div>
-          {modelloDelPreventivo}
-          {/* Duplica come revisione: crea copia del preventivo come nuova
-              revisione (parent_id linked). Utile per "Cliente vuole 3 offerte
-              base/medio/premium" senza ri-creare tutto da zero. */}
-          {!isNew && detail && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => void handleDuplicateAsRevision()}
-              disabled={duplicaMut.isPending}
-              className="hidden md:inline-flex h-9 gap-1.5 border-violet-300 text-violet-700 hover:bg-violet-50"
-              title={tr("Crea una nuova revisione del preventivo (es. variante per il cliente)")}
-            >
-              {duplicaMut.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Copy className="h-4 w-4" />
-              )}
-              <span className="hidden lg:inline">{tr("Nuova revisione")}</span>
-              <span className="lg:hidden">{tr("Rev")}</span>
-            </Button>
-          )}
-          {/* Anteprima PDF veloce: sempre presente nell'header sticky.
-              Permette al commerciale di vedere come apparirà il PDF cliente
-              SENZA dover navigare allo Step finale. Disable se preventivo
-              nuovo (no id) o BOM vuoto (PDF sarebbe inutile). */}
-          {!isNew && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handlePreviewClick}
-              disabled={!canPreview}
-              className="hidden lg:inline-flex h-9 gap-1.5 border-orange-300 text-orange-700 hover:bg-orange-50"
-              title={
-                !hasContent
-                  ? tr("Aggiungi almeno un serramento o accessorio per vedere l'anteprima")
-                  : isGeneratingPdf
-                  ? tr("Generazione PDF in corso...")
-                  : tr("Apri anteprima PDF in nuova finestra")
-              }
-            >
-              {isGeneratingPdf ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-              <span className="hidden md:inline">{tr("Anteprima PDF")}</span>
-              <span className="md:hidden">PDF</span>
-            </Button>
-          )}
+          {azioniSr}
         </div>
       </div>
+      )}
       {modelDefinition && isNew && !modelSupport.supported && (
         <p role="alert" className="mx-3 my-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm sm:mx-6">
           {modelSupport.isLoading ? tr("Verifica del salvataggio…") : tr("Attendi l’attivazione del database prima di compilare.")}
@@ -1470,6 +1507,7 @@ function StepImmobile({
       description={t("Che lavoro è e a che piano. L'indirizzo dei lavori si scrive nel passo Contatto.")}
       icon={<Home className="h-4 w-4" />}
     >
+      <div className="mb-3"><PassoFacoltativo /></div>
       <div className="grid grid-cols-12 gap-3 max-sm:gap-2">
         <div className="col-span-12 sm:col-span-8">
           <Label className="text-xs">{t("Tipo di intervento")}</Label>

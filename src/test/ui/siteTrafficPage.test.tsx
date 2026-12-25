@@ -108,7 +108,7 @@ describe("SiteTrafficPage", () => {
     // Si aspetta che i dati siano sulla pagina, non un numero fisso di giri:
     // con un giro solo il test passava a macchina scarica e falliva sotto carico.
     const fine = Date.now() + 10_000;
-    while (!(contenitore.textContent ?? "").includes("Visitatori")) {
+    while (!(contenitore.textContent ?? "").includes("Aggiornato alle")) {
       if (Date.now() > fine) throw new Error("la pagina non ha mostrato i dati");
       await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
     }

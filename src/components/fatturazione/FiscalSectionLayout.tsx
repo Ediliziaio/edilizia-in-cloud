@@ -19,11 +19,11 @@ export function FiscalSectionHeader({
   actions?: ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="min-w-0 space-y-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="flex min-w-0 flex-1 basis-60 flex-wrap items-baseline gap-x-2.5">
         <h2 className="text-base font-semibold text-foreground">{title}</h2>
         {description && (
-          <p className="text-sm text-muted-foreground">{description}</p>
+          <p className="text-xs text-muted-foreground">{description}</p>
         )}
       </div>
       {actions && (
@@ -55,7 +55,7 @@ export function FiscalMetric({
     <div
       role="group"
       aria-label={label}
-      className={`relative min-w-0 rounded-lg border px-3 py-2.5 ${warning ? "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10" : "bg-card"} ${active ? "ring-2 ring-blue-300" : ""} ${onClick ? "transition-shadow hover:shadow-sm" : ""}`}
+      className={`relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2 rounded-xl border px-3 py-2 bg-card ${active ? "border-orange-300 ring-1 ring-orange-300" : ""} ${onClick ? "transition-colors hover:border-orange-300" : ""}`}
     >
       {onClick && (
         <button
@@ -63,25 +63,17 @@ export function FiscalMetric({
           aria-label={t("Filtra: {label}", { label })}
           aria-pressed={active}
           onClick={onClick}
-          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="absolute inset-0 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
         >
           <span className="sr-only">{t("Mostra le righe corrispondenti")}</span>
         </button>
       )}
-      {onClick && (
-        <span
-          aria-hidden="true"
-          className="absolute right-3 top-3 text-xs text-blue-600"
-        >
-          ↗
-        </span>
-      )}
-      <p className="pr-4 text-xs text-muted-foreground">{label}</p>
-      <p className="mt-0.5 break-words text-lg font-semibold tabular-nums text-foreground">
+      <p className="truncate text-xs font-medium text-muted-foreground" title={label}>{label}</p>
+      <p className={`whitespace-nowrap text-base font-semibold tabular-nums ${warning && !/^0\b(?!,[0-9]*[1-9])/.test(String(value)) ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]"}`}>
         {value}
       </p>
       {description && (
-        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        <p className="col-span-2 truncate text-[11px] text-muted-foreground" title={typeof description === "string" ? description : undefined}>{description}</p>
       )}
     </div>
   );
@@ -100,7 +92,7 @@ export function FiscalSelectFilter({
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger aria-label={label} className="w-auto min-w-40 rounded-xl">
+      <SelectTrigger aria-label={label} className="h-8 w-auto max-w-44 gap-1 text-xs">
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-72 rounded-xl">

@@ -6,11 +6,11 @@ import { usePermissions } from "@/hooks/usePermissions";
 
 const fixture = vi.hoisted(() => {
   const responses = new Map<string, { data: Record<string, unknown> | null; error: Error | null }>();
-  return { aperto: vi.fn(), chiuso: vi.fn(), responses, auth: { user: { id: "utente" }, role: "company_staff", effectiveCompany: { id: "a" }, multiCompanyAccesses: [] as unknown[] } };
+  return { aperto: vi.fn(), chiuso: vi.fn(), responses, deleghe: {} as Record<string, string>, auth: { user: { id: "utente" }, role: "company_staff", effectiveCompany: { id: "a" }, multiCompanyAccesses: [] as unknown[] } };
 });
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => fixture.auth }));
-vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({ useCurrentCommercialistaAccessMode: (): { data: null } => ({ data: null }) }));
+vi.mock("@/hooks/accountant/useAccountantPortalData", () => ({ useCurrentCommercialistaAccessMode: (azienda: string | null) => ({ data: azienda ? fixture.deleghe[azienda] ?? null : null }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
@@ -72,21 +72,15 @@ it("distingue un errore durante il cambio azienda, una rilettura riuscita e una 
   }
 });
 
-it("condivide il canale dei permessi finché resta un lettore della stessa azienda", async () => {
-  await Promise.resolve();
+it("non apre canali per i permessi, che non sono pubblicati in tempo reale: si rileggono ogni 30 secondi", () => {
   fixture.aperto.mockClear();
-  fixture.chiuso.mockClear();
   const client = new QueryClient();
   const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-  const a = renderHook(usePermissions, { wrapper });
-  const b = renderHook(usePermissions, { wrapper });
-  expect(fixture.aperto).toHaveBeenCalledTimes(1);
-  a.unmount();
-  await Promise.resolve();
-  expect(fixture.chiuso).not.toHaveBeenCalled();
-  b.unmount();
-  await Promise.resolve();
-  expect(fixture.chiuso).toHaveBeenCalledTimes(1);
+  const lettore = renderHook(usePermissions, { wrapper });
+  expect(fixture.aperto).not.toHaveBeenCalled();
+  const letture = client.getQueryCache().findAll({ queryKey: ["staff-permissions", "utente"] });
+  expect(letture.flatMap(q => q.observers.map(o => o.options.refetchInterval))).toContain(30_000);
+  lettore.unmount();
   client.clear();
 });
 
@@ -97,4 +91,32 @@ it("gestire acquisti non autorizza il riepilogo dei debiti della commessa", asyn
   expect(acquisti.canViewOrderPayables).toBe(false);
   expect(mapDbRowToPermissions({can_view_costs:true}).canViewOrderPayables).toBe(false);
   expect(mapDbRowToPermissions({can_view_orders:true,can_view_costs:true}).canViewOrderPayables).toBe(true);
+});
+
+it("lo studio tiene la delega operativa anche dove l'indirizzo non dice l'azienda", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  const prima = { role: fixture.auth.role, effectiveCompany: fixture.auth.effectiveCompany };
+  fixture.auth.role = "accountant";
+  fixture.auth.effectiveCompany = { id: "cliente-aperto" };
+  fixture.deleghe["cliente-aperto"] = "operational";
+  fixture.deleghe["altro-cliente"] = "read_only";
+  try {
+    // Un collegamento interno porta alla pagina senza «commercialistaCompany»: vale l'azienda aperta.
+    window.history.replaceState(null, "", "/azienda/tesoreria");
+    const senza = renderHook(() => usePermissions(), { wrapper });
+    expect(senza.result.current.canReconcileBankTransactions).toBe(true);
+    expect(senza.result.current.isAdmin).toBe(false);
+    senza.unmount();
+    // L'azienda scritta nell'indirizzo vince su quella aperta: la delega è la sua.
+    window.history.replaceState(null, "", "/azienda/tesoreria?commercialistaMode=1&commercialistaCompany=altro-cliente");
+    const con = renderHook(() => usePermissions(), { wrapper });
+    expect(con.result.current.canReconcileBankTransactions).toBe(false);
+    expect(con.result.current.canViewTesoreria).toBe(true);
+    con.unmount();
+  } finally {
+    window.history.replaceState(null, "", "/");
+    Object.assign(fixture.auth, prima);
+    client.clear();
+  }
 });

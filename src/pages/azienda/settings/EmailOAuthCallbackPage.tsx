@@ -30,6 +30,13 @@ export default function EmailOAuthCallbackPage() {
   const [message, setMessage] = useState<string>(() => t("Sto completando la connessione…"));
   const [emailAddress, setEmailAddress] = useState<string | null>(null);
   const [dettaglio, setDettaglio] = useState<string | null>(null);
+  // Letto una volta sola: pulsante e ritorno automatico devono portare nello stesso posto.
+  const [ritorno] = useState(() => sessionStorage.getItem("email_oauth_return_to")
+    || (window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email"));
+  const [attesa] = useState(() => sessionStorage.getItem("email_oauth_attesa"));
+  const allaPosta = /^\/(admin|azienda)\/email(\/|\?|$)/.test(ritorno);
+  // Ha scelto un altro account: la casella da ricollegare è ancora ferma, e va detto.
+  const altraCasella = !!attesa && !!emailAddress && attesa.toLowerCase() !== emailAddress.toLowerCase();
   const { userRoles } = useAuth();
   const isSuperAdmin = userRoles?.includes("super_admin") ?? false;
 
@@ -87,19 +94,11 @@ export default function EmailOAuthCallbackPage() {
 
         sessionStorage.removeItem("oauth_state");
         sessionStorage.removeItem("oauth_provider");
-        // Fallback return_to context-aware: se la callback è in /admin/* torna in admin
-        const isAdminCallback = window.location.pathname.startsWith("/admin/");
-        const fallbackReturn = isAdminCallback ? "/admin/email" : "/azienda/email";
-        const returnTo = sessionStorage.getItem("email_oauth_return_to") || fallbackReturn;
         sessionStorage.removeItem("email_oauth_return_to");
+        sessionStorage.removeItem("email_oauth_attesa");
         setStatus("success");
         setEmailAddress(data.email_address ?? null);
         setMessage(t("{email} collegato. Puoi tornare alla tua area email.", { email: data.email_address ?? "" }));
-
-        // Redirect automatico dopo 3s
-        setTimeout(() => {
-          navigate(returnTo);
-        }, 3000);
       } catch (e) {
         setStatus("error");
         setMessage(t("Non siamo riusciti a completare il collegamento. {riprova}", { riprova: t(RIPROVA) }));
@@ -109,6 +108,13 @@ export default function EmailOAuthCallbackPage() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Ritorno automatico dopo 3 secondi, annullato se si esce prima; non quando c'è un avviso da leggere.
+  useEffect(() => {
+    if (status !== "success" || altraCasella) return;
+    const attesaRitorno = window.setTimeout(() => navigate(ritorno), 3000);
+    return () => window.clearTimeout(attesaRitorno);
+  }, [status, altraCasella, navigate, ritorno]);
 
   return (
     <div className="min-h-[60vh] flex items-center justify-center p-4">
@@ -128,11 +134,19 @@ export default function EmailOAuthCallbackPage() {
               <p className="text-sm text-muted-foreground">
                 {t("{email} è ora collegato.", { email: emailAddress ?? "" })}
               </p>
-              <p className="text-xs text-muted-foreground">
-                {t("Entro 10 minuti le tue email compaiono nell'area email. Ti riportiamo lì tra un attimo…")}
-              </p>
-              <Button onClick={() => navigate(sessionStorage.getItem("email_oauth_return_to") || (window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email"))} className="mt-2">
-                {t("Torna alle email")}
+              {altraCasella ? (
+                <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Volevi ricollegare {attesa}: hai scelto un altro account, quindi quella casella è ancora ferma.
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {allaPosta
+                    ? t("Entro 10 minuti le tue email compaiono nell'area email. Ti riportiamo lì tra un attimo…")
+                    : "Entro 10 minuti le tue email compaiono nell'area Email. Ti riportiamo dov'eri tra un attimo…"}
+                </p>
+              )}
+              <Button onClick={() => navigate(ritorno)} className="mt-2">
+                {allaPosta ? t("Torna alle email") : t("Continua")}
               </Button>
             </>
           )}
@@ -144,8 +158,8 @@ export default function EmailOAuthCallbackPage() {
               {isSuperAdmin && dettaglio && (
                 <p className="text-xs text-muted-foreground/80">{t("Dettaglio (lo vedi solo tu): {dettaglio}", { dettaglio: String(dettaglio ?? "") })}</p>
               )}
-              <Button onClick={() => navigate(sessionStorage.getItem("email_oauth_return_to") || (window.location.pathname.startsWith("/admin/") ? "/admin/email" : "/azienda/email"))} variant="outline">
-                {t("Torna alle email")}
+              <Button onClick={() => navigate(ritorno)} variant="outline">
+                {allaPosta ? t("Torna alle email") : t("Continua")}
               </Button>
             </>
           )}

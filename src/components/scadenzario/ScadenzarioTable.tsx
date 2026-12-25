@@ -14,7 +14,7 @@ import { DEF_SCADENZE, TESTA_A_DESTRA } from "@/lib/scadenzario/colonneScadenzar
 import { percheScadenzaNonModificabile } from "@/lib/finance/modificaScadenza";
 import { controparteScadenza, type Scadenza } from "@/hooks/useScadenzario";
 import { CLASSE_TONO, giorniDaOggi } from "@/lib/finance/collegamentiFinanza";
-import { siAnnullaIncasso } from "@/lib/finance/annulloIncassoScadenza";
+import { siAnnullaIncasso, siTogliePagamento } from "@/lib/finance/annulloIncassoScadenza";
 import { formatCurrency } from "@/lib/formatters";
 import { etichettaMetodo, gruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { eCoperta, statoConEffetti, testoBadgeEffetti, titoloBadgeEffetti, type Effetto } from "@/lib/finance/effettiScadenzario";
@@ -48,6 +48,8 @@ interface Props {
   /** Scrive la nota della riga: vale anche sulle scadenze nate da una fattura. */
   onNota?: (s: Scadenza, nota: string | null) => Promise<unknown>;
   onModifica?: (s: Scadenza) => void;
+  /** Chi consulta soltanto: note leggibili, niente incassi o pagamenti («Apri fonte» resta). */
+  solaLettura?: boolean;
   selezionate?: Set<string>;
   onSeleziona?: (id: string) => void;
   onSelezionaPagina?: (attive: boolean) => void;
@@ -85,10 +87,13 @@ const monthLabel = (d: Date | null) => {
 interface TotaliMese { incassi: number; pagamenti: number; apertoIn: number; apertoOut: number }
 
 
-export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
+export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, solaLettura = false, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
   const mostrate = colonne ?? colonneVisibili(DEF_SCADENZE);
   const tTesto = useT();
   const azionePagamento = (s: Scadenza) => pagaSulPosto?.(s) ? tTesto("Paga") : scadenzaDaFonte(s) ? tTesto("Apri fonte") : s.direction === "entrata" ? tTesto("Incassa") : tTesto("Paga");
+  /** Il comando per disfare ciò che è stato segnato da qui: l'incasso di un cliente, o un pagamento (stipendi, F24…). */
+  const annullo = (s: Scadenza) => siAnnullaIncasso(s) ? { testo: tTesto("Annulla incasso"), nome: tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") }) }
+    : siTogliePagamento(s) ? { testo: tTesto("Togli il pagamento"), nome: tTesto("Togli il pagamento di {descrizione}", { descrizione: String(s.description ?? "") }) } : null;
   // «Senza data» fa anche da chiave del gruppo: si traduce solo quando si mostra.
   const meseMostrato = (d: Date | null) => d ? monthLabel(d) : tTesto("Senza data");
   // Totali per mese delle righe in pagina (16/11/2026): si legge il mese senza sommare a mente.
@@ -110,16 +115,16 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     return (
       // Mobile: una riga di testo, senza icona, spiegazione e bottone (c'è «Nuova» in testata).
       <div className="flex flex-col items-center justify-center py-16 gap-3 text-center border rounded-xl bg-card max-sm:py-4">
-        <CalendarClock className="h-12 w-12 text-muted-foreground/40 max-lg:hidden" aria-hidden="true" />
+        <CalendarClock className="h-12 w-12 text-muted-foreground/40 max-md:hidden" aria-hidden="true" />
         <div>
           <p className="text-sm font-medium text-foreground max-sm:text-xs max-sm:font-normal max-sm:text-muted-foreground">{tTesto("Nessuna scadenza trovata")}</p>
-          <p className="text-xs text-muted-foreground mt-0.5 max-lg:hidden">
+          <p className="text-xs text-muted-foreground mt-0.5 max-md:hidden">
             {tTesto("Non ci sono scadenze per i filtri selezionati.")}
           </p>
         </div>
         {rimandoVuoto && <Button size="sm" variant="link" onClick={rimandoVuoto.onClick} className="h-auto p-0 text-xs">{rimandoVuoto.testo}</Button>}
         {onAdd && (
-          <Button size="sm" variant="outline" onClick={onAdd} className="gap-1.5 max-lg:hidden">
+          <Button size="sm" variant="outline" onClick={onAdd} className="gap-1.5 max-md:hidden">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             {tTesto("Nuova scadenza")}
           </Button>
@@ -132,14 +137,14 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     <>
     {/* Sul telefono niente selezione multipla (le distinte si fanno da computer o tablet): una
         casella per riga e «Seleziona pagina» occupavano una colonna e una riga in più. */}
-    {onSelezionaPagina && <label className="flex min-h-11 items-center gap-2 px-2 text-sm lg:hidden max-sm:hidden">
+    {onSelezionaPagina && <label className="flex min-h-11 items-center gap-2 px-2 text-sm md:hidden max-sm:hidden">
       <Checkbox aria-label={tTesto("Seleziona le scadenze di questa pagina")} checked={tutteSelezionate ? true : selezioneParziale ? "indeterminate" : false} disabled={inCorso} onCheckedChange={v => onSelezionaPagina(v === true)} />
       {tTesto("Seleziona pagina")}
     </label>}
     {/* Mobile: una riga da ~52px per scadenza (descrizione; data, riferimento e
         giorni; importo e «Paga»), col mese come riga sottile. Prima: tre righe
         di testo, badge del tipo e bottone per ogni scadenza. */}
-    <div className="lg:hidden overflow-hidden rounded-lg border bg-card">
+    <div className="md:hidden overflow-hidden rounded-lg border bg-card">
       {scadenze.map((s, idx) => {
         const dueDate = s.due_date ? new Date(s.due_date) : null;
         const showMonthHeader = idx === 0 || monthLabel(dueDate) !== monthLabel(scadenze[idx - 1].due_date ? new Date(scadenze[idx - 1].due_date!) : null);
@@ -179,10 +184,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 ) : <p className="break-words text-sm font-semibold leading-tight max-sm:truncate">{s.description}</p>}
                 <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
                   {dueDate ? format(dueDate, "dd/MM", { locale: dateFnsCampo() }) : tTesto("Senza data")}
-                  {refLabel ? ` · ${refLabel}` : ""}
-                  {etichettaMetodo(s.payment_method) ? ` · ${etichettaMetodo(s.payment_method)}` : ""}
+                  {/* Il ritardo subito dopo la data: in coda, con un nome di commessa lungo, veniva tagliato. */}
                   {isOverdue && <span className="font-medium text-destructive">{" · "}{tTesto("da {giorni} gg", { giorni: Math.abs(daysLeft) })}</span>}
                   {isDueToday && <span className="font-medium text-amber-600"> · {tTesto("oggi")}</span>}
+                  {refLabel ? ` · ${refLabel}` : ""}
+                  {etichettaMetodo(s.payment_method) ? ` · ${etichettaMetodo(s.payment_method)}` : ""}
                 </p>
                 {/* div e non p: il badge dentro un paragrafo è HTML non valido (React lo segnala). */}
                 {effettiRiga?.length ? <div className="mt-0.5 flex min-w-0 items-center gap-1"><BadgeEffetti effetti={effettiRiga} />{coperta && <span className="truncate text-[11px] text-sky-700 dark:text-sky-400">{tTesto("Coperta da assegno")}</span>}</div> : null}
@@ -194,7 +200,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                 </p>
                 {isPaid || isCancelled ? (
                   <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{isPaid ? tTesto("Saldato") : tTesto("Annullata")}</p>
-                ) : (
+                ) : solaLettura && !scadenzaDaFonte(s) ? null : (
                   <button
                     type="button"
                     // «Apri fonte» sul telefono sta nel dettaglio che si apre toccando la riga.
@@ -204,14 +210,15 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {azionePagamento(s)}
                   </button>
                 )}
-                {onAnnullaIncasso && siAnnullaIncasso(s) && (
+                {onAnnullaIncasso && annullo(s) && (
                   <button
                     type="button"
-                    className="block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary"
-                    aria-label={tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") })}
+                    // Sul telefono «Togli il pagamento» sta nel dettaglio che si apre toccando la riga.
+                    className={`block min-h-11 w-full text-right text-xs font-medium leading-tight text-primary ${s.direction === "uscita" ? "max-sm:hidden" : ""}`}
+                    aria-label={annullo(s)!.nome}
                     onClick={(e) => { e.stopPropagation(); onAnnullaIncasso(s); }}
                   >
-                    {tTesto("Annulla incasso")}
+                    {annullo(s)!.testo}
                   </button>
                 )}
               </div>
@@ -222,11 +229,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
     </div>
     {/* Desktop: una scadenza per riga, niente a capo. Controparte, documento,
         commessa e metodo hanno le loro colonne; il clic apre il dettaglio con
-        pagamenti e bonifico abbinato. Le colonne meno importanti spariscono
-        sotto 1280/1800 invece di andare a capo. La descrizione prende lo spazio che resta
-        (25/11/2026): a 1600 con la barra laterale la tabella era larga il 124% del riquadro. */}
-    <div className="relative hidden lg:block rounded-lg border overflow-x-auto">
-      <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:px-2 [&_th]:px-2 [&_td]:py-1.5">
+        pagamenti e bonifico abbinato. Fondo bianco e righe come nei Rapportini (24/12/2026):
+        il ritardo lo dicono data e residuo in rosso, non il colore di tutta la riga. Se non
+        ci sta, la tabella scorre di lato e la barra la mette `BarreTabelle`. */}
+    <div className="relative hidden overflow-x-auto rounded-xl border bg-card md:block">
+      <table className="w-full text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:px-3 [&_th]:px-3 [&_td]:py-1.5">
         <thead>
           <tr className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
             {onSeleziona && <th className="w-10">{onSelezionaPagina ? <Checkbox aria-label={tTesto("Seleziona le scadenze di questa pagina")} checked={tutteSelezionate ? true : selezioneParziale ? "indeterminate" : false} disabled={inCorso} onCheckedChange={v => onSelezionaPagina(v === true)} /> : <span className="sr-only">{tTesto("Selezione")}</span>}</th>}
@@ -255,9 +262,8 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
             const isCancelled = s.status === "annullata";
             const isOverdue = stato.tono === "scaduta";
             const isDueToday = !isPaid && !isCancelled && daysLeft === 0;
-            const isDueSoon = !isPaid && !isCancelled && daysLeft > 0 && daysLeft <= 7;
             const tipoInfo = TIPO_LABELS[s.tipo] || { label: s.tipo, color: "bg-muted text-muted-foreground" };
-            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : isOverdue ? "bg-destructive/5" : isDueToday ? "bg-amber-50 dark:bg-amber-950/20" : isDueSoon ? "bg-orange-50/50 dark:bg-orange-950/10" : "";
+            const rowStyle = isCancelled ? "opacity-50" : isPaid ? "opacity-70" : "";
             const controparte = controparteScadenza(s);
             const documento = s.invoices?.invoice_number ? `Fatt. ${s.invoices.invoice_number}` : s.company_costs?.name ? "Costo" : null;
             const commesse = commesseScadenza(s);
@@ -306,11 +312,11 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {tTesto(tipoInfo.label)}
                   </Badge>
                 </td>,
-                    controparte: <td key="controparte"><span className="block max-w-[130px] truncate xl:max-w-[160px] min-[1800px]:max-w-[220px]" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
-                    descrizione: <td key="descrizione" className="w-full min-w-[186px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
+                    controparte: <td key="controparte"><span className="block max-w-[220px] truncate" title={controparte ?? undefined}>{controparte ?? <span className="text-muted-foreground">—</span>}</span></td>,
+                    descrizione: <td key="descrizione" className="w-full min-w-[360px] max-w-0"><span className="flex min-w-0 items-center gap-1.5">{onRowClick ? <button type="button" className="block min-w-0 truncate text-left font-medium hover:underline" title={s.description} onClick={e => { e.stopPropagation(); onRowClick(s); }}>{s.description}</button> : <span className="block min-w-0 truncate font-medium" title={s.description}>{s.description}</span>}<BadgeEffetti effetti={effettiRiga} /></span></td>,
                     conto: <td key="conto"><ContoDocumentoCella documenti={(contiDocumenti.data ?? []).filter(d => d.tipo === "emessa" ? d.id === s.invoice_id : d.id === s.fattura_ricevuta_id || (!!s.cost_id && d.costo_id === s.cost_id))} loading={contiDocumenti.isFetching} error={contiDocumenti.isError} retry={() => void contiDocumenti.refetch()} /></td>,
                     documento: <td key="documento">
-                  <span className="block max-w-[150px] truncate font-mono text-xs min-[1800px]:max-w-[260px]" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
+                  <span className="block max-w-[300px] truncate text-xs" title={[documento === "Costo" ? `Costo · ${s.company_costs?.name}` : documento, commesse ? `Commesse ${commesse}` : null].filter(Boolean).join(" · ") || undefined}>
                     {[commesse, documento].filter(Boolean).join(" · ") || <span className="text-muted-foreground">—</span>}
                     {/* Se la fattura è stata mandata per email: busta aperta quando il
                         cliente l'ha letta. Serve a distinguere «non paga» da «non l'ha
@@ -345,18 +351,19 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     {onNota && !scadenzaDaFonte(s) && (
                       <NotaRiga
                         nota={s.notes}
+                        solaLettura={solaLettura}
                         titolo={`${dueDate ? format(dueDate, "dd/MM/yyyy", { locale: dateFnsCampo() }) : tTesto("Senza data")} · ${s.description}`}
                         onSalva={(nota) => onNota(s, nota)}
                       />
                     )}
-                    {!isPaid && !isCancelled && (
+                    {!isPaid && !isCancelled && !(solaLettura && !scadenzaDaFonte(s)) && (
                       <Button variant="ghost" size="sm" className="h-7 px-1.5 text-xs" onClick={() => onMarkPaid(s)}>
                         <CreditCard className="mr-1 h-3.5 w-3.5" />{azionePagamento(s)}
                       </Button>
                     )}
-                    {onAnnullaIncasso && siAnnullaIncasso(s) && (
-                      <Button variant="ghost" size="icon" className="h-7 w-7" title={tTesto("Annulla incasso")}
-                        aria-label={tTesto("Annulla l'incasso di {descrizione}", { descrizione: String(s.description ?? "") })} onClick={() => onAnnullaIncasso(s)}>
+                    {onAnnullaIncasso && annullo(s) && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7" title={annullo(s)!.testo}
+                        aria-label={annullo(s)!.nome} onClick={() => onAnnullaIncasso(s)}>
                         <Undo2 className="h-3.5 w-3.5" />
                       </Button>
                     )}

@@ -32,7 +32,7 @@ export interface RapportinoRiga {
   campi_extra?: unknown;
   foto_urls?: string[] | null;
   costo_manodopera?: number | string | null;
-  order?: { order_code?: string | null; client_name?: string | null; description?: string | null; work_address?: string | null } | null;
+  order?: { order_code?: string | null; client_name?: string | null; cliente_scheda?: string | null; description?: string | null; work_address?: string | null } | null;
   operaio?: { first_name?: string | null; last_name?: string | null } | null;
   dipendente?: { first_name?: string | null; last_name?: string | null } | null;
 }
@@ -63,10 +63,42 @@ export const contaNeiNumeri = (r: RapportinoRiga) => {
 // Si arrotonda solo sui totali: così le divisioni tornano fra loro anche con 7,25 h.
 export const oreDi = (r: RapportinoRiga) => orePersoneRapportino(r);
 
-/** Il nome del cantiere: il cliente, poi il lavoro, poi il codice. */
+type CommessaNome = { order_code?: string | null; client_name?: string | null; description?: string | null } | null | undefined;
+const pulito = (v: string | null | undefined) => (v ?? "").trim();
+
+/**
+ * Il codice commessa scritto a parole («HOTEL CENTRALE - TAORMINA»): molte imprese mettono lì il nome
+ * del cantiere. Un codice numerato («O-12», «ORD-2026-001») da solo invece non dice quale lavoro è.
+ */
+export const codiceParlante = (codice: string | null | undefined) =>
+  /^\p{L}{4,}$|\p{L}{3,}[^\p{L}\d]+(?:.*[^\p{L}\d])?\p{L}{3,}/u.test(pulito(codice));
+
+/** Un nome solo per la commessa: il cliente, il codice se è un nome, poi il lavoro, poi il codice. */
+export const nomeCommessa = (o: CommessaNome): string =>
+  pulito(o?.client_name) || (codiceParlante(o?.order_code) ? pulito(o?.order_code) : "") || pulito(o?.description) || pulito(o?.order_code);
+
 export function nomeCantiere(r: Pick<RapportinoRiga, "order">): string {
-  const o = r.order;
-  return (o?.client_name ?? "").trim() || (o?.description ?? "").trim() || (o?.order_code ?? "").trim() || "Commessa non disponibile";
+  return nomeCommessa(r.order) || "Commessa non disponibile";
+}
+
+/** Il codice da scrivere accanto al nome: niente se il nome è già il codice. */
+export function codiceAccanto(o: CommessaNome): string {
+  const codice = pulito(o?.order_code);
+  return codice === nomeCommessa(o) ? "" : codice;
+}
+
+/** Il cliente: il nome scritto sulla commessa, altrimenti quello della sua scheda. */
+export const clienteCommessa = (o: RapportinoRiga["order"]) => pulito(o?.client_name) || pulito(o?.cliente_scheda);
+
+/** La colonna «Cantiere» accanto alla colonna «Cliente»: il codice, che spesso è già il nome. */
+export const commessaInColonna = (o: RapportinoRiga["order"]) =>
+  pulito(o?.order_code) || pulito(o?.description) || clienteCommessa(o) || "Commessa non disponibile";
+
+/** Il cantiere su due righe: sopra il cliente o il codice, sotto il resto. Il codice si vede sempre. */
+export function cantiereSuDueRighe(o: CommessaNome): { titolo: string; dettaglio: string } {
+  const cliente = pulito(o?.client_name), codice = pulito(o?.order_code), lavoro = pulito(o?.description);
+  const titolo = cliente || codice || lavoro || "Commessa non disponibile";
+  return { titolo, dettaglio: [codice, lavoro].filter((v) => v && v !== titolo).join(" · ") };
 }
 
 /** Chi ha lavorato: le presenze se ci sono, altrimenti chi ha compilato. */
@@ -98,7 +130,7 @@ export function campiRicercaRapportino(r: RapportinoRiga): readonly unknown[] {
     return [[item.nome, item.name, item.descrizione, item.description, item.note, item.codice, item.codice_articolo, item.unita, item.unita_misura]];
   }) : [];
   return [[r.descrizione_lavori, r.note, r.meteo, r.motivo_rifiuto,
-    nomeCantiere(r), r.order?.client_name, r.order?.order_code, r.order?.description, r.order?.work_address,
+    nomeCantiere(r), r.order?.client_name, r.order?.cliente_scheda, r.order?.order_code, r.order?.description, r.order?.work_address,
     ...personeDi(r).map(p => p.nome)], ...descrizioni(r.fasi_lavorate),
     ...descrizioni(r.materiali_usati), ...descrizioni(r.mezzi_usati),
     ...leggiValori(r.campi_extra).map(v => [v.etichetta, valoreInTesto(v), v.fase_nome]),
@@ -198,7 +230,7 @@ export function perCantiere(righe: readonly RapportinoRiga[]): CantiereRapportin
     return {
       orderId,
       nome: nomeCantiere(lista[0]),
-      codice: (lista[0].order?.order_code ?? "").trim(),
+      codice: codiceAccanto(lista[0].order),
       rapportini: t.rapportini,
       giorni: t.giorni,
       persone: t.persone,
@@ -307,7 +339,7 @@ export interface RigaMappa { orderId: string; nome: string; codice: string; ore:
 export function mappaMese(righe: readonly RapportinoRiga[]): { righe: RigaMappa[]; massimo: number } {
   const mappa = new Map<string, RigaMappa>();
   for (const r of righe.filter(contaNeiNumeri)) {
-    const riga = mappa.get(r.order_id) ?? { orderId: r.order_id, nome: nomeCantiere(r), codice: (r.order?.order_code ?? "").trim(), ore: 0, celle: {} };
+    const riga = mappa.get(r.order_id) ?? { orderId: r.order_id, nome: nomeCantiere(r), codice: codiceAccanto(r.order), ore: 0, celle: {} };
     const cella = riga.celle[r.data_lavoro] ?? { ore: 0, rapportini: 0 };
     cella.ore += oreDi(r);
     cella.rapportini += 1;

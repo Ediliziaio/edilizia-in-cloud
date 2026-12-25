@@ -47,7 +47,7 @@ export function CassaLiberaAzienda() {
   const { inBanca, daPagare, libera, scadeSubito, scaduto, daIncassare, anticipatoDaiCantieri, copre } = data;
 
   return (
-    <Card className={cn("max-sm:rounded-xl", libera < 0 && "border-l-4 border-l-red-500")}>
+    <Card className={cn("max-sm:rounded-xl", libera < 0 && "border-red-300 dark:border-red-500/50")}>
       <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-1">
         <CardTitle className="flex items-center gap-2 text-base">
           <HandCoins className={cn("h-4 w-4", libera >= 0 ? "text-emerald-500" : "text-red-500")} aria-hidden="true" />

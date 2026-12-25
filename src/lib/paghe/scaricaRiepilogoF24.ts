@@ -17,7 +17,7 @@ export async function scaricaRiepilogoF24(companyId: string, nomeAzienda: string
     import("@react-pdf/renderer"),
     import("@/components/personale/RiepilogoF24PDF"),
     caricaDatiSocietari(supabase, companyId),
-    supabase.from("companies").select("logo_url, brand_primary_color").eq("id", companyId).maybeSingle(),
+    supabase.from("companies").select("logo_url, brand_primary_color, brand_secondary_color").eq("id", companyId).maybeSingle(),
     supabase.from("anagrafica_azienda").select("logo_url").eq("company_id", companyId).maybeSingle(),
   ]);
   const blob = await pdf(
@@ -26,6 +26,7 @@ export async function scaricaRiepilogoF24(companyId: string, nomeAzienda: string
         name: societari?.ragioneSociale || nomeAzienda,
         logo_url: (logoAnag.data as { logo_url?: string | null } | null)?.logo_url || (logoAz.data as { logo_url?: string | null } | null)?.logo_url || null,
         colore: (logoAz.data as { brand_primary_color?: string | null } | null)?.brand_primary_color ?? null,
+        coloreSecondario: (logoAz.data as { brand_secondary_color?: string | null } | null)?.brand_secondary_color ?? null,
       },
       societarie: righeSocietarie(societari), companyId,
       titoloMese: `${NOMI_MESI[v.mese - 1].toLowerCase()} ${v.anno}`,

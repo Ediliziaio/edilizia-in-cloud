@@ -63,6 +63,7 @@ export function WarehouseSelect({
   };
 
   const selectValue = value ?? (allowAll ? "__all__" : "");
+  const scelto = warehouses.find((w) => w.id === value);
 
   return (
     <Select
@@ -71,9 +72,12 @@ export function WarehouseSelect({
       disabled={disabled || isLoading}
     >
       <SelectTrigger className={cn("w-full", className)}>
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <WarehouseIcon className="h-4 w-4 text-muted-foreground shrink-0" />
-          <SelectValue placeholder={isLoading ? t("Caricamento…") : placeholder ?? t("Seleziona magazzino…")} />
+          {/* Chiuso basta il nome: tipo e «predefinito» si leggono nell'elenco, qui uscivano dal riquadro. */}
+          <span className="min-w-0 truncate" title={scelto?.name}>
+            <SelectValue placeholder={isLoading ? t("Caricamento…") : placeholder ?? t("Seleziona magazzino…")}>{scelto?.name}</SelectValue>
+          </span>
         </div>
       </SelectTrigger>
       <SelectContent>

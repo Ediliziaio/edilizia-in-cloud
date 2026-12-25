@@ -4,6 +4,8 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useContabilitaPuoScrivere } from "@/hooks/useContabilitaPuoScrivere";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +15,7 @@ import { formatCurrency } from "@/lib/formatters";
 import { fiscalDate } from "@/lib/fatturazione/fiscalInsights";
 import type { FiscalDocument } from "@/lib/fatturazione/fiscalWorkspace";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { aggiornaIva } from "@/lib/contabilita/aggiornaIva";
 
 const SCELTE = [
   { v: 100, t: "100% tutta" },
@@ -25,7 +28,8 @@ const SCELTE = [
 export function DetraibilitaAcquisti({ company, acquisti }: { company: string; acquisti: FiscalDocument[] }) {
   const tr = useT();
   const qc = useQueryClient();
-  const { isAdmin, solaLettura } = usePermissions();
+  const { solaLettura } = usePermissions();
+  const puoScrivere = useContabilitaPuoScrivere(useEffectiveCompanyId()) && !solaLettura;
   const [aperto, setAperto] = useState(false);
   const [cerca, setCerca] = useState("");
   const [scelte, setScelte] = useState<Set<string>>(new Set());
@@ -68,7 +72,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
       setAperto(false);
       setScelte(new Set());
       await qc.invalidateQueries({ queryKey: ["fiscal-purchases"] });
-      await qc.invalidateQueries({ queryKey: ["liquidazione-righi"] });
+      await aggiornaIva(qc, company);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       toast.error(/chiuso/i.test(msg) ? tr("Il periodo fiscale è chiuso: va riaperto prima.") : tr("Non salvato. Riprova."));
@@ -85,7 +89,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
           {" · "}{ridotte.length === 0 ? tr("tutte le fatture al 100%") : tr(ridotte.length === 1 ? "{n} fattura ridotta, le altre al 100%" : "{n} fatture ridotte, le altre al 100%", { n: ridotte.length })}
         </span>
       </p>
-      {isAdmin && !solaLettura && <Button size="sm" variant="outline" onClick={() => setAperto(true)}>{tr("Imposta IVA non detraibile")}</Button>}
+      {puoScrivere && <Button size="sm" variant="outline" onClick={() => setAperto(true)}>{tr("Imposta IVA non detraibile")}</Button>}
 
       <Dialog open={aperto} onOpenChange={setAperto}>
         <DialogContent className="max-w-lg">
@@ -117,7 +121,7 @@ export function DetraibilitaAcquisti({ company, acquisti }: { company: string; a
             <Label htmlFor="det-perc" className="text-xs">{tr("Percentuale detraibile")}</Label>
             <div className="flex flex-wrap items-center gap-1.5">
               {SCELTE.map((s) => (
-                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "default" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
+                <Button key={s.v} type="button" size="sm" variant={percentuale === String(s.v) ? "scelta" : "outline"} className="h-7 text-xs" onClick={() => setPercentuale(String(s.v))}>{tr(s.t)}</Button>
               ))}
               <Input id="det-perc" inputMode="decimal" value={percentuale} onChange={(e) => setPercentuale(e.target.value)} className="h-7 w-16 text-right text-xs" aria-invalid={!valido} />
             </div>

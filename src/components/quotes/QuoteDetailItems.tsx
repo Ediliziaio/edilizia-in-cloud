@@ -25,7 +25,7 @@ export function QuoteDetailItems({items}:{items:readonly QuoteDetailItem[]}) {
     <TableCell className="text-right font-medium">{formatCurrency(item.line_total||0)}</TableCell>
    </TableRow>
   )}</TableBody></Table></div>
-  <div className="md:hidden divide-y divide-border">{items.map(item=>item.item_category==='nota'
+  <div className="md:hidden elenco-telefono divide-y divide-border">{items.map(item=>item.item_category==='nota'
    ? <div key={item.id}><Description item={item}/></div>
    : <div key={item.id} className="py-2 first:pt-0 last:pb-0">
     <div className="flex items-start justify-between gap-3"><p className="min-w-0 break-words font-medium text-[13px] leading-snug">{item.name}</p><p className="shrink-0 font-semibold text-[13px] tabular-nums text-slate-900">{formatCurrency(item.line_total||0)}</p></div>

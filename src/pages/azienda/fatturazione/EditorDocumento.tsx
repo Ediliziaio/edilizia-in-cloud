@@ -1,3 +1,4 @@
+import {OriginaleEstero} from "@/components/fatturazione/OriginaleEstero";
 import { EditorFatturaRiferimento } from "./editor/EditorFatturaRiferimento";
 import { useDeferredValue, useEffect, useRef, useMemo, useState, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate, useLocation, type To, type NavigateOptions } from "react-router-dom";
@@ -35,7 +36,7 @@ import { datiFatturaDaDdt } from "@/lib/fatturazione/fatturaDaDdt";
 import { toast } from "sonner";
 import { buildSavePayload, useEditorState } from "./editor/useEditorState";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
-import { validateDocumento } from "@/lib/fatturazione/calcoli";
+import { controllaDocumento, senzaIlleggibili } from "@/lib/fatturazione/numeriIlleggibili";
 import { EditorTopBar } from "./editor/EditorTopBar";
 import { ConflittoSalvataggioFattura } from "@/components/fatturazione/ConflittoSalvataggioFattura";
 import { EditorClienteSection } from "./editor/EditorClienteSection";
@@ -85,6 +86,29 @@ export default function EditorDocumento({ popup }: { popup?: EditorDocumentoInPo
   const { id: idPagina } = useParams();
   const id = popup?.id ?? idPagina;
   return <EditorDelDocumento key={id ?? "nuovo"} id={id} popup={popup} />;
+}
+
+/** Contorna per un momento la sezione del campo e porta alla sua riga, o al numero che non si legge. */
+function vaiAlCampo(campo: string) {
+  const sezione = campo.startsWith("righe") || campo === "sconto_globale_percentuale" ? "ed-righe"
+    : campo === "fattura_riferimento" ? "ed-fattura-riferimento"
+    : campo === "cliente" || campo === "codice_sdi" ? "ed-cliente"
+    : campo === "scadenze" || campo === "scadenze_pagamento" ? "ed-pagamento"
+    : campo === "sconto_globale" ? "ed-totali"
+    : ["cig", "cup", "riferimenti_pa"].includes(campo) ? "ed-riferimenti-pa"
+    : ["esigibilita_iva", "bollo_virtuale"].includes(campo) ? "ed-fe"
+    : ["arrotondamento", "bollo_importo"].includes(campo) ? "ed-opzioni"
+    : /^(cassa|ritenuta|rivalsa|altra_ritenuta)/.test(campo) ? "ed-contributi"
+    : "ed-dati";
+  if (sezione === "ed-fe") window.dispatchEvent(new Event(APRI_FATTURAZIONE_ELETTRONICA));
+  if (sezione === "ed-riferimenti-pa") window.dispatchEvent(new Event(APRI_RIFERIMENTI_PA));
+  const el = document.getElementById(sezione);
+  if (!el) return;
+  const riga = /^righe\[(\d+)\]/.exec(campo)?.[1];
+  const punto = el.querySelector(riga ? `[data-riga="${riga}"]` : '[aria-invalid="true"]') ?? el;
+  punto.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("ring-2", "ring-destructive/50", "rounded-lg");
+  window.setTimeout(() => el.classList.remove("ring-2", "ring-destructive/50", "rounded-lg"), 1800);
 }
 
 function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocumentoInPopup }) {
@@ -229,7 +253,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [creaDocumento, isCreate, tipoParam, ordineParam, ordineDataFetched, appaltoSalParam, fromDdtParam, ddtFetched, richiestaCopia, apriCopiaPrecompilata,billing.pending,localCreation]);
 
-  const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare, saveNow } = useEditorState(localDocument??loadedDoc,
+  const { state, dispatch, isSaving, lastSaved, isDirty, conflitto, puoSalvare, numeriDaCorreggere, saveNow } = useEditorState(localDocument??loadedDoc,
     !billing.scoped || loadedDoc?.tipo === "ddt" || billing.edit);
   const modificabile=localCreation||puoSalvare;
   const isBozza = state.stato === "bozza";
@@ -253,8 +277,18 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   useBeforeUnload(modificabile && (isDirty || isSaving));
   const [isConvertLoading, setIsConvertLoading] = useState(false);
 
+  // Con un numero che non si legge non si salva, e quello che parte dalla versione salvata (PDF, XML,
+  // email, conversione) userebbe quella vecchia senza dirlo: si dice qual è, e ci si va.
+  const fermoSuUnNumero = useCallback(() => {
+    const primo = numeriDaCorreggere[0];
+    if (!primo) return false;
+    toast.error(t("Modifiche non salvate"), { description: primo.message });
+    vaiAlCampo(primo.field);
+    return true;
+  }, [numeriDaCorreggere, t]);
+
   const salvaManualmente = useCallback(async () => {
-    if (!modificabile || isSaving || localCreateInFlight.current) return false;
+    if (!modificabile || fermoSuUnNumero() || isSaving || localCreateInFlight.current) return false;
     if(localCreation){
       localCreateInFlight.current=true;
       try{
@@ -273,11 +307,11 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
       // Il messaggio del server è già mostrato dalla mutation.
       return false;
     }
-  }, [eFattura, isBozza, isSaving, modificabile, saveNow,localCreation,createMutation,state,navigate]);
+  }, [eFattura, fermoSuUnNumero, isBozza, isSaving, modificabile, saveNow,localCreation,createMutation,state,navigate]);
 
   // Convert proforma/preventivo to fattura
   const handleConvertToFattura = useCallback(async () => {
-    if (!state.id || (billing.scoped&&(!billing.create||!billing.edit))) return;
+    if (fermoSuUnNumero() || !state.id || (billing.scoped&&(!billing.create||!billing.edit))) return;
     setIsConvertLoading(true);
     try {
       const fattura = await convertiProformaInFattura(state.id,billing.scoped);
@@ -288,7 +322,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     } finally {
       setIsConvertLoading(false);
     }
-  }, [state.id, navigate,billing.scoped,billing.create,billing.edit]);
+  }, [state.id, navigate,billing.scoped,billing.create,billing.edit, fermoSuUnNumero]);
 
   // Invio e esito: dopo l'invio si rilegge il documento, così la pagina passa
   // subito a «In elaborazione» (prima restava «non inviata al SDI»).
@@ -325,19 +359,19 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   }, [state.id, fase, state.stato, state.sdi_stato, rimetti]);
 
   const handleDownloadXML = useCallback(async () => {
-    if (!state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
+    if (fermoSuUnNumero() || !state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
     try {
       await scaricaXmlFattura(await rileggiDocumentoFiscale(state.id), aziendaAnagrafica);
     } catch (err) {
       toast.error(t("XML non scaricato"), { description: (err as Error).message });
     }
-  }, [state, aziendaAnagrafica,billing.scoped,billing.export]);
+  }, [state, aziendaAnagrafica,billing.scoped,billing.export, fermoSuUnNumero]);
 
   const handleDownloadPDF = useCallback(async () => {
-    if (!state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
+    if (fermoSuUnNumero() || !state.id || (billing.scoped&&state.tipo!=="ddt"&&!billing.export)) return;
     try { await downloadNativePDF(state.id, state.numero); toast.info(t("Stampa richiesta"), { description: t("Per salvare il file scegli «Salva come PDF» nel dialogo del browser. Il file non viene scaricato automaticamente."), duration: 12000 }); }
     catch (err: any) { toast.error(t("Errore download PDF"), { description: err.message }); }
-  }, [state.id, state.numero,billing.scoped,billing.export]);
+  }, [state.id, state.numero,billing.scoped,billing.export, fermoSuUnNumero]);
 
   // Duplicate document as new draft
   const handleDuplicate = useCallback(async () => {
@@ -480,7 +514,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   // stessi che fa invia-sdi prima di trasmettere.
   const contestoPa = useContestoControlliPa(state.id ? { id: state.id, ordine_id: state.ordine_id ?? null, ufficio_pa_id: state.ufficio_pa_id ?? null } : undefined);
   const validationErrors = useMemo(
-    () => validateDocumento(state, contestoPa),
+    () => controllaDocumento(state, contestoPa),
     [state, contestoPa]
   );
   const criticalErrorCount = validationErrors.filter((e) => e.severity === "error").length;
@@ -490,25 +524,6 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
   const vaiAlRiepilogo = useCallback(() => {
     const el = document.getElementById("ed-totali");
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, []);
-
-  const vaiAlCampo = useCallback((campo: string) => {
-    const sezione = campo.startsWith("righe") ? "ed-righe"
-      : campo === "fattura_riferimento" ? "ed-fattura-riferimento"
-      : campo === "cliente" || campo === "codice_sdi" ? "ed-cliente"
-      : campo === "scadenze" || campo === "scadenze_pagamento" ? "ed-pagamento"
-      : campo === "sconto_globale" ? "ed-totali"
-      : ["cig", "cup", "riferimenti_pa"].includes(campo) ? "ed-riferimenti-pa"
-      : ["esigibilita_iva", "bollo_virtuale"].includes(campo) ? "ed-fe"
-      : /^(cassa|ritenuta|rivalsa)/.test(campo) ? "ed-contributi"
-      : "ed-dati";
-    if (sezione === "ed-fe") window.dispatchEvent(new Event(APRI_FATTURAZIONE_ELETTRONICA));
-    if (sezione === "ed-riferimenti-pa") window.dispatchEvent(new Event(APRI_RIFERIMENTI_PA));
-    const el = document.getElementById(sezione);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    el.classList.add("ring-2", "ring-destructive/50", "rounded-lg");
-    window.setTimeout(() => el.classList.remove("ring-2", "ring-destructive/50", "rounded-lg"), 1800);
   }, []);
 
   // Il foglio accanto al modulo, sugli schermi che ne hanno lo spazio (da 1500px). La scelta
@@ -536,7 +551,8 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
     });
   }, []);
   // Il foglio segue con calma: scrivere nel modulo resta fluido.
-  const statoAnteprima = useDeferredValue(state);
+  const statoDopo = useDeferredValue(state);
+  const statoAnteprima = useMemo(() => senzaIlleggibili(statoDopo), [statoDopo]);
   // L'XML esiste solo per i documenti che vanno allo SDI (non per DDT, preventivi, proforma).
   const xmlDisponibile = TIPI_SDI.includes(state.tipo) && !["preventivo", "proforma", "ddt"].includes(state.tipo);
   const { effectiveCompany: aziendaAnteprima } = useAuth();
@@ -605,20 +621,20 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
         }}
         onFieldChange={(field, value) => dispatch({ type: "SET_FIELD", field, value })}
         validationErrorCount={criticalErrorCount}
-        erroriInEvidenza={tentatoEmissione}
+        erroriInEvidenza={tentatoEmissione || numeriDaCorreggere.length > 0}
         onVaiAlRiepilogo={vaiAlRiepilogo}
         onEmissioneBloccata={() => {
           setTentatoEmissione(true);
           vaiAlRiepilogo();
           toast.error(criticalErrorCount === 1 ? t("Manca ancora un dato per emettere") : t("Mancano ancora {criticalErrorCount} dati per emettere", { criticalErrorCount: String(criticalErrorCount ?? "") }), { description: t("Li trovi nel riepilogo: un clic porta al campo.") });
         }}
-        onPreview={() => setPreviewOpen(true)}
+        onPreview={() => { if (!fermoSuUnNumero()) setPreviewOpen(true); }}
         onBack={handleBack}
         onInviaSDI={handleInviaSDI}
         onAggiornaStatoSdi={state.id ? () => aggiornaStatoSdi.mutate(state.id!) : undefined}
         onDownloadPDF={handleDownloadPDF}
         onDownloadXML={handleDownloadXML}
-        onSendEmail={() => setEmailDialogOpen(true)}
+        onSendEmail={() => { if (!fermoSuUnNumero()) setEmailDialogOpen(true); }}
         onDuplicate={siPuoDuplicare(state.tipo) ? handleDuplicate : undefined}
         onConvertToFattura={handleConvertToFattura}
         isInviaSDILoading={invioSdi.isPending}
@@ -691,8 +707,9 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                 <p className="font-medium text-blue-800">
                   {state.tipo === "integrazione_servizi_estero" ? t("Autofattura TD17 — Acquisto servizi dall'estero") :
                    state.tipo === "integrazione_beni_ue" ? t("Integrazione TD18 — Acquisto beni intracomunitari (UE)") :
-                   t("Integrazione TD19 — Acquisto beni extra-UE (art.17 c.2)")}
+                   t("Integrazione TD19 — Beni già in Italia (art. 17 c. 2)")}
                 </p>
+                <OriginaleEstero azienda={aziendaAllegati} ricevuta={state.fattura_ricevuta_id}/>
                 <p className="text-blue-700 text-xs mt-0.5">
                   {t("Il campo Fornitore Estero rappresenta il cedente nella fattura originale ricevuta. Inserisci i dati del fornitore straniero. Il destinatario (Cessionario) sarà automaticamente la tua azienda.")}
                 </p>
@@ -755,7 +772,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                     <div id="ed-fe"><EditorFatturazioneElettronicaSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
                   )}
                   <div id="ed-contributi"><EditorContributiRitenuteSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
-                  <EditorOpzioniAvanzateSection state={state} dispatch={dispatch} disabled={!modificabile} />
+                  <div id="ed-opzioni"><EditorOpzioniAvanzateSection state={state} dispatch={dispatch} disabled={!modificabile} /></div>
                   <EditorPersonalizzazioneSection state={state} dispatch={dispatch} disabled={!modificabile} />
                 </div>
               </div>
@@ -805,7 +822,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
                     type="button"
                     onClick={() => scegliVista(v)}
                     aria-pressed={vistaAnteprima === v}
-                    className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+                    className={`flex-1 rounded px-2 py-1 text-[11px] font-medium transition-colors ${vistaAnteprima === v ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:bg-muted"}`}
                   >
                     {t(etichetta)}
                   </button>
@@ -816,7 +833,7 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               <AnteprimaXmlFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} />
             ) : (
               <FoglioFatturaAdattabile>
-                <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} scale={1} />
+                <PreviewFattura documento={statoAnteprima} azienda={aziendaAnagrafica ?? null} logoAziendale={aziendaAnteprima?.logo_url} marchio={aziendaAnteprima} scale={1} />
               </FoglioFatturaAdattabile>
             )}
           </aside>
@@ -869,7 +886,11 @@ function EditorDelDocumento({ id, popup }: { id?: string; popup?: EditorDocument
               {t("Esci senza salvare")}
             </button>
             <Button type="button" disabled={isSaving} onClick={async () => {
-              if (!(await salvaManualmente())) return;
+              if (!(await salvaManualmente())) {
+                // Un errore del server si riprova da qui; un numero si corregge nel modulo, che sta sotto.
+                if (numeriDaCorreggere.length) { setShowLeaveDialog(false); setPendingNavigation(null); }
+                return;
+              }
               setShowLeaveDialog(false);
               navigate(pendingNavigation ?? percorsoRitorno);
               setPendingNavigation(null);

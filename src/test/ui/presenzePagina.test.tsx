@@ -44,12 +44,15 @@ vi.mock("@/hooks/useHrMensile", () => ({
     return {
       companyId: "azienda", allowed: true, permissionsLoading: false, isAdmin: false, puoRettificare: false,
       persone: { ...q([...dalleGiornate.values()]), refetch: state.refetchPersone }, sedi: q([]), giornate: q(state.rows),
-      richieste: q([]), timbrature: q([]),
+      richieste: q([]), timbrature: q([]), assenzeScheda: q([]),
       cantiere: { allowed: true, retry: state.retryCantiere, error: null as string | null, data: { lines: state.oreCantiere }, dataUpdatedAt: 1 },
       verifiche: { data: undefined as undefined, isPending: false, isError: false },
     };
   },
 }));
+vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "azienda" }));
+vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: [] as unknown[] }) }));
+vi.mock("@/hooks/useRegolePersonale", () => ({ useRegolePersonale: () => ({ disponibile: false, regole: { presenze_da_orario_dal: null as string | null, presenze_esclusi: [] as string[], contratti_giorni_preavviso: 30 }, salva: { mutate: vi.fn(), isPending: false } }) }));
 vi.mock("@/hooks/useOperai", () => ({ oggiRoma: () => "2026-10-26" }));
 vi.mock("@/hooks/useHrMonthClosure", () => ({
   useHrMonthClosure: () => ({ query: { data: null as null, isPending: false, isError: false } }),
@@ -276,7 +279,8 @@ describe("pagina presenze: una vista alla volta", () => {
     state.loading = true;
     const view = mount();
     expect(screen.getByText("Caricamento delle presenze…")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Riepilogo delle giornate visibili")).toBeNull();
+    // La fascia dei numeri è già al suo posto (niente salto), ma senza cifre finché non si sa.
+    expect(screen.getByLabelText("Riepilogo delle giornate visibili").textContent).not.toMatch(/\d/);
     view.unmount();
     state.loading = false;
     state.rows = [];

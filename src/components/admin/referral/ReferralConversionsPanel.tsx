@@ -1,13 +1,18 @@
 import { useMemo, useState } from "react";
-import { Building2, Filter, MousePointerClick, Search, ShieldAlert, TrendingUp } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
+import { MousePointerClick } from "lucide-react";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Stato } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { companyStatusLabelIt } from "@/lib/companyStatusLabel";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import type { ReferralClick, ReferralCompany, ReferralConversion, Referrer } from "@/pages/admin/ReferralDashboard";
+import { NomePartner, StatoReferenza } from "./Pezzi";
 
 interface Props {
   referrers: Referrer[];
@@ -15,26 +20,6 @@ interface Props {
   conversions: ReferralConversion[];
   clicks: ReferralClick[];
   onDetail: (r: Referrer) => void;
-}
-
-// Etichette allineate al portale partner (PartnerReferrals) per coerenza tra le due pagine.
-const FUNNEL_LABEL: Record<string, string> = {
-  click: "Click",
-  registered: "Registrato",
-  active: "Attivo",
-  paying: "Pagante",
-  approved: "Approvato",
-  rejected: "Rifiutato",
-  expired: "Scaduto",
-};
-
-function funnelBadge(status: string | null, fraud: string | null) {
-  if (fraud === "blocked") return <Badge variant="destructive">Bloccato</Badge>;
-  if (fraud === "review") return <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">In verifica</Badge>;
-  if (!status) return <span className="text-xs text-muted-foreground">—</span>;
-  if (status === "paying" || status === "approved") return <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">{FUNNEL_LABEL[status] || status}</Badge>;
-  if (status === "rejected" || status === "expired") return <Badge variant="secondary">{FUNNEL_LABEL[status] || status}</Badge>;
-  return <Badge variant="outline">{FUNNEL_LABEL[status] || status}</Badge>;
 }
 
 function estimateLineCommission(referrer: Referrer | undefined, mrr: number) {
@@ -48,6 +33,12 @@ function getStatus(row: ReferralCompany) {
   if (row.is_active && row.company?.status && row.company.status !== "active") return "review";
   return "inactive";
 }
+
+const STATO_RIGA = {
+  active: <Stato tono="buono">Attiva</Stato>,
+  review: <Stato tono="attenzione">Da verificare</Stato>,
+  inactive: <Stato tono="spento">Inattiva</Stato>,
+};
 
 export function ReferralConversionsPanel({ referrers, referralCompanies, conversions, clicks, onDetail }: Props) {
   const [search, setSearch] = useState("");
@@ -110,140 +101,46 @@ export function ReferralConversionsPanel({ referrers, referralCompanies, convers
   const flaggedCount = rows.filter((row) => row.fraudStatus === "review" || row.fraudStatus === "blocked").length;
 
   return (
-    <div className="space-y-6">
-      <div className="grid gap-4 md:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Conversioni</CardTitle>
-            <Building2 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{rows.length}</div>
-            <p className="text-xs text-muted-foreground">{activeRows.length} attive</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">MRR attivo</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalMrr)}</div>
-            <p className="text-xs text-muted-foreground">Solo aziende attive</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Comm. stimata</CardTitle>
-            <MousePointerClick className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalCommission)}</div>
-            <p className="text-xs text-muted-foreground">Base mensile</p>
-          </CardContent>
-        </Card>
-        <Card className={reviewRows.length > 0 ? "border-amber-300" : ""}>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Da verificare</CardTitle>
-            <ShieldAlert className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{reviewRows.length}</div>
-            <p className="text-xs text-muted-foreground">Referral attivi ma azienda non active</p>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="space-y-3">
+      <NumeriPagina numeri={[
+        { nome: "Conversioni", valore: rows.length, spiega: `${activeRows.length} attive` },
+        { nome: "MRR attivo", valore: formatCurrency(totalMrr), spiega: "Solo aziende attive" },
+        { nome: "Commissioni stimate", valore: formatCurrency(totalCommission), spiega: "Base mensile" },
+        { nome: "Ricavi tracciati", valore: formatCurrency(totalRevenue) },
+        { nome: "Da verificare", valore: reviewRows.length, tono: reviewRows.length > 0 ? "attenzione" : undefined, spiega: "Referenza attiva, ma l'azienda non lo è" },
+        { nome: "Segnalate", valore: flaggedCount, tono: flaggedCount > 0 ? "critico" : undefined, spiega: "Bloccate o in verifica per frode" },
+      ]} />
 
-      <Card>
-        <CardHeader className="space-y-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle className="text-base">Conversioni e attribuzione</CardTitle>
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{rows.length} risultati</Badge>
-              <Badge variant="outline">Revenue tracciata {formatCurrency(totalRevenue)}</Badge>
-              {flaggedCount > 0 && <Badge variant="destructive">{flaggedCount} segnalati frode</Badge>}
-            </div>
-          </div>
-          <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_220px]">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(event) => setSearch(event.target.value)} className="pl-9" placeholder="Cerca partner o azienda..." />
-            </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger>
-                <Filter className="mr-2 h-4 w-4" />
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti gli stati</SelectItem>
-                <SelectItem value="active">Solo attive</SelectItem>
-                <SelectItem value="review">Da verificare</SelectItem>
-                <SelectItem value="inactive">Inattive</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {rows.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Nessuna conversione trovata</div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Azienda</TableHead>
-                    <TableHead>Partner</TableHead>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead>Funnel</TableHead>
-                    <TableHead className="text-center">Click partner</TableHead>
-                    <TableHead className="text-right">Revenue</TableHead>
-                    <TableHead className="text-right">MRR</TableHead>
-                    <TableHead className="text-right">Comm.</TableHead>
-                    <TableHead className="text-right">Azione</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell>
-                        <div className="font-medium">{row.company?.name || "Azienda non trovata"}</div>
-                        <div className="text-xs text-muted-foreground">{row.company?.status || "-"}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{row.referrer?.name || "-"}</div>
-                        <div className="text-xs text-muted-foreground">{row.referrer?.email || "-"}</div>
-                      </TableCell>
-                      <TableCell className="text-sm">{formatDateShort(row.referred_at)}</TableCell>
-                      <TableCell>
-                        <Badge variant={row.status === "active" ? "default" : row.status === "review" ? "outline" : "secondary"}>
-                          {row.status === "active" ? "Attiva" : row.status === "review" ? "Da verificare" : "Inattiva"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{funnelBadge(row.funnelStatus, row.fraudStatus)}</TableCell>
-                      <TableCell className="text-center" title="Totale click del partner (ultimi 90 giorni)">{row.clickCount}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(row.revenue)}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(row.mrr)}</TableCell>
-                      <TableCell className="text-right">
-                        <div>{formatCurrency(row.commission)}</div>
-                        {row.trackedCommission > 0 && (
-                          <div className="text-xs text-muted-foreground">tracc. {formatCurrency(row.trackedCommission)}</div>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {row.referrer && (
-                          <Button variant="ghost" size="sm" onClick={() => onDetail(row.referrer!)}>
-                            Partner
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
+      <BarraElenco label="Filtri delle conversioni" sotto={<p aria-live="polite" className="mt-2 text-xs text-muted-foreground">{rows.length} di {referralCompanies.length} conversioni</p>}>
+        <CampoRicerca etichetta="Cerca conversioni" placeholder="Cerca partner o azienda…" valore={search} onCambia={setSearch} />
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className={TENDINA_STATO_BARRA} aria-label="Stato"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti gli stati</SelectItem>
+            <SelectItem value="active">Solo attive</SelectItem>
+            <SelectItem value="review">Da verificare</SelectItem>
+            <SelectItem value="inactive">Inattive</SelectItem>
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+
+      <Card className="overflow-hidden">
+        {rows.length === 0 ? <StatoVuoto icona={MousePointerClick} titolo="Nessuna conversione trovata" /> : (
+          <ElencoTabella nome="Conversioni" righe={rows} chiave={(row) => row.id} colonne={[
+            { titolo: "Azienda", cella: (row) => row.company?.name || "Azienda non trovata" },
+            { titolo: "Stato", telefono: "destra", cella: (row) => STATO_RIGA[row.status as keyof typeof STATO_RIGA] },
+            { titolo: "Partner", cella: (row) => <NomePartner partner={row.referrer} onApri={onDetail} /> },
+            { titolo: "Email", telefono: "intera", classe: "max-w-44 truncate", suggerimento: (row) => row.referrer?.email, cella: (row) => <span className="text-muted-foreground">{row.referrer?.email || "—"}</span> },
+            { titolo: "Data", cella: (row) => formatDateShort(row.referred_at) },
+            { titolo: "Azienda nell'app", cella: (row) => companyStatusLabelIt(row.company?.status) },
+            { titolo: "Percorso", cella: (row) => <StatoReferenza stato={row.funnelStatus} frode={row.fraudStatus} /> },
+            { titolo: "Click", numero: true, suggerimento: () => "Totale click del partner (ultimi 90 giorni)", cella: (row) => row.clickCount },
+            { titolo: "Ricavi", numero: true, cella: (row) => formatCurrency(row.revenue) },
+            { titolo: "MRR", numero: true, cella: (row) => formatCurrency(row.mrr) },
+            { titolo: "Comm. stimata", numero: true, cella: (row) => formatCurrency(row.commission) },
+            { titolo: "Comm. tracciata", numero: true, cella: (row) => (row.trackedCommission > 0 ? formatCurrency(row.trackedCommission) : "—") },
+          ]} />
+        )}
       </Card>
     </div>
   );

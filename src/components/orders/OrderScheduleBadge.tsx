@@ -39,8 +39,9 @@ export function OrderScheduleBadge({ orderId, className }: OrderScheduleBadgePro
   }
 
   const badge = (
-    // Sta in una colonna stretta: il testo va a capo, non esce sopra quella accanto.
-    <Badge variant="outline" className={cn("max-w-full gap-1 whitespace-normal rounded-md text-left leading-snug", tone, className)}>
+    // Sta in una colonna stretta: il testo va a capo, non esce sopra quella accanto. Dove lo spazio è una riga sola
+    // (`truncate` da chi lo usa) si accorcia: intero resta nel titolo e nel suggerimento.
+    <Badge variant="outline" title={label} className={cn("max-w-full gap-1 whitespace-normal rounded-md text-left leading-snug", tone, className)}>
       {label}
     </Badge>
   );

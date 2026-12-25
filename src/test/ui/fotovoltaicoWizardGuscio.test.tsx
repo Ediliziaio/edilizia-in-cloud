@@ -13,7 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INITIAL } from "@/pages/azienda/fotovoltaico/FotovoltaicoWizard/constants";
 
 const { stato, ARTICOLI, NESSUNO, apiInvoke, aggiorna } = vi.hoisted(() => ({
-  stato: { margini: true, id: undefined as string | undefined },
+  stato: { margini: true, id: undefined as string | undefined, progetto: undefined as unknown, componenti: undefined as unknown },
   apiInvoke: vi.fn(),
   aggiorna: vi.fn((_args:unknown) => Promise.resolve({})),
   ARTICOLI: {
@@ -48,11 +48,11 @@ vi.mock("@/lib/fotovoltaico/queries", () => {
   const niente = { data: undefined as unknown, isLoading: false };
   const mutazione = { mutateAsync: vi.fn(() => Promise.resolve({})), mutate: vi.fn(), isPending: false };
   return {
-    useProgetto: () => niente,
+    useProgetto: () => (stato.progetto ? { data: stato.progetto, isLoading: false } : niente),
     useAggiornaProgetto: () => ({ ...mutazione, mutateAsync: aggiorna }),
     useProfiliAutoconsumo: () => lista,
     useArticoliFv: (categoria: string) => ({ data: ARTICOLI[categoria] ?? NESSUNO, isLoading: false }),
-    useComponentiProgetto: () => niente,
+    useComponentiProgetto: () => (stato.componenti ? { data: stato.componenti, isLoading: false } : niente),
     useListinoPerFv: () => lista,
     useUpsertComponenti: () => mutazione,
     useUpsertManodopera: () => mutazione,
@@ -94,17 +94,18 @@ function seminaBozza(step: number, extra: Record<string, unknown> = {}, completa
   }));
 }
 
-const monta = () => render(
+const pagina = () => (
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <FotovoltaicoWizard />
-  </QueryClientProvider>,
+  </QueryClientProvider>
 );
+const monta = () => render(pagina());
 const tab = (nome: string) => within(screen.getByRole("navigation", { name: "Fasi del preventivo fotovoltaico" })).getByRole("button", { name: nome });
 const barra = () => tab("Configurazione").closest(".sticky") as HTMLElement;
 const anteprima = () => screen.getByRole("complementary", { name: "Anteprima del preventivo", hidden: true });
 const arrivaAllaFase5 = async () => { await screen.findByText("Prezzo di vendita e IVA"); };
 
-beforeEach(() => { stato.margini = true; stato.id = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
+beforeEach(() => { stato.margini = true; stato.id = undefined; stato.progetto = undefined; stato.componenti = undefined; apiInvoke.mockReset().mockResolvedValue({ data: null, error: null }); aggiorna.mockClear(); localStorage.clear(); localStorage.setItem("preventivatore_anteprima_nascosta", "0"); });
 afterEach(() => cleanup());
 
 describe("Fotovoltaico nel guscio comune", () => {
@@ -170,7 +171,7 @@ describe("Fotovoltaico nel guscio comune", () => {
     monta();
     await arrivaAllaFase5();
 
-    fireEvent.click(screen.getByRole("button",{name:"2. Prodotti"}));
+    fireEvent.click(screen.getByRole("button",{name:"1. Prodotti"}));
     // manodopera: 10 h × 50 €/h = 500 → 4.160 + IVA = 4.576
     fireEvent.click(screen.getAllByRole("button", { name: "+ Voce libera" })[0]);
     fireEvent.change(await screen.findByPlaceholderText("Descrizione"), { target: { value: "Posa impianto" } });
@@ -187,7 +188,7 @@ describe("Fotovoltaico nel guscio comune", () => {
     await waitFor(() => expect(within(barra()).getByText("€ 4.851,00")).toBeTruthy());
     expect(within(anteprima()).getByText("Pratica GSE")).toBeTruthy();
 
-    fireEvent.click(screen.getByRole("button",{name:"4. Prezzo e IVA"}));
+    fireEvent.click(screen.getByRole("button",{name:"3. Prezzo e IVA"}));
     // sconto di 300 €: imponibile 4.110 + IVA = 4.521
     fireEvent.click(screen.getByRole("button", { name: "€" }));
     fireEvent.change(screen.getByPlaceholderText("es. 500"), { target: { value: "300" } });
@@ -195,13 +196,13 @@ describe("Fotovoltaico nel guscio comune", () => {
     expect(within(anteprima()).getByText("− € 300,00")).toBeTruthy();
     expect(within(anteprima()).getByText("Imponibile")).toBeTruthy();
 
-    // prezzo a corpo di 5.000 €: prende il posto della somma delle voci, lo sconto non vale → 5.500
+    // prezzo a corpo di 5.000 €: prende il posto della somma delle voci, i 300 € di sconto si tolgono da lì → 4.700 + IVA = 5.170
     const corpo = screen.getByLabelText("Prezzo a corpo (imponibile, IVA esclusa)");
     fireEvent.change(corpo, { target: { value: "5000" } });
     fireEvent.blur(corpo);
-    await waitFor(() => expect(within(barra()).getByText("€ 5.500,00")).toBeTruthy());
+    await waitFor(() => expect(within(barra()).getByText("€ 5.170,00")).toBeTruthy());
     expect(within(anteprima()).getByText("Prezzo concordato")).toBeTruthy();
-    expect(within(anteprima()).queryByText("− € 300,00")).toBeNull();
+    expect(within(anteprima()).getByText("− € 300,00")).toBeTruthy();
     expect(within(anteprima()).getByText(/Prezzo scritto a mano/)).toBeTruthy();
   });
 
@@ -331,6 +332,7 @@ describe("Preventivo fotovoltaico senza mappa", () => {
       fonte_dati_tetto: "pvgis", superficie_tetto_disponibile_mq: null, numero_pannelli_max: null, potenza_max_kwp: null,
       layout_overlay: { modalita: "senza_mappa" },
     }) }));
+    fireEvent.click(screen.getByRole("button", { name: "3. Prezzo e IVA" }));
     fireEvent.click(screen.getByRole("button", { name: /^Avanti/ }));
     await arrivaAllaFase5();
     await waitFor(()=>expect(aggiorna).toHaveBeenCalledWith(expect.objectContaining({ patch: expect.objectContaining({numero_pannelli_scelti:12,ore_sole_annue:1500, layout_overlay: { modalita: "senza_mappa" } }) })));
@@ -343,7 +345,10 @@ describe("Preventivo fotovoltaico senza mappa", () => {
     monta(); await arrivaAllaFase5();
     fireEvent.change(screen.getByLabelText("Numero pannelli"), { target: { value: "200" } });
     expect(screen.getByLabelText("Numero pannelli")).toHaveValue(200);
-    expect(screen.getByLabelText("Regola il numero di pannelli")).toHaveAttribute("max", "200");
+    fireEvent.click(screen.getByRole("button", { name: "Aumenta · Numero pannelli" }));
+    fireEvent.click(screen.getByRole("button", { name: "Diminuisci · Numero pannelli" }));
+    expect(screen.getByLabelText("Numero pannelli")).toHaveValue(200);
+    expect(document.querySelector('input[type="range"]')).toBeNull();
     expect(within(anteprima()).getByText("90 kWp")).toBeTruthy();
   });
 });
@@ -380,7 +385,7 @@ it("il disegno aggiorna quantità, potenza e prezzi solo dopo conferma; Annulla 
   await import("@/components/fotovoltaico/tetto/FvEditorTettoInterno");
   seminaBozza(5,{layout_overlay:disponiModuliAutomaticamente(creaDisegnoTetto("due_falde"),12),con_accumulo:false});
   monta();await arrivaAllaFase5();
-  fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
+  fireEvent.click(screen.getByRole("button",{name:"2. Posa sul tetto"}));
   fireEvent.click(screen.getByRole("button",{name:"Modifica disposizione pannelli"}));
   const dialogo = await screen.findByRole("dialog", { name: "Piano di posa dei pannelli" });
   fireEvent.keyDown(await within(dialogo).findByRole("button",{name:"Modulo 1"},{timeout:5000}),{key:"Delete"});
@@ -407,7 +412,7 @@ it("il disegno aggiorna quantità, potenza e prezzi solo dopo conferma; Annulla 
 it("aprire e chiudere il disegno facoltativo mantiene il preventivo senza mappa", async () => {
   seminaBozza(5,{numero_pannelli_max:null,potenza_max_kwp:null});monta();await arrivaAllaFase5();
   expect(screen.queryByRole("dialog")).toBeNull();
-  fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
+  fireEvent.click(screen.getByRole("button",{name:"2. Posa sul tetto"}));
   fireEvent.click(screen.getByRole("button",{name:"Disegna il tetto"}));
   expect(screen.getByRole("dialog",{name:"Piano di posa dei pannelli"})).toBeTruthy();
   fireEvent.click(screen.getByRole("button",{name:"Annulla"}));
@@ -420,7 +425,7 @@ it("aprire e chiudere il disegno facoltativo mantiene il preventivo senza mappa"
 
 it("prepara il tetto 2D/3D anche senza pannello senza inventare potenza o prezzo",async()=>{
  seminaBozza(5,{pannello_id:null,potenza_kwp:0});monta();await arrivaAllaFase5();
- fireEvent.click(screen.getByRole("button",{name:"3. Posa sul tetto"}));
+ fireEvent.click(screen.getByRole("button",{name:"2. Posa sul tetto"}));
  expect(screen.getByRole("button",{name:"Disegna il tetto"})).not.toBeDisabled();
  fireEvent.click(screen.getByRole("button",{name:"Disegna il tetto"}));fireEvent.click(await screen.findByRole("button",{name:"Crea il disegno del tetto"}));
  expect(screen.getByRole("button",{name:"Vista 3D"})).toBeTruthy();expect(screen.queryByRole("button",{name:"Usa disposizione nel preventivo"})).toBeNull();
@@ -454,7 +459,7 @@ it("riprende in configurazione la stessa falda e i pannelli orientati salvati ne
  expect(within(secondo).getByRole("button",{name:"Modulo foto 1"})).toBeTruthy();
  fireEvent.click(within(secondo).getByRole("button",{name:"Pianta e posa"}));
  expect(within(secondo).getByRole("button",{name:"Modulo 1"})).toHaveAttribute("transform",expect.stringContaining("rotate(27 "));
- expect(within(secondo).getByText("FALDA DEL CLIENTE",{exact:true})).toBeTruthy();
+ expect(within(secondo).getByText(/^FALDA DEL CLIENTE/)).toBeTruthy();
 });
 
 it("l'analisi solare non riscrive bollette modificate mentre la stima è in corso", async()=>{
@@ -485,4 +490,95 @@ it("passa dai consumi direttamente a Impianto e torna ai consumi", async()=>{
   expect(screen.queryByRole("button",{name:"Stima solare"})).toBeNull();
   fireEvent.click(screen.getByRole("button",{name:/^Indietro/}));
   expect(tab("Consumi")).toHaveAttribute("aria-current","step");
+});
+
+it("senza indirizzo la bozza nasce lo stesso, con la posizione vuota", async () => {
+  apiInvoke.mockResolvedValue({ data: { progetto_id: "bozza-locale" }, error: null });
+  seminaBozza(2, { indirizzo: "", latitudine: null, longitudine: null });
+  monta();
+  const avanti = screen.getByRole("button", { name: /^Avanti/ });
+  expect(avanti).not.toBeDisabled();
+  fireEvent.click(avanti);
+  await waitFor(() => expect(apiInvoke).toHaveBeenCalledWith("fv-onboarding-cliente", {
+    body: expect.objectContaining({ indirizzo: "", latitudine: null, longitudine: null }),
+  }));
+});
+
+it("la resa senza indirizzo: dice cosa serve e bastano le ore scritte a mano", async () => {
+  seminaBozza(4, { indirizzo: "", latitudine: null, longitudine: null, ore_sole_annue: null, numero_pannelli_max: null });
+  monta();
+  expect(screen.getByRole("button", { name: /^Avanti/ })).toBeDisabled();
+  expect(screen.getByText(/Per la resa serve l'indirizzo/)).toBeInTheDocument();
+  expect(screen.getByText(/Impostazioni avanzate/).closest("details")).toHaveAttribute("open");
+  fireEvent.change(screen.getByLabelText("Ore equivalenti annue"), { target: { value: "1450" } });
+  await waitFor(() => expect(screen.getByRole("button", { name: /^Avanti/ })).not.toBeDisabled());
+  expect(apiInvoke).not.toHaveBeenCalledWith("fv-pvgis-fetch", expect.anything());
+});
+
+describe("Il sole del disegno", () => {
+  const casaNord = async (extra: Record<string, unknown> = {}) => {
+    const { creaDisegnoTetto, disponiModuliAutomaticamente } = await import("../../../supabase/functions/_shared/fvDisegnoCommerciale");
+    const { orientaFalda } = await import("../../../supabase/functions/_shared/fvSoleTetto");
+    return { ...disponiModuliAutomaticamente(orientaFalda(creaDisegnoTetto("singola", 14, 9), "falda-1", 0), 12), ...extra };
+  };
+  const risposta = (ore: number, altro: Record<string, unknown> = {}) => ({ data: { fonte: "pvgis", ore_sole_annue_equivalenti: ore, produzione_mensile_kwh: Array(12).fill(100), ...altro }, error: null as null });
+  const bozza = () => JSON.parse(localStorage.getItem(`fv_wizard_draft_v1_${stato.id ?? "new"}::u1:c1:generale`)!).data;
+
+  it("con il disegno escluso dal PDF la stima chiede comunque la direzione vera, e il disegno resta escluso", async () => {
+    stato.id = "progetto-nord";
+    apiInvoke.mockResolvedValue(risposta(1000));
+    seminaBozza(5, { latitudine: 42, longitudine: 12, ore_sole_annue: null, fonte_dati_tetto: "pvgis", layout_overlay: { modalita: "senza_mappa", piano_precedente: await casaNord() } });
+    monta();
+    await waitFor(() => expect(apiInvoke).toHaveBeenCalledWith("fv-pvgis-fetch", expect.objectContaining({ body: expect.objectContaining({ azimuth_solar: 0 }) })));
+    await waitFor(() => expect(aggiorna).toHaveBeenCalledWith(expect.objectContaining({ patch: expect.objectContaining({
+      ore_sole_annue: 1000, layout_overlay: expect.objectContaining({ modalita: "senza_mappa", piano_precedente: expect.objectContaining({ soleFalde: expect.any(Array) }) }),
+    }) })));
+  });
+  it("le ore scritte mentre la stima è in viaggio non vengono cancellate dalla risposta in ritardo", async () => {
+    stato.id = "progetto-ritardo";
+    let rispondi: (r: unknown) => void = () => {};
+    apiInvoke.mockImplementation((nome: string) => nome === "fv-pvgis-fetch" ? new Promise((r) => { rispondi = r; }) : Promise.resolve({ data: null, error: null }));
+    seminaBozza(5, { latitudine: 42, longitudine: 12, ore_sole_annue: null, fonte_dati_tetto: "pvgis", layout_overlay: await casaNord() });
+    monta();
+    await waitFor(() => expect(apiInvoke).toHaveBeenCalledWith("fv-pvgis-fetch", expect.anything()));
+    fireEvent.click(screen.getByRole("button", { name: "2. Posa sul tetto" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Manuale/ }));
+    fireEvent.change(await screen.findByPlaceholderText(/1450|1500|1400/), { target: { value: "1350" } });
+    rispondi(risposta(1536));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(aggiorna).not.toHaveBeenCalledWith(expect.objectContaining({ patch: expect.objectContaining({ ore_sole_annue: 1536 }) }));
+    await waitFor(() => expect(bozza()).toMatchObject({ ore_sole_annue: 1350, fonte_dati_tetto: "manuale" }), { timeout: 4000 });
+  });
+  it("«Usa il valore del disegno» riprende il calcolo; con i dati NASA avvisa che la stima è provvisoria", async () => {
+    const piano = await casaNord({ ombre: "manuale", vicini: [{ id: "v", tipo: "edificio", azimut: 0, distanza: 4, altezza: 20, larghezza: 25 }] });
+    apiInvoke.mockResolvedValue(risposta(1000));
+    seminaBozza(5, { latitudine: 42, longitudine: 12, fonte_dati_tetto: "pvgis", qualita_dati_tetto: "nasa", perdita_ombreggiamento_pct: .02, layout_overlay: piano });
+    monta(); await arrivaAllaFase5();
+    fireEvent.click(screen.getByRole("button", { name: "2. Posa sul tetto" }));
+    expect(screen.getByText("Stima solare provvisoria")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Usa il valore del disegno", hidden: true }));
+    expect(await screen.findByText("calcolata dal disegno")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Usa il valore del disegno", hidden: true })).toBeNull();
+  });
+  it("sul capannone, dove l'ombra si scrive a mano, non offre un valore che la azzererebbe", async () => {
+    const { CAPANNONE_BASE, POSA_BASE, configuraCapannone, fonteCapannone } = await import("@/components/fotovoltaico/tetto/capannone");
+    const piano = configuraCapannone(fonteCapannone(CAPANNONE_BASE), { corto: 1.134, lungo: 1.762, stimato: false }, POSA_BASE, 20, 1.2);
+    seminaBozza(5, { latitudine: 42, longitudine: 12, fonte_dati_tetto: "manuale", perdita_ombreggiamento_pct: .1, layout_overlay: { ...piano, ombre: "manuale", vicini: [{ id: "v", tipo: "edificio", azimut: 180, distanza: 6, altezza: 20, larghezza: 25 }] } });
+    monta(); await arrivaAllaFase5();
+    fireEvent.click(screen.getByRole("button", { name: "2. Posa sul tetto" }));
+    expect((await screen.findByLabelText("Ombra da alberi o edifici vicini (opzionale)", { selector: "input" }) as HTMLInputElement).value).toBe("10");
+    expect(screen.queryByRole("button", { name: "Usa il valore del disegno", hidden: true })).toBeNull();
+  });
+});
+
+it("i materiali salvati tornano anche se le righe arrivano prima del preventivo", async () => {
+  stato.id = "progetto-materiali";
+  stato.componenti = [{ id: "c1", categoria: "altro", unita_misura: "pz", descrizione: "Staffe speciali", quantita: 4, prezzo_unitario_vendita: 35, prezzo_unitario_netto: 20 }];
+  seminaBozza(5);
+  const vista = monta();
+  await new Promise((r) => setTimeout(r, 60));
+  stato.progetto = { id: "progetto-materiali", stato: "bozza", layout_overlay: null };
+  vista.rerender(pagina());
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("fv_wizard_draft_v1_progetto-materiali::u1:c1:generale")!).data.prodotti_extra)
+    .toEqual([expect.objectContaining({ descrizione: "Staffe speciali", quantita: 4, prezzo_vendita: 35 })]), { timeout: 4000 });
 });

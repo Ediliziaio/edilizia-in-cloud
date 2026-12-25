@@ -1,13 +1,18 @@
-import { BOTTONE_NUOVO, BOTTONE_SECONDARIO, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { DaSistemare } from "@/components/shared/DaSistemare";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { useEffect, useState, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
-  Plus, FileText, Loader2, Send, AlertTriangle,
+  FileText, Loader2, Send, AlertTriangle,
   Search, CheckCircle2, Clock, XCircle,
-  FileStack, Target, RefreshCw, IdCard,
+  FileStack, FileSignature, Target, RefreshCw, IdCard,
 } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -15,8 +20,7 @@ import { ArchivioFirmeTable, MenuColonneFirme, useColonneFirme } from "./Archivi
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Badge } from '@/components/ui/badge';
+import { TabsContent } from '@/components/ui/tabs';
 import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
@@ -190,6 +194,7 @@ function ArchivioAzienda() {
   const isMarketingContext = location.pathname.startsWith("/azienda/marketing/");
 
   const [activeTab, setActiveTab] = useState("richieste");
+  const telefono = useIsMobile(640);
   const [ricercaModulo, setRicercaModulo] = useState("");
   const [scegliDocumento, setScegliDocumento] = useState(false);
   const [dettaglioId, setDettaglioId] = useState<string | null>(null);
@@ -585,112 +590,83 @@ function ArchivioAzienda() {
     if (statusFilter !== "tutti" || tipoDocFilter !== "tutti") void richiesteTotali.refetch();
   };
 
+  const apriRichiesta = () => { setRicercaModulo(""); setScegliDocumento(true); };
+  const richiestaInEvidenza = activeTab !== "firmatari" && !(activeTab === "template" && gestisceModelli);
+
   return (
-    // Niente padding né larghezza massima propri: il margine lo dà <main>
-    // (erano 48px per lato sul desktop) e la tabella dell'archivio usa la pagina.
-    <div className="space-y-6 max-sm:space-y-3">
-      {/* Mobile: solo il titolo. Le firme partono dal documento (preventivo,
-          commessa), i template si creano al computer: qui su telefono si guarda
-          l'archivio e si rimanda il link. */}
-      <div className="testata-pagina rounded-2xl border border-slate-200 bg-gradient-to-br from-white via-white to-orange-50/50 px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="min-w-0">
-              <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-950">{t("Firma Elettronica")}</h1>
-              <p className="sr-only">
-                {isMarketingContext
-                  ? t("Preventivi e contratti firmati dal cliente, collegati a CRM e opportunità.")
-                  : t("Contratti, DDT, collaudi e moduli operativi firmati, collegati a clienti e commesse.")}
-              </p>
-            </div>
-          </div>
-          {/* v8.6.67 — flex-wrap su mobile: prima i 3 elementi (badge + 2 button)
-              finivano in una riga forzata e uscivano dal viewport iPhone (375px). */}
-          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
-            {/* Solo l'avviso: «Email transazionale · resend» quando tutto va era
-                un dettaglio tecnico in testata. */}
-            {emailProvider?.is_active === false && (
-              <Badge variant="outline" className="gap-1.5 border-yellow-200 bg-yellow-50 text-yellow-700">
-                <AlertTriangle className="h-3 w-3" />
-                {t("Email transazionale non configurata")}
-              </Badge>
-            )}
-            <Button
-              variant="outline"
-              size="sm"
-              className={BOTTONE_SECONDARIO}
-              onClick={() => navigate(isMarketingContext ? '/azienda/marketing/preventivi' : '/azienda/ordini')}
-            >
-              <FileText />
-              {isMarketingContext ? t("Apri preventivi") : t("Apri commesse")}
-            </Button>
-            <Button size="sm" className={BOTTONE_NUOVO} disabled={!puoRichiedere} onClick={() => { setRicercaModulo(""); setScegliDocumento(true); }}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>
-          </div>
-        </div>
-      </div>
-
-      {/* Qui c'era il riquadro «Flusso corretto»: titolo, due frasi e quattro
-          passi per spiegare che la firma parte dal documento (130px prima dei
-          numeri). La pagina resta l'archivio; le firme si mandano dal documento. */}
-
-      <KpiMobili className="sm:hidden" voci={indicatori.map(([filtro, label, valore]) => ({
-        label: t(label), valore: richiesteTotali.data ? String(valore) : "—", attivo: statusFilter === filtro, onClick: () => selezionaIndicatore(filtro),
-      }))} />
-      <div className="max-sm:hidden">
-        <OperationalSummary compatto fascia label={t("Riepilogo firme")} title={t("Dal documento alla firma")} icon={FileStack}
+    <PaginaAzienda
+      titolo={t("Firma Elettronica")}
+      icona={FileSignature}
+      schede={{
+        label: t("Firma Elettronica"),
+        voci: [
+          { id: "richieste", label: t("Archivio firme"), icon: Send },
+          { id: "documenti", label: t("Moduli custom"), icon: FileText },
+          // Telefono: i template si gestiscono al computer.
+          ...(telefono ? [] : [{ id: "template", label: t("Template moduli"), icon: FileStack }]),
+          { id: "firmatari", label: t("Firmatari"), icon: IdCard },
+        ],
+        scelta: activeTab,
+        onCambia: setActiveTab,
+      }}
+      azioni={<>
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}
+          onClick={() => navigate(isMarketingContext ? '/azienda/marketing/preventivi' : '/azienda/ordini')}>
+          <FileText />
+          {isMarketingContext ? t("Apri preventivi") : t("Apri commesse")}
+        </Button>
+        {/* Template e Firmatari hanno il loro «nuovo»: qui la richiesta resta a portata, senza due pulsanti arancioni. */}
+        {!richiestaInEvidenza && <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} disabled={!puoRichiedere} onClick={apriRichiesta}><Send />{t("Richiedi firma")}</Button>}
+      </>}
+      nuovo={richiestaInEvidenza ? { etichetta: t("Richiedi firma"), onClick: apriRichiesta }
+        : activeTab === "template" ? { etichetta: t("Nuovo modello"), onClick: () => navigate('/azienda/firma-elettronica/nuovo-template') } : undefined}
+    >
+      {telefono ? (
+        <KpiMobili voci={indicatori.map(([filtro, label, valore]) => ({
+          label: t(label), valore: richiesteTotali.data ? String(valore) : "—", attivo: statusFilter === filtro, onClick: () => selezionaIndicatore(filtro),
+        }))} />
+      ) : (
+        <OperationalSummary compatto fascia label={t("Riepilogo firme")} title={t("Riepilogo")} icon={FileStack}
           note={t("Conteggi sulle richieste recenti. Seleziona un indicatore per filtrare l’archivio.")}>
           {indicatori.map(([filtro, label, valore]) =>
             <OperationalSummaryMetric key={filtro} label={t(label)} value={richiesteTotali.data ? String(valore) : "—"}
+              tone={filtro === "scadenza" || filtro === "expired" ? "orange" : "blue"}
               active={statusFilter === filtro} onClick={() => selezionaIndicatore(filtro)} />)}
+          {emailProvider?.is_active === false && (
+            <DaSistemare n={1}>
+              <li className="space-y-1 px-3 py-2 text-xs">
+                <p className="font-semibold">{t("Email transazionale non configurata")}</p>
+                <p className="text-muted-foreground">
+                  {t("Le richieste di firma necessitano dell'invio di email automatiche con OTP e link. Configura un provider (Resend, SendGrid o Elastic Email) in")}{" "}
+                  <a href="/azienda/impostazioni/dominio-email" className="font-medium text-primary underline">{t("Impostazioni → Dominio email")}</a>
+                  {" "}{t("per attivare l'invio.")}
+                </p>
+              </li>
+            </DaSistemare>
+          )}
         </OperationalSummary>
-      </div>
-
-      {emailProvider?.is_active === false && (
-        <Alert className="border-yellow-500/40 bg-yellow-50/60 max-sm:py-2.5">
-          <AlertTriangle className="h-4 w-4 text-yellow-600" />
-          <AlertTitle className="max-sm:mb-0 max-sm:text-[13px]">{t("Email transazionale non configurata")}</AlertTitle>
-          <AlertDescription className="text-sm max-sm:hidden">
-            {t("Le richieste di firma necessitano dell'invio di email automatiche con OTP e link. Configura un provider (Resend, SendGrid o Elastic Email) in")}{" "}
-            <a href="/azienda/impostazioni/dominio-email" className="underline font-medium">{t("Impostazioni → Dominio email")}</a>
-            {" "}{t("per attivare l'invio.")}
-          </AlertDescription>
-        </Alert>
       )}
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        {/* Mobile: archivio e moduli; i template si gestiscono al computer. */}
-        <TabsList className="h-auto gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:rounded-xl max-sm:p-1">
-          <TabsTrigger value="richieste" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
-            <Send className="h-3.5 w-3.5" /> {t("Archivio firme")}
-            {kpi.totale > 0 && <Badge variant="secondary" className="ml-1 h-4 px-1.5 text-[10px]">{kpi.totale}</Badge>}
-          </TabsTrigger>
-          <TabsTrigger value="documenti" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
-            <FileText className="h-3.5 w-3.5" /> {t("Moduli custom")}
-          </TabsTrigger>
-          <TabsTrigger value="template" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
-            <FileStack className="h-3.5 w-3.5" /> {t("Template moduli")}
-          </TabsTrigger>
-          <TabsTrigger value="firmatari" className="gap-1.5 data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700">
-            <IdCard className="h-3.5 w-3.5" /> {t("Firmatari")}
-          </TabsTrigger>
-        </TabsList>
-
         {/* ── Tab RICHIESTE FIRMA ─────────────────────────────────────────── */}
-        <TabsContent value="richieste" className="mt-4 space-y-3 max-sm:mt-3 max-sm:space-y-2">
-          <div className="flex items-center gap-2 sm:hidden">
-          <CercaConFiltri
-            className="min-w-0 flex-1"
-            valore={search}
-            onCambia={setSearch}
-            filtriAttivi={[statusFilter !== "tutti", tipoDocFilter !== "tutti"].filter(Boolean).length}
-            onApriFiltri={() => setFiltriMobileAperti(true)}
-          />
-            <span className="max-sm:hidden"><MenuColonneFirme {...colonneFirme} /></span>
-          </div>
-          {/* Filtri in riga sopra la tabella, senza riquadro attorno. */}
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-white p-2.5 shadow-sm max-sm:hidden">
-            <div className={RICERCA_BARRA}>
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+        <TabsContent value="richieste" className="mt-0 space-y-3">
+          <BarraElenco
+            label={t("Archivio firme")}
+            destra={<>
+              {archivioEsteso && <Button size="icon" variant="outline" className="h-8 w-8" aria-label={t("Aggiorna")} title={t("Aggiorna")} disabled={reqFetching} onClick={handleRefetchRequests}><RefreshCw className={cn("h-4 w-4", reqFetching && "animate-spin")} /></Button>}
+              {!telefono && <MenuColonneFirme {...colonneFirme} />}
+            </>}
+          >
+            {telefono ? (
+              <CercaConFiltri
+                className="min-w-0 flex-1"
+                valore={search}
+                onCambia={setSearch}
+                filtriAttivi={[statusFilter !== "tutti", tipoDocFilter !== "tutti"].filter(Boolean).length}
+                onApriFiltri={() => setFiltriMobileAperti(true)}
+              />
+            ) : <>
+            <div className={RICERCA_ELENCO}>
+              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 aria-label={t("Cerca documento")}
                 placeholder={t("Cerca per documento, cliente, email o token...")}
@@ -725,18 +701,16 @@ function ArchivioAzienda() {
                   <SelectItem key={value} value={value}>{t(label)}</SelectItem>)}
               </SelectContent>
             </Select>
-            <span className="max-sm:hidden"><MenuColonneFirme {...colonneFirme} /></span>
-          </div>
-
-          {filtrato && <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-            <span role="status">{!reqLoading && !showRequestsError && `${t("Risultati")} · ${filteredRequests.length}`}</span>
-            <Button size="sm" variant="ghost" onClick={() => { setStatusFilter("tutti"); setTipoDocFilter("tutti"); setSearch(""); }}>{t("Azzera filtri")}</Button>
-          </div>}
-          {parziale && !showRequestsError && <div role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            <AlertTriangle className="h-4 w-4" />{t("Dati incompleti")}
-            <Button size="sm" className="ml-auto" variant="outline" disabled={reqFetching || richiesteTotali.isFetching} onClick={handleRefetchRequests}>{t("Riprova")}</Button>
-          </div>}
-          {archivioEsteso && <Button size="sm" variant="outline" disabled={reqFetching} onClick={handleRefetchRequests}><RefreshCw className="mr-2 h-4 w-4" />{t("Aggiorna")}</Button>}
+            </>}
+            {filtrato && <>
+              <span role="status" className="text-xs text-muted-foreground">{!reqLoading && !showRequestsError && `${t("Risultati")} · ${filteredRequests.length}`}</span>
+              <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => { setStatusFilter("tutti"); setTipoDocFilter("tutti"); setSearch(""); }}>{t("Azzera filtri")}</button>
+            </>}
+            {parziale && !showRequestsError && <p role="alert" className="flex h-8 items-center gap-1.5 text-xs font-semibold text-orange-800 dark:text-orange-300">
+              {t("Dati incompleti")}
+              <button type="button" className="underline disabled:opacity-50" disabled={reqFetching || richiesteTotali.isFetching} onClick={handleRefetchRequests}>{t("Riprova")}</button>
+            </p>}
+          </BarraElenco>
           {!companyId && (
             <Alert className="border-blue-200 bg-blue-50/60">
               <AlertTriangle className="h-4 w-4 text-blue-600" />
@@ -812,7 +786,7 @@ function ArchivioAzienda() {
         </TabsContent>
 
         {/* ── Tab DOCUMENTI COMPILATI ──────────────────────────────────────── */}
-        <TabsContent value="documenti" className="mt-4 max-sm:mt-3">
+        <TabsContent value="documenti" className="mt-0">
           {erroreModuli ? <Button variant="outline" onClick={() => void ricaricaModuli()}>{t("Moduli")} · {t("Riprova caricamento")}</Button> : sessioniLoading ? (
             <div className="flex items-center gap-2 text-slate-500 py-8">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -848,16 +822,14 @@ function ArchivioAzienda() {
         </TabsContent>
 
         {/* ── Tab TEMPLATE ─────────────────────────────────────────────────── */}
-        <TabsContent value="template" className="mt-4">
-          {gestisceModelli && <Button className="mb-3" onClick={() => navigate('/azienda/firma-elettronica/nuovo-template')}><Plus className="mr-2 h-4 w-4" />{t("Nuovo modello")}</Button>}
+        <TabsContent value="template" className="mt-0">
           <DocumentiList canManage={gestisceModelli} onSelect={handleSelectTemplate} layout="table" />
         </TabsContent>
 
         {/* ── Tab FIRMATARI (firma avanzata) ──────────────────────────────── */}
-        <TabsContent value="firmatari" className="mt-4">
+        <TabsContent value="firmatari" className="mt-0">
           <FirmatariIdentificati />
         </TabsContent>
-      </Tabs>
 
       <PannelloFiltri
         aperto={filtriMobileAperti}
@@ -961,6 +933,6 @@ function ArchivioAzienda() {
         documento_titolo={richiediFirmaOpen.titolo}
         pdf_missing={richiediFirmaOpen.pdfMissing}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

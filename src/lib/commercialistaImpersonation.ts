@@ -40,3 +40,11 @@ export function buildCommercialistaCompanyUrl({
   const separator = targetUrl.includes("?") ? "&" : "?";
   return `${targetUrl}${separator}${params.toString()}`;
 }
+
+/**
+ * «Torna allo studio» porta solo dentro l'app: un indirizzo esterno nel parametro
+ * `returnTo` (https://…, //sito, javascript:…) diventa il cruscotto dello studio.
+ */
+export function rientroAlloStudio(valore: string | null | undefined): string {
+  return valore && /^\/(?![/\\])/.test(valore) ? valore : "/commercialista";
+}

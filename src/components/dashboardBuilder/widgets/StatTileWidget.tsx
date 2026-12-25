@@ -119,7 +119,7 @@ export function StatTileWidget({ widget, resolved }: Props) {
   return (
     <div
       className={cn(
-        "h-full w-full rounded-xl border p-4 flex flex-col justify-center gap-1.5 shadow-sm",
+        "h-full w-full rounded-xl border p-4 flex flex-col justify-center gap-1.5",
         palette.bg,
         palette.border,
       )}

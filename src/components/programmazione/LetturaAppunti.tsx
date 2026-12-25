@@ -25,7 +25,7 @@ function Orario({fascia, salva, chiudi}: {
     <label>Inizio <input type="time" value={inizio} onChange={e=>da(e.target.value)} className="rounded border p-1.5 text-sm" /></label>
     <label>Fine <input type="time" value={fine} onChange={e=>a(e.target.value)} className="rounded border p-1.5 text-sm" /></label>
     <button type="button" disabled={!valido || (inizio===fascia.inizio && fine===fascia.fine)}
-      className="rounded-md bg-slate-800 px-3 py-2 font-medium text-white disabled:opacity-40"
+      className="rounded-md bg-orange-500 px-3 py-2 font-medium text-white hover:bg-orange-600 disabled:opacity-40"
       onClick={()=>salva(inizio+"–"+fine)}>Aggiorna appunti</button>
     <button type="button" className="p-2" onClick={chiudi}>Annulla</button>
     {!valido && <span role="alert" className="text-red-700">La fine deve essere successiva all’inizio.</span>}
@@ -74,7 +74,7 @@ export function LetturaAppunti({esito, inAttesa, seleziona, aggiorna}:Props) {
         </div>;
       })}
       {(tutte || righe.length<esito.righe.length) && <button type="button" className="p-2 font-medium underline" onClick={()=>mostra(!tutte)}>{tutte?"Mostra meno":"Mostra tutte le righe"}</button>}
-      {altre.length>0 && <ul aria-live="polite" className="space-y-1 bg-amber-50 p-2 text-amber-950">
+      {altre.length>0 && <ul aria-live="polite" className="space-y-1 bg-orange-50 p-2 text-orange-950">
         {altre.map(a=><li key={a}>{a}</li>)}
       </ul>}
     </fieldset>}

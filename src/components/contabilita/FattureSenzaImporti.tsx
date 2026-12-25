@@ -13,11 +13,13 @@
  */
 import { useState } from "react";
 import { FileSpreadsheet, Printer } from "lucide-react";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { Button } from "@/components/ui/button";
 import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { elencoSenzaImporti, mesiInLettere, totaleSenzaImporti, type DocumentoSenzaImporti } from "@/lib/contabilita/controlloIva";
 import { htmlDocumentoContabile, type AziendaIntestazione } from "@/lib/contabilita/documentoContabile";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { neutralizeCsvFormula } from "@/lib/csvExport";
 import { formatCurrency } from "@/lib/formatters";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -90,7 +92,7 @@ export function FattureSenzaImporti({ anno, documenti, azienda }: {
   const esportaCsv = () => {
     const cella = (v: string | number | null | undefined) => {
       if (v === null || v === undefined) return "";
-      const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : String(v);
+      const testo = typeof v === "number" ? v.toFixed(2).replace(".", ",") : neutralizeCsvFormula(String(v));
       return /[";\n\r]/.test(testo) ? `"${testo.replace(/"/g, '""')}"` : testo;
     };
     const csv = [
@@ -106,17 +108,18 @@ export function FattureSenzaImporti({ anno, documenti, azienda }: {
   };
 
   return (
-    <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
+    <>
       {stampa && (
         <PrintPreviewModal open onOpenChange={(v) => { if (!v) setStampa(null); }} htmlContent={stampa}
           title={t("Fatture senza importi — anteprima di stampa")} fileName={nomeFile} soloPdf />
       )}
+      <AvvisoInRiga largo testo={<>{t("Da completare")} · {t("{n} fatture", { n: righe.length })}</>}>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-medium text-amber-900">
+        <div className="min-w-0 flex-1 basis-full">
+          <p className="font-semibold">
             {t("{n} fatture col solo totale ({mesi}): la loro IVA non è nei registri", { n: righe.length, mesi: mesiInLettere(righe.map((r) => r.data)) })}
           </p>
-          <p className="text-xs text-amber-800">
+          <p className="text-xs text-muted-foreground">
             {t("{emesse} emesse e {ricevute} ricevute · {totEmesse} e {totRicevute} di totali documento, senza imponibile né imposta", {
               emesse, ricevute: righe.length - emesse,
               totEmesse: formatCurrency(totali.emesse), totRicevute: formatCurrency(totali.ricevute),
@@ -135,7 +138,7 @@ export function FattureSenzaImporti({ anno, documenti, azienda }: {
         <button type="button" onClick={esportaCsv} className="text-xs text-primary hover:underline">{t("Esporta CSV")}</button>
       </div>
       {aperto && (
-        <div className="mt-3 max-h-80 overflow-auto rounded-lg border bg-white">
+        <div className="max-h-80 overflow-auto rounded-lg border bg-card">
           <table className="w-full text-sm">
             <thead className="sticky top-0 bg-muted/60 text-left text-xs uppercase text-muted-foreground">
               <tr>
@@ -157,6 +160,7 @@ export function FattureSenzaImporti({ anno, documenti, azienda }: {
           </table>
         </div>
       )}
-    </div>
+      </AvvisoInRiga>
+    </>
   );
 }

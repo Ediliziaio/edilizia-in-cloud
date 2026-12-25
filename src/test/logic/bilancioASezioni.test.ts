@@ -47,6 +47,26 @@ describe("Bilancio a sezioni contrapposte", () => {
     const html = htmlBilancioSezioni({ azienda: { ragione_sociale: "Prova" } as never, bilancio: b, periodo: "Esercizio 2026" });
     for (const t of ["ATTIVO", "PASSIVO E NETTO", "COSTI", "RICAVI", "Utile dell'esercizio", "1.500,00"]) expect(html).toContain(t);
   });
+  it("un saldo di segno contrario passa dall'altro lato, sotto il suo mastro, e il pareggio resta", () => {
+    const piano = [
+      { ...conto("m-liq", "06", "Disponibilità liquide", "attivo", null, false) },
+      { ...conto("ban", "06.01", "Banca", "attivo", "m-liq"), voce_cee: "C.IV.1" },
+      { ...conto("m-deb", "13", "Debiti", "passivo", null, false) },
+      { ...conto("for", "13.04", "Fornitori", "passivo", "m-deb"), voce_cee: "D.7" },
+      { ...conto("cap", "10.01", "Capitale sociale", "passivo"), voce_cee: "A.I" },
+    ];
+    const s = bilancioASezioni(saldiPerConto([
+      scrittura("a", [["ban", 100, 0], ["cap", 0, 100]]),
+      scrittura("b", [["for", 400, 0], ["ban", 0, 400]]),
+    ], piano), piano);
+    expect(s.attivo.mastri).toEqual([{ codice: "13", descrizione: "Debiti", totale: 400, contrario: true, conti: [{ codice: "13.04", descrizione: "Fornitori", importo: 400 }] }]);
+    // Il mastro dell'altro lato sta in fondo, prima solo dei conti senza mastro.
+    expect(s.passivo.mastri.map((m) => [m.descrizione, m.totale, !!m.contrario])).toEqual([["Disponibilità liquide", 300, true], ["Senza mastro", 100, false]]);
+    expect([s.attivo.totale, s.passivo.totale, s.differenzaPatrimoniale]).toEqual([400, 400, 0]);
+    const html = htmlBilancioSezioni({ azienda: { ragione_sociale: "Prova" } as never, bilancio: s, periodo: "Prova" });
+    expect(html).toContain("Disponibilità liquide — a debito");
+    expect(html).toContain("Debiti — a credito");
+  });
   it("sintetizza i soggetti mantenendo distinti i fornitori Italia ed estero", () => {
     const piano = [conto("italia","2010","FORNITORI ITALIA","passivo",null,false),conto("estero","2012","FORNITORI ESTERO","passivo",null,false),
       conto("a","201000001","Fornitore Alfa","passivo","italia"),conto("b","201000002","Fornitore Beta","passivo","italia"),conto("c","201200001","Fornitore Gamma","passivo","estero")];

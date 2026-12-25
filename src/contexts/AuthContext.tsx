@@ -24,7 +24,8 @@ import { quandoSiRiapre } from "@/lib/sicurezza/accessiBloccati";
 import { credenzialiNonValide } from "@/lib/auth/erroriLogin";
 import { erroreImpersonazione } from "@/lib/auth/erroreImpersonazione";
 import { registraContattoSenzaAzienda, segnalaAccountSenzaAzienda } from "@/lib/auth/accountSenzaAzienda";
-import { avvisaAltreSchede } from "@/lib/auth/aziendaServer";
+import { APERTURA_PAGINA_MS, aperturaSulServer, ripresoDaPrima } from "@/lib/aperturaPagina";
+import { avvisaAltreSchede, sceltaFermaDaPrima } from "@/lib/auth/aziendaServer";
 import { avviaIntervalloVisibile } from "@/lib/intervalloVisibile";
 import { isNative } from "@/lib/mobile/platform";
 
@@ -213,6 +214,22 @@ function writeMultiCompanyAccessCache(userId: string, accesses: MultiCompanyAcce
   }
 }
 
+const chiaveScelta = (userId: string | undefined, companyId: string | null) => `${userId ?? ""}:${companyId ?? ""}`;
+
+/** L'azienda scelta com'è scritta sul server; `null` anche quando non si riesce a leggerla. */
+async function leggiSceltaSulServer(userId: string) {
+  try {
+    const { data, error } = await supabase
+      .from("active_company_selection")
+      .select("company_id, updated_at")
+      .eq("user_id", userId)
+      .maybeSingle();
+    return error ? null : data;
+  } catch {
+    return null;
+  }
+}
+
 function clearMultiCompanySession() {
   try {
     sessionStorage.removeItem(MULTI_COMPANY_KEY);
@@ -237,6 +254,29 @@ function isAbortLikeError(error: unknown): boolean {
     err.code === "20" ||
     (err.message?.toLowerCase().includes("abort") ?? false)
   );
+}
+
+async function leggiSessioneConScadenza() {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      supabase.auth.getSession(),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("getSession timeout")), 10_000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Solo l'esito del rinnovo della sessione corrente è definitivo.
+// Un JWT scaduto, un 403 di una risorsa o una rete lenta non bastano.
+function rinnovoRifiutato(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "session_expired" || code === "session_not_found" ||
+    code === "refresh_token_not_found" || code === "refresh_token_already_used" ||
+    isInvalidRefreshTokenError(error);
 }
 
 function isInvalidRefreshTokenError(error: unknown): boolean {
@@ -400,6 +440,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setMultiCompanyRevision(revision => revision + 1);
   }, []);
   const multiCompanyObj = multiCompanyState.selectedCompany;
+  // Per chi e su quale azienda questa scheda sa di avere il server allineato, e chi
+  // ci sta lavorando adesso: l'allineamento dell'apertura o un cambio d'azienda. Chi
+  // viene sostituito se ne accorge e si ferma, invece di riscrivere la scelta di
+  // prima sopra quella nuova.
+  const sceltaAllineataRef = useRef<string | null>(null);
+  const sceltaInCorsoRef = useRef<{ chiave: string; cambio: boolean } | null>(null);
 
   const recoverInvalidAuthSession = useCallback((source: string, error?: unknown) => {
     logger.warn(`[auth] ${source}: sessione locale Supabase non valida, pulizia token stale`, error);
@@ -662,19 +708,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Claim a generation slot so we can detect if SIGNED_IN fires while we wait.
     const myGen = ++authGenRef.current;
     try {
-      // Race getSession against a 10s timeout to avoid infinite spinner
-      // when the auto-refresh network request hangs (e.g. expired token + flaky network).
-      // Memory-leak fix: cancella il timer se getSession vince il race, altrimenti il
-      // timer continua a girare per 10s e a rilanciare reject su una Promise.race già
-      // settled — handle leakato fino al firing.
-      let getSessionTimerId: ReturnType<typeof setTimeout> | undefined;
-      const sessionResult = await Promise.race([
-        supabase.auth.getSession()
-          .finally(() => { if (getSessionTimerId) clearTimeout(getSessionTimerId); }),
-        new Promise<never>((_, reject) => {
-          getSessionTimerId = setTimeout(() => reject(new Error("getSession timeout")), 10_000);
-        }),
-      ]);
+      const sessionResult = await leggiSessioneConScadenza();
 
       // If a SIGNED_IN / TOKEN_REFRESHED event fired while we were waiting,
       // that handler already set the correct state — do not override it.
@@ -755,7 +789,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       // Anche un errore può arrivare dopo un evento auth più recente.
       if (myGen !== authGenRef.current) return;
-      if (isInvalidRefreshTokenError(err)) {
+      if (rinnovoRifiutato(err)) {
         recoverInvalidAuthSession("refreshAuth", err);
         return;
       }
@@ -859,6 +893,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Al rientro del mattino il token breve può essere scaduto: Supabase
         // rinnova l'accesso prima di INITIAL_SESSION, e la rete può impiegare
         // più di 8 s. Si resta in verifica, senza invalidare l'evento atteso.
+        verificaIniziale();
         logger.warn("[auth] INITIAL_SESSION in ritardo: sessione ancora in verifica");
         captureVelocityError("auth.bootstrap_session_pending", new Error("Initial session verification timeout"), {
           timeoutMs: AUTH_INITIAL_SESSION_WATCHDOG_MS,
@@ -890,13 +925,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // ritorno della rete. refreshAuth rilegge la sessione corrente e
     // non programma altri cicli se il problema persiste.
     let annullaRipresa = () => {};
-    const programmaRipresa = (generazione: number) => {
+    const programmaRipresa = (generazione: number, verifica = refreshAuth) => {
       if (generazione !== authGenRef.current) return;
       annullaRipresa();
       const riprendi = () => {
         if (navigator.onLine === false) return;
         annullaRipresa();
-        if (generazione === authGenRef.current) void refreshAuth();
+        if (generazione === authGenRef.current) void verifica();
       };
       const timer = window.setTimeout(riprendi, 5_000);
       annullaRipresa = () => {
@@ -904,6 +939,33 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         window.removeEventListener("online", riprendi);
       };
       window.addEventListener("online", riprendi);
+    };
+
+    // Se il browser conserva una sessione ma il bootstrap non conclude,
+    // prova una volta sola fuori dal lock. Un evento più recente prevale.
+    let tentativoIniziale = false;
+    const verificaIniziale = () => {
+      if (tentativoIniziale || authSettled || hasValidCrossSubdomainHandoff) return;
+      tentativoIniziale = true;
+      const generazione = authGenRef.current;
+      programmaRipresa(generazione, async () => {
+        if (authSettled) return;
+        try {
+          const { data, error } = await leggiSessioneConScadenza();
+          if (generazione !== authGenRef.current || authSettled) return;
+          if (error) throw error;
+          // Riusa lo stesso percorso di inizializzazione di identità, cache e ruoli.
+          if (data.session?.user) gestisciEventoAuth("INITIAL_SESSION", data.session);
+          else if (!sessioneSalvataPresente()) gestisciEventoAuth("SIGNED_OUT", null);
+        } catch (error) {
+          if (generazione !== authGenRef.current || authSettled) return;
+          if (rinnovoRifiutato(error)) {
+            settleAuthBootstrap();
+            recoverInvalidAuthSession("initialSession", error);
+          }
+          // Per gli errori temporanei restano disponibili il rinnovo SDK e Riprova.
+        }
+      });
     };
 
     // Corpo dell'evento auth, eseguito FUORI dal lock interno di supabase-js.
@@ -1179,6 +1241,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // Supabase può emettere INITIAL_SESSION:null dopo un errore di
             // rete senza rimuovere la sessione salvata. Si attende il rinnovo
             // o un SIGNED_OUT esplicito; lo storage non concede l'accesso.
+            verificaIniziale();
             logger.info("INITIAL_SESSION null con sessione da ripristinare — accesso ancora in verifica");
             return;
           }
@@ -1187,6 +1250,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // stop the spinner immediately instead of waiting for refreshAuth().
           // SIGNED_OUT invalidates any in-flight SIGNED_IN fetch.
           authGenRef.current++;
+          resolvedRoleRef.current = null;
 
           setState({
             user: null,
@@ -1221,15 +1285,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (event === "SIGNED_OUT" || (nextIdentity && nextIdentity !== queryIdentityRef.current)) {
         try { pulisciAltriAttori(event === "SIGNED_OUT" ? null : nextIdentity); } catch { /* Il deposito non deve impedire logout o cambio identità. */ }
         const previousIdentity = queryIdentityRef.current;
+        resolvedRoleRef.current = null;
+        annullaRipresa();
+        invalidaCaricamentiAuth();
+        if (previousIdentity && nextIdentity && previousIdentity !== nextIdentity) {
+          setState({ user: null, profile: null, role: null, userRoles: [], company: null, isLoading: true });
+          setIsImpersonationReady(false);
+          setImpersonatedCompanyId(null);
+          setImpersonationToken(null);
+          setImpersonatedCompany(null);
+        }
         if (isNative && previousIdentity) {
           void import("@/lib/mobile/fileCache").then(({ svuotaCacheDocumenti }) => svuotaCacheDocumenti()).catch(() => {});
         }
         queryClient.clear();
+        sceltaAllineataRef.current = null;
         bindQueryCacheIdentity(nextIdentity);
         queryIdentityRef.current = nextIdentity;
         if (event === "SIGNED_OUT") {
-          annullaRipresa();
-          invalidaCaricamentiAuth();
           void removeIdentityQueryCache(previousIdentity).catch(() => {});
         }
       }
@@ -1240,7 +1313,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         _cachedAccessToken = null;
         _cachedRefreshToken = null;
       }
-      setTimeout(() => { void processAuthEvent(event, session); }, 0);
+      setTimeout(() => {
+        if (nextIdentity && nextIdentity !== queryIdentityRef.current) return;
+        void processAuthEvent(event, session);
+      }, 0);
     };
     const { data: { subscription } } = supabase.auth.onAuthStateChange(gestisciEventoAuth);
 
@@ -1947,6 +2023,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const precedenteId = selectedMultiCompanyId ?? null;
     const precedenteAzienda: Company | null =
       multiCompanyAccesses.find(a => a.company_id === precedenteId)?.company ?? null;
+    const cambio = { chiave: chiaveScelta(state.user?.id, companyId), cambio: true };
+    sceltaInCorsoRef.current = cambio;
     setMultiCompanyState(prev => {
       return { ...prev, selectedId: companyId, selectedCompany: found?.company || null };
     });
@@ -1966,6 +2044,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (e) {
       erroreCambio = e;
     }
+    // Nel frattempo ha scelto un'altra azienda, o è uscito: questo cambio non conta più.
+    if (sceltaInCorsoRef.current !== cambio) return;
+    sceltaInCorsoRef.current = null;
+    // Un tempo scaduto non dice se il server ha cambiato lo stesso: si ricontrolla.
+    sceltaAllineataRef.current = erroreCambio ? null : cambio.chiave;
 
     if (erroreCambio) {
       console.error("[multi-company] set_active_company fallita", erroreCambio);
@@ -1982,7 +2065,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    queryClient.clear();
+    // reset e non clear: la pagina ha già cominciato a leggere mentre il server aveva
+    // ancora l'azienda di prima, e clear non lo dice a chi è a schermo. Un riquadro che
+    // non si ridisegna da solo restava coi dati dell'altra azienda.
+    void queryClient.resetQueries();
     avvisaAltreSchede();
     toast.success("Azienda cambiata", {
       description: found.company?.name ?? "Il contesto aziendale è stato aggiornato.",
@@ -2041,38 +2127,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     ? impersonatedCompany
     : multiCompanyObj ?? state.company;
 
-  // Sincronizza la selezione multi-azienda col DB al ripristino di sessione (reload,
-  // nuova scheda): la selezione vive in sessionStorage lato client, ma get_effective_company_id()
-  // (usata nelle RLS) legge active_company_selection. Alla prima disponibilità di utente+accessi
-  // allineiamo il DB alla selezione ripristinata (o la azzeriamo → azienda primaria) e invalidiamo.
-  const activeCompanySyncedRef = useRef(false);
+  // Allinea il server alla scelta di questa scheda (reload, nuova scheda): la scelta
+  // vive in sessionStorage, ma get_effective_company_id(), usata nelle regole di
+  // accesso, legge active_company_selection. Ci passano tutti, anche chi ha una sola
+  // azienda: fra gli accessi c'è sempre quella del profilo.
+  //
+  // Fino al 24/12/2026 si scriveva e si rileggeva tutto a ogni apertura, e ogni
+  // pagina si leggeva due volte. Adesso prima si guarda. Se il server era già su
+  // quest'azienda da prima dell'apertura, le letture già partite sono buone: si
+  // aggiornano solo i dati ripresi dalla memoria del browser, che dopo un F5 devono
+  // essere freschi. Se la dice giusta ma è appena cambiata non si riscrive, perché
+  // la farebbe sembrare appena cambiata anche alle altre schede; si rilegge e basta.
   useEffect(() => {
-    if (activeCompanySyncedRef.current) return;
-    if (!state.user?.id || isImpersonating) return;
-    if (multiCompanyAccesses.length === 0) return; // solo utenti realmente multi-azienda
-    activeCompanySyncedRef.current = true;
-    (async () => {
-      // Anche qui `supabase.rpc()` non solleva: senza guardare `error` un
-      // fallimento restava muto e le policy continuavano a rispondere per
-      // l'azienda del profilo mentre a schermo c'era l'altra.
-      let erroreSync: unknown = null;
-      try {
-        const { error } = await supabase.rpc("set_active_company", { p_company_id: selectedMultiCompanyId ?? null });
-        if (error) erroreSync = error;
-      } catch (e) {
-        erroreSync = e;
+    const userId = state.user?.id;
+    if (!userId || isImpersonating || multiCompanyAccesses.length === 0) {
+      sceltaInCorsoRef.current = null; // un controllo a metà si ferma: lo rifà il giro dopo
+      return;
+    }
+    const chiave = chiaveScelta(userId, selectedMultiCompanyId);
+    const inCorso = sceltaInCorsoRef.current;
+    if (inCorso?.cambio || inCorso?.chiave === chiave || sceltaAllineataRef.current === chiave) return;
+    const questo = { chiave, cambio: false };
+    sceltaInCorsoRef.current = questo;
+    const superato = () => sceltaInCorsoRef.current !== questo;
+    void (async () => {
+      const riga = await leggiSceltaSulServer(userId);
+      if (superato()) return;
+
+      if (riga?.company_id !== selectedMultiCompanyId) {
+        // Anche qui `supabase.rpc()` non solleva: senza guardare `error` un
+        // fallimento restava muto e le policy continuavano a rispondere per
+        // l'azienda del profilo mentre a schermo c'era l'altra.
+        let erroreSync: unknown = null;
+        try {
+          const { error } = await supabase.rpc("set_active_company", { p_company_id: selectedMultiCompanyId ?? null });
+          if (error) erroreSync = error;
+        } catch (e) {
+          erroreSync = e;
+        }
+        if (superato()) return;
+
+        if (erroreSync) {
+          console.error("[multi-company] sync selezione attiva fallita", erroreSync);
+          // Si riprova al prossimo giro invece di restare disallineati per sempre.
+          sceltaInCorsoRef.current = null;
+          toast.error("Azienda attiva non allineata", {
+            description: "Ricarica la pagina: i dati potrebbero essere quelli dell'altra azienda.",
+          });
+          return;
+        }
       }
 
-      if (erroreSync) {
-        console.error("[multi-company] sync selezione attiva fallita", erroreSync);
-        // Si riprova al prossimo giro invece di restare disallineati per sempre.
-        activeCompanySyncedRef.current = false;
-        toast.error("Azienda attiva non allineata", {
-          description: "Ricarica la pagina: i dati potrebbero essere quelli dell'altra azienda.",
-        });
-        return;
+      sceltaInCorsoRef.current = null;
+      sceltaAllineataRef.current = chiave;
+      if (sceltaFermaDaPrima(riga, selectedMultiCompanyId, aperturaSulServer())) {
+        void queryClient.invalidateQueries({ predicate: (query) => ripresoDaPrima(query.state, APERTURA_PAGINA_MS) });
+      } else {
+        // reset e non invalidate: quello che c'è a schermo può essere dell'altra
+        // azienda. invalidate lo lascia lì finché non arriva la rilettura (per sempre,
+        // se non riesce) e non rifà le prime letture ancora in corso.
+        void queryClient.resetQueries();
       }
-      queryClient.invalidateQueries();
     })();
   }, [state.user?.id, isImpersonating, multiCompanyAccesses.length, selectedMultiCompanyId, queryClient]);
 

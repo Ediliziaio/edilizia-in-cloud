@@ -1,10 +1,9 @@
 import { FreeMetrics } from "@/components/billing/FreeMetrics";
 import { Fragment, useEffect, useState, useMemo } from "react";
-import { RigaRiepilogo } from "@/components/admin/fatturato/AreaUI";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -12,16 +11,24 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Plus, Edit, Loader2, Package, Users, HardDrive, ClipboardList, Euro, RefreshCw, AlertCircle, Building2, TrendingUp, ExternalLink, Trash2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Plus, Edit, Loader2, Package, Users, RefreshCw, AlertCircle, Building2, TrendingUp, ExternalLink, Trash2, MoreHorizontal, Power, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { ALL_MODULES } from "@/lib/adminConstants";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { getCompanyMonthlyRevenue, isRevenueEligibleCompany } from "@/lib/adminRevenue";
 import { DeletePlanDialog } from "@/components/admin/plan/DeletePlanDialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 
 interface PlanForm {
@@ -135,6 +142,7 @@ export default function SubscriptionPlans() {
   const [daDisattivare, setDaDisattivare] = useState<{ id: string; name: string } | null>(null);
   const [form, setForm] = useState<PlanForm>(emptyForm);
   const [featuresText, setFeaturesText] = useState("");
+  const [aperti, setAperti] = useState<ReadonlySet<string>>(new Set());
   // v8.6.77 — tri-state per ogni feature flag (disabled / preview / enabled)
   type PlanFeatureAccess = "disabled" | "preview" | "enabled";
   const [featureEdits, setFeatureDefaults] = useState<Record<string, PlanFeatureAccess>>({});
@@ -564,11 +572,9 @@ export default function SubscriptionPlans() {
     }
   };
 
-  // `displayLimit` è la versione con glifo ∞ usata nelle card; la variante
-  // "Illimitati" testuale era duplicata e non referenziata — rimossa per
-  // restare in linea con §8 (no dead code).
-  const displayLimit = (val: number) => val === -1 ? '∞ Illimitati' : val.toString();
-  const displayStorage = (mb: number) => mb >= 1024 ? `${Math.round(mb / 1024)} GB` : `${mb} MB`;
+  const limite = (val: number) => (val === -1 ? "Illimitati" : val.toLocaleString("it-IT"));
+  const spazio = (mb: number) => mb >= 1024 ? `${Math.round(mb / 1024)} GB` : `${mb} MB`;
+  const prova = (giorni: number | null) => ((giorni ?? 31) === 0 ? "Per sempre" : `${giorni ?? 31} giorni`);
 
   if (!saPermissions.can_manage_plans) return <AccessDenied />;
 
@@ -580,215 +586,145 @@ export default function SubscriptionPlans() {
     );
   }
 
-  if (isError) {
-    return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-bold text-foreground">Piani Tariffari</h1>
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="flex items-center justify-between">
-            <span>Errore nel caricamento dei piani tariffari.</span>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" />
-              Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
+  if (isError) return (
+    <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+      <AlertCircle className="h-4 w-4 shrink-0" /><span className="flex-1">Errore nel caricamento dei piani tariffari.</span>
+      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => refetch()}><RefreshCw />Riprova</Button>
+    </div>
+  );
+
+  // Attivi prima, disattivati dopo sotto un'intestazione propria.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const righe = [...((plans ?? []) as any[])].sort((a, b) => Number(!!b.is_active) - Number(!!a.is_active)).map((plan) => {
+    const usage: PlanUsageStats = { ...emptyUsage, assignedCompanies: companyCounts?.[plan.id] ?? 0, ...(planRevenue[plan.id] ?? {}) };
+    // Solo i moduli inclusi: elencare anche gli altri li faceva sembrare compresi.
+    const moduli = ALL_MODULES.filter((mod) => Array.isArray(plan.included_modules) && plan.included_modules.includes(mod.key));
+    const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
+    return { plan, usage, moduli, features };
+  });
+  const primoDisattivo = righe.find(({ plan }) => !plan.is_active)?.plan.id;
+  type Riga = (typeof righe)[number];
+
+  const menu = ({ plan }: Riga) => (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Azioni sul piano ${plan.name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => navigate(`/admin/piani/${plan.id}`)}><ExternalLink className="mr-2 h-4 w-4" />Dettaglio</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => openEdit(plan)}><Edit className="mr-2 h-4 w-4" />Modifica</DropdownMenuItem>
+        <DropdownMenuItem disabled={toggleActiveMutation.isPending} onClick={() => plan.is_active
+          ? setDaDisattivare({ id: plan.id, name: plan.name })
+          : toggleActiveMutation.mutate({ id: plan.id, is_active: true })}>
+          <Power className="mr-2 h-4 w-4" />{plan.is_active ? "Disattiva" : "Attiva"}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDeleteTarget({ id: plan.id, name: plan.name, slug: plan.slug })}><Trash2 className="mr-2 h-4 w-4" />Elimina</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  /** Ciò che non sta in una colonna: descrizione, moduli e voci del piano. */
+  const dentro = ({ plan, moduli, features }: Riga) => (
+    <div className="space-y-1.5 whitespace-normal text-sm">
+      <p className="text-muted-foreground">{plan.description || plan.slug}</p>
+      <p><b className="font-medium">Moduli:</b> {moduli.length ? moduli.map((m) => m.label).join(", ") : <span className="text-muted-foreground">nessun modulo core — piano solo CRM/Marketing/feature</span>}</p>
+      {features.length > 0 && <p><b className="font-medium">Comprende:</b> {features.join(" · ")}</p>}
+    </div>
+  );
+  const tinta = (attivo: boolean) => (attivo ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground");
 
   return (
-    <div className="space-y-4 md:space-y-6">
-      {/* Titolo e sottotitolo li dà già l'hub Fatturato (unico punto d'accesso): qui solo le azioni. */}
-      <div className="flex items-center justify-between gap-2">
-        <p className="hidden text-sm text-muted-foreground sm:block">
-          Prima i piani attivi, poi quelli disattivati. Ogni scheda dice quante aziende lo usano e quanto rende.
-        </p>
-        <Button onClick={openCreate} className="flex-1 sm:flex-none">
-          <Plus className="h-4 w-4 mr-2" />
-          Nuovo piano
-        </Button>
-      </div>
+    <>
+      <ComandiPagina nuovo={{ etichetta: "Nuovo piano", breve: "Piano", onClick: openCreate }} />
 
       {import.meta.env.VITE_FREE_SIGNUP === "true" && <FreeMetrics />}
-      {/* Numeri che contano, densi anche da telefono. */}
-      <RigaRiepilogo
-        voci={[
-          { etichetta: "Piani attivi", icona: Package, valore: stats.activePlans, dettaglio: `${stats.inactivePlans} disattivi su ${stats.totalPlans}` },
-          { etichetta: "Aziende con accesso", icona: Building2, valore: stats.subscribedCompanies },
-          { etichetta: "Aziende paganti", icona: Users, valore: stats.payingCompanies, tono: "buono" },
-          { etichetta: "MRR pagante", icona: TrendingUp, valore: formatCurrency(stats.paidMrr), tono: "buono" },
-        ]}
-      />
+      <NumeriPagina titolo="Piani" icona={Package} numeri={[
+        { nome: "Attivi", valore: stats.activePlans, dettaglio: `${stats.inactivePlans} disattivi su ${stats.totalPlans}` },
+        { nome: "Aziende con accesso", icona: Building2, valore: stats.subscribedCompanies },
+        { nome: "Aziende paganti", icona: Users, valore: stats.payingCompanies },
+        { nome: "MRR pagante", icona: TrendingUp, valore: formatCurrency(stats.paidMrr) },
+      ]} />
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-        {plans?.length === 0 && (
-          <Card className="col-span-full">
-            <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-              <Package className="h-10 w-10 text-muted-foreground" />
-              <div>
-                <h2 className="font-semibold">Nessun piano configurato</h2>
-                <p className="text-sm text-muted-foreground">Crea il primo piano tariffario per abilitarlo in piattaforma.</p>
-              </div>
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                Nuovo Piano
-              </Button>
-            </CardContent>
-          </Card>
-        )}
-        {/* Attivi prima, disattivati dopo sotto un'intestazione propria. */}
-        {[...(plans ?? [])].sort((a: any, b: any) => Number(!!b.is_active) - Number(!!a.is_active)).map((plan: any, idx: number, ordinati: any[]) => {
-          const primoDisattivo = !plan.is_active && (idx === 0 || ordinati[idx - 1]?.is_active);
-          const features = Array.isArray(plan.features) ? (plan.features as string[]) : [];
-          const usage: PlanUsageStats = {
-            ...emptyUsage,
-            assignedCompanies: companyCounts?.[plan.id] ?? 0,
-            ...(planRevenue[plan.id] ?? {}),
-          };
-          return (
-            <Fragment key={plan.id}>
-            {primoDisattivo && (
-              <h2 className="col-span-full pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Piani disattivati</h2>
-            )}
-            <Card className={`relative ${!plan.is_active ? "opacity-60" : ""}`}>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle className="text-xl">{plan.name}</CardTitle>
-                  <Badge variant={plan.is_active ? "default" : "secondary"}>
-                    {plan.is_active ? "Attivo" : "Disattivo"}
-                  </Badge>
-                  {plan.price_monthly === 0 && (
-                    <Badge variant="outline" className="border-green-500 text-green-600">Gratis</Badge>
-                  )}
-                </div>
-                <CardDescription>{plan.description || plan.slug}</CardDescription>
-                {usage.assignedCompanies > 0 && (
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    <Badge variant="secondary" className="w-fit gap-1">
-                      <Building2 className="h-3 w-3" />
-                      {usage.assignedCompanies} assegnate
-                    </Badge>
-                    <Badge variant={usage.payingCompanies > 0 ? "default" : "outline"} className="w-fit gap-1">
-                      <Users className="h-3 w-3" />
-                      {usage.payingCompanies} paganti
-                    </Badge>
-                    {usage.complimentaryCompanies > 0 && (
-                      <Badge variant="outline" className="w-fit text-amber-700 border-amber-300">
-                        {usage.complimentaryCompanies} accessi non paganti
-                      </Badge>
-                    )}
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        {righe.length === 0 ? (
+          <StatoVuoto icona={Package} titolo="Nessun piano configurato" testo="Crea il primo piano tariffario per abilitarlo in piattaforma."
+            azione={<Button variant="outline" size="sm" onClick={openCreate}><Plus className="mr-1 h-4 w-4" />Nuovo piano</Button>} />
+        ) : (
+          <>
+            <ul className="divide-y md:hidden">
+              {righe.map((r) => (
+                <li key={r.plan.id} className="space-y-1 px-3 py-2.5">
+                  <div className="flex items-center gap-2">
+                    <button type="button" className="min-w-0 flex-1 truncate text-left text-sm font-semibold" onClick={() => navigate(`/admin/piani/${r.plan.id}`)}>{r.plan.name}</button>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(r.plan.price_monthly)}<span className="font-normal text-muted-foreground">/mese</span></span>
+                    {menu(r)}
                   </div>
-                )}
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Prices */}
-                <div className="flex items-baseline gap-1">
-                  <Euro className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-3xl font-bold">{formatCurrency(plan.price_monthly)}</span>
-                  <span className="text-muted-foreground">/mese</span>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {formatCurrency(plan.price_yearly)}/anno
-                </p>
-                {usage.assignedCompanies > 0 && (
                   <p className="text-xs text-muted-foreground">
-                    MRR pagante del piano: <span className="font-medium text-foreground">{formatCurrency(usage.paidMrr)}</span>
+                    <span className={tinta(r.plan.is_active)}>{r.plan.is_active ? "Attivo" : "Disattivo"}</span> · {formatCurrency(r.plan.price_yearly)}/anno · {r.usage.assignedCompanies} assegnate · {r.usage.payingCompanies} paganti
+                    {r.usage.complimentaryCompanies > 0 && <> · {r.usage.complimentaryCompanies} accessi non paganti</>} · MRR {formatCurrency(r.usage.paidMrr)}
                   </p>
-                )}
-
-                {/* Limits */}
-                <div className="space-y-2 pt-2 border-t">
-                  <div className="flex items-center gap-2 text-sm">
-                    <ClipboardList className="h-4 w-4 text-muted-foreground" />
-                    <span>{displayLimit(plan.max_orders)} ordini</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{displayLimit(plan.max_users)} utenti</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <HardDrive className="h-4 w-4 text-muted-foreground" />
-                    <span>{displayStorage(plan.max_storage_mb)} storage</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm">
-                    <RefreshCw className="h-4 w-4 text-muted-foreground" />
-                    <span>{(plan.trial_days ?? 31) === 0 ? "Per sempre (no scadenza)" : `${plan.trial_days ?? 31} giorni trial`}</span>
-                  </div>
-                </div>
-
-                {/* Included Modules — mostriamo SOLO gli inclusi: la lista
-                    completa con outline faceva sembrare inclusi anche i moduli
-                    esclusi (es. piano Marketing con zero moduli core). */}
-                <div className="flex flex-wrap gap-1.5 pt-2 border-t">
-                {(() => {
-                    const modules = plan.included_modules as string[] | null;
-                    const inclusi = ALL_MODULES.filter((mod) => Array.isArray(modules) && modules.includes(mod.key));
-                    if (inclusi.length === 0) {
-                      return (
-                        <span className="text-xs text-muted-foreground italic">
-                          Nessun modulo core — piano solo CRM/Marketing/feature
-                        </span>
-                      );
-                    }
-                    return inclusi.map((mod) => (
-                      <Badge key={mod.key} variant="default" className="text-xs gap-1">
-                        <mod.icon className="h-3 w-3" />
-                        {mod.label}
-                      </Badge>
-                    ));
-                  })()}
-                </div>
-
-                {/* Features */}
-                {features.length > 0 && (
-                  <div className="space-y-1 pt-2 border-t">
-                    {features.map((f, i) => (
-                      <p key={i} className="text-sm flex items-center gap-2">
-                        <span className="text-primary">✓</span> {f}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {/* Actions */}
-                <div className="flex gap-2 pt-2 border-t flex-wrap">
-                  <Button variant="default" size="sm" className="flex-1 min-w-[110px]" onClick={() => navigate(`/admin/piani/${plan.id}`)}>
-                    <ExternalLink className="h-3 w-3 mr-1" />
-                    Dettaglio
-                  </Button>
-                  <Button variant="outline" size="sm" className="flex-1 min-w-[110px]" onClick={() => openEdit(plan)}>
-                    <Edit className="h-3 w-3 mr-1" />
-                    Modifica
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 min-w-[110px]"
-                    disabled={toggleActiveMutation.isPending}
-                    onClick={() => plan.is_active
-                      ? setDaDisattivare({ id: plan.id, name: plan.name })
-                      : toggleActiveMutation.mutate({ id: plan.id, is_active: true })}
-                  >
-                    {plan.is_active ? "Disattiva" : "Attiva"}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1 min-w-[110px] border-destructive/30 text-destructive hover:bg-destructive hover:text-destructive-foreground"
-                    onClick={() => setDeleteTarget({ id: plan.id, name: plan.name, slug: plan.slug })}
-                  >
-                    <Trash2 className="h-3 w-3 mr-1" />
-                    Elimina
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-            </Fragment>
-          );
-        })}
-      </div>
+                  <p className="text-xs text-muted-foreground">Ordini {limite(r.plan.max_orders).toLowerCase()} · utenti {limite(r.plan.max_users).toLowerCase()} · {spazio(r.plan.max_storage_mb)} · prova {prova(r.plan.trial_days).toLowerCase()}</p>
+                  <details className="text-xs"><summary className="cursor-pointer py-1 text-muted-foreground">Moduli e contenuto</summary>{dentro(r)}</details>
+                </li>
+              ))}
+            </ul>
+            <Table wrapperClassName="hidden md:block" className="[&_td]:px-2 [&_th]:px-2">
+              <TableHeader>
+                <TableRow className="whitespace-nowrap">
+                  <TableHead>Piano</TableHead>
+                  <TableHead>Stato</TableHead>
+                  <TableHead className="text-right">Al mese</TableHead>
+                  <TableHead className="text-right">All'anno</TableHead>
+                  <TableHead className="text-right">Assegnate</TableHead>
+                  <TableHead className="text-right">Paganti</TableHead>
+                  <TableHead className="text-right" title="Accessi attivi che non pagano">Non paganti</TableHead>
+                  <TableHead className="text-right">MRR pagante</TableHead>
+                  <TableHead className="text-right">Ordini</TableHead>
+                  <TableHead className="text-right">Utenti</TableHead>
+                  <TableHead className="text-right">Spazio</TableHead>
+                  <TableHead>Prova</TableHead>
+                  <TableHead className="text-right">Moduli</TableHead>
+                  <TableHead><span className="sr-only">Azioni</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {righe.map((r) => {
+                  const { plan, usage, moduli } = r;
+                  const aperto = aperti.has(plan.id);
+                  return (
+                    <Fragment key={plan.id}>
+                      {plan.id === primoDisattivo && <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={14} className="py-1.5 text-xs font-semibold">Piani disattivati</TableCell></TableRow>}
+                      <TableRow className="whitespace-nowrap">
+                        <TableCell className="py-1.5">
+                          <span className="flex items-center gap-1">
+                            <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-expanded={aperto} aria-label={`Moduli e contenuto del piano ${plan.name}`}
+                              onClick={() => setAperti((s) => { const n = new Set(s); if (!n.delete(plan.id)) n.add(plan.id); return n; })}>
+                              <ChevronRight className={cn("h-4 w-4 transition-transform", aperto && "rotate-90")} />
+                            </Button>
+                            <button type="button" className="max-w-48 truncate font-medium hover:underline" title={plan.name} onClick={() => navigate(`/admin/piani/${plan.id}`)}>{plan.name}</button>
+                          </span>
+                        </TableCell>
+                        <TableCell className={tinta(plan.is_active)}>{plan.is_active ? "Attivo" : "Disattivo"}</TableCell>
+                        <TableCell className="text-right font-medium tabular-nums">{plan.price_monthly === 0 ? "Gratis" : formatCurrency(plan.price_monthly)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatCurrency(plan.price_yearly)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{usage.assignedCompanies}</TableCell>
+                        <TableCell className="text-right tabular-nums">{usage.payingCompanies}</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", usage.complimentaryCompanies > 0 && "font-medium text-orange-700 dark:text-orange-300")}>{usage.complimentaryCompanies}</TableCell>
+                        <TableCell className="text-right tabular-nums">{formatCurrency(usage.paidMrr)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{limite(plan.max_orders)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{limite(plan.max_users)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{spazio(plan.max_storage_mb)}</TableCell>
+                        <TableCell>{prova(plan.trial_days)}</TableCell>
+                        <TableCell className="text-right tabular-nums" title={moduli.map((m) => m.label).join(", ") || "Nessun modulo core"}>{moduli.length}</TableCell>
+                        <TableCell className="py-1 text-right">{menu(r)}</TableCell>
+                      </TableRow>
+                      {aperto && <TableRow className="hover:bg-transparent"><TableCell colSpan={14} className="bg-muted/20 pl-12">{dentro(r)}</TableCell></TableRow>}
+                    </Fragment>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </>
+        )}
+      </CardContent></Card>
 
       {/* Dialog Create/Edit */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
@@ -935,7 +871,7 @@ export default function SubscriptionPlans() {
                     });
                     return Object.entries(byCategory).map(([cat, flags]) => (
                       <div key={cat} className="space-y-1">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground px-2 pt-2">
+                        <p className="text-xs font-semibold px-2 pt-2">
                           {cat}
                         </p>
                         {flags.map((flag) => {
@@ -946,7 +882,7 @@ export default function SubscriptionPlans() {
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
                                   <span className="text-sm font-medium truncate">{flag.name}</span>
-                                  {flag.is_beta && <Badge variant="outline" className="text-[9px] h-4 px-1 text-amber-600 border-amber-300">BETA</Badge>}
+                                  {flag.is_beta && <Badge variant="outline" className="text-[9px] h-4 px-1 text-orange-600 border-orange-300">BETA</Badge>}
                                 </div>
                                 {flag.description && <p className="text-xs text-muted-foreground truncate">{flag.description}</p>}
                               </div>
@@ -964,7 +900,7 @@ export default function SubscriptionPlans() {
                                   title={!supportsPreview ? "Questa funzione consuma API a pagamento — niente demo gratis" : "Modalità demo: UI visibile ma azioni bloccate"}
                                   onClick={() => setFeatureDefaults(prev => ({ ...prev, [flag.key]: "preview" }))}
                                   className={`px-2 py-0.5 text-[11px] rounded-sm transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
-                                    current === "preview" ? "bg-amber-200 text-amber-900 font-medium" : "text-muted-foreground hover:text-foreground"
+                                    current === "preview" ? "bg-orange-100 font-medium text-orange-800" : "text-muted-foreground hover:text-foreground"
                                   }`}
                                 >Demo</button>
                                 <button
@@ -1065,6 +1001,6 @@ export default function SubscriptionPlans() {
           if (!open) setDeleteTarget(null);
         }}
       />
-    </div>
+    </>
   );
 }

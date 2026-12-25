@@ -15,6 +15,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { LINGUE, linguaDa, type CodiceLingua, type Lingua } from "./lingue";
 import { decidiLingua, leggiSceltaDispositivo, scriviSceltaDispositivo, type ProfiloLingua } from "./sceltaLingua";
+import { impostaTraduttoreCorrente, italiano } from "./traduttore";
 import { caricaLocaleDateFns, DATE_FNS_ITALIANO, formatiPer, localeIntl, type Formati } from "./formati";
 // Arabo da destra a sinistra: margini e frecce girati solo sotto [dir="rtl"] (vedi il file).
 import "./rtlCampo.css";
@@ -213,6 +214,10 @@ export function LinguaCampoProvider({ children, rtl: rtlConsentito = true }: { c
     }
     return traduci(voci, testo, valori, rtl);
   }, [voci, rtl]);
+  useEffect(() => {
+    impostaTraduttoreCorrente(t);
+    return () => impostaTraduttoreCorrente(italiano);
+  }, [t]);
   const scegli = useCallback((nuovo: CodiceLingua) => {
     // Subito sul dispositivo (vale anche senza rete); la decisione si ricalcola e porta la scelta sul profilo.
     scriviSceltaDispositivo({ codice: nuovo, utente: idProfilo, quando: new Date().toISOString(), salvata: false });

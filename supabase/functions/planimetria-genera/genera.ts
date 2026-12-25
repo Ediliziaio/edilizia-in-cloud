@@ -10,7 +10,7 @@ import { validaQuoteOcrVani, type QuotaOcrVano } from "../../../shared/planimetr
 // se non regge, il secondo tentativo riceve gli errori nel prompt; se non regge
 // ancora, all'utente arriva una frase semplice, non la pianta rotta.
 
-import { applicaCateneQuote, controlliQuoteVani } from "./riscontroQuoteVani.ts";
+import { applicaCateneQuote, confrontaCateneTotali, togliAsseSommato, controlliQuoteVani } from "./riscontroQuoteVani.ts";
 import { avvisoFotoPiccola, dimensioniDaDataUrl } from "./dimensioniImmagine.ts";
 import { verificaApertureDocumento } from "./verificaAperture.ts";
 import { collegaControlliDocumento } from "./controlliDocumento.ts";
@@ -19,6 +19,7 @@ import { controllaGenerata, type ProblemaGenerazione } from "./controlloAI.ts";
 import { costruisciPiani, ErroreCostruzione } from "./costruisci.ts";
 import { estraiJson, leggiRispostaAI } from "./rispostaAI.ts";
 import { controllaScala, controllaSuperfici, pulisciLocali } from "./pulizia.ts";
+import { docciaDaConfermare, sigleComeAvvisi } from "./sigle.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { controllaDisposizione, type MisuraAttesa, type ProblemaDisposizione } from "../../../shared/planimetrie/controlloDisposizione.ts";
 import { riparaAccessiPianta } from "../../../shared/planimetrie/riparaAccessi.ts";
@@ -120,7 +121,7 @@ interface Lettura {
   nonLeggibile: string | null;
 }
 
-const scartiDaRivedere = (p: PiantaGenerata) => (p.generazione.aperture_da_rivedere ?? 0)
+const scartiDaRivedere = (p: PiantaGenerata) => (p.generazione.aperture_da_rivedere ?? 0) + (p.generazione.catene_da_rivedere?.length ?? 0)
   + (p.generazione.superfici_da_rivedere ?? []).reduce((tot, s) => tot + Math.abs(s.calcolata - s.scritta) / s.scritta, 0);
 
 function conservaSuperficiScritte(prima: PiantaGenerata, dopo: PiantaGenerata): PiantaGenerata {
@@ -141,7 +142,8 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   } catch {
     return { pianta: null, errori: [{ codice: "json", dettaglio: "La risposta non era un JSON valido." }], nonLeggibile: null };
   }
-  const letta = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
+  const risposto = leggiRispostaAI(grezza, req.ingresso === "documento" ? "immagine" : "metri");
+  const letta = req.ingresso === "schizzo" ? docciaDaConfermare(risposto) : risposto;
   const pulita = req.ingresso === "documento" || req.ingresso === "schizzo" ? pulisciLocali(letta) : { risposta: letta, scartati: [] as string[], rinominati: [] as string[] };
   const conAuto = req.ingresso === "documento" && req.autoRaster?.length
     ? associaAutoAlGarage(pulita.risposta, req.autoRaster)
@@ -149,10 +151,12 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
   // Rilievo di cantiere: le catene di quote si riscontrano a codice; i punti impianto valgono solo
   // dove il modello lavora in metri su un rilievo; lo stato di fatto solo se le foto ci sono davvero.
   const rilievo = req.ingresso === "schizzo" || req.ingresso === "rilievo";
-  const catene = rilievo ? applicaCateneQuote(conAuto) : { risposta: conAuto, note: [] as string[] };
-  const risposta = { ...catene.risposta,
-    punti_impianto: rilievo ? catene.risposta.punti_impianto : [],
-    stato_di_fatto: req.ingresso === "rilievo" && req.foto?.length ? catene.risposta.stato_di_fatto : null,
+  const asse = rilievo ? togliAsseSommato(conAuto) : { risposta: conAuto, note: [] as string[] };
+  const catene = rilievo ? applicaCateneQuote(asse.risposta) : { risposta: conAuto, note: [] as string[] };
+  const totali = rilievo ? confrontaCateneTotali(catene.risposta) : { risposta: catene.risposta, discordanze: [] as string[] };
+  const risposta = { ...totali.risposta,
+    punti_impianto: rilievo ? totali.risposta.punti_impianto : [],
+    stato_di_fatto: req.ingresso === "rilievo" && req.foto?.length ? totali.risposta.stato_di_fatto : null,
   };
   try {
     const costruita = costruisciPiani(risposta, {
@@ -161,9 +165,10 @@ function leggi(testo: string, req: RichiestaGenerazione): Lettura {
       altezzaImmagine: req.file?.altezza ?? null,
       sorgentePath: req.sorgentePath ?? null,
     });
-    const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : costruita;
+    const conControlli = ["documento", "schizzo"].includes(req.ingresso) ? collegaControlliDocumento(costruita, risposta) : sigleComeAvvisi(costruita);
     const g = req.ingresso === "documento" ? controllaScala(controllaSuperfici(conControlli)) : conControlli;
-    g.generazione.avvisi.push(...catene.note);
+    g.generazione.avvisi.push(...asse.note, ...catene.note, ...totali.discordanze);
+    if (totali.discordanze.length) g.generazione.catene_da_rivedere = totali.discordanze;
     const piccola = rilievo && req.file?.mime.startsWith("image/") ? avvisoFotoPiccola(req.file.foglio ?? dimensioniDaDataUrl(req.file.dataUrl), "foto dello schizzo") : null;
     if (piccola) g.generazione.avvisi.unshift(piccola);
     if (pulita.scartati.length) g.generazione.avvisi.push(`Ho tolto dalle stanze ciò che sembrava un arredo: ${pulita.scartati.slice(0, 6).join(", ")}.`);
@@ -262,6 +267,9 @@ export async function generaPlanimetria(
     try { r = await chiama(messaggi, n); } catch (e) {
       if (conDifetti) return consegnaConDifetti(conDifetti, false);
       if (daCompletare) return consegna(daCompletare, false);
+      // Anche una pianta con la scala dubbia o due stanze appena sovrapposte vale più di niente.
+      if (primaSospetta) return consegna(primaSospetta, false);
+      if (daSistemare) return consegnaDaSistemare(daSistemare);
       throw e;
     }
     const lettura = leggi(r.testo, req);
@@ -301,11 +309,13 @@ export async function generaPlanimetria(
       const tempoPerRileggere = !opzioni.tempoMassimoMs || ora() - inizio <= opzioni.tempoMassimoMs / 2;
       const apertureDaRivedere = lettura.pianta.generazione.aperture_da_rivedere ?? 0;
       const superficiDaRivedere = lettura.pianta.generazione.superfici_da_rivedere ?? [];
-      if ((apertureDaRivedere > 0 || superficiDaRivedere.length > 0) && n === 1 && tempoPerRileggere) {
+      const cateneDaRivedere = lettura.pianta.generazione.catene_da_rivedere ?? [];
+      if ((apertureDaRivedere > 0 || superficiDaRivedere.length > 0 || cateneDaRivedere.length > 0) && n === 1 && tempoPerRileggere) {
         daCompletare = lettura.pianta;
         messaggi.push({ role: "assistant", content: r.testo.slice(0, 30_000) });
         messaggi.push({ role: "user", content: promptCorrezione([
           ...(apertureDaRivedere > 0 ? [`${apertureDaRivedere} porte o finestre non si agganciano ai muri o si sovrappongono. Rileggi il documento: conserva solo le aperture realmente riconoscibili, elimina le ipotesi non visibili e non spostare un simbolo su un muro vicino per farlo tornare. Per le sole aperture confermate metti gli estremi sul loro muro, senza sovrapporre vani diversi. Conserva le stanze e le loro misure.`] : []),
+          ...cateneDaRivedere.slice(0, 4).map((c) => `${c} Rileggi le quote della parete: l'asse di un sanitario scritto dentro un tratto non è un altro tratto. Se le catene del foglio non tornano davvero fra loro, tieni misure_lette false e dillo.`),
           ...superficiDaRivedere.slice(0, 6).map((s) => `La stanza «${s.nome}» ha ${s.scritta} m² scritti sul foglio ma il contorno produce ${s.calcolata} m². Rileggi il filo interno dei muri e le quote: le dimensioni esterne comprendono lo spessore e non sono quelle interne della stanza. Controlla anche che mobili e sanitari non siano scambiati per finestre.`),
         ]) });
         continue;
@@ -330,10 +340,11 @@ export async function generaPlanimetria(
     messaggi.push({ role: "user", content: promptCorrezione(lettura.errori.map((e) => e.dettaglio).slice(0, 15)) });
   }
   if (daCompletare) return consegna(daCompletare);
-  if (daSistemare) {
-    const { pianta, dettagli } = daSistemare;
+  if (daSistemare) return consegnaDaSistemare(daSistemare);
+  return { ok: false, codice: "pianta_non_valida", messaggio: MESSAGGI_UTENTE.pianta_non_valida, tentativi };
+
+  function consegnaDaSistemare({ pianta, dettagli }: { pianta: PiantaGenerata; dettagli: string[] }) {
     pianta.generazione.avvisi.push(`${dettagli.length === 1 ? "Una stanza si sovrappone" : `${dettagli.length} coppie di stanze si sovrappongono`} a un'altra: sistemale nell'editor. ${dettagli.slice(0, 3).join(" ")}`);
     return consegna(pianta);
   }
-  return { ok: false, codice: "pianta_non_valida", messaggio: MESSAGGI_UTENTE.pianta_non_valida, tentativi };
 }

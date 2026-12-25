@@ -345,7 +345,7 @@ describe("riepilogo della fattura ricevuta", () => {
     expect(await screen.findByText(/viene contabilizzata/)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Segna pagata la rata 1" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Segna pagata/ })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Pagamenti e residuo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Contabilizza e apri il pannello" }));
     const sezione = within(screen.getByLabelText("Pagamenti della fattura"));
     expect(await sezione.findByRole("button", { name: "Registra pagamento" })).toBeVisible();
     expect(finto.rpc).toHaveBeenCalledWith("contabilizza_fattura_ricevuta", { p_fattura_id: "f1" });
@@ -405,18 +405,21 @@ describe("stato di lettura all’apertura", () => {
   it("aprire il riepilogo basta; la scelta manuale resta fino alla prossima apertura", async () => {
     finto.dati.fatture_ricevute = {...FIC,stato:"non_letta",da_leggere:null,note_interne:"Nota del cliente"};
     finto.rpc.mockImplementation(async (name:string,args:{p_da_leggere?:boolean})=>{
-      if(name!=="fattura_ricevuta_lettura")return {data:null,error:null};
-      const unread=args.p_da_leggere!;
+      if(name==="fatture_ricevute_lettori")return {data:{f1:[{id:"u1",nome:"Daniela Prova",il:"2026-12-14T09:00:00Z"}]},error:null};
+      if(name!=="fattura_ricevuta_lettura"&&name!=="fattura_ricevuta_aperta")return {data:null,error:null};
+      const unread=name==="fattura_ricevuta_aperta"?false:args.p_da_leggere!;
       finto.dati.fatture_ricevute={...(finto.dati.fatture_ricevute as object),stato:unread?"non_letta":"letta",da_leggere:unread};
       return {data:{id:"f1",stato:unread?"non_letta":"letta",da_leggere:unread},error:null};
     });
+    const chiamate=()=>finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura"||c[0]==="fattura_ricevuta_aperta").map(c=>c[0]==="fattura_ricevuta_aperta"?"aperta":c[1].p_da_leggere);
     const view=apri();
-    await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith("fattura_ricevuta_lettura",{p_company:"co",p_fattura:"f1",p_da_leggere:false}));
+    await waitFor(()=>expect(finto.rpc).toHaveBeenCalledWith("fattura_ricevuta_aperta",{p_company:"co",p_fattura:"f1"}));
+    expect(await screen.findByText(/Letta da Daniela Prova/)).toBeTruthy();
     fireEvent.click(await screen.findByRole("button",{name:"Segna come non letta"}));
     await screen.findByRole("button",{name:"Segna come letta"});
-    expect(finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura").map(c=>c[1].p_da_leggere)).toEqual([false,true]);
+    expect(chiamate()).toEqual(["aperta",true]);
     view.unmount();apri();await screen.findByRole("button",{name:"Segna come non letta"});
-    expect(finto.rpc.mock.calls.filter(c=>c[0]==="fattura_ricevuta_lettura").map(c=>c[1].p_da_leggere)).toEqual([false,true,false]);
+    expect(chiamate()).toEqual(["aperta",true,"aperta"]);
   });
 });
 

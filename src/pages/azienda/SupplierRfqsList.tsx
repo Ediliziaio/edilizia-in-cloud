@@ -1,6 +1,9 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/components/shared/ElencoTelefono";
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
+import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useOperationalDeletion } from "@/hooks/useOperationalDeletion";
@@ -62,9 +65,9 @@ import { useOperationalSuppliers } from "@/hooks/useOperationalSuppliers";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUfficioAcquistiAuthorization } from "@/hooks/useUfficioAcquistiAuthorization";
 import { RDO_STATUS_LABELS, RDO_STATUS_COLORS } from "@/lib/rdoStatus";
-import { TestataScheda, RICERCA_BARRA, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TestataScheda, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { exportToCSV } from "@/lib/csvExport";
-import { formatCurrency } from "@/lib/formatters";
 import {
   inOperationalPeriod,
   operationalPeriod,
@@ -95,7 +98,7 @@ const STAGES = [
     id: "in_valutazione",
     label: "In valutazione",
     hint: "Confronta prezzi e condizioni",
-    accent: "border-t-amber-500",
+    accent: "border-t-orange-500",
   },
   {
     id: "aggiudicata",
@@ -121,8 +124,12 @@ const STATUSES = [
   "annullata",
 ];
 
+/** Il colore dello stato nella riga da telefono, come le pillole della tabella. */
+const TONO_RDO: Record<string, TonoStato> = { inviata: "blu", in_valutazione: "arancio", aggiudicata: "verde", annullata: "rosso" };
+
 export default function SupplierRfqsList() {
   const t = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   useOperationalViewMemory("rdo", [
@@ -314,7 +321,7 @@ export default function SupplierRfqsList() {
           {t("{risposte}/{invitati} risposte", { risposte: c?.risposte ?? 0, invitati: c?.invitati ?? 0 })}
         </span>
         {wait > 3 && (
-          <span className="ml-2 text-amber-700">{t("In attesa da {wait} giorni", { wait: String(wait ?? "") })}</span>
+          <span className="ml-2 text-orange-800">{t("In attesa da {wait} giorni", { wait: String(wait ?? "") })}</span>
         )}
       </div>
     );
@@ -323,7 +330,7 @@ export default function SupplierRfqsList() {
     <article
       className={cn(
         "rounded-lg border border-slate-200 bg-white p-2 shadow-sm",
-        overdue(r) && "border-orange-300",
+        overdue(r) && "border-orange-200",
       )}
     >
       <PipelineCardHeading>
@@ -359,7 +366,7 @@ export default function SupplierRfqsList() {
       <p
         className={cn(
           "flex items-center gap-1 text-xs",
-          overdue(r) ? "text-orange-700" : "text-muted-foreground",
+          overdue(r) ? "text-orange-800" : "text-muted-foreground",
         )}
       >
         <CalendarClock className="h-3.5 w-3.5" />
@@ -373,11 +380,11 @@ export default function SupplierRfqsList() {
           {t("Termine di risposta superato")}
         </p>
       )}
-      {perm.canViewCosts && contatori[r.id]?.migliore != null && (
+      {perm.canViewCosts && (contatori[r.id]?.risposte ?? 0) > 0 && (
         <p className="mt-3 text-xs">
           {t("Migliore offerta")}{" "}
           <strong className="float-right tabular-nums">
-            {formatCurrency(contatori[r.id].migliore!)}
+            <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
           </strong>
         </p>
       )}
@@ -416,7 +423,7 @@ export default function SupplierRfqsList() {
       {/* Testata comune delle schede di Commesse (25/11/2026): «Nuova richiesta» da 32px arancio
           sfumato (era alta 40px) e, nel «⋯», l'esportazione che qui mancava. */}
       <TestataScheda
-        titolo={t("Richieste d’offerta")}
+        icona={FileQuestion} titolo={t("Richieste d’offerta")}
         altre={filtered.length > 0 ? [{ gruppo: t("Esporta"), etichetta: "CSV (Excel)", icona: FileDown, onSelect: esportaCsv }] : undefined}
         nuovo={{ etichetta: t("Nuova richiesta"), onClick: () => setNewOpen(true), disabled: !canCreate }}
       />
@@ -462,8 +469,15 @@ export default function SupplierRfqsList() {
           active={status === "aggiudicata"}
         />
       </OperationalSummary>
-      <section aria-label={t("Filtri richieste d’offerta")} className="rounded-xl border bg-white p-2.5 shadow-sm">
-        <div className="flex flex-nowrap items-center gap-2 overflow-x-auto"><div className={RICERCA_BARRA}>
+      <BarraElenco label={t("Filtri richieste d’offerta")}
+        destra={<>
+          {view === "elenco" && !telefono && <SceltaColonne colonne={tab.scelta} compatto />}
+          <OperationalViewSwitch
+            value={view}
+            onChange={(v) => update({ vista: v, ambito: archive.scope })}
+          />
+        </>}>
+        <div className={RICERCA_ELENCO}>
             <Search className="absolute left-3 top-2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label={t("Cerca richieste d’offerta")}
@@ -472,10 +486,7 @@ export default function SupplierRfqsList() {
               onChange={(e) => update({ cerca: e.target.value })}
               className="h-8 pl-9 text-xs"
             />
-          </div><UniformSelect aria-label={t("Stato richieste d’offerta")} className={cn(TENDINA_STATO_BARRA, "rounded-md border bg-background px-3")} value={status} onChange={e => update({ stato: e.target.value, focus: null })}>{STATUSES.map(id => <option key={id} value={id}>{id === "tutti" ? t("Tutti gli stati") : id === "aperte" ? t("Aperte") : RDO_STATUS_LABELS[id]}</option>)}</UniformSelect><OperationalViewSwitch
-            value={view}
-            onChange={(v) => update({ vista: v, ambito: archive.scope })}
-          /><OperationalExtraFilters count={Number(order !== "all") + Number(supplier !== "all") + Number(period !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
+          </div><UniformSelect aria-label={t("Stato richieste d’offerta")} className={cn(TENDINA_STATO_BARRA, "rounded-md border bg-background px-3")} value={status} onChange={e => update({ stato: e.target.value, focus: null })}>{STATUSES.map(id => <option key={id} value={id}>{id === "tutti" ? t("Tutti gli stati") : id === "aperte" ? t("Aperte") : RDO_STATUS_LABELS[id]}</option>)}</UniformSelect><OperationalExtraFilters count={Number(order !== "all") + Number(supplier !== "all") + Number(period !== "tutto") + Number(!!focus) + Number(archive.scope !== "all")}>      <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2">
 
           <OperationalHelp>
@@ -520,7 +531,7 @@ export default function SupplierRfqsList() {
           </Select>
           {!!active && (
             <Button size="sm" variant="ghost" onClick={clear}>
-              <X className="mr-1 h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" />
               {t("Azzera ({n})", { n: active })}
             </Button>
           )}
@@ -566,12 +577,12 @@ export default function SupplierRfqsList() {
               })
             }
           >
-            <AlertTriangle className="mr-1 h-3.5 w-3.5" />
+            <AlertTriangle className="h-3.5 w-3.5" />
             {t("Risposta scaduta ({n})", { n: base.filter(overdue).length })}
           </Button>
         </div>
-      </div></OperationalExtraFilters></div>
-      </section>
+      </div></OperationalExtraFilters>
+      </BarraElenco>
       {ricercaDocumento.errors.length ? <p role="alert" className="text-sm text-destructive">{ricercaDocumento.errors.map(error => t(error)).join(' ')}</p> : contenutiRicerca.isSearching ? <Skeleton className="h-60 w-full" /> : contenutiRicerca.isError ? <div role="alert" className="rounded border p-3 text-sm">{t(contenutiRicerca.error instanceof PurchasingSearchError ? contenutiRicerca.error.message : "Impossibile cercare nei contenuti delle richieste. La ricerca non è completa.")} {!(contenutiRicerca.error instanceof PurchasingSearchError && contenutiRicerca.error.kind === "too-broad") && <Button variant="link" size="sm" onClick={() => void contenutiRicerca.refetch()}>{t("Riprova")}</Button>}</div> : isError ? (
         <div role="alert" className="rounded-xl border p-6 text-sm">
           {t("Impossibile caricare le richieste d’offerta. Riprova ricaricando la pagina.")}
@@ -644,9 +655,19 @@ export default function SupplierRfqsList() {
         <>
           {selection.toolbar}
           {selection.confirmation}
-          <div className="flex justify-end">
-            <SceltaColonne colonne={tab.scelta} compatto />
-          </div>
+          {telefono ? (
+            <ElencoTelefono etichetta={t("Elenco richieste d’offerta")}>
+              {visible.map((r) => (
+                <RigaElenco key={r.id} href={`/azienda/richieste-offerta/${r.id}`} spenta={r.status === "annullata"}
+                  segno={selection.enabled ? selection.checkbox(r.id, r.rfq_number) : undefined}
+                  titolo={r.titolo}
+                  nota={note(r.rfq_number, r.order_id && r.orders?.order_code)}
+                  altraNota={<><span className={overdue(r) ? "text-allerta-700 dark:text-allerta-300" : undefined}>{overdue(r) ? t("Scaduta") : t("Risposta entro")} {dataIt(r.scadenza_offerte)}</span>{r.data_fabbisogno && ` · ${t("Serve entro")} ${dataIt(r.data_fabbisogno)}`}</>}
+                  valore={<MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />}
+                  stato={<><StatoRiga tono={TONO_RDO[r.status]}>{t(RDO_STATUS_LABELS[r.status] ?? r.status)}</StatoRiga> · {contatori[r.id]?.risposte ?? 0}/{contatori[r.id]?.invitati ?? 0}</>} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <OperationalTable label={t("Elenco richieste d’offerta")}>
             <thead className="border-b bg-muted/50 text-left">
               <tr>
@@ -698,11 +719,11 @@ export default function SupplierRfqsList() {
                   <td
                     className={cn(
                       "p-3 whitespace-nowrap",
-                      overdue(r) && "text-orange-700",
+                      overdue(r) && "text-orange-800",
                     )}
                   >
                     {dataIt(r.scadenza_offerte)}
-                    {overdue(r) && <p className="text-xs">{t("Scaduta")}</p>}
+                    {overdue(r) && <span className="ml-1.5 text-xs">{t("Scaduta")}</span>}
                   </td>
                     ),
                     serve_entro: (
@@ -715,9 +736,7 @@ export default function SupplierRfqsList() {
                     ),
                     migliore: (
                     <td className="whitespace-nowrap p-3 text-right tabular-nums">
-                      {contatori[r.id]?.migliore != null
-                        ? formatCurrency(contatori[r.id].migliore!)
-                        : "—"}
+                      <MiglioreOfferta richiesta={r} contatori={contatori[r.id]} />
                     </td>
                     ),
                     stato: (
@@ -737,6 +756,7 @@ export default function SupplierRfqsList() {
               ))}
             </tbody>
           </OperationalTable>
+          )}
           <OperationalPagination
             page={page}
             total={filtered.length}

@@ -72,6 +72,8 @@ export const quoteDraftSchema = z.object({
   pdfNoteCliente: flag, pdfCondizioni: flag, pdfWatermarkText: text, pdfCopiaDestinatario: text,
   // Le condizioni contrattuali riscritte per questo preventivo (27/10/2026): la bozza del browser le riporta.
   condizioniTesto: nullableText,
+  /** Il contratto scelto per questo preventivo: modello e versione (22/12/2026). */
+  condizioniOrigine: z.record(z.string(), z.unknown()).nullable(),
 }).partial();
 
 export type QuoteDraft = Omit<z.infer<typeof quoteDraftSchema>,

@@ -1,3 +1,4 @@
+import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
 /**
  * La finestra dei rendiconti di periodo (19/12/2026; prima pannello laterale, che a Florin non piaceva): si apre da «Da fatturare» e da «Storico
  * mensili» su un committente, su una sua commessa o su un rendiconto già fatto. Prima tutto questo si
@@ -39,7 +40,9 @@ const giornoIT = (iso: string | null) => {
 export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: BersaglioPannello | null; onClose: () => void }) {
   const tr = useT();
   const qc = useQueryClient();
-  const { canViewOrderAmounts, canEditOrders } = usePermissions();
+  const permessi = usePermissions();
+  const { canViewOrderAmounts, canEditOrders } = permessi;
+  const blocco = bloccoBozza(permessi);
   const [giornateAperte, setGiornateAperte] = useState<boolean | null>(null);
   const [richiesta, setRichiesta] = useState(0);
   const [editor, setEditor] = useState<{ id: string; orderId: string } | null>(null);
@@ -61,7 +64,7 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
           <DialogHeader className="shrink-0 border-b bg-white px-4 py-3 text-left">
             <DialogTitle className="pr-8 text-base">{b.committente}</DialogTitle>
             <DialogDescription className="text-xs">
-              {b.salId ? tr("Rendiconto di periodo") : b.orderId ? b.commessa : tr("Rendiconto unico per tutte le commesse")}
+              {b.salId ? tr("Rendiconto di periodo") : b.orderId ? b.commessa : tr("Una bozza per contratto")}
               {b.salId && b.commessa ? ` · ${b.commessa}` : ""}
             </DialogDescription>
           </DialogHeader>
@@ -80,9 +83,9 @@ export function PannelloRendicontoPeriodo({ bersaglio, onClose }: { bersaglio: B
                 <div><dt className="inline text-slate-500">{tr("Periodo")} </dt><dd className="inline font-semibold tabular-nums">{giornoIT(giornate[0].data)} – {giornoIT(giornate[giornate.length - 1].data)}</dd></div>
                 {!b.orderId && <div><dt className="inline text-slate-500">{tr("Commesse")} </dt><dd className="inline font-semibold tabular-nums">{commesse}</dd></div>}
               </dl>
-              {canEditOrders && (
+              {!blocco && (
                 <Button className="ml-auto" onClick={() => setRichiesta((n) => n + 1)}>
-                  <FilePlus2 className="mr-1.5 h-4 w-4" /> {tr("Componi il rendiconto")}
+                  <FilePlus2 className="mr-1.5 h-4 w-4" /> {tr("Verifica anteprima")}
                 </Button>
               )}
               {senzaPrezzo > 0 && (

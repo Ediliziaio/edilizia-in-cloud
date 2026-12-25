@@ -1,9 +1,9 @@
 /** «Quante ne mancano»: buchi nella numerazione delle emesse e mesi sospetti, a colpo d'occhio. */
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, CheckCircle2, ChevronDown, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { DaSistemare } from "@/components/shared/DaSistemare";
 import { formatDateShort } from "@/lib/formatters";
 import { tutteLePagine } from "@/lib/fatturazione/registroVendite";
 import { buchiNumerazione, fatturePerMese, fuoriSequenza, testoIntervalli, totaleMancanti, type DocumentoNumerato } from "@/lib/fatturazione/completezzaFatture";
@@ -49,7 +49,6 @@ function Mesi({ titolo, date, oggi }: { titolo: string; date: Array<string | nul
 
 export function CompletezzaFatture({ companyId }: { companyId: string }) {
   const t = useT();
-  const [aperto, setAperto] = useState(false);
   const oggi = useMemo(() => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" }), []);
   const { data } = useQuery({
     queryKey: ["fatture-ricevute", "completezza", companyId],
@@ -79,47 +78,29 @@ export function CompletezzaFatture({ companyId }: { companyId: string }) {
   const firma = `${mancanti}-${mesiSospetti}-${fuori.length}`;
   const [visto, setVisto] = useState<string | null>(() => leggiVisto(companyId));
   if (!data || (!docs.length && !dateRicevute.length)) return null;
-  const tuttoOk = mancanti === 0 && mesiSospetti === 0 && fuori.length === 0;
-  if (visto === firma) return null;
+  const n = mancanti + mesiSospetti + fuori.length;
+  // Tutto a posto o già controllato: niente da dire (23/12/2026, prima una riga verde a tutta larghezza).
+  if (n === 0 || visto === firma) return null;
+  const titolo = [mancanti > 0 ? `Mancano ${mancanti} numeri nelle emesse` : null, mesiSospetti > 0 ? `${mesiSospetti} mesi da controllare` : null, fuori.length > 0 ? `${fuori.length} fuori ordine` : null].filter(Boolean).join(" · ");
   return (
-    <Card className={tuttoOk ? undefined : "border-amber-300"}>
-      <CardContent className="flex items-start gap-2 px-3 py-1.5">
-        <div className="min-w-0 flex-1">
-        <button type="button" className="flex w-full items-center gap-2 text-left text-sm font-medium" aria-expanded={aperto} onClick={() => setAperto((v) => !v)}>
-          {tuttoOk ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" /> : <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />}
-          <span className="flex-1">
-            {tuttoOk
-              ? t("Fatture complete: nessun numero saltato")
-              : [mancanti > 0 ? `Mancano ${mancanti} numeri nelle emesse` : null, mesiSospetti > 0 ? `${mesiSospetti} mesi da controllare` : null, fuori.length > 0 ? `${fuori.length} fuori ordine` : null].filter(Boolean).join(" · ")}
-          </span>
-          <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${aperto ? "rotate-180" : ""}`} />
-        </button>
-        {aperto && (
-          <div className="mt-3 space-y-3 text-sm">
-            {buchi.filter((b) => b.mancanti.length > 0).map((b) => (
-              <p key={`${b.anno}${b.serie}`}><span className="font-medium">{t("Emesse {anno}, {n} mancanti:", { anno: b.anno, n: b.mancanti.length })}</span> {testoIntervalli(b)}</p>
-            ))}
-            {fuori.length > 0 && (
-              <p><span className="font-medium">{t("Numero alto ma data vecchia:")}</span> {fuori.slice(0, 20).map((d) => t("{numero} del {data}", { numero: d.numero ?? "", data: d.data ? formatDateShort(d.data) : "?" })).join(", ")}</p>
-            )}
-            <Mesi titolo={t("Emesse per mese")} date={dateEmesse} oggi={oggi} />
-            <Mesi titolo={t("Ricevute per mese")} date={dateRicevute} oggi={oggi} />
-            <p className="text-xs text-muted-foreground">
-              {t("Un numero saltato può essere una fattura non caricata, o annullata. Sulle ricevute la numerazione è di ogni fornitore: si può solo segnalare il mese sospetto, la prova certa è il cassetto fiscale.")}
-            </p>
-          </div>
+    <DaSistemare n={n} etichetta={t("Da controllare")} intro={titolo}>
+      <li className="space-y-3 px-3 py-2 text-sm">
+        {buchi.filter((b) => b.mancanti.length > 0).map((b) => (
+          <p key={`${b.anno}${b.serie}`}><span className="font-medium">{t("Emesse {anno}, {n} mancanti:", { anno: b.anno, n: b.mancanti.length })}</span> {testoIntervalli(b)}</p>
+        ))}
+        {fuori.length > 0 && (
+          <p><span className="font-medium">{t("Numero alto ma data vecchia:")}</span> {fuori.slice(0, 20).map((d) => t("{numero} del {data}", { numero: d.numero ?? "", data: d.data ? formatDateShort(d.data) : "?" })).join(", ")}</p>
         )}
-        </div>
-        <button
-          type="button"
-          aria-label={t("Ho controllato, non mostrare più questo avviso")}
-          title={t("Ho controllato: torna solo se i numeri cambiano")}
-          className="shrink-0 rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          onClick={() => { segnaVisto(companyId, firma); setVisto(firma); }}
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </CardContent>
-    </Card>
+        <Mesi titolo={t("Emesse per mese")} date={dateEmesse} oggi={oggi} />
+        <Mesi titolo={t("Ricevute per mese")} date={dateRicevute} oggi={oggi} />
+        <p className="text-xs text-muted-foreground">
+          {t("Un numero saltato può essere una fattura non caricata, o annullata. Sulle ricevute la numerazione è di ogni fornitore: si può solo segnalare il mese sospetto, la prova certa è il cassetto fiscale.")}
+        </p>
+        <Button type="button" variant="outline" size="sm" className="h-8 w-full text-xs" title={t("Ho controllato: torna solo se i numeri cambiano")}
+          onClick={() => { segnaVisto(companyId, firma); setVisto(firma); }}>
+          {t("Ho controllato, non mostrare più questo avviso")}
+        </Button>
+      </li>
+    </DaSistemare>
   );
 }

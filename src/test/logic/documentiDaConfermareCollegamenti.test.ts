@@ -26,17 +26,21 @@ describe("agganci", () => {
     expect(rotte).toContain('lazy(() => import("@/pages/azienda/email/DocumentiDaConfermarePage"))');
   });
 
-  it("il riquadro sta in Attività subito sotto «Dal cantiere, da approvare»", () => {
+  it("il riquadro sta in Attività nella riga «Da sistemare», sotto le approvazioni", () => {
     const attivita = leggi("src/pages/azienda/AttivitaStaff.tsx");
-    // Dal 25/11/2026 sono pastiglie nella riga «Da sistemare», una accanto all'altra.
-    expect(attivita).toMatch(/<DaApprovareChip [\s\S]{0,160}<DocumentiDaConfermareBox compatto \/>/);
+    // Dal 24/12/2026 «Da approvare» è un pulsante accanto al titolo; i documenti restano nella riga di pastiglie sotto.
+    expect(attivita).toMatch(/<DaApprovareChip [\s\S]+<DocumentiDaConfermareBox compatto \/>\s*<ScadenzeDittaBox compatto \/>/);
   });
 
   it("la home da computer lo conta tra le cose da sbloccare, solo per chi vede le email", () => {
     const regia = leggi("src/hooks/useRegiaOperativa.ts");
-    expect(regia).toContain("useDocumentiDaConfermareCount(companyId, !!permessi.canViewMarketingEmail)");
-    expect(regia).toContain("documentiDaConfermare: documenti.data ?? 0");
-    expect(leggi("src/pages/azienda/CompanyDashboard.tsx")).toContain('to: "/azienda/email/documenti"');
+    expect(regia).toContain("documenti: !!permessi.canViewMarketingEmail");
+    expect(regia).toContain("enabled: accessReady && allowed.documenti");
+    expect(regia).toContain('.eq("company_id", companyId!).eq("stato", "da_confermare").neq("tipo", TIPO_ALTRO)');
+    expect(regia.replace(/\s/g, "")).toContain('documentiDaConfermare:fonti.documenti.status==="ready"?documenti.data??null:null');
+    // Dal 23/12/2026 le righe di «Da fare adesso» stanno in una funzione a sé, provata in daFareAdesso.test.
+    expect(leggi("src/lib/regia/daFareAdesso.ts")).toContain('url: "/azienda/email/documenti"');
+    expect(leggi("src/pages/azienda/CompanyDashboard.tsx")).toContain('documenti: soloPronti("documenti", r.documentiDaConfermare)');
   });
 
   it("la barra delle email ha il collegamento solo nel contesto azienda, non in quello amministratore", () => {

@@ -20,6 +20,8 @@ export const CATEGORIE_INTERVENTO: { value: CategoriaIntervento; label: string; 
 
 export const UNITA_OPTIONS = ["intervento", "ora", "mq", "ml", "pz"] as const;
 export const IVA_OPTIONS = [0, 4, 10, 22] as const;
+/** L'IVA di una voce senza aliquota: la stessa predefinita della colonna nel database. Non è quella dei preventivi. */
+export const IVA_MANUTENZIONE_PCT = 22;
 
 /** Label user-friendly per l'unità. */
 export const UNITA_LABEL: Record<(typeof UNITA_OPTIONS)[number], string> = {

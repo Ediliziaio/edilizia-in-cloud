@@ -55,7 +55,7 @@ describe("Costi → Utenze", () => {
     apri();
     expect(await screen.findByText("IT001E02621799")).toBeTruthy();
     expect(screen.getByText("Via Roma 3, Torino")).toBeTruthy();
-    expect(screen.getByText("Da collegare")).toBeTruthy();
+    expect(screen.getAllByText("Da collegare")).toHaveLength(2); // il numero in alto e la riga
     expect(screen.getByText("Sede · Sede di Torino")).toBeTruthy();
     // La spesa dell'anno non conta il doppione sospetto (120 €, non 240 €).
     expect(screen.getByText(/120,00/)).toBeTruthy();
@@ -65,7 +65,9 @@ describe("Costi → Utenze", () => {
   it("il doppione sospetto si decide: «Non è un doppione» o «Scarta»", async () => {
     seme();
     apri();
-    const sezione = await screen.findByRole("region", { name: "Bollette da decidere" });
+    // Un numero nella riga del riepilogo, che si apre (23/12/2026).
+    fireEvent.click(await screen.findByRole("button", { name: /Bollette da decidere/ }));
+    const sezione = await screen.findByRole("dialog");
     expect(within(sezione).getByText(/stesso periodo e stesso importo/)).toBeTruthy();
     fireEvent.click(within(sezione).getByRole("button", { name: "Non è un doppione" }));
     await vi.waitFor(() => expect(stato.chiamate).toContainEqual({ nome: "bolletta_decidi", args: { p_bolletta: "b2", p_decisione: "non_doppione" } }));

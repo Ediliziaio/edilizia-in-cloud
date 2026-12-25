@@ -9,13 +9,14 @@ const builderFor=(table:string,filters:[string,string,unknown][]=[])=>{
   const builder={select:()=>builder,order:()=>builder,
     eq:(column:string,value:unknown)=>{request.filters.push(['eq',column,value]);return builder;},
     is:(column:string,value:unknown)=>{request.filters.push(['eq',column,value]);return builder;},
+    neq:(column:string,value:unknown)=>{request.filters.push(['neq',column,value]);return builder;},
     in:(column:string,value:unknown)=>{request.filters.push(['in',column,value]);return builder;},
     or:(filter:string)=>{request.filters.push(['or','',filter]);return builder;},
     gte:(column:string,value:unknown)=>{request.filters.push(['gte',column,value]);return builder;},
     lte:(column:string,value:unknown)=>{request.filters.push(['lte',column,value]);return builder;},
     range:async(from:number,to:number)=>{
       Object.assign(request,{from,to});state.requests.push(request);
-      const rows=(state.tables[table]??[]).filter(row=>request.filters.every(([mode,key,v])=>mode==='or'||mode==='arg'?true:mode==='eq'?row[key]===v:mode==='in'?(v as unknown[]).includes(row[key]):mode==='gte'?Number(row[key])>=Number(v):String(row[key])<=String(v)));
+      const rows=(state.tables[table]??[]).filter(row=>request.filters.every(([mode,key,v])=>mode==='or'||mode==='arg'?true:mode==='eq'?row[key]===v:mode==='neq'?row[key]!==v:mode==='in'?(v as unknown[]).includes(row[key]):mode==='gte'?Number(row[key])>=Number(v):String(row[key])<=String(v)));
       return {data:rows.slice(from,to+1),error:state.errorTable===table?new Error('Read failed'):null};
     }};return builder;
 };
@@ -38,6 +39,11 @@ describe('operations tenant-scoped read models',()=>{
     for (const r of state.requests) {
       expect(r.filters).toContainEqual(r.table === 'order_items' ? ['eq','order_id','job'] : ['eq','company_id','demo']);
     }
+    // La merce consegnata in cantiere e gli ordini d'acquisto della stessa commessa; gli ordini annullati non contano.
+    const consegne = state.requests.find(r=>r.table==='ddt_consegne');
+    expect(consegne?.filters).toEqual(expect.arrayContaining([['eq','order_id','job'],['eq','destinazione','cantiere']]));
+    const ordini = state.requests.find(r=>r.table==='purchase_order_items');
+    expect(ordini?.filters).toEqual(expect.arrayContaining([['eq','purchase_orders.order_id','job'],['neq','purchase_orders.status','annullato']]));
   });
   it('keeps material cache tenant-specific and disables without tenant',()=>{
     expect((useOrderMaterialUsage('demo','job') as unknown as Options<unknown>).queryKey).toEqual(['order-material-usage','job','demo']);

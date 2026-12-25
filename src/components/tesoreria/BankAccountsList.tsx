@@ -163,7 +163,7 @@ export default function BankAccountsList({ companyId, refreshKey = 0 }: Props) {
 
       {/* Mobile: un conto per riga (banca, nome, saldo), senza IBAN, matita e
           badge del tipo. */}
-      <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+      <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
         {accounts.map((account) => {
           const conn = account.bank_connections;
           return (

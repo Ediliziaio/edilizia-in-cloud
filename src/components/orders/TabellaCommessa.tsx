@@ -2,14 +2,15 @@
  * La stessa veste per le viste di «Materiali e acquisti»: riquadro con titolo e azioni, numeri in cima, tabella.
  * Da telefono la tabella diventa una scheda per riga: stesso DOM, così niente è scritto due volte.
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useAspettoOperativo } from "./generali/design/ContestoOperativo";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { TestaOrdinabile } from "@/components/tabelle/TestaOrdinabile";
 import { ordinaPer, prossimoOrdinamento, type Ordinamento, type ValoreOrdinabile } from "@/lib/tabelle/ordinamento";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { TestataSezione } from "./SezioneCommessa";
 import { cn } from "@/lib/utils";
 
 export interface ColonnaTabella<T> {
@@ -22,6 +23,8 @@ export interface ColonnaTabella<T> {
   principale?: boolean;
   /** Da telefono la colonna non si mostra (detto già dal titolo o dai totali in cima). */
   soloComputer?: boolean;
+  /** Da telefono la riga sparisce quando non c'è niente da dire («—» o `CELLA_VUOTA`): da computer resta il trattino. */
+  soloSePiena?: boolean;
   /** Da telefono senza etichetta a sinistra (per i bottoni: «Azioni» accanto a «Registra pagamento» non dice niente). */
   senzaEtichetta?: boolean;
   /**
@@ -96,9 +99,10 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
     (r, k) => valoreDi.get(k)!(r));
   return (
     <div>
-      <div className={cn("mb-1.5 flex justify-end", barra ? "commessa-barra" : "max-sm:hidden")}>
-        {barra}
-        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} /></div>
+      {/* «Colonne» sta sempre in alto a destra: se i filtri non ci stanno, vanno a capo loro. */}
+      <div className={cn("commessa-barra commessa-barra-a-scelta", !barra && "max-sm:hidden")}>
+        <div className="commessa-barra-comandi">{barra}</div>
+        <div className="commessa-barra-colonne max-sm:hidden"><SceltaColonne colonne={scelta} compatto /></div>
       </div>
       {vuoto != null && !righe.length ? vuoto : <TabellaFissa {...resto} colonne={visibili} righe={ordinate}
         testa={(c) => <TestaOrdinabile chiave={chiaveDi(c)} etichetta={c.intestazione ?? c.titolo} destra={c.destra}
@@ -107,6 +111,9 @@ function TabellaAScelta<T>({ nome, ordinamentoIniziale, colonne, righe, barra, v
     </div>
   );
 }
+
+/** Il trattino di una cella senza valore. */
+export const CELLA_VUOTA = <span className="text-muted-foreground">—</span>;
 
 function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   etichetta: string; colonne: ColonnaTabella<T>[]; righe: T[]; chiave: (riga: T) => string;
@@ -126,7 +133,7 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
   const aspetto = useAspettoOperativo();
   return (
     <div className={cn("commessa-table-wrap sm:overflow-x-auto", aspetto && "generale-operativo-table")}>
-      <table aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
+      <TabellaASchede aria-label={etichetta} className="commessa-table w-full text-sm max-sm:block">
         <thead className="max-sm:hidden">
           <tr className="border-b">
             {colonne.map(c => testa ? <Fragment key={c.chiave ?? c.titolo}>{testa(c)}</Fragment> : (
@@ -138,38 +145,43 @@ function TabellaFissa<T>({ etichetta, colonne, righe, chiave, onRiga, testa }: {
           {righe.map(r => (
             <tr key={chiave(r)}
               // Da telefono la scheda comincia sempre dal titolo, anche se in tabella la prima colonna è un'altra.
-              className={cn("hover:bg-muted/40 max-sm:flex max-sm:flex-col max-sm:py-2", onRiga && "cursor-pointer")}
+              className={cn("hover:bg-muted/40 max-sm:grid max-sm:grid-cols-2 max-sm:gap-x-4 max-sm:py-2 max-[355px]:grid-cols-1", onRiga && "cursor-pointer")}
               onClick={onRiga ? (e) => {
                 const bersaglio = e.target;
-                if (bersaglio instanceof Element
-                  && e.currentTarget.contains(bersaglio)
-                  && bersaglio.closest("button, a, input, select, textarea, label, summary, [role='button'], [role='combobox']")) return;
+                // I menu e le finestre aperti da un comando della riga stanno fuori dalla riga, ma il loro
+                // clic risale fin qui: scegliere uno stato apriva anche il documento (23/12/2026).
+                if (!(bersaglio instanceof Element) || !e.currentTarget.contains(bersaglio)
+                  || bersaglio.closest("button, a, input, select, textarea, label, summary, [role='button'], [role='combobox']")) return;
                 onRiga(r);
               } : undefined}>
-              {colonne.map(c => (
+              {colonne.map(c => {
+                const valore = c.cella(r);
+                const vuota = c.soloSePiena && (valore === "—" || valore === CELLA_VUOTA);
+                return (
                 <td key={c.chiave ?? c.titolo} data-etichetta={c.titolo}
                   className={cn("px-2 py-2.5 align-top sm:first:pl-2",
                     c.destra && "text-right tabular-nums",
                     c.principale
-                      ? "max-sm:order-first max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
-                      : "max-sm:flex max-sm:items-start max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
+                      ? "max-sm:order-first max-sm:col-span-full max-sm:block max-sm:px-0 max-sm:py-0.5 max-sm:text-left max-sm:font-semibold"
+                      : "max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-3 max-sm:px-0 max-sm:py-0.5 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:font-normal max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etichetta)] max-sm:empty:hidden",
                     // Dopo la regola sopra: cn() tiene l'ultima classe in conflitto (max-sm:flex / max-sm:hidden).
-                    c.senzaEtichetta && "max-sm:justify-end max-sm:before:hidden",
-                    c.soloComputer && "max-sm:hidden")}>
-                  {c.cella(r)}
+                    c.senzaEtichetta && "max-sm:col-start-2 max-sm:justify-end max-sm:before:hidden max-[355px]:col-start-1",
+                    (c.soloComputer || vuota) && "max-sm:hidden")}>
+                  {valore}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
         </tbody>
-      </table>
+      </TabellaASchede>
     </div>
   );
 }
 
 const TONI = {
   verde: "bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
-  ambra: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  ambra: "bg-orange-50 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300",
   rosso: "bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-300",
   blu: "bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-300",
   grigio: "bg-muted text-muted-foreground",
@@ -180,26 +192,23 @@ export function StatoPill({ tono, children }: { tono: TonoStato; children: React
   return <span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", TONI[tono])}>{children}</span>;
 }
 
-/** Il riquadro comune: icona, titolo, quante righe, un riassunto, le azioni; sotto i numeri e il contenuto. */
-export function RiquadroCommessa({ icona, titolo, descrizione, conteggio, riassunto, azioni, numeri, children, id }: {
-  icona: ReactNode; titolo: string; descrizione?: string; conteggio?: number; riassunto?: ReactNode; azioni?: ReactNode; numeri?: ReactNode; children: ReactNode; id?: string;
+/** Il riquadro comune: la testata unica (SezioneCommessa.tsx), sotto i numeri e il contenuto. */
+export function RiquadroCommessa({ icona, titolo, descrizione, conteggio, riassunto, avvisi, azioni, etichettaAzioni, numeri, children, id, vista }: {
+  icona: ReactNode; titolo: string; descrizione?: string; conteggio?: number; riassunto?: ReactNode; avvisi?: ReactNode; azioni?: ReactNode; etichettaAzioni?: string;
+  numeri?: ReactNode; children?: ReactNode; id?: string;
+  /** È il riquadro principale della sotto-scheda: titolo h2, e da telefono non si ripete (lo dice già il menu). */
+  vista?: boolean;
 }) {
   const aspetto = useAspettoOperativo();
   return (
-    <Card id={id} className={cn("commessa-card scroll-mt-24", aspetto && "generale-operativo-card")}>
-      <CardHeader className="commessa-card-header space-y-2 pb-3 max-sm:p-3 max-sm:pb-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-base">
-            <span className="commessa-card-icon">{icona}</span>{titolo}
-            {!!conteggio && <Badge variant="outline">{conteggio}</Badge>}
-            {riassunto && <span className="text-sm font-normal text-muted-foreground">· {riassunto}</span>}
-          </CardTitle>
-          {azioni && <div className="flex flex-wrap items-center gap-2">{azioni}</div>}
-        </div>
+    <Card id={id} className={cn("commessa-card scroll-mt-24 rounded-2xl shadow-none", aspetto && "generale-operativo-card")}>
+      <CardHeader className={cn("commessa-card-header space-y-3 p-3 sm:px-4", !children && "sm:pb-4")}>
+        <TestataSezione icona={icona} titolo={titolo} livello={vista ? "h2" : "h3"} conteggio={conteggio} avvisi={avvisi} sotto={riassunto}
+          azioni={azioni} etichettaAzioni={etichettaAzioni} dettoSopra={vista} />
         {aspetto && descrizione && <p className="generale-operativo-description">{descrizione}</p>}
-        {numeri && <div className="commessa-card-numeri">{numeri}</div>}
+        {numeri && <div className="commessa-card-numeri empty:!hidden">{numeri}</div>}
       </CardHeader>
-      <CardContent className="commessa-card-body max-sm:p-3 max-sm:pt-0">{children}</CardContent>
+      {children && <CardContent className="commessa-card-body p-3 pt-0 sm:px-4 sm:pb-4">{children}</CardContent>}
     </Card>
   );
 }

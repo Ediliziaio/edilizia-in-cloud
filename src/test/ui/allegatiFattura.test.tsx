@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // 30/10/2026 — Allegati della fattura: si caricano nel contenitore privato sotto
 // la cartella dell'azienda, la riga dice a quale fattura appartengono.
 
-const finto = vi.hoisted(() => ({ righe: [] as unknown[], op: [] as Array<[string, unknown]> }));
+const finto = vi.hoisted(() => ({ righe: [] as unknown[], op: [] as Array<[string, unknown]>, permesso: ["co"] as string[], admin: false }));
 vi.mock("@/integrations/supabase/client", () => {
   const catena = (): any => {
     const c: any = {};
@@ -19,6 +19,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from: catena,
+      rpc: async (nome: string) => ({ data: nome === "utente_super_admin" ? finto.admin : finto.permesso, error: null as null }),
       storage: { from: () => ({
         upload: async (p: string) => { finto.op.push(["upload", p]); return { error: null as null }; },
         remove: async (p: string[]) => { finto.op.push(["remove", p]); return { error: null as null }; },
@@ -40,7 +41,7 @@ function apri(props: Partial<Parameters<typeof AllegatiFattura>[0]> = {}) {
   );
 }
 
-beforeEach(() => { finto.righe = []; finto.op = []; });
+beforeEach(() => { finto.righe = []; finto.op = []; finto.permesso = ["co"]; finto.admin = false; });
 
 describe("allegati della fattura", () => {
   it("carica nella cartella dell'azienda e registra la riga sulla fattura ricevuta, come contabile", async () => {
@@ -54,6 +55,19 @@ describe("allegati della fattura", () => {
     expect(finto.op.find(([o]) => o === "insert")![1]).toMatchObject({
       company_id: "co", fattura_ricevuta_id: "f1", tipo: "contabile_pagamento", file_name: "Bonifico Rossi.pdf", storage_path: percorso,
     });
+  });
+
+  it("a chi non li può vedere non dice «Nessun allegato» e non offre di caricarli", async () => {
+    finto.permesso = [];
+    const { unmount } = apri();
+    expect(await screen.findByText("Gli allegati li vede e li carica chi ha il permesso «Fatturazione».")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Allega/ })).toBeNull();
+    expect(screen.queryByText(/Nessun allegato/)).toBeNull();
+    unmount();
+    finto.admin = true; // il super admin li vede senza quel permesso
+    apri();
+    expect(await screen.findByText(/Nessun allegato: trascina/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Allega/ })).toBeInTheDocument());
   });
 
   it("mostra gli allegati e li toglie col file", async () => {

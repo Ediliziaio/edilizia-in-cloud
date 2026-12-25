@@ -1,6 +1,7 @@
 import { Building2, UserRound } from "lucide-react";
 import { TaskPersonPicker } from "@/components/tasks/TaskPersonPicker";
 import { useId } from "react";
+import { cn } from "@/lib/utils";
 import "./task-editor-dialog.css";
 import { Label } from "@/components/ui/label";
 import { OfficeSelect } from "@/components/orders/OfficeSelect";
@@ -31,7 +32,16 @@ export function TaskAssignmentFields({
   error,
   onRetry,
   manageOffices,
+  icons,
+  pills,
+  creazione,
 }: {
+  /** Finestra di creazione: la persona può restare «Da assegnare» e, se non ci sono aree, si dice dove crearle. */
+  creazione?: boolean;
+  /** Creazione: valori in fila come pulsanti, senza etichette sopra. */
+  pills?: boolean;
+  /** Scheda aperta: etichetta con icona a sinistra e valore a destra. */
+  icons?: boolean;
   offices: readonly TaskOfficeOption[];
   people: readonly TaskAssigneeOption[];
   officeId: string;
@@ -71,15 +81,42 @@ export function TaskAssignmentFields({
         t("Responsabile assegnato"),
     });
   }
+  const senzaAree = !loading && !error && !offices.length && !officeId && !officeDisabled;
+  const avvisoSenzaAree = senzaAree && (
+    <p className={cn("text-xs text-muted-foreground", pills && "order-last basis-full")}>
+      {t(
+        "Nessuna area attiva disponibile. Puoi assegnare l’attività a una persona.",
+      )}
+      {manageOffices && (
+        <>
+          {" "}
+          <a
+            href="/azienda/personale?tab=uffici"
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary underline"
+          >
+            {t("Gestisci uffici")}
+          </a>
+        </>
+      )}
+    </p>
+  );
   return (
-    <div className="space-y-2">
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="min-w-0 space-y-1.5">
-          {officeDisabled && !error && !loading ? (
+    <div className={icons || pills ? "contents" : "space-y-2"}>
+      <div className={icons || pills ? "contents" : "grid gap-3 sm:grid-cols-2"}>
+        {/* Senza aree c'è una sola scelta: il pulsante non servirebbe. */}
+        <div hidden={pills && !offices.length && !officeId} className={pills ? "task-pill order-last" : icons ? "task-prop order-7" : "min-w-0 space-y-1.5"}>
+          {creazione && senzaAree ? (
             <>
-              <span className="text-sm font-medium">{t("Area / Ufficio")}</span>
-              <div className="flex h-10 items-center gap-2 text-sm text-muted-foreground">
-                {officeId ? <Building2 size={16} /> : <UserRound size={16} />}
+              <span>{icons && <Building2 size={16} aria-hidden />}{t("Area / Ufficio")}</span>
+              {avvisoSenzaAree}
+            </>
+          ) : officeDisabled && !error && !loading ? (
+            <>
+              <span className="block text-sm font-medium leading-none">{icons && <Building2 size={16} aria-hidden />}{t("Area / Ufficio")}</span>
+              <div className={icons ? "flex items-center px-2 text-sm text-muted-foreground" : "flex h-10 items-center gap-2 rounded-xl border border-transparent bg-muted/60 px-3 text-sm text-muted-foreground"}>
+                {icons ? null : officeId ? <Building2 size={16} /> : <UserRound size={16} />}
                 <span className="truncate">
                   {officeId
                     ? (office?.nome ?? t("Area associata (non attiva)"))
@@ -89,7 +126,7 @@ export function TaskAssignmentFields({
             </>
           ) : (
             <>
-              <Label htmlFor={`${id}-office`}>{t("Area / Ufficio")}</Label>
+              <Label className={pills ? "sr-only" : undefined} htmlFor={`${id}-office`}>{icons && <Building2 size={16} aria-hidden />}{t("Area / Ufficio")}</Label>
               <OfficeSelect
                 id={`${id}-office`}
                 label={t("Area / Ufficio")}
@@ -97,8 +134,8 @@ export function TaskAssignmentFields({
                 disabled={officeDisabled || loading || error}
                 onValueChange={onOfficeChange}
                 options={[
-                  { value: "", label: t("Attività individuale") },
-                  ...offices.map((o) => ({ value: o.id, label: o.nome })),
+                  { value: "", label: pills ? <span className="flex items-center gap-2"><Building2 size={15} aria-hidden />{t("Attività individuale")}</span> : t(creazione ? "Nessuna" : "Attività individuale") },
+                  ...offices.map((o) => ({ value: o.id, label: pills ? <span className="flex items-center gap-2"><Building2 size={15} aria-hidden />{o.nome}</span> : o.nome })),
                   ...(officeId && !office
                     ? [
                         {
@@ -112,8 +149,8 @@ export function TaskAssignmentFields({
             </>
           )}
         </div>
-        <div className="min-w-0 space-y-1.5">
-          <Label htmlFor={`${id}-assignee`}>{t("Assegna a")}</Label>
+        <div className={pills ? "task-pill" : icons ? "task-prop order-1" : "min-w-0 space-y-1.5"}>
+          <Label className={pills ? "sr-only" : undefined} htmlFor={`${id}-assignee`}>{icons && <UserRound size={16} aria-hidden />}{t("Assegna a")}</Label>
           <TaskPersonPicker
             id={`${id}-assignee`}
             label={t("Assegna a")}
@@ -123,44 +160,29 @@ export function TaskAssignmentFields({
             options={[
               ...(officeId
                 ? [{ value: "", label: t("Da prendere in carico") }]
-                : []),
+                : creazione && canAssignOthers
+                  ? [{ value: "", label: t("Da assegnare") }]
+                  : []),
               ...options,
             ]}
           />
         </div>
       </div>
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="order-last col-span-full text-sm text-destructive">
           {t("Aree o responsabili non disponibili.")}{" "}
           <button type="button" className="underline" onClick={onRetry}>
             {t("Riprova")}
           </button>
         </p>
       ) : loading ? (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className={icons ? "sr-only" : "text-xs text-muted-foreground"}>
           {t("Caricamento aree e responsabili…")}
         </p>
-      ) : !offices.length && !officeId ? (
-        <p className="text-xs text-muted-foreground">
-          {t(
-            "Nessuna area attiva disponibile. Puoi assegnare l’attività a una persona.",
-          )}
-          {manageOffices && (
-            <>
-              {" "}
-              <a
-                href="/azienda/personale?tab=uffici"
-                target="_blank"
-                rel="noreferrer"
-                className="text-primary underline"
-              >
-                {t("Gestisci uffici")}
-              </a>
-            </>
-          )}
-        </p>
+      ) : senzaAree ? (
+        creazione ? null : avvisoSenzaAree
       ) : officeId ? (
-        <p className="text-xs text-muted-foreground">
+        <p className={icons ? "sr-only" : cn("text-xs text-muted-foreground", pills && "order-last basis-full")}>
           {t(
             "Condivisa con l’area secondo i permessi. Scegli un membro oppure lasciala da prendere in carico.",
           )}

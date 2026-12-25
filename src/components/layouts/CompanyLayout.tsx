@@ -1,3 +1,6 @@
+import { IndietroApp } from "@/components/shared/TestataTelefono";
+import { haPaginaPrima, paginaSopra } from "@/lib/ui/indietro";
+import { rientroAlloStudio } from "@/lib/commercialistaImpersonation";
 import { actionDestinationUrl, actionDestinationTitle, sidebarDestinationAccess, standaloneWorkDiary, canEnterBomLibrary } from "@/lib/authorization/navigationAccess";
 import { toast as supportToast } from "sonner";
 import {RelatedTasks} from "@/components/attivita/TaskDocuments";
@@ -7,6 +10,7 @@ import { ActionPermissionsProvider } from '@/contexts/ActionPermissionsContext';
 import { useLoadingTimeout } from "@/hooks/useLoadingTimeout";
 import { useSidebarOpenArea } from "@/hooks/useSidebarOpenArea";
 import { Link, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { BarreTabelle } from "@/components/common/BarreTabelle";
 import { CompanyPageOutlet } from "./CompanyPageOutlet";
 import { RichiestaPushNativa } from "@/components/notifications/RichiestaPushNativa";
 import { DelegatedCompanyContent } from "@/components/accountant/DelegatedCompanyContent";
@@ -27,6 +31,10 @@ import { useBranding } from "@/hooks/useBranding";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { applyBrandTheme, clearBrandTheme } from "@/lib/brandTheme";
 import { applyBrandFavicon } from "@/lib/brandFavicon";
+import "@/styles/area-azienda.css";
+import "@/styles/cornice-azienda.css";
+import "@/styles/telefono-azienda.css";
+import "@/styles/area-azienda-scuro.css";
 import { useCustomCSS } from "@/hooks/useCustomCSS";
 import { useBreadcrumb } from "@/hooks/useBreadcrumb";
 import { PoweredByBadge } from "@/components/shared/PoweredByBadge";
@@ -35,7 +43,7 @@ import { SubscriptionBanner } from "@/components/layouts/SubscriptionBanner";
 import { OfflineBanner } from "@/components/ui/OfflineBanner";
 import { useImpersonationClientView, setImpersonationClientView } from "@/hooks/useImpersonationView";
 import { AvvisoAziendaServer } from "@/components/layouts/AvvisoAziendaServer";
-import { 
+import {
   HeadphonesIcon,
   Settings,
   LogOut,
@@ -77,13 +85,14 @@ import { buildSettingsGroups, type SettingsNavGroup } from "@/lib/impostazioni/n
 import { filtraGruppiDelMenu } from "@/lib/impostazioni/indiceImpostazioni";
 import { useVociImpostazioni } from "@/hooks/useVociImpostazioni";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { Suspense, useMemo, useState, useEffect, useRef, useCallback, memo } from "react";
+import { Suspense, useMemo, useState, useEffect, useLayoutEffect, useRef, useCallback, memo } from "react";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
 import { useUnreadSupportCount } from "@/hooks/useUnreadSupportCount";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { QuickLoginReturnBanner } from "@/components/admin/QuickLoginReturnBanner";
 import { ViewAsBanner } from "@/components/admin/ViewAsBanner";
+import { FasciaAgenzia } from "@/components/agenzia/FasciaAgenzia";
 import { ViewAsDropdown } from "@/components/admin/ViewAsDropdown";
 import { SuperAdminCompanySwitcher } from "@/components/admin/SuperAdminCompanySwitcher";
 import { AnnouncementBanner } from "@/components/company/AnnouncementBanner";
@@ -102,7 +111,9 @@ import { useGarePilot } from "@/modules/gare-appalti/useGarePilot";
 import { currentGareSection, sectionHref } from "@/modules/gare-appalti/navigation";
 import { macroAreas, type NavItem, type MacroArea } from "@/lib/sidebarConfig";
 import { voceSidebarAttiva } from "@/lib/sidebarAttiva";
-import { getSmartCruscottoPath } from "@/lib/dashboardRouting";
+import { areeVisibili, nelCruscotto, SCHEDE } from "@/lib/cruscotto/schede";
+import { areeCommercialista, voceCommercialistaAccesa } from "@/lib/commercialista/menuAzienda";
+import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
 import { canAccessMediaLibrary } from "@/lib/mediaLibrary";
 import { useBillingMode } from "@/contexts/BillingModeContext";
 import { NotificationsBellPopover } from "@/components/notifications/NotificationsBellPopover";
@@ -119,16 +130,11 @@ import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { MobileBottomNav } from "@/components/layouts/MobileBottomNav";
 import { PWAInstallBanner } from "@/components/ui/PWAInstallBanner";
 import { useAuditAccountantPageView } from "@/hooks/accountant/useAccountantAudit";
-import { useAccountantRevocationWatch } from "@/hooks/accountant/useAccountantRevocationWatch";
+import { LARGHEZZA_MENU, VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA, VOCE_MENU_CONTEGGIO } from "@/components/layouts/stileMenu";
 import { COMPANY_APP_HOME } from "@/lib/auth/appHome";
 import { accountingHome, isCompanyPathAvailable } from "@/lib/companyManagementMode";
+import { COMMERCIALISTA_ALLOWED_URLS, paginaApertaAlCommercialista } from "@/lib/commercialistaPagine";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-/** Voci del menu laterale (25/11/2026): righe da 28px, testo 11,5px, icone 14px, per
- *  far stare più voci senza scorrere. Passata al SidebarMenuButton, che la fonde con
- *  tailwind-merge sopra h-8/text-sm/size-4 di base: sul NavLink figlio non basterebbe,
- *  perché lo Slot concatena le classi e h-8 resterebbe. */
-const VOCE_MENU_COMPATTA = "h-7 text-[11.5px] [&>svg]:size-3.5";
 
 const SupportChatSheet = lazyWithRetry(() => import("./SupportChatSheet"));
 const SupportChannelDialog = lazyWithRetry(() => import("./SupportChannelDialog"));
@@ -216,7 +222,8 @@ const CompanyBrandHeader = memo(function CompanyBrandHeader({
             src={logoSrc}
             alt={logoAlt}
             className={cn(
-              "object-contain",
+              // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
+              "object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
               isCollapsed ? "max-h-8 max-w-8" : "h-9 max-w-[190px]",
             )}
           />
@@ -309,22 +316,20 @@ const CommercialistaModeBanner = memo(function CommercialistaModeBanner({
   const resolvedCompanyName = companyName ?? t("azienda selezionata");
 
   return (
-    <div className="border-b-2 border-blue-300 bg-gradient-to-r from-blue-100 to-blue-50 px-3 py-3 text-blue-950">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <Shield className="h-5 w-5" />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-blue-700">
+    <div className="border-b border-blue-200 bg-blue-50 px-3 py-1.5 text-blue-950 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Shield aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+          <div className="min-w-0 sm:flex sm:items-baseline sm:gap-2">
+            <p className="shrink-0 text-xs text-blue-800 max-sm:sr-only dark:text-blue-200">
               {t("Modalità Commercialista — stai operando per")}
             </p>
-            <p dir="auto" className="truncate text-sm font-bold text-blue-950">
+            <p dir="auto" className="truncate text-sm font-semibold">
               {resolvedCompanyName}
             </p>
           </div>
         </div>
-        <Button asChild size="sm" variant="outline" className="h-9 shrink-0 border-blue-300 bg-white font-medium hover:bg-blue-50">
+        <Button asChild size="sm" variant="outline" className="h-8 shrink-0 bg-background">
           <Link to={returnTo}>← {t("Torna allo studio")}</Link>
         </Button>
       </div>
@@ -353,57 +358,10 @@ const SCOPRI_LOCKED_ROUTES = [
   "/azienda/automazioni",
 ];
 
-// Aree permesse in vista commercialista: tutto tranne Marketing, Automazioni
-// e Contenuti (richiesta utente — il commercialista vede ciò che serve allo
-// studio per consulenza/controllo, non gli strumenti di vendita).
-const COMMERCIALISTA_ALLOWED_AREA_IDS = new Set([
-  "area_cruscotto",
-  "area_controllo_gestione",
-  "area_cantieri",
-  "area_finanza",
-  "area_persone",
-]);
-
-const COMMERCIALISTA_ALLOWED_URLS = new Set([
-  // Cruscotto
-  "/azienda",
-  "/azienda/cruscotto",
-  // Controllo gestione
-  "/azienda/controllo-gestione",
-  // Cantieri & Lavori
-  "/azienda/ordini",
-  "/azienda/magazzino",
-  "/azienda/clienti",
-  "/azienda/subappaltatori",
-  // Manodopera e Mezzi: al commercialista resta la sola scheda Subappaltatori
-  // (operai e mezzi sono spenti nei suoi permessi).
-  "/azienda/manodopera",
-  // "/azienda/firma-elettronica" rimosso — richiede ora canViewFirmaElettronica (non per il commercialista).
-  "/azienda/assistenza",
-  "/azienda/manutenzione",
-  "/azienda/calendario",
-  "/azienda/sicurezza-cantiere",
-  "/azienda/giornale-lavori",
-  // Finanza
-  "/azienda/documenti",
-  "/azienda/fatturazione",
-  "/azienda/scadenzario",
-  "/azienda/prima-nota",
-  "/azienda/contabilita-generale",
-  "/azienda/tesoreria",
-  "/azienda/costi",
-  "/azienda/previsionale",
-  // Persone & HR
-  "/azienda/personale",
-  // NB: "/azienda/personale/portale" rimosso — la gestione Portale corsi richiede
-  // ora canManagePortal (il commercialista esterno non deve gestirla).
-]);
-
 /* Dal 30/11/2026 il giornale dei lavori non ha più una voce sua: sta dentro
    Commesse → Rapportini, terza pillola accanto a Rendiconti. Anche il commercialista ci
    arriva da lì (`/azienda/ordini` è fra i suoi percorsi). L'indirizzo
    `/azienda/giornale-lavori` resta valido per i collegamenti a una singola giornata. */
-const COMMERCIALISTA_EXTRA_CANTIERI_ITEMS: NavItem[] = [];
 
 function appendSearchToAziendaUrl(url: string, search: string) {
   if (!search || !url.startsWith("/azienda")) return url;
@@ -412,14 +370,11 @@ function appendSearchToAziendaUrl(url: string, search: string) {
   return `${url}${separator}${normalizedSearch}`;
 }
 
-// Tutti gli URL di navigazione (config statica completa), usati per la logica
-// "esiste una voce più specifica?" in isActive. Va valutata CROSS-AREA, non solo
-// dentro l'area corrente: es. "Portale" (/azienda/personale/portale) vive in
-// "Formazione" ma è annidato sotto l'URL di "Personale & HR" (/azienda/personale).
-// Senza questo, su /azienda/personale/portale si accendeva ANCHE Personale & HR.
+// Tutti gli URL di navigazione, per sapere in isActive se esiste una voce più specifica. Si guarda in tutte le aree, non solo
+// in quella corrente: una voce può stare in un'area e avere l'indirizzo annidato sotto quello di un'altra.
 const ALL_NAV_URLS: string[] = macroAreas.flatMap(a => a.items.map(i => i.url));
 
-function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url }: {
+function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange, isScopriPlan = false, isFeaturePreview, isModuleDemo, toHref = (url) => url, urlAccesa }: {
   area: MacroArea;
   visibleItems: NavItem[];
   pathname: string;
@@ -431,6 +386,8 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   /** v8.6.83 — usato per mostrare badge "Demo" sulle voci moduleKey non incluse. */
   isModuleDemo?: (moduleKey: string) => boolean;
   toHref?: (url: string) => string;
+  /** La voce accesa, quando la decide chi monta il menu (vista commercialista); null = nessuna. */
+  urlAccesa?: string | null;
 }) {
   // Helper: è una voce in modalità DEMO (l'utente la vede ma non può agire)?
   const isDemoItem = (item: NavItem): boolean => {
@@ -461,6 +418,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   const searchCorrente = useLocation().search;
 
   const isActive = (url: string) => {
+    if (urlAccesa !== undefined) return url === urlAccesa;
     if ((pathname === "/azienda/gare" || pathname.startsWith("/azienda/gare/")) && (url === "/azienda/gare" || url.startsWith("/azienda/gare/"))) return url === sectionHref(currentGareSection(pathname));
     return voceSidebarAttiva(url, pathname, searchCorrente, ALL_NAV_URLS);
   };
@@ -503,7 +461,7 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
     }
 
     return (
-      <SidebarGroup className="py-0">
+      <SidebarGroup className="mx-1.5 w-auto px-1.5 py-0">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton asChild className={VOCE_MENU_COMPATTA}>
@@ -511,13 +469,11 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                 to={toHref(item.url)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-2.5 rounded-lg mx-1.5 px-3 py-1.5 text-[11.5px] transition-colors",
-                  active
-                    ? "bg-sidebar-primary/10 text-sidebar-primary font-semibold"
-                    : "text-sidebar-foreground/80 hover:bg-sidebar-accent/40 hover:text-sidebar-accent-foreground",
+                  VOCE_MENU,
+                  active && VOCE_MENU_ATTIVA,
                 )}
               >
-                <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                <ItemIcon className="shrink-0" />
                 <span className="truncate">{t(item.title)}</span>
                 {item.isBeta && (
                   <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-accent text-accent-foreground border-border">
@@ -553,9 +509,9 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                 side="right"
                 align="start"
                 sideOffset={8}
-                className="z-50 w-52 p-1.5 bg-sidebar border border-sidebar-border shadow-lg rounded-lg"
+                className="z-50 w-56 p-1.5 bg-sidebar border border-sidebar-border shadow-lg rounded-xl"
               >
-                <p className="px-2 py-1.5 text-xs font-semibold uppercase tracking-normal text-sidebar-foreground/50 truncate">
+                <p className="menu-area-titolo truncate px-3 py-1.5">
                   {t(area.title)}
                 </p>
                 <div className="flex flex-col gap-0.5">
@@ -582,12 +538,12 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           to={toHref(item.url)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-[11.5px] text-sidebar-foreground/80 transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                            active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                            VOCE_MENU,
+                            active && VOCE_MENU_ATTIVA,
                             isDemo && "opacity-70"
                           )}
                         >
-                          <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+                          <ItemIcon className="h-4 w-4 shrink-0" />
                           <span className="truncate">{t(item.title)}</span>
                           {isDemo ? (
                             <Badge variant="outline" className="ml-auto h-4 text-[9px] px-1 bg-amber-100 text-amber-800 border-amber-300">DEMO</Badge>
@@ -628,21 +584,18 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
   // Expanded mode: collapsible section
   return (
     <Collapsible open={open} onOpenChange={onOpenChange}>
+      {/* La divisione delle sezioni (scelta del titolare, 24/12/2026): icona, nome e freccia, fondo tinto quando è aperta. */}
       <SidebarGroup className={cn(
-        "py-0 rounded-lg mx-1.5 transition-colors duration-200",
-        open ? "bg-sidebar-accent/50" : "hover:bg-sidebar-accent/40"
+        "mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200",
+        open ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40"
       )}>
-        <CollapsibleTrigger className={cn(
-          "flex w-full items-center justify-between px-3 py-1.5 text-[10.5px] font-semibold uppercase tracking-wide transition-all duration-150 group",
-          (open || hasActiveChild)
-            ? "text-sidebar-primary/80"
-            : "text-sidebar-foreground/60 hover:text-sidebar-foreground/90"
-        )}>
-          <span className="flex items-center gap-2.5 min-w-0">
-            <AreaIcon className={cn("h-3.5 w-3.5 shrink-0 transition-colors duration-150", (open || hasActiveChild) && "text-sidebar-primary")} />
+        <CollapsibleTrigger data-accesa={open || hasActiveChild ? "" : undefined}
+          className="menu-area-titolo group flex w-full items-center justify-between px-3 py-1.5">
+          <span className="flex min-w-0 items-center gap-3">
+            <AreaIcon className="h-4 w-4 shrink-0" />
             <span className="truncate">{t(area.title)}</span>
           </span>
-          <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform duration-200 opacity-60 group-hover:opacity-100", open && "rotate-180")} />
+          <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:opacity-100", open && "rotate-180")} />
         </CollapsibleTrigger>
         <CollapsibleContent className="overflow-visible data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0">
           <SidebarGroupContent>
@@ -672,13 +625,13 @@ function MacroAreaCollapsible({ area, visibleItems, pathname, open, onOpenChange
                           to={toHref(item.url)}
                           aria-current={active ? "page" : undefined}
                           className={cn(
-                            "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-sidebar-foreground/75 transition-all duration-150 hover:bg-muted hover:text-sidebar-foreground border-l-2 border-l-transparent",
-                            active && "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary",
+                            VOCE_MENU,
+                            active && VOCE_MENU_ATTIVA,
                             isLocked && "opacity-50",
                             isDemo && !active && "opacity-75"
                           )}
                         >
-                          <ItemIcon className="h-3.5 w-3.5" />
+                          <ItemIcon />
                           <span>{t(item.title)}</span>
                           {isLocked ? (
                             <Lock className="ml-auto h-3.5 w-3.5 text-muted-foreground" />
@@ -722,7 +675,14 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   filterNavItems: (items: NavItem[]) => NavItem[];
   badgePronti: boolean;
 }) {
-  const items = filterNavItems(macroAreas.find(a => a.id === "area_cruscotto")?.items ?? []);
+  const permissions = usePermissions();
+  // «Cruscotto» c'è per chi vede almeno una delle sue pagine, e apre la prima che vede: chi ha solo
+  // Marketing o Call center prima non aveva nessuna voce per tornare alla sua dashboard.
+  const { pathname } = useLocation();
+  const areeCruscotto = areeVisibili(permissions);
+  const primaDelCruscotto = SCHEDE.find((s) => areeCruscotto.has(s.id))?.url;
+  const items = filterNavItems((macroAreas.find(a => a.id === "area_cruscotto")?.items ?? [])
+    .map((item) => (primaDelCruscotto && nelCruscotto(item.url) ? { ...item, permissionKey: undefined } : item)));
   const leggiChat = badgePronti && items.some(item => item.url === "/azienda/chat");
   const { data: taskCounts } = useMyTaskCount(badgePronti && items.some(item => item.url === "/azienda/attivita"));
   const { data: emailCounts } = useUnreadEmailCount(badgePronti && items.some(item => item.url === "/azienda/email"));
@@ -730,12 +690,10 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
   // esterne (WhatsApp/email/IG…). Due badge di colore diverso nella sidebar.
   const internalChatUnread = useInternalChatUnreadTotal(leggiChat);
   const conversazioniUnread = useConversazioniNonLette(leggiChat);
-  const permissions = usePermissions();
-  const { role } = useAuth();
   const t = useT();
 
   return (
-    <SidebarGroup className="py-2">
+    <SidebarGroup className="px-3 py-2">
       <SidebarGroupContent>
         <SidebarMenu>
           {items.map((item) => {
@@ -745,8 +703,8 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
             const itemUrl =
               isChatItem && (permissions.canViewCompanyWhatsappInbox || permissions.canViewMarketingWhatsapp)
                 ? "/azienda/chat?tab=conversazioni"
-                : item.url === "/azienda/cruscotto"
-                ? (permissions.isLoading ? item.url : getSmartCruscottoPath(permissions, role))
+                : nelCruscotto(item.url)
+                ? primaDelCruscotto ?? item.url
                 : item.url;
 
             // Badge calcolato in modo coerente con la voce: tasks o email.
@@ -781,11 +739,14 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                   <NavLink
                     to={itemUrl}
                     end={itemUrl === "/azienda" || itemUrl === "/azienda/marketing"}
-                    className="flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent"
-                    activeClassName="bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary"
+                    className={cn(
+                      VOCE_MENU,
+                      nelCruscotto(item.url) && nelCruscotto(pathname) && VOCE_MENU_ATTIVA,
+                    )}
+                    activeClassName={VOCE_MENU_ATTIVA}
                   >
-                    <item.icon className="h-3.5 w-3.5" />
-                    <span className="font-medium">{voce}</span>
+                    <item.icon />
+                    <span>{voce}</span>
                     {/* «Chat»: due badge di colore diverso, entrambi dai token del tema.
                         - Team interno → navy (secondary): identico ai conteggi di Email/Attività.
                         - Conversazioni esterne (WhatsApp/email/IG…) → verde (success): il canale coi clienti. */}
@@ -794,7 +755,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                         {internalChatUnread > 0 && (
                           <Badge
                             variant="secondary"
-                            className="h-[18px] min-w-[18px] px-1.5 text-[10px] font-bold"
+                            className={VOCE_MENU_CONTEGGIO}
                             title={t("{n} messaggi del team da leggere", { n: internalChatUnread })}
                           >
                             {internalChatUnread > 99 ? "99+" : internalChatUnread}
@@ -802,7 +763,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                         )}
                         {conversazioniUnread > 0 && (
                           <Badge
-                            className="h-[18px] min-w-[18px] border-transparent bg-success px-1.5 text-[10px] font-bold text-success-foreground hover:bg-success/80"
+                            className={cn(VOCE_MENU_CONTEGGIO, "border-transparent bg-success text-success-foreground hover:bg-success/80")}
                             title={t("{n} conversazioni con messaggi da leggere", { n: conversazioniUnread })}
                           >
                             {conversazioniUnread > 99 ? "99+" : conversazioniUnread}
@@ -814,7 +775,7 @@ function CruscottoNavItems({ filterNavItems, badgePronti }: {
                       <Badge
                         variant={badgeVariant === "destructive" ? "destructive" : "secondary"}
                         className={cn(
-                          "ml-auto h-[18px] min-w-[18px] px-1.5 text-[10px] font-bold",
+                          "ml-auto", VOCE_MENU_CONTEGGIO,
                           badgeVariant === "warning" && "bg-warning/15 text-warning border-warning/30"
                         )}
                       >
@@ -871,10 +832,9 @@ const SettingsSidebarContent = memo(function SettingsSidebarContent({
   }, [allGroups, query, voci, managementMode]);
 
   const navLinkClass =
-    // 25/11/2026: stessa scala del menu principale (VOCE_MENU_COMPATTA): testo 11,5px, icone 14px.
-    "flex items-center gap-2.5 rounded-md px-3 py-1.5 text-[11.5px] text-muted-foreground/90 transition-all duration-150 hover:bg-muted hover:text-foreground border-l-2 border-l-transparent [&>svg]:!h-3.5 [&>svg]:!w-3.5";
-  const navLinkActive =
-    "bg-sidebar-primary/10 text-sidebar-primary font-semibold border-l-sidebar-primary";
+    // Stessa scala e stessi colori del menu principale: testo 13px, icone 16px.
+    cn(VOCE_MENU, "[&>svg]:!h-4 [&>svg]:!w-4");
+  const navLinkActive = VOCE_MENU_ATTIVA;
 
   return (
     <div className="settings-sidebar">
@@ -1001,7 +961,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     "azienda selezionata";
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
   const commercialistaSearch = useMemo(() => {
     if (!isCommercialistaMode) return "";
     const params = new URLSearchParams({
@@ -1028,21 +988,19 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const isDriveRoute = location.pathname.startsWith("/azienda/contenuti-multimediali");
   const { setOpenMobile } = useSidebar();
 
-  // Close mobile sidebar on every navigation
+  // Close mobile sidebar on every navigation.
+  // Il menu del commercialista porta anche a schede della stessa pagina: lì cambia solo la query.
+  const dovePannello = isCommercialistaMode ? location.pathname + location.search : location.pathname;
   useEffect(() => {
     setOpenMobile(false);
-  }, [location.pathname, setOpenMobile]);
+  }, [dovePannello, setOpenMobile]);
 
   // Exclusive accordion: only one macro-area open at a time
   const findActiveAreaId = useCallback((path: string): string | null => {
-    if (isCommercialistaMode && path.startsWith("/azienda/giornale-lavori")) {
-      return "area_cantieri";
-    }
     let bestAreaId: string | null = null;
     let bestUrlLength = 0;
     for (const area of macroAreas) {
       if (area.id === "area_cruscotto") continue;
-      if (isCommercialistaMode && !COMMERCIALISTA_ALLOWED_AREA_IDS.has(area.id)) continue;
       for (const item of area.items) {
         if (path === item.url || path.startsWith(item.url + "/")) {
           if (item.url.length > bestUrlLength) {
@@ -1053,11 +1011,25 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       }
     }
     return bestAreaId;
-  }, [isCommercialistaMode]);
+  }, []);
+
+  // Dentro l'azienda di un cliente il commercialista ha il suo menu, con una voce accesa per volta.
+  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode);
+  const areeStudio = useMemo(() => (isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : null), [isCommercialistaMode, contabilitaInCasa]);
+  const accesaStudio = areeStudio ? voceCommercialistaAccesa(areeStudio, location.pathname, location.search) : null;
 
   const [openAreaId, setOpenAreaId] = useSidebarOpenArea(
-    location.pathname, findActiveAreaId(location.pathname),
+    location.pathname,
+    areeStudio
+      ? (accesaStudio?.area ?? (location.pathname.startsWith("/azienda/giornale-lavori") ? "area_cantieri" : null))
+      : findActiveAreaId(location.pathname),
   );
+
+  // L'aspetto comune dell'area azienda (styles/area-azienda.css). Sul body: vale anche per finestre e menu.
+  useLayoutEffect(() => {
+    document.body.classList.add("eic-azienda");
+    return () => document.body.classList.remove("eic-azienda");
+  }, []);
 
   // Applica i colori brand al design system (--primary, --accent, sidebar)
   useEffect(() => {
@@ -1065,6 +1037,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     if (effectiveBrand.isWhiteLabel) {
       applyBrandTheme({
         primaryColor: effectiveBrand.primaryColor,
+        secondaryColor: effectiveBrand.secondaryColor,
         accentColor: effectiveBrand.accentColor,
         textOnPrimary: effectiveBrand.textOnPrimary,
       });
@@ -1076,7 +1049,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     }
     return () => { clearBrandTheme(); restoreFavicon(); };
   }, [effectiveBrand]);
-  
+
   const handleLogoutOrExit = useCallback(async () => {
     if (isImpersonating) {
       // Come sopra: si torna al pannello admin senza chiudere la sessione.
@@ -1118,8 +1091,13 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
     };
 
     const applyCommercialistaScope = (visibleItems: NavItem[]) => {
-      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url) &&
-        (!isCommercialistaMode || COMMERCIALISTA_ALLOWED_URLS.has(item.url)))
+      const scoped = visibleItems.filter(item => isCompanyPathAvailable(effectiveCompany?.management_mode, item.url)).filter(item => {
+        if (!isCommercialistaMode) return true;
+        // Le schede del menu studio («?tab=sdi») e le sottopagine dei percorsi permessi; «Programmazione» no.
+        const path = item.url.split("?")[0];
+        if (path === "/azienda/ordini" && path !== item.url) return false;
+        return COMMERCIALISTA_ALLOWED_URLS.has(path) || path === "/azienda/documenti/fatture-ricevute";
+      })
         .map(item => item.url === "/azienda/personale" && !permissions.isAdmin && !permissions.canViewPersone
           ? { ...item, title: "Sedi HR e GPS" } : { ...item, url: actionDestinationUrl(item.url, permissions), title: actionDestinationTitle(item.url, item.title, permissions) });
       return scoped;
@@ -1221,8 +1199,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
   const isCollapsed = sidebarState === "collapsed" && !sidebarAPannello;
   const showMenuSkeleton = gatingLoading && !menuLoadingFallback;
 
-  // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar
-  if (isMobile) return null;
+  // Su mobile la navigazione è gestita dalla bottom nav + App Grid — niente sidebar.
+  // Il commercialista non ha l'App Grid: il suo menu si apre come pannello da «Menu» nella barra in basso.
+  if (isMobile && !isCommercialistaMode) return null;
 
   return (
     <Sidebar className="border-r" collapsible="icon">
@@ -1230,7 +1209,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
           link e voci attive, non su questa zona. */}
       <div
         className={cn(
-          "border-b border-sidebar-border overflow-hidden bg-sidebar-accent/40",
+          "overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40",
           isCollapsed ? "flex flex-col items-center gap-2.5 px-2 py-3" : "space-y-2 px-3 py-3",
         )}
       >
@@ -1254,23 +1233,23 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
         ) : (
           <>
             {isCommercialistaMode && (
-              <div className="mx-3 mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-950">
-                <Badge variant="outline" className="mb-2 border-blue-200 bg-white text-blue-700">
-                  {t("Vista commercialista")}
-                </Badge>
-                <p dir="auto" className="text-sm font-semibold leading-tight">{commercialistaCompanyName}</p>
-                <p className="mt-1 text-xs text-blue-800">
-                  {t("Menu limitato a cantieri, magazzino, controllo gestione e finanza.")}
-                </p>
-                <Button asChild size="sm" variant="outline" className="mt-3 h-8 w-full bg-white">
-                  <Link to={commercialistaReturnTo}>{t("Torna allo studio")}</Link>
-                </Button>
-              </div>
+              <SidebarGroup className="pb-1 pt-2">
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton asChild tooltip={t("Torna allo studio")} className={VOCE_MENU_COMPATTA}>
+                      <Link to={commercialistaReturnTo} className="flex items-center gap-2.5 rounded-md px-3 py-1.5 font-medium text-sidebar-foreground/80">
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>{t("Torna allo studio")}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroup>
             )}
             {/* Cruscotto — standalone items */}
             {!isCommercialistaMode && <CruscottoNavItems filterNavItems={filterNavItems} badgePronti={badgePronti} />}
 
-            {/* Separator: divide top-level items from collapsible sections */}
+            {/* Filo fra le voci di tutti i giorni e le sezioni */}
             {!isCommercialistaMode && <div className="mx-4 border-t border-sidebar-border/60" />}
 
             {/* Collapsible macro-areas — exclusive accordion.
@@ -1284,15 +1263,11 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                 ))}
               </div>
             ) : (
-              macroAreas
+              (areeStudio ?? macroAreas)
                 .filter(a => a.id !== "area_cruscotto" && a.id !== "area_contenuti")
-                .filter(a => !isCommercialistaMode || COMMERCIALISTA_ALLOWED_AREA_IDS.has(a.id))
                 .map(area => {
-                  const baseItems =
-                    isCommercialistaMode && area.id === "area_cantieri" && COMMERCIALISTA_EXTRA_CANTIERI_ITEMS.length
-                      ? [...area.items, ...COMMERCIALISTA_EXTRA_CANTIERI_ITEMS]
-                      : area.items;
-                  const sourceItems: NavItem[] = area.id === "area_cantieri"
+    const baseItems = area.items;
+    const sourceItems: NavItem[] = area.id === "area_cantieri"
                     ? [...baseItems,
                       ...(standaloneWorkDiary(permissions) ? [{ title: "Giornale lavori", url: "/azienda/giornale-lavori", icon: FileStack, featureKey: "cantieri_avanzati" }] : []),
                       ...(standaloneBom ? [{ title: "Scomposizioni", url: "/azienda/scomposizioni", icon: FileStack }] : []),
@@ -1311,6 +1286,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       isFeaturePreview={isSuperAdminViewer ? undefined : isFeaturePreview}
                       isModuleDemo={isModuleDemo}
                       toHref={withCommercialistaSearch}
+                      urlAccesa={areeStudio ? accesaStudio?.url ?? null : undefined}
                       onOpenChange={(isOpen) => {
                         const newId = isOpen ? area.id : null;
                         setOpenAreaId(newId);
@@ -1319,7 +1295,7 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                   );
                 })
             )}
-            
+
             <div className="mt-auto border-t border-sidebar-border">
               <div className={cn("p-3", isCollapsed && "p-2 flex flex-col items-center gap-2")}>
                 {isCollapsed ? (
@@ -1395,8 +1371,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                     </Tooltip>
                   </>
                 ) : (
-                  <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-3">
-                    <div className="flex items-center gap-3 mb-3">
+                  <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-2">
+                    <div className="mb-2 flex items-center gap-3 px-1">
                       <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
                         <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
                         <AvatarFallback className="bg-sidebar-primary/10 text-sidebar-primary text-xs font-semibold">
@@ -1428,11 +1404,11 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                             variant="ghost"
                             size="sm"
                             className={cn(
-                              "w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent",
+                              "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground",
                               isDriveRoute && "bg-sidebar-accent text-sidebar-primary",
                             )}
                           >
-                            <FileStack className="h-3.5 w-3.5" />
+                            <FileStack className="h-4 w-4" />
                             EiC Drive
                           </Button>
                         </Link>
@@ -1442,9 +1418,9 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
+                            className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
                           >
-                            <Settings className="h-3.5 w-3.5" />
+                            <Settings className="h-4 w-4" />
                             {t("Impostazioni")}
                           </Button>
                         </Link>
@@ -1452,10 +1428,10 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="w-full justify-start gap-2.5 h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground hover:bg-sidebar-accent"
+                        className="h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground"
                         onClick={handleLogoutOrExit}
                       >
-                        <LogOut className="h-3.5 w-3.5" />
+                        <LogOut className="h-4 w-4" />
                         {isImpersonating ? t("Torna a Admin") : t("Esci")}
                       </Button>
                     </div>
@@ -1486,7 +1462,7 @@ function useCompanyLayoutTenantSetup(){
     commercialistaParams.get("commercialistaCompanyName") ??
     effectiveCompany?.name ??
     null;
-  const commercialistaReturnTo = commercialistaParams.get("returnTo") || "/commercialista";
+  const commercialistaReturnTo = rientroAlloStudio(commercialistaParams.get("returnTo"));
 
   const verificareDelega = isCommercialistaMode && (role === "accountant" || userRoles?.includes("accountant"));
 
@@ -1563,26 +1539,13 @@ function useCompanyLayoutTenantSetup(){
     location.pathname,
   );
 
-  // Real-time: se l'azienda revoca/sospende l'accesso mentre il
-  // commercialista è dentro, esce immediatamente con toast informativo.
-  useAccountantRevocationWatch(commercialistaCompanyId, isCommercialistaMode);
-
   // Guard URL non-permessi in commercialistaMode: se l'utente digita
   // direttamente /azienda/marketing o /azienda/impostazioni (non in
   // COMMERCIALISTA_ALLOWED_URLS), redirect al cruscotto cliente.
   useEffect(() => {
     if (!isCommercialistaMode) return;
     const path = location.pathname;
-    // Match esatto sull'URL principale (ignora query string + sotto-segmenti
-    // appartenenti alla stessa pagina)
-    const baseUrl = path.split("?")[0];
-    const isAllowed =
-      COMMERCIALISTA_ALLOWED_URLS.has(baseUrl) ||
-      // Sotto-pagine consentite (es. /azienda/ordini/123 → ok perché /azienda/ordini è in lista)
-      Array.from(COMMERCIALISTA_ALLOWED_URLS).some(
-        (allowed) => baseUrl.startsWith(allowed + "/") && allowed !== "/azienda",
-      );
-    if (!isAllowed) {
+    if (!paginaApertaAlCommercialista(path)) {
       // commercialistaSearch è ricalcolato via useMemo: usiamo il valore
       // corrente leggendo da location.search direttamente per evitare
       // false-positive double-fire del useEffect.
@@ -1695,12 +1658,24 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     },
   });
   useEffect(() => () => { supportToast.dismiss(supportScope); }, [supportScope, showSupport]);
-  const { area, areaIcon: AreaIcon, page, pageUrl } = useBreadcrumb();
+  const percorso = useBreadcrumb();
   const location = useLocation();
   const {isCommercialistaMode,commercialistaCompanyId,commercialistaCompanyName,commercialistaReturnTo,verificareDelega}=tenant;
+  // Il percorso in testata segue il menu che si ha davanti: quello dello studio, per il commercialista.
+  const { attiva: contabilitaInCasa } = useContabilitaGeneraleAttiva(isCommercialistaMode);
+  const areeStudio = isCommercialistaMode ? areeCommercialista(contabilitaInCasa === true) : [];
+  const accesaStudio = voceCommercialistaAccesa(areeStudio, location.pathname, location.search);
+  const areaStudio = areeStudio.find((a) => a.id === accesaStudio?.area);
+  const area = areaStudio?.title ?? percorso.area, AreaIcon = areaStudio?.icon ?? percorso.areaIcon;
+  const page = areaStudio?.items.find((v) => v.url === accesaStudio?.url)?.title ?? percorso.page, pageUrl = percorso.pageUrl;
 
   // True only when the current path goes deeper than the matched nav item (sub-page)
   const isSubPage = !!pageUrl && location.pathname !== pageUrl;
+  // Aperta da una notifica o da un link non ha una pagina prima: si sale alla scheda o all'elenco, non fuori dall'app.
+  const tornaIndietro = useCallback(() => {
+    if (haPaginaPrima()) navigate(-1);
+    else navigate(paginaSopra(location.pathname, pageUrl), { replace: true });
+  }, [navigate, location.pathname, pageUrl]);
 
   // Update document title
   useEffect(() => {
@@ -1763,7 +1738,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
     ? "p-3 md:p-0 pb-28 md:pb-0"
     : isSilvioSchermoIntero
       ? "p-0 pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-0"
-      : "p-3 md:p-4 xl:p-6 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
+      : "p-3 md:p-4 xl:p-6 md:pt-2 xl:pt-2 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-4 xl:pb-6";
 
   const handleOpenChat = () => {
     setReplyThread(firstThread);
@@ -1772,11 +1747,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
   const contenutoAzienda = effectiveCompany?.management_mode === "accounting" && !isCompanyPathAvailable("accounting", location.pathname)
     ? <Navigate to={verificareDelega ? appendSearchToAziendaUrl(accountingHome(permissions), location.search) : accountingHome(permissions)} replace />
     : <CompanyPageOutlet />;
-  
+
   return (
     <ActionPermissionsProvider permissions={permissions} companyId={effectiveCompany?.id??null} userId={user?.id??null} previewUserId={role==='super_admin'&&isImpersonating&&viewAsRole?viewAsUserId:null}>
     {/* Sui tablet anche in orizzontale il menu si apre sopra il contenuto. */}
-    <SidebarProvider pannelloSotto={1280}>
+    <SidebarProvider pannelloSotto={1280} style={LARGHEZZA_MENU}>
       <RichiudiBarraLateraleNelGuscio attivo={isGuscioPreventivatore} />
       {/* Da tablet in su la pagina scorre con la finestra, non dentro <main>: con
           `overflow: hidden/auto` qui e su <main> il browser prendeva loro come
@@ -1809,6 +1784,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AvvisoAziendaServer commercialista={isCommercialistaMode} />
           <ImpersonationBanner />
           <ViewAsBanner />
+          <FasciaAgenzia />
           {isCommercialistaMode && (
             <CommercialistaModeBanner
               companyName={commercialistaCompanyName}
@@ -1818,10 +1794,10 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
           <AnnouncementBanner />
           {/* Apple Guideline 3.1.1 — SubscriptionBanner contiene CTA upgrade Stripe, nascosto su iOS native */}
           {!isIOSNativePlatform && <SubscriptionBanner />}
-          <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-4">
+          <header data-app-header className="flex h-14 shrink-0 items-center gap-1.5 border-b bg-background px-2 md:gap-2 md:px-3 xl:gap-3">
             {/* Mobile: back arrow on sub-pages (no hamburger — bottom nav "App" replaces sidebar) */}
             {isSubPage && (
-              <Button variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
+              <Button data-indietro-app variant="ghost" size="icon" className="md:hidden h-10 w-10 -ml-1 shrink-0" onClick={tornaIndietro} aria-label={t("Torna indietro")}>
                 <ArrowLeft className="h-5 w-5" aria-hidden="true" />
               </Button>
             )}
@@ -1853,12 +1829,12 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             <ViewAsDropdown />
             {/* Timbra: entrata/uscita/pausa da ovunque, con le ore di oggi e i
                 menu personale. Le azioni richiedono un profilo HR attivo. */}
-            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname}/>}
+            {effectiveCompany?.id&&<RelatedTasks company={effectiveCompany.id} path={location.pathname} search={location.search}/>}
             <TimbraHeaderButton />
             {/* v8.6.72 — Search Command Palette nascosta su mobile: spazio header limitato,
                 la ricerca dentro l'App grid + le ricerche per-pagina coprono i casi mobile. */}
             {!/^\/azienda\/impostazioni(?:\/|$)/.test(location.pathname) && <Button variant="ghost" size="icon" className="relative h-9 w-9 shrink-0 hidden md:inline-flex" onClick={() => setCommandOpen(true)} title={t("Cerca (⌘K)")} aria-label={t("Cerca (⌘K)")}>
-              <Search className="h-4 w-4" aria-hidden="true" />
+              <Search className="h-[18px] w-[18px]" aria-hidden="true" />
             </Button>}
             {/* 29/10/2026 — La rotellina Impostazioni non e' piu' qui.
                 L'intestazione del telefono aveva sette elementi in 375px
@@ -1907,11 +1883,11 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
             {/* Da 768px: tra 640 e 767 la testata è quella del telefono, dove
                 il bottone verde da 150px spingeva fuori le icone. */}
             {showSupport && (
-              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-500 hover:border-emerald-600 shadow-md hover:shadow-lg transition-shadow" onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
-                <HeadphonesIcon className="h-4 w-4 sm:mr-2" />
-                <span className="hidden sm:inline">{t("Assistenza")}</span>
+              <Button variant="outline" size="sm" aria-label={t("Assistenza")} className="relative flex max-md:px-2 md:h-9 md:rounded-full md:px-2.5 lg:px-3.5" title={t("Assistenza")} onClick={() => unreadCount ? handleOpenChat() : setChannelDialogOpen(true)}>
+                <HeadphonesIcon className="h-4 w-4 lg:mr-2" />
+                <span className="hidden lg:inline">{t("Assistenza")}</span>
                 {unreadCount > 0 && (
-                  <Badge variant="destructive" className="ml-1 sm:ml-2 h-5 min-w-[20px] px-1 flex items-center justify-center text-xs">
+                  <Badge variant="destructive" className="ml-1 lg:ml-2 h-5 min-w-[20px] px-1 flex items-center justify-center text-xs">
                     {unreadCount}
                   </Badge>
                 )}
@@ -1925,6 +1901,7 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
               elemento resta raggiungibile sopra il vetro della bottom-nav. */}
           <main className={`flex-1 ${altezzaBloccata ? "min-h-0" : ""} overflow-y-auto overflow-x-hidden ${altezzaBloccata ? "" : "md:overflow-x-clip md:overflow-y-visible"} ${paddingMain} bg-muted/30`} id="main-content" aria-label={t("Contenuto principale")}>
             <RichiestaPushNativa />
+            <BarreTabelle />
             <ErrorBoundary title={t("Errore nel caricamento della pagina")} resetKey={location.pathname}>
               {/* Skeleton (non spinner) al cambio pagina: percezione di velocità sul primo paint mobile */}
               <Suspense fallback={
@@ -1940,11 +1917,13 @@ function CompanyLayoutFrame({tenant}:{tenant:ReturnType<typeof useCompanyLayoutT
                 </div>
               }>
                 <SoftphoneProvider>
+                  <IndietroApp.Provider value={isSubPage && !location.pathname.startsWith("/azienda/impostazioni") ? tornaIndietro : null}>
                   {verificareDelega ? (
                     <DelegatedCompanyContent companyId={commercialistaCompanyId} effectiveCompanyId={effectiveCompany?.id}>
                       {contenutoAzienda}
                     </DelegatedCompanyContent>
                   ) : contenutoAzienda}
+                  </IndietroApp.Provider>
                   {!deferredRealtimeReady && <DopoPrimaPagina onReady={attivaServiziSecondari} />}
                 </SoftphoneProvider>
               </Suspense>

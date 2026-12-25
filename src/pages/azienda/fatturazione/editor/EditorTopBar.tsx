@@ -149,7 +149,8 @@ export function EditorTopBar({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-6 py-3 border-b bg-card shadow-sm shrink-0">
+      {/* Da telefono due righe sole: la testata resta fissa e non deve mangiarsi lo schermo. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 sm:px-6 py-3 border-b bg-card shadow-sm shrink-0 max-sm:gap-x-2 max-sm:gap-y-1.5 max-sm:px-3 max-sm:py-2">
         {/* Back */}
         <Button aria-label={t("Torna ai documenti")}
           variant="ghost"
@@ -165,23 +166,23 @@ export function EditorTopBar({
           <img loading="lazy"
             src={companyLogo}
             alt={t("Logo")}
-            className="h-6 object-contain shrink-0"
+            className="h-6 object-contain shrink-0 max-sm:hidden"
           />
         )}
 
         {/* Doc type + number */}
-        <div className="flex items-center gap-2.5 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 max-sm:flex-1 max-sm:gap-1.5">
           <Badge variant="outline" className="font-semibold text-xs uppercase tracking-wide border-primary/30 text-primary">
             {TIPO_LABELS[tipo] ? t(TIPO_LABELS[tipo]) : tipo}
           </Badge>
           {TIPO_TO_TD[tipo] && (
-            <Badge variant="outline" className="text-[10px] font-mono font-medium px-1.5 py-0 h-5 bg-muted/50 text-muted-foreground">
+            <Badge variant="outline" className="text-[10px] font-mono font-medium px-1.5 py-0 h-5 bg-muted/50 text-muted-foreground max-sm:hidden">
               {TIPO_TO_TD[tipo]}
             </Badge>
           )}
 
           {state.numero && (
-            <span className="font-mono text-base font-bold text-foreground tracking-tight">
+            <span className="font-mono text-base font-bold text-foreground tracking-tight max-sm:min-w-0 max-sm:truncate max-sm:text-sm">
               {state.numero}
             </span>
           )}
@@ -190,7 +191,7 @@ export function EditorTopBar({
           {(!fase || ["pagata", "parzialmente_pagata", "scaduta", "stornata"].includes(state.stato)) && (
             <Badge
               variant={statoConfig.variant}
-              className={`text-[11px] font-medium ${
+              className={`text-[11px] font-medium ${state.stato === "bozza" && state.numero?.startsWith("Bozza") ? "max-sm:hidden " : ""}${
                 state.stato === "pagata"
                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400 border-emerald-200"
                   : ""
@@ -203,7 +204,7 @@ export function EditorTopBar({
         </div>
 
         {/* Center spacer + autosave indicator */}
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex items-center gap-3 max-sm:gap-1.5">
           {/* Quante mancanze: l'elenco è nel riepilogo, il clic porta lì. */}
           {(validationErrorCount ?? 0) > 0 && (
             <button
@@ -212,7 +213,8 @@ export function EditorTopBar({
               className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium transition-colors ${erroriInEvidenza || !isBozza ? "bg-destructive/10 text-destructive hover:bg-destructive/20" : "bg-muted text-muted-foreground hover:bg-muted/70"}`}
             >
               <AlertCircle className="h-3 w-3" />
-              <span>{t("{validationErrorCount} da completare", { validationErrorCount: String(validationErrorCount ?? "") })}</span>
+              <span className="max-sm:sr-only">{t("{validationErrorCount} da completare", { validationErrorCount: String(validationErrorCount ?? "") })}</span>
+              <span className="sm:hidden" aria-hidden="true">{validationErrorCount}</span>
             </button>
           )}
 
@@ -238,12 +240,12 @@ export function EditorTopBar({
         </div>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center gap-2 sm:border-l sm:pl-3 sm:ml-1">
+        <div className="flex flex-wrap items-center gap-2 sm:border-l sm:pl-3 sm:ml-1 max-sm:w-full max-sm:gap-1">
           {/* Preview button */}
           <Button
             variant="outline"
             size="sm"
-            className="h-8 text-xs gap-1.5"
+            className="h-8 text-xs gap-1.5 max-sm:w-9 max-sm:px-0"
             onClick={onPreview}
           >
             <Eye className="h-3.5 w-3.5" />
@@ -336,7 +338,7 @@ export function EditorTopBar({
           </DropdownMenu>
 
           {onSalva && (
-            <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5"
+            <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 max-sm:px-2.5"
               disabled={isSaving || isEmitting || isInviaSDILoading} onClick={onSalva}>
               <Save className="h-3.5 w-3.5" aria-hidden="true" />
               {isBozza ? t("Salva bozza") : t("Salva modifiche")}
@@ -351,7 +353,7 @@ export function EditorTopBar({
                     variant="ghost"
                     size="sm"
                     disabled={isSaving || isEmitting || !canRemove}
-                    className="text-destructive hover:text-destructive/80 h-8 text-xs gap-1"
+                    className="text-destructive hover:text-destructive/80 h-8 text-xs gap-1 max-sm:w-8 max-sm:px-0"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span className="hidden md:inline">{t("Elimina")}</span>
@@ -373,7 +375,7 @@ export function EditorTopBar({
 
               <Button
                 size="sm"
-                className="h-8 gap-1.5 shadow-sm"
+                className="h-8 gap-1.5 shadow-sm max-sm:ml-auto max-sm:px-2.5"
                 disabled={isSaving || isEmitting || !canEmit}
                 onClick={() => {
                   // Le regole di blocco non cambiano: con dati mancanti non si emette.

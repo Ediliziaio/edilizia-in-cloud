@@ -57,10 +57,10 @@ describe("Contratti e condizioni", () => {
     importa.valore = { inCerca: false, trovate: { clausole: [], modelli: [] }, importa: muta() };
   });
 
-  it("su ogni tipo dice se esce davvero: nessun modello, o non ancora collegato", () => {
+  it("tutti gli otto tipi escono davvero su un documento: nessuno è «Non ancora collegato» (22/12/2026)", () => {
     disegna();
-    expect(screen.getAllByText("Nessun modello")).toHaveLength(5);
-    expect(screen.getAllByText("Non ancora collegato")).toHaveLength(3);
+    expect(screen.getAllByText("Nessun modello")).toHaveLength(8);
+    expect(screen.queryByText("Non ancora collegato")).toBeNull();
   });
 
   it("raggruppa per destinatario e dice dove finiscono le condizioni di ogni tipo", () => {
@@ -79,7 +79,7 @@ describe("Contratti e condizioni", () => {
     expect(within(riga).getByText(/2 clausole · 1 da approvare a parte · versione 4/)).toBeInTheDocument();
     expect(screen.getByLabelText("Predefinito")).toBeInTheDocument();
     expect(screen.getByText("In uso sui documenti")).toBeInTheDocument();
-    expect(screen.getAllByText("Nessun modello")).toHaveLength(4);
+    expect(screen.getAllByText("Nessun modello")).toHaveLength(7);
   });
 
   it("un modello si apre nella sua pagina, dove c'è il PDF vero (07/11/2026: niente più popup)", () => {

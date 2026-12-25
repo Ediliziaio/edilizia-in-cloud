@@ -1,9 +1,8 @@
-import { UniformSelect } from "@/components/ui/uniform-select";
 // src/components/settings/ModelliPagamentoConfig.tsx
-import { useRef, useState, type ReactNode } from "react";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
+import { UniformSelect } from "@/components/ui/uniform-select";
+import { useState, type ReactNode } from "react";
 import {
-  ArrowLeft,
-  ArrowRight,
   Copy,
   Loader2,
   Pencil,
@@ -34,12 +33,13 @@ import {
   bozzaPagamentoVuota,
   modelliPagamentoMancanti,
   modelliPagamentoPerInizializzare,
-  riepilogoModello,
   type BozzaModelloPagamento,
   type ModelloPagamento,
 } from "@/lib/orders/modelliPagamento";
 import ModelloPagamentoEditor from "./ModelloPagamentoEditor";
 import AnteprimaModelloPagamento from "./AnteprimaModelloPagamento";
+import { riepilogoPagamento } from "./testiPagamento";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { azioneNegata } from "@/lib/authorization/consultazioniAccess";
 
@@ -48,7 +48,7 @@ const testoMancanti = (n: number, t: (testo: string, valori?: Record<string, str
     ? t("Ti manca 1 modello di partenza.")
     : t("Ti mancano {n} modelli di partenza.", { n });
 const AVVISO =
-  "rounded-lg border border-dashed p-4 text-sm text-muted-foreground";
+  "rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground";
 
 /** `evidenziata`: la sezione è quella a cui porta l'indirizzo con l'àncora (`…/modelli-pagamento#modelli`). */
 export default function ModelliPagamentoConfig({
@@ -84,8 +84,8 @@ export default function ModelliPagamentoConfig({
   const [scelto, setScelto] = useState<string | null>(null);
   const [cerca, setCerca] = useState("");
   const [filtro, setFiltro] = useState("tutti");
-  const elencoRef = useRef<HTMLDivElement>(null);
-  const anteprimaRef = useRef<HTMLDivElement>(null);
+  /** Sugli schermi stretti l'anteprima si apre sopra l'elenco: in fondo alla pagina non la vedeva nessuno. */
+  const [anteprimaAperta, setAnteprimaAperta] = useState(false);
   const modelloScelto =
     offerti.find((m) => m.id === scelto) ??
     offerti.find((m) => m.id === predefinito) ??
@@ -95,7 +95,7 @@ export default function ModelliPagamentoConfig({
       (filtro === "tutti" ||
         (filtro === "sal") ===
           m.righe.some((r) => r.evento === "sal_numero")) &&
-      [m.nome, m.descrizione, riepilogoModello(m.righe)]
+      [m.nome, m.descrizione, riepilogoPagamento(m.righe, t)]
         .join(" ")
         .toLocaleLowerCase("it")
         .includes(cerca.trim().toLocaleLowerCase("it")),
@@ -112,11 +112,7 @@ export default function ModelliPagamentoConfig({
   const puoAgire = puoModificare && disponibile && !isLoading && !busy;
   const scegliModello = (id: string) => {
     setScelto(id);
-    if (window.matchMedia("(max-width: 1279px)").matches) {
-      requestAnimationFrame(() =>
-        anteprimaRef.current?.scrollIntoView({ block: "start" }),
-      );
-    }
+    if (window.matchMedia("(max-width: 1279px)").matches) setAnteprimaAperta(true);
   };
 
   const importa = () =>
@@ -133,27 +129,53 @@ export default function ModelliPagamentoConfig({
       },
     );
 
+  const pannelloAnteprima = (inFinestra: boolean) => modelloScelto && (
+    <div className="flex min-w-0 flex-col gap-3">
+      <AnteprimaModelloPagamento modello={modelloScelto} inFinestra={inFinestra} />
+      {puoAgire && modelloScelto.origine === "partenza" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="self-start"
+          onClick={() => {
+            setAnteprimaAperta(false);
+            setBozza(bozzaPagamentoDaModello(modelloScelto, true));
+          }}
+        >
+          <Copy className="mr-1 h-4 w-4" />
+          {t("Crea da questo standard")}
+        </Button>
+      )}
+      {!disponibile && (
+        <p className="text-xs text-amber-800">
+          {t("L’elenco aziendale non è disponibile: l’anteprima mostra uno standard di riferimento.")}
+        </p>
+      )}
+    </div>
+  );
+
   return (
     <>
       <div
-        ref={elencoRef}
-        className="grid scroll-mt-4 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]"
+        className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,380px)]"
       >
         <SezioneImpostazione
           id="modelli"
           titolo={t("Come si paga")}
-          descrizione={t("Scegli le percentuali e i momenti d’incasso. Con la stella scegli quello con cui partono le commesse nuove. Le commesse già fatte non cambiano.")}
+          descrizione={t("Con la stella scegli quello con cui partono le commesse nuove. Le commesse già fatte non cambiano.")}
           azione={
             puoAgire ? (
-              <Button size="sm" onClick={() => setBozza(bozzaPagamentoVuota())}>
-                <Plus className="mr-1 h-4 w-4" />
-                {t("Nuovo modello")}
-              </Button>
+              <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaPagamentoVuota()) }}>
+                <Button size="sm" onClick={() => setBozza(bozzaPagamentoVuota())}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  {t("Nuovo modello")}
+                </Button>
+              </NuovoInTestata>
             ) : undefined
           }
           evidenziata={evidenziata}
         >
-          <div className="min-w-0 space-y-3 p-4">
+          <div className="min-w-0 space-y-2 px-4 py-3">
             {isLoading && (
               <p role="status" className={AVVISO}>
                 {t("Caricamento modelli…")}
@@ -177,7 +199,7 @@ export default function ModelliPagamentoConfig({
               </div>
             )}
             {preparazione && !busy && !inizializza.isError && (
-              <div className={`${AVVISO} space-y-2`}>
+              <div className={`${AVVISO} flex flex-wrap items-center justify-between gap-2`}>
                 <p>
                   {t("Importa gli standard per personalizzarli e per scegliere quello delle commesse nuove. Le commesse esistenti non cambiano.")}
                 </p>
@@ -210,24 +232,22 @@ export default function ModelliPagamentoConfig({
 
             {!isLoading && offerti.length > 0 && (
               <div className="space-y-3">
-                <p className="text-xs text-muted-foreground">
-                  {offerti.length} {t("modelli disponibili · Nuove commesse:")}{" "}
-                  {offerti.find((m) => m.id === predefinito)?.nome ??
-                    t("nessun modello scelto")}
-                </p>
-                <div className="flex flex-wrap gap-2">
+                {disponibile && !offerti.some((m) => m.id === predefinito) && (
+                  <p className="text-xs text-muted-foreground">{t("Nessun modello scelto per le commesse nuove.")}</p>
+                )}
+                <div className="flex gap-2">
                   <Input
                     aria-label={t("Cerca modelli di pagamento")}
                     placeholder={t("Cerca nome o momento d’incasso…")}
                     value={cerca}
                     onChange={(e) => setCerca(e.target.value)}
-                    className="min-w-0 flex-1"
+                    className="h-9 min-w-0 flex-1 sm:max-w-72"
                   />
                   <UniformSelect
                     aria-label={t("Filtra modelli per SAL")}
                     value={filtro}
                     onChange={(e) => setFiltro(e.target.value)}
-                    className="h-10 rounded-md border bg-background px-3 text-sm"
+                    className="h-9 rounded-md border bg-background px-3 text-sm"
                   >
                     <option value="tutti">{t("Tutti i modelli")}</option>
                     <option value="sal">{t("Con SAL")}</option>
@@ -241,44 +261,36 @@ export default function ModelliPagamentoConfig({
                 {t("Non hai modelli. Creane uno con «Nuovo modello», oppure rimetti quelli di partenza.")}
               </p>
             ) : (
-              <ul className="divide-y rounded-lg border">
+              <ul className="-mx-2 divide-y">
                 {visibili.map((m) => {
                   const dellAzienda = m.origine === "azienda";
                   const diPartenza = dellAzienda && m.id === predefinito;
                   return (
                     <li
                       key={m.id}
-                      className="flex flex-wrap items-center gap-2 p-3"
+                      className="flex items-center py-1"
                     >
                       <button
                         type="button"
                         aria-label={t("Anteprima {nome}", { nome: String(m.nome ?? "") })}
                         aria-pressed={modelloScelto?.id === m.id}
                         onClick={() => scegliModello(m.id)}
-                        className={`min-w-0 flex-1 basis-40 rounded-lg p-2 text-left transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${modelloScelto?.id === m.id ? "bg-primary/5" : ""}`}
+                        className={`mr-1 min-w-0 flex-1 rounded-md px-2 py-1.5 text-left transition hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${modelloScelto?.id === m.id ? "xl:bg-primary/5" : ""}`}
                       >
                         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
                           <span className="break-words">{m.nome}</span>
+                          {!dellAzienda && (
+                            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t("Standard")}</span>
+                          )}
                           {diPartenza && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                               {t("Per le commesse nuove")}
                             </span>
                           )}
                         </p>
                         <p className="break-words text-xs text-muted-foreground">
-                          {riepilogoModello(m.righe)}
+                          {riepilogoPagamento(m.righe, t)}
                         </p>
-                        <span className="mt-1 block text-[11px] text-muted-foreground">
-                          {m.righe.length}{" "}
-                          {m.righe.length === 1 ? t("rata") : t("rate")} ·{" "}
-                          {dellAzienda
-                            ? t("Modello aziendale")
-                            : t("Standard da personalizzare")}
-                        </span>
-                        <span className="mt-2 flex items-center gap-1 text-xs font-medium text-primary xl:hidden">
-                          {t("Vedi piano")}{" "}
-                          <ArrowRight className="h-3 w-3" aria-hidden />
-                        </span>
                       </button>
                       {puoAgire && dellAzienda && (
                         <>
@@ -347,7 +359,7 @@ export default function ModelliPagamentoConfig({
               </ul>
             )}
             {offerti.length > 0 && visibili.length === 0 && (
-              <div className="rounded-lg border border-dashed p-5 text-center text-sm">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
                 <p>{t("Nessun modello corrisponde alla ricerca.")}</p>
                 <Button
                   variant="link"
@@ -362,13 +374,14 @@ export default function ModelliPagamentoConfig({
             )}
 
             {puoAgire && mancanti > 0 && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed p-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p className="text-xs text-muted-foreground">
                   {testoMancanti(mancanti, t)}
                 </p>
                 <Button
                   size="sm"
-                  variant="outline"
+                  variant="ghost"
+                  className="h-8"
                   disabled={inizializza.isPending}
                   onClick={ripristina}
                 >
@@ -380,45 +393,19 @@ export default function ModelliPagamentoConfig({
           </div>
         </SezioneImpostazione>
         <aside className="min-w-0 space-y-4">
-          {modelloScelto && !isLoading && (
-            <div
-              ref={anteprimaRef}
-              className="flex min-w-0 scroll-mt-4 flex-col gap-3"
-            >
-              <Button
-                variant="outline"
-                size="sm"
-                className="xl:hidden"
-                onClick={() =>
-                  elencoRef.current?.scrollIntoView({ block: "start" })
-                }
-              >
-                <ArrowLeft className="mr-1 h-4 w-4" />
-                {t("Torna ai modelli")}
-              </Button>
-              <AnteprimaModelloPagamento modello={modelloScelto} />
-              {puoAgire && modelloScelto.origine === "partenza" && (
-                <Button
-                  variant="outline"
-                  className="w-full"
-                  onClick={() =>
-                    setBozza(bozzaPagamentoDaModello(modelloScelto, true))
-                  }
-                >
-                  <Copy className="mr-2 h-4 w-4" />
-                  {t("Crea da questo standard")}
-                </Button>
-              )}
-              {!disponibile && (
-                <p className="text-xs text-amber-800">
-                  {t("L’elenco aziendale non è disponibile: l’anteprima mostra uno standard di riferimento.")}
-                </p>
-              )}
-            </div>
-          )}
+          {modelloScelto && !isLoading && <div className="hidden xl:block">{pannelloAnteprima(false)}</div>}
           {regolaSal}
         </aside>
       </div>
+      <Dialog open={anteprimaAperta} onOpenChange={setAnteprimaAperta}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{modelloScelto?.nome}</DialogTitle>
+            <DialogDescription className="sr-only">{t("Anteprima del piano")}</DialogDescription>
+          </DialogHeader>
+          {pannelloAnteprima(true)}
+        </DialogContent>
+      </Dialog>
       <ModelloPagamentoEditor
         aperto={bozza !== null}
         bozzaIniziale={bozza}

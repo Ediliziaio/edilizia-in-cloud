@@ -1,0 +1,34 @@
+/* Una riga per operazione. In un elenco stretto l'oggetto sta sopra e il resto scorre sotto, separato dai punti. */
+.registro-elenco { container-type: inline-size; --registro-persona: 9rem; --registro-modulo: 7.5rem; }
+/* Con una persona (o un modulo) già scelti la colonna direbbe la stessa cosa su ogni riga. */
+.registro-elenco[data-persona] { --registro-persona: ; }
+.registro-elenco[data-modulo] { --registro-modulo: ; }
+.registro-riga { position: relative; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .3rem; padding: .5rem .75rem .5rem 3.75rem; font-size: .75rem; }
+.registro-riga > * { min-width: 0; }
+.registro-testa { display: none; }
+.registro-ora { position: absolute; inset-inline-start: .75rem; font-size: .75rem; line-height: 1.25rem; }
+.registro-oggetto { flex-basis: 100%; font-size: .8125rem; line-height: 1.25rem; }
+.registro-operazione { order: 1; }
+.registro-persona { order: 2; }
+.registro-campi { order: 3; }
+.registro-commessa { order: 4; }
+.registro-modulo, .registro-riga > :empty { display: none; }
+.registro-persona::before, .registro-campi::before, .registro-commessa::before { content: "· "; }
+/* Tablet: una colonna in meno; cosa è cambiato sotto l'operazione, la commessa sotto l'oggetto. */
+@container (min-width: 40rem) {
+  .registro-riga {
+    display: grid; min-height: 2.5rem; align-content: center; align-items: baseline; gap: 0 .875rem; padding: .3125rem 1rem; font-size: .8125rem;
+    grid-template-columns: 3rem var(--registro-persona) 12.5rem minmax(0, 1fr);
+  }
+  .registro-riga > * { order: 0; }
+  .registro-ora { position: static; font-size: inherit; }
+  .registro-persona::before, .registro-campi::before, .registro-commessa::before { content: none; }
+  .registro-riga > .registro-campi { grid-area: 2 / -3 / auto / -2; font-size: .75rem; }
+  .registro-riga > .registro-commessa { grid-area: 2 / -2 / auto / -1; font-size: .75rem; }
+  .registro-testa { min-height: 2.25rem; font-size: .75rem; }
+  .registro-testa > .registro-campi, .registro-testa > .registro-commessa { display: none; }
+}
+@container (min-width: 62rem) {
+  .registro-riga { grid-template-columns: 3rem var(--registro-persona) 12.5rem minmax(0, 1.25fr) minmax(0, .9fr) minmax(0, .9fr) var(--registro-modulo); }
+  .registro-riga > .registro-modulo, .registro-riga > .registro-campi, .registro-riga > .registro-commessa { display: block; grid-area: auto; font-size: inherit; }
+}

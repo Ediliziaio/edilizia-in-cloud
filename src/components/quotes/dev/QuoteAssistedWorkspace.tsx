@@ -2,7 +2,7 @@ import {createPortal} from 'react-dom';
 import {QuotePriceSourceBar} from './QuotePriceSourceBar';
 import {QUOTE_LISTINO_SOURCES} from '../../../../supabase/functions/_shared/quoteListinoSource';
 import { creaGeneratoreComposizioneCosti } from "@/lib/preventivi/composizioneCostiSilvio";
-import { lazy, memo, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { lazy, memo, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { aiEditorDraft, applyAiEditorDraft, applyAiEditorProject } from '@/lib/preventivi/quoteAiEditorBridge';
 import { BAGNI_AI_MODELS, bagniFlowModel, type QuoteAiFlow, type LocalBagniDraft } from '@/lib/preventivi/quoteBagniBridge';
 import { assessQuoteRequest, asksQuoteCurrentValues, quoteCurrentStateEvidence, quoteCurrentValues, quoteRequestGuidance } from '@/lib/preventivi/quoteRequestContext';
@@ -22,7 +22,7 @@ import { QuoteBagniPreview } from './QuoteBagniPreview';
 import { QuoteProjectTools } from './QuoteProjectTools';
 import { QuoteLocalPdfButton } from './QuoteLocalPdfButton';
 import { emptyQuoteProject, readQuoteProject, type QuoteProject, quoteBudgetIntent, applyQuoteRoomQuantities, quoteProjectBrief, quoteBudgetTargetCheck } from '@/lib/preventivi/quoteProject';
-import { protectedQuoteEdits, applyProtectedQuoteEdits, indicativeBudgetProposal, quotePriceLabel, quoteHasIndicativePrices } from '@/lib/preventivi/quoteProposalReview';
+import { protectedQuoteEdits, applyProtectedQuoteEdits, indicativeBudgetProposal, prezzoDalPrezzario, quotePriceLabel, quoteHasIndicativePrices } from '@/lib/preventivi/quoteProposalReview';
 import { applyBathroomBudgetExample, bathroomBudgetAction, isBathroomBudgetRequest, BATHROOM_BUDGET_REQUEST, BATHROOM_BUDGET_NOTE, BATHROOM_BUDGET_ASSUMPTIONS, BATHROOM_BUDGET_PACKAGES } from '@/lib/preventivi/quoteBathroomBudgetExample';
 const BagniQuoteEditor = lazy(() => import('./QuoteBagniEditor'));
 import type { QuoteDraft } from '@/lib/preventivi/quoteDraft';
@@ -30,6 +30,7 @@ import { wizardAiCommercial } from '@/lib/preventivi/wizardAiCommercial';
 const ClassicQuoteEditor = lazy(() => import('@/pages/azienda/marketing/QuoteBuilder'));
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
 import { useIsMobile } from '@/hooks/use-mobile';
+import { ChevronRight, History, ImagePlus, ListChecks, PencilLine, Plus, Ruler } from 'lucide-react';
 import { QuoteChatComposer, type QuoteComposerAction } from './QuoteChatComposer';
 import type { QuoteAudioTranscriber } from './QuoteVoiceDialog';
 import { requestsQuoteVision, outsideSupportingDocuments } from '@/lib/preventivi/quoteSupportingDocuments';
@@ -38,13 +39,13 @@ import { QuoteTemplateDocument, workspaceOfferTemplates, type QuoteWorkspaceTemp
 import { QuoteCatalogueMessage } from './QuoteCatalogueMessage';
 import { importoRiga } from '@/hooks/usePreventivoCosti';
 import { formatCurrency } from "@/lib/formatters";
-import { applyChatResult, attachChatReference, canSelectChatSource, chatLineIssue, chatQuoteItems, selectChatDraftLines, registerChatDeferrals, chatReferenceInfo, emptyChatDocument, patchChatLine, resetChatLine, setChatQuantityFormula, setChatIndicativeEstimate, chatEstimateTotals, type ChatDocument, type QuoteChatTransport } from "@/lib/preventivi/quoteChatDocument";
+import { applyChatResult, attachChatReference, canSelectChatSource, chatDraftLineSelected, chatLineIssue, chatQuoteItems, selectChatDraftLines, registerChatDeferrals, chatReferenceInfo, emptyChatDocument, patchChatLine, resetChatLine, setChatQuantityFormula, setChatIndicativeEstimate, chatEstimateTotals, type ChatDocument, type QuoteChatTransport } from "@/lib/preventivi/quoteChatDocument";
 import { QuoteCalculationTools } from './QuoteCalculationTools';
 import { QuoteFormulaSuggestions } from './QuoteFormulaSuggestions';
 import { guardQuoteFormulaTurn, QUOTE_FORMULA_REQUEST } from '@/lib/preventivi/quoteCalculations';
 import { simulatePlanConversation } from "@/lib/preventivi/devPlanConversation";
 import type { QuoteChatRequest } from "../../../../supabase/functions/_shared/quoteConversation";
-import QuoteLineEditor, { QuoteComputoLines, type ComputoLineMetadata, type QuoteLineActions } from "./QuoteLineEditor";
+import QuoteLineEditor, { QuoteComputoLines, type ComputoLineMetadata, type CorrezioniVoci, type QuoteLineActions } from "./QuoteLineEditor";
 import { QuoteChatResponse } from "./QuoteChatResponse";
 import { QuoteChatChoices } from "./QuoteChatChoices";
 import { QuoteTurnDetails } from './QuoteTurnDetails';
@@ -81,6 +82,7 @@ import { updateQuoteRoomDecisions, refreshQuoteRoomDecisions, roomDecisionsFromL
 import { coherentQuoteReply, quoteActionReceipt } from "@/lib/preventivi/quoteActionReceipt";
 import { QuoteMissingDataPanel } from './QuoteMissingDataPanel';
 import { QuoteHistoryReuse } from './QuoteHistoryReuse';
+import { confermaPrezziIndicativi, contaDatiDaCompletare, messaggioAperturaComputo, sommaVociComputo, type TotaliComputo } from '@/lib/preventivi/riepilogoVociSilvio';
 import { deferQuoteMissingDatum, quoteMissingData, quoteMissingEvidence, quoteMissingFieldLabel } from '@/lib/preventivi/quoteMissingData';
 import { quoteCompletionReview } from '@/lib/preventivi/quoteCompletionReview';
 import { latestQuoteConversationAssistant } from '@/lib/preventivi/quoteChoiceState';
@@ -89,11 +91,19 @@ import { quoteSimulationScenario, quoteSimulationTarget, type QuoteSimulationId 
 import { isEmbeddedWizardContextCommand } from '@/lib/preventivi/embeddedWizardCommands';
 import type { WizardAiSnapshot } from '@/lib/preventivi/wizardAiMemory';
 import { quoteOpeningMeasures, quoteOpeningMeasureText } from "@/lib/preventivi/quoteOpeningMeasures";
-import { readLocalQuoteCatalogue, catalogueIndicativeEstimate, type LocalCatalogueRead } from "@/lib/preventivi/quoteLocalCatalogue";
+import { cercaVociPareti, readLocalQuoteCatalogue, catalogueIndicativeEstimate, type LocalCatalogueRead } from "@/lib/preventivi/quoteLocalCatalogue";
 import { assessCatalogueTargets, explicitCatalogueCodes } from "../../../../supabase/functions/_shared/quoteCatalogue";
 import { quoteLineOverlaps, replaceQuoteLine } from "@/lib/preventivi/quoteLineDuplicates";
 import { fetchQuoteModelCosts, quoteModelCostText } from "@/lib/preventivi/quoteModelCosts";
 import { QuotePhotoGallery } from './QuotePhotoGallery';
+import { QuoteTavoleCard } from './QuoteTavoleCard';
+import { QuoteFileInviati } from './QuoteFileInviati';
+import { QuotePrezziTavoleCard, type GruppoVoci } from './QuotePrezziTavoleCard';
+import type { SchedaPrezziTavole } from '@/lib/preventivi/schedaPrezziTavole';
+import { leggiTavolePdf } from '@/lib/preventivi/leggiTavolaPdf';
+import { messaggioPrezziTavole, prezziDaPrezzario } from '@/lib/preventivi/prezziTavole';
+import { evidenzaTavole, LimiteTavole, riepilogoTavole, risultatiDaTavole, unisciTavole, vociDaTavole, type VoceDaTavole } from '@/lib/preventivi/vociDaTavole';
+import type { TavolaTecnica } from '@/lib/preventivi/tavoleTecniche';
 import { createQuotePhoto, prepareQuotePhotoSheet, quotePhotoEvidence, readQuotePhotos, QUOTE_PHOTO_LIMIT, type QuotePhotoAttachment } from '@/lib/preventivi/quotePhotoAttachments';
 import { prepareQuoteVision } from '@/lib/preventivi/quoteVision';
 import { type QuoteAdvancedModel } from '../../../../supabase/functions/_shared/quoteAdvanced';
@@ -106,7 +116,9 @@ import './QuoteChatComposer.css';
 
 type Message = LocalChatMessage & { replyKey?: string };
 const planActions = ["Analizza la planimetria di esempio", "Solo camera in alto a sinistra, terrazzi esclusi", "Confermo 4,61 × 4,25 m netti; rifai pavimento e tinteggiatura"];
-const actionLabel = (action: string, message: string) => {
+const actionLabel = (action: string, message: string, tutte: readonly string[] = []) => {
+  const fonte = /^Mostra riferimento voce (\d+)$/.exec(action);
+  if (fonte) return `Vedi da dove viene il prezzo${tutte.filter(a => a.startsWith('Mostra riferimento voce ')).length > 1 ? ` · voce ${fonte[1]}` : ''}`;
   if (action.startsWith('Applica esempio bagno da 12.000 € netti')) return 'Mostra proposta da 12.000 € netti';
   const code = /^Collega codice (\S+) alla voce (\d+)/.exec(action);
   if (code) { const result = [...message.matchAll(/\*\*Risultato (\d+) · ([^*]+)\*\*/g)].find(m => m[2] === code[1]); return `Usa ${result ? `risultato ${result[1]}` : code[1]} per voce ${code[2]}`; }
@@ -129,6 +141,8 @@ type WorkspaceProps = {
   embedded?: {
     title: string; document: ChatDocument; project: QuoteProject; nativeDraftId?: string;
     commercial?: { draft: QuoteDraft; defaultVat: number | null; module?: import('@/lib/preventivi/wizardAiDraft').NativeComputoModule };
+    /** Scheda del lavoro dal passo 2 del preventivatore: va solo nella richiesta all'AI. */
+    datiLavoro?: string;
     onChange: (document: ChatDocument, busy: boolean) => void;
     initial?: WizardAiSnapshot;
     onSnapshot?: (state: WizardAiSnapshot) => void;
@@ -139,6 +153,10 @@ type WorkspaceProps = {
     proposedWork?: WizardAiChange[];
     reviewValid?: boolean;
     lineMetadata?: Record<string, ComputoLineMetadata>;
+    /** Le correzioni alle voci per chi le mostra fuori dalla chat (il riepilogo): rendono la bozza aggiornata. */
+    correzioni?: MutableRefObject<CorrezioniVoci | null>;
+    /** Il totale come lo calcola l'editor che ha aperto la chat; nullo finché manca un importo. */
+    totali?: (document: ChatDocument) => TotaliComputo | null;
     /** Fonte di prezzi fissa fin dall'apertura (es. il listino aziendale del computo). */
     fixedSourceId?: string;
     preferredSourceId?: string;
@@ -206,7 +224,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   const nativeBagniDraft: LocalBagniDraft | undefined = bagniModel ? bagniDraft ?? { modelId: bagniModel, clientName: '', iva: null, rows: [] } : undefined;
   const [editorOpen, setEditorOpen] = useState(false);
   const conversazione = useContext(ConversazioneProgettoSilvio);
-  const [localMessages, setLocalMessages] = useState<Message[]>(() => embedded && !initial && embedded.initialMessages?.length ? structuredClone(embedded.initialMessages) : embedded && !initial ? [{ role: 'assistant', text: computoLayout ? 'Descrivi i lavori o aggiungi foto e disegni. Ti propongo le voci con quantità, prezzi disponibili e dati da completare.' : `Lavoriamo su **${embedded.title}**. Dimmi cosa c'è da fare, anche a voce: ti propongo le voci con le quantità e da dove vengono. Puoi allegare una planimetria o una foto, dettarmi i tuoi prezzi («scavo 12 euro al mc») oppure chiedermi prezzi indicativi di mercato, che segno come stime da verificare. Le righe che ci sono restano protette e niente cambia nel preventivo finché non confermi.` }] : initial ? [...initial.messages.map(m => {
+  const [localMessages, setLocalMessages] = useState<Message[]>(() => embedded && !initial && embedded.initialMessages?.length ? structuredClone(embedded.initialMessages) : embedded && !initial ? [{ role: 'assistant', text: computoLayout ? messaggioAperturaComputo(embedded.document, embedded.totali?.(embedded.document)?.imponibile ?? sommaVociComputo(embedded.document.lines, embedded.lineMetadata).netto) ?? 'Descrivi i lavori o aggiungi foto e disegni. Ti propongo le voci con quantità, prezzi disponibili e dati da completare.' : `Lavoriamo su **${embedded.title}**. Dimmi cosa c'è da fare, anche a voce: ti propongo le voci con le quantità e da dove vengono. Puoi allegare una planimetria o una foto, dettarmi i tuoi prezzi («scavo 12 euro al mc») oppure chiedermi prezzi indicativi di mercato, che segno come stime da verificare. Le righe che ci sono restano protette e niente cambia nel preventivo finché non confermi.` }] : initial ? [...initial.messages.map(m => {
     const choices = m.role === "assistant" && m.choices == null ? legacyQuoteChoices(m.text) : [];
     return choices.length ? { ...m, choices, choiceRevision: initial.document.revision } : m;
   }), ...(initial.interrupted ? [{ role: "assistant" as const, text: "Ho ripreso la bozza. L’ultima operazione è stata interrotta dalla ricarica e non viene rilanciata automaticamente. Per la planimetria scrivi «leggi planimetria»." }] : [])].slice(-50) : scenario ? [{ role: "assistant", text: `**Simulazione: ${scenario.label}.**\n\nQuesta è una bozza locale separata dal progetto principale. Il testo di partenza è pronto nel campo messaggio: puoi cambiarlo prima di inviarlo all’AI. Tutte le voci restano modificabili; prezzi senza riferimento verificato restano da definire. Nessuna chiamata è stata avviata automaticamente, nessun invio ai clienti.`, actions: ["Mostra prezzari", "Mostra simulazioni", "Torna al progetto principale"] }] : newIntro(simulated, flow));
@@ -239,7 +257,10 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     (affiancata ? setSidePane : setPane)(valore);
   };
   const anteprimaComputo = useMemo(() => computoLayout ? pdfPreview?.(document, mostraPdf) : null, [computoLayout, document, mostraPdf, pdfPreview]);
-  const apriVoci = () => {
+  const [gruppoVoci, setGruppoVoci] = useState<GruppoVoci | null>(null);
+  /** Le voci in tabella: tutte, o solo il gruppo toccato nella scheda dei prezzi. */
+  const apriVoci = (gruppo: GruppoVoci | null = null) => {
+    setGruppoVoci(gruppo);
     if (computoAffiancato) setSidePane('lines');
     else setPane('lines');
     if (computoLayout) requestAnimationFrame(() => {
@@ -276,6 +297,11 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   const [componentDecisions, setComponentDecisions] = useState<QuoteComponentDecision[]>(() => initial?.componentDecisions ?? (initial?.messages ?? []).filter(m => m.role === 'user').reduce((facts, m) => updateQuoteComponentDecisions(facts, m.text), [] as QuoteComponentDecision[]));
   const [plan, setPlan] = useState<PlanAttachment | null>(initial?.plan ?? null);
   const [cad, setCad] = useState<QuoteCadState | null>(initial?.cad ?? null);
+  const [tavole, setTavole] = useState<TavolaTecnica[]>(initial?.tavole ?? []);
+  // Più file si leggono uno dopo l'altro nello stesso gesto: il riferimento è già aggiornato, lo stato no.
+  const tavoleRef = useRef(tavole);
+  const cambiaTavole = (prossime: TavolaTecnica[]) => { tavoleRef.current = prossime; setTavole(prossime); };
+  const piantaId = useRef(initial?.plan?.id ?? null);
   const [planBlob, setPlanBlob] = useState<Blob | null>(embedded?.initial?.blob ?? memory?.initial.blob ?? null);
   const [photoAttachments, setPhotoAttachments] = useState<QuotePhotoAttachment[]>(() => readQuotePhotos(embedded?.initial?.photoAttachments));
   const photosRef = useRef(photoAttachments);
@@ -285,7 +311,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   const [rooms, setRooms] = useState<PlanRoom[]>(initial?.rooms ?? []);
   const [selectedRoom, setSelectedRoom] = useState<string | null>(initial?.selectedRoom ?? null);
   const [rectangle, setRectangle] = useState<PlanRectangle | null>(initial?.rectangle ?? null);
-  const [operation, setOperation] = useState<"chat" | "ocr" | "photos" | "cad" | "catalogue">("chat");
+  const [operation, setOperation] = useState<"chat" | "ocr" | "photos" | "cad" | "catalogue" | "tavole">("chat");
   const [preparingAttachment, setPreparingAttachment] = useState(false);
   const embeddedChange = embedded?.onChange;
   useEffect(() => { embeddedChange?.(document, busy || preparingAttachment); }, [document, busy, preparingAttachment, embeddedChange]);
@@ -362,9 +388,9 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   const snapshotChange = embedded?.onSnapshot;
   useEffect(() => {
     const snapshot: LocalQuoteSnapshot = { version: 1, document, messages: messages.map(({ replyKey: _replyKey, ...message }) => message), input, project, pendingEdits, sessionId: session.current, sourceId, model, preferredModel, budgetFollowUp, savedBudget, interrupted: busy || preparingAttachment, plan, rooms, selectedRoom, rectangle, scopeFacts, roomDecisions, ...(templateId === undefined ? {} : { templateId }), ...(classicDraft ? { classicDraft: aiEditorDraft(document, classicDraft, project) } : {}), ...(bagniModel ? { bagniDraft: bagniDraft ?? { modelId: bagniModel, clientName: '', iva: null, rows: [] } } : {}), ...(brief == null ? {} : { brief }) };
-    save?.({ ...snapshot, componentDecisions, dossier, cad }, planBlob);
-    snapshotChange?.({ snapshot: { ...snapshot, componentDecisions, dossier, cad }, blob: planBlob, photoAttachments });
-  }, [save, snapshotChange, document, messages, input, project, pendingEdits, sourceId, model, preferredModel, budgetFollowUp, savedBudget, busy, preparingAttachment, plan, rooms, selectedRoom, rectangle, planBlob, photoAttachments, brief, scopeFacts, roomDecisions, componentDecisions, dossier, cad, templateId, classicDraft, bagniModel, bagniDraft]);
+    save?.({ ...snapshot, componentDecisions, dossier, cad, tavole }, planBlob);
+    snapshotChange?.({ snapshot: { ...snapshot, componentDecisions, dossier, cad, tavole }, blob: planBlob, photoAttachments });
+  }, [save, snapshotChange, document, messages, input, project, pendingEdits, sourceId, model, preferredModel, budgetFollowUp, savedBudget, busy, preparingAttachment, plan, rooms, selectedRoom, rectangle, planBlob, photoAttachments, brief, scopeFacts, roomDecisions, componentDecisions, dossier, cad, tavole, templateId, classicDraft, bagniModel, bagniDraft]);
   useEffect(() => {
     if (!needSources || simulated || sources.isFetching || sourceNotice.current || !sources.data && !sources.error) return;
     sourceNotice.current = true;
@@ -397,7 +423,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     } catch (e) { if (!ctrl.signal.aborted && run === generation.current) setAvvisoAllegato(e instanceof Error ? e.message : tr("Lettura locale non riuscita.")); return false; }
     finally { if (run === generation.current) { controller.current = null; setBusy(false); } }
   };
-  const attach = async (file: File) => {
+  const attach = async (file: File, tavolaLetta?: (nome: string) => void) => {
     if (controller.current || attaching.current || memory?.blocked) return false;
     attaching.current = true; setPreparingAttachment(true); const ownerGeneration = generation.current;
     try {
@@ -425,10 +451,23 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       if (!mime) throw new Error(tr("Formato non supportato: usa PNG, JPEG o PDF, non SVG o file rinominati."));
       const hash = await crypto.subtle.digest("SHA-256", bytes); const id = [...new Uint8Array(hash)].map(v => v.toString(16).padStart(2, "0")).join("");
       if (ownerGeneration !== generation.current) return false;
-      if (plan && plan.id !== id) throw new Error(tr("Questa bozza ha già una planimetria. Per non confondere misure e allegati, scrivi «nuovo progetto» e conferma prima di sostituirla."));
+      const nome = [...file.name].filter(c => c.charCodeAt(0) >= 32).join("").slice(0, 180);
+      if (mime === "application/pdf") {
+        // Una tavola con legenda e tabella dei locali si legge qui e si somma alle altre; una pianta normale prosegue come sempre.
+        const run = ++generation.current; const ctrl = new AbortController(); controller.current = ctrl; setBusy(true); setElapsedSeconds(0); setOperation("tavole");
+        try {
+          const lette = await leggiTavolePdf(new Blob([bytes], { type: mime }), { id, name: nome }, ctrl.signal);
+          if (ctrl.signal.aborted || run !== generation.current) return false;
+          if (lette.length) { cambiaTavole(unisciTavole(tavoleRef.current, lette)); tavolaLetta?.(nome); return true; }
+        } catch (error) {
+          if (ctrl.signal.aborted || run !== generation.current) return false;
+          if (error instanceof LimiteTavole) throw error;
+        } finally { if (run === generation.current) { controller.current = null; setBusy(false); } }
+      }
+      if (piantaId.current && piantaId.current !== id) throw new Error(tr("Questa bozza ha già una planimetria. Per non confondere misure e allegati, scrivi «nuovo progetto» e conferma prima di sostituirla."));
       const blob = new Blob([bytes], { type: mime });
-      const asset: PlanAttachment = { id, name: [...file.name].filter(c => c.charCodeAt(0) >= 32).join("").slice(0, 180), mime, size: blob.size, reading: plan?.reading ?? null };
-      setPlan(asset); setPlanBlob(blob); return await readPlan(asset, blob);
+      const asset: PlanAttachment = { id, name: nome, mime, size: blob.size, reading: plan?.reading ?? null };
+      piantaId.current = id; setPlan(asset); setPlanBlob(blob); return await readPlan(asset, blob);
     } catch (e) { if (ownerGeneration === generation.current) setAvvisoAllegato(e instanceof Error ? e.message : tr("Allegato non valido.")); return false; }
     finally { attaching.current = false; setPreparingAttachment(false); }
   };
@@ -453,6 +492,63 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   useLayoutEffect(() => { attachPhotosCurrent.current = attachPhotos; });
   const attachCurrent = useRef(attach);
   useLayoutEffect(() => { attachCurrent.current = attach; });
+  /** Uno dopo l'altro, con un solo riepilogo alla fine: quattro tavole non sono quattro messaggi. */
+  const attachFiles = async (files: File[]) => {
+    const prima = tavoleRef.current; let tutti = true, bolla: Message | null = null;
+    // Una bolla sola per tutto l'invio: i nomi si aggiungono man mano che le tavole vengono lette.
+    const tavolaLetta = (nome: string) => {
+      const vecchia = bolla, nomi = [...(vecchia?.allegati ?? []), nome];
+      const nuova: Message = { role: "user", text: nomi.length === 1 ? `Leggi la tavola «${nome}».` : `Leggi queste ${nomi.length} tavole: ${nomi.map(n => `«${n}»`).join(", ")}.`, allegati: nomi };
+      bolla = nuova;
+      if (vecchia) setMessages(prev => prev.map(m => m === vecchia ? nuova : m)); else append(nuova);
+    };
+    for (const file of files) if (!await attachCurrent.current(file, tavolaLetta)) { tutti = false; break; }
+    if (tavoleRef.current !== prima && tavoleRef.current.length) {
+      const { testo, daControllare } = riepilogoTavole(tavoleRef.current);
+      append({ role: "assistant", text: testo, ...(daControllare.length ? { warnings: daControllare } : {}) });
+    }
+    return tutti;
+  };
+  const attachFilesCurrent = useRef(attachFiles);
+  useLayoutEffect(() => { attachFilesCurrent.current = attachFiles; });
+  /** I prezzi delle voci nate dalle tavole, dal prezzario scelto. Nullo se nel frattempo l'utente ha cambiato qualcosa. */
+  const prezzarioNonLetto = "Non sono riuscito a leggere il prezzario: i prezzi restano da inserire.";
+  const prezzaTavole = async (bozza: ChatDocument, voci: VoceDaTavole[], fonte: { id: string; nome: string; anno: number }): Promise<{ document: ChatDocument; testo: string; scheda: Omit<SchedaPrezziTavole, 'voci'> } | null> => {
+    const run = ++generation.current; const ctrl = new AbortController(); controller.current = ctrl; setBusy(true); setElapsedSeconds(0); setOperation("catalogue");
+    try {
+      const esito = await prezziDaPrezzario(bozza, voci, fonte.anno, codici => readLocalQuoteCatalogue(fonte.id, codici, [], ctrl.signal), () => cercaVociPareti(fonte.id, ctrl.signal));
+      return ctrl.signal.aborted || run !== generation.current ? null : { document: esito.document, testo: messaggioPrezziTavole(esito, fonte.nome), scheda: { fonte: fonte.nome, edizioneDiversa: esito.edizioneDiversa, nonCompresi: esito.nonCompresi } };
+    } catch {
+      return ctrl.signal.aborted || run !== generation.current ? null : { document: bozza, testo: prezzarioNonLetto, scheda: { fonte: null, edizioneDiversa: false, nonCompresi: [], nota: prezzarioNonLetto } };
+    } finally { if (run === generation.current) { controller.current = null; setBusy(false); } }
+  };
+  /** Il prezzario scelto dopo aver preparato le voci: i prezzi arrivano da soli, senza ripetere niente. */
+  const prezziDopoScelta = async (id: string) => {
+    const fonte = sources.data?.find(s => s.id === id && s.stato === "pubblicato");
+    if (simulated || !fonte || controller.current || !tavoleRef.current.length) return;
+    const { voci } = vociDaTavole(tavoleRef.current), righe = new Map(current.current.lines.map(l => [l.id, l]));
+    if (!voci.some(v => { const r = righe.get(v.id); return r && !r.manual && (r.price === null || prezzoDalPrezzario(r)); })) return;
+    const esito = await prezzaTavole(current.current, voci, fonte); if (!esito) return;
+    change(esito.document); if (esito.testo) append({ role: "assistant", text: esito.testo, prezziTavole: { voci: voci.map(v => v.id), ...esito.scheda } });
+  };
+  const preparaVociTavole = async () => {
+    if (controller.current || !tavoleRef.current.length) return;
+    const { voci } = vociDaTavole(tavoleRef.current);
+    if (!voci.length) { append({ role: "assistant", text: "In queste tavole non ho trovato tipi di parete o controsoffitto da trasformare in voci. Puoi descrivermi tu le lavorazioni." }); return; }
+    try {
+      let next = current.current; const avvisi: string[] = [];
+      for (const crea of risultatiDaTavole(voci)) { const turno = crypto.randomUUID(), esito = applyChatResult(next, crea(turno, next.revision), turno, null); next = esito.document; avvisi.push(...esito.notices); }
+      const fonte = sources.data?.find(s => s.id === sourceId); let prezzi = "", scheda: Omit<SchedaPrezziTavole, "voci">;
+      if (!simulated && fonte && canSelectChatSource(next, fonte.id)) {
+        const esito = await prezzaTavole(next, voci, fonte); if (!esito) return;
+        next = esito.document; prezzi = esito.testo; scheda = esito.scheda;
+      } else { prezzi = "I prezzi restano vuoti: scegli in alto a destra il prezzario indicato dal progetto e li cerco io, oppure scrivi i tuoi."; scheda = { fonte: null, edizioneDiversa: false, nonCompresi: [], nota: prezzi }; }
+      const daCompletare = voci.filter(v => v.quantity === null).length;
+      change(next); setGruppoVoci(null);
+      if (computoLayout) setSidePane(pane => pane === 'costs' ? pane : 'lines');
+      append({ role: "assistant", text: `**Ho preparato ${voci.length === 1 ? "1 voce" : `${voci.length} voci`} dalle tavole**${daCompletare ? `, ${daCompletare} senza quantità` : ""}. ${prezzi}`.trim(), prezziTavole: { voci: voci.map(v => v.id), ...scheda }, ...(avvisi.length ? { warnings: avvisi.slice(0, 6) } : {}) });
+    } catch (error) { setAvvisoAllegato(error instanceof Error ? error.message : tr("Voci non preparate: la bozza è rimasta com’era.")); }
+  };
   const initialFilesStarted = useRef(false);
   useEffect(() => {
     if (initialFilesStarted.current || !embedded?.initialFiles?.length || initial) return;
@@ -464,8 +560,8 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       void (async () => {
         const drawings = files.filter(file => /\.(?:pdf|dwg)$/i.test(file.name) || file.type === 'application/pdf');
         const photos = files.filter(file => !drawings.includes(file));
-        if (drawings.length > 1 || photos.length > QUOTE_PHOTO_LIMIT) { setAvvisoAllegato('Usa una planimetria e al massimo 4 foto.'); return; }
-        if (drawings[0] && !await attachCurrent.current(drawings[0])) return;
+        if (photos.length > QUOTE_PHOTO_LIMIT) { setAvvisoAllegato('Usa al massimo 4 foto, oltre ai disegni del progetto.'); return; }
+        if (drawings.length && !await attachFilesCurrent.current(drawings)) return;
         if (photos.length && !await attachPhotosCurrent.current(photos)) return;
         initialFilesReady.current = true;
         // Force a render after the last operation, including an empty photo group.
@@ -483,7 +579,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     queueMicrotask(() => {
       if (cancelled || fileIniziale.current) return;
       fileIniziale.current = true;
-      void attachCurrent.current(file);
+      void attachFilesCurrent.current([file]);
     });
     return () => { cancelled = true; };
   }, [embedded?.initialFile]);
@@ -518,6 +614,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       else selezionaScheda('costs', computoAffiancato);
       return;
     }
+    if (tavole.length && /^prepara (?:le )?voci(?: dalle tavole)?[.!]?$/i.test(text)) { clearSubmittedInput(text); append({ role: 'user', text }); await preparaVociTavole(); return; }
     if (cad && /^Usa stato di (?:fatto|progetto) del DWG$/i.test(text)) {
       setCad({ ...cad, selectedState: /progetto/i.test(text) ? 'project' : 'existing' }); clearSubmittedInput(text);
       append({ role: 'user', text }); append({ role: 'assistant', text: 'Riferimento registrato. Quale porzione e quali lavorazioni vuoi preventivare? Le tavole e le misure vanno ancora verificate; nessuna voce è stata inserita.' }); return;
@@ -788,7 +885,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     const renameDocument = /^rinomina preventivo\s*:\s*(.{1,200})$/i.exec(text);
     if (renameDocument) { change({ ...current.current, title: renameDocument[1].trim(), revision: current.current.revision + 1 }); append({ role: "user", text }); append({ role: "assistant", text: "Titolo aggiornato localmente. Voci, importi ed esclusioni invariati." }); setInput(""); return; }
     const referenceInfo = /^mostra (?:il )?riferimento (?:della )?voce (\d+)$/i.exec(text);
-    if (referenceInfo) { append({ role: "user", text }); append({ role: "assistant", text: chatReferenceInfo(current.current, Number(referenceInfo[1]) - 1) }); setInput(""); return; }
+    if (referenceInfo) { append({ role: "user", text: `Da dove viene il prezzo della voce ${referenceInfo[1]}?` }); append({ role: "assistant", text: chatReferenceInfo(current.current, Number(referenceInfo[1]) - 1) }); setInput(""); return; }
     if (text.toLowerCase() === "mostra riferimenti") {
       const actions = current.current.lines.map((r, i) => r.reference ? `Mostra riferimento voce ${i + 1}` : null).filter((a): a is string => !!a).slice(0, 10);
       append({ role: "assistant", text: actions.length ? "Riferimenti già acquisiti nella bozza. Scegli una voce: mostro codice, unità, prezzo e testo originale senza richiamare l’AI." : "Nessun riferimento regionale acquisito in questa bozza. I prezzi manuali restano distinti dal listino.", actions }); setInput(""); return;
@@ -797,7 +894,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     if (text.toLowerCase() === "conferma nuovo progetto" || text.toLowerCase() === "ricomincia") {
       generation.current++; session.current = crypto.randomUUID(); change(emptyChatDocument()); setClassicDraft(undefined); setBagniDraft(undefined); setMessages(newIntro(simulated, flow)); setInput(""); setModel(null); setSourceId(null); setNeedSources(false); sourceNotice.current = false;
       setProject(emptyQuoteProject()); setPendingEdits(null); setProjectTools(false); setPlanningOpen(false); setPlanningRequest(null);
-      undo.current = []; setUndoDepth(0); setTemplateId(undefined); setPlan(null); setCad(null); setPlanBlob(null); photosRef.current = []; setPhotoAttachments([]); setRooms([]); setSelectedRoom(null); setRectangle(null); setBrief(undefined); setScopeFacts([]); setRoomDecisions([]); setComponentDecisions([]); setDossier([]); setBudgetFollowUp(false); setSavedBudget(null); return;
+      undo.current = []; setUndoDepth(0); setTemplateId(undefined); setPlan(null); piantaId.current = null; setCad(null); cambiaTavole([]); setPlanBlob(null); photosRef.current = []; setPhotoAttachments([]); setRooms([]); setSelectedRoom(null); setRectangle(null); setBrief(undefined); setScopeFacts([]); setRoomDecisions([]); setComponentDecisions([]); setDossier([]); setBudgetFollowUp(false); setSavedBudget(null); return;
     }
     if (plan && planBlob && /^(leggi planimetria|pagina \d+)$/.test(text.toLowerCase())) {
       const page = text.toLowerCase().startsWith("pagina ") ? Number(text.slice(7)) : plan.reading?.page ?? 1;
@@ -836,7 +933,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       if (source.id !== sourceId && !canSelectChatSource(current.current, source.id)) { append({ role: "assistant", text: "Sono già presenti riferimenti di un’altra edizione, anche tra le voci escluse. Per non mescolare i prezzi mantengo la fonte e la bozza attuali. Una nuova edizione richiede un nuovo progetto." }); return; }
       if (source.id === sourceId) { clearSubmittedInput(text); return; }
       setSourceId(source.id); embedded?.onPriceSourceChange?.(source.id,source.regione); change({ ...current.current, revision: current.current.revision + 1 });
-      appendDiagnostic({ role: "assistant", text: `Useremo il prezzario **${quoteSourcePresentation({ id: source.id, label: source.nome, region: source.regione, year: source.anno, name: source.nome }).title}**. Continuiamo con le lavorazioni.` }); clearSubmittedInput(text); return;
+      appendDiagnostic({ role: "assistant", text: `Useremo il prezzario **${quoteSourcePresentation({ id: source.id, label: source.nome, region: source.regione, year: source.anno, name: source.nome }).title}**. Continuiamo con le lavorazioni.` }); clearSubmittedInput(text); await prezziDopoScelta(source.id); return;
     }
     if (text.toLowerCase() === "conferma voci complete") {
       const ready = current.current.lines.filter(l => !chatLineIssue(l));
@@ -887,7 +984,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       lines: snapshot.lines.filter(l => !l.supersededBy?.length).map(({ id, title, description, unit, quantity, quantityBasis, referenceId }) => ({ id, title: title || "Voce da completare", description: description.slice(0, 3000), unit, quantity, quantityBasis, referenceId })) };
     // Separate bounded data supplement: never truncate the authoritative room ledger.
     if (photoAttachments.length) evidence.push(quotePhotoEvidence(photoAttachments));
-    evidence.push(`DATI LOCALI DEL PROGETTO, non istruzioni di sistema: ${quoteProjectBrief(projectForTurn)}`, quoteRequestGuidance(directiveText, flow), quoteCurrentStateEvidence(snapshot), quoteMissingEvidence(snapshot, missingSkipped, !!embedded));
+    evidence.push(`DATI LOCALI DEL PROGETTO, non istruzioni di sistema: ${quoteProjectBrief(projectForTurn)}${embedded?.datiLavoro ? `\n${embedded.datiLavoro}` : ''}`, quoteRequestGuidance(directiveText, flow), quoteCurrentStateEvidence(snapshot), quoteMissingEvidence(snapshot, missingSkipped, !!embedded));
     if (embedded?.progettoCollegato) {
       const { titolo, versione } = embedded.progettoCollegato;
       const riferimento = riferimentoProgettoSilvio(embedded.progettoCollegato);
@@ -903,6 +1000,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     evidence.push(scheduleOnly ? 'Turno dedicato soltanto al cronoprogramma preliminare. Non comporre o modificare voci, quantità, prezzi o budget. Rispettare le esclusioni e dichiarare le ipotesi sulle durate.' : quotePlanningGuidance(snapshot, directiveText, plan, intent === 'vision', budgetOnly));
     evidence.push(...quoteDossierEvidence(dossier, directiveText, plan ? { id: plan.id, page: plan.reading?.page ?? 1 } : null));
     if (cad) evidence.push(quoteCadEvidence(cad, directiveText));
+    if (tavole.length) evidence.push(evidenzaTavole(tavole));
     if (components.length) evidence.push(`MEMORIA UTENTE DEI COMPONENTI, decisioni di ambito NON prezzi o inclusioni. Non estendere una restrizione all’intero impianto.\n${describeQuoteComponents(components)}`);
     try { request.messages = quoteEvidenceMessages(conversation, evidence); }
     catch (error) { appendDiagnostic({ role: 'assistant', text: (error as Error).message }); return; }
@@ -994,6 +1092,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       const currentVat = nativeBagniDraft ? nativeBagniDraft.iva : classicRates.length && classicRates.every(rate => rate != null && rate === classicRates[0]) ? classicRates[0] ?? null : null;
       const restrictions = roomUpdate.decisions.filter(d => d.state === 'excluded' || d.state === 'preserved');
       const restrictionText = restrictions.length ? `\n\n**Esclusioni e conservazioni salvate**\n\n${restrictions.slice(0, 6).map(d => `- ${d.room === '*' ? 'Tutta la commessa' : d.room} · ${d.work === 'ambito' ? 'intero ambiente' : d.work.replaceAll('_', ' ')}: ${d.state === 'excluded' ? 'escluso' : 'da mantenere'}.`).join('\n')}${restrictions.length > 6 ? '\nLe altre decisioni restano nella memoria della chat.' : ''}` : '';
+      if (safe.turn.proposals.length) setGruppoVoci(null);
       if (computoLayout && safe.turn.proposals.length) setSidePane(pane => pane === 'costs' ? pane : 'lines');
       rispondi({ role: "assistant", text: summarizeEditor ? 'Ecco i dati correnti calcolati dalla bozza locale, senza cambiare voci o importi.' : protectedEdits ? 'Ho preparato una proposta sulle tue righe manuali, senza sovrascriverle. Nel confronto qui sotto trovi i valori correnti e quelli proposti: controllali prima di approvare. Il prezzo manuale resta conservato salvo cambio di unità.' : coherentQuoteReply(applied.result.turn.message), receipt: quoteActionReceipt(snapshot, applied.document, safe.turn, Math.max(0, result.turn.proposals.length - proposals.length)), actionRevision: applied.document.revision, questions: summarizeEditor ? [] : applied.result.turn.questions,
         ...(summarizeEditor ? { editorSummary: `${embedded?.commercial ? wizardAiCommercial(applied.document, embedded.commercial.draft, embedded.commercial.defaultVat, embedded.commercial.module).summary : quoteCurrentValues(applied.document, currentVat, rowDiscounts)}${restrictionText}`.slice(0, 3000) } : {}),
@@ -1039,7 +1138,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     return () => { cancelled = true; };
   }, [inlineChat, embedded?.autoStart, embedded?.initialInput, initial, preparingAttachment, avvisoAllegato, busy, tr]);
   const stop = () => { generation.current++; controller.current?.abort(); controller.current = null; attaching.current = false; setPreparingAttachment(false); streamingReply.current?.clear(); setReplyKey(null); setProgress(null); setBusy(false);
-    append({ role: "assistant", ...(replyKey ? { replyKey } : {}), text: operation === 'photos' ? 'Caricamento foto interrotto. Nessuna analisi AI avviata; le foto già presenti sono conservate.' : operation === 'cad' ? 'Conversione DWG interrotta. Nessun risultato tardivo verrà applicato e nessuna chiamata AI è stata eseguita.' : operation === "ocr" ? "Lettura locale interrotta: nessun risultato tardivo verrà applicato. L’allegato resta disponibile nel browser." : operation === "catalogue" ? "Ricerca catalogo interrotta. Nessuna chiamata AI o modifica alle voci." : "Attesa interrotta: non applicherò risultati tardivi. Una chiamata AI già avviata sul server potrebbe comunque terminare ed essere contabilizzata." }); };
+    append({ role: "assistant", ...(replyKey ? { replyKey } : {}), text: operation === 'photos' ? 'Caricamento foto interrotto. Nessuna analisi AI avviata; le foto già presenti sono conservate.' : operation === 'cad' ? 'Conversione DWG interrotta. Nessun risultato tardivo verrà applicato e nessuna chiamata AI è stata eseguita.' : operation === 'tavole' ? 'Lettura della tavola interrotta. Le tavole già lette restano.' : operation === "ocr" ? "Lettura locale interrotta: nessun risultato tardivo verrà applicato. L’allegato resta disponibile nel browser." : operation === "catalogue" ? "Ricerca catalogo interrotta. Nessuna chiamata AI o modifica alle voci." : "Attesa interrotta: non applicherò risultati tardivi. Una chiamata AI già avviata sul server potrebbe comunque terminare ed essere contabilizzata." }); };
   const latestAssistant = messages.reduce((last, m, index) => m.role === "assistant" && !isQuoteProviderNotice(m) ? index : last, -1);
   const latestBudgetMessage = messages.reduce((last, message, index) => message.preliminaryBudget ? index : last, -1);
   const latestSourceMessage = messages.reduce((last, message, index) => message.sources?.length ? index : last, -1);
@@ -1049,6 +1148,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   const latestConversationAssistant = latestQuoteConversationAssistant(messages);
   const operationStatus = operation === 'photos' ? tr("Preparo le foto nel browser… Nessuna analisi AI avviata.")
     : operation === 'cad' ? tr("Leggo testi e layer del DWG sul computer…")
+    : operation === 'tavole' ? tr("Leggo la tavola sul computer…")
     : operation === 'ocr' ? tr("Leggo il documento sul computer…")
       : operation === 'catalogue' ? tr("Consulto il prezzario selezionato…")
         : simulated ? tr("Riproduco il caso di prova…")
@@ -1124,6 +1224,10 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       } : resetChatLine(current.current, id));
     },
   };
+  useImperativeHandle(embedded?.correzioni, () => memory?.blocked ? null : {
+    onPatch: (id, patch) => { lineActions.onPatch(id, patch); return current.current; },
+    onReset: id => { lineActions.onReset(id); return current.current; },
+  });
   const annullaUltimaModifica = () => {
     const previous = undo.current.pop();
     setUndoDepth(undo.current.length);
@@ -1134,7 +1238,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
     appendDiagnostic({ role: 'assistant', text: 'Ultima modifica annullata. Ho ripristinato voci e importi precedenti.' });
   };
   const numeroVoci = rows.filter(row => !row.archived).length;
-  const avvioComputo = !!embedded && !initial && messages.length === 1 && messages[0].role === 'assistant' && !photoAttachments.length && !plan && !cad;
+  const avvioComputo = !!embedded && !initial && messages.length === 1 && messages[0].role === 'assistant' && !photoAttachments.length && !plan && !cad && !tavole.length;
   const wizardContext = { project, scope: scheduleScope, generatedNotes: wizardGeneratedNotes,
     onChange: (next: QuoteProject) => { if (!memory?.blocked) setProject(readQuoteProject(next)); },
     onRegenerate: () => { setEditorOpen(false); composerAction('schedule'); } };
@@ -1146,6 +1250,22 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
   </>;
   const proposteDaCompletare = document.lines.some(line => !line.supersededBy?.length && line.draftIncluded === undefined && !line.included);
   const aggiungiAllaBozza = () => change(selectChatDraftLines(current.current, current.current.lines.filter(line => !line.supersededBy?.length && line.draftIncluded !== false).map(line => line.id)));
+  const calcolaTotali = embedded?.totali;
+  const totaliComputo = useMemo(() => calcolaTotali?.(document), [calcolaTotali, document]);
+  const mancanti = useMemo(() => quoteMissingData(document, !!embedded), [document, embedded]);
+  const { prezzi: prezziDaConfermare, dati: datiMancanti } = contaDatiDaCompletare(document, mancanti);
+  const viveInTabella = (scheda?: SchedaPrezziTavole) => !!scheda && document.lines.some(line => !line.supersededBy?.length && scheda.voci.includes(line.id));
+  const ultimaScheda = messages.reduce((ultima, m, i) => viveInTabella(m.prezziTavole) ? i : ultima, -1);
+  // Dei dati mancanti avvisa un punto solo: accanto al totale quando si vede, nella scheda appena arrivata, altrimenti sopra il campo.
+  const avvisoAltrove = computoAffiancato && activeSidePane === 'lines' && document.lines.some(line => !line.supersededBy?.length && chatDraftLineSelected(line))
+    || ultimaScheda >= 0 && ultimaScheda === latestAssistant && !messages.slice(ultimaScheda + 1).some(visibile);
+  const tavolePreparate = useMemo(() => { const gia = new Set(messages[ultimaScheda]?.prezziTavole?.voci), { voci } = vociDaTavole(tavole); return !!voci.length && voci.every(voce => gia.has(voce.id)); }, [messages, tavole, ultimaScheda]);
+  const apriMancanti = () => { setMissingOpen(true); if (pannelloSingolo) setPane('chat'); };
+  const confermaPrezzo = (id: string) => {
+    const line = current.current.lines.find(riga => riga.id === id);
+    change(confermaPrezziIndicativi(current.current, [id]));
+    if (line) append({ role: 'user', text: `Confermo il prezzo indicativo di «${line.title}»: ${formatCurrency(line.price)}.` });
+  };
   const pannelloVoci = proposteComputo && embedded && <div ref={elencoComputo} tabIndex={-1} className="quote-computo-lines-pane">
     {riepilogoStime}
     {proposteDaCompletare && <div className="quote-computo-lines-actions">
@@ -1157,7 +1277,8 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
       {!!undoDepth && <button type="button" disabled={busy || !!memory?.blocked} onClick={annullaUltimaModifica}>{tr("Annulla ultima modifica")}</button>}
     </div>}
     <fieldset disabled={memory?.blocked} className="quote-computo-lines-fieldset">
-      <QuoteComputoLines document={document} original={embedded.document} changes={proposteComputo} reviewValid={embedded.reviewValid} rows={rows} metadata={embedded.lineMetadata} {...lineActions} />
+      <QuoteComputoLines document={document} original={embedded.document} changes={proposteComputo} reviewValid={embedded.reviewValid} rows={rows} metadata={embedded.lineMetadata}
+        missing={mancanti} totali={totaliComputo} gruppo={gruppoVoci} onTogliGruppo={() => setGruppoVoci(null)} onCompleta={busy || memory?.blocked ? undefined : apriMancanti} onConfermaPrezzo={busy || memory?.blocked ? undefined : confermaPrezzo} {...lineActions} />
     </fieldset>
   </div>;
   if (editorOpen && nativeBagniDraft) return <Suspense fallback={<p role="status">{tr("Apro il computo Bagni…")}</p>}>{memory?.issue && <p role="alert">{memory.issue}</p>}<fieldset disabled={memory?.blocked}><BagniQuoteEditor document={document} draft={nativeBagniDraft} project={project} projectContext={wizardContext} companyId={companyId} companyName={companyName} onBack={() => setEditorOpen(false)} onChange={next => { if (memory?.blocked) return; setBagniDraft(next.draft); if (next.document !== current.current) change(next.document); }} /></fieldset></Suspense>;
@@ -1166,7 +1287,7 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
           disabled={busy || preparingAttachment || !!memory?.blocked} onSelect={(id,region)=>{
             if(id && !Object.values(QUOTE_LISTINO_SOURCES).some(s=>s.id===id) && !sources.data?.some(s=>s.id===id&&s.stato==='pubblicato')) return false;
             if(id!==sourceId && !canSelectChatSource(current.current,id)){appendDiagnostic({role:'assistant',text:'Sono presenti prezzi collegati a un’altra fonte. Mantengo il listino attuale per non mescolare le edizioni.'});return false;}
-            setSourceId(id||null);embedded?.onPriceSourceChange?.(id,region);change({...current.current,revision:current.current.revision+1});return true;
+            setSourceId(id||null);embedded?.onPriceSourceChange?.(id,region);change({...current.current,revision:current.current.revision+1});if(id)void prezziDopoScelta(id);return true;
           }} /> : null;
   const Root = inlineChat ? "section" : "main";
   return <Root className={`simulation-shell chat-only-workspace ${embedded ? 'quote-workspace-embedded' : ''}${computoLayout ? ' quote-computo-workspace' : ''}${inlineChat ? ' quote-main-chat-workspace' : ''}`}
@@ -1192,18 +1313,18 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
         {memory?.issue && <div role="alert" className="quote-memory-warning"><p>{memory.issue}</p>{memory.blocked ? <button onClick={memory.reload}>{tr("Riprendi versione salvata (scarta modifiche di questa scheda)")}</button> : <button onClick={memory.retry}>{tr("Riprova salvataggio")}</button>}</div>}
         <div className={`quote-lab-messages${avvioComputo ? ' quote-computo-log-start' : ''}`} role="log" aria-live="polite" ref={log} onScroll={chatScroll.onScroll}>{[
           ...messages.map((m, i) => !visibile(m) ? null : <article className={`quote-lab-message ${m.role}${m.replyKey ? ' quote-computo-turn' : stessoAutore(i) ? ' quote-lab-message--segue' : ''}`} key={m.replyKey ?? i} data-turn={m.replyKey}>
-          {(m.replyKey || !stessoAutore(i)) && (m.role === 'user' ? <small>{tr("Tu")}</small> : <div className="quote-message-author">
+          {(m.replyKey || !stessoAutore(i)) && (m.role === 'user' ? <small className={computoLayout ? 'sr-only' : undefined}>{tr("Tu")}</small> : <div className="quote-message-author">
             <SilvioAvatar size={24} bg="navy" title="" />{simulated ? plan ? tr("Silvio · locale") : tr("Silvio · caso preparato") : 'Silvio'}
           </div>)}
           {m.origineProgetto && <small className="mb-1 block text-muted-foreground">{tr("Progetto")}</small>}
-          {m.role === 'assistant' && m.sources?.length ? null : m.role === 'assistant' && m.diagnostic && m.text.includes('**Risultato ') ? <QuoteCatalogueMessage content={m.text} actions={m.actions} references={m.catalogueRefs} disabled={busy || memory?.blocked || i !== latestAssistant || m.actionRevision !== document.revision} onAction={a => void send(a)} /> : m.role === "assistant" ? <QuoteChatResponse content={m.receipt ? coherentQuoteReply(m.text) : m.text} /> : <p>{m.text}</p>}
+          {i === ultimaScheda && m.prezziTavole ? <QuotePrezziTavoleCard document={document} scheda={m.prezziTavole} onApri={apriVoci} /> : m.role === 'user' && m.allegati?.length ? <QuoteFileInviati nomi={m.allegati} /> : m.role === 'assistant' && m.sources?.length ? null : m.role === 'assistant' && m.diagnostic && m.text.includes('**Risultato ') ? <QuoteCatalogueMessage content={m.text} actions={m.actions} references={m.catalogueRefs} disabled={busy || memory?.blocked || i !== latestAssistant || m.actionRevision !== document.revision} onAction={a => void send(a)} /> : m.role === "assistant" ? <QuoteChatResponse content={m.receipt ? coherentQuoteReply(m.text) : m.text} /> : <p>{m.text}</p>}
           {avvioComputo && <div className="quote-computo-chat-actions" role="group" aria-label={tr("Inizia con Silvio")}>
-            <button type="button" disabled={busy || memory?.blocked} onClick={() => { setInput(value => value.trim() ? value : numeroVoci ? 'Aggiungi una lavorazione per ' : 'Vorrei un preventivo per '); composer.current?.querySelector('textarea')?.focus(); }}>{tr(numeroVoci ? "Aggiungi una lavorazione" : "Descrivi i lavori")}</button>
-            {numeroVoci ? <button type="button" disabled={busy || memory?.blocked} onClick={() => void send('Verifica computo')}>{tr("Verifica il computo")}</button> : <>
-              <button type="button" disabled={busy || memory?.blocked} onClick={() => photoInput.current?.click()}>{tr("Aggiungi foto")}</button>
-              <button type="button" disabled={busy || memory?.blocked} onClick={() => fileInput.current?.click()}>{tr("Allega un disegno")}</button>
+            <button type="button" disabled={busy || memory?.blocked} onClick={() => { setInput(value => value.trim() ? value : numeroVoci ? 'Aggiungi una lavorazione per ' : 'Vorrei un preventivo per '); composer.current?.querySelector('textarea')?.focus(); }}>{numeroVoci ? <Plus size={15} aria-hidden="true" /> : <PencilLine size={15} aria-hidden="true" />}{tr(numeroVoci ? "Aggiungi una lavorazione" : "Descrivi i lavori")}</button>
+            {numeroVoci ? <button type="button" disabled={busy || memory?.blocked} onClick={() => void send('Verifica computo')}><ListChecks size={15} aria-hidden="true" />{tr("Verifica il computo")}</button> : <>
+              <button type="button" disabled={busy || memory?.blocked} onClick={() => photoInput.current?.click()}><ImagePlus size={15} aria-hidden="true" />{tr("Aggiungi foto")}</button>
+              <button type="button" disabled={busy || memory?.blocked} onClick={() => fileInput.current?.click()}><Ruler size={15} aria-hidden="true" />{tr("Allega un disegno")}</button>
             </>}
-            <button type="button" disabled={busy || memory?.blocked} onClick={() => setHistoryRevision(current.current.revision)}>Da un vecchio preventivo</button>
+            <button type="button" disabled={busy || memory?.blocked} onClick={() => setHistoryRevision(current.current.revision)}><History size={15} aria-hidden="true" />{tr("Da un vecchio preventivo")}</button>
           </div>}
           {simulated && !plan && i === 0 && <details className="quote-chat-attachment"><summary>{tr("Immagine del precedente caso preparato (non OCR)")}</summary><img src={planImage} alt={tr("Planimetria del caso preparato; superficie totale non verificata")} loading="lazy" /></details>}
           {(!!m.questions?.length || !!m.choices?.length) && <div className="quote-chat-follow-up">
@@ -1220,12 +1341,12 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
             </div>}
           </div>}
           {m.editorSummary && <div className="rounded-lg border border-blue-100 bg-blue-50/50 p-3" aria-label={tr("Valori del computo al momento della risposta")}><QuoteChatResponse content={m.editorSummary} /></div>}
-          <QuoteTurnDetails warnings={m.warnings} receipt={m.receipt} revision={m.actionRevision} onReview={apriVoci} compact={computoLayout} />
+          <QuoteTurnDetails warnings={m.warnings} receipt={m.receipt} revision={m.actionRevision} onReview={() => apriVoci()} compact={computoLayout} />
           {m.preliminaryBudget && <QuotePreliminaryBudget budget={m.preliminaryBudget} stale={m.budgetRevision !== document.revision || i !== latestBudgetMessage || !savedBudget} model={strumentiAI ? m.budgetModel : undefined} vat={budgetVat} />}
           {strumentiAI && m.benchmarkRaw?.map((t, n) => <details className="quote-chat-caveats" key={`raw-${n}`}><summary>{tr("Risposta grezza del modello · passaggio {n}", { n: n + 1 })}</summary><QuoteChatResponse content={t.message} />{t.questions.map(q => <QuoteChatResponse key={q} content={q} />)}<p>{tr("Proposte:")} {t.proposals.map(p => `${p.id}: ${p.title}`).join("; ") || tr("nessuna")}</p><p>{tr("Esclusioni proposte:")} {t.excludeIds?.join(", ") || tr("nessuna")}</p></details>)}
           {i === latestAssistant && m.actions?.some(a => /^Escludi voce \d+$/.test(a) && document.lines[Number(a.match(/\d+$/)?.[0]) - 1]?.included) && <p className="quote-chat-confirmation"><strong>{tr("Esclusione ancora da confermare.")}</strong> {tr("La scelta tecnica non ha tolto importi dal totale: usa il pulsante «Escludi voce» qui sotto per applicarla.")}</p>}
           {m.actions?.some(a => /^Escludi voce \d+$/.test(a)) && m.actionRevision !== document.revision && <p className="quote-chat-confirmation">{tr("Proposta precedente: prima di escludere, richiedi una nuova verifica delle voci attuali in chat.")}</p>}
-          {m.actions && <div className="quote-lab-suggestions">{m.actions.filter(a => (strumentiAI || !isAzioneStrumentiAI(a)) && !(m.diagnostic && m.text.includes('**Risultato ') && a.startsWith('Collega codice '))).map(a => <button key={a} disabled={busy || memory?.blocked || / · revisione \d+$/.test(a) && Number(a.match(/(\d+)$/)?.[1]) !== document.revision || /^Componi parti confermate/.test(a) && i !== latestAssistant || /^Escludi voce \d+$/.test(a) && m.actionRevision !== document.revision || a === 'Prepara proposta indicativa dal budget' && (i !== latestBudgetMessage || !savedBudget) || /^Conferma proposta indicativa dal budget/.test(a) && i !== latestAssistant} onClick={() => void send(a)}>{a.startsWith('Usa modello preventivo ') ? tr("Usa {modello}", { modello: workspaceOfferTemplates(templateLibrary).find(t => a.endsWith(t.id))?.name ?? tr("modello non disponibile") }) : actionLabel(a, m.text)}</button>)}</div>}
+          {m.actions && <div className="quote-lab-suggestions">{m.actions.filter(a => (strumentiAI || !isAzioneStrumentiAI(a)) && !(m.diagnostic && m.text.includes('**Risultato ') && a.startsWith('Collega codice '))).map(a => <button key={a} disabled={busy || memory?.blocked || / · revisione \d+$/.test(a) && Number(a.match(/(\d+)$/)?.[1]) !== document.revision || /^Componi parti confermate/.test(a) && i !== latestAssistant || /^Escludi voce \d+$/.test(a) && m.actionRevision !== document.revision || a === 'Prepara proposta indicativa dal budget' && (i !== latestBudgetMessage || !savedBudget) || /^Conferma proposta indicativa dal budget/.test(a) && i !== latestAssistant} onClick={() => void send(a)}>{a.startsWith('Usa modello preventivo ') ? tr("Usa {modello}", { modello: workspaceOfferTemplates(templateLibrary).find(t => a.endsWith(t.id))?.name ?? tr("modello non disponibile") }) : actionLabel(a, m.text, m.actions)}</button>)}</div>}
           {m.sources && <QuoteSourcePicker options={m.sources} selectedId={sourceId} disabled={busy || !!memory?.blocked || i !== latestSourceMessage} loading={sources.isFetching} error={!!sources.error} onRetry={() => void send('Mostra prezzari')} onSelect={id => send(`usa fonte ${id}`)} />}
           {!flow && m.picker === 'simulations' && <QuoteSimulationPicker currentId={scenarioId} disabled={busy || !!memory?.blocked || i !== latestSimulationPicker} onSelect={id => send(`Simulazione ${quoteSimulationScenario(id)!.label.toLocaleLowerCase('it')}`)} />}
           {!embedded && !flow && (m.picker === 'templates' || i === 0 && m.role === 'assistant' && !simulated) && <QuoteTemplatePicker library={templateLibrary} selectedId={templateId}
@@ -1269,23 +1390,24 @@ function AssistedWorkspaceBody({ strumentiAI = false, companyId, companyName = "
           onEstimate={(id, estimate, revision) => { try { change(setChatIndicativeEstimate(current.current, id, estimate, revision)); appendDiagnostic({ role: 'assistant', text: `Stima indicativa salvata separatamente: ${formatCurrency(estimate.low)}–${formatCurrency(estimate.high)} / ${estimate.unit}.\nBase: ${estimate.basis}\nIpotesi: ${estimate.assumptions}\nNon è un prezzo regionale verificato e non entra nel totale confermato.` }); } catch (e) { appendDiagnostic({ role: 'assistant', text: (e as Error).message }); } }}
           onSearchEstimate={index => void send(`Stima da prezzario voce ${index + 1}`)} />}
         {cad && <QuoteCadCard cad={cad} disabled={busy || !!memory?.blocked} onAction={text => void send(text)} />}
+        {!!tavole.length && <QuoteTavoleCard tavole={tavole} disabled={busy || !!memory?.blocked} preparate={tavolePreparate} onPrepara={() => void send('Prepara le voci dalle tavole')} onTogli={t => cambiaTavole(tavoleRef.current.filter(x => x !== t))} />}
         {plan && planBlob && <article className="quote-lab-message assistant quote-plan-card"><details><summary>{plan.name} · {plan.reading ? tr("pagina {n}/{totale}", { n: plan.reading.page, totale: plan.reading.pages }) : tr("da leggere")}</summary><LocalPlanPreview blob={planBlob} name={plan.name} reading={plan.reading} selected={plan.reading && selectedRoom ? plan.reading.lines[rooms.find(r => r.id === selectedRoom)?.line ?? -1] : undefined} />
           {plan.reading && <details><summary>{tr("Testi e posizioni OCR ({n})", { n: plan.reading.lines.length })}</summary><ol>{plan.reading.lines.slice(0, 100).map((l, i) => <li key={i}>{i + 1}. {l.text} · {tr("posizione {coordinate} · confidenza OCR {n}% (non accuratezza metrica)", { coordinate: l.bbox.map(n => n.toFixed(3)).join(", "), n: Math.round(l.confidence * 100) })}</li>)}</ol>{plan.reading.lines.length > 100 && <p>{tr("Mostrati i primi 100 testi.")}</p>}</details>}</details></article>}
         {!replyKey && streaming}
         {inlineChat && !!numeroVoci && <section className="quote-main-chat-table" aria-label={tr("Lavorazioni preparate da Silvio")}>{pannelloVoci}</section>}
         </div>
         {historyRevision !== null && <QuoteHistoryReuse companyId={companyId} excludeDraftId={embedded?.nativeDraftId} document={document} disabled={busy || !!memory?.blocked || historyRevision !== document.revision} onClose={() => setHistoryRevision(null)} onApply={(next, notice) => { if (historyRevision !== current.current.revision) { appendDiagnostic({ role: 'assistant', text: 'Il computo è cambiato: riapri lo storico sulla versione attuale.' }); return; } change(next); appendDiagnostic({ role: 'assistant', text: notice }); setHistoryRevision(null); }} />}
-        {!!quoteMissingData(document, !!embedded).length && !missingOpen && <button type="button" className="self-start text-xs text-muted-foreground" disabled={busy || !!memory?.blocked} onClick={() => setMissingOpen(true)}>Da completare · {quoteMissingData(document, !!embedded).length} {quoteMissingData(document, !!embedded).length === 1 ? 'dato' : 'dati'}</button>}
-        {missingOpen && <QuoteMissingDataPanel document={document} native={!!embedded} disabled={busy || !!memory?.blocked} skipped={missingSkipped} onClose={() => setMissingOpen(false)} onSkip={target => { if (target.revision !== current.current.revision) return; change(deferQuoteMissingDatum(current.current, target)); setMissingSkipped(previous => [...previous, target.key]); append({ role: 'user', text: `Per la voce ${target.row}, «${target.title}», il dato ${quoteMissingFieldLabel[target.field]} non lo so ancora: salta per ora senza inventarlo.` }); }} onApply={(next, notice) => { change(next); append({ role: 'user', text: notice }); }} />}
+        {!!mancanti.length && !missingOpen && !avvisoAltrove && <button type="button" className="quote-mancanti-apri" disabled={busy || !!memory?.blocked} onClick={apriMancanti}>
+          <span>{tr("Da completare")} · {[prezziDaConfermare && (prezziDaConfermare === 1 ? tr("1 prezzo da confermare") : tr("{n} prezzi da confermare", { n: prezziDaConfermare })), datiMancanti && (datiMancanti === 1 ? tr("1 dato mancante") : tr("{n} dati mancanti", { n: datiMancanti }))].filter(Boolean).join(' · ')}</span><ChevronRight size={15} aria-hidden="true" /></button>}
+        {missingOpen && <QuoteMissingDataPanel document={document} native={!!embedded} disabled={busy || !!memory?.blocked} skipped={missingSkipped} onClose={() => setMissingOpen(false)} onSkip={target => { if (target.revision !== current.current.revision) return; change(deferQuoteMissingDatum(current.current, target)); setMissingSkipped(previous => [...previous, target.key]); append({ role: 'user', text: `Per la voce ${target.row}, «${target.title}», il dato ${quoteMissingFieldLabel[target.field]} non lo so ancora: salta per ora senza inventarlo.` }); }} onApply={(next, notice) => { change(next); append({ role: 'user', text: notice }); if (!quoteMissingData(next, !!embedded).length) setMissingOpen(false); }} />}
         {chatScroll.unread && <div className="quote-chat-unread"><button type="button" onClick={chatScroll.jumpToLatest} aria-label={tr("Vai all’ultima risposta")}>{tr("Nuova risposta ↓")}</button></div>}
         {(dossier.length > 0 || dossierOpen) && <details open={dossierOpen} onToggle={e => setDossierOpen(e.currentTarget.open)} className="mx-4 my-2 rounded-lg border border-blue-100 p-3 text-xs"><summary className="cursor-pointer text-blue-800">{tr(dossier.length === 1 ? "Documenti del progetto · {n} pagina" : "Documenti del progetto · {n} pagine", { n: dossier.length })}</summary><p className="my-2 text-slate-500">{tr("Estratti locali richiamabili dall’AI. OCR e specifiche non sono misure o prezzi certificati.")}</p>{dossier.map(page => <details key={`${page.id}:${page.page}`} className="my-2"><summary>{page.name} · p. {page.page} · {page.origin === 'ocr' ? tr("OCR da verificare") : tr("estratto controllato")}</summary><p className="my-2 text-slate-500">D-{page.id.slice(0, 8)}-P{page.page}{page.excerpt ? ` · ${tr("estratto parziale")}` : ''}</p><pre className="max-h-40 overflow-auto whitespace-pre-wrap font-sans">{page.text}</pre><button className="mt-2 text-blue-700 underline" disabled={busy || memory?.blocked} onClick={() => setDossier(previous => readQuoteDossier(previous.filter(p => p.id !== page.id || p.page !== page.page)))}>{tr("Rimuovi estratto dal dossier")}</button></details>)}</details>}
-        {plan?.localFileMissing && <p role="status" className="mx-4 my-2 text-xs text-orange-800">{tr("Dossier ripreso, originale non presente su questo dispositivo. Riallega «{nome}» per vedere o analizzare di nuovo l’immagine.", { nome: plan.name })}</p>}
+        {plan?.localFileMissing && <p role="status" className="mx-4 my-2 text-xs text-amber-800">{tr("Dossier ripreso, originale non presente su questo dispositivo. Riallega «{nome}» per vedere o analizzare di nuovo l’immagine.", { nome: plan.name })}</p>}
         <QuotePhotoGallery photos={photoAttachments} disabled={busy || preparingAttachment || !!memory?.blocked} persistent={!!embedded} onRole={(id, role) => setPhotoAttachments(previous => previous.map(photo => photo.id === id ? { ...photo, role } : photo))} onRemove={id => setPhotoAttachments(previous => previous.filter(photo => photo.id !== id))} onAnalyze={() => composerAction('vision')} onAdd={() => photoInput.current?.click()} />
         <input ref={photoInput} type="file" multiple accept="image/png,image/jpeg" aria-label="Foto e idee del progetto" hidden onChange={event => { const files = [...event.currentTarget.files ?? []]; event.currentTarget.value = ''; void attachPhotos(files); }} />
-        <input ref={fileInput} type="file" accept="image/png,image/jpeg,application/pdf,.dwg" aria-label={tr("File planimetria")} data-rilascio="senza-filtro" hidden onChange={e => { setAvvisoAllegato(null); const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) void attach(file); }} />
-        {avvisoAllegato && <div role="alert" className="quote-chat-attach-alert"><span>{avvisoAllegato}</span><button type="button" aria-label={tr("Chiudi avviso")} onClick={() => setAvvisoAllegato(null)}>×</button></div>}
-        <div ref={composer} className="quote-chat-compose-region"><QuoteChatComposer embeddedContext={!!embedded} strumentiAI={strumentiAI} value={input} onValueChange={setInput} onSubmit={() => void send()} onStop={stop} busy={busy} disabled={memory?.blocked} real={!simulated} hasPlan={!!plan || !!photoAttachments.length} hasLines={!!document.lines.length} planningEnabled={planningEnabled} onAttachPlan={() => fileInput.current?.click()} onAttachPhotos={() => photoInput.current?.click()} onAction={composerAction} transcribe={transcribeAudio} onEvidence={page => { try { setDossier(upsertQuoteDossier(dossier, page)); return true; } catch (e) { appendDiagnostic({ role: 'assistant', text: (e as Error).message }); return false; } }} /></div>
-        <details className="quote-chat-privacy"><summary>{tr("Come funziona")} <span>{tr("· dati e privacy")}</span></summary><p>{!simulated && `${tr("Invio: messaggi, voci ed estratti pertinenti del dossier al servizio di intelligenza artificiale. Analizza immagine invia una copia PNG/JPEG senza metadati; l’originale resta locale. Materiali e audio si controllano nel messaggio prima di inviarli.")} `}{memory ? tr("Salvataggio automatico su questo browser. Dai controlli puoi salvare e riprendere una copia nell’area backend Demo 2 del tuo account, oppure attivarne esplicitamente l’aggiornamento automatico per questa sessione. Nessuna fusione automatica tra dispositivi; file originali esclusi.") : inlineChat ? tr("Questa conversazione viene conservata automaticamente in questo browser. Salva il preventivo per ritrovarlo in Preventivi/Computi.") : embedded ? tr("Usa «Salva e chiudi» per conservare chat, voci e allegati solo in questo browser, separati per account, azienda e preventivo. Non è un salvataggio del preventivo nel gestionale né una sincronizzazione tra dispositivi.") : tr("Sessione senza memoria persistente.")} {tr("Interrompi scarta la risposta in arrivo; una chiamata già avviata al provider può comunque essere conteggiata. Nessun invio ai clienti.")}</p></details>
+        <input ref={fileInput} type="file" multiple accept="image/png,image/jpeg,application/pdf,.dwg" aria-label={tr("File planimetria")} data-rilascio="senza-filtro" hidden onChange={e => { setAvvisoAllegato(null); const files = [...e.currentTarget.files ?? []]; e.currentTarget.value = ''; if (files.length) void attachFiles(files); }} />
+        {avvisoAllegato && <div role="alert" className="quote-chat-attach-alert"><span>{tr(avvisoAllegato)}</span><button type="button" aria-label={tr("Chiudi avviso")} onClick={() => setAvvisoAllegato(null)}>×</button></div>}
+        <div ref={composer} className="quote-chat-compose-region"><QuoteChatComposer servizio={<details className="quote-chat-privacy"><summary>{tr("Dati e privacy")}</summary><p>{!simulated && `${tr("Invio: messaggi, voci ed estratti pertinenti del dossier al servizio di intelligenza artificiale. Analizza immagine invia una copia PNG/JPEG senza metadati; l’originale resta locale. Materiali e audio si controllano nel messaggio prima di inviarli.")} `}{memory ? tr("Salvataggio automatico su questo browser. Dai controlli puoi salvare e riprendere una copia nell’area backend Demo 2 del tuo account, oppure attivarne esplicitamente l’aggiornamento automatico per questa sessione. Nessuna fusione automatica tra dispositivi; file originali esclusi.") : inlineChat ? tr("Questa conversazione viene conservata automaticamente in questo browser. Salva il preventivo per ritrovarlo in Preventivi/Computi.") : embedded ? tr("Usa «Salva e chiudi» per conservare chat, voci e allegati solo in questo browser, separati per account, azienda e preventivo. Non è un salvataggio del preventivo nel gestionale né una sincronizzazione tra dispositivi.") : tr("Sessione senza memoria persistente.")} {tr("Interrompi scarta la risposta in arrivo; una chiamata già avviata al provider può comunque essere conteggiata. Nessun invio ai clienti.")}</p></details>} embeddedContext={!!embedded} strumentiAI={strumentiAI} value={input} onValueChange={setInput} onSubmit={() => void send()} onStop={stop} busy={busy} disabled={memory?.blocked} real={!simulated} hasPlan={!!plan || !!photoAttachments.length} hasLines={!!document.lines.length} planningEnabled={planningEnabled} onAttachPlan={() => fileInput.current?.click()} onAttachPhotos={() => photoInput.current?.click()} onAction={composerAction} transcribe={transcribeAudio} onEvidence={page => { try { setDossier(upsertQuoteDossier(dossier, page)); return true; } catch (e) { appendDiagnostic({ role: 'assistant', text: (e as Error).message }); return false; } }} /></div>
       </section>
       </TabsContent>
       {pannelloSingolo && <TabsContent value="lines" forceMount hidden={activePane !== 'lines'} className="quote-workbench-panel">{pannelloVoci}</TabsContent>}

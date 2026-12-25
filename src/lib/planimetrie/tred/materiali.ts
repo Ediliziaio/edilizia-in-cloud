@@ -2,6 +2,7 @@ import { CAMPIONI_FINITURE, campioneFinitura, campioneRivestimento, type Superfi
 import type { PosaPavimento } from "../../../../shared/planimetrie/modello.ts";
 import { COLORE_RADIANTE } from "../../../../shared/planimetrie/pavimentoRadiante.ts";
 import { COLORI_CIRCUITO } from "../../../../shared/planimetrie/circuitiRadianti.ts";
+import { COLORI_LINEE } from "../../../../shared/planimetrie/impianti.ts";
 import type { Materiale3D } from "./tipi";
 import { CAMPIONI_PBR } from "./campioniPbr";
 import { TRAME_GENERATE } from "./trameGenerate";
@@ -83,22 +84,22 @@ export const MATERIALI: Record<string, Materiale3D> = {
   raccordo_mandata_coperto: { nome: "Raccordo di mandata · tracciato coperto", colore: "#68b9ea", opacita: .62, ruvidita: .53 },
   raccordo_ripresa_coperto: { nome: "Raccordo di ripresa · tracciato coperto", colore: "#e88089", opacita: .62, ruvidita: .53 },
   nodo_canali_evidenza: { nome: "Riscontro sulla tavola", colore: "#c98313", opacita: 1, ruvidita: .52 },
-  impianto_elettrica: { nome: "Impianto elettrico", colore: "#dc2626", opacita: 1, ruvidita: 0.5 },
-  impianto_acqua: { nome: "Acqua", colore: "#2563eb", opacita: 1, ruvidita: 0.4 },
-  impianto_scarico: { nome: "Scarichi", colore: "#92400e", opacita: 1, ruvidita: 0.6 },
-  impianto_frigorifera: { nome: "Linea frigorifera (rame)", colore: "#0891b2", opacita: 1, ruvidita: 0.35 },
-  impianto_condensa: { nome: "Scarico condensa", colore: "#65a30d", opacita: 1, ruvidita: 0.5 },
-  impianto_fotovoltaica_dc: {nome:"Cavo FV", colore:"#d2770b",opacita:1,ruvidita:.6},
-  impianto_accumulo_dc: {nome:"Cavo accumulo", colore:"#9771bb",opacita:1,ruvidita:.6},
-  impianto_alimentazione_ac: {nome:"Alimentazione AC", colore:"#aa3348",opacita:1,ruvidita:.6},
-  impianto_aria_mandata: {nome:"Canale mandata", colore:"#1677a3",opacita:1,ruvidita:.5},
-  impianto_aria_ripresa: {nome:"Canale ripresa", colore:"#ab556f",opacita:1,ruvidita:.5},
-  impianto_fumi: {nome:"Canna fumaria", colore:"#62564e",opacita:1,ruvidita:.42},
-  impianto_vmc_mandata: {nome:"VMC aria nuova",colore:"#157a62",opacita:1,ruvidita:.5},
-  impianto_vmc_estrazione: {nome:"VMC estrazione",colore:"#9560a0",opacita:1,ruvidita:.5},
-  impianto_vmc_presa_aria: {nome:"VMC presa esterna",colore:"#166897",opacita:1,ruvidita:.5},
-  impianto_vmc_espulsione: {nome:"VMC espulsione",colore:"#a65d26",opacita:1,ruvidita:.5},
-  impianto_riscaldamento: { nome: "Riscaldamento", colore: "#ea580c", opacita: 1, ruvidita: 0.4 },
+  impianto_elettrica: { nome: "Impianto elettrico", colore: COLORI_LINEE.elettrica, opacita: 1, ruvidita: 0.5 },
+  impianto_acqua: { nome: "Acqua", colore: COLORI_LINEE.acqua, opacita: 1, ruvidita: 0.4 },
+  impianto_scarico: { nome: "Scarichi", colore: COLORI_LINEE.scarico, opacita: 1, ruvidita: 0.6 },
+  impianto_frigorifera: { nome: "Linea frigorifera (rame)", colore: COLORI_LINEE.frigorifera, opacita: 1, ruvidita: 0.35 },
+  impianto_condensa: { nome: "Scarico condensa", colore: COLORI_LINEE.condensa, opacita: 1, ruvidita: 0.5 },
+  impianto_fotovoltaica_dc: {nome:"Cavo FV", colore:COLORI_LINEE.fotovoltaica_dc,opacita:1,ruvidita:.6},
+  impianto_accumulo_dc: {nome:"Cavo accumulo", colore:COLORI_LINEE.accumulo_dc,opacita:1,ruvidita:.6},
+  impianto_alimentazione_ac: {nome:"Alimentazione AC", colore:COLORI_LINEE.alimentazione_ac,opacita:1,ruvidita:.6},
+  impianto_aria_mandata: {nome:"Canale mandata", colore:COLORI_LINEE.aria_mandata,opacita:1,ruvidita:.5},
+  impianto_aria_ripresa: {nome:"Canale ripresa", colore:COLORI_LINEE.aria_ripresa,opacita:1,ruvidita:.5},
+  impianto_fumi: {nome:"Canna fumaria", colore:COLORI_LINEE.fumi,opacita:1,ruvidita:.42},
+  impianto_vmc_mandata: {nome:"VMC aria nuova",colore:COLORI_LINEE.vmc_mandata,opacita:1,ruvidita:.5},
+  impianto_vmc_estrazione: {nome:"VMC estrazione",colore:COLORI_LINEE.vmc_estrazione,opacita:1,ruvidita:.5},
+  impianto_vmc_presa_aria: {nome:"VMC presa esterna",colore:COLORI_LINEE.vmc_presa_aria,opacita:1,ruvidita:.5},
+  impianto_vmc_espulsione: {nome:"VMC espulsione",colore:COLORI_LINEE.vmc_espulsione,opacita:1,ruvidita:.5},
+  impianto_riscaldamento: { nome: "Riscaldamento", colore: COLORI_LINEE.riscaldamento, opacita: 1, ruvidita: 0.4 },
   impianto_radiante: { nome: "Pavimento radiante", colore: COLORE_RADIANTE, opacita: 1, ruvidita: 0.5 },
   impianto_radiante_mandata: { nome: "Mandata radiante", colore: COLORI_CIRCUITO.mandata, opacita: 1, ruvidita: 0.45 },
   impianto_radiante_ritorno: { nome: "Ritorno radiante", colore: COLORI_CIRCUITO.ritorno, opacita: 1, ruvidita: 0.45 },

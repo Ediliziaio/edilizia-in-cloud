@@ -72,6 +72,7 @@ import { PdfSeparatiDocumento } from "./PdfSeparatiDocumento";
 import { copiaLeggibileDocumento } from "@/lib/files/qualitaDocumento";
 import { attendiAnalisiDocumento, ErroreAttesaAnalisi } from "@/lib/documenti/attendiAnalisiDocumento";
 import { leggiSegmentazioneDocumento, richiedeRevisioneSegmenti } from "../../../shared/documenti/segmentazione";
+import { collegaDocumento, scollegaDocumento } from "@/lib/documenti/collegaDocumento";
 
 // Sostituiamo i tip di AIProcessingStage iniettando un wrapper minimale.
 // (Per non duplicare tutto il file riusiamo lo stesso componente — i tip
@@ -311,6 +312,10 @@ function SmartDocumentImportSession({
   const [deepResult, setDeepResult] = useState<DeepExtractResponse | null>(null);
   const [linkerResult, setLinkerResult] = useState<LinkerResponse | null>(null);
   const [linking, setLinking] = useState(false);
+  /** Il collegamento fatto in automatico, finché non lo si annulla. */
+  const [lastAttachId, setLastAttachId] = useState<string | null>(null);
+  const [salvandoCollegamento, setSalvandoCollegamento] = useState(false);
+  const collegamentoInCorso = useRef(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const operazione = useRef(0);
   const caricamento = useRef<{ file: File; companyId: string; bucketRichiesto: string; bucket: string; path: string; lettura: File; percorsoLettura: string; copiaCaricata: boolean } | null>(null);
@@ -329,6 +334,7 @@ function SmartDocumentImportSession({
     setDeepResult(null);
     setLinkerResult(null);
     setLinking(false);
+    setLastAttachId(null);
     setVerificandoFoto(false);
   };
 
@@ -600,6 +606,9 @@ function SmartDocumentImportSession({
     fileInfo?: ClassifyResponse["file"],
   ) => {
     if (!companyId) return;
+    // Chi chiude la finestra mentre si cercano gli ordini non deve ritrovarsi un documento collegato da solo.
+    const tentativo = operazione.current;
+    const attuale = () => tentativo === operazione.current;
     setLinking(true);
     try {
       const { data, error: fnErr } = await supabase.functions.invoke<LinkerResponse>(
@@ -619,6 +628,7 @@ function SmartDocumentImportSession({
           },
         }
       );
+      if (!attuale()) return;
       if (fnErr || !data?.success) {
         toast.error(t("Linker fallito: {messaggio}", { messaggio: fnErr?.message ?? "?" }));
         return;
@@ -628,18 +638,19 @@ function SmartDocumentImportSession({
       // Auto-execute se policy lo permette E top suggestion supera soglia
       if (data.auto_executable && data.suggestions[0]) {
         const top = data.suggestions[0];
-        await attachToEntity(top, true, data);
-        toast.success(
-          t("🔗 Allegato automaticamente a {label} (confidence {valore}%)", { label: String(top.label ?? ""), valore: (top.scores.combined * 100).toFixed(0) }),
-          { duration: 6000, action: { label: t("Annulla"), onClick: () => undoLastAttach() } }
-        );
-        setStep(5);
-      } else if (data.suggestions.length > 0) {
-        setStep(5); // utente sceglie
-      } else {
-        // Nessun match — mostra messaggio nel modal
-        setStep(5);
+        const id = await attachToEntity(top, true, data.doc_type, fileInfo);
+        if (id) {
+          setLastAttachId(id);
+          toast.success(
+            t("🔗 Allegato automaticamente a {label} (confidence {valore}%)", { label: String(top.label ?? ""), valore: (top.scores.combined * 100).toFixed(0) }),
+            // Con la finestra aperta il resto della pagina non riceve clic: senza la classe «Annulla» si vede ma non si preme.
+            { id: `collegamento-${id}`, className: "pointer-events-auto", duration: 6000, action: { label: t("Annulla"), onClick: () => void undoAttach(id) } }
+          );
+        }
+        if (!attuale()) return;
       }
+      // Con delle proposte si sceglie; senza, lo dice il passo 5.
+      setStep(5);
     } catch (e) {
       toast.error(t("Linker errore: {messaggio}", { messaggio: messaggioErrore(e) }));
     } finally {
@@ -647,78 +658,107 @@ function SmartDocumentImportSession({
     }
   };
 
-  const [lastAttachId, setLastAttachId] = useState<string | null>(null);
-
+  /** L'id del collegamento salvato, o `null` se non si è salvato: solo con l'id si può dire «Allegato». */
   const attachToEntity = async (
     suggestion: LinkerSuggestion,
     aiSuggested: boolean,
-    linker: LinkerResponse,
+    docType: string,
+    fileInfo: ClassifyResponse["file"],
   ): Promise<string | null> => {
-    if (!companyId || !user || !result?.file || !deepResult) return null;
+    // Il secondo clic di un doppio clic può arrivare prima che il pulsante sia spento.
+    if (!companyId || !user || !fileInfo || collegamentoInCorso.current) return null;
     // «Caricare documento» (trasversale.6.3) negato: il database lo ferma comunque.
     if (azioneNegata(permessi, "trasversale.6.3")) {
       toast.error(t("Collegare documenti non ti è consentito."));
       return null;
     }
+    collegamentoInCorso.current = true;
+    setSalvandoCollegamento(true);
     try {
-      // FIX 13 (C7): upsert con onConflict per evitare duplicati su doppio click/retry
-      // L'unique index parziale (company_id,entity_table,entity_id,storage_path) WHERE deleted_at IS NULL
-      // garantisce idempotenza dell'INSERT.
-      const { data, error: insErr } = await supabase
-        .from("entity_attachments" as never)
-        .upsert({
-          company_id: companyId,
-          entity_table: suggestion.entity_table,
-          entity_id: suggestion.entity_id,
-          storage_bucket: result.file.storage_bucket,
-          storage_path: result.file.storage_path,
-          file_name: result.file.name,
-          file_size: result.file.size,
-          mime_type: result.file.mime_type,
-          doc_type: linker.doc_type,
-          ai_payload: deepResult.ddt ?? deepResult.extracted ?? {},
-          attached_by: user.id,
-          ai_suggested: aiSuggested,
-          user_confirmed: !aiSuggested,
-          link_confidence: suggestion.scores.combined,
-          link_reasoning: suggestion.reasoning,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        } as any, {
-          onConflict: "company_id,entity_table,entity_id,storage_path",
-          ignoreDuplicates: false,
-        })
-        .select("id")
-        .single();
-      if (insErr) {
-        toast.error(t("Allegato fallito: {message}", { message: String(insErr.message ?? "") }));
-        return null;
-      }
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const id = (data as any)?.id ?? null;
-      setLastAttachId(id);
-      return id;
+      return await collegaDocumento({
+        company_id: companyId,
+        entity_table: suggestion.entity_table,
+        entity_id: suggestion.entity_id,
+        storage_bucket: fileInfo.storage_bucket,
+        storage_path: fileInfo.storage_path,
+        file_name: fileInfo.name,
+        file_size: fileInfo.size,
+        mime_type: fileInfo.mime_type,
+        doc_type: docType,
+        attached_by: user.id,
+        ai_suggested: aiSuggested,
+        user_confirmed: !aiSuggested,
+        link_confidence: suggestion.scores.combined,
+      });
     } catch (e) {
-      toast.error(t("Allegato eccezione: {messaggio}", { messaggio: messaggioErrore(e) }));
+      toast.error(t("Allegato fallito: {message}", { message: messaggioErrore(e) }));
       return null;
+    } finally {
+      collegamentoInCorso.current = false;
+      setSalvandoCollegamento(false);
     }
   };
 
-  const undoLastAttach = async () => {
-    if (!lastAttachId) return;
-    await supabase
-      .from("entity_attachments")
-      .update({ deleted_at: new Date().toISOString(), deleted_by: user?.id })
-      .eq("id", lastAttachId);
-    toast.info(t("Allegato annullato"));
-    setLastAttachId(null);
+  /** L'id arriva da chi chiama: l'avviso resta a video anche a finestra chiusa, quando lo stato non c'è più. */
+  const undoAttach = async (id: string) => {
+    setSalvandoCollegamento(true);
+    try {
+      if (!(await scollegaDocumento(id, user?.id ?? null))) {
+        toast.error(t("Annullamento non riuscito"));
+        return;
+      }
+      toast.dismiss(`collegamento-${id}`);
+      toast.info(t("Allegato annullato"));
+      setLastAttachId((attuale) => (attuale === id ? null : attuale));
+    } catch (e) {
+      toast.error(t("Annullamento non riuscito"), { description: messaggioErrore(e) });
+    } finally {
+      setSalvandoCollegamento(false);
+    }
   };
 
   const handleConfirmManual = async (suggestion: LinkerSuggestion) => {
     if (!linkerResult) return;
-    const id = await attachToEntity(suggestion, false, linkerResult);
-    if (id) {
-      toast.success(t("Allegato a {label}", { label: String(suggestion.label ?? "") }));
-      handleClose();
+    const tentativo = operazione.current;
+    const id = await attachToEntity(suggestion, false, linkerResult.doc_type, result?.file);
+    if (!id) return;
+    toast.success(t("Allegato a {label}", { label: String(suggestion.label ?? "") }));
+    // Se nel frattempo la finestra è stata chiusa e riaperta, quella aperta adesso non è la sua.
+    if (tentativo === operazione.current) handleClose();
+  };
+
+  const creaFornitoreAlVolo = async (
+    ddt: Record<string, unknown>,
+    { ragSoc, piva, indirizzo, comune, provincia, paese }: Record<"ragSoc" | "piva" | "indirizzo" | "comune" | "provincia" | "paese", string>,
+  ) => {
+    if (!linkerResult) return;
+    if (!companyId) return;
+    try {
+      const isForeign = paese && !/italia|italy/i.test(paese);
+      const { error: insErr } = await supabase
+        .from("suppliers" as never)
+        .insert({
+          company_id: companyId,
+          name: ragSoc,
+          vat_number: piva || null,
+          address: indirizzo || null,
+          city: comune || null,
+          province: provincia || null,
+          country: paese || "Italia",
+          is_foreign: !!isForeign,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        } as any)
+        .select("id, name")
+        .single();
+      if (insErr) {
+        toast.error(t("Creazione fornitore: {message}", { message: String(insErr.message ?? "") }));
+        return;
+      }
+      toast.success(t("Fornitore \"{ragSoc}\" creato. Ricerco i collegamenti…", { ragSoc: String(ragSoc ?? "") }));
+      // Re-run linker per cercare di nuovo (ora con il fornitore esistente, troverà OdA se ce ne sono)
+      await runLinker(linkerResult.doc_type, ddt, result?.file);
+    } catch (e) {
+      toast.error(`Errore: ${messaggioErrore(e)}`);
     }
   };
 
@@ -806,6 +846,7 @@ function SmartDocumentImportSession({
         className={step === 3 || step === 4
           ? "sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col"
           : "sm:max-w-xl"}
+        onInteractOutside={(e) => { if ((e.target as HTMLElement | null)?.closest("[data-sonner-toaster]")) e.preventDefault(); }}
       >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -1193,36 +1234,7 @@ function SmartDocumentImportSession({
                       <Button
                         size="sm"
                         className="w-full"
-                        onClick={async () => {
-                          if (!companyId) return;
-                          try {
-                            const isForeign = paese && !/italia|italy/i.test(paese);
-                            const { error: insErr } = await supabase
-                              .from("suppliers" as never)
-                              .insert({
-                                company_id: companyId,
-                                name: ragSoc,
-                                vat_number: piva || null,
-                                address: indirizzo || null,
-                                city: comune || null,
-                                province: provincia || null,
-                                country: paese || "Italia",
-                                is_foreign: !!isForeign,
-                              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                              } as any)
-                              .select("id, name")
-                              .single();
-                            if (insErr) {
-                              toast.error(t("Creazione fornitore: {message}", { message: String(insErr.message ?? "") }));
-                              return;
-                            }
-                            toast.success(t("Fornitore \"{ragSoc}\" creato. Ricerco i collegamenti…", { ragSoc: String(ragSoc ?? "") }));
-                            // Re-run linker per cercare di nuovo (ora con il fornitore esistente, troverà OdA se ce ne sono)
-                            await runLinker(linkerResult.doc_type, ddt, result?.file);
-                          } catch (e) {
-                            toast.error(`Errore: ${messaggioErrore(e)}`);
-                          }
-                        }}
+                        onClick={() => void creaFornitoreAlVolo(ddt, { ragSoc, piva, indirizzo, comune, provincia, paese })}
                       >
                         {t("+ Crea fornitore al volo")}
                       </Button>
@@ -1241,7 +1253,7 @@ function SmartDocumentImportSession({
             )}
 
             {/* Auto-executed banner */}
-            {linkerResult.auto_executable && linkerResult.suggestions[0] && lastAttachId && (
+            {linkerResult.suggestions[0] && lastAttachId && (
               <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-sm">
                 <p className="text-xs font-semibold text-green-700 uppercase tracking-wide mb-1 flex items-center gap-1">
                   <Zap className="h-3.5 w-3.5" /> {t("Auto-collegato")}
@@ -1249,7 +1261,7 @@ function SmartDocumentImportSession({
                 <p className="text-slate-800">
                   {t("Allegato a {label} (confidence {valore}%).", { label: linkerResult.suggestions[0].label, valore: (linkerResult.suggestions[0].scores.combined * 100).toFixed(0) })}
                 </p>
-                <Button variant="link" size="sm" onClick={undoLastAttach} className="text-red-600 px-0 h-auto">
+                <Button variant="link" size="sm" disabled={salvandoCollegamento} onClick={() => void undoAttach(lastAttachId)} className="text-red-600 px-0 h-auto">
                   {t("Annulla collegamento")}
                 </Button>
               </div>
@@ -1259,11 +1271,11 @@ function SmartDocumentImportSession({
             {linkerResult.suggestions.length > 0 && (
               <div className="space-y-2">
                 <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                  {linkerResult.auto_executable ? t("Alternative considerate") : t("Scegli a cosa allegare")}
+                  {lastAttachId ? t("Alternative considerate") : t("Scegli a cosa allegare")}
                 </p>
                 {linkerResult.suggestions.map((s) => {
                   const isTop = s.rank === 1;
-                  const isAlreadyAttached = isTop && linkerResult.auto_executable && lastAttachId;
+                  const isAlreadyAttached = isTop && !!lastAttachId;
                   const scorePercent = (s.scores.combined * 100).toFixed(0);
                   return (
                     <div
@@ -1304,7 +1316,7 @@ function SmartDocumentImportSession({
                         <Button
                           size="sm"
                           variant={isAlreadyAttached ? "outline" : isTop ? "default" : "outline"}
-                          disabled={!!isAlreadyAttached}
+                          disabled={isAlreadyAttached || salvandoCollegamento}
                           onClick={() => handleConfirmManual(s)}
                         >
                           {isAlreadyAttached ? (

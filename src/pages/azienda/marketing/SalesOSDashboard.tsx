@@ -63,7 +63,8 @@ import {
   Clock3,
   Gauge,
 } from "lucide-react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { useAreaNavigate, usePercorsoArea } from "@/hooks/useAreaNavigate";
 import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { DealHealthOverview } from "@/components/opportunities/DealHealthOverview";
@@ -77,6 +78,7 @@ import { getPeriodRange, PERIOD_OPTIONS, type SalesOSPeriod } from "@/lib/salesO
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Calendar } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -401,7 +403,7 @@ function QuoteRevenueCard({
   pipelineId?: string;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const { data, isLoading, isError, error } = useQuoteRevenue(companyId, dateFrom, dateTo, pipelineId);
   const showSlowFallback = useSlowQueryFallback(isLoading);
   const showLoading = isLoading && !showSlowFallback;
@@ -499,7 +501,7 @@ function SalesFocusPanel({
   pipelineId?: string;
 }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const queryClient = useQueryClient();
   const { data: velocity, isError: erroreVelocity } = useSalesVelocity(companyId, daysBack, pipelineId);
   const { data: stalled, isLoading: stalledLoading, isError: erroreFerme } = useStalledOpportunities(companyId, pipelineId);
@@ -693,7 +695,7 @@ function SalesFocusPanel({
 function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
   const { data: stages, isLoading, isError, error } = useWeightedPipeline(companyId, pipelineId);
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const fermo = usePreferisceMenoMovimento();
 
   if (isLoading || isError || !stages || stages.length === 0) {
@@ -778,7 +780,7 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
   const tr = useT();
   const { data: forecast, isLoading, isError, error, scadute, soloAggregato } = usePrevisioneReport(companyId,pipelineId);
   const fermo = usePreferisceMenoMovimento();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
 
   if (isLoading || isError || !forecast || forecast.length === 0) {
     return (
@@ -854,7 +856,8 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
 function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
   const { data: stalled, isLoading, isError, error } = useStalledOpportunities(companyId, pipelineId);
-  const navigate = useNavigate();
+  const percorso = usePercorsoArea();
+  const navigate = useAreaNavigate();
   // Opportunità con il nome del contatto: CSV solo con «Esporta Clienti».
   const { canExportClients: nativoEsporta, canEditMarketingOpportunities } = usePermissions();
   const esporta = useEsportaClientiAuthorization();
@@ -959,13 +962,13 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
       </div>
     )}
     {/* Telefono: righe (opportunità, contatto · fase, giorni ferma, valore) al posto della tabella a 6 colonne. */}
-    <div className="-mx-2 divide-y divide-border sm:hidden">
+    <div className="-mx-2 elenco-telefono divide-y divide-border sm:hidden">
       {stalled.map((s) => {
         const severity = severityLabel(s.days_stalled, s.stalled_threshold);
         return (
           <RigaMobile
             key={s.opportunity_id}
-            to={`/azienda/marketing/opportunita?apri=${s.opportunity_id}`}
+            to={percorso(`/azienda/marketing/opportunita?apri=${s.opportunity_id}`)}
             titolo={s.opportunity_name}
             sottotitolo={[s.contact_name, s.stage_name].filter(Boolean).join(" · ")}
             valore={fmt(s.value)}
@@ -1118,7 +1121,7 @@ function RicalcolaScore({ companyId }: { companyId: string }) {
 
 function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const permissions = usePermissions();
   if (!permissions.canViewMarketingReports) return null;
   return (
@@ -1143,7 +1146,7 @@ function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
 
 function ConversionBySourceChart({ companyId, dateFrom, dateTo, pipelineId }: { companyId: string; dateFrom: string | null; dateTo: string; pipelineId?: string }) {
   const t = useT();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const { data: sources, isLoading, isError, error } = useConversionBySource(companyId, dateFrom, dateTo, pipelineId);
 
   if (isLoading || isError) {
@@ -1224,7 +1227,8 @@ function ConversionBySourceChart({ companyId, dateFrom, dateTo, pipelineId }: { 
 
 function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: number }) {
   const t = useT();
-  const navigate = useNavigate();
+  const percorso = usePercorsoArea();
+  const navigate = useAreaNavigate();
   const { data: leads, isLoading, isError, error } = useTopLeads(companyId, limit);
   // Nomi dei lead: CSV solo con «Esporta Clienti».
   const { canExportClients: nativoEsporta } = usePermissions();
@@ -1305,13 +1309,13 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
       </div>
     )}
     {/* Telefono: righe (nome, azienda · fonte, score, fascia) al posto della tabella. */}
-    <div className="-mx-2 divide-y divide-border sm:hidden">
+    <div className="-mx-2 elenco-telefono divide-y divide-border sm:hidden">
       {leads.map((lead) => {
         const hasScore = leadHasUsefulScore(lead);
         return (
           <RigaMobile
             key={lead.id}
-            to={`/azienda/marketing/contatti/${lead.id}`}
+            to={percorso(`/azienda/marketing/contatti/${lead.id}`)}
             titolo={lead.full_name}
             sottotitolo={[lead.company_name, lead.source].filter(Boolean).join(" · ")}
             valore={hasScore ? `${lead.lead_score}` : "N/D"}
@@ -1462,55 +1466,44 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
       </div>
     );
 
-  return (
-    <div className="space-y-6 max-sm:space-y-3">
-      {/* Header — titolo e periodo su una riga, senza riquadro, icona né
-          sottotitolo: come sul telefono e nelle altre pagine. */}
-      <div>
-        <div className={cn("flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2", incorporata ? "justify-end" : "justify-between")}>
-          {!incorporata && (
-            <div className="flex items-center gap-3">
-              <div>
-                <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-950 max-sm:text-lg">Sales OS</h1>
-              </div>
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-2">
-          {pipelines.length > 1 && (
-            <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm">
-              <Target className="h-3.5 w-3.5 text-orange-500" />
-              <Select value={pipelineId ?? "tutte"} onValueChange={setPipelineId}>
-                <SelectTrigger className="h-7 w-[190px] border-0 bg-transparent px-1 text-xs shadow-none" aria-label={t("Pipeline")}>
-                  <SelectValue placeholder={t("Pipeline")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="tutte">{t("Tutte le pipeline")}</SelectItem>
-                  {pipelines.map((p: { id: string; name: string }) => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm max-sm:h-auto max-sm:rounded-xl max-sm:px-1 max-sm:py-0">
-            <Calendar className="h-3.5 w-3.5 text-orange-500 max-sm:hidden" />
-            <Select value={period} onValueChange={(v) => setPeriod(v as SalesOSPeriod)}>
-              <SelectTrigger className="h-7 w-[180px] border-0 bg-transparent px-1 text-xs shadow-none max-sm:h-9 max-sm:w-[130px] max-sm:px-3 max-sm:text-sm">
-                <SelectValue placeholder={t("Periodo")} />
-              </SelectTrigger>
-              <SelectContent>
-                {PERIOD_OPTIONS.map((opt) => (
-                  <SelectItem key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          </div>
+  const selettori = (
+    <>
+      {pipelines.length > 1 && (
+        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm">
+          <Target className="h-3.5 w-3.5 text-orange-500" />
+          <Select value={pipelineId ?? "tutte"} onValueChange={setPipelineId}>
+            <SelectTrigger className="h-7 w-[190px] border-0 bg-transparent px-1 text-xs shadow-none" aria-label={t("Pipeline")}>
+              <SelectValue placeholder={t("Pipeline")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="tutte">{t("Tutte le pipeline")}</SelectItem>
+              {pipelines.map((p: { id: string; name: string }) => (
+                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
+      )}
+      <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm max-sm:h-auto max-sm:rounded-xl max-sm:px-1 max-sm:py-0">
+        <Calendar className="h-3.5 w-3.5 text-orange-500 max-sm:hidden" />
+        <Select value={period} onValueChange={(v) => setPeriod(v as SalesOSPeriod)}>
+          <SelectTrigger className="h-7 w-[180px] border-0 bg-transparent px-1 text-xs shadow-none max-sm:h-9 max-sm:w-[130px] max-sm:px-3 max-sm:text-sm">
+            <SelectValue placeholder={t("Periodo")} />
+          </SelectTrigger>
+          <SelectContent>
+            {PERIOD_OPTIONS.map((opt) => (
+              <SelectItem key={opt.value} value={opt.value}>
+                {opt.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
+    </>
+  );
 
+  const sintesi = (
+    <>
       {/* KPI Bar — telefono no: gli stessi numeri stanno nel «comando di oggi» qui sotto. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-sm:hidden">
         <SalesVelocityCard companyId={companyId} daysBack={range.daysBack} periodLabel={range.label} pipelineId={pipelineId} onAllarga={period === "12m" ? undefined : () => setPeriod("12m")} />
@@ -1534,134 +1527,163 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
         onOpenConfig={() => handleTabChange("config")}
         pipelineId={pipelineId}
       />
+    </>
+  );
+
+  const pannelli = (
+    <>
+      {/* TAB: Pipeline & Forecast */}
+      <TabsContent value="pipeline" className="space-y-4 mt-4 max-sm:mt-3">
+        {/* Deal Health Overview */}
+        <DealHealthOverview companyId={companyId} pipelineId={pipelineId} />
+        {/* Telefono: i due grafici restano al computer. */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-sm:hidden">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Target className="h-4 w-4 text-primary" />
+                {t("Pipeline Pesata per Stage")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <WeightedPipelineChart companyId={companyId} pipelineId={pipelineId} />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-green-500" />
+                {t("Forecast: questo mese e i due successivi")}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SalesForecastChart companyId={companyId} pipelineId={pipelineId} />
+            </CardContent>
+          </Card>
+        </div>
+      </TabsContent>
+      {/* TAB: Opportunità ferme */}
+      <TabsContent value="stalled" className="mt-4 max-sm:mt-3">
+        {/* Telefono: elenco a filo pagina, senza riquadro. */}
+        <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
+          <CardHeader className="max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-destructive max-sm:hidden" />
+              {t("Opportunità ferme")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="max-sm:p-0">
+            <StalledOpportunitiesPanel companyId={companyId} pipelineId={pipelineId} />
+          </CardContent>
+        </Card>
+      </TabsContent>
+      {/* TAB: Lead (il valore resta «team» per i link salvati) */}
+      <TabsContent value="team" className="space-y-4 mt-4 max-sm:mt-3">
+        <RimandoClassificaVenditori
+          onApri={incorporata ? () => {
+            // Stessa pagina: si cambia scheda, la pipeline scelta resta.
+            const nextParams = new URLSearchParams();
+            nextParams.set("tab", "venditori");
+            if (pipelineId) nextParams.set("pipeline", pipelineId);
+            setSearchParams(nextParams);
+          } : undefined}
+        />
+        <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
+            <CardTitle className="text-sm font-medium flex items-center gap-2">
+              <Target className="h-4 w-4 text-primary max-sm:hidden" />
+              {t("Top Lead per Score")}
+            </CardTitle>
+            <Select value={String(topLeadsLimit)} onValueChange={(v) => setTopLeadsLimit(Number(v))}>
+              <SelectTrigger className="w-[110px] h-8 text-xs">
+                <SelectValue placeholder={t("Top 10")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="10">{t("Top 10")}</SelectItem>
+                <SelectItem value="25">{t("Top 25")}</SelectItem>
+                <SelectItem value="50">{t("Top 50")}</SelectItem>
+                <SelectItem value="100">{t("Top 100")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </CardHeader>
+          <CardContent className="max-sm:p-0">
+            <TopLeadsTable companyId={companyId} limit={topLeadsLimit} />
+          </CardContent>
+        </Card>
+      </TabsContent>
+      {/* TAB: Config Lead Scoring (Sprint 4) */}
+      <TabsContent value="config" className="mt-4 space-y-3">
+        <RicalcolaScore companyId={companyId} />
+        <LeadScoringConfigForm companyId={companyId} />
+      </TabsContent>
+      {/* TAB: Analisi conversione */}
+      <TabsContent value="analisi" className="mt-4">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-sm font-medium">
+              {t("Conversione per Fonte Lead")}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ConversionBySourceChart companyId={companyId} dateFrom={range.dateFrom} dateTo={range.dateTo} pipelineId={pipelineId} />
+          </CardContent>
+        </Card>
+      </TabsContent>
+    </>
+  );
+
+  // La pagina del superadmin: cornice comune, schede in testata; la sintesi sta nella prima, quella che si apre.
+  if (!incorporata) return (
+    <PaginaAzienda titolo="Sales OS" icona={Gauge} azioni={selettori}
+      schede={{
+        label: "Sales OS", scelta: schedaAttiva, onCambia: handleTabChange,
+        voci: [
+          { id: "pipeline", label: t("Pipeline"), icon: TrendingUp },
+          { id: "stalled", label: t("Ferme"), icon: AlertTriangle },
+          { id: "team", label: "Lead", icon: Flame },
+          ...(isMobile ? [] : [
+            { id: "analisi", label: t("Analisi"), icon: Zap },
+            { id: "config", label: t("Config"), icon: Settings2 },
+          ]),
+        ],
+      }}>
+      {schedaAttiva === "pipeline" && sintesi}
+      {pannelli}
+    </PaginaAzienda>
+  );
+
+  return (
+    <div className="space-y-6 max-sm:space-y-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">{selettori}</div>
+
+      {sintesi}
 
       {/* Tabs principali */}
       <Tabs value={schedaAttiva} onValueChange={handleTabChange}>
-        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-sm sm:grid sm:max-w-2xl sm:grid-cols-5 max-sm:rounded-xl max-sm:p-1 max-sm:shadow-none">
-          <TabsTrigger value="pipeline" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto sm:grid sm:max-w-2xl sm:grid-cols-5">
+          <TabsTrigger value="pipeline" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <TrendingUp className="h-3.5 w-3.5" />
             {t("Pipeline")}
           </TabsTrigger>
-          <TabsTrigger value="stalled" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+          <TabsTrigger value="stalled" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <AlertTriangle className="h-3.5 w-3.5" />
             {t("Ferme")}
           </TabsTrigger>
-          <TabsTrigger value="team" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:flex-1 max-sm:justify-center">
+          <TabsTrigger value="team" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
             <Flame className="h-3.5 w-3.5" />
             Lead
           </TabsTrigger>
-          <TabsTrigger value="analisi" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
+          <TabsTrigger value="analisi" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
             <Zap className="h-3.5 w-3.5" />
             {t("Analisi")}
           </TabsTrigger>
-          <TabsTrigger value="config" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap data-[state=active]:bg-orange-50 data-[state=active]:text-orange-700 max-sm:hidden">
+          <TabsTrigger value="config" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
             <Settings2 className="h-3.5 w-3.5" />
             {t("Config")}
           </TabsTrigger>
         </TabsList>
 
-        {/* TAB: Pipeline & Forecast */}
-        <TabsContent value="pipeline" className="space-y-4 mt-4 max-sm:mt-3">
-          {/* Deal Health Overview */}
-          <DealHealthOverview companyId={companyId} pipelineId={pipelineId} />
-
-          {/* Telefono: i due grafici restano al computer. */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-sm:hidden">
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <Target className="h-4 w-4 text-primary" />
-                  {t("Pipeline Pesata per Stage")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <WeightedPipelineChart companyId={companyId} pipelineId={pipelineId} />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle className="text-sm font-medium flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-green-500" />
-                  {t("Forecast: questo mese e i due successivi")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <SalesForecastChart companyId={companyId} pipelineId={pipelineId} />
-              </CardContent>
-            </Card>
-          </div>
-        </TabsContent>
-
-        {/* TAB: Opportunità ferme */}
-        <TabsContent value="stalled" className="mt-4 max-sm:mt-3">
-          {/* Telefono: elenco a filo pagina, senza riquadro. */}
-          <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-            <CardHeader className="max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-destructive max-sm:hidden" />
-                {t("Opportunità ferme")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="max-sm:p-0">
-              <StalledOpportunitiesPanel companyId={companyId} pipelineId={pipelineId} />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* TAB: Lead (il valore resta «team» per i link salvati) */}
-        <TabsContent value="team" className="space-y-4 mt-4 max-sm:mt-3">
-          <RimandoClassificaVenditori
-            onApri={incorporata ? () => {
-              // Stessa pagina: si cambia scheda, la pipeline scelta resta.
-              const nextParams = new URLSearchParams();
-              nextParams.set("tab", "venditori");
-              if (pipelineId) nextParams.set("pipeline", pipelineId);
-              setSearchParams(nextParams);
-            } : undefined}
-          />
-          <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Target className="h-4 w-4 text-primary max-sm:hidden" />
-                {t("Top Lead per Score")}
-              </CardTitle>
-              <Select value={String(topLeadsLimit)} onValueChange={(v) => setTopLeadsLimit(Number(v))}>
-                <SelectTrigger className="w-[110px] h-8 text-xs">
-                  <SelectValue placeholder={t("Top 10")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="10">{t("Top 10")}</SelectItem>
-                  <SelectItem value="25">{t("Top 25")}</SelectItem>
-                  <SelectItem value="50">{t("Top 50")}</SelectItem>
-                  <SelectItem value="100">{t("Top 100")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </CardHeader>
-            <CardContent className="max-sm:p-0">
-              <TopLeadsTable companyId={companyId} limit={topLeadsLimit} />
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        {/* TAB: Config Lead Scoring (Sprint 4) */}
-        <TabsContent value="config" className="mt-4 space-y-3">
-          <RicalcolaScore companyId={companyId} />
-          <LeadScoringConfigForm companyId={companyId} />
-        </TabsContent>
-
-        {/* TAB: Analisi conversione */}
-        <TabsContent value="analisi" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm font-medium">
-                {t("Conversione per Fonte Lead")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ConversionBySourceChart companyId={companyId} dateFrom={range.dateFrom} dateTo={range.dateTo} pipelineId={pipelineId} />
-            </CardContent>
-          </Card>
-        </TabsContent>
+        {pannelli}
       </Tabs>
     </div>
   );

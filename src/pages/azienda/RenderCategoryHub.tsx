@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useRenderHistory } from "@/lib/render/renderHistory";
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -227,6 +229,7 @@ const groupLabels: Record<CategoryGroup, string> = {
 
 export default function RenderCategoryHub() {
   const t = useT();
+  const telefono = useIsMobile();
   const permessi = usePermissions();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -256,42 +259,40 @@ export default function RenderCategoryHub() {
 
   if (isScopriPlan) return <UpgradeScopriWall type="render_ai" inline />;
 
-  return <div className="mx-auto max-w-[96rem] space-y-6 sm:space-y-7">
-    <header className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-bold tracking-tight">{t("Render AI")}</h1>
-        <div className="flex flex-wrap items-center gap-1 sm:gap-3">
-          {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
-            <Button asChild variant="ghost" size="sm" className={BOTTONE_SECONDARIO}>
-              <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>
-                <Image aria-hidden="true" />
-                <span className="hidden sm:inline">{t("Catalogo render")}</span>
-              </Link>
-            </Button>
-          )}
-          <RenderCreditsWidget />
-        </div>
-      </div>
+  return <PaginaAzienda titolo={t("Render AI")} icona={Image}
+    filtri={<RenderCreditsWidget />}
+    // Su computer e tablet «Nuovo render» è il primo riquadro qui sotto.
+    nuovo={telefono && { etichetta: t("Nuovo render"), onClick: openModulePicker }}
+    azioni={<>
+      {(permessi.isAdmin || permessi.canViewSettingsCustomization) && (
+        <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+          <Link to="/azienda/impostazioni/catalogo-render" aria-label={t("Catalogo render")} title={t("Catalogo render")}>
+            <Image aria-hidden="true" />
+            <span className="hidden sm:inline">{t("Catalogo render")}</span>
+          </Link>
+        </Button>
+      )}
+    </>}>
       <div className="grid gap-2 sm:grid-cols-2 sm:gap-3">
         <button
           type="button"
           onClick={openModulePicker}
           aria-label={t("Nuovo render")}
-          className="group flex min-w-0 items-center gap-3 rounded-xl bg-primary p-3.5 text-left text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
+          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 text-left transition-colors hover:border-orange-200 hover:bg-orange-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 dark:hover:bg-white/5 sm:p-4"
         >
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-white/15">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-orange-50 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300">
             <Plus className="h-5 w-5" aria-hidden="true" />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold sm:text-base">{t("Nuovo render")}</span>
-            <span className="mt-0.5 block text-xs text-primary-foreground/90 sm:text-sm">{t("Scegli un ambiente o un intervento e carica una foto.")}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground sm:text-sm">{t("Scegli un ambiente o un intervento e carica una foto.")}</span>
           </span>
-          <ArrowUpRight className="h-4 w-4 shrink-0 opacity-75 group-hover:opacity-100" aria-hidden="true" />
+          <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-orange-600" aria-hidden="true" />
         </button>
         <Link
           to={percorsiPlanimetrie.elenco}
           aria-label={t("Planimetrie e progetti")}
-          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
+          className="group flex min-w-0 items-center gap-3 rounded-xl border bg-card p-3.5 transition-colors hover:border-primary/40 hover:bg-primary/[0.025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-4"
         >
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
             <LayoutPanelTop className="h-5 w-5" aria-hidden="true" />
@@ -303,7 +304,6 @@ export default function RenderCategoryHub() {
           <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
         </Link>
       </div>
-    </header>
     <RecentRendersPanel key={companyId} title={t("Archivio render")} items={recentRenders} modules={categories} isLoading={history.isLoading} isFetching={history.isFetching} error={history.isError && !history.items.length ? history.error : null} onRefresh={() => { void history.refetch(); }} companyId={companyId} total={history.total} hasMore={history.hasNextPage} loadingMore={history.isFetchingNextPage} moreError={history.isFetchNextPageError} scanning={history.scanAll} onLoadMore={() => { void history.fetchNextPage(); }} onExpandHistory={history.expandHistory} onNewRender={openModulePicker} />
     <Dialog open={modulePicker} onOpenChange={setModulePicker}>
       <DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto">
@@ -325,5 +325,5 @@ export default function RenderCategoryHub() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-xs text-muted-foreground"><span>{t("Vuoi partire dal disegno di una casa?")}</span><Button variant="link" size="sm" asChild><Link to={percorsiPlanimetrie.elenco} onClick={() => setModulePicker(false)}>{t("Apri Planimetrie e progetti")}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></Button></div>
       </DialogContent>
     </Dialog>
-  </div>;
+  </PaginaAzienda>;
 }

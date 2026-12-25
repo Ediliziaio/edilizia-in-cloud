@@ -2,6 +2,7 @@
 // La quota dei costi comuni di ogni commessa dentro una generale: i costi registrati sulla
 // generale (terreno, oneri, costi generali di cantiere) divisi con la stessa regola del piano
 // economico e del modulo Unità, col criterio scelto per la generale. Calcolata in lettura.
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { useMemo } from "react";
 import { useCostiSullaGenerale, useCriterioRipartizione } from "@/hooks/useCommesseGenerali";
 import { useUnitaGenerale } from "@/hooks/useGeneralePiano";
@@ -24,7 +25,7 @@ export function useQuoteCostiComuni(r: RiepilogoGenerale | null | undefined) {
   const costi = useCostiSullaGenerale(generaleId, attivo);
   const criterio = useCriterioRipartizione(generaleId);
   const figlieIds = useMemo(() => (r?.figlie ?? []).filter((f) => !f.divisa).map((f) => f.id), [r]);
-  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!r?.permessi.importi && r.generale.modello !== "appalto");
+  const unita = useUnitaGenerale(generaleId, figlieIds, attivo, !!r?.permessi.importi && eImmobiliare(r.generale.modello));
 
   const errore = costi.isError || (costi.data !== 0 && (unita.isError || criterio.isError));
   const quote = useMemo((): QuoteCostiComuni | null => {
@@ -36,7 +37,7 @@ export function useQuoteCostiComuni(r: RiepilogoGenerale | null | undefined) {
       unita.data ?? null,
       costi.data,
       criterio.data?.criterio ?? "auto",
-      r.generale.modello !== "appalto",
+      eImmobiliare(r.generale.modello),
     );
     return {
       totale: costi.data,

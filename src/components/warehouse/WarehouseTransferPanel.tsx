@@ -12,7 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { warehouseRpc, movementOutcomeUnknown } from '@/lib/magazzino/protocolloMovimenti';
 import { useWarehouseOperation, useWarehouseProtocol } from '@/hooks/warehouse/useWarehouseOperations';
-import { leggiQuantitaMovimento, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
+import { quantitaScritta, formattaQuantitaMovimento as fmt } from '@/lib/magazzino/quantitaMovimento';
 import { unitaConsumoConfrontabile } from '@/lib/distinta/consumiMateriali';
 import { toast } from 'sonner';
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
@@ -50,7 +50,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
   if(!from||!to||from===to)return tr("Scegli due magazzini diversi.");
   if(!rows.length)return tr("Aggiungi almeno un articolo.");
   const seen=new Set<string>();
-  for(const row of rows){const item=stock.data?.find(s=>s.id===row.stockId);const q=leggiQuantitaMovimento(row.quantity);
+  for(const row of rows){const item=stock.data?.find(s=>s.id===row.stockId);const q=quantitaScritta(row.quantity);
    if(!item)return tr("Scegli un articolo per ogni riga.");if(seen.has(item.id))return tr("Un articolo può comparire una sola volta.");seen.add(item.id);
    if(q===null)return tr("Inserisci quantità positive valide.");
    if(q>Number(item.quantity_available))return tr("{nome}: disponibili {quantita} {unita}.", { nome: item.name, quantita: fmt(Number(item.quantity_available)), unita: item.unita_misura??"" });
@@ -62,7 +62,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
  function patch(key:string,values:Partial<Row>){setRows(old=>old.map(r=>r.key===key?{...r,...values}:r));setError(null);}
  async function confirm(){if(flight.current||save.isPending||(!uncertain&&validation))return;flight.current=true;setError(null);
   try {const payload=uncertain&&attemptedPayload.current?attemptedPayload.current:{p_company_id:companyId,p_from_warehouse_id:from,p_to_warehouse_id:to,p_transfer_date:date,p_notes:notes.trim()||null,
-   p_items:rows.map(row=>({stock_item_id:row.stockId,quantity:leggiQuantitaMovimento(row.quantity),...(v3?{serial_numbers:row.serials}:{})}))};
+   p_items:rows.map(row=>({stock_item_id:row.stockId,quantity:quantitaScritta(row.quantity),...(v3?{serial_numbers:row.serials}:{})}))};
    attemptedPayload.current=payload;await save.mutateAsync({rpc:v3?'warehouse_transfer_v3':'create_warehouse_transfer_atomic',payload,legacy:!v3});
    toast.success(tr("Trasferimento registrato: entrambi i magazzini sono aggiornati."));onOpenChange(false);
   }catch(e){setError((e as Error).message);setUncertain(v3&&movementOutcomeUnknown(e));}finally{flight.current=false;}
@@ -70,7 +70,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
  return <Dialog open onOpenChange={value=>{if(!save.isPending)onOpenChange(value);}}><DialogContent className="max-h-[90svh] max-w-3xl overflow-y-auto">
   <DialogHeader><DialogTitle className="flex items-center gap-2"><ArrowRight className="h-5 w-5"/>{review?tr("Conferma trasferimento"):tr("Trasferisci tra magazzini")}</DialogTitle><DialogDescription>{tr("Il trasferimento diretto scarica la partenza e carica la destinazione insieme. Gli impegni delle commesse restano protetti.")}</DialogDescription></DialogHeader>
   {review?<>
-   <div className="grid gap-3 rounded-xl bg-eic-navy-deep p-4 text-white sm:grid-cols-3"><div><p className="text-xs text-blue-100">{tr("Partenza")}</p><p className="mt-1 font-semibold">{warehouses.find(w=>w.id===from)?.name}</p></div><div><p className="text-xs text-blue-100">{tr("Destinazione")}</p><p className="mt-1 font-semibold">{warehouses.find(w=>w.id===to)?.name}</p></div><div><p className="text-xs text-blue-100">{tr("Data")}</p><p className="mt-1 font-semibold">{new Date(date+'T12:00:00').toLocaleDateString(intlCampo())}</p></div></div>
+   <div className="grid gap-3 eic-riepilogo p-4 sm:grid-cols-3"><div><p className="text-xs text-muted-foreground">{tr("Partenza")}</p><p className="mt-1 font-semibold">{warehouses.find(w=>w.id===from)?.name}</p></div><div><p className="text-xs text-muted-foreground">{tr("Destinazione")}</p><p className="mt-1 font-semibold">{warehouses.find(w=>w.id===to)?.name}</p></div><div><p className="text-xs text-muted-foreground">{tr("Data")}</p><p className="mt-1 font-semibold">{new Date(date+'T12:00:00').toLocaleDateString(intlCampo())}</p></div></div>
    <ul className="divide-y rounded-xl border">{rows.map(row=><li key={row.key} className="p-3"><div className="flex justify-between gap-3"><strong>{stock.data?.find(s=>s.id===row.stockId)?.name}</strong><span>{row.quantity.replace('.',',')} {stock.data?.find(s=>s.id===row.stockId)?.unita_misura}</span></div>{row.serials.length>0&&<p className="mt-1 font-mono text-xs">{row.serials.join(' · ')}</p>}</li>)}</ul>
    <p className="text-sm text-muted-foreground">{tr("Quantità, costo registrato e garanzia delle matricole rimangono tracciati. Nessun ordine o documento di trasporto viene creato.")}</p>
   </>:<>
@@ -81,7 +81,7 @@ function TransferSession({onOpenChange}:{onOpenChange:(value:boolean)=>void}) {
     {item&&<p className="text-xs text-muted-foreground">{tr("Disponibili {valore} {unita_misura}. Gli articoli prenotati non vengono trasferiti.", { valore: fmt(Number(item.quantity_available)), unita_misura: String(item.unita_misura ?? "") })}</p>}
     {item?.tracking_mode==='serialized'&&v3&&<fieldset><legend className="text-sm font-medium">{tr("Matricole da trasferire")}</legend>{units.isError?<p role="alert" className="text-sm text-destructive">{tr("Impossibile verificare i seriali.")}</p>:units.isLoading?<p role="status">{tr("Controllo matricole…")}</p>:(units.data??[]).filter(u=>u.stock_item_id===item.id).map(u=><label key={u.id} className="mr-4 inline-flex items-center gap-2 py-2 text-sm"><input type="checkbox" checked={row.serials.includes(u.serial_number)} onChange={e=>patch(row.key,{serials:e.target.checked?[...row.serials,u.serial_number]:row.serials.filter(s=>s!==u.serial_number)})}/>{u.serial_number}</label>)}</fieldset>}
    </div>;})}</div>
-   <Button variant="outline" disabled={!from||!canWrite} onClick={()=>setRows(old=>[...old,{key:crypto.randomUUID(),stockId:'',quantity:'1',serials:[]}])}><Plus className="mr-2 h-4 w-4"/>{tr("Aggiungi articolo")}</Button>
+   <Button variant="outline" disabled={!from||!canWrite} onClick={()=>setRows(old=>[...old,{key:crypto.randomUUID(),stockId:'',quantity:'1',serials:[]}])}><Plus className="h-4 w-4"/>{tr("Aggiungi articolo")}</Button>
    <Button variant="ghost" size="sm" onClick={()=>setHistoryOpen(v=>!v)}>{historyOpen?tr("Nascondi storico"):tr("Mostra storico trasferimenti")}</Button>
    {historyOpen&&(history.isError?<p role="alert">{tr("Impossibile caricare lo storico.")} <Button variant="outline" onClick={()=>void history.refetch()}>{tr("Riprova storico")}</Button></p>:history.isLoading?<p role="status">{tr("Caricamento storico…")}</p>:<ul className="max-h-40 divide-y overflow-auto rounded-xl border">{(history.data??[]).length===0?<li className="p-3 text-sm text-muted-foreground">{tr("Nessun trasferimento registrato.")}</li>:(history.data??[]).map(t=><li key={t.id} className="flex justify-between gap-3 p-3 text-sm"><span>{t.from_warehouse?.name} → {t.to_warehouse?.name}</span><span>{t.status==='ricevuto'?tr("Completato"):t.status} · {new Date(t.transfer_date+'T12:00:00').toLocaleDateString(intlCampo())}</span></li>)}</ul>)}
   </>}

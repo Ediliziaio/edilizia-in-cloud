@@ -94,9 +94,7 @@ export function AIAssistantInterface({
       </motion.div>
 
       <motion.div
-        initial={{ opacity: 0, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, delay: 0.05 }}
+        initial={false}
         className="mb-4 sm:mb-6 text-center"
       >
         <h1 className="text-xl sm:text-2xl md:text-[28px] leading-tight font-bold text-slate-800 sm:mb-1.5">

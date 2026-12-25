@@ -82,7 +82,7 @@ describe("liquidazioni IVA della contabilità: stampa ed esportazione", () => {
   });
 
   it("dice lo stato di ogni periodo", () => {
-    expect(esiti.map(statoLiquidazione)).toEqual(["Registrata", "Da registrare dalla LIPE", "Senza movimenti"]);
+    expect(esiti.map((e) => statoLiquidazione(e))).toEqual(["Registrata", "Da registrare dalla LIPE", "Senza movimenti"]);
     expect(statoLiquidazione(esito({ iva_vendite: 10, sotto_minimo: true, fonte: "lipe", soglia: 100 }))).toMatch(/sotto 100,00\s€: si versa col periodo dopo/);
     expect(statoLiquidazione(esito({ iva_vendite: 10, fonte: "scritture" }))).toBe("Anteprima dalle scritture: conferma la LIPE");
   });
@@ -116,7 +116,7 @@ describe("Contabilità generale: l'IVA con gli stessi strumenti di Fatture → F
   });
 
   it("accanto alla stampa del libro giornale c'è la stampa dei registri IVA", () => {
-    expect(pagina).toMatch(/periodo\.set\(\{ vista: "iva", iva: "registri" \}\)[\s\S]{0,200}Stampa registri IVA/);
+    expect(pagina).toMatch(/Stampa registri IVA[\s\S]{0,200}periodo\.set\(\{ vista: "iva", iva: "registri" \}\)/);
   });
 
   it("la liquidazione in contabilità si stampa e si scarica", () => {
@@ -127,9 +127,8 @@ describe("Contabilità generale: l'IVA con gli stessi strumenti di Fatture → F
   it("dentro la Contabilità generale i pannelli non scrivono «vista», che è la linguetta della pagina", () => {
     expect(fiscale).not.toMatch(/p\.set\(\{ vista: "(iva|f24|ritenute_bancarie|impostazioni_iva)" \}\)/);
     expect(fiscale).toContain("p.params.get(chiaveVista)");
-    // Dentro la contabilità generale il pulsante non c'è (la liquidazione è la linguetta accanto); fuori porta a Fiscalità.
-    expect(registro).toContain("dentroContabilita ? undefined");
-    expect(registro).toContain('p.set({ sezione: "contabilita", vista: "iva" })');
+    // La liquidazione è la voce accanto, sia in Contabilità generale sia in Fiscalità: un pulsante sarebbe un doppione.
+    expect(registro).not.toContain('tr("Vai alla liquidazione IVA")');
   });
 
   it("l'elenco delle scritture ha la colonna del documento accanto al numero di scrittura", () => {

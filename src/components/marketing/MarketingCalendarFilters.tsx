@@ -6,12 +6,11 @@ import {
   Search,
   ChevronDown,
   ChevronRight,
-  Users as UsersIcon,
-  CalendarDays,
   CalendarPlus,
   CheckCheck,
   X as XIcon,
   SlidersHorizontal,
+  PanelRightClose,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
@@ -35,6 +34,9 @@ interface Props {
   onToggleCalendar: (id: string) => void;
   onToggleUser: (id: string) => void;
   onConfigureCalendars?: () => void;
+  onSalvaSelezione?: () => void;
+  onRichiamaSelezione?: () => void;
+  onNascondi?: () => void;
   /** Disabilita layout sidebar (usato dentro drawer mobile) */
   inSheet?: boolean;
 }
@@ -47,6 +49,9 @@ export default function MarketingCalendarFilters({
   onToggleCalendar,
   onToggleUser,
   onConfigureCalendars,
+  onSalvaSelezione,
+  onRichiamaSelezione,
+  onNascondi,
   inSheet = false,
 }: Props) {
   const t = useT();
@@ -97,7 +102,7 @@ export default function MarketingCalendarFilters({
 
   const containerClass = inSheet
     ? "bg-background p-4 space-y-5"
-    : "h-full min-w-0 bg-background p-4 space-y-5 overflow-y-auto";
+    : "h-full min-w-0 bg-background p-3 space-y-4 overflow-y-auto";
 
   return (
     <div className={containerClass}>
@@ -107,18 +112,10 @@ export default function MarketingCalendarFilters({
             <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
             {t("Filtri")}
           </h3>
-          {hasActiveFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 text-[10px] text-muted-foreground hover:text-foreground px-2"
-              onClick={() => {
-                selectAllUsers();
-                selectAllCalendars();
-              }}
-            >
-              <XIcon className="h-3 w-3 mr-0.5" />
-              {t("Reset")}
+          {onNascondi && (
+            <Button type="button" variant="ghost" size="icon" onClick={onNascondi} title={t("Nascondi filtri")} aria-label={t("Nascondi filtri")}
+              className="-mr-1.5 h-7 w-7 text-muted-foreground hover:text-foreground">
+              <PanelRightClose className="h-4 w-4" />
             </Button>
           )}
         </div>
@@ -133,12 +130,19 @@ export default function MarketingCalendarFilters({
           className="pl-8 h-8 text-sm"
         />
       </div>
+      {onSalvaSelezione && onRichiamaSelezione && (
+        <div className="!mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <button type="button" className="text-primary hover:underline" onClick={onSalvaSelezione}>{t("Salva selezione")}</button>
+          <button type="button" className="text-primary hover:underline" onClick={onRichiamaSelezione}>{t("Richiama selezione")}</button>
+          {!inSheet && hasActiveFilters && <button type="button" className="text-muted-foreground hover:text-foreground hover:underline"
+            onClick={() => { selectAllUsers(); selectAllCalendars(); }}>{t("Reset")}</button>}
+        </div>
+      )}
 
       {/* Users section */}
       <Section
         open={usersOpen}
         onToggle={() => setUsersOpen(!usersOpen)}
-        icon={UsersIcon}
         label={t("Utenti")}
         total={filteredUsers.length}
         selected={selectedUserCount}
@@ -182,7 +186,6 @@ export default function MarketingCalendarFilters({
       <Section
         open={calendarsOpen}
         onToggle={() => setCalendarsOpen(!calendarsOpen)}
-        icon={CalendarDays}
         label={t("Calendari")}
         total={filteredCalendars.length}
         selected={selectedCalendarCount}
@@ -241,7 +244,6 @@ export default function MarketingCalendarFilters({
 interface SectionProps {
   open: boolean;
   onToggle: () => void;
-  icon: React.ComponentType<{ className?: string }>;
   label: string;
   total: number;
   selected: number;
@@ -254,7 +256,6 @@ interface SectionProps {
 function Section({
   open,
   onToggle,
-  icon: Icon,
   label,
   total,
   selected,
@@ -270,19 +271,18 @@ function Section({
       <div className="flex items-center justify-between">
         <button
           onClick={onToggle}
-          className="flex items-center gap-1.5 text-sm font-medium text-left hover:text-primary transition-colors flex-1"
+          className="flex items-center gap-1.5 text-sm font-medium text-left hover:text-primary transition-colors min-w-0 flex-1"
         >
           {open ? (
             <ChevronDown className="h-3.5 w-3.5 shrink-0" />
           ) : (
             <ChevronRight className="h-3.5 w-3.5 shrink-0" />
           )}
-          <Icon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          <span>{label}</span>
+          <span className="truncate">{label}</span>
           {totalAvailable > 0 && (
             <span
               className={cn(
-                "ml-1 inline-flex items-center justify-center text-[10px] rounded-full px-1.5 min-w-[20px] h-[18px] tabular-nums font-semibold",
+                "ml-1 inline-flex shrink-0 items-center justify-center text-[10px] rounded-full px-1.5 min-w-[20px] h-[18px] tabular-nums font-semibold",
                 allSelected
                   ? "bg-muted text-muted-foreground"
                   : "bg-primary/15 text-primary"
@@ -295,7 +295,7 @@ function Section({
         {totalAvailable > 0 && (
           <button
             onClick={allSelected ? onClear : onSelectAll}
-            className="text-[10px] text-muted-foreground hover:text-primary transition-colors px-1.5 py-0.5 rounded"
+            className="shrink-0 text-[10px] text-muted-foreground hover:text-primary transition-colors px-1.5 py-0.5 rounded"
             title={allSelected ? t("Deseleziona tutti") : t("Seleziona tutti")}
           >
             {allSelected ? (

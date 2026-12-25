@@ -19,6 +19,8 @@
  *   - BarcodeScanner per aprire la camera (una scansione sola)
  */
 
+import { TabellaASchede } from "@/components/common/TabellaASchede";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -519,10 +521,12 @@ function QrDinamiciTab({ access }: { access: QrAccess }) {
               </CardDescription>
             </div>
             {access.create && (
-              <Button onClick={openCreate}>
-                <Plus className="h-4 w-4 mr-2" />
-                {t("Nuovo QR")}
-              </Button>
+              <NuovoInTestata dati={{ etichetta: t("Nuovo QR"), onClick: openCreate }}>
+                <Button onClick={openCreate}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  {t("Nuovo QR")}
+                </Button>
+              </NuovoInTestata>
             )}
           </div>
         </CardHeader>
@@ -615,7 +619,7 @@ function QrDinamiciTab({ access }: { access: QrAccess }) {
             // Su telefono ogni QR è una scheda (stesso schema di «Cartelle documenti»): la tabella a sette
             // colonne con le azioni da 220 px restava fuori schermo. Da `md` in su torna la tabella.
             // Il bordo della scheda è «!important»: il corpo della tabella toglie il bordo all'ultima riga e l'ultima scheda restava senza.
-            <Table className="block md:table">
+            <TabellaASchede come={Table} className="block md:table">
               <TableHeader className="hidden md:table-header-group">
                 <TableRow>
                   <TableHead>QR</TableHead>
@@ -763,7 +767,7 @@ function QrDinamiciTab({ access }: { access: QrAccess }) {
                   </TableRow>
                 ))}
               </TableBody>
-            </Table>
+            </TabellaASchede>
           )}
         </CardContent>
       </Card>
@@ -1364,20 +1368,13 @@ function KpiCard({
   hint?: string;
   accent: "primary" | "emerald" | "amber" | "rose" | "blue";
 }) {
-  const accentMap = {
-    primary: "border-l-primary",
-    emerald: "border-l-emerald-500",
-    amber: "border-l-amber-500",
-    rose: "border-l-rose-500",
-    blue: "border-l-blue-500",
-  };
   return (
-    <div className={`rounded-lg border-l-4 ${accentMap[accent]} bg-card p-3`}>
+    <div className="rounded-xl border bg-card p-3" data-accento={accent}>
       <div className="flex items-center justify-between">
         <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
         <Icon className="h-4 w-4 text-muted-foreground" />
       </div>
-      <p className="text-xl font-bold mt-1">{value}</p>
+      <p className="text-xl font-bold mt-1 text-[color:var(--blu)]">{value}</p>
       {hint ? <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p> : null}
     </div>
   );

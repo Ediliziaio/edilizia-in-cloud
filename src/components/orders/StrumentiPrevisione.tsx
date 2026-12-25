@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Download, SlidersHorizontal } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { formatCurrency } from "@/lib/formatters";
-import { righeExport, scenarioFinale } from "@/lib/orders/analisiPrevisione";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { scenarioFinale } from "@/lib/orders/analisiPrevisione";
 import type { PrevisioneAFinire } from "@/lib/orders/previsioneAFinire";
 import type { TotaliQuadro } from "@/lib/orders/quadroPagamenti";
 
@@ -62,7 +63,7 @@ export function Indicatori({
                 (nome === "Budget utilizzato" &&
                   p.costiDiretti.budget != null &&
                   (p.costiDiretti.consuntivo ?? 0) > p.costiDiretti.budget)
-                  ? "text-amber-800"
+                  ? "text-orange-800"
                   : "tabular-nums"
               }
             >
@@ -72,7 +73,7 @@ export function Indicatori({
         ))}
       </div>
       {(dati.budgetIncompleto || dati.consegneAperte || p.vociDaStimare.length > 0) && (
-        <p className="mt-1 text-xs text-amber-800" role="status">
+        <p className="mt-1 text-xs text-orange-800" role="status">
           Previsione provvisoria
           {dati.budgetIncompleto && " · budget incompleto"}
           {dati.consegneAperte && (
@@ -109,7 +110,7 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
           {nome}
           <div className="h-1.5 rounded bg-muted">
             <div
-              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-teal-600"}
+              className={i ? "h-full rounded bg-orange-500" : "h-full rounded bg-blue-600"}
               style={{ width: Math.max(0, (100 * valore) / max) + "%" }}
             />
           </div>
@@ -120,7 +121,7 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
         Da incassare {euro(q.daIncassare)} · da pagare {euro(q.daPagare)} · saldo {euro(q.cassa)}
       </p>
       {(q.incassoScaduto > 0 || q.pagamentoScaduto > 0) && (
-        <p className="text-amber-800">
+        <p className="text-orange-800">
           Scaduti · incassi {euro(q.incassoScaduto)} · pagamenti {euro(q.pagamentoScaduto)}
         </p>
       )}
@@ -129,17 +130,8 @@ export function Flussi({ dati }: { dati: IndicatoriCommessa }) {
 }
 
 async function esporta(p: PrevisioneAFinire, note: string[]) {
-  const { Workbook } = await import("exceljs");
-  const libro = new Workbook();
-  const foglio = libro.addWorksheet("Fine lavori");
-  for (const r of righeExport(p, true)) foglio.addRow(r);
-  foglio.getRow(1).font = { bold: true };
-  foglio.columns.forEach((c, i) => {
-    c.width = i ? 20 : 40;
-    if (i) c.numFmt = "#,##0.00";
-  });
-  foglio.addRow([]);
-  for (const nota of note) foglio.addRow([nota]);
+  const { libroPrevisione } = await import("@/lib/orders/libroPrevisione");
+  const libro = libroPrevisione(p,note);
   const link = document.createElement("a");
   link.href = URL.createObjectURL(new Blob([await libro.xlsx.writeBuffer()]));
   link.download = "previsione-fine-lavori.xlsx";
@@ -149,6 +141,8 @@ async function esporta(p: PrevisioneAFinire, note: string[]) {
 
 const campo = "mt-1 block w-full min-w-0 rounded-md border bg-background p-2 text-right";
 function Prova({ p, mensile }: { p: PrevisioneAFinire; mensile: number | null }) {
+  const t = useT();
+  const perditaCerta = -(p.margineDopoStrutturaMassimo ?? p.margineDirettoMassimo);
   const [key, scegli] = useState("");
   const [quantita, q] = useState("");
   const [prezzo, pr] = useState("");
@@ -254,6 +248,11 @@ function Prova({ p, mensile }: { p: PrevisioneAFinire; mensile: number | null })
           </tbody>
         </table>
       </div>
+      {p.margineDiretto.finale == null && perditaCerta > 0 && (
+        <p role="status" className="text-sm font-semibold text-red-700">
+          {t("Perdita già certa: almeno {importo}.", { importo: euro(perditaCerta) })}
+        </p>
+      )}
       {!test(-1) || !test(1) ? (
         <p role="alert">Verifica le stime mancanti, le quantità e le percentuali da 0 a 100.</p>
       ) : (
@@ -278,14 +277,14 @@ export function StrumentiPrevisione({
   const [aperto, apri] = useState(false);
   const [stato, set] = useState<"ok" | "attesa" | "errore">("ok");
   return (
-    <div className="flex items-center gap-3 text-xs text-primary">
-      <button type="button" className="inline-flex items-center gap-1" onClick={() => apri(true)}>
-        <SlidersHorizontal size={14} />
+    <div className="flex items-center gap-2 text-xs">
+      <button type="button" className="tap-compact inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted" onClick={() => apri(true)}>
+        <SlidersHorizontal size={14} aria-hidden />
         Scenari
       </button>
       <button
         type="button"
-        className="inline-flex items-center gap-1"
+        className="tap-compact inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted disabled:opacity-60"
         disabled={stato === "attesa"}
         onClick={() => {
           set("attesa");
@@ -295,7 +294,7 @@ export function StrumentiPrevisione({
           );
         }}
       >
-        <Download size={14} />
+        <Download size={14} aria-hidden />
         Excel
       </button>
       {stato === "errore" && <span role="alert">Esportazione non riuscita</span>}

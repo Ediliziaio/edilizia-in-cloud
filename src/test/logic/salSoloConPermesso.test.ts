@@ -208,7 +208,7 @@ describe("guardiani", () => {
   });
 });
 
-describe("nell'app scrivono rate e SAL sei file soli", () => {
+describe("nell'app scrivono rate e SAL cinque file soli", () => {
   const file: string[] = [];
   const cammina = (cartella: string) => {
     for (const voce of readdirSync(cartella, { withFileTypes: true })) {
@@ -234,13 +234,13 @@ describe("nell'app scrivono rate e SAL sei file soli", () => {
     // dalla RLS non dà errore: tocca 0 righe); se è di chi non ha quel permesso
     // (cantiere, cliente) la scrittura va fatta da una funzione con un
     // controllo suo, come acconto_incassa e collega_rata_fattura.
+    // «Nuovo lavoro» non c'è più: rate e commessa le salva insieme una funzione del database.
     expect(scrivono).toEqual([
       "src/components/fatture/AbbinaFattureCommesseDialog.tsx",
       "src/components/orders/RiconciliaRateBancaDialog.tsx",
       "src/components/orders/SalTab.tsx",
       // la bozza del SAL, chiamata solo da SalTab dopo canEditOrders
       "src/lib/orders/saveSalDraft.ts",
-      "src/pages/azienda/CreateLavoroAppaltatore.tsx",
       "src/pages/azienda/OrderDetail.tsx",
     ]);
   });

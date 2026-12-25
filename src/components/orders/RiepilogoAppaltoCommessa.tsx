@@ -13,11 +13,12 @@
  * su uno solo sarebbe inventare. La parte gia' diventata fattura si legge
  * dalle righe; il resto sta nei conti del committente, a un clic da qui.
  */
-import { Banknote, FileText, LayoutDashboard, Percent, TrendingUp, ArrowUpRight } from "lucide-react";
+import { Banknote, FileText, Hourglass, Percent, TrendingUp, ArrowUpRight, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { euro } from "@/lib/clienti/schedaCliente";
 import { accordoCommessa, margineCommessa, type TotaliCommessaAppalto } from "@/lib/appalto/rendiconto";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { PannelloNumeri, EtichettaRiquadro, NotaRiquadro, RiquadroNumero, type DatiCerchio, type Vuoto } from "@/components/orders/RiquadroNumero";
 
 interface Props {
   totali: TotaliCommessaAppalto;
@@ -31,30 +32,24 @@ interface Props {
   canViewMargins: boolean;
   caricamento?: boolean;
   onApriRendiconto: () => void;
+  /** Fuori dalla Panoramica: una riga sola, che si apre con un clic. */
+  suUnaRiga?: boolean;
 }
 
-function Riquadro({ label, value, hint, icon, tone, onClick }: {
-  label: string; value: string; hint?: string; icon: React.ReactNode; tone?: string; onClick?: () => void;
+/** Lo stesso riquadro di «La commessa in numeri»; da telefono resta senza nota, come prima. */
+function Riquadro({ label, value, vuoto, hint, icon, tone, cerchio, secondario, onClick }: {
+  label: string; value: string; vuoto?: Vuoto; hint?: string; icon: LucideIcon; tone?: string; cerchio?: DatiCerchio; secondario?: boolean; onClick?: () => void;
 }) {
-  const Tag = onClick ? "button" : "div";
   return (
-    <Tag
-      {...(onClick ? { type: "button" as const, onClick } : {})}
-      className="commessa-summary-card min-w-0 rounded-xl border border-white/20 bg-white/[0.08] p-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-white/[0.14] max-sm:px-2.5 max-sm:py-2 sm:p-4"
-    >
-      <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-blue-100">
-        <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-orange-200/25 bg-orange-400/15 text-orange-100 max-sm:hidden">{icon}</span>
-        {label}
-      </span>
-      <span className={`commessa-summary-value mt-2 block text-base font-semibold tabular-nums max-sm:mt-1 max-sm:text-sm ${tone ?? "text-white"}`}>{value}</span>
-      {hint && <span className="commessa-summary-note mt-1 block text-xs text-blue-100 max-sm:hidden">{hint}</span>}
-    </Tag>
+    <RiquadroNumero icona={icon} label={label} value={value} vuoto={vuoto} tono={tone} cerchio={cerchio} dettaglio={hint} secondario={secondario} onClick={onClick}>
+      {hint && <span className="max-sm:hidden"><NotaRiquadro>{hint}</NotaRiquadro></span>}
+    </RiquadroNumero>
   );
 }
 
 export function RiepilogoAppaltoCommessa({
   totali, valorizzazione, totalAmount, tettoImporto, committenteId,
-  canViewAmounts, canViewMargins, caricamento, onApriRendiconto,
+  canViewAmounts, canViewMargins, caricamento, onApriRendiconto, suUnaRiga,
 }: Props) {
   const t = useT();
   if (!canViewAmounts && !canViewMargins) return null;
@@ -83,28 +78,30 @@ export function RiepilogoAppaltoCommessa({
   const daSal = totali.fonte === "sal";
   const notaMargineSal = t("I SAL non portano i costi: li trovi in Margini e costi");
 
-  const tonoMargine = marg.margine === null ? "text-white"
-    : marg.margine < 0 ? "text-red-200"
-      : totali.righeSenzaCosto > 0 ? "text-amber-200" : "text-emerald-200";
+  const tonoMargine = marg.margine === null ? "text-[color:var(--blu)]"
+    : marg.margine < 0 ? "text-red-700 dark:text-red-300"
+      : totali.righeSenzaCosto > 0 ? "text-orange-800 dark:text-orange-300" : "text-emerald-700 dark:text-emerald-300";
+
+  // Il margine non c'è ancora: si dice, invece di un trattino. Il perché sta nella nota sotto. Coi SAL invece
+  // qui non arriverà mai (i costi non ci passano): resta il trattino.
+  const ignoto = (n: number | null): Vuoto | undefined => !caricamento && !daSal && n === null ? { testo: t("Da calcolare") } : undefined;
 
   return (
-    <section aria-label={t("Riepilogo economico della commessa in appalto")} className="commessa-appalto-overview overflow-hidden rounded-2xl border border-eic-navy-deep bg-eic-navy-deep p-3 text-white shadow-sm max-sm:p-2 sm:p-4">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 max-sm:hidden">
-        <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="commessa-summary-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"><LayoutDashboard className="h-4 w-4" /></span>
-          <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-100">{t("Il cantiere in appalto, in numeri")}</h2>
+    <PannelloNumeri label={t("Riepilogo economico della commessa in appalto")} className="commessa-appalto-overview" suUnaRiga={suUnaRiga}
+      testata={(riduci) => (
+        <div className={`mb-2 flex flex-wrap items-center justify-between gap-2 ${riduci ? "" : "max-sm:hidden"}`}>
+          <h2 className="text-sm font-semibold">{t("Il cantiere in appalto, in numeri")}</h2>
+          <span className="flex items-center gap-2"><span className="hidden text-xs text-muted-foreground sm:block">{accordo.etichetta}</span>{riduci}</span>
         </div>
-        <span className="hidden text-xs text-blue-100 sm:block">{accordo.etichetta}</span>
-      </div>
-
-      <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${canViewAmounts && canViewMargins ? "md:grid-cols-4" : "sm:grid-cols-2"}`}>
+      )}>
+      <div className={`numeri-riga grid grid-cols-2 gap-1.5 sm:gap-2 ${canViewAmounts && canViewMargins ? "md:grid-cols-4" : "sm:grid-cols-2"}`}>
         {canViewAmounts && <>
           <Riquadro
             label={daSal ? t("Maturato nei SAL") : t("Rendicontato")}
             value={caricamento ? "…" : euro(totali.rendicontato, true)}
             hint={accordo.nota}
-            icon={<FileText className="h-3.5 w-3.5" />}
-            tone={accordo.allarme ? "text-amber-200" : undefined}
+            icon={FileText}
+            tone={accordo.allarme ? "text-orange-800 dark:text-orange-300" : undefined}
             onClick={onApriRendiconto}
           />
           <Riquadro
@@ -113,8 +110,8 @@ export function RiepilogoAppaltoCommessa({
             hint={daSal
               ? (totali.inBozza > 0 ? t("Quota nuova, non ancora emessa") : t("Nessuna bozza aperta"))
               : totali.inBozza > 0 ? t("{importo} ancora in bozza", { importo: euro(totali.inBozza, true) }) : t("Lavoro fatto che il committente non ha visto")}
-            icon={<Banknote className="h-3.5 w-3.5" />}
-            tone={(daSal ? totali.inBozza : totali.daRendicontare) > 0 ? "text-amber-200" : undefined}
+            icon={Hourglass}
+            tone={(daSal ? totali.inBozza : totali.daRendicontare) > 0 ? "text-orange-800 dark:text-orange-300" : undefined}
             onClick={onApriRendiconto}
           />
         </>}
@@ -122,36 +119,37 @@ export function RiepilogoAppaltoCommessa({
           <Riquadro
             label={totali.righeSenzaCosto > 0 ? t("Margine parziale €") : t("Margine €")}
             value={caricamento ? "…" : marg.margine === null ? "—" : euro(marg.margine, true)}
+            vuoto={ignoto(marg.margine)}
             hint={daSal && marg.margine === null ? notaMargineSal : marg.nota}
-            icon={<TrendingUp className="h-3.5 w-3.5" />}
+            icon={TrendingUp}
             tone={tonoMargine}
             onClick={onApriRendiconto}
           />
           <Riquadro
             label={totali.righeSenzaCosto > 0 ? t("Margine parziale %") : t("Margine %")}
+            secondario
+            vuoto={ignoto(marg.marginePct)}
             value={caricamento ? "…" : marg.marginePct === null ? "—" : `${marg.marginePct.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%`}
             hint={daSal && marg.marginePct === null ? notaMargineSal : marg.notaPct}
-            icon={<Percent className="h-3.5 w-3.5" />}
+            icon={Percent}
+            cerchio={{ nome: t("Margine %"), valore: caricamento ? null : marg.marginePct, colore: (marg.marginePct ?? 0) < 0 ? "rosso" : totali.righeSenzaCosto > 0 ? "ambra" : "verde" }}
             tone={tonoMargine}
             onClick={onApriRendiconto}
           />
         </>}
         {canViewAmounts && (
-          <div className={`col-span-2 min-w-0 ${canViewMargins ? "md:col-span-4" : ""} commessa-counterparty-summary rounded-xl border border-white/20 bg-white/[0.08] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] max-sm:px-2.5 max-sm:py-2 sm:p-4`}>
-            <span className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-blue-100">
-              <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-orange-200/25 bg-orange-400/15 text-orange-100 max-sm:hidden"><Banknote className="h-3.5 w-3.5" /></span>
-              {t("Verso il committente")}
-            </span>
-            <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-blue-100">
+          <div className={`col-span-2 min-w-0 ${canViewMargins ? "md:col-span-4" : ""} riquadro-riepilogo commessa-counterparty-summary numeri-solo-aperto`}>
+            <EtichettaRiquadro icona={Banknote}>{t("Verso il committente")}</EtichettaRiquadro>
+            <span className="mt-2 flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
               {daSal ? <>
                 {/* Le fatture dei SAL passano dalle rate: qui non si sommano, e uno 0 sarebbe falso. */}
-                <span>{t(totali.salEmessi === 1 ? "Nell'unico SAL emesso" : "Nei {n} SAL emessi", { n: totali.salEmessi ?? 0 })} <strong className="text-white tabular-nums">{euro(totali.chiuso, true)}</strong></span>
+                <span>{t(totali.salEmessi === 1 ? "Nell'unico SAL emesso" : "Nei {n} SAL emessi", { n: totali.salEmessi ?? 0 })} <strong className="text-foreground tabular-nums">{euro(totali.chiuso, true)}</strong></span>
               </> : <>
-                <span>{t("Chiuso nei rendiconti")} <strong className="text-white tabular-nums">{euro(totali.chiuso, true)}</strong></span>
-                <span>{t("Già fatturato")} <strong className="text-white tabular-nums">{euro(totali.fatturato, true)}</strong></span>
+                <span>{t("Chiuso nei rendiconti")} <strong className="text-foreground tabular-nums">{euro(totali.chiuso, true)}</strong></span>
+                <span>{t("Già fatturato")} <strong className="text-foreground tabular-nums">{euro(totali.fatturato, true)}</strong></span>
               </>}
             </span>
-            <span className="mt-1.5 block text-xs text-blue-100">
+            <span className="mt-1.5 block text-xs text-muted-foreground">
               {/* Gli incassi non si spezzano per cantiere: con la fatturazione
                   cumulativa una fattura ne copre piu' d'uno. */}
               {t("Incassi e ritenute si leggono sul committente.")}
@@ -159,7 +157,7 @@ export function RiepilogoAppaltoCommessa({
             {committenteId && (
               <Link
                 to={`/azienda/committenti/${committenteId}`}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-orange-100 underline-offset-2 hover:underline"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-orange-700 dark:text-orange-300 underline-offset-2 hover:underline"
               >
                 {t("I conti del committente")} <ArrowUpRight className="h-3 w-3" />
               </Link>
@@ -167,6 +165,6 @@ export function RiepilogoAppaltoCommessa({
           </div>
         )}
       </div>
-    </section>
+    </PannelloNumeri>
   );
 }

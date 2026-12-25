@@ -2,9 +2,9 @@ import {afterEach,beforeEach,describe,expect,it,vi} from "vitest";
 import {cleanup,renderHook,waitFor} from "@testing-library/react";
 import {QueryClient,QueryClientProvider} from "@tanstack/react-query";
 import {createElement,type PropsWithChildren} from "react";
-const auth=vi.hoisted(()=>({getSession:vi.fn(),cache:{accessToken:"cached-token" as string|null,refreshToken:null as string|null}}));
+const auth=vi.hoisted(()=>({getSession:vi.fn(),rpc:vi.fn(),cache:{accessToken:"cached-token" as string|null,refreshToken:null as string|null}}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({user:{id:"u"}}),getCachedTokens:()=>auth.cache}));
-vi.mock("@/integrations/supabase/client",()=>({supabase:{auth:{getSession:auth.getSession}}}));
+vi.mock("@/integrations/supabase/client",()=>({supabase:{auth:{getSession:auth.getSession},rpc:auth.rpc}}));
 import {richiestaPipelineLocale,usePipelineLocali,type PipelineLocale} from "@/lib/orders/pipelineLocali";
 beforeEach(()=>{auth.cache.accessToken="cached-token";auth.getSession.mockReset();vi.stubGlobal("fetch",vi.fn().mockResolvedValue({ok:true,json:async()=>({pipeline:[] as never[]})}));});
 afterEach(()=>{cleanup();vi.useRealTimers();vi.unstubAllGlobals();});
@@ -21,6 +21,13 @@ describe("pipeline senza attese indefinite sulla sessione",()=>{
  it("senza sessione non invia richieste anonime",async()=>{
   auth.cache.accessToken=null;auth.getSession.mockResolvedValue({data:{session:null}});await expect(richiestaPipelineLocale("azienda")).rejects.toThrow("Accedi");expect(fetch).not.toHaveBeenCalled();
  });
+});
+
+it("nel laboratorio, dove risponde la pagina dell'app, legge dal database invece di mostrare un errore",async()=>{
+ vi.mocked(fetch).mockResolvedValue(new Response("<!doctype html><html></html>",{headers:{"content-type":"text/html"}}));
+ auth.rpc.mockResolvedValue({data:{pipeline:[],fasiPerCommessa:{}},error:null});
+ await expect(richiestaPipelineLocale("azienda")).resolves.toEqual({pipeline:[],fasiPerCommessa:{}});
+ expect(auth.rpc).toHaveBeenCalledWith("pipeline_commesse",{p_azienda:"azienda",p_operazione:null});
 });
 
 it("mantiene l'ultima pipeline se l'aggiornamento fallisce e permette di riprovare", async () => {

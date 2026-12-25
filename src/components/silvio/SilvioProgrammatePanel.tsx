@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { CalendarClock, Check, X, Plus, Loader2, AlertTriangle, Clock, Pencil, RotateCcw, MoreVertical, Repeat, Flag, Users } from "lucide-react";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { addDaysISO, nextOccurrence, todayISO } from "@/lib/silvio/giorniPromemoria";
 
 interface Reminder {
   id: string;
@@ -39,12 +40,6 @@ interface ColCompany {
   last_name: string | null;
 }
 
-const todayISO = () => new Date().toISOString().slice(0, 10);
-const addDaysISO = (n: number) => {
-  const d = new Date();
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-};
 const daysFromToday = (iso: string) => {
   const a = new Date(`${iso}T00:00:00`).getTime();
   const b = new Date(`${todayISO()}T00:00:00`).getTime();
@@ -86,22 +81,6 @@ const PRIORITA_OPTS: { value: string; label: string; dot: string }[] = [
   { value: "critical", label: "Urgente", dot: "bg-rose-500" },
 ];
 const isUrgente = (s?: string | null) => s === "critical";
-const stepDate = (d: Date, rec: string) => {
-  if (rec === "daily") d.setDate(d.getDate() + 1);
-  else if (rec === "weekly") d.setDate(d.getDate() + 7);
-  else if (rec === "monthly") d.setMonth(d.getMonth() + 1);
-  else if (rec === "yearly") d.setFullYear(d.getFullYear() + 1);
-};
-const nextOccurrence = (iso: string, rec: string) => {
-  const d = new Date(`${iso}T00:00:00`);
-  const today = todayISO();
-  let guard = 0;
-  do {
-    stepDate(d, rec);
-    guard++;
-  } while (d.toISOString().slice(0, 10) <= today && guard < 120 && rec !== "none");
-  return d.toISOString().slice(0, 10);
-};
 
 export function SilvioProgrammatePanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const tr = useT();
@@ -289,7 +268,7 @@ export function SilvioProgrammatePanel({ open, onClose }: { open: boolean; onClo
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <span className={cn(
                 "inline-flex items-center gap-1 text-[11px] font-medium",
-                done ? "text-slate-400" : tone === "overdue" ? "text-rose-600" : tone === "today" ? "text-orange-600" : "text-slate-500",
+                done ? "text-slate-400" : tone === "overdue" ? "text-rose-600" : tone === "today" ? "text-amber-600" : "text-slate-500",
               )}>
                 {tone === "overdue" ? <AlertTriangle className="h-3 w-3" /> : <CalendarClock className="h-3 w-3" />}
                 {done

@@ -5,6 +5,7 @@
  * figlie, con la colonna «Commessa». Sola lettura: il codice della commessa porta sulla
  * commessa, dove si registra e si modifica come sempre.
  */
+import { eImmobiliare } from "@/lib/orders/commesseGenerali";
 import { ArrowUpRight, BookOpen, Building2, CalendarDays, ChevronLeft, ChevronRight, ClipboardList, Clock, ListTree, PackageCheck, ReceiptText, Truck } from "lucide-react";
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -27,6 +28,7 @@ import { useEdificiPriorita } from "@/hooks/useDettagliPrioritaOperazione";
 import { useConsegneFasiOperazione } from "@/hooks/useMaterialiOperazione";
 import { DDTStatusBadge, DDT_STATO_META } from "@/components/ddt/DDTStatusBadge";
 import type { DDTStato } from "@/hooks/useDDTRicezione";
+import { useArrivoBolle } from "@/hooks/useStatoConfermaBolle";
 import { dataBreve } from "../piano/formato";
 import { CronoprogrammaOperazione } from "./CronoprogrammaOperazione";
 import { DaSeguireOperazione } from "./DaSeguireOperazione";
@@ -90,10 +92,10 @@ export function MovimentiOperazione({
   const daSeguire = vista === "da-seguire";
   const lavorazioni = vista === "lavorazioni";
   const categoria = daSeguire ? categoriaPriorita(parametri.get("priorita"), riepilogo.permessi.costi && riepilogo.permessi.importi) : "tutte";
-  const conEdifici = (lavorazioni || (daSeguire && categoria !== "cassa")) && !commessaId && g.modello !== "appalto";
+  const conEdifici = (lavorazioni || (daSeguire && categoria !== "cassa")) && !commessaId && eImmobiliare(g.modello);
   const chiaveEdificio = lavorazioni ? "lavorazioni-edificio" : "priorita-edificio";
   const telefono = useIsMobile();
-  const edificiQuery = useEdificiPriorita(g.modello !== "appalto" &&
+  const edificiQuery = useEdificiPriorita(eImmobiliare(g.modello) &&
     (daSeguire || registri || (telefono && vista === "cronoprogramma")) ? g.id : undefined);
   const edifici = new Map<string, string[]>();
   const edificioPerCommessa = new Map<string, string>();
@@ -514,7 +516,7 @@ export function MovimentiOperazione({
               { chiave: "corriere", etichetta: "Corriere", ordina: "corriere", cella: (x) => <TestoRegistro valore={x.corriere} /> },
               { chiave: "ricevuto_da", etichetta: "Ricevuto da", ordina: "ricevuto_da_nome", cella: (x) => <TestoRegistro valore={x.ricevuto_da_nome} /> },
               { chiave: "stato", etichetta: "Stato", ordina: "stato", cella: (x) => x.stato && x.stato in DDT_STATO_META
-                ? <DDTStatusBadge stato={x.stato as DDTStato} size="sm" /> : parola(x.stato) },
+                ? <StatoBolla id={x.id} stato={x.stato as DDTStato} haConsegne={!!x.consegne?.length} /> : parola(x.stato) },
             ]}
           />
       )}
@@ -704,7 +706,7 @@ function CostiOperazione({
     { chiave: "residuo", etichetta: "Residuo", destra: true, ordina: "residuo", classe: "whitespace-nowrap", cella: (x) => {
       const v = p(x);
       return v.residuo > 0.005
-        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-amber-700")}>{formatCurrency(v.residuo)}</span>
+        ? <span className={cn("font-medium", v.stato === "scaduto" ? "text-destructive" : "text-orange-800")}>{formatCurrency(v.residuo)}</span>
         : <span className="text-muted-foreground/60">—</span>;
     } },
     { chiave: "scadenza", etichetta: "Scadenza", ordina: "scadenza", spentaDiSerie: true, classe: "whitespace-nowrap", cella: (x) => dataBreve(p(x).scadenza) },
@@ -831,6 +833,11 @@ function Riquadro({
       )}
     </div>
   );
+}
+
+/** In testata resta «atteso» anche a merce confermata: lo stato si dice come nell'elenco delle bolle. */
+function StatoBolla({ id, stato, haConsegne }: { id: string; stato: DDTStato; haConsegne: boolean }) {
+  return <DDTStatusBadge stato={stato} arrivo={useArrivoBolle().arrivoDi(id, haConsegne)} size="sm" />;
 }
 
 function StatoRegistro({ children, tono }: { children: React.ReactNode; tono?: "blu" | "verde" | "arancio" | "rosso" }) {

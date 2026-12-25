@@ -1,7 +1,7 @@
 import { useMetaAdsReport } from "@/hooks/useMetaAdsReport";
 import { AlertTriangle, Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useNavigate } from "react-router-dom";
+import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import ReportHeader from "./ReportHeader";
 import KPIGrid from "./KPIGrid";
 import TrendChart from "./TrendChart";
@@ -14,7 +14,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const FacebookAdsReport = () => {
   const t = useT();
   const report = useMetaAdsReport();
-  const navigate = useNavigate();
+  const navigate = useAreaNavigate();
   const daysBack = Math.max(
     7,
     Math.ceil((report.dateRange.to.getTime() - report.dateRange.from.getTime()) / 86_400_000) + 1,

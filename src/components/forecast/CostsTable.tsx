@@ -1,6 +1,7 @@
 import { etichettaMetodoCosto } from "@/lib/costi/metodiPagamento";
 import { costoAnnullato, importoOriginale, type CostoForseAnnullato } from "@/lib/costi/annulloCosto";
 import { useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { format, addDays, differenceInCalendarDays, parseISO, startOfDay, endOfDay } from "date-fns";
 import { usePagination } from "@/hooks/usePagination";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -9,7 +10,7 @@ import {
   Plus, Check, Pencil, Trash2, Receipt, Repeat,
   Package, ExternalLink, Undo2, CheckSquare,
   MoreHorizontal, X, Copy, AlertCircle, AlertTriangle,
-  Clock, CircleDot, Settings2, ChevronLeft, ChevronRight,
+  Clock, CircleDot, Columns3, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -61,9 +62,8 @@ interface CostsTableProps {
   /** Stato reale dell'uscita per id, dalla vista v_uscite_stato: conosce i
       termini ("60 gg fine mese") che la sola due_date non racconta. */
   statoUscitaById?: Map<string, { data_pagamento: string | null; giorni: number | null; stato: string }>;
-  /** Contenuto a sinistra della riga strumenti (i chip di stato): cosi'
-      filtri e menu Colonne condividono UNA riga invece di due. */
-  leftSlot?: React.ReactNode;
+  /** Il posto di «Colonne» nella barra dei filtri della pagina (`null` finché non c'è). */
+  postoColonne?: HTMLElement | null;
   items: UnifiedCost[];
   type: string;
   selectedIds: Set<string>;
@@ -110,7 +110,7 @@ const CONFIGURABLE_COLUMNS = [
 // (imponibile, IVA, origine, tipo, categoria, ricorrenza, ritardo) resta
 // disponibile dal menu Colonne — l'essenziale sta già nel nome (categoria e
 // origine come sottoriga), nel tooltip del totale e nel badge di stato.
-const DEFAULT_VISIBLE_COLUMNS = new Set(["supplier", "gross", "dueDate", "status", "order"]);
+const DEFAULT_VISIBLE_COLUMNS = new Set(["supplier", "category", "gross", "dueDate", "status", "order"]);
 
 export function CostsTable({
   statoUscitaById,
@@ -120,7 +120,7 @@ export function CostsTable({
   costNameCounts,
   onToggleSelect,
   onToggleSelectAll,
-  leftSlot,
+  postoColonne,
   onClearSelection,
   onOpenCreate,
   onOpenEdit,
@@ -166,6 +166,7 @@ export function CostsTable({
     dueDate: (c: UnifiedCost) => parseCostDate(c.due_date),
     status: (c: UnifiedCost) => {
       if (costoAnnullato(c as unknown as CostoForseAnnullato)) return "Annullato";
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return "Stima";
       if (c.is_paid) return "Pagato";
       const d = parseCostDate(c.due_date);
       if (!d) return "Da pianificare";
@@ -218,6 +219,7 @@ export function CostsTable({
       totalNet += c.amount;
       totalVat += vatAmount;
       totalGross += grossAmount;
+      if (c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return;
       if (c.is_paid) { paidNet += c.amount; paidGross += grossAmount; }
       else { unpaidNet += c.amount; unpaidGross += grossAmount; }
     });
@@ -238,7 +240,7 @@ export function CostsTable({
     const metodo = etichettaMetodoCosto((cost as { payment_method?: string | null }).payment_method);
     if (cost.is_paid || !metodo) return badge;
     return (
-      <div className="flex items-center gap-1 flex-wrap">
+      <div className="flex items-center gap-1">
         {badge}
         <span className="text-xs text-muted-foreground">{metodo}</span>
       </div>
@@ -253,10 +255,11 @@ export function CostsTable({
       return <Badge variant="outline" className="border-slate-400 text-slate-600">{t("Annullato")}</Badge>;
     }
 
+    if (cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) return <Badge variant="outline">{t("Stima personale")}</Badge>;
     if (cost.is_paid) {
       const paidLabel = cost.paid_date ? t("Pagato il {data}", { data: format(parseISO(cost.paid_date), "dd/MM/yyyy", { locale: dateFnsCampo() }) }) : t("Pagato");
       return (
-        <div className="flex items-center gap-1 flex-wrap">
+        <div className="flex items-center gap-1">
           <Badge className="bg-green-100 text-green-700 border-green-300 dark:bg-green-900/30 dark:text-green-400 gap-1">
             <Check className="h-3 w-3" /> {paidLabel}
           </Badge>
@@ -355,17 +358,14 @@ export function CostsTable({
     (isColVisible("delay") ? 1 : 0);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {/* "Aggiungi Costo Fisso" rimosso: doppiava "Nuovo Costo" nella toolbar
           a pochi centimetri. La CTA contestuale resta solo a lista vuota. */}
-      {/* Mobile no: lo stato sta nel pannello dei filtri, le colonne non ci sono. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 max-sm:hidden">
-        <div className="min-w-0 flex-1">{leftSlot}</div>
+      {postoColonne && createPortal(
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="gap-1">
-              <Settings2 className="h-4 w-4" />
-              {t("Colonne")}
+            <Button size="icon" variant="outline" className="h-8 w-8" aria-label={t("Colonne")} title={t("Colonne")}>
+              <Columns3 className="h-3.5 w-3.5" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
@@ -385,8 +385,9 @@ export function CostsTable({
                 </DropdownMenuCheckboxItem>
               ))}
           </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
+        </DropdownMenu>,
+        postoColonne,
+      )}
 
       {someSelected && (
         <div className="flex items-center gap-2 flex-wrap p-3 rounded-lg bg-muted border max-sm:hidden">
@@ -445,7 +446,7 @@ export function CostsTable({
         {/* MOBILE: una riga da ~52px per costo (nome; categoria, fornitore e
             scadenza; lordo e «Paga» o lo stato). Si tocca per modificarlo.
             Prima: una scheda con badge, data e tre bottoni per ogni costo. */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {paginatedItems.map((cost) => {
             const vatRate = Number(cost.vat_rate ?? (cost as any).supplier?.vat_rate ?? 0) || 0;
             const grossM = calculateGrossFromNet(Number(cost.amount) || 0, vatRate).grossAmount;
@@ -475,7 +476,7 @@ export function CostsTable({
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="text-[13px] font-semibold leading-tight tabular-nums">{formatCurrency(grossM)}</p>
-                  {cost.is_paid ? (
+                  {cost.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY) ? <p className="text-xs">{t("Stima")}</p> : cost.is_paid ? (
                     <p className="mt-0.5 text-[11px] leading-tight text-emerald-700">{t("Pagato")}</p>
                   ) : payable ? (
                     <button
@@ -493,38 +494,31 @@ export function CostsTable({
             );
           })}
         </div>
-        <div className="hidden rounded-md border overflow-x-auto sm:block">
-          {/* min-w: con table-fixed + w-full la tabella si comprimeva alla larghezza dello
-              schermo (a 375px colonne da 11-30px illeggibili) invece di scrollare in orizzontale.
-              Da 768 niente minimo: con le colonne di serie ci sta, e a 900px la tabella
-              scorreva di lato per 216px a 1024 (sotto 1280 via anche l'icona «Task
-              collegate», che resta nel menu «⋯»). */}
-          <Table className="min-w-[900px] table-fixed [&_td]:py-2.5 [&_th]:h-9 md:min-w-0 md:max-xl:[&_td]:px-3 md:max-xl:[&_th]:px-3">
+        <div className="hidden overflow-x-auto rounded-xl border bg-card sm:block">
+          {/* Una riga per costo, larghezza delle colonne dal contenuto (24/12/2026): se non ci stanno la tabella
+              scorre di lato, con la barra che mette `BarreTabelle`. */}
+          <Table className="[&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:whitespace-nowrap [&_th]:px-3">
               <TableHeader>
               <TableRow>
-                {/* Al 3% la casella (32px) usciva dalla colonna a 1024; percentuali
-                    riviste perché a 1024 ci stiano anche data con icona e stato. */}
-                <TableHead className="w-[5%]">
+                <TableHead>
                   {!soloLettura && (
                     <Checkbox checked={allSelected} onCheckedChange={() => onToggleSelectAll(allSelectableIds)} aria-label={t("Seleziona tutti")} />
                   )}
                 </TableHead>
-                <SortableTableHead column="name" label={t("Costo")} sortConfig={costSort} onSort={toggleCostSort} className="w-[24%]" />
-                {isColVisible("origin") && <SortableTableHead column="origin" label={t("Origine")} sortConfig={costSort} onSort={toggleCostSort} className="w-[6%]" />}
-                {type === "all" && isColVisible("costType") && <SortableTableHead column="costType" label={t("Tipo")} sortConfig={costSort} onSort={toggleCostSort} className="w-[6%]" />}
-                {isColVisible("supplier") && <SortableTableHead column="supplier" label={t("Fornitore")} sortConfig={costSort} onSort={toggleCostSort} className="w-[13%] md:max-xl:w-[10%]" />}
-                {isColVisible("category") && <SortableTableHead column="category" label={t("Categoria")} sortConfig={costSort} onSort={toggleCostSort} className="w-[7%]" />}
-                {isColVisible("amount") && <SortableTableHead column="amount" label={t("Imponibile")} sortConfig={costSort} onSort={toggleCostSort} className="text-right w-[8%]" />}
-                {isColVisible("vatRate") && <SortableTableHead column="vatRate" label="IVA" sortConfig={costSort} onSort={toggleCostSort} className="w-[5%]" />}
-                {isColVisible("gross") && <SortableTableHead column="gross" label={t("Totale IVA inclusa")} sortConfig={costSort} onSort={toggleCostSort} className="text-right w-[12%]" />}
-                {isColVisible("recurrence") && <SortableTableHead column="recurrence" label={t("Ricorrenza")} sortConfig={costSort} onSort={toggleCostSort} className="w-[7%]" />}
-                {isColVisible("dueDate") && <SortableTableHead column="dueDate" label={t("Scadenza")} sortConfig={costSort} onSort={toggleCostSort} className="w-[13%]" />}
-                {isColVisible("status") && <SortableTableHead column="status" label={t("Stato")} sortConfig={costSort} onSort={toggleCostSort} className="w-[13%]" />}
-                {isColVisible("delay") && <SortableTableHead column="delay" label={t("Ritardo")} sortConfig={costSort} onSort={toggleCostSort} className="w-[5%]" />}
-                {hasOrderCol && <SortableTableHead column="order" label={t("Ordine")} sortConfig={costSort} onSort={toggleCostSort} className="w-[10%]" />}
-                {/* Tra 768 e 1280 un po' di Fornitore passa ad Azioni: tre icone da
-                    28px non stavano in 81px e si schiacciavano una sull'altra. */}
-                <TableHead className="text-right w-[11%] md:max-xl:w-[15%]">{t("Azioni")}</TableHead>
+                <SortableTableHead column="name" label={t("Costo")} sortConfig={costSort} onSort={toggleCostSort} />
+                {isColVisible("origin") && <SortableTableHead column="origin" label={t("Origine")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {type === "all" && isColVisible("costType") && <SortableTableHead column="costType" label={t("Tipo")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("supplier") && <SortableTableHead column="supplier" label={t("Fornitore")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("category") && <SortableTableHead column="category" label={t("Categoria")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("amount") && <SortableTableHead column="amount" label={t("Imponibile")} sortConfig={costSort} onSort={toggleCostSort} className="text-right" />}
+                {isColVisible("vatRate") && <SortableTableHead column="vatRate" label="IVA" sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("gross") && <SortableTableHead column="gross" label={t("Totale IVA inclusa")} sortConfig={costSort} onSort={toggleCostSort} className="text-right" />}
+                {isColVisible("recurrence") && <SortableTableHead column="recurrence" label={t("Ricorrenza")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("dueDate") && <SortableTableHead column="dueDate" label={t("Scadenza")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("status") && <SortableTableHead column="status" label={t("Stato")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {isColVisible("delay") && <SortableTableHead column="delay" label={t("Ritardo")} sortConfig={costSort} onSort={toggleCostSort} />}
+                {hasOrderCol && <SortableTableHead column="order" label={t("Ordine")} sortConfig={costSort} onSort={toggleCostSort} />}
+                <TableHead className="text-right">{t("Azioni")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -539,9 +533,8 @@ export function CostsTable({
                 // Un costo annullato (16/11/2026) resta in elenco ma non scade e non si paga.
                 const annullatoRiga = costoAnnullato(cost as unknown as CostoForseAnnullato);
                 const isOverdue = !annullatoRiga && !cost.is_paid && dueDate && dueDate < todayRef;
-                const isExpiring = !annullatoRiga && !cost.is_paid && dueDate && dueDate >= todayRef && dueDate <= soonRef;
                 return (
-                  <TableRow key={cost.id} className={`${isOverdue ? "bg-red-50/60 dark:bg-red-900/10" : isExpiring ? "bg-orange-50/60 dark:bg-orange-900/10" : cost.isFromOrder ? "bg-orange-50/30 dark:bg-orange-900/5" : ""} ${isSelected ? "bg-muted/50" : ""}`}>
+                  <TableRow key={cost.id} data-state={isSelected ? "selected" : undefined}>
                     <TableCell>
                       {!cost.isFromOrder && !soloLettura ? (
                         <Checkbox checked={isSelected} onCheckedChange={() => onToggleSelect(cost.id)} aria-label={t("Seleziona {name}", { name: String(cost.name ?? "") })} />
@@ -550,16 +543,13 @@ export function CostsTable({
                       )}
                     </TableCell>
                     <TableCell title={cost.name}>
+                      <div className="flex max-w-[26rem] items-center gap-1.5">
+                      {cost.isFromOrder && <Package className="h-3.5 w-3.5 shrink-0 text-orange-500" aria-label={t("Dal modulo ordini")} />}
                       <p className={cn("truncate font-medium", annullatoRiga && "text-muted-foreground line-through")}>{cost.name}</p>
                       {annullatoRiga && (
-                        <Badge variant="outline" className="mt-0.5 border-slate-400 px-1.5 text-[10px] text-slate-600" title={(cost as unknown as CostoForseAnnullato).annullato_motivo ?? undefined}>{t("Annullato · era {valore}", { valore: formatCurrency(importoOriginale(cost as unknown as CostoForseAnnullato)) })}</Badge>
+                        <Badge variant="outline" className="shrink-0 border-slate-400 px-1.5 text-[10px] text-slate-600" title={(cost as unknown as CostoForseAnnullato).annullato_motivo ?? undefined}>{t("Annullato · era {valore}", { valore: formatCurrency(importoOriginale(cost as unknown as CostoForseAnnullato)) })}</Badge>
                       )}
-                      {/* Categoria e origine vivono qui sotto: così le colonne
-                          dedicate possono restare spente senza perdere nulla. */}
-                      <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
-                        {cost.isFromOrder && <Package className="h-3 w-3 shrink-0 text-orange-500" aria-label={t("Dal modulo ordini")} />}
-                        {cost.category || (cost.cost_type === "fixed" ? t("Fisso") : t("Variabile"))}
-                      </p>
+                      </div>
                     </TableCell>
                     {isColVisible("origin") && (
                     <TableCell>
@@ -582,14 +572,14 @@ export function CostsTable({
                       </TableCell>
                     )}
                     {isColVisible("supplier") && (
-                    <TableCell className="truncate" title={(cost as any).supplier?.name || cost.supplierName || ''}>
+                    <TableCell className="max-w-[16rem] truncate" title={(cost as any).supplier?.name || cost.supplierName || ''}>
                       {(cost as any).supplier?.name || cost.supplierName || (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </TableCell>
                     )}
                     {isColVisible("category") && (
-                    <TableCell className="truncate" title={cost.category || ''}>
+                    <TableCell className="max-w-[14rem] truncate" title={cost.category || ''}>
                       {cost.category ? (
                         <Badge variant="outline" className={cn("text-[10px] px-1.5", getCategoryColor(cost.category))}>
                           {cost.category}

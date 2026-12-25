@@ -239,9 +239,9 @@ export function DistintePagamenti({ companyId }: { companyId: string }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return <>
-    <Button variant="outline" size="sm" className="gap-1.5 lg:h-8 lg:px-2.5 lg:text-xs" onClick={() => setOpen(true)} aria-label={t("Distinte pagamenti")}>
+    <Button variant="outline" size="sm" className="gap-1.5 md:h-8 md:px-2.5 md:text-xs" onClick={() => setOpen(true)} aria-label={t("Distinte pagamenti")}>
       <ClipboardList className="h-4 w-4 lg:h-3.5 lg:w-3.5" aria-hidden="true" />
-      <span>{t("Distinte")}<span className="max-sm:hidden"> {t("pagamenti")}</span></span>
+      <span>{t("Distinte")}<span className="max-sm:hidden lg:max-2xl:hidden"> {t("pagamenti")}</span></span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
