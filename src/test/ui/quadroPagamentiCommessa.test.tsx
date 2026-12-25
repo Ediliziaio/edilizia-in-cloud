@@ -93,11 +93,12 @@ describe("Incassi e pagamenti della commessa", () => {
     ] }, error: null });
     mostraUscite();
     const campo = await screen.findByRole("searchbox");
-    // Il costo netto della commessa ha la sua colonna (18/12/2026): una riga per uscita.
-    expect(await screen.findByRole("columnheader", { name: /Costo netto/ })).toBeInTheDocument();
-    expect(await screen.findByText(/^50,00/)).toBeInTheDocument();
+    // Su schermi stretti la colonna «Costo netto» parte spenta (25/12/2026), così «Da pagare» e l'azione
+    // si vedono senza scorrere: il netto resta al passaggio sull'importo e si riaccende da «Colonne».
+    expect(await screen.findByTitle(/^Costo netto 50,00/)).toHaveTextContent("61,00");
+    expect(screen.queryByRole("columnheader", { name: /Costo netto/ })).toBeNull();
     fireEvent.change(campo, { target: { value: "klasse 5034" } });
-    expect(screen.getByText(/^90,00/)).toBeInTheDocument();
+    expect(screen.getByTitle(/^Costo netto 90,00/)).toBeInTheDocument();
     expect(screen.queryByText(/5035/)).toBeNull();
     expect(within(screen.getByRole("table")).getAllByText(/109,80/)).toHaveLength(2);
   });

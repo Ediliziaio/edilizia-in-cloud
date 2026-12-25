@@ -11,7 +11,7 @@ import { Link } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { TabellaCommessa } from './TabellaCommessa';
+import { TabellaCommessa, sommaColonna } from './TabellaCommessa';
 import { formatCurrency } from '@/lib/formatters';
 import { rigaIncasso, ORDINE_STATO_INCASSO, type RigaIncasso, type StatoRigaIncasso } from '@/lib/orders/rigaIncasso';
 import type { VoceIncasso } from '@/lib/orders/elencoIncassi';
@@ -103,11 +103,12 @@ export function TabellaIncassi({ voci, importoRata, scheda, urlDocumento, tipoDo
           // Bozze, scartate e annullate non hanno un incasso: lo stato è già quello della fattura.
           cella: (r) => r.stato === 'altro' && r.etichettaStato === fatturaDi(r).etichetta ? VUOTO
             : <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${CLASSE_STATO[r.stato]}`}>{t(r.etichettaStato)}</span> },
-        { titolo: t('Importo'), chiave: 'importo', destra: true, valore: (r) => r.importo, cella: (r) => soldi(r.importo) },
+        { titolo: t('Importo'), chiave: 'importo', destra: true, valore: (r) => r.importo, cella: (r) => soldi(r.importo),
+          totale: (v) => soldi(sommaColonna(v.filter((r) => r.stato !== 'altro'), (r) => r.importo)) },
         { titolo: t('Incassato'), chiave: 'incassato', destra: true, soloComputer: true, valore: (r) => r.incassato,
-          cella: (r) => (r.incassato ? soldi(r.incassato) : VUOTO) },
+          cella: (r) => (r.incassato ? soldi(r.incassato) : VUOTO), totale: (v) => soldi(sommaColonna(v, (r) => r.incassato)) },
         { titolo: t('Da incassare'), chiave: 'residuo', destra: true, valore: (r) => r.residuo,
-          cella: (r) => r.residuo == null ? VUOTO : <span className={r.residuo > 0 ? 'font-medium' : 'text-muted-foreground'}>{soldi(r.residuo)}</span> },
+          cella: (r) => r.residuo == null ? VUOTO : <span className={r.residuo > 0 ? 'font-medium' : 'text-muted-foreground'}>{soldi(r.residuo)}</span>, totale: (v) => soldi(sommaColonna(v, (r) => r.residuo)) },
         { titolo: t('Scadenza'), chiave: 'scadenza', valore: (r) => r.scadenza,
           cella: (r) => r.scadenza ? <span className={`whitespace-nowrap tabular-nums ${r.stato === 'scaduta' ? 'font-medium text-red-700' : ''}`}>{dataIt(r.scadenza)}</span> : VUOTO },
         { titolo: t('Incassata il'), chiave: 'incassata_il', spenta: true, soloComputer: true, valore: (r) => r.incassatoIl,

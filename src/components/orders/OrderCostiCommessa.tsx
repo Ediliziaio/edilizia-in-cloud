@@ -32,7 +32,7 @@ import { formDaRicevuta, importoIt, lordoDaNetto, pivaPulita, type RicevutaLetta
 import { dataIt } from "./OrderDocumentiFornitore";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella } from "./TabellaCommessa";
+import { RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, sommaColonna, type ColonnaTabella } from "./TabellaCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { SENZA_CONTO, type ContoUscita } from "@/lib/orders/contoCostoUscita";
 import { corrispondeRicercaRicevute, terminiRicercaRicevute } from "@/lib/fatturazione/ricercaRicevute";
@@ -283,12 +283,12 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, v
     { titolo: tr("Costo"), chiave: "costo", principale: true, valore: (c) => c.name, cella: (c) => <Troncato testo={c.name} className="max-w-[12rem] font-medium 2xl:max-w-[18rem]" /> },
     { titolo: tr("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (c) => c.category, cella: (c) => <ChipConto conto={contoDi(c)} /> },
     { titolo: tr("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (c) => <VoceCantiereDelConto conto={contoDi(c)} /> },
-    { titolo: tr("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (c) => c.notes, cella: (c) => <Troncato testo={c.notes} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[18rem]" /> },
+    { titolo: tr("Descrizione"), chiave: "descrizione", soloComputer: true, spenta: stretto, valore: (c) => c.notes, cella: (c) => <Troncato testo={c.notes} className="max-w-[10rem] text-xs text-muted-foreground 2xl:max-w-[18rem]" /> },
     { titolo: tr("Tipo"), chiave: "tipo", spenta: stretto, valore: (c) => c.tipo, cella: (c) => { const l = TIPI_COSTO.find((t) => t.value === c.tipo)?.label; return l ? tr(l) : l; } },
     { titolo: tr("Fase"), chiave: "fase", valore: (c) => c.fase, cella: (c) => puoModificare && (data?.fasi.length ?? 0) > 0 ? (
       <OfficeSelect label={tr("Fase di {costo}", { costo: c.name })} value={c.order_work_phase_id ?? ""} disabled={scegliFase.isPending}
         onValueChange={(v) => scegliFase.mutate({ id: c.id, faseId: v || null })}
-        className="h-7 w-48 rounded-lg px-2 text-xs 2xl:w-56"
+        className="h-7 w-28 rounded-lg px-2 text-xs 2xl:w-56"
         options={[{ value: "", label: tr("Senza fase") }, ...data!.fasi.map((f) => ({ value: f.id, label: f.name }))]} />
     ) : <Troncato testo={c.fase} className="max-w-[9rem]" /> },
     { titolo: tr("Documento"), chiave: "documento", valore: (c) => c.documento, cella: (c) => (
@@ -331,7 +331,7 @@ export function OrderCostiCommessaCard({ orderId, puoModificare, colonneExtra, v
     ) },
     { titolo: tr("Importo"), chiave: "importo", destra: true, valore: (c) => lordoCosto(c), cella: (c) => (
       <span className="font-medium" title={c.vat_rate ? `${formatCurrency(c.amount)} + IVA ${c.vat_rate}%` : undefined}>{formatCurrency(lordoCosto(c))}</span>
-    ) },
+    ), totale: (v) => { const s = sommaColonna(v, (c) => lordoCosto(c)); return s == null ? "—" : formatCurrency(s); } },
     { titolo: tr("Imponibile"), chiave: "imponibile", destra: true, spenta: true, valore: (c) => c.amount, cella: (c) => formatCurrency(c.amount) },
     { titolo: tr("Pagamento"), chiave: "pagamento", valore: (c) => (c.is_paid ? 1 : 0), cella: (c) => (
       <span className="inline-flex items-center gap-1">

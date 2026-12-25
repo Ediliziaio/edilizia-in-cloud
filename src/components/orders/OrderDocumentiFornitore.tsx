@@ -43,7 +43,7 @@ import { eNotaDiCredito } from "@/lib/fatturazione/noteDiCredito";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContatoriFiltro } from "./ContatoriFiltro";
 import { useNavigaDocumento } from "@/lib/orders/documentoPopup";
-import { CELLA_VUOTA, RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
+import { CELLA_VUOTA, RiquadroCommessa, StatoPill, TabellaCommessa, inserisciDopo, sommaColonna, type ColonnaTabella, type TonoStato } from "./TabellaCommessa";
 import { useCostiCommessa } from "./OrderCostiCommessa";
 import { ChipConto, CercaCosti, FiltriPillola, NumeriCosti, Troncato } from "./VisteCosti";
 import { useDettagliCosti } from "./dettagliCostiCommessa";
@@ -829,6 +829,10 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   const visibili = (filtro && filtri[filtro] && conta(filtro) > 0 ? data.filter(filtri[filtro]) : data)
     .filter((f) => corrispondeRicercaRicevute(termini, [f.numero, f.fornitore, f.descrizione, f.oda]));
   const importo = (n: number | null | undefined) => (n == null ? "—" : formatCurrency(n));
+  // Finché è tutto da collegare, conto e pagamento sono colonne di trattini.
+  const soloSuggerite = data.every((f) => f.legame === "suggerita");
+  // Le suggerite non sono ancora della commessa: fuori dai totali.
+  const collegateDi = (v: RigaFattura[]) => v.filter((f) => f.legame !== "suggerita");
   // Somme delle colonne «Pagato» e «Da pagare» delle fatture collegate: le stesse cifre della tabella.
   const pagatoTot = collegate.reduce((n, f) => n + (f.pagato ?? 0), 0);
   const daPagareTot = collegate.reduce((n, f) => n + (f.residuo ?? 0), 0);
@@ -847,10 +851,10 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         : <Troncato testo={testo} className="max-w-[9rem] font-medium 2xl:max-w-[12rem]" />;
     } },
     { titolo: t("Fornitore"), chiave: "fornitore", valore: (f) => f.fornitore, cella: (f) => <Troncato testo={f.fornitore ?? t("Fornitore")} className="max-w-[9rem] 2xl:max-w-[14rem]" /> },
-    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, valore: (f) => contoDi(f)?.parti[0].conto ?? null,
+    { titolo: t("Conto di costo"), chiave: "conto_costo", soloComputer: true, spenta: stretto && soloSuggerite, valore: (f) => contoDi(f)?.parti[0].conto ?? null,
       cella: (f) => { const c = contoDi(f); return c ? <ChipConto conto={c} onApriFattura={puoAprireFatture ? setRiepilogoId : undefined} /> : <span className="text-muted-foreground">—</span>; } },
     { titolo: t("Voce di cantiere"), chiave: "voce_cantiere", soloComputer: true, spenta: stretto, cella: (f) => <VoceCantiereDelConto conto={contoDi(f)} /> },
-    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, valore: (f) => f.descrizione, cella: (f) => <Troncato testo={f.descrizione} className="max-w-[9rem] text-xs text-muted-foreground 2xl:max-w-[18rem]" /> },
+    { titolo: t("Descrizione"), chiave: "descrizione", soloComputer: true, spenta: stretto, valore: (f) => f.descrizione, cella: (f) => <Troncato testo={f.descrizione} className="max-w-[9rem] text-xs text-muted-foreground 2xl:max-w-[18rem]" /> },
     { titolo: t("Collegata a"), chiave: "collegata", spenta: stretto, cella: (f) => (
       <div className="text-xs text-muted-foreground">
         {f.oda ?? t(LEGAME[f.legame])}
@@ -878,7 +882,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
         {f.daControllare && <span title={t(f.daControllare)} className="text-orange-800 dark:text-orange-300"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">{t(f.daControllare)}</span></span>}
       </span>
     ) },
-    { titolo: t("Pagamento"), chiave: "pagamento", valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
+    { titolo: t("Pagamento"), chiave: "pagamento", spenta: stretto && soloSuggerite, valore: (f) => ({ da_pagare: 0, parziale: 1, pagata: 2 })[f.pagamento], cella: (f) => f.legame === "suggerita" || f.notaCredito ? <span className="text-muted-foreground">—</span> : (
       <span className="inline-flex items-center gap-1" title={f.pagataIl ? t("il {data}", { data: dataIt(f.pagataIl) }) : undefined}>
         {puoModificare || f.costId ? (
           <button type="button" title={f.costId ? t("Pagamenti e residuo") : f.pagamento === "pagata" ? t("Rimetti da pagare") : t("Segna pagata")} aria-label={t("Pagamento della fattura {numero}", { numero: f.numero ?? "" })} disabled={segnaPagata.isPending}
@@ -897,7 +901,7 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
     ...(mostraImporti ? [
       { titolo: t("Totale fattura"), chiave: "totale", destra: true, valore: (f: RigaFattura) => f.totaleDocumento ?? f.totale, cella: (f: RigaFattura) => (
         <span className="whitespace-nowrap" title={f.imponibileDocumento != null ? `${t("imp.")} ${formatCurrency((f.notaCredito ? -1 : 1) * Math.abs(f.imponibileDocumento))}` : undefined}>{importo(f.totaleDocumento ?? f.totale)}</span>
-      ) },
+      ), totale: (v: RigaFattura[]) => importo(sommaColonna(collegateDi(v), (f) => f.totaleDocumento ?? f.totale)) },
       { titolo: t("Imponibile"), chiave: "imponibile", destra: true, spenta: stretto, valore: (f: RigaFattura) => f.imponibileDocumento, cella: (f: RigaFattura) => (
         <span className="whitespace-nowrap text-muted-foreground">{f.imponibileDocumento != null ? `${t("imp.")} ${formatCurrency((f.notaCredito ? -1 : 1) * Math.abs(f.imponibileDocumento))}` : "—"}</span>
       ) },
@@ -907,18 +911,17 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
           {f.imponibileDocumento == null && f.costoQui != null && <span className="ml-1 text-xs text-orange-800 dark:text-orange-300" aria-hidden="true">*</span>}
           <span className={f.quota != null ? "ml-1 text-xs font-medium text-primary" : "sr-only"}>{f.quota == null ? t("tutta la fattura") : t("{pct}% della fattura", { pct: f.quota.toLocaleString(intlCampo(), { maximumFractionDigits: 1 }) })}</span>
         </span>
-      ) },
-      { titolo: t("Pagato"), chiave: "pagato", destra: true, spenta: stretto, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)) },
-      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-orange-800 dark:text-orange-300" : undefined}>{importo(f.residuo)}</span>) },
+      ), totale: (v: RigaFattura[]) => importo(sommaColonna(collegateDi(v), (f) => f.costoQui)) },
+      { titolo: t("Pagato"), chiave: "pagato", destra: true, spenta: stretto, valore: (f: RigaFattura) => f.pagato, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : importo(f.pagato)), totale: (v: RigaFattura[]) => importo(sommaColonna(collegateDi(v), (f) => f.pagato)) },
+      { titolo: t("Da pagare"), chiave: "residuo", destra: true, valore: (f: RigaFattura) => f.residuo, cella: (f: RigaFattura) => (f.legame === "suggerita" ? "—" : <span className={f.residuo ? "font-medium text-orange-800 dark:text-orange-300" : undefined}>{importo(f.residuo)}</span>), totale: (v: RigaFattura[]) => importo(sommaColonna(collegateDi(v), (f) => f.residuo)) },
     ] : []),
     { titolo: t("Bolle"), chiave: "bolle", soloComputer: true, spenta: stretto, cella: (f) => <BolleQui f={f} /> },
     { titolo: t("Azioni"), chiave: "azioni", inFondo: true, destra: true, senzaEtichetta: true, cella: (f) => (
       <div className="flex justify-end gap-1">
+        {puoModificare && f.legame === "suggerita" && <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" disabled={occupata !== null} onClick={() => void collega(f)}>{occupata === f.id ? t("Collego…") : t("Collega")}</Button>}
         {puoModificare && f.legame !== "oda" && <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" onClick={() => setDaDividere(f)}>{f.legame === "suggerita" ? t("Dividi su più commesse") : t("Commesse")}</Button>}
-        {puoModificare && f.legame === "suggerita" && <>
-          <Button size="sm" variant="outline" className="commessa-azione h-7 px-2 text-xs" disabled={occupata !== null} onClick={() => void collega(f)}>{occupata === f.id ? t("Collego…") : t("Collega a questa commessa")}</Button>
-          <Button size="sm" variant="ghost" className="commessa-azione h-7 px-2 text-xs" disabled={occupata !== null} onClick={() => void nonDiQuesta(f)}>{t("Non è di questa commessa")}</Button>
-        </>}
+        {puoModificare && f.legame === "suggerita" &&
+          <Button size="sm" variant="ghost" className="commessa-azione h-7 px-2 text-xs" disabled={occupata !== null} onClick={() => void nonDiQuesta(f)}>{t("Non è di questa commessa")}</Button>}
       </div>
     ) },
   ];
