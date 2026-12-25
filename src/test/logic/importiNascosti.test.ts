@@ -10,10 +10,12 @@ import { importiNascosti } from "@/components/dashboardBuilder/formatValue";
 import { scadutoPerEta, scadutoRate } from "@/hooks/useCruscottoData";
 import { rateConResiduo, totaleDaIncassare, type SchedaCliente } from "@/lib/clienti/schedaCliente";
 import { soldiInArrivo } from "@/lib/cruscotto/soldiInArrivo";
-import { fontiNonLette, letturaCompleta } from "@/lib/finance/caricaPrevisionale";
+import { conRigheNascoste, fontiNonLette, letturaCompleta, type ForecastDataset } from "@/lib/finance/caricaPrevisionale";
 import { statoScadenza } from "@/lib/finance/collegamentiFinanza";
 import { tempoScadenza } from "@/lib/finance/dettaglioScadenza";
-import type { ForecastMovement } from "@/lib/finance/forecastLedger";
+import { buildForecastLedger, emptyForecastSources, forecastExportRows, meanCollectionDelay, projectForecast, type ForecastMovement, type InvoiceRow } from "@/lib/finance/forecastLedger";
+import { incassiPerSettimana } from "@/lib/finance/incassiSettimanali";
+import { incassiScaduti } from "@/lib/finance/incassiScaduti";
 import { calcolaRiepilogo, type RigaRiepilogo } from "@/lib/finance/riepilogoPeriodoScadenzario";
 import { saldoNettoAtteso } from "@/lib/finance/settimanaScadenzario";
 import { riservato } from "@/lib/indicatoriGuida";
@@ -70,6 +72,67 @@ describe("Cruscotto: scaduto e soldi in arrivo", () => {
     expect(importiNascosti([voce(null), voce(null)])).toBe(true);
     expect(importiNascosti([voce(null), voce(3)])).toBe(false);
     expect(importiNascosti([])).toBe(false);
+  });
+});
+
+describe("Previsionale: a chi non vede gli importi manca la cifra, non la riga", () => {
+  /** Le stesse fonti, con l'importo vero o vuoto. Resta visibile la fattura f2, che non è una rata. */
+  const registro = (cifra: (euro: number) => number | null) => {
+    const rata = (id: string, expected_date: string | null, is_paid = false) => ({ id, order_id: "o1", amount: cifra(100), expected_date, is_paid });
+    const fattura = (id: string, order_id: string): InvoiceRow => ({ id, order_id, total: 300, paid_amount: 0, due_date: "2026-12-05", status: "inviata", document_type: "fattura" });
+    return buildForecastLedger({
+      ...emptyForecastSources(),
+      orders: [{ id: "o1", order_code: "ORD-1", client_name: "Marco Bianchi" }, { id: "o2", order_code: "ORD-2", client_name: "Anna Verdi" }],
+      installments: [rata("scaduta", "2026-12-01"), rata("futura", "2027-01-10"), rata("senza-data", null), rata("pagata", "2026-11-01", true)],
+      rateDaIncassare: [
+        { id: "scaduta", order_id: "o1", amount: cifra(1000), expected_date: "2026-12-01" },
+        { id: "futura", order_id: "o1", amount: cifra(500), expected_date: "2027-01-10" },
+        { id: "senza-data", order_id: "o1", amount: cifra(200), expected_date: null },
+      ],
+      incassiRate: [{ order_id: "o1", installment_id: "pagata", data: "2026-11-20", importo: cifra(800) }],
+      invoices: [fattura("f1", "o1"), fattura("f2", "o2")],
+    }, OGGI);
+  };
+  const intero = (d: ReturnType<typeof registro>) => conRigheNascoste(d as ForecastDataset);
+  const visto = registro((euro) => euro), nascosto = registro(() => null), tutto = intero(nascosto);
+  const senzaCifra = (righe: ForecastMovement[]) => righe.map((m) => [m.id, m.date, m.expectedDate, m.orderLabel, !!m.possibleDuplicate]).sort();
+
+  it("stesse righe, stesse date, stessi possibili doppioni; chi vede gli importi non ha righe a parte", () => {
+    expect(visto.nascosti).toBeUndefined();
+    expect(intero(visto)).toBe(visto);
+    expect(visto.movements).toHaveLength(5);
+    expect(senzaCifra(tutto.movements)).toEqual(senzaCifra(visto.movements));
+    expect(senzaCifra(tutto.collected)).toEqual(senzaCifra(visto.collected));
+    // la fattura f1 resta «da verificare»: la commessa ha rate aperte, anche se non si vede quanto
+    expect(tutto.movements.filter((m) => m.possibleDuplicate).map((m) => m.id)).toEqual(["fattura:f1"]);
+  });
+
+  it("chi somma i movimenti non trova una rata a zero", () => {
+    expect(nascosto.movements.concat(nascosto.collected).map((m) => [m.id, m.cents])).toEqual([["fattura:f1", 30_000], ["fattura:f2", 30_000]]);
+    const aParte = nascosto.nascosti!.movements.concat(nascosto.nascosti!.collected);
+    expect(aParte.map((m) => [m.cents, m.importoNascosto])).toEqual(aParte.map(() => [0, true]));
+    expect(JSON.stringify(aParte)).not.toMatch(/EUR|€/);
+  });
+
+  it("scaduti, senza data, settimane e ritardo medio sono quelli di tutti", () => {
+    expect(incassiScaduti(tutto.movements, OGGI)).toHaveLength(2);
+    expect(incassiScaduti(visto.movements, OGGI)).toHaveLength(2);
+    expect(meanCollectionDelay(tutto.collected, OGGI)).toEqual({ days: 19, samples: 1 });
+    expect(meanCollectionDelay(visto.collected, OGGI)).toEqual({ days: 19, samples: 1 });
+    const settimane = (d: ForecastDataset) => {
+      const s = incassiPerSettimana(d.movements, OGGI);
+      return [s.scaduto, ...s.settimane, s.piuAvanti, s.senzaData, s.daControllare].map((g) => g.righe.length);
+    };
+    expect(settimane(tutto)).toEqual(settimane(intero(visto)));
+    expect(settimane(tutto).reduce((a, b) => a + b)).toBe(5);
+  });
+
+  it("nel piano esportato la cella è vuota, non 0,00", () => {
+    const scenario = { delayDays: 0, includeEstimates: true, includeOverdueIncome: true, includeOverdueExpense: false };
+    const righe = forecastExportRows(projectForecast(tutto.movements, null, OGGI, 90, 0, scenario), null, 0, scenario);
+    expect(righe).toHaveLength(5);
+    expect(righe.filter((r) => r.importo === "")).toHaveLength(3);
+    expect(righe.map((r) => r.importo)).not.toContain("0.00");
   });
 });
 

@@ -99,7 +99,7 @@ describe("forecast sources", () => {
 
   // A chi non ha «Importi di vendita» il database manda le rate con l'importo vuoto: contarle zero direbbe che non c'è niente da incassare.
   it.each([
-    ["Rate da incassare", { cruscotto_rate_da_incassare: [{ order_id: "o", installment_id: "r", expected_date: "2026-12-20", amount: null }] }],
+    ["Rate da incassare", { cruscotto_rate_da_incassare: [{ id: "r", order_id: "o", expected_date: "2026-12-20", amount: null }] }],
     ["Incassi delle rate", { blocco_incassiRate: [{ id: "i", order_id: "o", data: "2026-12-01", importo: null }] }],
     ["Rate delle commesse", { blocco_installments: [{ id: "r", order_id: "o", amount: 1200, is_paid: false }, { id: "s", order_id: "o", amount: null, is_paid: false }] }],
   ])("%s senza importo: la fonte risulta nascosta, non a zero e non da rileggere", async (fonte, tabelle) => {

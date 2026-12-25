@@ -86,8 +86,10 @@ export interface ForecastDataset {
   movements: ForecastMovement[];
   collected: ForecastMovement[];
   issues: string[];
-  /** Chi legge non ha il permesso sugli importi: le rate delle commesse mancano, e i totali delle entrate non si mostrano. */
+  /** Chi legge non ha il permesso sugli importi: le rate delle commesse sono senza cifra, e i totali delle entrate non si mostrano. */
   importiNascosti?: boolean;
+  /** Quelle rate, fuori da `movements` e `collected`: vedi `conRigheNascoste`. */
+  nascosti?: Pick<ForecastDataset, "movements" | "collected">;
   warnings: string[];
   updatedAt: string;
 }
@@ -107,6 +109,13 @@ export const fontiNonLette = (d: Fonti): string[] =>
   d.issues.filter((fonte) => !(d.importiNascosti && Object.values(IMPORTI_COMMESSE).some((i) => i.fonte === fonte)));
 /** Tutto quello che chi legge può vedere è stato letto: rileggere darebbe la stessa cosa. */
 export const letturaCompleta = (d: Fonti): boolean => fontiNonLette(d).length === 0;
+/**
+ * Il registro con anche le rate di cui chi legge non vede l'importo: per elenchi, date e conteggi, che
+ * devono essere quelli di tutti. Un totale che ne comprende una (`importoNascosto`) non si scrive.
+ */
+export const conRigheNascoste = (d: ForecastDataset): ForecastDataset => d.nascosti
+  ? { ...d, movements: [...d.movements, ...d.nascosti.movements], collected: [...d.collected, ...d.nascosti.collected] }
+  : d;
 
 export async function loadOpeningBalance(
   client: ReadClient, companyId: string, today: string, banks: BankRow[],
@@ -501,7 +510,6 @@ export async function loadForecastDataset(
         if (colonna && rows.some((r) => (r as Record<string, unknown>)[colonna] == null)) {
           importiNascosti = true;
           issues.push(source.label);
-          return;
         }
         Object.assign(s, {
           [source.key]: source.key === "invoices" ? (rows as InvoiceRow[]).map(fatturaCanonicaForecast) : rows,

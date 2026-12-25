@@ -1,6 +1,6 @@
 /** Chi non ha «Importi di vendita» vede «—» e il motivo: mai zero, mai un totale a metà (24/12/2026). */
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,16 +9,23 @@ import { AndamentoAnno } from "@/components/cruscotto/economico/AndamentoAnno";
 import { SoldiInArrivo } from "@/components/cruscotto/economico/SoldiInArrivo";
 import { altriNumeri } from "@/components/cruscotto/economico/altriNumeri";
 import { NumeroMetrica, RiquadroMetrica } from "@/components/dashboard/BloccoMetrica";
+import { ForecastWorkspace } from "@/components/forecast/ForecastWorkspace";
+import { IncassiPerSettimanaVista } from "@/components/scadenzario/IncassiPerSettimana";
 import { RiepilogoPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
 import { italiano } from "@/lib/campo/lingua/traduttore";
 import type { ColonnaSoldi } from "@/lib/cruscotto/soldiInArrivo";
 import type { DashboardWidget, ResolvedWidget } from "@/lib/dashboardBuilder/types";
+import type { ForecastDataset } from "@/lib/finance/caricaPrevisionale";
+import type { ForecastMovement } from "@/lib/finance/forecastLedger";
 import type { RiepilogoPeriodo as Riepilogo } from "@/lib/finance/riepilogoPeriodoTipi";
 import { numeriInCima } from "@/pages/azienda/ComeStiamoAndando";
+import { forecastFixture } from "@/test/fixtures/forecastDataset";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: false }) }));
+const previsione = vi.hoisted(() => ({ data: null as unknown }));
+vi.mock("@/hooks/useForecastLedger", () => ({ useForecastLedger: () => ({ data: previsione.data, isPending: false, isError: false }) }));
 vi.mock("@tanstack/react-query", async (vera) => ({ ...(await vera<object>()), useQueryClient: () => ({ refetchQueries: vi.fn() }) }));
 
 afterEach(cleanup);
@@ -61,6 +68,61 @@ describe("Cruscotto economico", () => {
   });
 });
 
+describe("Previsionale di cassa", () => {
+  const rata = (id: string, date: string | null): ForecastMovement => ({
+    id: `rata:${id}`, description: `Rata ${id}`, counterparty: "Marco Bianchi", category: "clienti", direction: "in", cents: 0, importoNascosto: true,
+    date, source: "Rata commessa", href: "/azienda/ordini/o1", estimated: false,
+  });
+  const dati: ForecastDataset = {
+    ...forecastFixture, importiNascosti: true, issues: ["Rate da incassare"],
+    nascosti: { movements: [rata("A", "2026-09-01"), rata("B", null), rata("C", "2026-10-20")], collected: [] },
+  };
+  const apri = (url: string) => render(<MemoryRouter initialEntries={[url]}><ForecastWorkspace data={dati} onRefresh={niente} /></MemoryRouter>);
+
+  it("«Da sistemare»: le rate si contano, il totale che le comprende è «—»", () => {
+    apri("/?scheda=da-sistemare");
+    const riga = (nome: string) => screen.getByRole("button", { name: `Vedi ${nome}` }).parentElement!.parentElement!;
+    expect(riga("Incassi scaduti")).toHaveTextContent("Incassi scaduti · 2 · —");
+    // una spesa e una rata senza data
+    expect(riga("Movimenti senza data")).toHaveTextContent("Movimenti senza data · 2 · —");
+    expect(screen.getByRole("button", { name: /^Da sistemare/ })).toHaveTextContent("2");
+    // in cima: quanti movimenti sì, quanto no
+    expect(screen.getByRole("button", { name: /^Entrate/ })).toHaveTextContent(new RegExp(`—\\s*2 movimenti · ${MOTIVO}`));
+    // un elenco vuoto vale zero per tutti
+    expect(riga("Stime incluse")).toHaveTextContent(/Stime incluse · 0 · 0,00\s€/);
+  });
+
+  it("nell'elenco la rata c'è con la sua data e «—»; le uscite restano com'erano", () => {
+    apri("/?scheda=movimenti");
+    const riga = (nome: string) => screen.getByRole("link", { name: nome }).closest("tr")!;
+    expect(riga("Rata C")).toHaveTextContent(/20 ott 2026.*—/);
+    expect(riga("Saldo materiali")).toHaveTextContent(/−12\.000,00/);
+    expect(screen.getByText("Entrate:").closest("span")).toHaveTextContent("Entrate: —");
+    expect(screen.getByText("Uscite:").closest("span")).toHaveTextContent(/12\.000,00/);
+    senzaZeri();
+  });
+
+  it("scenari e settimane: saldi e fabbisogno «—», non «Non disponibile»", () => {
+    apri("/?scheda=scenari");
+    // saldo minimo, fabbisogno, saldo finale e incassi oltre orizzonte
+    expect(within(screen.getByRole("rowheader", { name: /^Incassi puntuali/ }).closest("tr")!).getAllByText("—").length).toBeGreaterThanOrEqual(4);
+    cleanup();
+    apri("/?scheda=settimane");
+    expect(screen.queryByText("Non disponibile")).toBeNull();
+    expect(screen.getAllByText("—").length).toBeGreaterThan(5);
+  });
+
+  it("incassi per settimana: la rata è nel suo gruppo, senza cifra e senza un parziale", () => {
+    previsione.data = dati;
+    render(nel(<IncassiPerSettimanaVista />));
+    const gruppo = screen.getByRole("link", { name: "Rata B" }).closest("details")!;
+    expect(gruppo).toHaveTextContent(/1 incasso/);
+    expect(gruppo).toHaveTextContent(/^Senza data.*Rata B.*—/);
+    expect(document.body.textContent).not.toMatch(/Già fatturato|Rate non fatturate/);
+    senzaZeri();
+  });
+});
+
 describe("Scadenzario", () => {
   const s = (n: number, importo: number | null) => ({ n, importo });
   const riepilogo: Riepilogo = {
@@ -78,6 +140,8 @@ describe("Scadenzario", () => {
     expect(bottone(/^Da pagare/)).toHaveTextContent("400 €");
     expect(bottone(/^Saldo netto atteso/)).toHaveTextContent("—");
     expect(bottone(/^Arretrato/)).toHaveTextContent(/—.*90/);
+    // sul telefono l'importo ha il segno davanti: senza importo, niente «+—»
+    expect(bottone(/^Arretrato/).textContent).not.toMatch(/\+[^\d]*—/);
     expect(bottone(/^Questa settimana/)).toHaveTextContent(/—.*70/);
     for (const nome of [/^Da incassare/, /^Saldo netto atteso/, /^Arretrato/, /^Questa settimana/]) expect(bottone(nome)).toBeEnabled();
     senzaZeri();

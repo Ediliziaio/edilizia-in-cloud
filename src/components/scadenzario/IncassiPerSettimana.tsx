@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useForecastLedger } from "@/hooks/useForecastLedger";
 import { formatCurrency, formatDateShort } from "@/lib/formatters";
-import { fontiNonLette } from "@/lib/finance/caricaPrevisionale";
+import { conRigheNascoste, fontiNonLette } from "@/lib/finance/caricaPrevisionale";
 import { incassiPerSettimana, type GruppoIncassi } from "@/lib/finance/incassiSettimanali";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -21,15 +21,15 @@ function Gruppo({ titolo, gruppo, sotto, tono, aperto, riservato }: {
   sotto?: string;
   tono?: "rosso" | "attenua";
   aperto?: boolean;
-  /** Mancano le rate delle commesse, che chi guarda non può vedere: il totale non si scrive. */
+  /** Le rate delle commesse sono senza cifra, chi guarda non può vederla: i totali non si scrivono. */
   riservato?: boolean;
 }) {
   const t = useT();
   const vuoto = gruppo.righe.length === 0;
-  const dettaglio = sotto ?? [
+  const dettaglio = sotto ?? (riservato ? [] : [
     gruppo.fattureCents > 0 ? `Già fatturato ${euro(gruppo.fattureCents)}` : null,
     gruppo.rateCents > 0 ? `Rate non fatturate ${euro(gruppo.rateCents)}` : null,
-  ].filter(Boolean).join(" · ");
+  ]).filter(Boolean).join(" · ");
   return (
     <details open={aperto && !vuoto} className="group rounded-lg border bg-card">
       <summary className={`flex list-none flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 ${vuoto ? "" : "cursor-pointer"} [&::-webkit-details-marker]:hidden`}>
@@ -46,7 +46,7 @@ function Gruppo({ titolo, gruppo, sotto, tono, aperto, riservato }: {
               <span className="w-20 shrink-0 tabular-nums text-muted-foreground">{m.date ? formatDateShort(m.date) : t("Senza data")}</span>
               <Link to={m.href} className="min-w-0 flex-1 truncate underline-offset-2 hover:underline" title={m.note}>{m.description}</Link>
               <span className="text-xs text-muted-foreground">{m.rataFatturata ? t("Rata fatturata") : m.source}{m.orderLabel ? ` · ${m.orderLabel}` : ""}</span>
-              <span className="font-medium tabular-nums">{euro(m.cents)}</span>
+              <span className="font-medium tabular-nums">{m.importoNascosto ? "—" : euro(m.cents)}</span>
             </li>
           ))}
         </ul>
@@ -72,7 +72,8 @@ export function IncassiPerSettimanaVista({ cerca = "" }: { cerca?: string }) {
   const dati = useMemo(() => {
     if (!query.data) return null;
     const q = cerca.trim().toLowerCase();
-    const movimenti = !q ? query.data.movements : query.data.movements.filter((m) =>
+    const { movements } = conRigheNascoste(query.data);
+    const movimenti = !q ? movements : movements.filter((m) =>
       [m.description, m.counterparty, m.orderLabel].some((t) => t?.toLowerCase().includes(q)));
     return incassiPerSettimana(movimenti, oggi);
   }, [query.data, oggi, cerca]);
@@ -90,7 +91,7 @@ export function IncassiPerSettimanaVista({ cerca = "" }: { cerca?: string }) {
   const [corrente, ...prossime] = dati.settimane;
   // Solo se una fonte non si è caricata: le note normali della previsione qui non dicono niente.
   const mancanti = query.data ? fontiNonLette(query.data) : [];
-  // Senza il permesso sugli importi le rate delle commesse non arrivano: i totali non sono piccoli, mancano.
+  // Senza il permesso sugli importi le rate delle commesse arrivano senza cifra: i totali non sono piccoli, mancano.
   const riservato = !!query.data?.importiNascosti;
   return (
     <div className="space-y-3">

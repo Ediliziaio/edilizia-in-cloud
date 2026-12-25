@@ -38,6 +38,7 @@ import { attenzioniEconomiche } from "@/lib/cruscotto/attenzioniEconomiche";
 import { intervalloInParole, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 import { soldiInArrivo, usciteEntro } from "@/lib/cruscotto/soldiInArrivo";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
+import { fontiNonLette } from "@/lib/finance/caricaPrevisionale";
 import { incassiScaduti, scadutoPerEtaDaIncassi } from "@/lib/finance/incassiScaduti";
 import { importoVisibile, safeNumber } from "@/lib/numberUtils";
 import { queryKeys } from "@/lib/queryKeys";
@@ -126,16 +127,17 @@ export function AreaEconomico({ incorporata, children }: PropsArea) {
   // sole rate delle commesse (un numero vero, ma parziale): il riquadro scrive cosa non è stato
   // letto, sopra c'è un avviso, e lo scaduto per età scrive «dato non disponibile».
   const previsionaleNonLetto = previsionale.isError && !previsionale.data;
-  // Senza il permesso sugli importi le rate arrivano senza cifra (24/12/2026): si contano, ma il totale non è zero, manca.
+  // Senza il permesso sugli importi le rate arrivano senza cifra (24/12/2026): si contano come le altre, ma il totale non è zero, manca.
   const importiNascosti = previsionaleNonLetto ? cruscotto.operations.overdueAmount === null : !!previsionale.data?.importiNascosti;
   const colonneSoldi = useMemo(() => (previsionale.data ? soldiInArrivo(previsionale.data) : null), [previsionale.data]);
   const scaduto = {
     totale: previsionaleNonLetto ? cruscotto.operations.overdueAmount : scadutoTesoreria?.totale ?? 0,
-    quanti: previsionaleNonLetto ? cruscotto.operations.overduePayments : scadutoTesoreria?.rate ?? 0,
+    quanti: previsionaleNonLetto ? cruscotto.operations.overduePayments
+      : (scadutoTesoreria?.rate ?? 0) + incassiScaduti(previsionale.data?.nascosti?.movements ?? [], previsionale.data?.today ?? "").length,
     caricando: previsionale.isLoading,
-    fontiMancanti: previsionaleNonLetto ? [tr("scadenze e fatture del Previsionale")] : previsionale.data?.issues ?? [],
+    fontiMancanti: previsionaleNonLetto ? [tr("scadenze e fatture del Previsionale")] : previsionale.data ? fontiNonLette(previsionale.data) : [],
     url: previsionaleUrl,
-    ...(importiNascosti ? { totale: null, quanti: cruscotto.operations.overduePayments, fontiMancanti: [] } : {}),
+    ...(importiNascosti ? { totale: null } : {}),
   };
 
   // ── Margini: una lettura per il numero, l'elenco e gli avvisi ─────────

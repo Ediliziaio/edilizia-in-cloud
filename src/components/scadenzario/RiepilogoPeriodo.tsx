@@ -37,7 +37,7 @@ function Coppia({ incassare, pagare, rosso }: { incassare: number | null; pagare
   const t = useT();
   const riga = (nome: string, n: number | null, segno: "+" | "−", colore: string) => (
     <span className="flex min-w-0 items-baseline justify-between gap-1 text-[11px] leading-[17px] max-sm:justify-start max-sm:gap-0 sm:gap-1.5 sm:text-xs">
-      <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>
+      {n !== null && <span aria-hidden="true" className={cn("font-bold sm:hidden", colore)}>{segno}</span>}
       <span className="min-w-0 truncate text-[10px] text-muted-foreground max-sm:sr-only sm:text-[11px]">{nome}</span>
       <span className={cn("shrink-0 font-bold tabular-nums", rosso && n > 0 && ROSSO)}>{eur(n)}</span>
     </span>
