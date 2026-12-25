@@ -9,14 +9,14 @@
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
--- La definizione che si sostituisce resta qui: supabase/rollback/20300127041330_uscite_commessa_con_indice.sql rimette esattamente quella.
+-- La definizione che si sostituisce resta qui: supabase/rollback/20300130100200_uscite_commessa_con_indice.sql rimette esattamente quella.
 create table if not exists private.definizioni_sostituite(
   versione text not null, oggetto text not null, definizione text not null, conservata_il timestamptz not null default now(),
   primary key(versione,oggetto));
 alter table private.definizioni_sostituite enable row level security;
 revoke all on private.definizioni_sostituite from public,anon,authenticated;
 insert into private.definizioni_sostituite(versione,oggetto,definizione)
-  select '20300127041330',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
+  select '20300130100200',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
    where p.oid='private.office_quadro_uscite_raw(uuid)'::regprocedure and strpos(p.prosrc,') scelti')=0
   on conflict do nothing;
 

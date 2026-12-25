@@ -11,27 +11,27 @@
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
--- La definizione che si sostituisce resta qui: supabase/rollback/20300127041310_fornitori_pagati_e_saldi_per_insieme.sql rimette esattamente quella.
+-- La definizione che si sostituisce resta qui: supabase/rollback/20300130100000_fornitori_pagati_e_saldi_per_insieme.sql rimette esattamente quella.
 create table if not exists private.definizioni_sostituite(
   versione text not null, oggetto text not null, definizione text not null, conservata_il timestamptz not null default now(),
   primary key(versione,oggetto));
 alter table private.definizioni_sostituite enable row level security;
 revoke all on private.definizioni_sostituite from public,anon,authenticated;
 insert into private.definizioni_sostituite(versione,oggetto,definizione)
-  select '20300127041310',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
+  select '20300130100000',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
    where p.pronamespace='private'::regnamespace and p.prosecdef and p.proname ~ '^commercial_raw_rpc_[0-9]+$'
      and ((strpos(p.prosrc,'coperture_elenco_1512')>0 and strpos(p.prosrc,'coperture_insieme_2412')=0)
        or (strpos(p.prosrc,'letture_1512_ricevute')>0 and strpos(p.prosrc,'rate_copertura_insieme')=0))
   on conflict do nothing;
 insert into private.definizioni_sostituite(versione,oggetto,definizione)
-  select '20300127041310',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
+  select '20300130100000',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
    where p.oid='private.ricevute_saldi_autorizzati(uuid,integer,uuid[])'::regprocedure and strpos(p.prosrc,'rate_copertura_insieme')=0
   on conflict do nothing;
 do $conserva$
 begin
   if to_regclass('private.commercial_rpc_versions') is null then return; end if;
   insert into private.definizioni_sostituite(versione,oggetto,definizione)
-    select '20300127041310','registro '||r.signature,format('update private.commercial_rpc_versions set original_definition=%L where signature=%L',r.original_definition,r.signature)
+    select '20300130100000','registro '||r.signature,format('update private.commercial_rpc_versions set original_definition=%L where signature=%L',r.original_definition,r.signature)
       from private.commercial_rpc_versions r
      where r.signature in ('pagamenti_segnati_da_sistemare(uuid)','fatture_ricevute_saldi(uuid,integer)')
        and strpos(r.original_definition,'coperture_insieme_2412')=0 and strpos(r.original_definition,'rate_copertura_insieme')=0

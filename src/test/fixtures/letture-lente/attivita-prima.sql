@@ -1,4 +1,4 @@
--- attivita_posta e attivita_elenco_pagina com'erano in produzione il 24/12/2026, prima di 20300127041350.
+-- attivita_posta e attivita_elenco_pagina com'erano in produzione il 24/12/2026, prima di 20300130100400.
 CREATE OR REPLACE FUNCTION public.attivita_elenco_pagina(p_company uuid, p_filters jsonb DEFAULT '{}'::jsonb, p_offset integer DEFAULT 0, p_limit integer DEFAULT 50, p_team boolean DEFAULT false, p_today date DEFAULT CURRENT_DATE)
  RETURNS jsonb
  LANGUAGE plpgsql

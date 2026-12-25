@@ -11,14 +11,14 @@
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
--- La definizione che si sostituisce resta qui: supabase/rollback/20300127041320_whatsapp_messaggi_di_un_contatto.sql rimette esattamente quella.
+-- La definizione che si sostituisce resta qui: supabase/rollback/20300130100100_whatsapp_messaggi_di_un_contatto.sql rimette esattamente quella.
 create table if not exists private.definizioni_sostituite(
   versione text not null, oggetto text not null, definizione text not null, conservata_il timestamptz not null default now(),
   primary key(versione,oggetto));
 alter table private.definizioni_sostituite enable row level security;
 revoke all on private.definizioni_sostituite from public,anon,authenticated;
 insert into private.definizioni_sostituite(versione,oggetto,definizione)
-  select '20300127041320',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
+  select '20300130100100',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
    where p.pronamespace='private'::regnamespace and p.prokind='f' and not p.prosecdef and p.proname ~ '^commercial_rls_rpc_[0-9]+$'
      and strpos(p.prosrc,'Accesso negato alla conversazione')>0 and strpos(p.prosrc,'v_piattaforma')>0 and strpos(p.prosrc,'private.whatsapp_candidati')=0
   on conflict do nothing;

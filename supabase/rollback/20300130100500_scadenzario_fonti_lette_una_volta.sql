@@ -1,13 +1,13 @@
--- Ritorno di 20300127041400_scadenzario_fonti_lette_una_volta: rimette le definizioni conservate dalla migrazione stessa.
+-- Ritorno di 20300130100500_scadenzario_fonti_lette_una_volta: rimette le definizioni conservate dalla migrazione stessa.
 set local lock_timeout='3s';
 do $ritorno$
 declare r record; v_tot integer:=0;
 begin
-  for r in select definizione from private.definizioni_sostituite where versione='20300127041400' order by oggetto loop
+  for r in select definizione from private.definizioni_sostituite where versione='20300130100500' order by oggetto loop
     execute r.definizione; v_tot:=v_tot+1;
   end loop;
   if v_tot<>2 then raise exception 'Attese 2 definizioni da rimettere, trovate %',v_tot; end if;
-  delete from private.definizioni_sostituite where versione='20300127041400';
+  delete from private.definizioni_sostituite where versione='20300130100500';
 end $ritorno$;
 drop function private.scadenzario_costi_aperti(uuid,uuid[]);
 drop function private.scadenzario_rate_fornitori_aperte(uuid);

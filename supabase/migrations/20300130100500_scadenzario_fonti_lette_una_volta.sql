@@ -12,14 +12,14 @@
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
--- La definizione che si sostituisce resta qui: supabase/rollback/20300127041400_scadenzario_fonti_lette_una_volta.sql rimette esattamente quella.
+-- La definizione che si sostituisce resta qui: supabase/rollback/20300130100500_scadenzario_fonti_lette_una_volta.sql rimette esattamente quella.
 create table if not exists private.definizioni_sostituite(
   versione text not null, oggetto text not null, definizione text not null, conservata_il timestamptz not null default now(),
   primary key(versione,oggetto));
 alter table private.definizioni_sostituite enable row level security;
 revoke all on private.definizioni_sostituite from public,anon,authenticated;
 insert into private.definizioni_sostituite(versione,oggetto,definizione)
-  select '20300127041400',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
+  select '20300130100500',p.oid::regprocedure::text,pg_get_functiondef(p.oid) from pg_proc p
    where p.oid in ('public.scadenzario_fonti(uuid)'::regprocedure,'public.scadenzario_periodo(uuid,date,date)'::regprocedure)
      and to_regprocedure('private.costi_azienda_tutti_visibili(uuid)') is null
   on conflict do nothing;
@@ -72,12 +72,15 @@ grant execute on function private.scadenzario_rate_fornitori_aperte(uuid) to aut
 do $scadenzario$
 declare
   v_testo text; v_nuovo text; v_prima text; v_dopo text; r record;
+  -- `totali_azienda_protetti` tiene in elenco la rata di cui non si può vedere l'importo: se è già entrata si rispetta.
+  c_senza_importo constant text:='(r.amount is null or r.amount>0)'; v_rata text:='r.amount>0';
 begin
   v_testo:=pg_get_functiondef('public.scadenzario_fonti(uuid)'::regprocedure);
   if strpos(v_testo,'private.scadenzario_costi_aperti')>0 then return; end if;
-  select md5(prosrc) into v_prima from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
+  select md5(prosrc),md5(replace(prosrc,c_senza_importo,v_rata)) into v_prima,v_dopo from pg_proc where oid='public.scadenzario_fonti(uuid)'::regprocedure;
+  if v_prima<>v_dopo then v_rata:=c_senza_importo; end if;
   -- Le due versioni note differiscono solo nei commenti.
-  if v_prima not in ('2078802fc08394df106071f7ea47cc85','d03de11fc5d8794f0b0258240670cffb') then
+  if v_dopo not in ('2078802fc08394df106071f7ea47cc85','d03de11fc5d8794f0b0258240670cffb') then
     raise exception 'scadenzario_fonti è cambiata (%): rileggere prima di riscriverla',v_prima; end if;
   for r in select * from (values
     (1,$v$  v_saldi public.scadenze_saldi_operativi[];
@@ -136,7 +139,7 @@ $n$),
 $v$,'')) v(n,vecchio,nuovo) order by n loop
     if (length(v_testo)-length(replace(v_testo,r.vecchio,'')))<>length(r.vecchio) then
       raise exception 'scadenzario_fonti: frammento % non trovato una volta sola',r.n; end if;
-    v_testo:=replace(v_testo,r.vecchio,r.nuovo);
+    v_testo:=replace(v_testo,r.vecchio,case when r.n=7 then replace(r.nuovo,'r.amount>0',v_rata) else r.nuovo end);
   end loop;
   execute v_testo;
   -- scadenzario_periodo usa la lettura per intervallo finché le fonti sono quelle che conosce: gli si dice che sono le stesse.

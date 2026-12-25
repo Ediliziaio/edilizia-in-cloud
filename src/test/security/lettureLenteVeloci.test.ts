@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const CARTELLA = "supabase/migrations";
 const leggi = (percorso: string) => readFileSync(percorso, "utf8");
 const migrazioni = readdirSync(CARTELLA).filter((f) => f.endsWith(".sql")).sort();
-const NUOVE = migrazioni.filter((f) => f >= "20300127041310" && f < "20300127041401");
+const NUOVE = migrazioni.filter((f) => f >= "20300130100000" && f < "20300130100501");
 const POSTA = NUOVE.find((f) => f.includes("attivita_posta"))!;
 
 describe("la posta delle attività risponde come prima", () => {

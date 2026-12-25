@@ -12,7 +12,7 @@
 set local lock_timeout='3s';
 set local statement_timeout='60s';
 
--- La definizione che si sostituisce resta qui: supabase/rollback/20300127041340_regole_attivita_rendiconti_una_volta.sql rimette esattamente quella.
+-- La definizione che si sostituisce resta qui: supabase/rollback/20300130100300_regole_attivita_rendiconti_una_volta.sql rimette esattamente quella.
 create table if not exists private.definizioni_sostituite(
   versione text not null, oggetto text not null, definizione text not null, conservata_il timestamptz not null default now(),
   primary key(versione,oggetto));
@@ -23,7 +23,7 @@ begin
   if to_regprocedure('private.commercial_aziende_senza_regole()') is not null then return; end if;
   perform set_config('search_path','',true);
   insert into private.definizioni_sostituite(versione,oggetto,definizione)
-    select '20300127041340',p.polname||' su '||p.polrelid::regclass::text,
+    select '20300130100300',p.polname||' su '||p.polrelid::regclass::text,
            format('alter policy %I on %s using (%s)',p.polname,p.polrelid::regclass,pg_get_expr(p.polqual,p.polrelid))
            ||case when p.polwithcheck is null then '' else format(' with check (%s)',pg_get_expr(p.polwithcheck,p.polrelid)) end
       from pg_policy p
