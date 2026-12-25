@@ -43,7 +43,7 @@ export function MezzoFotoSection({ mezzoId, copertina, puoModificare }: Props) {
   return (
     <div className="space-y-3 max-sm:space-y-2">
       <div className="flex items-center justify-between gap-2 max-sm:justify-end">
-        <p className="text-sm text-muted-foreground max-sm:hidden">{t("Com'è il mezzo, danni, targhette: le foto restano qui.")}</p>
+        <p className="text-sm text-muted-foreground max-sm:hidden">{t("Com'è, danni e targhette: le foto restano qui.")}</p>
         {puoModificare && (
           <>
             <input
@@ -71,17 +71,16 @@ export function MezzoFotoSection({ mezzoId, copertina, puoModificare }: Props) {
           <button type="button" className="font-semibold underline" onClick={() => refetch()}>{t("Riprova")}</button>
         </div>
       ) : foto.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground max-sm:py-4">
-          <Camera className="mx-auto mb-2 h-8 w-8 opacity-40 max-sm:hidden" />
-          {t("Nessuna foto")}<span className="max-sm:hidden">. {t("La prima che carichi diventa la copertina del mezzo")}</span>.
+        <div className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground max-sm:py-4">
+          {t("Nessuna foto")}<span className="max-sm:hidden">. {t("La prima che carichi diventa la copertina")}</span>.
         </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {foto.map((f) => {
             const eCopertina = f.file_path === copertina;
             return (
-              <li key={f.id} className="group relative overflow-hidden rounded-xl border bg-muted">
-                <button type="button" className="block aspect-[4/3] w-full" onClick={() => setAperta(f)} aria-label={t("Apri la foto")}>
+              <li key={f.id} className="relative overflow-hidden rounded-xl border bg-card">
+                <button type="button" className="block aspect-[4/3] w-full bg-muted" onClick={() => setAperta(f)} aria-label={t("Apri la foto")}>
                   {f.url ? (
                     <img src={f.url} alt={f.didascalia ?? t("Foto del mezzo")} loading="lazy" className="h-full w-full object-cover" />
                   ) : (
@@ -92,14 +91,15 @@ export function MezzoFotoSection({ mezzoId, copertina, puoModificare }: Props) {
                   {eCopertina && <Badge className="bg-orange-500 text-[10px] text-white hover:bg-orange-500">{t("Copertina")}</Badge>}
                   {f.segnalazione_id && <Badge variant="secondary" className="text-[10px]">{t("Dal campo")}</Badge>}
                 </div>
-                <p className="px-2 py-1 text-[11px] text-muted-foreground">{formatData(giornoItaliano(f.created_at))}</p>
+                <div className="flex min-h-9 items-center justify-between gap-1 pl-2.5 pr-1">
+                <p className="text-xs tabular-nums text-muted-foreground">{formatData(giornoItaliano(f.created_at))}</p>
                 {puoModificare && (
-                  <div className="absolute bottom-7 right-1.5 flex gap-1 opacity-100 sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100">
+                  <div className="flex">
                     {!eCopertina && (
                       <Button
                         size="icon"
-                        variant="secondary"
-                        className="h-8 w-8 shadow"
+                        variant="ghost"
+                        className="h-8 w-8"
                         onClick={() => impostaCopertina.mutate(f.file_path)}
                         aria-label={t("Usa come copertina")}
                         title={t("Usa come copertina")}
@@ -109,8 +109,8 @@ export function MezzoFotoSection({ mezzoId, copertina, puoModificare }: Props) {
                     )}
                     <Button
                       size="icon"
-                      variant="secondary"
-                      className="h-8 w-8 text-destructive shadow"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
                       onClick={() => setDaEliminare(f)}
                       aria-label={t("Elimina la foto")}
                       title={t("Elimina")}
@@ -119,6 +119,7 @@ export function MezzoFotoSection({ mezzoId, copertina, puoModificare }: Props) {
                     </Button>
                   </div>
                 )}
+                </div>
               </li>
             );
           })}

@@ -13,7 +13,7 @@ import { lazy, Suspense, useContext, useMemo, useState } from "react";
 import { ViaggiMezzoWorkspace } from "@/components/mezzi/ViaggiMezzoWorkspace";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ArrowLeft, Euro, Eye, Gauge, HardHat, Layers, List, Loader2, Map, Package, Pencil, QrCode, ScanLine, Trash2, User, Warehouse, Wrench, X,
+  AlertTriangle, ArrowLeft, Euro, Eye, Gauge, HardHat, Layers, List, Loader2, Map, MapPin, Package, Pencil, QrCode, ScanLine, Tag, Trash2, User, Warehouse, Wrench, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +45,7 @@ import { MezzoMontaggiSection } from "@/components/mezzi/MezzoMontaggiSection";
 import { MezzoScansioniSection } from "@/components/mezzi/MezzoScansioniSection";
 import { EtichetteQrDialog } from "@/components/mezzi/EtichetteQrDialog";
 import { IconaMezzo } from "@/components/mezzi/IconaMezzo";
+import { LinguetteFiltro } from "@/components/mezzi/LinguetteFiltro";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import {
@@ -59,6 +60,7 @@ const CarburanteMezzo = lazy(() => import("@/components/mezzi/CarburanteMezzo"))
 
 /** Un avviso della scheda: una riga, si tocca e porta dove si sistema. */
 const AVVISO = "tap-compact inline-flex h-8 max-w-full items-center gap-1.5 rounded-lg border px-2.5 text-[13px] font-medium";
+const COLLEGAMENTO = "text-orange-700 hover:underline dark:text-orange-300";
 const AVVISO_ROSSO = "border-red-200 bg-red-50 text-red-800 hover:bg-red-100 dark:border-red-500/40 dark:bg-red-500/10 dark:text-red-200";
 
 export default function MezzoDetail() {
@@ -139,10 +141,13 @@ export default function MezzoDetail() {
     attrezzo ? categoria ?? t("Attrezzatura") : t(tipoMezzoLabel(mezzo.tipo)),
     [mezzo.marca, mezzo.modello].filter(Boolean).join(" "),
     mezzo.anno ? String(mezzo.anno) : null,
+    attrezzo ? t(possessoLabel(mezzo.possesso)) : null,
   ].filter(Boolean).join(" · ");
+  // Di un attrezzo conta dov'è e quando è stato visto; il valore sta in testa, se non c'è un contaore.
+  const valoreInTesta = attrezzo && !aQuantita && mezzo.contatore == null;
   const dettagli = [
-    t(possessoLabel(mezzo.possesso)),
-    mezzo.valore_acquisto != null ? (mezzo.data_acquisto ? t("acquistato a {valore} il {data}", { valore: formatCurrency(mezzo.valore_acquisto), data: formatData(mezzo.data_acquisto) }) : t("acquistato a {valore}", { valore: formatCurrency(mezzo.valore_acquisto) })) : null,
+    attrezzo ? null : t(possessoLabel(mezzo.possesso)),
+    mezzo.valore_acquisto != null && !valoreInTesta ? (mezzo.data_acquisto ? t("acquistato a {valore} il {data}", { valore: formatCurrency(mezzo.valore_acquisto), data: formatData(mezzo.data_acquisto) }) : t("acquistato a {valore}", { valore: formatCurrency(mezzo.valore_acquisto) })) : null,
     mezzo.matricola ? (attrezzo ? t("n° di serie {matricola}", { matricola: mezzo.matricola }) : t("telaio/matricola {matricola}", { matricola: mezzo.matricola })) : null,
     mezzo.note,
   ].filter(Boolean).join(" · ");
@@ -153,7 +158,7 @@ export default function MezzoDetail() {
   const puoSpostare = puoModificare && !aQuantita && !TIPI_CON_TARGA.includes(mezzo.tipo);
   const haViaggi = mezzoHaRegistroViaggi(mezzo);
   const mostraMappaViaggi = searchParams.get("vista") === "mappa" && perms.canViewMezzi;
-  const tabIniziale = aQuantita ? "montaggi" : aperte > 0 ? "segnalazioni" : "scadenze";
+  const tabIniziale = aQuantita ? "montaggi" : aperte > 0 ? "segnalazioni" : attrezzo ? "storico" : "scadenze";
   const cambiaVistaViaggi = (mappa: boolean) => {
     const next = new URLSearchParams(searchParams);
     next.set("tab", "viaggi");
@@ -171,6 +176,9 @@ export default function MezzoDetail() {
   const cella = "flex items-center gap-2 rounded-lg border bg-card px-3 py-1.5 max-sm:px-2.5";
 
   const schedaAperta = tabScelto ?? (searchParams.get("tab") === "viaggi" && haViaggi ? "viaggi" : searchParams.get("tab") === "fatture" && perms.canViewCosts ? "fatture" : tabIniziale);
+
+  // Per un attrezzo la prima domanda è «dov'è finito»: la sua storia sta davanti ai documenti.
+  const storicoTab = { id: "storico", label: aQuantita ? t("Letture del QR") : attrezzo ? t("Spostamenti") : t("Assegnazioni e QR") };
 
   const targaEStato = <>
                 {mezzo.targa && <span className="rounded border bg-white px-1.5 font-mono text-xs text-slate-700 dark:bg-card dark:text-muted-foreground">{mezzo.targa}</span>}
@@ -208,7 +216,7 @@ export default function MezzoDetail() {
   const riepilogo = (
       <div className="testata-pagina rounded-2xl border border bg-card p-3">
         {telefono ? (
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{targaEStato}<span>{sottotitolo}</span>{caricatoSu}</div>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">{targaEStato}<span>{sottotitolo}</span>{!attrezzo && caricatoSu}</div>
         ) : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex min-w-0 items-center gap-3 max-sm:flex-1 max-sm:basis-0 max-sm:gap-2.5">
@@ -232,7 +240,7 @@ export default function MezzoDetail() {
                 {targaEStato}
               </div>
               <p className="mt-0.5 text-sm text-slate-500 max-sm:text-xs dark:text-muted-foreground">{sottotitolo}</p>
-              {caricatoSu}
+              {!attrezzo && caricatoSu}
             </div>
           </div>
           <div className="flex shrink-0 gap-2 max-sm:gap-1">
@@ -270,9 +278,56 @@ export default function MezzoDetail() {
                 </div>
               </div>
             </>
+          ) : attrezzo ? (
+            <>
+              <div className={cn(cella, "max-sm:col-span-2")}>
+                {inMagazzino ? <Warehouse className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" /> : <MapPin className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />}
+                <div className="min-w-0 flex-1">
+                  <dt className="truncate text-xs text-muted-foreground">{t("Dov'è adesso")}</dt>
+                  <dd className="truncate font-medium">
+                    {inMagazzino ? t("In magazzino") : <>
+                      {mezzo.su_mezzo_id && mezzo.su_mezzo_nome
+                        ? <Link to={`/azienda/mezzi/${mezzo.su_mezzo_id}`} className={COLLEGAMENTO}>{t("Su {mezzo}", { mezzo: mezzo.su_mezzo_nome })}</Link>
+                        : mezzo.assegnato_order_id && mezzo.assegnato_commessa
+                          ? <Link to={`/azienda/ordini/${mezzo.assegnato_order_id}`} className={COLLEGAMENTO}>{mezzo.assegnato_commessa}</Link>
+                          : null}
+                      {mezzo.assegnato_persona && ((mezzo.su_mezzo_nome || mezzo.assegnato_commessa) ? ` · ${mezzo.assegnato_persona}` : t("Con {persona}", { persona: mezzo.assegnato_persona }))}
+                    </>}
+                  </dd>
+                </div>
+                {puoSpostare && !inMagazzino && (
+                  <Button size="sm" variant="outline" className="h-8 shrink-0 gap-1 px-2 text-xs" disabled={azione.isPending}
+                    onClick={() => azione.mutate({ mezzoId: mezzo.id, azione: "magazzino" }, { onSuccess: () => refetch() })}
+                    aria-label={t("Riporta in magazzino")} title={t("Riporta in magazzino")}>
+                    {azione.isPending ? <Loader2 className="size-4 animate-spin" /> : <Warehouse className="size-3.5" />}{t("Riporta")}
+                  </Button>
+                )}
+              </div>
+              <div className={cella}>
+                <Eye className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{t("Visto l'ultima volta")}</dt>
+                  <dd className="truncate font-medium">
+                    {ultimaVista ? t("{valore} alle {ORA}", { valore: formatData(giornoItaliano(ultimaVista)), ORA: String(ORA.format(new Date(ultimaVista)) ?? "") }) : <span className="font-normal text-muted-foreground">{t("Mai letto dal QR")}</span>}
+                  </dd>
+                </div>
+              </div>
+              <div className={cella}>
+                {valoreInTesta ? <Tag className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" /> : <Gauge className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />}
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{valoreInTesta ? t("Pagato") : mezzo.contatore_unita === "ore" ? t("Contaore") : t("Contachilometri")}</dt>
+                  <dd className="truncate font-medium">
+                    {!valoreInTesta ? formatContatore(mezzo.contatore, mezzo.contatore_unita)
+                      : mezzo.valore_acquisto != null ? <>
+                        {formatCurrency(mezzo.valore_acquisto)}
+                        {mezzo.data_acquisto && <span className="font-normal text-muted-foreground max-sm:hidden"> · {formatData(mezzo.data_acquisto)}</span>}
+                      </> : <span className="font-normal text-muted-foreground">{t("Da segnare")}</span>}
+                  </dd>
+                </div>
+              </div>
+            </>
           ) : (
             <>
-              {(!attrezzo || mezzo.contatore != null) ? (
                 <div className={cella}>
                   <Gauge className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />
                   <div className="min-w-0">
@@ -285,17 +340,6 @@ export default function MezzoDetail() {
                     </dd>
                   </div>
                 </div>
-              ) : (
-                <div className={cella}>
-                  <Eye className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <dt className="text-xs text-muted-foreground">{t("Visto l'ultima volta")}</dt>
-                    <dd className="truncate font-medium">
-                      {ultimaVista ? t("{valore} alle {ORA}", { valore: formatData(giornoItaliano(ultimaVista)), ORA: String(ORA.format(new Date(ultimaVista)) ?? "") }) : <span className="font-normal text-muted-foreground">{t("Mai letto dal QR")}</span>}
-                    </dd>
-                  </div>
-                </div>
-              )}
               <div className={cella}>
                 <User className="h-4 w-4 shrink-0 text-slate-400 max-sm:hidden" aria-hidden="true" />
                 <div className="min-w-0">
@@ -312,7 +356,7 @@ export default function MezzoDetail() {
                       <Link to={`/azienda/ordini/${mezzo.assegnato_order_id}`} className="text-orange-700 hover:underline dark:text-orange-300">
                         {mezzo.assegnato_commessa}
                       </Link>
-                    ) : attrezzo && inMagazzino ? t("In magazzino") : t("Nessuno")}
+                    ) : t("Nessuno")}
                   </dd>
                 </div>
               </div>
@@ -418,13 +462,14 @@ export default function MezzoDetail() {
         <div className={telefono ? "eic-barra-fissa" : "eic-barra-fitta"}>
         <WorkspaceTabs label={t("Sezioni della scheda")} selected={schedaAperta} items={[
           ...(aQuantita ? [{ id: "montaggi", label: t("Montaggi") }] : []),
+          ...(attrezzo && !aQuantita ? [storicoTab] : []),
           { id: "scadenze", label: attrezzo ? t("Documenti") : t("Scadenze") },
           ...(haViaggi ? [{ id: "viaggi", label: t("Viaggi e tratte") }] : []),
           { id: "manutenzioni", label: attrezzo ? t("Manutenzioni") : t("Tagliandi") },
           ...(perms.canViewCosts ? [{ id: "fatture", label: t("Fatture") }] : []),
           { id: "foto", label: t("Foto") },
           ...(!aQuantita ? [{ id: "uso", label: attrezzo ? t("Cantieri") : t("Cantieri e km") }] : []),
-          { id: "storico", label: t("Assegnazioni e QR") },
+          ...(attrezzo && !aQuantita ? [] : [storicoTab]),
           { id: "segnalazioni", label: t("Segnalazioni"), badge: aperte > 0 ? aperte : undefined },
         ]} onCambia={setTabScelto} />
         </div>
@@ -455,10 +500,14 @@ export default function MezzoDetail() {
           />
         </TabsContent>
         {perms.canViewCosts && (
-          <TabsContent value="fatture" className="mt-3 space-y-3">
-            <PedaggiCarburanteMezzo mezzoId={mezzo.id} />
+          <TabsContent value="fatture" className="mt-3 grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
+            {/* Le fatture a sinistra; a destra il costo di un'ora, che ne è il risultato. */}
+            <div className="min-w-0 space-y-3">
+              <MezzoFattureSection mezzoId={mezzo.id} puoModificare={puoModificare} ripartoCarburante={haViaggi && perms.canViewMezzi}
+                cercabile={(mezzo.targa || mezzo.matricola || "").replace(/[^a-z0-9]/gi, "").length >= 6} />
+              <PedaggiCarburanteMezzo mezzoId={mezzo.id} />
+            </div>
             <MezzoCostoOrario mezzoId={mezzo.id} puoModificare={puoModificare} />
-            <MezzoFattureSection mezzoId={mezzo.id} puoModificare={puoModificare} ripartoCarburante={haViaggi && perms.canViewMezzi} />
           </TabsContent>
         )}
         <TabsContent value="foto" className="mt-3">
@@ -470,15 +519,16 @@ export default function MezzoDetail() {
           </TabsContent>
         )}
         {haViaggi && <TabsContent value="viaggi" className="mt-3 space-y-3">
-          {perms.canViewMezzi && <div role="group" aria-label={t("Vista dei viaggi")} className="flex flex-wrap gap-1">
-            <Button size="sm" variant={mostraMappaViaggi ? "outline" : "secondary"} aria-pressed={!mostraMappaViaggi}
-              onClick={() => cambiaVistaViaggi(false)}><List className="size-4" /> {t("Registro")}</Button>
-            <Button size="sm" variant={mostraMappaViaggi ? "secondary" : "outline"} aria-pressed={mostraMappaViaggi}
-              onClick={() => cambiaVistaViaggi(true)}><Map className="size-4" /> {t("Storico su mappa")}</Button>
+          {perms.canViewMezzi && <div className="flex flex-wrap items-start gap-2">
+            <LinguetteFiltro label={t("Vista dei viaggi")} scelta={mostraMappaViaggi ? "mappa" : "registro"} onScegli={(v) => cambiaVistaViaggi(v === "mappa")}
+              voci={[
+                { id: "registro", nome: t("Registro"), icona: <List className="size-4" aria-hidden="true" /> },
+                { id: "mappa", nome: t("Storico su mappa"), icona: <Map className="size-4" aria-hidden="true" /> },
+              ]} />
+            {perms.canViewCosts && <div className="min-w-0 flex-1 basis-72"><Suspense fallback={null}>
+              <CarburanteMezzo key={mezzo.id} company={companyId} mezzo={mezzo.id} modifica={puoModificare} />
+            </Suspense></div>}
           </div>}
-          {perms.canViewCosts && perms.canViewMezzi && <Suspense fallback={null}>
-            <CarburanteMezzo key={mezzo.id} company={companyId} mezzo={mezzo.id} modifica={puoModificare} />
-          </Suspense>}
           {mostraMappaViaggi ? <Suspense fallback={<p role="status" className="p-3 text-sm text-muted-foreground">{t("Caricamento storico…")}</p>}>
             <StoricoPercorsiMezzo key={mezzo.id} company={companyId} mezzo={mezzo.id}
               giorno={searchParams.get("giorno") ?? undefined} routing={perms.canViewCalendar && perms.canViewOrders}
@@ -487,15 +537,15 @@ export default function MezzoDetail() {
             vedeCosti={perms.canViewCosts} initialDay={searchParams.get("giorno") ?? undefined}
             initialTripId={searchParams.get("viaggio") ?? undefined} />}
         </TabsContent>}
-        <TabsContent value="storico" className="mt-3 space-y-5">
-          {!aQuantita && <MezzoStoricoSection mezzoId={mezzo.id} puoModificare={puoModificare} />}
-          <section className="space-y-2">
-            <h3 className="text-sm font-semibold">{t("Letture del QR")}</h3>
+        <TabsContent value="storico" className={cn("mt-3 grid items-start gap-x-4 gap-y-5", !aQuantita && "lg:grid-cols-2")}>
+          {!aQuantita && <MezzoStoricoSection mezzoId={mezzo.id} puoModificare={puoModificare} attrezzo={attrezzo} />}
+          <section className="min-w-0 space-y-2">
+            {!aQuantita && <h3 className="flex min-h-8 items-center text-sm font-semibold">{t("Letture del QR")}</h3>}
             <MezzoScansioniSection mezzoId={mezzo.id} unita={mezzo.unita_misura} />
           </section>
         </TabsContent>
         <TabsContent value="segnalazioni" className="mt-3">
-          <MezzoSegnalazioniSection mezzoId={mezzo.id} unita={mezzo.contatore_unita} puoModificare={puoModificare} />
+          <MezzoSegnalazioniSection mezzoId={mezzo.id} unita={mezzo.contatore_unita} puoModificare={puoModificare} conKm={!attrezzo || mezzo.contatore != null} />
         </TabsContent>
       </Tabs>
 

@@ -185,7 +185,8 @@ export function ViaggiMezzoWorkspace({
         </button>}
         {!readOnly && mezzoId && (
           <Button
-            className="min-h-11 rounded-xl"
+            className={campo ? "min-h-11 rounded-xl" : undefined}
+            size={campo ? "default" : "sm"}
             onClick={() => setDialog({ mezzoId })}
           >
             <Plus className="mr-1 h-4 w-4" />
@@ -241,7 +242,7 @@ export function ViaggiMezzoWorkspace({
                 options={[{ value: "", label: "Tutti i mezzi" }, ...roadVehicles.map(m => ({ value: m.id, label: m.nome }))]} />
             </div>}
           </div>}
-          {(!integrato || dateAperte) && <div className={cn("grid grid-cols-2 gap-2", integrato && "rounded-lg border bg-muted/25 p-2.5 sm:max-w-md")}>
+          {(!integrato || dateAperte) && <div className={cn("grid grid-cols-2 gap-2", mezzoId && !campo && "sm:w-fit sm:grid-cols-[10rem_10rem]", integrato && "rounded-lg border bg-muted/25 p-2.5 sm:max-w-md")}>
             <label className="min-w-0 space-y-1 text-xs text-muted-foreground">
               {t("Dal")}
               <Input
@@ -344,7 +345,7 @@ export function ViaggiMezzoWorkspace({
                   <ul className="divide-y border-t">{gruppo.map(rigaViaggio)}</ul>
                 </details>)}
               </div> : <ul className="space-y-2">{rows.map(rigaViaggio)}</ul>)}
-              {(!integrato || offset > 0 || list.data?.has_more) && <div className={cn("flex items-center justify-between gap-2 text-xs text-muted-foreground", integrato && "border-t p-2.5")}>
+              {((!integrato && !(mezzoId && !campo)) || offset > 0 || list.data?.has_more) && <div className={cn("flex items-center justify-between gap-2 text-xs text-muted-foreground", integrato && "border-t p-2.5")}>
                 <Button
                   variant="outline"
                   size="sm"

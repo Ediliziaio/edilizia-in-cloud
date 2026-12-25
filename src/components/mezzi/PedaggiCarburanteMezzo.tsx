@@ -20,7 +20,7 @@ export function PedaggiCarburanteMezzo({ mezzoId }: { mezzoId: string }) {
   ].filter((r) => r.valori.some((v) => v !== 0));
   if (!righe.length) return null;
   return (
-    <div className="overflow-x-auto rounded-md border">
+    <div className="overflow-x-auto rounded-xl border bg-card">
       <table className="w-full text-sm">
         <caption className="px-3 py-1.5 text-left text-xs text-muted-foreground">{t("Dai file caricati. Sono già dentro le fatture: non si sommano.")}</caption>
         <thead className="border-y bg-muted/50 text-xs text-muted-foreground">

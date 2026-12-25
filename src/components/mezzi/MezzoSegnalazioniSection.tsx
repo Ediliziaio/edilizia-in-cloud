@@ -4,7 +4,7 @@
  * dei km nascono già chiuse.
  */
 import { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Gauge, Loader2, Wrench } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Gauge, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -16,6 +16,7 @@ import {
 import {
   formatContatore, formatData, giornoItaliano, statoSegnalazione, tipoSegnalazioneLabel, type ContatoreUnita,
 } from "@/types/mezzi";
+import { LinguetteFiltro } from "@/components/mezzi/LinguetteFiltro";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const ora = (iso: string) =>
@@ -25,9 +26,11 @@ interface Props {
   mezzoId: string;
   unita: ContatoreUnita;
   puoModificare: boolean;
+  /** Le letture dei km esistono solo se c'è un contatore. */
+  conKm?: boolean;
 }
 
-export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Props) {
+export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare, conKm = true }: Props) {
   const t = useT();
   const { data: segnalazioni = [], isLoading, error, refetch } = useMezzoSegnalazioni(mezzoId);
   const { data: foto = [] } = useMezzoFoto(mezzoId);
@@ -59,23 +62,14 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
   return (
     <div className="space-y-3 max-sm:space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted-foreground max-sm:hidden">{t("Quello che manda dal telefono chi ha il mezzo.")}</p>
-        <div className="flex rounded-lg border p-0.5 text-sm max-sm:w-full max-sm:text-xs" role="tablist" aria-label={t("Tipo di segnalazioni")}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!soloKm}
-            onClick={() => setSoloKm(false)}
-            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${!soloKm ? "bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}
-          >{t("Guasti e danni ({n})", { n: problemi.length })}</button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={soloKm}
-            onClick={() => setSoloKm(true)}
-            className={`tap-compact rounded-md px-3 py-1 max-sm:flex-1 ${soloKm ? "bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground"}`}
-          >{t("Km ({n})", { n: letture.length })}</button>
-        </div>
+        <p className="text-sm text-muted-foreground max-sm:hidden">{t("Quello che arriva dal telefono di chi lavora in cantiere.")}</p>
+        {(conKm || letture.length > 0) && (
+          <LinguetteFiltro label={t("Tipo di segnalazioni")} scelta={soloKm ? "km" : "problemi"} onScegli={(v) => setSoloKm(v === "km")}
+            voci={[
+              { id: "problemi", nome: t("Guasti e danni"), quanti: problemi.length },
+              { id: "km", nome: unita === "ore" ? t("Ore") : t("Km"), quanti: letture.length },
+            ]} />
+        )}
       </div>
 
       {isLoading ? (
@@ -86,17 +80,17 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
           <button type="button" className="font-semibold underline" onClick={() => refetch()}>{t("Riprova")}</button>
         </div>
       ) : visibili.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground max-sm:py-4">
-          {soloKm ? <Gauge className="mx-auto mb-2 h-8 w-8 opacity-40 max-sm:hidden" /> : <Wrench className="mx-auto mb-2 h-8 w-8 opacity-40 max-sm:hidden" />}
+        <div className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground max-sm:py-4">
           {soloKm ? t("Nessun aggiornamento dei km dal campo.") : t("Nessun guasto o danno segnalato.")}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y rounded-xl border bg-card">
           {visibili.map((s) => {
             const st = statoSegnalazione(s.stato);
             const sueFoto = fotoPer.get(s.id) ?? [];
             return (
-              <li key={s.id} className="rounded-xl border bg-card p-3">
+              <li key={s.id} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-3 py-2">
+                <div className="min-w-0 flex-1 basis-64">
                 <div className="flex flex-wrap items-center gap-2">
                   {s.tipo === "km" ? (
                     <Gauge className="h-4 w-4 text-slate-500" aria-hidden="true" />
@@ -109,7 +103,7 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
                     {formatData(giornoItaliano(s.created_at))} {t("alle")} {ora(s.created_at)}{s.chi ? ` · ${s.chi}` : ""}
                   </span>
                 </div>
-                {s.descrizione && <p className="mt-1 whitespace-pre-line text-sm">{s.descrizione}</p>}
+                {s.descrizione && <p className="mt-0.5 whitespace-pre-line text-sm">{s.descrizione}</p>}
                 {s.contatore != null && (
                   <p className="mt-1 text-sm text-muted-foreground">{formatContatore(s.contatore, unita)}</p>
                 )}
@@ -125,13 +119,14 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
                   </div>
                 )}
                 {s.stato === "chiusa" && s.tipo !== "km" && (
-                  <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
+                  <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
                     <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                     {t("Chiusa")}{s.chiusa_at ? t(" il {valore}", { valore: formatData(giornoItaliano(s.chiusa_at)) }) : ""}{s.nota_chiusura ? `: ${s.nota_chiusura}` : ""}
                   </p>
                 )}
+                </div>
                 {puoModificare && s.tipo !== "km" && s.stato !== "chiusa" && (
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     {s.stato === "aperta" && (
                       <Button size="sm" variant="outline" onClick={() => aggiorna.mutate({ id: s.id, stato: "in_lavorazione" })}>
                         {t("Prendo in carico")}
@@ -139,6 +134,7 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
                     )}
                     <Button
                       size="sm"
+                      variant={visibili.length === 1 ? "default" : "outline"}
                       onClick={() => {
                         setNota("");
                         setDaChiudere(s);
