@@ -25,18 +25,18 @@ export function TastoAzione({ icona: Icona, children, a, href, fuori, onClick, r
 }
 
 /** «Chiama», «WhatsApp» e «Naviga»: solo quelli che hanno un numero o una via. Vanno dentro una griglia. */
-export function TastiPersona({ telefono, naviga, onWhatsApp }: { telefono: string | null | undefined; naviga: string | null; onWhatsApp?: () => void }) {
+export function TastiPersona({ telefono, naviga, onWhatsApp, className }: { telefono: string | null | undefined; naviga: string | null; onWhatsApp?: () => void; className?: string }) {
   const t = useT();
   const numero = numeroDaChiamare(telefono), wa = numero && linkWhatsApp(telefono);
   return <>
-    {numero && <TastoAzione icona={Phone} href={`tel:${numero}`}>{t("Chiama")}</TastoAzione>}
-    {wa && <TastoAzione icona={MessageSquare} {...(onWhatsApp ? { onClick: onWhatsApp } : { href: wa, fuori: true })}>WhatsApp</TastoAzione>}
-    {naviga && <TastoAzione icona={Navigation} href={naviga} fuori>{t("Naviga")}</TastoAzione>}
+    {numero && <TastoAzione className={className} icona={Phone} href={`tel:${numero}`}>{t("Chiama")}</TastoAzione>}
+    {wa && <TastoAzione className={className} icona={MessageSquare} {...(onWhatsApp ? { onClick: onWhatsApp } : { href: wa, fuori: true })}>WhatsApp</TastoAzione>}
+    {naviga && <TastoAzione className={className} icona={Navigation} href={naviga} fuori>{t("Naviga")}</TastoAzione>}
   </>;
 }
 
 /** Sotto il nome, nella scheda di un cliente: due per riga, larghi uguali, a portata di pollice. */
-export function AzioniPersonaTelefono({ telefono, email, naviga, onWhatsApp, onEmail, onAppuntamento, className }: {
+export function AzioniPersonaTelefono({ telefono, email, naviga, onWhatsApp, onEmail, onAppuntamento, inRiga, className }: {
   telefono: string | null | undefined;
   email: string | null | undefined;
   naviga: string | null;
@@ -44,12 +44,15 @@ export function AzioniPersonaTelefono({ telefono, email, naviga, onWhatsApp, onE
   onWhatsApp?: () => void;
   onEmail: () => void;
   onAppuntamento?: () => void;
+  /** Una riga sola, icona sopra: dove sotto c'è una conversazione che ha bisogno di posto. */
+  inRiga?: boolean;
   className?: string;
 }) {
   const t = useT();
-  return <div className={cn("grid grid-cols-2 gap-2", className)}>
-    <TastiPersona telefono={telefono} naviga={naviga} onWhatsApp={onWhatsApp} />
-    {onAppuntamento && <TastoAzione icona={CalendarPlus} onClick={onAppuntamento}>{t("Appuntamento")}</TastoAzione>}
-    {email && <TastoAzione icona={Mail} onClick={onEmail}>Email</TastoAzione>}
+  const tasto = inRiga ? "h-[52px] flex-auto flex-col justify-center gap-0.5 px-1 text-center text-xs max-[359px]:gap-0.5 max-[359px]:px-0.5 max-[359px]:text-[11px]" : undefined;
+  return <div className={cn(inRiga ? "flex gap-1.5" : "grid grid-cols-2 gap-2", className)}>
+    <TastiPersona telefono={telefono} naviga={naviga} onWhatsApp={onWhatsApp} className={tasto} />
+    {onAppuntamento && <TastoAzione className={tasto} icona={CalendarPlus} onClick={onAppuntamento}>{t("Appuntamento")}</TastoAzione>}
+    {email && <TastoAzione className={tasto} icona={Mail} onClick={onEmail}>Email</TastoAzione>}
   </div>;
 }
