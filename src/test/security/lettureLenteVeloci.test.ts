@@ -17,7 +17,7 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const CARTELLA = "supabase/migrations";
 const leggi = (percorso: string) => readFileSync(percorso, "utf8");
 const migrazioni = readdirSync(CARTELLA).filter((f) => f.endsWith(".sql")).sort();
-const NUOVE = migrazioni.filter((f) => f >= "20300130100000" && f < "20300130100501");
+const NUOVE = migrazioni.filter((f) => f >= "20300130100000" && f < "20300130100601");
 const POSTA = NUOVE.find((f) => f.includes("attivita_posta"))!;
 
 describe("la posta delle attività risponde come prima", () => {
@@ -108,6 +108,8 @@ describe("le correzioni restano quelle in vigore", () => {
     "private.office_quadro_uscite_raw": ") scelti",
     "public.attivita_posta": "attivita_posta_dati",
     "public.scadenzario_fonti": "scadenzario_costi_aperti",
+    "private.office_order_economics_projection": "azienda_commesse_tutte_visibili",
+    "private.sal_sub_da_fatturare": "if not exists(select 1 from public.contratti_subappalto",
   };
   it.each(Object.entries(SEGNI))("%s non torna al corpo lento", (funzione, segno) => {
     const definisce = new RegExp(`create or replace function ${funzione.replace(".", "\\.")}\\(`, "i");
@@ -117,7 +119,7 @@ describe("le correzioni restano quelle in vigore", () => {
   });
 
   it("ogni migrazione aspetta poco i lucchetti, conserva la definizione vecchia e ha il suo ritorno", () => {
-    expect(NUOVE).toHaveLength(6);
+    expect(NUOVE).toHaveLength(7);
     for (const f of NUOVE) {
       const sql = leggi(`${CARTELLA}/${f}`);
       expect(sql, f).toContain("set local lock_timeout='3s'");
@@ -141,6 +143,31 @@ describe("le correzioni restano quelle in vigore", () => {
     const inserito = testo.slice(testo.indexOf("do $quadro$"), testo.lastIndexOf("$p$]"));
     expect(inserito).toContain("private.commessa_leggibile(p_order_id)");
     expect(inserito).not.toMatch(/\borders\b/);
+  });
+
+  it("la scorciatoia sui documenti si rilegge quando cambia il controllo che anticipa", () => {
+    // private.aziende_commessa_documento_certo dice sì al posto di commercial_document_access per le commesse dai legami
+    // semplici. Se una di queste funzioni aggiunge un divieto, la scorciatoia deve conoscerlo, altrimenti mostra troppo.
+    const controllo = /create or replace function (?:private\.(?:commercial_storage_source(?:_azione_e_valori)?|commercial_ancestor_coppia|commercial_actor_row_allowed|commercial_actor_scope_allowed|commercial_record_scope|office_visible_order|office_order_rights)|public\.(?:commercial_document_access|can_see_order))\s*\(/i;
+    const dopo = migrazioni.filter((f) => f > NUOVE[NUOVE.length - 1] && controllo.test(leggi(`${CARTELLA}/${f}`)));
+    for (const f of dopo) expect(leggi(`${CARTELLA}/${f}`), f).toMatch(/aziende_commessa_documento_certo|azienda_commesse_tutte_visibili/);
+  });
+
+  it("i conti delle commesse cambiano fuori dalla formula, che resta quella della vista di base", () => {
+    const testo = leggi(`${CARTELLA}/${NUOVE.find((f) => f.includes("marginalita_ore_rate"))}`);
+    const pezzi = testo.slice(testo.indexOf("do $riscrivi$"), testo.indexOf("end $riscrivi$;"));
+    expect(pezzi).toContain("office_order_rights(b.id)");
+    // Dentro la formula l'alias delle commesse è `o`: nessun pezzo lo tocca.
+    expect(pezzi).not.toMatch(/\bo\.id\b/);
+  });
+
+  it("ore e rate incassate si chiedono una volta, non per gruppi di commesse o per tutte le aziende", () => {
+    const margini = leggi("src/hooks/controlloGestione/useMarginalitaCommesse.ts");
+    expect(margini).toContain("oreCommesse(");
+    expect(margini).not.toContain("order_employees");
+    const costi = leggi("src/hooks/useCompanyCostsData.ts");
+    expect(costi).toContain("rateIncassateAzienda(");
+    expect(costi).not.toMatch(/from\("order_installments"\)/);
   });
 
   it("i messaggi di una persona passano dalla funzione, non da un ilike sulla tabella", () => {

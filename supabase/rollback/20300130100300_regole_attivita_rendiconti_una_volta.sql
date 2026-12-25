@@ -1,11 +1,13 @@
 -- Ritorno di 20300130100300_regole_attivita_rendiconti_una_volta: rimette le definizioni conservate dalla migrazione stessa.
--- Va eseguito DOPO il ritorno di 20300130100500, che usa private.commercial_aziende_senza_regole().
+-- Va eseguito DOPO i ritorni di 20300130100600 e 20300130100500, che usano private.commercial_aziende_senza_regole().
 set local lock_timeout='3s';
 do $ritorno$
 declare r record; v_tot integer:=0;
 begin
   if to_regprocedure('private.costi_azienda_tutti_visibili(uuid)') is not null then
     raise exception 'Prima il ritorno di 20300130100500'; end if;
+  if to_regprocedure('private.aziende_commessa_documento_certo()') is not null then
+    raise exception 'Prima il ritorno di 20300130100600'; end if;
   for r in select definizione from private.definizioni_sostituite where versione='20300130100300' order by oggetto loop
     execute r.definizione; v_tot:=v_tot+1;
   end loop;

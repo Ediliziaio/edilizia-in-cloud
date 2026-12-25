@@ -1,4 +1,5 @@
 -- Ritorno di 20300130100500_scadenzario_fonti_lette_una_volta: rimette le definizioni conservate dalla migrazione stessa.
+-- Se dopo questa è entrata 20300129094000_totali_azienda_protetti, prima va eseguito il ritorno di quella.
 set local lock_timeout='3s';
 do $ritorno$
 declare r record; v_tot integer:=0;
