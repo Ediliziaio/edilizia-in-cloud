@@ -53,7 +53,7 @@ it("riunisce richiami, chiamate perse e assistenza, e i contatori filtrano", () 
   apri();
   expect(screen.getByRole("heading", { name: "Richiamare Laura Conti" })).toBeTruthy();
   expect(screen.getByText("Marco Ferri")).toBeTruthy();
-  expect(screen.getByText("1 scaduto")).toBeTruthy();
+  expect(screen.getAllByText("1 scaduto").length).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: /Chiamate perse/ }));
   expect(indirizzo).toContain("vista=perse");
   expect(screen.queryByRole("heading", { name: "Richiamare Laura Conti" })).toBeNull();

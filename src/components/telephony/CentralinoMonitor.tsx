@@ -25,7 +25,7 @@ const toni = {
   verde:
     "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100",
   ambra:
-    "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100",
+    "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
   arancio:
     "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100",
 };
@@ -60,7 +60,7 @@ function Errore({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100"
     >
       <span className="min-w-0 flex-1">{children}</span>
       <Button size="sm" variant="outline" onClick={riprova}>
@@ -595,7 +595,7 @@ export function CentralinoLive() {
                         "shrink-0 font-medium " +
                         (c.libero
                           ? "text-emerald-700 dark:text-emerald-300"
-                          : "text-amber-800 dark:text-amber-300")
+                          : "text-orange-800 dark:text-orange-300")
                       }
                     >
                       {c.stato ??

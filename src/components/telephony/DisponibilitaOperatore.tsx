@@ -135,7 +135,7 @@ export function DisponibilitaOperatore() {
                 <li key={c.user_id} className="flex items-center gap-2 text-sm">
                   <Circle
                     className={`h-2 w-2 shrink-0 ${
-                      c.libero ? "fill-emerald-500 text-emerald-500" : c.occupato ? "fill-amber-500 text-amber-500" : "fill-muted-foreground text-muted-foreground"
+                      c.libero ? "fill-emerald-500 text-emerald-500" : c.occupato ? "fill-orange-500 text-orange-500" : "fill-muted-foreground text-muted-foreground"
                     }`}
                   />
                   <span className="min-w-0 truncate">{c.nome}</span>
@@ -147,7 +147,7 @@ export function DisponibilitaOperatore() {
             </ul>
           )}
           {colleghi.length > 0 && liberi.length === 0 && (
-            <p className="mt-2 text-xs text-amber-700 dark:text-amber-500">
+            <p className="mt-2 text-xs text-orange-700 dark:text-orange-500">
               {t("Nessuno è raggiungibile in questo momento, anche se qualcuno risulta disponibile.")}
             </p>
           )}

@@ -199,7 +199,7 @@ export default function WANumberDetailPage() {
             className={cn(
               "text-xs",
               update.isPending || dirty ? "text-muted-foreground" : "sr-only",
-              dirty && !update.isPending && "font-medium text-amber-700 dark:text-amber-400",
+              dirty && !update.isPending && "font-medium text-orange-700 dark:text-orange-400",
             )}
           >
             {update.isPending ? t("Salvataggio…") : dirty ? t("Modifiche non salvate") : t("Nessuna modifica da salvare")}

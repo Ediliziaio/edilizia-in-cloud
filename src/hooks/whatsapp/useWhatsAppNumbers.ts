@@ -44,6 +44,20 @@ export function etichettaStatoNumero(
   return nomi[stato ?? "pending"] ?? stato ?? "In attesa";
 }
 
+/**
+ * Cosa non va in un numero e cosa fare, una frase alla volta; vuoto se è tutto a posto.
+ * «Webhook», «tier» e i colori di Meta non dicono niente a chi deve decidere cosa toccare.
+ */
+export function problemiNumero(numero: { stato?: string | null; webhook_verified?: boolean | null; quality_rating?: string | null }): { testo: string; grave: boolean }[] {
+  const problemi: { testo: string; grave: boolean }[] = [];
+  if (numero.stato === "suspended") problemi.push({ grave: true, testo: "È sospeso: non manda e non riceve messaggi. Ricollegalo, oppure rimuovilo se non lo usi più." });
+  else if (numero.stato === "pending" || numero.stato === "pending_verification") problemi.push({ grave: false, testo: "Meta lo sta ancora controllando: di solito basta aspettare. Se dura più di un giorno, ricollegalo." });
+  else if (numero.stato === "active" && !numero.webhook_verified) problemi.push({ grave: true, testo: "I messaggi dei clienti potrebbero non arrivare qui: il collegamento con Meta va verificato. Ricollegalo per sistemarlo." });
+  if (numero.quality_rating === "RED") problemi.push({ grave: true, testo: "Troppe persone hanno bloccato o segnalato i messaggi: Meta può limitare il numero. Ferma gli invii di massa e scrivi solo a chi se lo aspetta." });
+  else if (numero.quality_rating === "YELLOW") problemi.push({ grave: false, testo: "Alcune persone hanno bloccato o segnalato i messaggi: riduci gli invii di massa finché non torna a posto." });
+  return problemi;
+}
+
 export type WAPurpose =
   | "bot_operativo"
   | "assistenza"

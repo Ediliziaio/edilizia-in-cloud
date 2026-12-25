@@ -18,7 +18,7 @@ export default function ChatCrm({companyId,contactId,name,access}:{companyId:str
  if(access.readOnly)return null;
  return <div className="space-y-2">
    <div className="flex flex-wrap gap-1">
-    {access.quotes&&<NewPreventivoMenu contactId={contactId} size="sm" label="Preventivo"/>}
+    {access.quotes&&<NewPreventivoMenu contactId={contactId} size="sm" label="Preventivo" secondario/>}
     {access.activities&&<Button size="sm" variant="outline" aria-pressed={panel==="tasks"} onClick={()=>show(panel==="tasks"?"":"tasks")}>Attività</Button>}
     {access.appointments&&<Button size="sm" variant="outline" aria-pressed={panel==="calendar"} onClick={()=>show(panel==="calendar"?"":"calendar")}>Appuntamenti</Button>}
    </div>

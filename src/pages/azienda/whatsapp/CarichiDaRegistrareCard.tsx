@@ -43,7 +43,7 @@ function RigaRow({ riga }: { riga: DdtCaricoRiga }) {
   const sc = scostamentoLabel(riga);
   const toneClass =
     sc.tone === "warn"
-      ? "text-amber-700"
+      ? "text-orange-700"
       : sc.tone === "ok"
         ? "text-emerald-700"
         : "text-muted-foreground";
@@ -93,13 +93,13 @@ function CaricoRow({
               <Badge variant="outline">{carico.purchase_order_numero ? t("Ordine {numero}", { numero: carico.purchase_order_numero }) : t("Ordine collegato")}</Badge>
             )}
             {carico.scostamenti_totali > 0 ? (
-              <Badge variant="default" className="bg-amber-500 hover:bg-amber-500">{t("{n} scostamenti", { n: carico.scostamenti_totali })}</Badge>
+              <Badge variant="default" className="bg-orange-500 hover:bg-orange-500">{t("{n} scostamenti", { n: carico.scostamenti_totali })}</Badge>
             ) : !carico.senza_ordine ? (
               <Badge variant="outline" className="text-emerald-700">{t("Quantità coerenti")}</Badge>
             ) : null}
             <span className="text-xs text-muted-foreground">{relativeDate(carico.created_at, t)}</span>
           </div>
-          {carico.avviso_ordine && <p className="mt-1 text-xs text-amber-800">{carico.avviso_ordine}</p>}
+          {carico.avviso_ordine && <p className="mt-1 text-xs text-orange-800">{carico.avviso_ordine}</p>}
         </div>
         <div className="flex shrink-0 gap-2">
           <Button size="sm" variant="ghost" onClick={onScarta} disabled={busy}>
