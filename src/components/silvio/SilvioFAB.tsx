@@ -412,6 +412,10 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
   // bottone: il componente resta montato perché ascolta «silvio:open-chat».
   const senzaTondo = mode === "azienda" && (rottaDelGuscio(location.pathname) || /^\/azienda\/(chat|email|scadenzario|prima-nota)\/?$/.test(location.pathname) || /^\/azienda\/marketing\/preventivi\/(nuovo|[^/]+\/modifica)\/?$/.test(location.pathname));
 
+  // Contabilità generale: la colonna a destra sono importi e la riga dei totali sta ferma in fondo, proprio dove
+  // starebbe Silvio. Anche sul computer diventa la linguetta attaccata al bordo, che sta nel margine.
+  const alBordo = mode === "azienda" && /^\/azienda\/contabilita-generale\/?$/.test(location.pathname);
+
   const fabButton = (
 	          <motion.button
 	            type="button"
@@ -424,6 +428,7 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                 // Tablet (24/12/2026): il tondo copriva gli importi a destra delle prime righe. Diventa una linguetta
                 // larga 28px attaccata al bordo, che sta nel margine della pagina e non sopra i numeri.
                 "md:max-lg:right-0 md:max-lg:w-7 md:max-lg:bg-gradient-to-br md:max-lg:from-orange-500 md:max-lg:via-orange-500 md:max-lg:to-eic-amber md:max-lg:rounded-r-none md:max-lg:rounded-l-2xl md:max-lg:shadow-md md:max-lg:hover:scale-100",
+                alBordo && "md:max-lg:w-6 lg:right-0 lg:w-7 lg:bg-gradient-to-br lg:from-orange-500 lg:via-orange-500 lg:to-eic-amber lg:rounded-r-none lg:rounded-l-2xl lg:shadow-md lg:hover:scale-100",
                 senzaTondo && "md:hidden",
               )}
               style={{
@@ -457,8 +462,8 @@ export function SilvioFAB({ hidden = false, mode = "azienda", richiestaChat }: P
                   exit={{ scale: 0.5, opacity: 0 }}
                   className="relative z-10 flex h-14 items-center justify-center"
                 >
-                  <span title="Silvio AI" className="silvio-stacco absolute bottom-0 left-1/2 -translate-x-1/2 md:max-lg:hidden"><SilvioVivo altezza={76} benvenuto="saluto" richiamo={sopra} /></span>
-                  <SilvioAvatar size={24} className="hidden md:max-lg:block" />
+                  <span title="Silvio AI" className={cn("silvio-stacco absolute bottom-0 left-1/2 -translate-x-1/2 md:max-lg:hidden", alBordo && "lg:hidden")}><SilvioVivo altezza={76} benvenuto="saluto" richiamo={sopra} /></span>
+                  <SilvioAvatar size={24} className={cn("hidden md:max-lg:block", alBordo && "lg:block")} />
                 </motion.span>
 	              )}
             </AnimatePresence>
