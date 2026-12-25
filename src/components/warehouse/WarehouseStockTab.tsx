@@ -18,7 +18,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { useWarehouses } from "@/hooks/useWarehouses";
 import { toast } from "sonner";
-import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock } from "lucide-react";
+import { Plus, Pencil, ArrowUpCircle, ArrowDownCircle, Search, AlertTriangle, History, CheckSquare, Filter, MoveRight, X, GripVertical, ClipboardCheck, ChevronLeft, ChevronRight, ScanLine, Package, MoreVertical, MapPin, Barcode, Trash2, Loader2, Columns3, Upload, Download, CalendarClock, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,6 +51,9 @@ import { WarehouseSectionsManager } from "./WarehouseSectionsManager";
 import { WarehouseMapView } from "./WarehouseMapView";
 import { StockUnitsDrilldownSheet } from "./StockUnitsDrilldownSheet";
 
+import { ColonnaZone } from "./ColonnaZone";
+import { cercaArticoli } from "@/lib/magazzino/cercaArticoli";
+import { ordinaGiacenze, prossimoOrdine, type ColonnaOrdinabile, type OrdineGiacenze } from "@/lib/magazzino/ordineGiacenze";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { useScopedStorage } from "@/hooks/warehouse/useScopedStorage";
@@ -90,6 +93,13 @@ const UscitaMerceSheet = lazy(() =>
 const ArticoliCSVImportDialog = lazy(() => import("./ArticoliCSVImportDialog").then((m) => ({ default: m.ArticoliCSVImportDialog })));
 const ReserveStockDialog = lazy(() => import("./ReserveStockDialog").then((m) => ({ default: m.ReserveStockDialog })));
 const EMPTY_STOCK: StockItem[] = [];
+/** Da telefono si ordina da «Filtri»: le intestazioni non ci sono. */
+const ORDINI_TELEFONO: Array<{ valore: string; etichetta: string }> = [
+  { valore: "name:asc", etichetta: "Nome, dalla A" },
+  { valore: "available:asc", etichetta: "Meno disponibili prima" },
+  { valore: "available:desc", etichetta: "Più disponibili prima" },
+  { valore: "reserved:desc", etichetta: "Più impegnati prima" },
+];
 const OPTIONAL_COLUMNS = [
   { key: "code", label: "Codice" },
   { key: "unit", label: "Unità" },
@@ -162,6 +172,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   });
   const [sectionFilter, setSectionFilter] = useState<string>("all");
   const [lottoFilter, setLottoFilter] = useState<string>("all");
+  const [ordine, setOrdine] = useState<OrdineGiacenze | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<StockItem | null>(null);
   // La stessa chiave sopravvive ai tentativi della bozza finché il dialogo resta aperto.
@@ -601,38 +612,37 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
     },
   });
 
-  const tuttiFiltrati = useMemo(() => {
+  // Tutto tranne la zona: da qui la colonna delle zone conta quanti articoli ci sono in ognuna.
+  const senzaZona = useMemo(() => {
     let items = filtraInventario(stockItems, metricFilter, inArrivo);
-    if (sectionFilter !== "all") {
-      if (sectionFilter === "none") {
-        items = items.filter((i) => !i.section_id);
-      } else {
-        items = items.filter((i) => i.section_id === sectionFilter);
-      }
-    }
     // Filtro lotto: mostra solo l'articolo collegato al lotto scelto.
     if (lottoFilter !== "all") {
       items = lottoStockItemId ? items.filter((i) => i.id === lottoStockItemId) : [];
     }
     if (linkedItem) items = items.filter(item=>item.id===linkedItem);
-    if (!searchQuery) return items;
-    const q = searchQuery.toLowerCase();
-    return items.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        (item.description && item.description.toLowerCase().includes(q)) ||
-        (item.internal_code && item.internal_code.toLowerCase().includes(q)) ||
-        (item.barcode && item.barcode.toLowerCase().includes(q))
-    );
-  }, [linkedItem, stockItems, searchQuery, sectionFilter, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
+    return cercaArticoli(items, searchQuery);
+  }, [linkedItem, stockItems, searchQuery, lottoFilter, lottoStockItemId, metricFilter, inArrivo]);
+  const nellaZona = useCallback((i: StockItem) => sectionFilter === "all" || (sectionFilter === "none" ? !i.section_id : i.section_id === sectionFilter), [sectionFilter]);
 
   // Chi cerca un nome o usa un filtro vuole vedere tutto ciò che corrisponde, zeri compresi
   // (anche per caricare un articolo finito).
   const nascondeAZero = !linkedItem && !mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all";
-  const { visibili: filtered, nascosti: aZeroNascosti } = useMemo(
-    () => separaArticoliAZero(tuttiFiltrati, nascondeAZero, inArrivo),
-    [tuttiFiltrati, nascondeAZero, inArrivo],
-  );
+  const { filtered, aZeroNascosti, conAZero, perZona } = useMemo(() => {
+    const nellaScelta = senzaZona.filter(nellaZona);
+    const { visibili, nascosti } = separaArticoliAZero(nellaScelta, nascondeAZero, inArrivo);
+    const conteggio = new Map<string, number>();
+    for (const i of separaArticoliAZero(senzaZona, nascondeAZero, inArrivo).visibili) {
+      const zona = i.section_id ?? "none";
+      conteggio.set(zona, (conteggio.get(zona) ?? 0) + 1);
+    }
+    return {
+      filtered: ordinaGiacenze(visibili, ordine, {
+        magazzino: (a) => knownWarehouses.find((w) => w.id === a.warehouse_id)?.name, zona: (a) => sectionById.get(a.section_id ?? "")?.name,
+        fornitore: (a) => supplierNameById.get(a.supplier_id ?? ""), inArrivo: (a) => Number(inArrivo?.get(a.id)?.quantita ?? 0),
+      }),
+      aZeroNascosti: nascosti, conAZero: nellaScelta.some((i) => eArticoloAZero(i, inArrivo)), perZona: conteggio,
+    };
+  }, [senzaZona, nellaZona, nascondeAZero, inArrivo, ordine, knownWarehouses, sectionById, supplierNameById]);
   const cambiaMostraAZero = (valore: boolean) => {
     setMostraAZero(valore);
     setStockPage(0);
@@ -658,6 +668,25 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   const setSectionFilterWithReset = useCallback((v: string) => { setSectionFilter(v); setStockPage(0); }, []);
   const setLottoFilterWithReset = useCallback((v: string) => { setLottoFilter(v); setStockPage(0); }, []);
 
+  const cambiaOrdine = (nuovo: OrdineGiacenze | null) => { setOrdine(nuovo); setStockPage(0); };
+  const zoneInColonna = [
+    { id: "all", nome: t("Tutte le zone"), quanti: [...perZona.values()].reduce((n, q) => n + q, 0) },
+    ...sections.map((z) => ({ id: z.id, nome: z.name, colore: z.color, quanti: perZona.get(z.id) ?? 0 })),
+    ...(perZona.get("none") || sectionFilter === "none" ? [{ id: "none", nome: t("Senza zona"), quanti: perZona.get("none") ?? 0 }] : []),
+  ];
+  const vociDisponibilita = Object.entries(INVENTORY_FILTER_LABELS).filter(([key]) => key === "all" || canViewCosts || !["inventory_value", "missing_cost"].includes(key));
+  /** L'intestazione che ordina: il nome resta il testo della colonna, la freccia dice il verso. */
+  const intestazione = (colonna: ColonnaOrdinabile, nome: string, numero = false, className?: string) => {
+    const attiva = ordine?.colonna === colonna;
+    const Freccia = !attiva ? ArrowUpDown : ordine.verso === "asc" ? ArrowUp : ArrowDown;
+    return <TableHead className={cn(numero && "text-right", className)} aria-sort={!attiva ? "none" : ordine.verso === "asc" ? "ascending" : "descending"}>
+      <button type="button" onClick={() => cambiaOrdine(prossimoOrdine(ordine, colonna))}
+        className={cn("group/ordina inline-flex items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", numero && "flex-row-reverse", attiva && "font-semibold text-foreground")}>
+        {t(nome)}<Freccia aria-hidden="true" className={cn("h-3 w-3 shrink-0", !attiva && "opacity-0 group-hover/ordina:opacity-60 group-focus-visible/ordina:opacity-60")} />
+      </button>
+    </TableHead>;
+  };
+
   const clearInventoryFilters = () => {
     setSearchQueryWithReset(""); setSectionFilterWithReset("all"); setLottoFilterWithReset("all"); onMetricFilterChange?.("all");
   };
@@ -678,7 +707,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
   }, [readOnly]);
 
   // Il cambio di perimetro annulla la selezione prima che le righe siano utilizzabili.
-  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter }), [companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter]);
+  const selectionScope = useMemo(() => ({ companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter, ordine }), [companyId, warehouseFilter, linkedItem, searchQuery, sectionFilter, lottoFilter, stockPage, stockItems, readOnly, metricFilter, ordine]);
   const [previousSelectionScope, setPreviousSelectionScope] = useState(selectionScope);
   if (previousSelectionScope !== selectionScope) {
     setPreviousSelectionScope(selectionScope);
@@ -807,7 +836,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           nuovo={nuovo ?? (!primaryActions && !readOnly && showMovementActions && <Button size="sm" className={BOTTONE_NUOVO} onClick={() => { if (onRegisterArrival) onRegisterArrival(); else { setCaricoItem(undefined); setCaricoOpen(true); } }}>{t("Carica")}</Button>)}
         />
 
-        <BarraElenco label={t("Strumenti giacenze")} destra={<><DropdownMenu>
+        <BarraElenco label={t("Strumenti giacenze")} classeFiltri="max-sm:flex-wrap" destra={<><DropdownMenu>
             <DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="hidden h-8 w-8 shrink-0 md:inline-flex" title={t("Colonne")} aria-label={t("Colonne")}><Columns3 className="h-3.5 w-3.5" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>{t("Colonne aggiuntive")}</DropdownMenuLabel>
@@ -815,22 +844,32 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
               <DropdownMenuSeparator /><DropdownMenuItem onClick={() => setOptionalColumns([])}>{t("Ripristina colonne essenziali")}</DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>{sottoViste}</>}>
-            <div className={RICERCA_ELENCO}>
+            <div className={cn(RICERCA_ELENCO, "max-sm:flex-auto max-sm:basis-1/2")}>
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
               <Input aria-label={t("Cerca articoli per nome o codice")} placeholder={t("Cerca per nome o codice...")} value={searchQuery} onChange={(e) => setSearchQueryWithReset(e.target.value)} className="h-8 pl-8 sm:text-xs max-sm:h-9" />
             </div>
+            {/* In magazzino si cerca inquadrando il codice: da telefono sta accanto alla ricerca, non nel menu. */}
+            <Button type="button" variant="outline" size="icon" className="h-9 w-9 shrink-0 md:hidden" aria-label={t("Cerca con QR / barcode")} title={t("Cerca con QR / barcode")} onClick={() => setQuickScanOpen(true)}><ScanLine className="h-4 w-4" /></Button>
             {linkedItem && <Button variant="outline" size="sm" onClick={()=>{
               const next = new URLSearchParams(params);
               next.delete("articolo");
               setParams(next, {replace:true});
               setStockPage(0);
             }}>{t("Articolo")} · {t("Rimuovi filtri")}</Button>}
-            <Button variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9")} onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
+            {onMetricFilterChange && <Select value={metricFilter} onValueChange={(v) => { onMetricFilterChange(v as InventoryFilter); setStockPage(0); }}>
+              <SelectTrigger aria-label={t("Disponibilità")} className={cn("hidden h-8 w-auto max-w-48 shrink-0 gap-1.5 text-xs xl:flex", metricFilter !== "all" && "border-primary/50 font-medium")}><SelectValue /></SelectTrigger>
+              <SelectContent>{vociDisponibilita.map(([key, label]) => <SelectItem key={key} value={key}>{t(label)}</SelectItem>)}</SelectContent>
+            </Select>}
+            {hasLotti && <Select value={lottoFilter} onValueChange={setLottoFilterWithReset}>
+              <SelectTrigger aria-label={t("Lotto")} className={cn("hidden h-8 w-auto max-w-40 shrink-0 gap-1.5 text-xs xl:flex", lottoFilter !== "all" && "border-primary/50 font-medium")}><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="all">{t("Tutti i lotti")}</SelectItem>{lotti.map((lot) => <SelectItem key={lot.id} value={lot.id}>{lot.codice_lotto}{lot.articolo ? ` · ${lot.articolo.slice(0, 26)}` : ""}</SelectItem>)}</SelectContent>
+            </Select>}
+            <Button variant="outline" className={cn(BOTTONE_SECONDARIO, "shrink-0 max-sm:h-9 xl:hidden")} onClick={() => setFiltersOpen(true)} aria-label={activeFilterCount ? t(activeFilterCount === 1 ? "Filtri giacenze ({n} attivo)" : "Filtri giacenze ({n} attivi)", { n: activeFilterCount }) : t("Filtri giacenze")}><Filter className="h-4 w-4" />{t("Filtri")}{activeFilterCount > 0 && <Badge variant="secondary" className="px-1.5">{activeFilterCount}</Badge>}</Button>
             {/* Il conteggio sta nella barra (26/11/2026): prima aveva una riga tutta sua. */}
             <p className="whitespace-nowrap text-xs text-muted-foreground tabular-nums" aria-live="polite">{isLoading ? t("Caricamento articoli…") : isError ? t("Elenco non disponibile") : filtered.length === 1 ? t("{n} articolo", { n: 1 }) : t("{n} articoli", { n: filtered.length })}</p>
           {aZeroNascosti > 0 ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(true)}>{t("Mostra anche {aZeroNascosti} a zero", { aZeroNascosti: String(aZeroNascosti ?? "") })}</Button>
-          ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && tuttiFiltrati.some((i) => eArticoloAZero(i, inArrivo)) ? (
+          ) : mostraAZero && !searchQuery && metricFilter === "all" && lottoFilter === "all" && conAZero ? (
             <Button size="sm" variant="ghost" className="h-8 px-2 text-xs text-muted-foreground underline underline-offset-4" onClick={() => cambiaMostraAZero(false)}>
               {t("Nascondi quelli a zero")}
             </Button>
@@ -842,16 +881,17 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           <SheetContent className="flex flex-col overflow-y-auto">
             <SheetHeader><SheetTitle>{t("Filtra le giacenze")}</SheetTitle><SheetDescription>{t("Restringi l’elenco per disponibilità, zona o lotto.")}</SheetDescription></SheetHeader>
             <div className="flex-1 space-y-5 py-5">
-              {onMetricFilterChange && <div className="space-y-2"><Label htmlFor="stock-availability-filter">{t("Disponibilità")}</Label><Select value={metricFilter} onValueChange={(v) => { onMetricFilterChange(v as InventoryFilter); setStockPage(0); }}><SelectTrigger id="stock-availability-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti gli articoli")}</SelectItem>{Object.entries(INVENTORY_FILTER_LABELS).filter(([key]) => key !== "all" && (canViewCosts || !["inventory_value", "missing_cost"].includes(key))).map(([key, label]) => <SelectItem key={key} value={key}>{t(label)}</SelectItem>)}</SelectContent></Select></div>}
+              {onMetricFilterChange && <div className="space-y-2"><Label htmlFor="stock-availability-filter">{t("Disponibilità")}</Label><Select value={metricFilter} onValueChange={(v) => { onMetricFilterChange(v as InventoryFilter); setStockPage(0); }}><SelectTrigger id="stock-availability-filter"><SelectValue /></SelectTrigger><SelectContent>{vociDisponibilita.map(([key, label]) => <SelectItem key={key} value={key}>{t(label)}</SelectItem>)}</SelectContent></Select></div>}
               {sections.length > 0 && <div className="space-y-2"><Label htmlFor="stock-zone-filter">{t("Zona")}</Label><Select value={sectionFilter} onValueChange={setSectionFilterWithReset}><SelectTrigger id="stock-zone-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutte le zone")}</SelectItem><SelectItem value="none">{t("Senza zona")}</SelectItem>{sections.map((zone) => <SelectItem key={zone.id} value={zone.id}>{zone.name}</SelectItem>)}</SelectContent></Select></div>}
               {hasLotti && <div className="space-y-2"><Label htmlFor="stock-lot-filter">{t("Lotto")}</Label><Select value={lottoFilter} onValueChange={setLottoFilterWithReset}><SelectTrigger id="stock-lot-filter"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">{t("Tutti i lotti")}</SelectItem>{lotti.map((lot) => <SelectItem key={lot.id} value={lot.id}>{lot.codice_lotto}{lot.articolo ? ` · ${lot.articolo.slice(0, 26)}` : ""}</SelectItem>)}</SelectContent></Select></div>}
+              <div className="space-y-2 md:hidden"><Label htmlFor="stock-order">{t("Ordina per")}</Label><Select value={ordine ? `${ordine.colonna}:${ordine.verso}` : "name:asc"} onValueChange={(v) => { const [colonna, verso] = v.split(":"); cambiaOrdine({ colonna: colonna as ColonnaOrdinabile, verso: verso as OrdineGiacenze["verso"] }); }}><SelectTrigger id="stock-order"><SelectValue /></SelectTrigger><SelectContent>{ORDINI_TELEFONO.map((o) => <SelectItem key={o.valore} value={o.valore}>{t(o.etichetta)}</SelectItem>)}</SelectContent></Select></div>
               {!onMetricFilterChange && sections.length === 0 && !hasLotti && <p className="text-sm text-muted-foreground">{t("Usa la ricerca per trovare un articolo per nome o codice.")}</p>}
             </div>
             <SheetFooter className="gap-2"><Button variant="outline" onClick={clearInventoryFilters}>{t("Azzera filtri")}</Button><Button onClick={() => setFiltersOpen(false)}>{t("Mostra risultati")}</Button></SheetFooter>
           </SheetContent>
         </Sheet>
         {importOpen && <Suspense fallback={<p role="status">{t("Apertura importazione…")}</p>}><ArticoliCSVImportDialog warehouseId={warehouseFilter} open={importOpen} onOpenChange={setImportOpen} onCloseAutoFocus={(event) => { event.preventDefault(); toolsTriggerRef.current?.focus(); }} hideTrigger /></Suspense>}
-        {metricFilter !== "all" && <div className="flex items-center gap-2 text-sm"><Badge variant="secondary">{t(INVENTORY_FILTER_LABELS[metricFilter])}</Badge><Button size="sm" variant="ghost" onClick={() => { onMetricFilterChange?.("all"); setStockPage(0); }}>{t("Mostra tutti gli articoli")}</Button></div>}
+        {metricFilter !== "all" && <div className="flex items-center gap-2 text-sm xl:hidden"><Badge variant="secondary">{t(INVENTORY_FILTER_LABELS[metricFilter])}</Badge><Button size="sm" variant="ghost" onClick={() => { onMetricFilterChange?.("all"); setStockPage(0); }}>{t("Mostra tutti gli articoli")}</Button></div>}
 
         {/* Batch action bar */}
         {!readOnly && !isError && visibleSelectedIds.length > 0 && (
@@ -901,6 +941,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           </Card>
         )}
 
+        <div className={cn("min-w-0", sections.length > 0 && "2xl:grid 2xl:grid-cols-[13rem_minmax(0,1fr)] 2xl:gap-3")}>
+        {sections.length > 0 && <ColonnaZone zone={zoneInColonna} scelta={sectionFilter} onScegli={setSectionFilterWithReset} spostabile={!readOnly} />}
+        <div className="min-w-0 space-y-3">
         {/* Table */}
         {isLoading || (metricFilter === "incoming_7d" && arriviLoading) ? (
           <div className="text-center py-8 text-muted-foreground">{t("Caricamento...")}</div>
@@ -923,10 +966,10 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             <Card className="hidden md:block">
               <CardContent className="p-0">
                 <BarraScorrimentoOrizzontale contenitore={tableContainer} className="mx-4 mt-3" />
-                <Table wrapperRef={setTableContainer} className="warehouse-stock-table min-w-[860px]" wrapperClassName="max-h-[65vh]">
-                  <TableHeader className="sticky top-0 z-10 bg-slate-50">
+                <Table wrapperRef={setTableContainer} className="warehouse-stock-table min-w-[820px]" wrapperClassName="max-h-[65vh]">
+                  <TableHeader className="sticky top-0 z-10 bg-muted">
                     <TableRow className="[&>th]:h-9 [&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:text-xs">
-                      <TableHead className="sticky left-0 z-20 w-8 bg-slate-50">
+                      <TableHead className="sticky left-0 z-20 w-8 bg-muted">
                         <Checkbox
                           checked={allSelected ? true : visibleSelectedIds.length > 0 ? "indeterminate" : false}
                           onCheckedChange={toggleSelectAll}
@@ -934,19 +977,19 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
                           disabled={readOnly}
                         />
                       </TableHead>
-                      <TableHead className="sticky left-8 z-20 bg-slate-50 shadow-[1px_0_0_hsl(var(--border))]">{t("Articolo")}</TableHead>
-                      {optionalColumns.includes("code") && <TableHead>{t("Codice")}</TableHead>}
-                      {optionalColumns.includes("unit") && <TableHead>{t("Unità")}</TableHead>}
-                      {mostraMagazzino && <TableHead>{t("Magazzino")}</TableHead>}
-                      {sections.length > 0 && optionalColumns.includes("zone") && <TableHead>{t("Zona")}</TableHead>}
-                      <TableHead className="text-right">{t("Giacenza")}</TableHead>
-                      <TableHead className="text-right">{t("Impegnato")}</TableHead>
-                      <TableHead className="text-right">{t("Disponibile")}</TableHead>
-                      {optionalColumns.includes("incoming") && <TableHead className="text-right">{t("In arrivo")}</TableHead>}
-                      {optionalColumns.includes("threshold") && <TableHead className="text-right">{t("Scorta minima")}</TableHead>}
-                      {canViewCosts && optionalColumns.includes("unit_cost") && <TableHead className="text-right">{t("Costo unitario")}</TableHead>}
-                      {canViewCosts && optionalColumns.includes("total_value") && <TableHead className="text-right">{t("Valore totale")}</TableHead>}
-                      {optionalColumns.includes("supplier") && <TableHead>{t("Fornitore")}</TableHead>}
+                      {intestazione("name", "Articolo", false, "colonna-nome sticky left-8 z-20 bg-muted shadow-[1px_0_0_hsl(var(--border))]")}
+                      {optionalColumns.includes("code") && intestazione("code", "Codice")}
+                      {optionalColumns.includes("unit") && intestazione("unit", "Unità")}
+                      {mostraMagazzino && intestazione("warehouse", "Magazzino")}
+                      {sections.length > 0 && optionalColumns.includes("zone") && intestazione("zone", "Zona")}
+                      {intestazione("quantity", "Giacenza", true)}
+                      {intestazione("reserved", "Impegnato", true)}
+                      {intestazione("available", "Disponibile", true)}
+                      {optionalColumns.includes("incoming") && intestazione("incoming", "In arrivo", true)}
+                      {optionalColumns.includes("threshold") && intestazione("threshold", "Scorta minima", true)}
+                      {canViewCosts && optionalColumns.includes("unit_cost") && intestazione("unit_cost", "Costo unitario", true)}
+                      {canViewCosts && optionalColumns.includes("total_value") && intestazione("total_value", "Valore totale", true)}
+                      {optionalColumns.includes("supplier") && intestazione("supplier", "Fornitore")}
                       <TableHead>{t("Stato")}</TableHead>
                       <TableHead className="w-10"><span className="sr-only">{t("Azioni")}</span></TableHead>
                     </TableRow>
@@ -1041,6 +1084,9 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
             </div>
           </div>
         )}
+
+        </div>
+        </div>
 
         {/* Drag Overlay */}
         <DragOverlay dropAnimation={null}>
@@ -1190,15 +1236,11 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
               mode="lookup"
               contextLabel={t("Cerca articolo in giacenza")}
               onLookupFilter={(id) => {
-                // Filtra la tabella per nome articolo + toast con giacenza.
-                // È sufficiente come feedback visivo: la riga matching diventa
-                // l'unica visibile dopo il filter (no need di highlight extra).
+                // Chi inquadra un codice vuole sapere quanto ce n'è e per chi: si apre la scheda, e sotto resta l'elenco filtrato.
                 const item = stockItems.find((s) => s.id === id);
                 if (item) {
                   setSearchQueryWithReset(item.name);
-                  toast.success(t("Trovato: {name}", { name: String(item.name ?? "") }), {
-                    description: t("Giacenza attuale: {quantity}", { quantity: String(item.quantity ?? "") }),
-                  });
+                  setHistoryItem(item);
                 } else {
                   toast.warning(t("Articolo non visibile in questa pagina"), {
                     description: t("Probabilmente filtrato o paginato fuori vista."),
@@ -1222,7 +1264,7 @@ function WarehouseStockSession({ warehouseFilter = null, actionRequest = null, r
           )}
         </Suspense>
 
-        {reservation && !readOnly && <Suspense fallback={<p role="status">{t("Apertura prenotazione…")}</p>}><ReserveStockDialog items={stockItems} warehouseNames={Object.fromEntries(knownWarehouses.map((w) => [w.id, w.name]))} initialItem={reservation.item} onClose={() => setReservation(null)} /></Suspense>}
+        {reservation && !readOnly && <Suspense fallback={<p role="status">{t("Apertura prenotazione…")}</p>}><ReserveStockDialog items={stockItems} lettura={isLoading ? "in corso" : isError ? "fallita" : "pronta"} warehouseNames={Object.fromEntries(knownWarehouses.map((w) => [w.id, w.name]))} initialItem={reservation.item} onClose={() => setReservation(null)} /></Suspense>}
         {/* Carico rapido (MP2 P1a) */}
         <Suspense fallback={null}>
           {!readOnly && caricoOpen && (
@@ -1286,10 +1328,38 @@ function InArrivoNota({ inArrivo }: { inArrivo?: InArrivoArticolo }) {
       to={primo ? `/azienda/ordini-acquisto/${primo.id}` : "/azienda/ordini?tab=acquisto"}
       onClick={(e) => e.stopPropagation()}
       title={t("In arrivo da {elenco}", { elenco: String(elenco ?? "") })}
-      className="ms-1 inline-block text-[11px] font-medium text-blue-700 hover:underline"
+      className="ms-1 inline-block text-[11px] font-medium text-blue-700 hover:underline dark:text-blue-300"
     >
       +{inArrivo.ordini.length > 1 ? t("{quantita} in arrivo ({n} ordini)", { quantita: Number(inArrivo.quantita.toFixed(2)), n: inArrivo.ordini.length }) : t("{quantita} in arrivo", { quantita: Number(inArrivo.quantita.toFixed(2)) })}
     </Link>
+  );
+}
+
+/** Le azioni su un articolo: le stesse, con gli stessi nomi, dalla tabella e dal telefono. */
+function MenuArticolo({ item, etichetta, classe, readOnly, onHistory, onSerials, onReserve, onCarico, onScarico, onAudit, onTask, onEdit, onDelete }: {
+  item: StockItem; etichetta: string; classe: string; readOnly?: boolean; onReserve?: () => void;
+} & Record<"onHistory" | "onSerials" | "onCarico" | "onScarico" | "onAudit" | "onTask" | "onEdit" | "onDelete", () => void>) {
+  const t = useT();
+  return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className={cn("shrink-0", classe)} aria-label={etichetta}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="w-52">
+          <DropdownMenuLabel className="max-w-52 truncate">{item.name}</DropdownMenuLabel>
+          <DropdownMenuItem onClick={onHistory}><History className="mr-2 h-4 w-4" />{t("Dettaglio e storico")}</DropdownMenuItem>
+          {item.tracking_mode === "serialized" && <DropdownMenuItem onClick={onSerials}><Barcode className="mr-2 h-4 w-4" />{t("Vedi seriali")}</DropdownMenuItem>}
+          {!readOnly && <>
+            <DropdownMenuSeparator />
+            {onReserve && <DropdownMenuItem onClick={onReserve}><Package className="mr-2 h-4 w-4" />{t("Prenota per commessa")}</DropdownMenuItem>}
+            <DropdownMenuItem onClick={onCarico}><ArrowUpCircle className="mr-2 h-4 w-4" />{t("Carica articolo")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onScarico} disabled={Number(item.quantity) <= 0}><ArrowDownCircle className="mr-2 h-4 w-4" />{t("Preleva articolo")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onAudit}><ClipboardCheck className="mr-2 h-4 w-4" />{t("Conta / rettifica inventario")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onTask}><CheckSquare className="mr-2 h-4 w-4" />{t("Crea attività")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem>
+          </>}
+        </DropdownMenuContent>
+      </DropdownMenu>
   );
 }
 
@@ -1331,7 +1401,7 @@ const DraggableStockRow = memo(function DraggableStockRow({
           />
         )}
       </TableCell>
-      <TableCell className={"sticky left-8 z-10 bg-card shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted"}>
+      <TableCell className={"colonna-nome sticky left-8 z-10 bg-card shadow-[1px_0_0_hsl(var(--border))] group-hover:bg-muted"}>
         <div className="warehouse-stock-name flex items-center gap-1.5">
           {!readOnly && hasSections && <button type="button" className="shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing" aria-label={t("Trascina {name}", { name: String(item.name ?? "") })} {...listeners} {...attributes}><GripVertical className="h-3.5 w-3.5" /></button>}
           <button type="button" className="min-w-0 truncate text-left font-medium text-foreground hover:text-primary hover:underline" onClick={onHistory}
@@ -1374,30 +1444,12 @@ const DraggableStockRow = memo(function DraggableStockRow({
         {inArrivo && inArrivo.quantita > 0 ? <InArrivoNota inArrivo={inArrivo} /> : <span className="text-xs text-muted-foreground">—</span>}
       </TableCell>}
       {optionalColumns.includes("threshold") && <TableCell className="text-right tabular-nums text-muted-foreground">{item.min_stock_level ? formattaQuantitaMovimento(item.min_stock_level) : "—"}</TableCell>}
-      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.costo == null ? <span className="text-xs text-orange-800">{t("Da definire")}</span> : <>{notaProvvisorio}{formatCurrency(valore.costo)}</>}</TableCell>}
+      {canViewCosts && optionalColumns.includes("unit_cost") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.costo == null ? <span className="text-xs text-orange-800 dark:text-orange-300">{t("Da definire")}</span> : <>{notaProvvisorio}{formatCurrency(valore.costo)}</>}</TableCell>}
       {canViewCosts && optionalColumns.includes("total_value") && <TableCell className="whitespace-nowrap text-right tabular-nums">{valore.valore == null ? <span className="text-xs text-muted-foreground">{t("Da valorizzare")}</span> : <>{notaProvvisorio}{formatCurrency(valore.valore)}</>}</TableCell>}
       {optionalColumns.includes("supplier") && <TableCell className="max-w-[140px] truncate" title={supplierName}>{supplierName || <span className="text-muted-foreground">—</span>}</TableCell>}
-      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-orange-200 bg-orange-50 text-orange-800" : disponibile > 0 ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
+      <TableCell><Badge variant={isLow ? "outline" : "secondary"} className={cn("px-1.5 py-0 text-[11px] font-medium", isLow ? "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : disponibile > 0 ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300" : "bg-muted text-muted-foreground")}>{isLow ? t("Sotto scorta") : disponibile > 0 ? t("Disponibile") : t("Non disponibile")}</Badge></TableCell>
       <TableCell className="text-right">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={t("Azioni {name}", { name: String(item.name ?? "") })}><MoreVertical className="h-4 w-4" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="max-w-52 truncate">{item.name}</DropdownMenuLabel>
-              <DropdownMenuItem onClick={onHistory}><History className="mr-2 h-4 w-4" />{t("Dettaglio e storico")}</DropdownMenuItem>
-              {item.tracking_mode === "serialized" && <DropdownMenuItem onClick={onSerials}><Barcode className="mr-2 h-4 w-4" />{t("Vedi seriali")}</DropdownMenuItem>}
-              {!readOnly && <>
-                <DropdownMenuSeparator />
-                {onReserve && <DropdownMenuItem onClick={onReserve}><Package className="mr-2 h-4 w-4" />{t("Prenota per commessa")}</DropdownMenuItem>}
-                <DropdownMenuItem onClick={onCarico}><ArrowUpCircle className="mr-2 h-4 w-4" />{t("Carica articolo")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={onScarico} disabled={Number(item.quantity) <= 0}><ArrowDownCircle className="mr-2 h-4 w-4" />{t("Preleva articolo")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={onAudit}><ClipboardCheck className="mr-2 h-4 w-4" />{t("Conta / rettifica inventario")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={onTask}><CheckSquare className="mr-2 h-4 w-4" />{t("Crea attività")}</DropdownMenuItem>
-                <DropdownMenuItem onClick={onEdit}><Pencil className="mr-2 h-4 w-4" />{t("Modifica articolo")}</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive"><Trash2 className="mr-2 h-4 w-4" />{t("Elimina articolo")}</DropdownMenuItem>
-              </>}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <MenuArticolo {...{ item, onHistory, onSerials, onReserve, onCarico, onScarico, onAudit, onTask, onEdit, onDelete, readOnly }} etichetta={t("Azioni {name}", { name: String(item.name ?? "") })} classe="h-7 w-7" />
       </TableCell>
   </TableRow>
   );
@@ -1478,62 +1530,7 @@ const StockItemMobileCard = memo(function StockItemMobileCard({
           </p>
         )}
       </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-9 w-8 shrink-0" aria-label={t("Altre azioni: {name}", { name: String(item.name ?? "") })}>
-                <MoreVertical className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {!readOnly && (
-                <>
-                  {onReserve && <DropdownMenuItem onClick={onReserve}><Package className="mr-2 h-4 w-4" />{t("Prenota per commessa")}</DropdownMenuItem>}
-                <DropdownMenuItem onClick={onCarico}>
-                    <ArrowUpCircle className="h-4 w-4 mr-2 text-emerald-600" />
-                    {t("Carico")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onScarico} disabled={Number(item.quantity) <= 0}>
-                    <ArrowDownCircle className="h-4 w-4 mr-2 text-red-500" />
-                    {t("Scarico")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onEdit}>
-                    <Pencil className="h-4 w-4 mr-2" />
-                    {t("Modifica")}
-                  </DropdownMenuItem>
-                </>
-              )}
-              <DropdownMenuItem onClick={onHistory}>
-                <History className="h-4 w-4 mr-2 text-muted-foreground" />
-                {t("Storico")}
-              </DropdownMenuItem>
-              {!readOnly && (
-                <DropdownMenuItem onClick={onAudit}>
-                  <ClipboardCheck className="h-4 w-4 mr-2 text-muted-foreground" />
-                  {t("Inventario")}
-                </DropdownMenuItem>
-              )}
-              {item.tracking_mode === "serialized" && (
-                <DropdownMenuItem onClick={onSerials}>
-                  <Barcode className="h-4 w-4 mr-2 text-orange-600" />
-                  {t("Vedi seriali")}
-                </DropdownMenuItem>
-              )}
-              {!readOnly && (
-                <>
-                  <DropdownMenuItem onClick={onTask}>
-                    <CheckSquare className="h-4 w-4 mr-2 text-primary" />
-                    {t("Task")}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={onDelete} className="text-destructive focus:text-destructive">
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    {t("Elimina")}
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+      <MenuArticolo {...{ item, onHistory, onSerials, onReserve, onCarico, onScarico, onAudit, onTask, onEdit, onDelete, readOnly }} etichetta={t("Altre azioni: {name}", { name: String(item.name ?? "") })} classe="h-11 w-10" />
     </li>
   );
 });

@@ -31,7 +31,7 @@ import { Badge } from "@/components/ui/badge";
 import { toast } from "sonner";
 import { termineDiRicerca } from "@/lib/ricercaPostgrest";
 import { normalizzaUnita } from "@/lib/prezzario/confronto";
-import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, quantitaScritta, quantitaScrittaOZero } from "@/lib/magazzino/quantitaMovimento";
+import { aumentoAcquisto, daConfezioni, erroreQuantitaMovimento, formattaQuantitaMovimento, quantitaScritta, quantitaScrittaOZero } from "@/lib/magazzino/quantitaMovimento";
 import { quantitaLeggibile } from "@/lib/distinta/statoMateriale";
 import { formatCurrency } from "@/lib/formatters";
 import { numeroScritto, testoDelNumero } from "@/lib/parseDecimalIT";
@@ -519,6 +519,13 @@ export function ManualArticleAdder({ companyId, warehouseId, entries, onEntriesC
 
       {priceInvalid && <p role="alert" className="text-xs text-destructive">{tr("Inserisci un prezzo valido maggiore o uguale a zero.")}</p>}
       {quantityError && <p role="alert" className="text-xs text-destructive">{quantityError}</p>}
+      {pendingItem && !quantityError && (() => {
+        // Le righe già in lista contano: «ne resteranno» è alla fine del movimento, non dopo questa riga sola.
+        const inLista = entries.filter((e) => e.stockItemId === pendingItem.id).reduce((sum, e) => sum + e.quantity, 0);
+        const ora = incoming ? Number(pendingItem.quantity ?? 0) : availableFor(pendingItem);
+        const dopo = ora + (incoming ? 1 : -1) * (inLista + (quantitaScritta(pendingQty) ?? 0));
+        return <p role="status" className="text-xs text-muted-foreground">{incoming ? tr("Giacenza attuale:") : tr("Disponibile:")} <span className="tabular-nums">{formattaQuantitaMovimento(ora)}</span> → <strong className="font-semibold tabular-nums text-foreground">{formattaQuantitaMovimento(dopo)}</strong> {pendingItem.unita_misura}</p>;
+      })()}
       {isError && <p role="alert" className="text-sm text-destructive">{tr("Articoli non disponibili.")} <Button variant="link" onClick={() => void refetch()}>{tr("Riprova articoli")}</Button></p>}
       {showPurchasePrice && pendingItem && (
         <div className="flex items-center gap-2">
