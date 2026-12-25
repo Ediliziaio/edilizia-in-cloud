@@ -100,7 +100,7 @@ export function NumeroMetrica({ widget, esito }: Props) {
       valore={cifra(valore)}
       tono={soglie.fascia ? TONO_FASCIA[soglie.fascia] : "neutro"}
       to={letto ? urlMetrica(cfg.metric, permessi) : undefined}
-      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ")}
+      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : valore == null ? t("Importi non visibili con i tuoi permessi") : [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ")}
       variazione={prima != null && cfg.compareTo && direzione !== "neutra" && (!cfg.metric || confrontabile(cfg.metric))
         ? { pct: variazionePercentuale(valore, prima), piuEMeglio: direzione !== "su_male", nota: cfg.compareTo === "prev_year" ? t("Rispetto all'anno prima") : t("Rispetto al periodo prima") }
         : undefined}

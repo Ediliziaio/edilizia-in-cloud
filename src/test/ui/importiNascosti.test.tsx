@@ -8,7 +8,7 @@ import { GraficoEntrateUscite } from "@/components/charts/grafici/GraficoEntrate
 import { AndamentoAnno } from "@/components/cruscotto/economico/AndamentoAnno";
 import { SoldiInArrivo } from "@/components/cruscotto/economico/SoldiInArrivo";
 import { altriNumeri } from "@/components/cruscotto/economico/altriNumeri";
-import { RiquadroMetrica } from "@/components/dashboard/BloccoMetrica";
+import { NumeroMetrica, RiquadroMetrica } from "@/components/dashboard/BloccoMetrica";
 import { RiepilogoPeriodo } from "@/components/scadenzario/RiepilogoPeriodo";
 import { StrisciaMesi } from "@/components/scadenzario/StrisciaMesi";
 import { italiano } from "@/lib/campo/lingua/traduttore";
@@ -97,6 +97,22 @@ describe("Scadenzario", () => {
 });
 
 describe("Dashboard personali", () => {
+  it("un numero che non si può vedere è «—» col motivo; uno zero vero resta zero col suo periodo", () => {
+    const widget: DashboardWidget = { id: "w", type: "kpi_card", x: 0, y: 0, w: 3, h: 2, config: { metric: "revenue_total", title: "Venduto" } };
+    const esito = (value: number | null): ResolvedWidget => ({
+      status: "ok", value, breakdown: [],
+      meta: { metric_id: "revenue_total", aggregation: "sum", breakdown_dim: "none", period_from: null, period_to: null, generated_at: "2026-12-24T10:00:00Z" },
+    });
+    render(nel(<NumeroMetrica widget={widget} esito={esito(null)} />));
+    expect(screen.getByText("—")).toBeInTheDocument();
+    expect(screen.getByText(MOTIVO)).toBeInTheDocument();
+    senzaZeri();
+    cleanup();
+    render(nel(<NumeroMetrica widget={widget} esito={esito(0)} />));
+    expect(document.body.textContent).toMatch(/0(,00)?\s*€/);
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+  });
+
   it("un grafico di soli importi nascosti dice perché, non «nessun movimento»", () => {
     const widget: DashboardWidget = { id: "w", type: "chart_bar", x: 0, y: 0, w: 6, h: 4, config: { metric: "customers_top", breakdown: "customer", title: "Clienti" } };
     const esito: ResolvedWidget = {

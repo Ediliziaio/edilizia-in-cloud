@@ -14,7 +14,7 @@
 -- Le funzioni dietro il controllo commerciale hanno due copie, quella ufficiale e quella che gira coi permessi di chi
 -- chiama: si correggono tutte e due. Si cambia solo il pezzo indicato, sulla versione che c'è; se il pezzo non c'è una
 -- volta sola la migrazione si ferma e non cambia niente. Si può rilanciare: riconosce il lavoro già fatto.
--- Funziona prima e dopo `importi_varianti_protetti` e `scadenzario_fonti_lette_una_volta`, in attesa anche loro.
+-- Funziona prima e dopo `importi_varianti_colonne` e `scadenzario_fonti_lette_una_volta`, in attesa anche loro.
 --
 -- Per tornare indietro: supabase/rollback/20300129094000_totali_azienda_protetti.sql
 -- La prova: src/test/security/totaliAziendaProtetti.test.ts
