@@ -59,7 +59,9 @@ describe("Lingue dell'area operai (23/11/2026)", () => {
     // Ogni file dell'area operai che usa la lingua (più i componenti condivisi che il campo mostra).
     const cartelle = ["src/pages/campo", "src/components/campo", "src/components/calendar/mappa",
       // Editor del sopralluogo: l'operaio lo apre da /campo/sopralluoghi/:id.
-      "src/components/sopralluoghi", "src/components/surveys/engine"];
+      "src/components/sopralluoghi", "src/components/surveys/engine",
+      // La chat tra colleghi è la stessa in ufficio e in cantiere (/campo/chat).
+      "src/components/chat/interna"];
     const schermate = [
       // Anche le sottocartelle (es. src/pages/campo/subappaltatore).
       ...cartelle.flatMap(c => (readdirSync(c, { recursive: true }) as string[]).filter(f => f.endsWith(".tsx")).map(f => join(c, f))),
