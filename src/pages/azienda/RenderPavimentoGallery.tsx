@@ -94,9 +94,6 @@ export default function RenderPavimentoGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Pavimento")}
-      badgeLabel={t("Galleria pavimenti")}
-      title={t("Render pavimento salvati, con filtri per materiale, data e CRM.")}
-      description={t("Ritrova ogni proposta di pavimento con materiali, colori, autore e associazioni commerciali sempre visibili sulla card.")}
       backPath="/azienda/render/pavimento"
       newPath="/azienda/render/pavimento/new"
       items={items}
@@ -108,7 +105,6 @@ export default function RenderPavimentoGallery() {
       emptyDescription={t("I render pavimento completati appariranno qui.")}
       searchPlaceholder={t("Cerca pavimento, colore, posa, autore...")}
       emptyIcon={Grid3X3}
-      accentClassName="text-amber-600"
     />
   );
 }

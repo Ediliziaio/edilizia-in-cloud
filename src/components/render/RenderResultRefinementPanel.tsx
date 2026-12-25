@@ -27,6 +27,8 @@ interface RenderResultRefinementPanelProps {
   /** Riga piccola sotto i bottoni (es. «La prima correzione entro 10 minuti è inclusa»). */
   regenerateNote?: string;
   disabled?: boolean;
+  /** Solo richiesta e pulsanti, come da telefono: le scelte si rileggono già nel riepilogo. */
+  compatto?: boolean;
   maxItems?: number;
 }
 
@@ -124,6 +126,7 @@ export function RenderResultRefinementPanel({
   regenerateLabel: regenerateLabelProp,
   regenerateNote,
   disabled,
+  compatto,
   maxItems = 22,
 }: RenderResultRefinementPanelProps) {
   const t = useT();
@@ -141,15 +144,15 @@ export function RenderResultRefinementPanel({
   const suggestions=noteValue!==undefined&&onNoteChange&&<div className="flex flex-wrap gap-1">
     {["Schiarisci la finitura","Rendi la superficie più opaca","Mantieni i colori originali","Ripristina gli elementi sullo sfondo"].map(request=><Button key={request} type="button" size="sm" variant="outline" disabled={disabled||noteValue.includes(request)} onClick={()=>{
       remember([...history.slice(-9),noteValue])
-      onNoteChange([noteValue.trim(),request+". Lascia invariato il resto."].filter(Boolean).join(" "))}}>{request}</Button>)}
-    {history.length>0&&<Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={()=>{onNoteChange(history[history.length-1]);remember(history.slice(0,-1))}}>Annulla suggerimento</Button>}
+      onNoteChange([noteValue.trim(),request+". Lascia invariato il resto."].filter(Boolean).join(" "))}}>{t(request)}</Button>)}
+    {history.length>0&&<Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={()=>{onNoteChange(history[history.length-1]);remember(history.slice(0,-1))}}>{t("Annulla suggerimento")}</Button>}
   </div>
   // Telefono: resta solo la richiesta e il bottone, secondario rispetto a
   // «Manda al cliente». L'elenco delle scelte (nomi di campo tecnici, fino a
   // 22 riquadri) si rilegge dal computer.
-  if (isMobile) {
+  if (isMobile || compatto) {
     return (
-      <Card className="border-slate-200 bg-slate-50/60">
+      <Card className="shadow-none">
         <CardContent className="space-y-2 p-3">
           <div className="text-[13px] font-semibold">{t("Vuoi cambiare qualcosa?")}</div>
           {suggestions}
@@ -158,7 +161,7 @@ export function RenderResultRefinementPanel({
               value={noteValue}
               onChange={(event) => onNoteChange(event.target.value)}
               placeholder={t("Es. finitura più calda, il resto identico…")}
-              className="min-h-[88px] bg-white placeholder:text-[13px]"
+              className="min-h-[88px] placeholder:text-[13px]"
               disabled={disabled}
             />
           )}

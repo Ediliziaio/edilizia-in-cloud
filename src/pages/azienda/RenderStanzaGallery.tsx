@@ -99,9 +99,6 @@ export default function RenderStanzaGallery() {
   return (
     <RenderUnifiedGallery
       moduleName={t("Stanza")}
-      badgeLabel={t("Galleria stanza")}
-      title={t("Render interni salvati, leggibili e collegati al CRM.")}
-      description={t("Gestisci i restyling stanza con filtri per stile, data, autore, contatto e opportunita, mantenendo chiaro cosa e stato generato.")}
       backPath="/azienda/render/stanza"
       newPath="/azienda/render/stanza/new"
       items={items}
@@ -113,7 +110,6 @@ export default function RenderStanzaGallery() {
       emptyDescription={t("I render stanza completati appariranno qui.")}
       searchPlaceholder={t("Cerca stanza, stile, autore, contatto...")}
       emptyIcon={Sofa}
-      accentClassName="text-purple-600"
     />
   );
 }

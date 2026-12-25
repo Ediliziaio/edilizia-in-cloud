@@ -10,6 +10,7 @@
  * esAR ed esPE non si elencano: partono da `es` con le sole voci che cambiano, quindi una frase che manca in
  * spagnolo manca anche a loro ed è `es` a segnalarla.
  */
+import { photoTargets } from "../../../shared/render-quality/regions";
 import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import ro from "@/lib/campo/lingua/dizionari/ro?dizionario";
@@ -160,6 +161,21 @@ it("voce del conto economico del cantiere per conto di costo: tutte le frasi son
 
 it("conferma della prima nota paghe: l'avviso del mese fuori dal giornale è tradotto", () => {
   expect(frasiSenzaTraduzione(["src/components/personale/AvvisoMeseEscluso.tsx"])).toEqual([]);
+});
+
+it("render: fasi, sezioni, scelte e zone passate per variabile sono tradotte", () => {
+  const frasi = new Set([
+    ...Object.values(photoTargets).flat(),
+    "Schiarisci la finitura", "Rendi la superficie più opaca", "Mantieni i colori originali", "Ripristina gli elementi sullo sfondo",
+  ]);
+  const raccogli = (file: string, campi: string) => {
+    for (const m of readFileSync(file, "utf8").matchAll(new RegExp(`\\b(?:${campi}): "([^"]+)"`, "g"))) frasi.add(m[1]);
+  };
+  raccogli("src/components/render/guscio/GuscioRender.tsx", "nome");
+  raccogli("src/pages/azienda/RenderNewV2.tsx", "nome");
+  for (const m of ["bagno/opzioniBagno", "bagno/sezioniBagno", "facciata/opzioniFacciata", "facciata/sezioniFacciata"]) raccogli(`src/components/render-${m}.ts`, "nome|label|hint");
+  expect(frasi.size).toBeGreaterThan(100);
+  expect([...frasi].filter((f) => Object.values(LINGUE_UFFICIO).some((d) => !(f in d)))).toEqual([]);
 });
 
 it("prima nota paghe a cinque passi: tutte le frasi, anche quelle passate per variabile, sono tradotte", async () => {
@@ -2948,6 +2964,14 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/serramenti/SerramentiLivePreviewPanel.tsx",
   ],
   "Altro — R17": [
+    "src/components/render-bagno/opzioniBagno.ts",
+    "src/components/render-bagno/sezioniBagno.ts",
+    "src/components/render-facciata/opzioniFacciata.ts",
+    "src/components/render-facciata/sezioniFacciata.ts",
+    "src/components/render/ZoneFoto.tsx",
+    "src/components/render/guscio/EsitoRender.tsx",
+    "src/components/render/guscio/FotoRender.tsx",
+    "src/components/render/guscio/GuscioRender.tsx",
     "src/components/render/MandaRenderMobile.tsx",
     "src/components/render/QualitaRender.tsx",
     "src/components/render/QuoteRenderPicker.tsx",

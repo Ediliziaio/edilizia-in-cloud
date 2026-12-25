@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
-import { RICERCA_BARRA, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
@@ -145,6 +146,7 @@ export function RenderArchivePanel({
     filters.project !== "all",
   ].filter(Boolean).length;
   const hasFilters = !!filters.search || advancedCount > 0;
+  const archivioVuoto = !isLoading && !error && !items.length && !hasMore && !hasFilters;
   const [advancedOpen, setAdvancedOpen] = useState(advancedCount > 0);
   const advancedId = useId();
   const needsWholeHistory =
@@ -270,13 +272,12 @@ export function RenderArchivePanel({
   return (
     <section
       ref={section}
-      className="scroll-mt-24 space-y-3"
+      className="scroll-mt-24 space-y-2.5"
       aria-label={title}
       aria-busy={isLoading}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <h2 className="self-center text-lg font-semibold tracking-tight">{title}</h2>
-        <div className="flex items-center gap-2">
+      <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+      <BarraElenco label={t("Ricerca e filtri dei render")} classeFiltri="max-sm:flex-wrap" destra={<>
           <Button
             variant="ghost"
             size="icon"
@@ -292,7 +293,7 @@ export function RenderArchivePanel({
           <div
             role="group"
             aria-label={t("Visualizzazione dei render")}
-            className="flex rounded-lg border p-1"
+            className="flex rounded-lg border p-px"
           >
             {(
               [
@@ -319,12 +320,11 @@ export function RenderArchivePanel({
               </Button>
             ))}
           </div>
-        </div>
-      </div>
+        </>}>
       <div
         role="group"
         aria-label={t("Stato dei render")}
-        className="flex gap-1 overflow-x-auto rounded-lg bg-muted/60 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="flex min-w-0 max-w-full gap-0.5 overflow-x-auto rounded-lg bg-muted/60 p-0.5 max-sm:w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {[
           ...states,
@@ -349,12 +349,12 @@ export function RenderArchivePanel({
               aria-label={`${t(label)} ${count}`}
               aria-pressed={filters.status === id}
               onClick={() => change({ status: id })}
-              className={`h-8 shrink-0 gap-1 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm ${filters.status === id ? "bg-card font-semibold text-primary shadow-sm hover:bg-card" : "text-muted-foreground"}`}
+              className={`h-7 shrink-0 gap-1 px-2 text-xs ${filters.status === id ? "border-transparent bg-orange-50 font-semibold text-[color:var(--blu)] hover:bg-orange-50 dark:bg-orange-500/15 dark:text-white" : "text-muted-foreground"}`}
             >
               <span className="sm:hidden">{t(short || label)}</span>
               <span className="hidden sm:inline">{t(label)}</span>
               <span
-                className={`rounded px-0.5 py-0.5 text-[11px] tabular-nums sm:px-1.5 ${filters.status === id ? "bg-primary/10 text-primary" : "bg-background/75"}`}
+                className={`rounded px-0.5 py-0.5 text-[11px] tabular-nums sm:px-1.5 ${filters.status === id ? "text-orange-700 dark:text-orange-300" : ""}`}
               >
                 {count}
               </span>
@@ -362,8 +362,9 @@ export function RenderArchivePanel({
           );
         })}
       </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+        {/* Senza neanche un render non c'è niente da cercare. */}
+        {!archivioVuoto && <>
+        <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input
             aria-label={t("Cerca nei render recenti")}
@@ -402,7 +403,8 @@ export function RenderArchivePanel({
             <span className="hidden sm:inline">{t("Azzera")}</span>
           </Button>
         )}
-      </div>
+        </>}
+      </BarraElenco>
       <div id={advancedId} hidden={!advancedOpen} className="rounded-xl border bg-card p-3 sm:p-4">
         <div className="grid gap-3 sm:grid-cols-3">
           {modules.length > 1 && (
@@ -495,7 +497,7 @@ export function RenderArchivePanel({
         )}
       </div>
       {stale > 0 && (
-        <div className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+        <div className="flex items-center gap-3 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-200">
           <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
           <div className="flex-1">
             <p>
@@ -547,8 +549,8 @@ export function RenderArchivePanel({
         </div>
       )}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {[1, 2, 3].map((item) => (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((item) => (
             <Skeleton key={item} className="aspect-[4/3] rounded-xl" />
           ))}
         </div>
@@ -566,18 +568,13 @@ export function RenderArchivePanel({
           </Button>
         </div>
       ) : !items.length && !hasMore ? (
-        <div className="rounded-xl border border-dashed py-14 text-center">
-          <ImageIcon className="mx-auto mb-3 h-9 w-9 text-muted-foreground/50" />
-          <h3 className="font-semibold">{t("Il tuo primo render parte da qui")}</h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {t("Scegli l’ambiente o l’intervento da visualizzare.")}
-          </p>
-          {onNewRender && (
-            <Button className="mt-4 gap-2" onClick={onNewRender}>
-              <Plus className="h-4 w-4" />
-              {t("Nuovo render")}
-            </Button>
-          )}
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed px-4 py-5">
+          <ImageIcon className="h-6 w-6 shrink-0 text-muted-foreground/60" aria-hidden="true" />
+          <div className="min-w-0 flex-1">
+            <h3 className="text-sm font-semibold">{t("Il tuo primo render parte da qui")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Scegli l’ambiente o l’intervento da visualizzare.")}</p>
+          </div>
+          {onNewRender && <Button variant="outline" size="sm" onClick={onNewRender}><Plus />{t("Nuovo render")}</Button>}
         </div>
       ) : !filtered.length ? (
         <div className="rounded-xl border py-12 text-center">
@@ -657,7 +654,7 @@ export function RenderArchivePanel({
                             {t(variants.length === 1 ? "{stanza} · versione {versione} · {n} render" : "{stanza} · versione {versione} · {n} render in questa pagina", { stanza: variants[0].planOrigin.roomName, versione: String(variants[0].planOrigin.version ?? ""), n: variants.length })}
                           </p>
                         )}
-                        <div className="grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                        <div className="grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                           {cards(variants, true)}
                         </div>
                       </div>
@@ -671,7 +668,7 @@ export function RenderArchivePanel({
               className={
                 filters.view === "list"
                   ? "space-y-3"
-                  : "grid items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-3"
+                  : "grid items-stretch gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
               }
             >
               {cards(visible)}
@@ -705,7 +702,7 @@ export function RenderArchivePanel({
           )}
         </>
       )}
-      {!isLoading && !error && (
+      {!isLoading && !error && !archivioVuoto && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-xs text-muted-foreground">
           <p>
             {hasMore

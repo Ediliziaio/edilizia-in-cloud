@@ -1,5 +1,7 @@
 import { colourContour } from "@/lib/render/colourContour";
 import { useState, useCallback, useRef } from "react";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { cn } from "@/lib/utils";
 import {
   photoTargets,
   readBoxes,
@@ -66,7 +68,10 @@ export function ZoneFoto({
   onChange,
   history,
   disabled,
+  grande,
 }: {
+  /** La foto occupa tutta la colonna, senza riquadro intorno. */
+  grande?: boolean;
   moduleId?: string;
   url: string;
   zones?: RenderBox[];
@@ -79,6 +84,7 @@ export function ZoneFoto({
   };
   disabled: boolean;
 }) {
+  const t = useT();
   const targets = moduleId ? photoTargets[moduleId] : undefined;
   const [target, choose] = useState("");
   const boxes = readBoxes(zones);
@@ -132,16 +138,16 @@ export function ZoneFoto({
         );
         if (points.length < 3) {
           notify(
-            "Area troppo piccola. Aumenta la tolleranza o scegli un altro punto.",
+            t("Area troppo piccola. Aumenta la tolleranza o scegli un altro punto."),
           );
           return;
         }
         draw(points);
         enable(false);
-        notify("Verifica il contorno proposto, poi confermalo o riprova.");
+        notify(t("Verifica il contorno proposto, poi confermalo o riprova."));
       } catch {
         enable(false);
-        notify("Foto non leggibile per colore. Disegna il contorno a mano.");
+        notify(t("Foto non leggibile per colore. Disegna il contorno a mano."));
       }
       return;
     }
@@ -168,18 +174,18 @@ export function ZoneFoto({
     clearDraft();
   };
   return (
-    <div className="space-y-3 rounded-xl border bg-card p-3">
+    <div className={grande ? "flex flex-col gap-2" : "space-y-3 rounded-xl border bg-card p-3"}>
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className="mr-auto rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground"
+          className="mr-auto rounded-lg border bg-card px-3 py-2 text-sm font-medium hover:bg-muted"
           aria-expanded={active}
           onClick={() => {
             toggle(!active);
             clearDraft();
           }}
         >
-          {active ? "Chiudi selezione" : "Zone sulla foto"} · {boxes.length}
+          {active ? t("Chiudi selezione") : t("Zone sulla foto")} · {boxes.length}
         </button>
         <button
           type="button"
@@ -190,7 +196,7 @@ export function ZoneFoto({
             history.undo();
           }}
         >
-          Annulla modifica
+          {t("Annulla modifica")}
         </button>
         <button
           type="button"
@@ -201,7 +207,7 @@ export function ZoneFoto({
             history.redo();
           }}
         >
-          Ripristina
+          {t("Ripristina")}
         </button>
       </div>
       {active && (
@@ -225,22 +231,22 @@ export function ZoneFoto({
                   clearDraft();
                 }}
               >
-                {k === "edit" ? "Modifica solo qui" : "Conserva"}
+                {k === "edit" ? t("Modifica solo qui") : t("Conserva")}
               </button>
             ))}
           </div>
           {targets && (
             <label className="flex flex-wrap items-center gap-2 text-sm">
-              Elemento della zona
+              {t("Elemento della zona")}
               <select
                 className="max-w-full rounded-lg border bg-background p-2"
                 value={target}
                 disabled={disabled}
                 onChange={(e) => choose(e.target.value)}
               >
-                <option value="">Intera area</option>
-                {targets.map((t) => (
-                  <option key={t}>{t}</option>
+                <option value="">{t("Intera area")}</option>
+                {targets.map((nome) => (
+                  <option key={nome} value={nome}>{t(nome)}</option>
                 ))}
               </select>
             </label>
@@ -256,7 +262,7 @@ export function ZoneFoto({
                 clearDraft();
               }}
             >
-              {polygon ? "Usa rettangolo" : "Disegna contorno"}
+              {polygon ? t("Usa rettangolo") : t("Disegna contorno")}
             </button>
             <button
               type="button"
@@ -269,11 +275,11 @@ export function ZoneFoto({
                 enable(!assist);
               }}
             >
-              {assist ? "Selezione manuale" : "Proponi per colore"}
+              {assist ? t("Selezione manuale") : t("Proponi per colore")}
             </button>
             {assist && (
               <label className="flex items-center gap-2">
-                Tolleranza {tolerance}
+                {t("Tolleranza {n}", { n: tolerance })}
                 <input
                   type="range"
                   min="5"
@@ -294,7 +300,7 @@ export function ZoneFoto({
                     draw(vertices.slice(0, -1));
                   }}
                 >
-                  Rimuovi punto
+                  {t("Rimuovi punto")}
                 </button>
                 <button
                   type="button"
@@ -304,7 +310,7 @@ export function ZoneFoto({
                   }
                   onClick={closeContour}
                 >
-                  Chiudi contorno ({vertices.length}/32)
+                  {t("Chiudi contorno ({n}/32)", { n: vertices.length })}
                 </button>
               </>
             )}
@@ -312,21 +318,21 @@ export function ZoneFoto({
           <p className="text-sm" aria-live="polite">
             {message ||
               (assist
-                ? "Tocca il centro di una superficie uniforme. Le ombre possono interrompere il contorno."
+                ? t("Tocca il centro di una superficie uniforme. Le ombre possono interrompere il contorno.")
                 : boxes.length >= 6
-                  ? "Sei zone selezionate. Elimina una zona per aggiungerne un’altra."
+                  ? t("Sei zone selezionate. Elimina una zona per aggiungerne un’altra.")
                   : polygon
-                    ? "Segui il bordo con almeno tre punti senza incrociare i lati. Esc per ricominciare."
+                    ? t("Segui il bordo con almeno tre punti senza incrociare i lati. Esc per ricominciare.")
                     : start
-                      ? "Seleziona l’angolo opposto."
-                      : "Scegli il primo angolo sulla foto. Puoi usare le frecce e Invio.")}
+                      ? t("Seleziona l’angolo opposto.")
+                      : t("Scegli il primo angolo sulla foto. Puoi usare le frecce e Invio."))}
           </p>
         </>
       )}
       <button
         type="button"
-        className="relative mx-auto block max-w-full overflow-hidden rounded-lg enabled:cursor-crosshair focus-visible:ring-2"
-        aria-label="Seleziona un angolo della zona"
+        className={cn("relative mx-auto block max-w-full overflow-hidden rounded-lg enabled:cursor-crosshair focus-visible:ring-2", grande && "-order-1 rounded-xl")}
+        aria-label={t("Seleziona un angolo della zona")}
         disabled={disabled || !active || boxes.length >= 6}
         onClick={(e) => {
           if (!e.detail) {
@@ -384,11 +390,13 @@ export function ZoneFoto({
           ref={image}
           src={url}
           draggable={false}
-          alt="Foto caricata"
+          alt={t("Foto caricata")}
           className={
-            active
-              ? "block max-h-[60dvh] max-w-full"
-              : "block max-h-56 max-w-full"
+            grande
+              ? "block max-h-[36dvh] max-w-full md:max-h-[64dvh]"
+              : active
+                ? "block max-h-[60dvh] max-w-full"
+                : "block max-h-56 max-w-full"
           }
         />
         <svg
@@ -424,7 +432,7 @@ export function ZoneFoto({
           <polyline
             points={vertices.map((p) => p.x + "," + p.y).join(" ")}
             fill="none"
-            stroke="#fbbf24"
+            stroke="#f97316"
             strokeWidth=".6"
           />
           {vertices.map((p, i) => (
@@ -476,7 +484,7 @@ export function ZoneFoto({
         <div className="flex flex-wrap gap-2">
           {start && (
             <button type="button" onClick={() => point(null)}>
-              Annulla punto
+              {t("Annulla punto")}
             </button>
           )}
           {boxes.map((b, i) => (
@@ -490,16 +498,15 @@ export function ZoneFoto({
                 onChange(boxes.filter((_, j) => i !== j));
               }}
             >
-              Rimuovi {i + 1} · {b.kind === "keep" ? "Conserva" : "Modifica"}
-              {b.target && " · " + b.target}
+              {t("Rimuovi zona {n}", { n: i + 1 })} · {b.kind === "keep" ? t("Conserva") : t("Modifica")}
+              {b.target && " · " + t(b.target)}
             </button>
           ))}
         </div>
       )}
       {(active || boxes.length > 0) && (
         <p className="text-xs text-muted-foreground">
-          Le zone guidano l’AI e il controllo del risultato. Le zone da
-          conservare hanno precedenza. Verifica i bordi prima di condividere.
+          {t("Le zone guidano l’AI e il controllo del risultato. Le zone da conservare hanno precedenza. Verifica i bordi prima di condividere.")}
         </p>
       )}
     </div>
