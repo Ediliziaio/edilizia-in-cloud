@@ -82783,6 +82783,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "Nuk arrij të lexoj kantieret e tua. Provo përsëri.",
   "Programma del {data}": "Programi i datës {data}",
   "si apre il giorno del lavoro": "hapet ditën e punës",
+  "l'ufficio non l'ha ancora aperto": "zyra nuk e ka hapur ende",
   "Due lavori alla stessa ora: senti l'ufficio.": "Dy punë në të njëjtën orë: pyet zyrën.",
   "Doveva essere già finito: senti l'ufficio.": "Duhej të kishte mbaruar: pyet zyrën.",
   "Vedi altri {n}": "Shiko edhe {n}",

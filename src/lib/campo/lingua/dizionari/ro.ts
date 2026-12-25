@@ -82803,6 +82803,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "Nu pot citi șantierele tale. Încearcă din nou.",
   "Programma del {data}": "Programul din {data}",
   "si apre il giorno del lavoro": "se deschide în ziua lucrării",
+  "l'ufficio non l'ha ancora aperto": "biroul nu l-a deschis încă",
   "Due lavori alla stessa ora: senti l'ufficio.": "Două lucrări la aceeași oră: sună la birou.",
   "Doveva essere già finito: senti l'ufficio.": "Trebuia să fie deja gata: sună la birou.",
   "Vedi altri {n}": "Vezi încă {n}",

@@ -82521,6 +82521,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "No puedo leer tus obras. Prueba otra vez.",
   "Programma del {data}": "Programa del {data}",
   "si apre il giorno del lavoro": "se abre el día del trabajo",
+  "l'ufficio non l'ha ancora aperto": "la oficina aún no la ha abierto",
   "Due lavori alla stessa ora: senti l'ufficio.": "Dos trabajos a la misma hora: pregunta a la oficina.",
   "Doveva essere già finito: senti l'ufficio.": "Ya debería estar terminado: pregunta a la oficina.",
   "Vedi altri {n}": "Ver {n} más",

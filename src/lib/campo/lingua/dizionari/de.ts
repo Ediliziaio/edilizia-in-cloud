@@ -82521,6 +82521,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "Deine Baustellen konnten nicht geladen werden. Versuch es noch einmal.",
   "Programma del {data}": "Programm vom {data}",
   "si apre il giorno del lavoro": "öffnet am Arbeitstag",
+  "l'ufficio non l'ha ancora aperto": "vom Büro noch nicht freigegeben",
   "Due lavori alla stessa ora: senti l'ufficio.": "Zwei Arbeiten zur selben Zeit: Frag im Büro nach.",
   "Doveva essere già finito: senti l'ufficio.": "Sollte schon fertig sein: Frag im Büro nach.",
   "Vedi altri {n}": "{n} weitere anzeigen",

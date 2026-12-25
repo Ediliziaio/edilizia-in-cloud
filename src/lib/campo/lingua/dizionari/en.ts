@@ -82521,6 +82521,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "Can't load your sites. Try again.",
   "Programma del {data}": "Schedule for {data}",
   "si apre il giorno del lavoro": "opens on the day of the job",
+  "l'ufficio non l'ha ancora aperto": "the office hasn't opened it yet",
   "Due lavori alla stessa ora: senti l'ufficio.": "Two jobs at the same time: check with the office.",
   "Doveva essere già finito: senti l'ufficio.": "Should be finished already: check with the office.",
   "Vedi altri {n}": "Show {n} more",

@@ -45,7 +45,7 @@ function ElencoTelefono({ fallback, vista, giorno, onVista }: { fallback: ReactN
           <span className="min-w-0 flex-1">
             <span dir="auto" className="block text-[15px] font-semibold leading-snug">{c.titolo}</span>
             {c.indirizzo && <span className="mt-0.5 flex items-start gap-1 text-[13px] text-muted-foreground"><MapPin className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" /><span dir="auto">{c.indirizzo}</span></span>}
-            <span className="mt-0.5 block text-[13px] text-muted-foreground">{c.codice}{c.giorni[0] && ` · ${t('dal {data}', { data: data(c.giorni[0], { day: 'numeric', month: 'short' }) })}`}{!c.accessibile_oggi && ` · ${t('si apre il giorno del lavoro')}`}</span>
+            <span className="mt-0.5 block text-[13px] text-muted-foreground">{c.codice}{c.giorni[0] && ` · ${t('dal {data}', { data: data(c.giorni[0], { day: 'numeric', month: 'short' }) })}`}{!c.accessibile_oggi && ` · ${vista === 'oggi' ? t("l'ufficio non l'ha ancora aperto") : t('si apre il giorno del lavoro')}`}</span>
             {(c.in_ritardo || c.sovrapposizione) && <span className="mt-1 block text-[13px] text-orange-800 dark:text-orange-300">{c.sovrapposizione ? t("Due lavori alla stessa ora: senti l'ufficio.") : t("Doveva essere già finito: senti l'ufficio.")}</span>}
           </span>
           {c.accessibile_oggi && <ChevronRight className="mt-1 size-5 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}

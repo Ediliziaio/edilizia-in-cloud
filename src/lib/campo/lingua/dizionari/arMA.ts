@@ -82521,6 +82521,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "ما قدرتش نقرا الشانطيات ديالك. عاود.",
   "Programma del {data}": "البرنامج ديال {data}",
   "si apre il giorno del lavoro": "كيتحل نهار الخدمة",
+  "l'ufficio non l'ha ancora aperto": "المكتب مازال ما فتحوش",
   "Due lavori alla stessa ora: senti l'ufficio.": "جوج خدمات فنفس الوقت: سول المكتب.",
   "Doveva essere già finito: senti l'ufficio.": "كان خاصو يكون سالا: سول المكتب.",
   "Vedi altri {n}": "شوف {n} خرين",

@@ -82521,6 +82521,7 @@ const dizionario: Dizionario = {
   "Non riesco a leggere i tuoi cantieri. Riprova.": "Impossible de lire tes chantiers. Réessaie.",
   "Programma del {data}": "Programme du {data}",
   "si apre il giorno del lavoro": "s'ouvre le jour du travail",
+  "l'ufficio non l'ha ancora aperto": "pas encore ouvert par le bureau",
   "Due lavori alla stessa ora: senti l'ufficio.": "Deux travaux à la même heure : appelle le bureau.",
   "Doveva essere già finito: senti l'ufficio.": "Aurait dû être fini : appelle le bureau.",
   "Vedi altri {n}": "Voir {n} autres",
