@@ -70,19 +70,6 @@ const PERSONA_LABELS: Record<string, string> = {
   brain: "Brain Aziendale",
 };
 
-const AREA_EMOJI: Record<string, string> = {
-  finance: "💰",
-  operations: "🏗️",
-  sales: "🎯",
-  marketing: "📣",
-  hr: "👥",
-  compliance: "🛡️",
-  fiscal: "🧾",
-  client: "🤝",
-  tech: "💻",
-  strategic: "🧠",
-};
-
 const AREA_LABELS: Record<string, string> = {
   finance: "Finanza",
   operations: "Operatività",
@@ -111,7 +98,7 @@ export function AiMessageMetaTop({ meta }: { meta?: AiMeta }) {
   return (
     <div className="mb-1.5 space-y-1.5">
       {showReview && (
-        <div className="flex items-start gap-1.5 px-2 py-1.5 bg-amber-50 border border-amber-200 rounded-md text-[11px] text-amber-900">
+        <div className="flex items-start gap-1.5 px-2 py-1.5 bg-orange-50 border border-orange-200 rounded-md text-xs text-orange-900">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
           <span>
             <strong>{t("Da verificare prima di agire")}</strong> {t("— confrontati con il responsabile dell’area.")}
@@ -119,7 +106,7 @@ export function AiMessageMetaTop({ meta }: { meta?: AiMeta }) {
         </div>
       )}
       {showLowConf && (
-        <div className="flex items-start gap-1.5 px-2 py-1 bg-orange-50 border border-orange-200 rounded-md text-[11px] text-orange-800">
+        <div className="flex items-start gap-1.5 px-2 py-1 bg-orange-50 border border-orange-200 rounded-md text-xs text-orange-800">
           <Sparkles className="h-3 w-3 shrink-0 mt-0.5" />
           <span>
             <strong>{t("Risposta incerta")}</strong> {t("— verifica i dati prima di usarla.")}
@@ -127,7 +114,7 @@ export function AiMessageMetaTop({ meta }: { meta?: AiMeta }) {
         </div>
       )}
       {showCouncil && (
-        <Badge variant="outline" className="text-[10px] border-purple-300 text-purple-700 bg-purple-50">
+        <Badge variant="outline" className="text-[10px] border-slate-300 text-slate-700 bg-white">
           <Users className="h-3 w-3 mr-1" />
           {t("Analisi multi-area · {n} aree", { n: councilAreasCount })}
         </Badge>
@@ -164,7 +151,7 @@ export function AiMessageMetaBottom({
               type="button"
               onClick={() => onAskFollowup?.(q)}
               // tap-compact: su mobile la regola dei 44px le gonfiava a pillole alte.
-              className="min-h-8 max-w-full break-words px-2.5 py-1.5 text-left text-xs leading-snug rounded-lg bg-orange-50 border border-orange-200 text-orange-700 hover:bg-orange-100 hover:border-orange-300 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-orange-500"
+              className="min-h-8 max-w-full break-words px-2.5 py-1.5 text-left text-xs leading-snug rounded-lg bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 hover:border-slate-400 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600"
             >
               {q}
             </button>
@@ -179,19 +166,19 @@ function CouncilExpandable({ subOutputs }: { subOutputs: CouncilSubOutput[] }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
-    <div className="border border-purple-200 bg-purple-50/30 rounded-lg overflow-hidden">
+    <div className="border border-slate-200 bg-white rounded-lg overflow-hidden">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="w-full flex items-center justify-between px-2.5 py-1.5 hover:bg-purple-100/50 transition-colors"
+        className="w-full flex items-center justify-between px-2.5 py-1.5 hover:bg-slate-50 transition-colors"
       >
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-purple-700">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700">
           <Brain className="h-3.5 w-3.5" />
           {t("Vedi dettagli per area ({n})", { n: subOutputs.length })}
         </span>
         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={{ duration: 0.2 }}>
-          <ChevronDown className="h-4 w-4 text-purple-600" />
+          <ChevronDown className="h-4 w-4 text-slate-500" />
         </motion.span>
       </button>
       <AnimatePresence initial={false}>
@@ -205,10 +192,10 @@ function CouncilExpandable({ subOutputs }: { subOutputs: CouncilSubOutput[] }) {
           >
             <div className="px-2.5 pb-2.5 pt-1 space-y-2">
               {subOutputs.map((s, i) => (
-                <div key={i} className="bg-white border border-purple-100 rounded-md p-2">
+                <div key={i} className="bg-white border border-slate-200 rounded-md p-2">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[11px] font-semibold text-purple-700">
-                      {AREA_EMOJI[s.area] ?? "•"} {AREA_LABELS[s.area] ? t(AREA_LABELS[s.area]) : PERSONA_LABELS[s.persona_key] ? t(PERSONA_LABELS[s.persona_key]) : s.area}
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      {AREA_LABELS[s.area] ? t(AREA_LABELS[s.area]) : PERSONA_LABELS[s.persona_key] ? t(PERSONA_LABELS[s.persona_key]) : s.area}
                       <span className="text-[10px] text-slate-400 font-normal ml-1.5">
                         ({s.area})
                       </span>

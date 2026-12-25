@@ -16,7 +16,7 @@ import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessag
  *     player audio).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useSilvioPageContext } from "@/hooks/useSilvioPageContext";
 import { useSilvioContextLabel } from "@/hooks/useSilvioContextLabel";
 import { useSilvioChatScroll } from "@/hooks/useSilvioChatScroll";
@@ -36,7 +36,7 @@ import {
   Send,
   Loader2,
   Brain,
-  User as UserIcon,
+  Users,
   ExternalLink,
   Sparkles,
   Paperclip,
@@ -50,7 +50,6 @@ import {
   FileType,
   File as FileIcon,
   Plus,
-  Zap,
   Smile,
   // 🆕 Quick actions
   Wallet,
@@ -61,6 +60,7 @@ import {
   MoreVertical,
   Trash2,
   ArrowDown,
+  History,
 } from "lucide-react";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
 import {
@@ -86,7 +86,13 @@ import { type ChatMarkdownSource } from "@/components/ui/ChatMarkdown";
 import { SilvioAnswer } from "./SilvioAnswer";
 import { SilvioRequestStatus, type SilvioRequestPhase } from "./SilvioRequestStatus";
 import { SilvioContextBar } from "./SilvioContextBar";
-import { silvioContextSuggestions } from "@/lib/silvio/contextSuggestions";
+import { SilvioActionsBar } from "./SilvioActionsBar";
+import { SilvioEsempi } from "./SilvioEsempi";
+import { SilvioErroreInvio, type ErroreInvioSilvio } from "./SilvioErroreInvio";
+import { useAreaVisibile } from "@/hooks/useAreaVisibile";
+import { sottoLarghezza } from "@/hooks/useSottoLarghezza";
+import { erroreConCodice, erroreDefinitivo, humanizeSilvioError } from "@/lib/silvio/erroreLeggibile";
+import { cn } from "@/lib/utils";
 import { AiMessageMetaTop, AiMessageMetaBottom, type AiMeta } from "@/components/silvio/AiMessageMeta";
 
 const SILVIO_SENDER_ID_AZIENDA = "00000000-0000-0000-0000-000000000002";
@@ -272,6 +278,15 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   const modeCfg = MODE_CONFIG[mode];
   const silvioSenderId = modeCfg.senderId;
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  // Un link nella risposta o una voce del menu apre un'altra pagina: la finestra non deve coprirla.
+  const paginaAperta = useRef(pathname);
+  useEffect(() => {
+    if (paginaAperta.current === pathname) return;
+    paginaAperta.current = pathname;
+    if (open) onOpenChange(false);
+  }, [pathname, open, onOpenChange]);
+  const areaVisibile = useAreaVisibile(open);
   // Context pagina corrente: passato a silvio-chat come HINT (non filtro).
   // Vedi useSilvioPageContext per le route mappate.
   const pageContext = useSilvioPageContext();
@@ -302,6 +317,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
   const sendAbortRef = useRef<AbortController | null>(null);
   const sendRunRef = useRef({ saved: false });
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
+  const [toolSteps, setToolSteps] = useState<{ id: string; label: string }[]>([]);
+  const [erroreInvio, setErroreInvio] = useState<ErroreInvioSilvio | null>(null);
   const [skillPickerOpen, setSkillPickerOpen] = useState(false);
 
   useEffect(() => {
@@ -580,6 +597,17 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
             queryKey,
             (prev) => upsertChannelMessage(prev, updMsg),
           );
+        },
+      )
+      // Cosa sta leggendo Silvio adesso, scritto dal server mentre lavora (come nella pagina).
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "silvio_tool_steps", filter: `channel_id=eq.${channelId}` },
+        (payload) => {
+          const passo = payload.new as { id?: string; label?: string } | undefined;
+          if (!passo?.id || !passo.label) return;
+          const { id, label } = passo;
+          setToolSteps((prev) => (prev.some((x) => x.id === id) ? prev : [...prev, { id, label }]));
         },
       )
       .subscribe((status) => {
@@ -880,6 +908,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
 
   // ── 6. Send message ─────────────────────────────────────────────────────
   const sendMutation = useMutation({
+    meta: { avvisoProprio: true },
     mutationFn: async () => {
       if (!channelId || !companyId || !userId) throw new Error("Setup non pronto");
       const ac = new AbortController();
@@ -982,7 +1011,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         },
         signal: ac.signal,
       });
-      if (res.error) throw new Error(`Silvio: ${res.error.message}`);
+      if (res.error) throw new Error(`Silvio: ${erroreConCodice(res.error)}`);
       // Credito finito: la frase con il link e' gia' in chat (la scrive il
       // server); qui si apre anche la finestra di ricarica.
       // Lo stesso per la carta mancante o l'abbonamento sospeso (11/11/2026).
@@ -1020,8 +1049,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       // AbortError silenzioso: è una cancellazione utente, NON un fail.
       // Il toast.info("Invio annullato") è già stato emesso dal click handler.
       const isAbort = e.name === "AbortError" || /aborted|abort/i.test(e.message);
+      // L'avviso resta nella conversazione: un messaggio che sparisce da solo non dice cosa fare.
       if (!isAbort) {
-        toast.error(humanizeSilvioError(e.message, tr));
+        setErroreInvio({ messaggio: humanizeSilvioError(e.message, tr), definitivo: erroreDefinitivo(e.message), testo: context.draft, salvata: context.run.saved });
       }
       // Ripristina solo se la domanda non è stata salvata, evitando di
       // invitare a reinviare un messaggio che Silvio potrebbe già elaborare.
@@ -1030,6 +1060,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     },
     onMutate: () => {
       setRequestPhase("sending");
+      setToolSteps([]);
+      setErroreInvio(null);
       const run = { saved: false };
       sendRunRef.current = run;
       // Snapshot pre-clear per ripristino in onError. Le attachments NON si
@@ -1053,6 +1085,12 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     sendMutation.mutate();
   };
 
+  /** Una domanda già pronta entra nel campo, da rileggere: non parte da sola. */
+  const proponiDomanda = (testo: string) => {
+    setDraft(testo);
+    requestAnimationFrame(() => draftTextareaRef.current?.focus());
+  };
+
   const recordingSeconds = useMemo(() => Math.floor(recordingMs / 1000), [recordingMs]);
   const recordingLabel = useMemo(() => {
     const s = Math.floor(recordingMs / 1000);
@@ -1067,15 +1105,21 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:max-w-xl p-0 flex flex-col gap-0 bg-slate-50"
+        onOpenAutoFocus={(e) => {
+          // A computer si scrive subito; sul telefono la tastiera non si apre da sola.
+          e.preventDefault();
+          const campo = draftTextareaRef.current;
+          if (campo && !campo.disabled && !sottoLarghezza(1024)) campo.focus();
+          else (e.currentTarget as HTMLElement | null)?.focus({ preventScroll: true });
+        }}
+        className="w-full sm:max-w-xl p-0 flex flex-col gap-0 overflow-hidden bg-slate-50 outline-none dark:bg-background"
+        style={areaVisibile ? { height: areaVisibile.altezza, top: areaVisibile.inizio, bottom: "auto" } : undefined}
+        closeButtonClassName="top-3 max-sm:top-[calc(env(safe-area-inset-top)+0.625rem)] h-7 w-7 flex items-center justify-center"
       >
         {/* Header migliorato 2026-05-10 con menu kebab + quick actions */}
-        <SheetHeader className="px-3 sm:px-4 py-2 sm:py-3 border-b bg-white/95 backdrop-blur">
-          <SheetTitle className="flex items-center gap-2 text-base sm:pe-7">
-            <div className="relative shrink-0">
-              <SilvioAvatar size={36} className="rounded-full" />
-              <span className="absolute -right-0.5 -bottom-0.5 h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
-            </div>
+        <SheetHeader className="shrink-0 border-b border-slate-200 bg-white px-3 py-1.5 pt-[max(0.375rem,env(safe-area-inset-top))] sm:px-4">
+          <SheetTitle className="flex items-center gap-2 pe-8 text-base">
+            <SilvioAvatar size={32} className="shrink-0 rounded-full" />
             <div className="flex-1 text-left min-w-0">
               <p className="text-sm font-semibold text-slate-800 truncate flex items-center gap-1.5">
                 {tr("Chat con {nome}", { nome: modeCfg.headerTitle })}
@@ -1093,15 +1137,25 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                       : tr("Analizza testi, foto, PDF, DDT e vocali")}
               </SheetDescription>
             </div>
-            {/* 🆕 Bottoni azione header.
-                v8.6.73 — Maximize2 e MoreVertical nascosti su mobile: l'utente
-                vede header sovraffollato (X + ⋮ + ↗ + tre dots Radix Close).
-                Su mobile la X di chiusura di Radix basta. */}
+            {/* Sul telefono restano le conversazioni e il menu; «Espandi» è una voce del menu. */}
+            {mode === "azienda" && (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="tap-compact h-8 w-8 shrink-0"
+                title={tr("Tutte le conversazioni")}
+                aria-label={tr("Tutte le conversazioni")}
+                onClick={() => { onOpenChange(false); navigate("/azienda/silvio-ai"); }}
+              >
+                <History className="h-4 w-4" />
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="icon"
-              className="hidden sm:inline-flex h-8 w-8 shrink-0"
+              className="hidden h-8 w-8 shrink-0 sm:inline-flex"
               title={tr("Espandi in pagina dedicata")}
+              aria-label={tr("Espandi in pagina dedicata")}
               onClick={() => {
                 onOpenChange(false);
                 navigate(mode === "admin" ? "/admin/chat" : "/azienda/chat");
@@ -1114,28 +1168,33 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="hidden sm:inline-flex h-8 w-8 shrink-0"
+                  className="tap-compact h-8 w-8 shrink-0"
                   title={tr("Altre opzioni")}
+                  aria-label={tr("Altre opzioni")}
                 >
                   <MoreVertical className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuContent align="end" className="w-60">
+                <DropdownMenuItem className="sm:hidden" onClick={() => { onOpenChange(false); navigate(mode === "admin" ? "/admin/chat" : "/azienda/chat"); }}>
+                  <Maximize2 className="mr-2 h-3.5 w-3.5 text-slate-500" />
+                  {tr("Espandi in pagina dedicata")}
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate("/azienda/azioni-proposte")}>
-                  <Sparkles className="h-3.5 w-3.5 mr-2 text-orange-600" />
+                  <Sparkles className="h-3.5 w-3.5 mr-2 text-slate-500" />
                   {tr("Azioni proposte AI")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate("/azienda/ai-memoria")}>
-                  <Brain className="h-3.5 w-3.5 mr-2 text-orange-600" />
+                  <Brain className="h-3.5 w-3.5 mr-2 text-slate-500" />
                   {tr("Memoria AI")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => navigate("/azienda/email-triage")}>
-                  <FileText className="h-3.5 w-3.5 mr-2 text-blue-600" />
+                  <FileText className="h-3.5 w-3.5 mr-2 text-slate-500" />
                   {tr("Email triage")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={() => navigate("/azienda/assistente-ai")}>
-                  <UserIcon className="h-3.5 w-3.5 mr-2 text-emerald-600" />
+                  <Users className="h-3.5 w-3.5 mr-2 text-slate-500" />
                   {tr("Le 18 personas AI")}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
@@ -1159,61 +1218,6 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
           entityLabel={contextLabel} companyName={effectiveCompany?.name}
           onToggle={() => setIgnoredContextPath(activePageContext ? pageContext.route_path : null)} />}
 
-        {/* 🆕 Quick actions toolbar — sempre visibile (non solo nell'empty state)
-            v8.6.72 — Padding ridotto su mobile per recuperare verticale. */}
-        <details className="border-b bg-white/60 shrink-0">
-        <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-slate-600">{tr("Strumenti rapidi")}</summary>
-        <div className="px-2 sm:px-3 pb-2 flex flex-wrap gap-1.5">
-          {/* Briefing preparato nel compositore: l'utente può modificarlo prima dell'invio. */}
-          <SilvioQuickAction
-            icon={Sparkles}
-            label={tr("Brief giornata")}
-            color="text-orange-700 bg-orange-50 border-orange-200 hover:bg-orange-100"
-            onClick={() => {
-              setDraft("Cosa conta ora?");
-              requestAnimationFrame(() => draftTextareaRef.current?.focus());
-            }}
-          />
-          <SilvioQuickAction
-            icon={FileSpreadsheet}
-            label={tr("Computo → Preventivo")}
-            color="text-blue-700 bg-blue-50 border-blue-200 hover:bg-blue-100"
-            onClick={() => {
-              onOpenChange(false);
-              navigate("/azienda/marketing/preventivi?action=import-computo");
-            }}
-          />
-          <SilvioQuickAction
-            icon={Wallet}
-            label={tr("Cassa 30gg")}
-            color="text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
-            onClick={() => setDraft("Come sta la mia cassa nei prossimi 30 giorni?")}
-          />
-          <SilvioQuickAction
-            icon={HardHat}
-            label={tr("Margini cantieri")}
-            color="text-amber-700 bg-amber-50 border-amber-200 hover:bg-amber-100"
-            onClick={() => setDraft("Quali commesse stanno erodendo margine? Spiega cause e suggerisci azioni.")}
-          />
-          <SilvioQuickAction
-            icon={TrendingUp}
-            label={tr("Pipeline")}
-            color="text-sky-700 bg-sky-50 border-sky-200 hover:bg-sky-100"
-            onClick={() => setDraft("Forecast pipeline trimestre + opportunità a rischio.")}
-          />
-          <SilvioQuickAction
-            icon={Search}
-            label={tr("Cerca")}
-            color="text-slate-700 bg-slate-50 border-slate-200 hover:bg-slate-100"
-            onClick={() => {
-              onOpenChange(false);
-              // Trigger Cmd+K command palette
-              window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
-            }}
-          />
-        </div>
-        </details>
-
         {/* Messages area */}
         <div ref={scrollRef} onScroll={onScroll} className="flex-1 min-h-0 overflow-y-auto px-3 py-3 bg-slate-50">
           <div ref={contentRef} className="space-y-3">
@@ -1223,24 +1227,12 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               <span className="text-xs">{tr("Connetto a Silvio…")}</span>
             </div>
           ) : messages.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8">
-              <SilvioAvatar size={48} className="mb-3 rounded-full shadow-lg" />
-              <p className="text-sm font-semibold text-slate-800 mb-1">{tr("Ciao! Sono Silvio.")}</p>
-              <p className="text-xs text-muted-foreground mb-4">
-                {tr("Posso aiutarti su finanza, cantieri, vendite, personale, strategia. Chiedi qualsiasi cosa con i tuoi dati reali, mandami foto, PDF o vocale.")}
+            <div className="px-1 py-3 sm:py-5">
+              <p className="text-base font-semibold text-slate-900">{tr("Ciao! Sono Silvio.")}</p>
+              <p className="mb-3 mt-0.5 text-[13px] leading-5 text-slate-600">
+                {tr("Scegli un esempio e completalo, oppure scrivi, detta o allega un documento.")}
               </p>
-              <div className="grid grid-cols-1 gap-1.5 w-full max-w-sm">
-                {silvioContextSuggestions(activePageContext).map((q) => (
-                  <button
-                    key={q}
-                    type="button"
-                    onClick={() => setDraft(q)}
-                    className="text-left text-xs bg-white hover:bg-orange-50 border border-slate-200 hover:border-orange-200 rounded-lg px-3 py-2.5 transition-colors shadow-sm"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
+              <SilvioEsempi mode={mode} context={activePageContext} onScegli={proponiDomanda} />
             </div>
           ) : (
             <AnimatePresence initial={false}>
@@ -1255,7 +1247,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                     size="sm"
                     onClick={loadOlderMessages}
                     disabled={loadingOlder}
-                    className="text-xs text-slate-500 hover:text-orange-600 hover:bg-orange-50"
+                    className="text-xs text-slate-500 hover:text-slate-900 hover:bg-slate-100"
                   >
                     {loadingOlder ? (
                       <>
@@ -1273,7 +1265,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                   key={m.id}
                   message={m}
                   isMe={m.sender_id === userId}
-                  onAskFollowup={(q) => setDraft(q)}
+                  onAskFollowup={proponiDomanda}
                   silvioSenderId={silvioSenderId}
                   showRunMeta={aiSelector.showSelector}
                 />
@@ -1283,7 +1275,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
           {/* Mentre la risposta arriva in streaming la bolla e' gia' in chat:
               i tre puntini sopra sarebbero un doppione. */}
           {sending && !liveMessages.some((m) => m.streaming) && (
-            <SilvioRequestStatus phase={requestPhase} onStop={() => {
+            <SilvioRequestStatus phase={requestPhase} activities={toolSteps} onStop={() => {
               sendRunRef.current = { saved: false };
               sendAbortRef.current?.abort();
               sendAbortRef.current = null;
@@ -1291,6 +1283,11 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               setSending(false);
               toast.info(tr("Attesa interrotta. La risposta potrebbe comunque arrivare in questa chat."));
             }} />
+          )}
+          {erroreInvio && !sending && (
+            <SilvioErroreInvio errore={erroreInvio} onChiudi={() => setErroreInvio(null)}
+              onRiprova={erroreInvio.salvata ? undefined : handleSend}
+              onRiscrivi={(testo) => { setErroreInvio(null); proponiDomanda(testo); }} />
           )}
           </div>
         </div>
@@ -1417,7 +1414,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               <Button
                 size="sm"
                 onClick={confirmTranscribe}
-                className="h-7 px-3 text-xs bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 ml-auto"
+                className="h-7 px-3 text-xs ml-auto"
               >
                 <Sparkles className="h-3 w-3 mr-1" /> {tr("Trascrivi")}
               </Button>
@@ -1444,7 +1441,21 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
         )}
 
         {/* Input footer */}
-        <div className="border-t bg-white p-3 shadow-[0_-8px_24px_rgba(15,23,42,0.06)]" style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}>
+        <div className="shrink-0 border-t border-slate-200 bg-white px-3 pt-2 sm:px-4" style={{ paddingBottom: areaVisibile ? "0.5rem" : "calc(0.5rem + env(safe-area-inset-bottom))" }}>
+          {mode === "azienda" && <SilvioActionsBar key={`${companyId}:${userId}`} />}
+          {/* Scorciatoie sempre visibili, su una riga sola che scorre. */}
+          <div className="-mx-3 mb-2 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label={tr("Strumenti rapidi")}>
+            <SilvioQuickAction icon={Sparkles} label={tr("Brief giornata")} onClick={() => proponiDomanda("Cosa conta ora?")} />
+            <SilvioQuickAction icon={Wallet} label={tr("Cassa 30gg")} onClick={() => proponiDomanda("Come sta la mia cassa nei prossimi 30 giorni?")} />
+            <SilvioQuickAction icon={HardHat} label={tr("Margini cantieri")} onClick={() => proponiDomanda("Quali commesse stanno erodendo margine? Spiega cause e suggerisci azioni.")} />
+            <SilvioQuickAction icon={TrendingUp} label={tr("Pipeline")} onClick={() => proponiDomanda("Forecast pipeline trimestre + opportunità a rischio.")} />
+            <SilvioQuickAction icon={FileSpreadsheet} label={tr("Computo → Preventivo")} onClick={() => { onOpenChange(false); navigate("/azienda/marketing/preventivi?action=import-computo"); }} />
+            <SilvioQuickAction icon={Search} label={tr("Cerca")} onClick={() => {
+              onOpenChange(false);
+              // La ricerca dell'area azienda ascolta su document, quella dell'admin su window.
+              document.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true, bubbles: true }));
+            }} />
+          </div>
           {/* AI Test Lab — selettore modello (visibile solo Demo Azienda)
               v8.6.72 — Nascosto su mobile: dev/debug tool, su mobile l'input
               deve avere il massimo spazio. Resta da tablet (sm+) in su. */}
@@ -1489,7 +1500,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                   variant="ghost"
                   type="button"
                   disabled={sending || loadingChannel}
-                  className="h-11 w-11 sm:h-10 sm:w-10 rounded-2xl sm:rounded-xl text-slate-600 hover:text-orange-600 hover:bg-orange-50 shrink-0"
+                  className="h-11 w-11 sm:h-10 sm:w-10 rounded-2xl sm:rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0"
                   title={tr("Skill di Silvio (azioni rapide)")}
                 >
                   <Plus className="h-5 w-5" strokeWidth={2.5} />
@@ -1499,15 +1510,12 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                 side="top"
                 align="start"
                 sideOffset={8}
-                className="w-[340px] sm:w-[380px] p-0 border-orange-100 shadow-2xl rounded-2xl overflow-hidden flex flex-col"
+                className="w-[340px] sm:w-[380px] p-0 border-slate-200 rounded-xl overflow-hidden flex flex-col"
                 style={{ maxHeight: 'min(70vh, 540px)' }}
               >
-                <div className="bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-white shrink-0">
-                  <div className="flex items-center gap-2">
-                    <Zap className="h-4 w-4" fill="currentColor" />
-                    <p className="text-xs font-semibold">{tr("Azioni rapide")}</p>
-                  </div>
-                  <p className="text-[10px] opacity-90 leading-tight">{tr("Allega file, foto o usa una skill di Silvio")}</p>
+                <div className="shrink-0 border-b border-slate-200 px-3 py-2">
+                  <p className="text-sm font-semibold text-slate-900">{tr("Azioni rapide")}</p>
+                  <p className="text-xs text-slate-500">{tr("Allega file, foto o usa una skill di Silvio")}</p>
                 </div>
                 <div className="overflow-y-auto p-2 space-y-3 flex-1 min-h-0">
                   {/* Quick actions: allega file (mobile-friendly entry, replica
@@ -1520,7 +1528,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                         fileInputRef.current?.click();
                       }}
                       disabled={attachments.length >= MAX_ATTACHMENTS}
-                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-left hover:bg-orange-50 transition-colors disabled:opacity-50"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-lg text-left hover:bg-slate-50 transition-colors disabled:opacity-50"
                     >
                       <Paperclip className="h-4 w-4 shrink-0 text-orange-600" />
                       <div className="flex-1 min-w-0">
@@ -1534,14 +1542,14 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                     const items = SILVIO_SKILLS.filter((s) => s.category === cat);
                     if (items.length === 0) return null;
                     const catLabel: Record<string, string> = {
-                      data: "📊 Dati aziendali",
-                      doc: "📄 Documenti",
-                      operations: "🏗️ Operations",
-                      advisor: "🧠 Advisor strategico",
+                      data: "Dati aziendali",
+                      doc: "Documenti",
+                      operations: "Operatività",
+                      advisor: "Strategia",
                     };
                     return (
                       <div key={cat}>
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 px-1.5 mb-1">
+                        <p className="mb-1 px-1.5 text-xs font-semibold text-slate-500">
                           {tr(catLabel[cat])}
                         </p>
                         <div className="space-y-0.5">
@@ -1560,14 +1568,13 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                                   ta?.focus();
                                 }, 50);
                               }}
-                              className="w-full flex items-start gap-2 px-2 py-1.5 rounded-md text-left hover:bg-orange-50 transition-colors group"
+                              className="w-full flex items-start gap-2 px-2 py-1.5 rounded-md text-left hover:bg-slate-50 transition-colors group"
                             >
-                              <span className="text-base shrink-0 mt-0.5">{skill.emoji}</span>
                               <div className="flex-1 min-w-0">
-                                <p className="text-[12px] font-semibold text-slate-800 group-hover:text-orange-700 leading-tight">
+                                <p className="text-[13px] font-medium text-slate-800 leading-5">
                                   {skill.label}
                                 </p>
-                                <p className="text-[10px] text-slate-500 leading-tight truncate">{skill.hint}</p>
+                                <p className="truncate text-xs text-slate-500">{skill.hint}</p>
                               </div>
                             </button>
                           ))}
@@ -1585,7 +1592,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={sending || loadingChannel || attachments.length >= MAX_ATTACHMENTS}
-              className="hidden sm:inline-flex h-10 w-10 rounded-xl text-slate-600 hover:text-orange-600 hover:bg-orange-50 shrink-0"
+              className="hidden sm:inline-flex h-10 w-10 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0"
               title={tr("Allega file (immagine o PDF)")}
             >
               <Paperclip className="h-4 w-4" />
@@ -1599,7 +1606,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                   size="icon"
                   variant="ghost"
                   type="button"
-                  className="hidden sm:inline-flex h-10 w-10 rounded-xl text-slate-600 hover:text-orange-600 hover:bg-orange-50 shrink-0"
+                  className="hidden sm:inline-flex h-10 w-10 rounded-xl text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0"
                   title={tr("Inserisci emoji")}
                   aria-label={tr("Inserisci emoji")}
                 >
@@ -1622,8 +1629,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               placeholder={attachments.length > 0 ? tr("Descrivi cosa vuoi che analizzi…") : tr("Scrivi a Silvio…")}
               aria-label={tr("Scrivi a Silvio")}
               rows={1}
-              className="flex-1 resize-none rounded-full bg-slate-100 border border-transparent focus:border-orange-300 focus:bg-white px-4 py-2.5 text-[15px] sm:text-sm leading-relaxed focus:outline-none focus:ring-1 focus:ring-orange-200 min-h-[44px] placeholder:text-slate-500"
-              disabled={sending || loadingChannel}
+              className="min-w-0 flex-1 resize-none rounded-xl border border-slate-300 bg-white px-3 py-2 text-base leading-6 text-slate-900 min-h-[42px] placeholder:text-slate-500 focus:border-blue-600 focus:outline-none focus:ring-1 focus:ring-blue-600 sm:text-sm sm:leading-6"
+              disabled={loadingChannel}
             />
             {/* Right-side buttons — pattern WhatsApp:
                   draft vuoto    → 📷 Camera + 🎤 Mic
@@ -1636,10 +1643,10 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
               {(draft.trim() || attachments.length > 0) ? (
                 <motion.div
                   key="send"
-                  initial={{ scale: 0, opacity: 0, rotate: -45 }}
-                  animate={{ scale: 1, opacity: 1, rotate: 0 }}
-                  exit={{ scale: 0, opacity: 0, rotate: 45 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.1 }}
                   className="flex items-center gap-1 sm:gap-2 shrink-0"
                 >
                   <Button
@@ -1651,7 +1658,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                       loadingChannel ||
                       attachments.some((a) => a.uploading)
                     }
-                    className="h-11 w-11 sm:h-10 sm:w-10 rounded-full bg-gradient-to-br from-orange-500 to-eic-amber hover:from-orange-600 hover:to-amber-500 shadow-md shadow-orange-300/30 shrink-0"
+                    className="h-11 w-11 sm:h-10 sm:w-10 rounded-full bg-orange-500 hover:bg-orange-600 bg-none shrink-0"
                     aria-label={tr("Invia messaggio")}
                   >
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
@@ -1673,7 +1680,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
                     disabled={sending || loadingChannel || attachments.length >= MAX_ATTACHMENTS}
-                    className="h-11 w-11 sm:h-10 sm:w-10 rounded-full text-slate-600 hover:text-orange-600 hover:bg-orange-50 shrink-0 active:scale-95 transition-transform"
+                    className="h-11 w-11 sm:h-10 sm:w-10 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 shrink-0 active:scale-95 transition-transform"
                     aria-label={tr("Scatta foto")}
                     title={tr("Scatta foto")}
                   >
@@ -1693,7 +1700,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                     className={`h-11 w-11 sm:h-10 sm:w-10 rounded-full shrink-0 select-none touch-none transition-transform ${
                       recording
                         ? "bg-red-500 text-white scale-110 ring-4 ring-red-200 animate-pulse"
-                        : "text-slate-600 hover:text-orange-600 hover:bg-orange-50 active:scale-95"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-100 active:scale-95"
                     }`}
                     aria-label={recording ? tr("Ferma registrazione") : tr("Tap registra · Tieni premuto per audio veloce")}
                     title={recording ? tr("Ferma registrazione") : tr("Tap = registra · Tieni premuto = audio veloce (rilascia per inviare)")}
@@ -1706,9 +1713,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
           </div>
           {/* Footer hint — solo desktop; su mobile gli affordance sono già
               evidenti dai bottoni rotondi e dalla tastiera native. */}
-          <div className="hidden sm:flex items-center justify-between mt-2 px-1">
-            <p className="text-[10px] text-muted-foreground">
-              {tr("📎 file · 🎙 vocale · ⏎ invio")}
+          <div className="mt-1.5 hidden items-center justify-between sm:flex">
+            <p className="text-xs text-slate-500">
+              {tr("Invio per spedire, Maiusc+Invio per andare a capo")}
               {recordingSeconds >= 60 && recordingSeconds < 240 && ` · ${tr("audio max 5 min")}`}
               {recordingSeconds >= 240 && recordingSeconds < 300 && ` · ${tr("stop auto tra {n}s", { n: 300 - recordingSeconds })}`}
             </p>
@@ -1718,7 +1725,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                 onOpenChange(false);
                 navigate("/azienda/chat");
               }}
-              className="text-[10px] text-orange-600 hover:underline flex items-center gap-0.5"
+              className="flex items-center gap-1 text-xs text-blue-700 hover:underline"
             >
               {tr("Apri chat completa")} <ExternalLink className="h-2.5 w-2.5" />
             </button>
@@ -1726,8 +1733,8 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
           {/* Su mobile mostriamo solo eventuali warning attivi (recording timer) */}
           {(recordingSeconds >= 60) && (
             <p className="sm:hidden text-[10px] text-muted-foreground mt-1.5 px-1">
-              {recordingSeconds < 240 && tr("🎙 audio max 5 min")}
-              {recordingSeconds >= 240 && recordingSeconds < 300 && tr("🎙 stop auto tra {n}s", { n: 300 - recordingSeconds })}
+              {recordingSeconds < 240 && tr("audio max 5 min")}
+              {recordingSeconds >= 240 && recordingSeconds < 300 && tr("stop auto tra {n}s", { n: 300 - recordingSeconds })}
             </p>
           )}
         </div>
@@ -1740,84 +1747,22 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
 function SilvioQuickAction({
   icon: Icon,
   label,
-  color,
   onClick,
 }: {
   icon: typeof Sparkles;
   label: string;
-  color: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border text-[11px] font-medium transition-colors ${color}`}
-      title={label}
+      className="tap-compact inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
     >
-      <Icon className="h-3 w-3" />
+      <Icon aria-hidden="true" className="h-3.5 w-3.5 text-slate-500" />
       <span className="whitespace-nowrap">{label}</span>
     </button>
   );
-}
-
-/**
- * FIX 6 (A11): mappa errori tecnici a messaggi user-friendly italiani.
- * Prima il toast mostrava "Silvio: ERR_NAME_NOT_RESOLVED" o
- * "Silvio: 503 Service Unavailable" — utente non capisce e si blocca.
- */
-function humanizeSilvioError(rawMsg: string, t: ReturnType<typeof useT>): string {
-  const msg = (rawMsg ?? "").toLowerCase();
-  // Rete / DNS
-  if (msg.includes("err_name_not_resolved") || msg.includes("err_internet")) {
-    return t("Connessione assente. Verifica la tua rete e riprova.");
-  }
-  if (msg.includes("err_network") || msg.includes("network error") || msg.includes("fetch failed")) {
-    return t("Problema di rete. Riprova tra qualche istante.");
-  }
-  // Auth
-  if (msg.includes("unauthorized") || msg.includes("401") || msg.includes("invalid jwt")) {
-    return t("Sessione scaduta. Aggiorna la pagina e accedi di nuovo.");
-  }
-  if (msg.includes("forbidden") || msg.includes("403")) {
-    return t("Non hai il permesso per usare Silvio in questo contesto.");
-  }
-  // Server
-  if (msg.includes("503") || msg.includes("service unavailable")) {
-    return t("Silvio non è raggiungibile in questo momento. Riprova fra 1 minuto.");
-  }
-  if (msg.includes("502") || msg.includes("bad gateway")) {
-    return t("Silvio sta avendo problemi col motore AI. Riprova tra poco.");
-  }
-  if (msg.includes("504") || msg.includes("gateway timeout") || msg.includes("timeout")) {
-    return t("Silvio ha impiegato troppo tempo a rispondere. Prova a riformulare in modo più semplice.");
-  }
-  if (msg.includes("openrouter timeout")) {
-    return t("Il modello AI non ha risposto in tempo. Riprova — potrebbe essere un problema temporaneo del provider.");
-  }
-  // Cost / Credits
-  if (msg.includes("credit") || msg.includes("budget") || msg.includes("insufficient")) {
-    return t("Crediti AI esauriti. Contatta l'amministratore per ricaricare il wallet AI.");
-  }
-  // RBAC
-  if (msg.includes("rbac") || msg.includes("non posso accedere")) {
-    return t("Non posso accedere a queste informazioni con il tuo ruolo. Chiedi a un amministratore.");
-  }
-  // Setup
-  if (msg.includes("silvio non configurato") || msg.includes("disabilitato")) {
-    return t("Silvio non è ancora configurato per la tua azienda. Contatta il supporto.");
-  }
-  // Allegati
-  if (msg.includes("upload") || msg.includes("storage")) {
-    return t("Errore caricamento allegato. Verifica dimensione (<10MB) e formato e riprova.");
-  }
-  // Setup non pronto
-  if (msg.includes("setup non pronto")) {
-    return t("Sto ancora preparando la chat. Attendi qualche secondo.");
-  }
-  // Default: messaggio originale ma ripulito + suggerimento
-  const cleaned = rawMsg.replace(/^Silvio:\s*/, "").substring(0, 150);
-  return t("Errore: {dettaglio}. Se persiste, riprova o contatta il supporto.", { dettaglio: cleaned });
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -1862,14 +1807,13 @@ function MessageBubble({
       className={`flex gap-2 ${isMe ? "justify-end" : "justify-start"}`}
     >
       {isSilvio && (
-        <SilvioAvatar size={28} className="rounded-full shadow-sm" />
+        <SilvioAvatar size={28} className="rounded-full max-sm:hidden" />
       )}
       <div
-	        className={`max-w-[84%] min-w-0 rounded-2xl px-3 py-2 text-sm break-words shadow-sm ${
+	        className={cn("min-w-0 rounded-xl px-3 py-2 text-sm break-words", isMe ? "max-w-[84%]" : "max-w-full flex-1 sm:max-w-[92%]",
 	          isMe
-	            ? "bg-orange-500 text-white rounded-br-sm"
-	            : "bg-white text-slate-800 rounded-bl-sm border border-slate-200"
-	        }`}
+	            ? "border border-orange-200 bg-orange-50 text-slate-900"
+            : "border border-slate-200 bg-white text-slate-800")}
       >
         {/* Anteprima allegato */}
         {isImage && (
@@ -1893,13 +1837,11 @@ function MessageBubble({
             target="_blank"
             rel="noopener noreferrer"
             className={`flex items-center gap-2 mb-1.5 px-2 py-1.5 rounded-lg ${
-              isMe
-                ? "bg-orange-600/40 hover:bg-orange-600/60"
-                : "bg-white hover:bg-slate-50 border border-slate-200"
+              "border border-slate-200 bg-white hover:bg-slate-50"
             }`}
           >
-            <FileText className={`h-4 w-4 ${isMe ? "text-white" : "text-slate-700"}`} />
-            <span className={`text-xs truncate ${isMe ? "text-white" : "text-slate-700"}`}>
+            <FileText className={`h-4 w-4 text-slate-700`} />
+            <span className={`text-xs truncate text-slate-700`}>
               {message.attachment_name ?? "documento.pdf"}
             </span>
           </a>
@@ -1952,11 +1894,6 @@ function MessageBubble({
           </div>
         )}
       </div>
-      {isMe && (
-        <div className="h-7 w-7 shrink-0 rounded-full bg-slate-200 flex items-center justify-center">
-          <UserIcon className="h-3.5 w-3.5 text-slate-600" />
-        </div>
-      )}
     </motion.div>
   );
 }
