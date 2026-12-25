@@ -11,6 +11,8 @@ export type BuilderTab = "builder" | "impostazioni" | "cronologia" | "registro";
 
 interface FlowBuilderHeaderProps {
   flow: AutomationFlow | null | undefined;
+  /** Mai salvata: non c'è ancora niente da archiviare. */
+  nuova?: boolean;
   isSaving: boolean;
   hasUnsavedChanges: boolean;
   canUndo: boolean;
@@ -42,7 +44,7 @@ const STATI: Record<string, { nome: string; punto: string }> = {
 };
 
 export function FlowBuilderHeader({
-  flow, isSaving, hasUnsavedChanges, canUndo, canRedo, activeTab, onTabChange, onSave, onUndo, onRedo, onTogglePublish, onUpdateName, onArchive, onTest, onBack, tabBadges,
+  flow, nuova, isSaving, hasUnsavedChanges, canUndo, canRedo, activeTab, onTabChange, onSave, onUndo, onRedo, onTogglePublish, onUpdateName, onArchive, onTest, onBack, tabBadges,
 }: FlowBuilderHeaderProps) {
   const tr = useT();
   const accesa = flow?.status === "published";
@@ -103,11 +105,12 @@ export function FlowBuilderHeader({
         <span role="status" className={cn("flex w-28 items-center justify-end gap-1 text-right text-xs", hasUnsavedChanges ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>
           {isSaving ? <><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />{tr("Salvo…")}</>
             : hasUnsavedChanges ? <><CircleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{tr("Da salvare")}</>
+            : nuova ? tr("Non salvata")
             : <><Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />{tr("Tutto salvato")}</>}
         </span>
         {icona(tr("Annulla (Ctrl+Z)"), Undo2, onUndo, !canUndo)}
         {icona(tr("Ripeti (Ctrl+Y)"), Redo2, onRedo, !canRedo)}
-        {icona(tr("Archivia"), Archive, onArchive)}
+        {icona(tr("Archivia"), Archive, onArchive, nuova)}
         <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onSave} disabled={isSaving || !hasUnsavedChanges}><Save className="h-4 w-4" /><span className="max-sm:sr-only">{tr("Salva")}</span></Button>
         <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onTest} title={tr("Fa vedere il percorso senza mandare niente")}><FlaskConical className="h-4 w-4" />{tr("Prova")}</Button>
         <Button size="sm" className="h-9 text-xs" variant={accesa ? "outline" : "default"} onClick={onTogglePublish} disabled={isSaving}>

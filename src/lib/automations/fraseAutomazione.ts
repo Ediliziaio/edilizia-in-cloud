@@ -5,6 +5,7 @@
  * vede ovunque le stesse parole, e i messaggi che partirebbero (a chi, su che canale, con che testo).
  * È solo lettura: non decide niente, non tocca il motore e non legge dati.
  */
+import { humanizeTaskStatus } from "@/lib/taskStatuses";
 import { ACTION_MAP, TRIGGER_MAP, campiObbligatoriMancanti } from "@/lib/flow-node-catalog";
 import { getFieldsForCategory } from "@/types/automationBuilder";
 import { CONTACT_VARIABLES, OTHER_VARIABLES } from "./datiDaInserire";
@@ -281,7 +282,9 @@ export function riassuntoPasso(nodo: NodoFrase, t: Traduci): string {
   const scelte: string[] = [];
   for (const campo of ACTION_MAP[id]?.configSchema ?? []) {
     const v = c[campo.id];
-    const scritto = campo.options?.find((o) => o.value === v)?.label;
+    const scritto = campo.options?.find((o) => o.value === v)?.label
+      // Gli stati aggiunti dall'azienda non stanno nel catalogo: si legge il nome, non il codice.
+      ?? (id === "aggiorna_task" && campo.id === "stato" && typeof v === "string" && v ? humanizeTaskStatus(v) : undefined);
     const leggibile = scritto ? t(scritto) : Array.isArray(v) ? v.filter((x) => typeof x === "string" && !eUuid(x)).join(", ") : conSegnaposto(testo(v), t);
     if (!leggibile || eUuid(leggibile) || (campo.defaultValue !== undefined && v === campo.defaultValue)) continue;
     scelte.push(leggibile);

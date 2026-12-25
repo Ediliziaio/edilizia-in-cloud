@@ -2,24 +2,26 @@
  * L'editor con il suo salvataggio vero: di finto ci sono solo il disegno di React Flow e la rete.
  * Ciò che si controlla è quello che arriva a `save_automation_graph`, cioè quello che resta.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AutomationNode, AutomationConnection } from "@/types/automationBuilder";
 
-const db = vi.hoisted(() => ({ auth: {} as any, nodes: [] as any[], connections: [] as any[], salvati: [] as any[] }));
+const db = vi.hoisted(() => ({ auth: {} as any, nodes: [] as any[], connections: [] as any[], salvati: [] as any[], create: [] as any[], tolte: [] as string[], rifiuta: false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => db.auth }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (table: string) => {
     const esito = () => ({ count: 0, error: null as null, data: table === "automation_nodes" ? db.nodes : table === "automation_connections" ? db.connections
       : table === "automation_flows" ? { id: "flow", company_id: "company", status: "draft", name: "QA", version: 1, updated_at: "2026-12-25T10:00:00Z" } : [] });
     const chain: any = new Proxy({}, { get: (_, m) => m === "then" ? (ok: any, no: any) => Promise.resolve(esito()).then(ok, no)
-      : m === "single" || m === "maybeSingle" ? async () => esito() : () => chain });
+      : m === "insert" ? (riga: any) => { db.create.push(riga); return chain; } : m === "single" || m === "maybeSingle" ? async () => esito() : () => chain });
     return chain;
   },
   rpc: async (nome: string, dati: any) => {
+    if (nome === "automazione_elimina_definitivamente") { db.tolte.push(dati.p_flow_id); return { data: null as null, error: null as null }; }
     if (nome !== "save_automation_graph") throw new Error(`Chiamata non prevista: ${nome}`);
+    if (db.rifiuta) return { data: null as null, error: { message: "Passo rifiutato" } };
     db.salvati.push(structuredClone(dati));
     db.nodes = dati.p_nodes.map((n: any) => ({ ...n, flow_id: "flow", company_id: "company", created_at: "", updated_at: "" }));
     db.connections = dati.p_connections.map((c: any) => ({ ...c, flow_id: "flow", company_id: "company", created_at: "" }));
@@ -28,7 +30,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 } }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/components/flow-builder/FlowBuilderHeader", () => ({ FlowBuilderHeader: (p: any) => <>
-  <button onClick={p.onSave}>Salva</button><button onClick={p.onUndo}>Annulla</button><output data-testid="da-salvare">{String(p.hasUnsavedChanges)}</output></> }));
+  <button onClick={p.onSave}>Salva</button><button onClick={p.onUndo}>Annulla</button><button onClick={() => p.onUpdateName("Benvenuto")}>Rinomina</button><button onClick={p.onBack}>Esci</button><output data-testid="da-salvare">{String(p.hasUnsavedChanges)}</output></> }));
 vi.mock("@/components/flow-builder/FlowBuilderSidebar", () => ({ FlowBuilderSidebar: (): null => null }));
 vi.mock("@/components/flow-builder/TestFlowDialog", () => ({ TestFlowDialog: (): null => null }));
 vi.mock("@/components/flow-builder/NodeMeasureFix", () => ({ NodeMeasureFix: (): null => null }));
@@ -53,6 +55,9 @@ vi.mock("@xyflow/react", async (importOriginal) => {
 });
 import { FlowBuilderPage } from "@/components/flow-builder/FlowBuilderPage";
 
+// Il primo disegno carica tutto l'editor: su una macchina carica supera il secondo predefinito.
+configure({ asyncUtilTimeout: 15000 });
+
 const node = (id: string, tipo: AutomationNode["node_type"], item: string, config: Record<string, unknown> = {}): AutomationNode => ({ id, node_type: tipo, config_json: { item_id: item, ...config }, label: id, flow_id: "flow", company_id: "company", position_x: 300, position_y: tipo === "trigger" ? 80 : 300, created_at: "", updated_at: "" });
 const conn = (da: string, a: string, label: string | null = null): AutomationConnection => ({ id: `${da}-${a}`, from_node_id: da, to_node_id: a, flow_id: "flow", company_id: "company", label, created_at: "" });
 const decisione = () => node("decisione", "condition", "condition_se", { condizioni: [{ campo: "email", operatore: "contiene", valore: "@" }] });
@@ -71,7 +76,7 @@ async function salva() {
   const s = db.salvati[prima];
   return { nodes: s.p_nodes as any[], archi: (s.p_connections as any[]).map((c) => [c.from_node_id, c.to_node_id, c.label]) };
 }
-beforeEach(() => { db.auth = { effectiveCompany: { id: "company" }, user: { id: "user" } }; db.salvati = []; flusso(); });
+beforeEach(() => { db.auth = { effectiveCompany: { id: "company" }, user: { id: "user" } }; db.salvati = []; db.create = []; db.tolte = []; db.rifiuta = false; flusso(); });
 afterEach(cleanup);
 
 describe("editor delle automazioni: ciò che resta dopo ogni gesto", () => {
@@ -176,5 +181,54 @@ describe("un'automazione esistente aperta e salvata senza modifiche resta identi
     expect(screen.getByTestId("da-salvare")).toHaveTextContent("false");
     await salva();
     expect({ nodes: db.salvati[0].p_nodes, connections: db.salvati[0].p_connections }).toEqual(atteso);
+  });
+});
+
+describe("un'automazione nuova nasce solo col primo salvataggio", () => {
+  const Dove = () => { const vai = useNavigate(); return <><output data-testid="dove">{useLocation().pathname}</output><button onClick={() => vai(-1)}>Indietro</button></>; };
+  const apriNuova = () => render(<QueryClientProvider client={cliente()}><MemoryRouter initialEntries={["/azienda/marketing/automazioni", "/azienda/marketing/automazioni/nuova"]}><Dove /><Routes>
+    <Route path="/azienda/marketing/automazioni" element={<p>Elenco</p>} />
+    <Route path="/azienda/marketing/automazioni/nuova" element={<FlowBuilderPage />} />
+    <Route path="/azienda/marketing/automazioni/:id" element={<FlowBuilderPage />} />
+  </Routes></MemoryRouter></QueryClientProvider>);
+  const dove = () => screen.getByTestId("dove").textContent;
+  beforeEach(() => flusso([], []));
+
+  it("aperta e lasciata non scrive niente, nemmeno dopo aver scelto la partenza", async () => {
+    const vista = apriNuova();
+    await screen.findByRole("button", { name: "Partenza vuota" });
+    await premi("Esci");
+    expect(await screen.findByText("Elenco")).toBeInTheDocument();
+    vista.unmount(); apriNuova();
+    await premi("Scegli dall'elenco");
+    expect(screen.getByTestId("da-salvare")).toHaveTextContent("true");
+    expect([db.create, db.salvati, db.tolte]).toEqual([[], [], []]);
+  });
+  it("il primo «Salva» la crea col nome scelto e coi passi, e l'editor resta aperto con la sua storia", async () => {
+    apriNuova();
+    await premi("Scegli dall'elenco"); await premi("Rinomina");
+    const s = await salva();
+    expect(db.create).toHaveLength(1);
+    const id = db.create[0].id;
+    expect(db.create[0]).toMatchObject({ name: "Benvenuto", company_id: "company", created_by: "user" });
+    expect(db.salvati[0].p_flow_id).toBe(id);
+    await waitFor(() => expect(dove()).toBe(`/azienda/marketing/automazioni/${id}`));
+    expect(await screen.findByRole("button", { name: s.nodes[0].id })).toBeInTheDocument();
+    await premi("Annulla");
+    expect(await screen.findByRole("button", { name: "Partenza vuota" })).toBeInTheDocument();
+    expect((await salva()).nodes).toEqual([]);
+    expect(db.create).toHaveLength(1);
+    await premi("Indietro");
+    expect(await screen.findByText("Elenco")).toBeInTheDocument();
+  });
+  it("se i passi non entrano la riga vuota si toglie e il disegno resta da salvare", async () => {
+    apriNuova(); await premi("Scegli dall'elenco");
+    db.rifiuta = true; await premi("Salva");
+    await waitFor(() => expect(db.tolte).toEqual([db.create[0].id]));
+    expect(dove()).toBe("/azienda/marketing/automazioni/nuova");
+    expect(screen.getByTestId("da-salvare")).toHaveTextContent("true");
+    db.rifiuta = false; await salva();
+    expect(db.create.map((r) => r.id)).toEqual([db.create[0].id, db.create[0].id]);
+    await waitFor(() => expect(dove()).toBe(`/azienda/marketing/automazioni/${db.create[0].id}`));
   });
 });

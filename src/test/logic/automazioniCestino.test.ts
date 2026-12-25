@@ -70,8 +70,9 @@ describe("nessuna schermata cancella davvero un'automazione", () => {
     expect(chiamanti.sort()).toEqual([
       "src/components/automazioni/AutomazioniTemplateGallery.tsx",
       "src/components/automazioni/CreaAutomazioneAIDialog.tsx",
-      "src/components/flow-builder/FlowBuilderPage.tsx",
       "src/components/marketing/automations/AutomazioniCestinoDialog.tsx",
+      // Solo la riga appena creata dallo stesso salvataggio, se i passi non sono entrati.
+      "src/hooks/useAutomationBuilder.ts",
     ]);
   });
 });
