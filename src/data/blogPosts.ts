@@ -3467,13 +3467,13 @@ const blogPostsBase: BlogPost[] = [
       { q: "Chi deve compilare il rapportino di cantiere?", a: "Il capocantiere o il caposquadra, a fine giornata, dal telefono: chi era presente e per quante ore, cosa è stato fatto per fase, quali materiali sono arrivati, foto dell'avanzamento e problemi. È la fonte di tutti i numeri della commessa: se lo compila l'ufficio il lunedì a memoria, i numeri sono già sbagliati." },
       { q: "Ogni quanto va aggiornato il cronoprogramma?", a: "Ogni settimana, in una riunione di dieci minuti con il capocantiere: cosa è chiuso, cosa slitta, cosa parte lunedì. Un cronoprogramma fatto una volta all'inizio e mai toccato non è un piano, è un ricordo. Le milestone che contano — fine strutture, fine impianti, consegna — vanno confrontate con le date dei SAL." },
     ],
-    title: "Come Organizzare un Cantiere Edile",
+    title: "Come preparare un cantiere edile in 5 fasi",
     excerpt:
       "Il metodo in 5 fasi per organizzare un cantiere edile: budget, cronoprogramma, squadre, subappalti, materiali, varianti e chiusura. Con checklist.",
     category: "Gestione Cantieri",
     tags: ["organizzare cantiere edile", "gestione cantieri", "cronoprogramma cantiere", "apertura cantiere", "impresa edile", "margini cantiere"],
     publishedAt: "2025-10-19",
-    updatedAt: "2026-09-07",
+    updatedAt: "2026-12-25",
     readTime: 14,
     author: { name: "Florin Andriciuc", role: "Founder", avatar: FLO_AVATAR },
     coverImage:
