@@ -187,17 +187,17 @@ export function RiferimentoPscPos(
           </div>
         )
         : (
-          <p className="text-sm text-amber-800 dark:text-amber-200">
+          <p className="text-sm text-orange-800 dark:text-orange-200">
             {ambitoCommessa ? tr("Nessun originale PSC scelto per la commessa.") : tr("Nessun originale PSC collegato a questa bozza.")}
           </p>
         )}
       {modificato && (
-        <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+        <p role="alert" className="text-sm text-orange-800 dark:text-orange-200">
           {tr("Il riferimento scelto è cambiato o non è più disponibile negli archivi accessibili. Riesamina il riferimento prima di usarlo.")}
         </p>
       )}
       {!!valore && altre.length > 0 && (
-        <p className="text-xs text-amber-800 dark:text-amber-200">{tr("Sono presenti altri {n} PSC nella commessa. Confrontali: il caricamento più recente non identifica automaticamente la revisione vigente.", { n: altre.length })}</p>
+        <p className="text-xs text-orange-800 dark:text-orange-200">{tr("Sono presenti altri {n} PSC nella commessa. Confrontali: il caricamento più recente non identifica automaticamente la revisione vigente.", { n: altre.length })}</p>
       )}
       {!solaLettura && !docs.isError && (
         <div className="space-y-2">
@@ -283,7 +283,7 @@ export function RiferimentoPscPos(
       )}
       {errore && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{errore}</p>}
       {riscontro && (
-        <p role="status" className="text-sm text-amber-800 dark:text-amber-200">{riscontro}</p>
+        <p role="status" className="text-sm text-orange-800 dark:text-orange-200">{riscontro}</p>
       )}
       {!solaLettura && (
         <CaricaDocumentoSicurezzaDialog

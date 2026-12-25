@@ -92,7 +92,7 @@ export function FontiSchedaTecnicaPos({
             readOnly={sola}
             onChange={(e) => edit({ ...f, motivazione: e.target.value })}
           />
-          <p className="text-xs text-amber-900">
+          <p className="text-xs text-orange-800 dark:text-orange-300">
             {t("Questa è una dichiarazione del compilatore, senza documento originale allegato; non conferma automaticamente l’adeguatezza della scelta.")}
           </p>
         </>
@@ -158,7 +158,7 @@ export function FontiSchedaTecnicaPos({
           {q.data &&
             q.data.documenti.find((x) => x.id === d.id)?.impronta !==
               d.impronta && (
-              <p className="text-amber-900">
+              <p className="text-orange-800 dark:text-orange-300">
                 {t("Fonte cambiata o non più disponibile: rimuovi il collegamento e seleziona la versione riletta.")}
               </p>
             )}
@@ -259,7 +259,7 @@ export function FontiSchedaTecnicaPos({
         </>
       )}
       {!!errori.length && (
-        <p className="text-xs text-amber-900">{errori.join("; ")}</p>
+        <p className="text-xs text-orange-800 dark:text-orange-300">{errori.join("; ")}</p>
       )}
       {ro && f.documenti.length > 0 && (
         <p className="text-xs text-muted-foreground">

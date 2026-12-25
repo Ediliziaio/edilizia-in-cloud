@@ -235,7 +235,7 @@ export function QualificheAddetto({
                 )}
               </div>
               {!q.data?.persona.attivo && (
-                <p className="text-xs text-amber-900">
+                <p className="text-xs text-orange-800 dark:text-orange-300">
                   {t("Persona non attiva: queste registrazioni restano uno storico e non ne determinano l’assegnabilità.")}
                 </p>
               )}
@@ -365,7 +365,7 @@ export function QualificheAddetto({
                     ))}
                 </UniformSelect>
                 {fonti.some((f) => f.non_disponibile) && (
-                  <p className="text-xs text-amber-900">
+                  <p className="text-xs text-orange-800 dark:text-orange-300">
                     {t("Alcuni documenti non hanno un originale disponibile o pertinente: correggili nell’archivio prima di selezionarli.")}
                   </p>
                 )}

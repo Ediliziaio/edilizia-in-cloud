@@ -87,14 +87,15 @@ function SchedaEvento({ evento, chi, cantiere, puoScrivere }: {
 
   const infortunio = evento.tipo === "infortunio";
   return (
-    <li className={cn("space-y-3 rounded-xl border bg-white p-4 shadow-sm dark:bg-background", evento.stato === "nuova" && infortunio && "border-red-300")}>
+    <li className={cn("space-y-2 rounded-xl border bg-card p-3 sm:p-4", evento.stato === "nuova" && infortunio && "border-red-300 dark:border-red-500/40")}>
       <div className="flex flex-wrap items-center gap-2">
-        {infortunio ? <HeartPulse className="size-4 text-red-600" aria-hidden="true" /> : <AlertTriangle className="size-4 text-amber-600" aria-hidden="true" />}
+        {infortunio ? <HeartPulse className="size-4 text-red-600 dark:text-red-400" aria-hidden="true" /> : <AlertTriangle className="size-4 text-orange-800 dark:text-orange-300" aria-hidden="true" />}
         <span className="font-semibold">{t(TIPO[evento.tipo])}</span>
         {cantiere && <Badge variant="outline">{cantiere}</Badge>}
-        <Badge variant={evento.stato === "chiusa" ? "secondary" : evento.stato === "nuova" ? "destructive" : "default"} className="ms-auto">
+        <span className="ms-auto flex items-center gap-1.5 text-xs font-medium">
+          <span aria-hidden="true" className={cn("size-2 rounded-full", evento.stato === "chiusa" ? "bg-emerald-600" : evento.stato === "nuova" && infortunio ? "bg-red-600" : "bg-orange-500")} />
           {t(STATO[evento.stato])}
-        </Badge>
+        </span>
       </div>
       <p className="text-xs text-muted-foreground">
         {quando(evento.accaduto_il)}{evento.luogo ? ` · ${evento.luogo}` : ""} {t("· segnalato da")} {chi}
@@ -109,22 +110,25 @@ function SchedaEvento({ evento, chi, cantiere, puoScrivere }: {
       {evento.testimoni && <p className="text-sm"><span className="font-medium">{t("Testimoni:")}</span> {evento.testimoni}</p>}
       <FotoEvento percorsi={evento.foto} />
       {infortunio && evento.stato !== "chiusa" && (
-        <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p className="text-xs font-medium text-orange-800 dark:text-orange-300">
           {t("Se la prognosi supera i tre giorni, la denuncia all'INAIL va fatta entro due giorni dal certificato medico.")}
         </p>
       )}
       {puoScrivere ? (
         <div className="space-y-2">
-          <Textarea value={azioni} onChange={e => setAzioni(e.target.value)} maxLength={4000} rows={2}
-            placeholder={t("Azioni correttive: cosa si fa perché non succeda più (l'operaio lo vede)")} aria-label={t("Azioni correttive")} />
-          <Textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} rows={2}
-            placeholder={t("Note interne dell'ufficio (l'operaio non le vede)")} aria-label={t("Note interne")} />
+          {/* Affiancate: a sinistra quello che legge l'operaio, a destra quello che resta in ufficio. */}
+          <div className="grid gap-2 md:grid-cols-2">
+            <Textarea value={azioni} onChange={e => setAzioni(e.target.value)} maxLength={4000} rows={2}
+              placeholder={t("Azioni correttive: cosa si fa perché non succeda più (l'operaio lo vede)")} aria-label={t("Azioni correttive")} />
+            <Textarea value={note} onChange={e => setNote(e.target.value)} maxLength={4000} rows={2}
+              placeholder={t("Note interne dell'ufficio (l'operaio non le vede)")} aria-label={t("Note interne")} />
+          </div>
           <div className="flex flex-wrap gap-2">
             {evento.stato === "nuova" && (
               <Button size="sm" variant="outline" disabled={aggiorna.isPending} onClick={() => aggiorna.mutate("presa_in_carico")}>{t("Prendi in carico")}</Button>
             )}
             {evento.stato !== "chiusa" ? (
-              <Button size="sm" disabled={aggiorna.isPending} onClick={() => aggiorna.mutate("chiusa")}>
+              <Button size="sm" variant="outline" disabled={aggiorna.isPending} onClick={() => aggiorna.mutate("chiusa")}>
                 {aggiorna.isPending && <Loader2 className="mr-1 size-4 animate-spin" />}{t("Chiudi")}
               </Button>
             ) : (
@@ -192,7 +196,7 @@ export function RegistroEventiSicurezza({ companyId, puoScrivere }: { companyId:
           {t("Non riesco a caricare il registro.")} <Button size="sm" variant="link" onClick={() => void eventi.refetch()}>{t("Riprova")}</Button>
         </div>
       ) : visibili.length === 0 ? (
-        <p className="rounded-xl border bg-white p-4 text-sm dark:bg-background">
+        <p className="rounded-xl border bg-card p-4 text-sm">
           {soloAperte ? t("Nessuna segnalazione da gestire.") : t("Nessuna segnalazione finora.")}
         </p>
       ) : (

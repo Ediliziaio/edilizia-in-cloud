@@ -245,7 +245,7 @@ export function ModuloProdotto({
             </div>
             {dati.materiale_id &&
               origine?.impronta !== dati.materiale_impronta && (
-                <div className="rounded border border-amber-300 p-2">
+                <div className="rounded border border-orange-300 dark:border-orange-500/30 p-2">
                   <p role="alert" className="text-sm">
                     {t("Il materiale di origine è cambiato o è stato rimosso. La descrizione inserita non viene sovrascritta.")}
                   </p>
@@ -371,7 +371,7 @@ export function ModuloProdotto({
               )}
               {documento && documento.impronta !== dati.evidenza_impronta && (
                 <div>
-                  <p role="alert" className="text-sm text-amber-800">
+                  <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                     {t("La SDS è cambiata. Riesamina la versione prima di confermare il collegamento.")}
                   </p>
                   <Button

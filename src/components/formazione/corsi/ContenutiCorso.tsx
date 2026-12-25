@@ -63,7 +63,7 @@ export function ContenutiCorso({ companyId, corso, bloccato, onCambia }: { compa
         <span className="block truncate text-sm">{contenuto.title}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {[t(TIPI_CONTENUTO[tipo]), pesoFile(contenuto.fileSize)].filter(Boolean).join(" · ")}
-          {nota && <span className="text-amber-700"> · {nota}</span>}
+          {nota && <span className="text-orange-800 dark:text-orange-300"> · {nota}</span>}
         </span>
       </button>
       <Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={!aperto} aria-label={t("Guarda «{title}»", { title: contenuto.title })} onClick={() => void apri(contenuto)}><Eye className="h-4 w-4" /></Button>

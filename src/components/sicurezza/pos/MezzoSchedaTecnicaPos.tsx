@@ -89,7 +89,7 @@ export function MezzoSchedaTecnicaPos({
           <p>{t("Stato inventario: {stato}. Identificativo: {mezzo_id}.", { stato: String(v.fonte.stato ?? ""), mezzo_id: String(v.fonte.mezzo_id ?? "") })}</p>
           {(v.fonte.fonte_tipo === "corrente" ||
             v.fonte.fonte_tipo === "su_mezzo_corrente") && (
-            <p className="text-amber-900">
+            <p className="text-orange-800 dark:text-orange-300">
               {t("È nota la collocazione corrente. Il periodo d’uso resta dichiarato dal compilatore e non è provato da uno storico di assegnazione.")}
             </p>
           )}
@@ -178,7 +178,7 @@ export function MezzoSchedaTecnicaPos({
                 </Button>
               </div>
               {cambiata && (
-                <p role="alert" className="text-amber-900">
+                <p role="alert" className="text-orange-800 dark:text-orange-300">
                   {t("Attrezzatura o assegnazione cambiata o non più disponibile. Seleziona e conferma nuovamente la fonte; i dati precedenti non sono sostituiti automaticamente.")}
                 </p>
               )}
@@ -197,7 +197,7 @@ export function MezzoSchedaTecnicaPos({
             readOnly={sola}
             onChange={(e) => modifica({ motivazione: e.target.value })}
           />
-          <p className="text-xs text-amber-900">
+          <p className="text-xs text-orange-800 dark:text-orange-300">
             {t("Indica identità e titolare anche nella scheda. Questa dichiarazione non prova disponibilità, manutenzione o idoneità dell’attrezzatura.")}
           </p>
         </>
@@ -262,7 +262,7 @@ export function MezzoSchedaTecnicaPos({
         {t("Il collegamento d’inventario identifica l’attrezzatura. Documentazione, controlli tecnici e formazione richiedono verifiche separate.")}
       </p>
       {errori.length > 0 && (
-        <ul className="list-disc space-y-1 pl-4 text-xs text-amber-900">
+        <ul className="list-disc space-y-1 pl-4 text-xs text-orange-800 dark:text-orange-300">
           {errori.map((e) => (
             <li key={e}>{e}</li>
           ))}

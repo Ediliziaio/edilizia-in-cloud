@@ -90,8 +90,8 @@ const STILE: Record<
   },
   manca: { icona: AlertTriangle, cls: "text-red-600", testo: "Manca" },
   scaduto: { icona: AlertTriangle, cls: "text-red-600", testo: "Scaduto" },
-  in_scadenza: { icona: Clock, cls: "text-amber-600", testo: "In scadenza" },
-  in_corso: { icona: Clock, cls: "text-amber-600", testo: "Da completare" },
+  in_scadenza: { icona: Clock, cls: "text-orange-800 dark:text-orange-300", testo: "In scadenza" },
+  in_corso: { icona: Clock, cls: "text-orange-800 dark:text-orange-300", testo: "Da completare" },
 };
 
 export function SicurezzaCommessa({
@@ -704,7 +704,7 @@ export function SicurezzaCommessa({
                       {!caricamento &&
                         !fontiParziali &&
                         (aperte ? (
-                          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t("{n} da sistemare", { n: String(aperte ?? "") })}</Badge>
+                          <Badge className="bg-orange-100 dark:bg-orange-500/15 text-orange-800 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-500/15">{t("{n} da sistemare", { n: String(aperte ?? "") })}</Badge>
                         ) : (
                           <Badge className="bg-green-100 text-green-800 hover:bg-green-100">
                             {t("Controlli documentali registrati")}
@@ -933,7 +933,7 @@ export function SicurezzaCommessa({
             </DialogDescription>
           </DialogHeader>
           {!!posCreato?.avvisi.length && (
-            <div className="max-h-52 overflow-y-auto rounded-md border border-amber-200 bg-amber-50 p-3 text-sm">
+            <div className="max-h-52 overflow-y-auto rounded-md border border-orange-200 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-3 text-sm">
               <p className="font-medium">{t("Da controllare nella scheda")}</p>
               <ul className="mt-2 list-disc space-y-1 pl-4">
                 {posCreato.avvisi.map((a, i) => (

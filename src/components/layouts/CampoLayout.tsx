@@ -115,6 +115,9 @@ export default function CampoLayout() {
   // propria, lì la bottom-nav serve ancora.)
   const inFlussoCompilazione = /\/(rapportino|rapporto-fine-lavori|sicurezza)$/.test(location.pathname) || (location.pathname.startsWith("/campo/sopralluoghi/") && new URLSearchParams(location.search).get("modifica")==="1");
 
+  // Segnalazione e briefing hanno il pulsante d'invio fermo in basso, ma non una freccia propria: via solo la nav.
+  const conBarraInvio = /^\/campo\/(sicurezza\/segnala(\/[^/]+)?|lavoro\/[^/]+\/sicurezza-squadra)$/.test(location.pathname);
+
   // Messaggi chat team non letti. Riusa l'hook condiviso (RPC
   // get_internal_chat_sidebar_state + realtime), come nell'app azienda: le
   // tabelle "chat_channel_members"/"chat_messages" NON esistono (davano 404 in
@@ -377,7 +380,7 @@ export default function CampoLayout() {
         </div>
 
         {/* Mobile bottom navigation — nascosta nei flussi di compilazione */}
-        {!inFlussoCompilazione && !isTecnico && <CampoBottomNav unreadCount={unreadCount} />}
+        {!inFlussoCompilazione && !conBarraInvio && !isTecnico && <CampoBottomNav unreadCount={unreadCount} />}
       </div>
     </SidebarProvider>
   );

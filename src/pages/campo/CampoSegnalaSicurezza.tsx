@@ -72,10 +72,10 @@ function DoveSiamo({ indirizzo }: { indirizzo: string | null }) {
     );
   };
   return (
-    <section aria-label={t("Dove siamo")} className="space-y-2 rounded-2xl border border-red-200 bg-red-50/60 p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-red-900">{t("Da dire ai soccorsi")}</p>
+    <section aria-label={t("Dove siamo")} className="space-y-1.5 rounded-2xl border border-red-200 bg-red-50/60 p-3 dark:border-red-500/30 dark:bg-red-500/10">
+      <p className="text-xs font-semibold text-red-900 dark:text-red-200">{t("Da dire ai soccorsi")}</p>
       {indirizzo
-        ? <p dir="auto" className="text-lg font-bold leading-snug text-foreground">{indirizzo}</p>
+        ? <p dir="auto" className="text-base font-bold leading-snug text-foreground">{indirizzo}</p>
         : <p className="text-sm text-muted-foreground">{t("Scegli il cantiere qui sotto per vedere l'indirizzo.")}</p>}
       {posizione ? (
         <p className="text-sm tabular-nums" dir="ltr">
@@ -85,7 +85,7 @@ function DoveSiamo({ indirizzo }: { indirizzo: string | null }) {
       ) : (
         <button type="button" onClick={cerca} disabled={stato === "cerco"}
           className="flex min-h-11 items-center gap-2 rounded-xl border bg-background px-3 text-sm font-semibold">
-          {stato === "cerco" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <MapPin className="size-4 text-red-700" aria-hidden="true" />}
+          {stato === "cerco" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <MapPin className="size-4 text-red-700 dark:text-red-300" aria-hidden="true" />}
           {stato === "errore" ? t("Posizione non disponibile: riprova") : t("Mostra la mia posizione")}
         </button>
       )}
@@ -229,10 +229,10 @@ export default function CampoSegnalaSicurezza() {
   const torna = () => (window.history.length > 2 ? navigate(-1) : navigate("/campo", { replace: true }));
 
   return (
-    <div className="mx-auto max-w-lg space-y-4 pb-28">
+    <div className={cn("mx-auto max-w-lg space-y-3", tipo && !inviata ? "pb-32" : "pb-28")}>
       {/* La freccia per tornare indietro sta già nella testata del campo. */}
       <div className="flex items-center gap-2">
-        <h1 className="flex items-center gap-2 text-xl font-semibold">
+        <h1 className="flex items-center gap-2 text-lg font-semibold">
           <ShieldAlert className="size-5 text-red-600" aria-hidden="true" /> {t("Sicurezza: segnala")}
         </h1>
       </div>
@@ -250,7 +250,7 @@ export default function CampoSegnalaSicurezza() {
       <DoveSiamo indirizzo={cantieri.find(c => c.id === cantiereScelto)?.indirizzo_lavori ?? null} />
 
       {inviata ? (
-        <div role="status" className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950">
+        <div role="status" className="space-y-3 rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-emerald-950 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100">
           <p className="flex items-center gap-2 text-base font-semibold">
             <CheckCircle className="size-5" aria-hidden="true" /> {t("Segnalazione inviata")}
           </p>
@@ -266,23 +266,57 @@ export default function CampoSegnalaSicurezza() {
         </div>
       ) : (
         <form className="space-y-4" onSubmit={e => { e.preventDefault(); unaVolta(() => invio.mutateAsync()); }}>
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-semibold">{t("Cosa è successo?")}</legend>
-            {TIPI.map(v => (
-              <button key={v.valore} type="button" aria-pressed={tipo === v.valore} onClick={() => setTipo(v.valore)}
-                className={cn("flex min-h-14 w-full items-center gap-3 rounded-xl border px-3 py-2 text-start",
-                  tipo === v.valore ? "border-red-500 bg-red-50 dark:bg-red-950/40" : "bg-background active:bg-muted")}>
-                {v.valore === "infortunio" ? <HeartPulse className="size-5 shrink-0 text-red-600" aria-hidden="true" />
-                  : <AlertTriangle className="size-5 shrink-0 text-amber-600" aria-hidden="true" />}
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{t(v.titolo)}</span>
-                  <span className="block text-xs text-muted-foreground">{t(v.spiegazione)}</span>
-                </span>
-              </button>
-            ))}
+          {/* I tre casi affiancati: si scelgono col pollice e il modulo comincia già nella stessa schermata. */}
+          <fieldset>
+            <legend className="mb-1.5 text-sm font-semibold">{t("Cosa è successo?")}</legend>
+            <div className="grid grid-cols-3 gap-2">
+              {TIPI.map(v => (
+                <button key={v.valore} type="button" aria-pressed={tipo === v.valore} aria-describedby={tipo === v.valore ? "spiega-tipo" : undefined} onClick={() => setTipo(v.valore)}
+                  className={cn("flex min-h-24 min-w-0 flex-col items-center justify-center gap-1.5 rounded-2xl border px-1.5 py-2 text-center text-[13px] font-semibold leading-tight",
+                    tipo === v.valore ? "border-red-500 bg-red-50 dark:bg-red-950/40" : "bg-background active:bg-muted")}>
+                  {v.valore === "infortunio" ? <HeartPulse className="size-6 shrink-0 text-red-600 dark:text-red-400" aria-hidden="true" />
+                    : <AlertTriangle className="size-6 shrink-0 text-orange-600 dark:text-orange-400" aria-hidden="true" />}
+                  <span className="max-w-full break-words">{t(v.titolo)}</span>
+                </button>
+              ))}
+            </div>
+            <p id="spiega-tipo" className="mt-1.5 min-h-4 text-xs text-muted-foreground">
+              {tipo ? t(TIPI.find(v => v.valore === tipo)!.spiegazione) : t("Tocca il caso più vicino: poi bastano due parole e una foto.")}
+            </p>
           </fieldset>
 
           {tipo && <>
+            <label className="block space-y-1">
+              <span className="text-sm font-semibold">{t("Racconta cosa è successo")}</span>
+              <textarea value={descrizione} onChange={e => setDescrizione(e.target.value)} maxLength={4000} rows={3}
+                placeholder={t("Es. scivolato dal secondo gradino della scala mentre scendevo con il secchio")}
+                className="w-full rounded-xl border bg-background p-3 text-base" />
+            </label>
+
+            <div className="space-y-2">
+              <p className="text-sm font-semibold">{t("Foto (fino a {n})", { n: MASSIMO_FOTO_SICUREZZA })}</p>
+              {foto.length > 0 && (
+                <div className="grid grid-cols-3 gap-2">
+                  {anteprime.map((url, i) => (
+                    <div key={url} className="relative">
+                      <img src={url} alt={t("Foto {n}", { n: i + 1 })} className="aspect-square w-full rounded-xl object-cover" />
+                      <button type="button" aria-label={t("Togli la foto {n}", { n: i + 1 })} onClick={() => setFoto(f => f.filter((_, j) => j !== i))}
+                        className="absolute end-1 top-1 flex size-8 items-center justify-center rounded-full bg-black/60 text-white">
+                        <X className="size-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {foto.length < MASSIMO_FOTO_SICUREZZA && (
+                <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed bg-background text-base font-semibold">
+                  <Camera className="size-5 text-primary" aria-hidden="true" /> {t("Aggiungi foto")}
+                  <input type="file" accept="image/*" multiple className="sr-only"
+                    onChange={e => { const scelte = [...(e.target.files ?? [])]; e.target.value = ""; setFoto(f => [...f, ...scelte].slice(0, MASSIMO_FOTO_SICUREZZA)); }} />
+                </label>
+              )}
+            </div>
+
             {ferito && (
               <fieldset className="space-y-3 rounded-2xl border p-3">
                 <legend className="px-1 text-sm font-semibold">{t("Chi si è fatto male?")}</legend>
@@ -314,13 +348,6 @@ export default function CampoSegnalaSicurezza() {
               </fieldset>
             )}
 
-            <label className="block space-y-1">
-              <span className="text-sm font-semibold">{t("Racconta cosa è successo")}</span>
-              <textarea value={descrizione} onChange={e => setDescrizione(e.target.value)} maxLength={4000} rows={4}
-                placeholder={t("Es. scivolato dal secondo gradino della scala mentre scendevo con il secchio")}
-                className="w-full rounded-xl border bg-background p-3 text-base" />
-            </label>
-
             {cantieri.length > 0 && (
               <label className="block space-y-1">
                 <span className="text-sm font-semibold">{t("Cantiere")}</span>
@@ -350,35 +377,18 @@ export default function CampoSegnalaSicurezza() {
                 className="h-12 w-full rounded-xl border bg-background px-3 text-base" />
             </label>
 
-            <div className="space-y-2">
-              <p className="text-sm font-semibold">{t("Foto (fino a {n})", { n: MASSIMO_FOTO_SICUREZZA })}</p>
-              {foto.length > 0 && (
-                <div className="grid grid-cols-3 gap-2">
-                  {anteprime.map((url, i) => (
-                    <div key={url} className="relative">
-                      <img src={url} alt={t("Foto {n}", { n: i + 1 })} className="aspect-square w-full rounded-xl object-cover" />
-                      <button type="button" aria-label={t("Togli la foto {n}", { n: i + 1 })} onClick={() => setFoto(f => f.filter((_, j) => j !== i))}
-                        className="absolute end-1 top-1 flex size-8 items-center justify-center rounded-full bg-black/60 text-white">
-                        <X className="size-4" aria-hidden="true" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {foto.length < MASSIMO_FOTO_SICUREZZA && (
-                <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed text-sm font-semibold">
-                  <Camera className="size-5" aria-hidden="true" /> {t("Aggiungi foto")}
-                  <input type="file" accept="image/*" multiple className="sr-only"
-                    onChange={e => { const scelte = [...(e.target.files ?? [])]; e.target.value = ""; setFoto(f => [...f, ...scelte].slice(0, MASSIMO_FOTO_SICUREZZA)); }} />
-                </label>
-              )}
-            </div>
-
+            {/* Fermo in basso: si invia col pollice senza cercare il fondo del modulo. */}
+            <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}>
+              {/* L'avviso a scomparsa non basta: chi ha segnalato un infortunio deve vedere che non è partito. */}
+              {invio.isError && <p role="alert" className="mx-auto mb-2 max-w-lg text-sm font-medium text-red-700 dark:text-red-300">
+                {invio.error instanceof Error && invio.error.message ? invio.error.message : t("Non sono riuscito a inviare. Riprova.")}
+              </p>}
             <button type="submit" disabled={invio.isPending}
-              className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 text-base font-bold text-white disabled:opacity-60">
+              className="mx-auto flex min-h-14 w-full max-w-lg items-center justify-center gap-2 rounded-2xl bg-red-600 px-4 text-base font-bold text-white disabled:opacity-60">
               {invio.isPending && <Loader2 className="size-5 animate-spin" aria-hidden="true" />}
               {invio.isPending ? t("Invio in corso…") : t("Invia all'ufficio")}
             </button>
+            </div>
           </>}
         </form>
       )}
@@ -394,7 +404,7 @@ export default function CampoSegnalaSicurezza() {
                   <span className="font-normal text-muted-foreground"> · {new Date(e.accaduto_il).toLocaleDateString(intlCampo(), { day: "numeric", month: "short" })}</span>
                 </p>
                 <p className="line-clamp-2 text-sm text-muted-foreground">{e.descrizione}</p>
-                <p className={cn("mt-1 text-xs font-semibold", e.stato === "chiusa" ? "text-emerald-700" : "text-amber-700")}>{t(STATI[e.stato])}</p>
+                <p className={cn("mt-1 text-xs font-semibold", e.stato === "chiusa" ? "text-emerald-700 dark:text-emerald-400" : "text-orange-800 dark:text-orange-300")}>{t(STATI[e.stato])}</p>
                 {e.azioni_correttive && <p className="mt-1 text-xs">{t("Cosa si è deciso:")} {e.azioni_correttive}</p>}
               </li>
             ))}

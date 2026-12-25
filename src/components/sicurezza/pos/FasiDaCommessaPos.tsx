@@ -219,8 +219,8 @@ function SceltaLavorazioni({ companyId, orderId, lavorazioni, puoLeggereComputo,
                 <span className="min-w-0 break-words">
                   {voce.titolo}
                   {voce.dettaglio && <span className="block text-xs text-muted-foreground">{voce.dettaglio}</span>}
-                  {!collegata && esito.simili.length > 0 && <span className="mt-1 block text-xs text-amber-800">{tr("Nel POS esiste già una scheda con questo titolo. Verifica che serva una lavorazione distinta.")}</span>}
-                  {testoFonteLavorazionePos(voce) === null && <span className="block text-xs text-amber-800">{tr("Descrizione incompleta o oltre il limite: rileggi la voce prima di inserirla nel POS.")}</span>}
+                  {!collegata && esito.simili.length > 0 && <span className="mt-1 block text-xs text-orange-800 dark:text-orange-300">{tr("Nel POS esiste già una scheda con questo titolo. Verifica che serva una lavorazione distinta.")}</span>}
+                  {testoFonteLavorazionePos(voce) === null && <span className="block text-xs text-orange-800 dark:text-orange-300">{tr("Descrizione incompleta o oltre il limite: rileggi la voce prima di inserirla nel POS.")}</span>}
                   {collegata && <span className="block text-xs text-muted-foreground">{tr("Già nel POS")}</span>}
                 </span>
               </label>

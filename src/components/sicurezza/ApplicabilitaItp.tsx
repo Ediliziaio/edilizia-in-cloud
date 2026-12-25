@@ -51,7 +51,7 @@ export function ApplicabilitaItp({
       {riesame && (
         <p
           role="alert"
-          className="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900"
+          className="rounded-md border border-orange-300 dark:border-orange-500/30 bg-orange-50 dark:bg-orange-500/10 p-2 text-xs text-orange-800 dark:text-orange-300"
         >
           {tr("Valutazione da riesaminare: fonti o contesto cambiati, oppure confronto non disponibile. Gli esiti qui sotto sono quelli registrati.")}
         </p>
@@ -86,7 +86,7 @@ export function ApplicabilitaItp({
         </UniformSelect>
       </div>
       {!v.criteri.length ? (
-        <p className="text-sm text-amber-700">
+        <p className="text-sm text-orange-800 dark:text-orange-300">
           {tr("Nessun criterio registrato in questa valutazione. Non indica assenza di requisiti.")}
         </p>
       ) : !righe.length ? (
@@ -135,7 +135,7 @@ export function ApplicabilitaItp({
                       </p>
                       {c.applicabilita === "non_applicabile" &&
                         (!c.note.trim() || !c.riferimento.trim()) && (
-                          <p className="mt-1 text-amber-700">
+                          <p className="mt-1 text-orange-800 dark:text-orange-300">
                             {tr("Esclusione incompleta: motivazione e riferimento da integrare.")}
                           </p>
                         )}
@@ -178,7 +178,7 @@ export function ApplicabilitaItp({
                                     tr("Prova non presente nella registrazione")}
                                 </p>
                                 <p
-                                  className={`mt-1 ${cambiata ? "text-amber-700" : "text-muted-foreground"}`}
+                                  className={`mt-1 ${cambiata ? "text-orange-800 dark:text-orange-300" : "text-muted-foreground"}`}
                                 >
                                   {cambiata
                                     ? tr("Fonte cambiata o non disponibile: da riesaminare")

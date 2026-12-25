@@ -106,7 +106,7 @@ export function AttrezzatureCommessa({
               : tr("Le assegnazioni dell’inventario non identificano una fase o una specifica lavorazione.")}
           </div>
           {contestoNonDisponibile && (
-            <p role="alert" className="text-sm text-amber-800">
+            <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
               {tr("Contesto della commessa parziale: verifica fase e periodo prima di riesaminare i documenti.")}
             </p>
           )}
@@ -165,7 +165,7 @@ export function AttrezzatureCommessa({
                       </span>
                       <span className="mt-1 block text-xs">{tr("Stato inventario: {stato}", { stato: String(m.fonte.stato.replaceAll("_", " ") ?? "") })}</span>
                       {!m.periodoDocumentato && (
-                        <span className="mt-1 block text-xs text-amber-800">
+                        <span className="mt-1 block text-xs text-orange-800 dark:text-orange-300">
                           {tr("Periodo di presenza da verificare")}
                         </span>
                       )}
@@ -206,7 +206,7 @@ export function AttrezzatureCommessa({
                         )}
                       </div>
                       {selezionata.fonte.stato !== "in_servizio" && (
-                        <p role="alert" className="text-sm text-amber-800">
+                        <p role="alert" className="text-sm text-orange-800 dark:text-orange-300">
                           {tr("La macchina non risulta in servizio nell’inventario. Riesamina lo stato prima dell’utilizzo.")}
                         </p>
                       )}
@@ -241,7 +241,7 @@ export function AttrezzatureCommessa({
                             {tr("Originali tecnici nell’archivio")}
                           </h5>
                           {!doc.data.documenti.length ? (
-                            <p className="text-sm text-amber-800">
+                            <p className="text-sm text-orange-800 dark:text-orange-300">
                               {tr("Nessun originale tecnico disponibile nella proiezione POS. Verifica i documenti pertinenti nell’inventario.")}
                             </p>
                           ) : (
@@ -283,7 +283,7 @@ export function AttrezzatureCommessa({
                                       <td className="p-2">
                                         <p>{tr("Dal {data}", { data: String(dataIt(d.data_inizio) ?? "") })}</p>
                                         <p>{tr("Scadenza {data}", { data: String(dataIt(d.data_scadenza) ?? "") })}</p>
-                                        <p className="mt-1 text-amber-800">
+                                        <p className="mt-1 text-orange-800 dark:text-orange-300">
                                           {statoDocumentoAttrezzatura(
                                             d,
                                             dataRiferimento,
@@ -327,7 +327,7 @@ export function AttrezzatureCommessa({
                               <p
                                 key={a}
                                 role="alert"
-                                className="text-xs text-amber-800"
+                                className="text-xs text-orange-800 dark:text-orange-300"
                               >
                                 {a}
                               </p>
@@ -356,7 +356,7 @@ export function AttrezzatureCommessa({
                             ) && (
                               <ul
                                 aria-label={tr("Segnalazioni aperte dell’attrezzatura")}
-                                className="space-y-1 text-xs text-amber-800"
+                                className="space-y-1 text-xs text-orange-800 dark:text-orange-300"
                               >
                                 {doc.data.controlli.segnalazioni
                                   .filter((s) => s.stato !== "chiusa")
