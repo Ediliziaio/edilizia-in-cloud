@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { PGlite } from "@electric-sql/pglite";
 import { existsSync, readFileSync } from "node:fs";
 
-const FILE = "20300129080000_menu_preferiti.sql";
+const FILE = "20300130080000_menu_preferiti.sql";
 const cartella = ["migrations", "migrations-pending"].find((c) => existsSync(`supabase/${c}/${FILE}`));
 const u = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const [ANNA, BRUNO, MIA, ALTRUI] = [u(1), u(2), u(10), u(11)];
