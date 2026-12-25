@@ -60,11 +60,9 @@ async function scegli(label: string, option: string | RegExp) {
 async function setup() {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><Form /></QueryClientProvider>);
   await scegli("Cliente *", "Cliente test"); await scegli("Che cosa manuteniamo *", /Infissi/);
-  fireEvent.click(screen.getByRole("button", { name: /Avanti/ }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Aggiungi piano di manutenzione" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Programma il primo intervento" }));
   fireEvent.change(screen.getByLabelText(/^Data e ora/), { target: { value: "2030-01-15T10:00" } });
-  fireEvent.click(screen.getByRole("button", { name: /Avanti/ }));
   fireEvent.click(screen.getByRole("checkbox", { name: "Crea contratto di manutenzione" }));
   fireEvent.change(screen.getByRole("textbox", { name: "Nome contratto" }), { target: { value: "Contratto locale test" } });
   fireEvent.change(screen.getByRole("spinbutton", { name: "Importo canone (€)" }), { target: { value: "100" } });
@@ -106,11 +104,11 @@ it("blocca il doppio salvataggio e la chiusura finché la richiesta è in corso"
 it("richiede data e ora quando si sceglie di programmare il primo intervento", async () => {
   render(<QueryClientProvider client={new QueryClient()}><Form /></QueryClientProvider>);
   await scegli("Cliente *", "Cliente test"); await scegli("Che cosa manuteniamo *", /Infissi/);
-  fireEvent.click(screen.getByRole("button", { name: /Avanti/ }));
+  expect(screen.getByRole("button", { name: "Salva la manutenzione" })).toBeEnabled();
   fireEvent.click(screen.getByRole("checkbox", { name: "Programma il primo intervento" }));
-  expect(screen.getByRole("button", { name: /Avanti/ })).toBeDisabled();
-  expect(screen.getByText("Indica data e ora per programmare il primo intervento.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Salva la manutenzione" })).toBeDisabled();
+  expect(screen.getByRole("status")).toHaveTextContent("Per salvare manca data e ora del primo intervento.");
   fireEvent.change(screen.getByLabelText(/^Data e ora/), { target: { value: "2030-01-15T10:00" } });
-  expect(screen.getByRole("button", { name: /Avanti/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Salva la manutenzione" })).toBeEnabled();
   expect(api.impianti).not.toHaveBeenCalled();
 });

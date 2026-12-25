@@ -5,7 +5,7 @@
 // (piano, investitori, unità, contratto, documenti): nessun conto rifatto, solo scelte e
 // semafori. Niente React né database: il PDF, l'Excel e lo storico leggono `DatiDossier`.
 import {
-  DEFINIZIONI_MODELLI, totaliGenerale,
+  DEFINIZIONI_MODELLI, totaliGenerale, valoreDaMostrare,
   type ModelloGenerale, type RiepilogoGenerale,
 } from "@/lib/orders/commesseGenerali";
 import {
@@ -554,7 +554,7 @@ function numeriChiave(d: DatiDossier, av: DatiDossier["avanzamento"], pc: PianoC
   const n: NumeroChiave[] = [];
   n.push({ etichetta: "Avanzamento lavori", valore: av?.medio != null ? av.medio / 100 : null, formato: "percento", nota: `${d.operazione.figlie} ${d.operazione.figliaTante.toLowerCase()}` });
   if (av?.scala) {
-    n.push({ etichetta: av.scala.valoreEtichetta, valore: av.scala.valore ?? av.scala.assegnato, formato: "euro" });
+    n.push({ etichetta: av.scala.valoreEtichetta, valore: valoreDaMostrare(av.scala.valore, av.scala.assegnato), formato: "euro" });
     if (av.scala.incassato !== null) n.push({ etichetta: "Incassato", valore: av.scala.incassato, formato: "euro" });
   }
   if (d.piano && pc) {

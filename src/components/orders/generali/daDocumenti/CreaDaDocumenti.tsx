@@ -61,10 +61,10 @@ export function CreaDaDocumenti({ tipo, prova, onCreata }: { tipo: TipoDaDocumen
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-primary/30 bg-primary/5 p-3 text-sm">
+    <div className="space-y-2 rounded-lg border border-dashed p-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="min-w-0 flex-1">
-          <span className="font-medium">{t("Crea dai documenti")}</span>
+          <span className="font-semibold">{t("Crea dai documenti")}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
             {t("Contratto, computo, verbali, polizze: l'AI li legge tutti, pagina per pagina, e tu confermi ogni dato prima che si scriva. Prima di leggere vedi il costo.")}
           </span>
@@ -97,7 +97,7 @@ export function CreaDaDocumenti({ tipo, prova, onCreata }: { tipo: TipoDaDocumen
           <p className="text-[11px] text-muted-foreground">{t("Divido le pagine e leggo il testo che c'è già: questa parte non usa l'AI.")}</p>
         </div>
       ) : files.length > 0 ? (
-        <div className="flex justify-end"><Button type="button" size="sm" onClick={parti}><Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Prepara e mostra il costo")}</Button></div>
+        <div className="flex justify-end"><Button type="button" size="sm" variant="outline" onClick={parti}><Sparkles className="mr-1.5 h-3.5 w-3.5" aria-hidden />{t("Prepara e mostra il costo")}</Button></div>
       ) : null}
 
       {(sospese.data ?? []).length > 0 && (

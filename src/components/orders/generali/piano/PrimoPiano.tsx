@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { euro, nomeMese, nomePiano } from "@/components/orders/generali/piano/formato";
 import { messaggioPiano, useNuovaVersionePiano } from "@/hooks/useGeneralePiano";
 import type { RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
-import { CATEGORIE_PIANO, vociDiPartenza } from "@/lib/orders/generali/pianoCategorie";
+import { CATEGORIE_PIANO, vociDiPartenzaDalleDate } from "@/lib/orders/generali/pianoCategorie";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function PrimoPiano({ riepilogo, puoModificare, mese, onCreato, onImportaFile }: {
   riepilogo: RiepilogoGenerale;
   puoModificare: boolean;
-  /** Il mese da cui partono le voci (questo mese). */
+  /** Il mese da cui partono le voci (questo mese), se la commessa non ha date. */
   mese: string;
   onCreato: (versioneId: string, incolla: boolean) => void;
   onImportaFile: () => void;
@@ -21,7 +21,11 @@ export function PrimoPiano({ riepilogo, puoModificare, mese, onCreato, onImporta
   const t = useT();
   const g = riepilogo.generale;
   const crea = useNuovaVersionePiano(g.id);
-  const voci = vociDiPartenza(g.modello, mese, riepilogo.permessi.importi ? g.valore : null);
+  // Le date e il prezzo d'acquisto scritti alla nascita della commessa mettono le voci sui mesi giusti.
+  const vedeImporti = riepilogo.permessi.importi;
+  const voci = vociDiPartenzaDalleDate(g.modello, vedeImporti ? g.valore : null, {
+    inizio: g.inizio, rogito: g.dati?.immobile?.data_rogito, prezzo: vedeImporti ? g.dati?.immobile?.prezzo : null,
+  }, mese);
 
   const parti = (conVoci: boolean, incolla = false) =>
     crea.mutate(conVoci ? voci : [], {

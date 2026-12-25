@@ -5,25 +5,28 @@ import type { ReactElement } from "react";
 
 /** Impostazioni → Tipi di commessa, e la finestra che crea una commessa generale. */
 const m = vi.hoisted(() => ({
-  modelli: [] as string[], commessaCliente: true, disponibile: true, appaltatore: false, salva: vi.fn(), rileggi: vi.fn(),
-  avvia: vi.fn(), navigate: vi.fn(),
+  modelli: [] as string[], commessaCliente: true, disponibile: true, appaltatore: false, margini: true, salva: vi.fn(), rileggi: vi.fn(),
+  avvia: vi.fn(), navigate: vi.fn(), cambia: vi.fn(), piano: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" } }) }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined as undefined }) }));
 vi.mock("@/hooks/useAppaltatoreModule", () => ({ useAppaltatoreModuleEnabled: () => m.appaltatore }));
-vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewMargins: true }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ canEditOrders: true, canViewMargins: m.margini }) }));
 vi.mock("@/hooks/useCommesseGenerali", () => ({
   messaggioGenerale: () => "errore",
   useImpostazioniCommesseGenerali: () => ({ modelli: m.modelli, disponibile: m.disponibile, isLoading: false, refetch: m.rileggi, salva: { mutate: m.salva, isPending: false }, commessaCliente: m.commessaCliente, commessaInterna: false, salvaCommessaInterna: { mutate: vi.fn(), isPending: false }, salvaCommessaCliente: { mutate: vi.fn(), isPending: false } }),
 }));
 vi.mock("@/hooks/useAvviaGenerale", () => ({ useAvviaGenerale: () => ({ mutate: m.avvia, isPending: false }) }));
+vi.mock("@/hooks/useGeneralePiano", () => ({ messaggioPiano: () => "errore", useNuovaVersionePiano: () => ({ mutate: m.piano, isPending: false }) }));
 vi.mock("@/components/orders/generali/ScegliCliente", () => ({ ScegliCliente: ({ onCambia }: { onCambia: (v: string) => void }): ReactElement => <button type="button" onClick={() => onCambia("cli")}>Cliente</button> }));
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
   useNavigate: () => m.navigate,
 }));
 import { NuovaGeneraleDialog } from "@/components/orders/generali/NuovaGeneraleDialog";
+import { PrimoPiano } from "@/components/orders/generali/piano/PrimoPiano";
+import { valoreDaMostrare, type RiepilogoGenerale } from "@/lib/orders/commesseGenerali";
 import CommesseGeneraliConfig from "@/components/settings/CommesseGeneraliConfig";
 
 // Il mondo finto dei test non ha ResizeObserver: gli interruttori nel dialogo lo chiedono.
@@ -32,12 +35,12 @@ globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} 
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  m.modelli = []; m.commessaCliente = true; m.disponibile = true; m.appaltatore = false;
+  m.modelli = []; m.commessaCliente = true; m.disponibile = true; m.appaltatore = false; m.margini = true;
 });
 
 const disegna = () => render(<MemoryRouter><CommesseGeneraliConfig puoModificare /></MemoryRouter>);
 
-const crea = (iniziale: "sviluppo" | "appalto" | "compravendita") => render(<MemoryRouter><NuovaGeneraleDialog open onOpenChange={vi.fn()} modelli={["sviluppo", "appalto", "compravendita"]} iniziale={iniziale} /></MemoryRouter>);
+const crea = (iniziale: "sviluppo" | "appalto" | "compravendita") => render(<MemoryRouter><NuovaGeneraleDialog open onOpenChange={vi.fn()} iniziale={iniziale} onCambiaTipo={m.cambia} /></MemoryRouter>);
 
 describe("tipi di commessa in Impostazioni", () => {
   it("dice a chi serve ogni tipo, senza elencare commesse e senza offrire di crearne", () => {
@@ -88,43 +91,52 @@ describe("tipi di commessa in Impostazioni", () => {
 });
 
 describe("creare una commessa generale", () => {
-  it("si parte con le unità e il piano; niente unità per l'appalto", () => {
+  it("sviluppo: bastano nome e unità; incassi, costi e voci del piano non si chiedono e non si inventano", () => {
     crea("sviluppo");
+    expect(screen.queryByLabelText(/Incassi stimati/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+    expect(screen.getByText("incassi e costi previsti, anche da Excel")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Codice commessa"), { target: { value: "  INT-02 " } });
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Quante unità/), { target: { value: "4" } });
     fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [{ unita, voci, nuova }] = m.avvia.mock.calls[0];
-    expect(nuova).toMatchObject({ codice: "INT-02", clienteId: null, modello: "sviluppo", nome: "Residenza" });
+    const [{ unita, voci, nuova, dati }, callback] = m.avvia.mock.calls[0];
+    expect(nuova).toMatchObject({ codice: "INT-02", clienteId: null, modello: "sviluppo", nome: "Residenza", valore: null });
     expect(unita.map((u: { sigla: string }) => u.sigla)).toEqual(["A1", "A2", "A3", "A4"]);
-    expect(voci.length).toBeGreaterThan(0);
+    expect(voci).toBeNull();
+    expect(dati).toEqual({});
+    callback.onSuccess({ id: "nuova-operazione", rimasti: [] });
+    expect(m.navigate).toHaveBeenCalledWith("/azienda/ordini/nuova-operazione");
+  });
+
+  it("a chi non vede i margini non dice di compilare il piano", () => {
+    m.margini = false;
+    crea("sviluppo");
+    expect(screen.queryByText("incassi e costi previsti, anche da Excel")).not.toBeInTheDocument();
+  });
+
+  it("si torna alla scelta del tipo senza creare niente", () => {
+    crea("compravendita");
+    fireEvent.click(screen.getByRole("button", { name: "Cambia tipo" }));
+    expect(m.cambia).toHaveBeenCalledOnce();
+    expect(m.avvia).not.toHaveBeenCalled();
   });
 
   it("un numero sbagliato di unità ferma la creazione e lo dice", () => {
     crea("sviluppo");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Residenza" } });
     fireEvent.change(screen.getByLabelText(/Quante unità/), { target: { value: "tante" } });
     expect(screen.getByRole("button", { name: "Crea commessa generale" })).toBeDisabled();
     expect(screen.getByText(/numero da 1 a 100/)).toBeInTheDocument();
   });
 
-  it("partendo da Excel non aggiunge voci tipiche e apre l'importazione del piano", () => {
-    crea("sviluppo");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Nuova operazione" } });
-    fireEvent.click(screen.getByRole("radio", { name: /Ho già un business plan Excel/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [payload, callback] = m.avvia.mock.calls[0];
-    expect(payload.voci).toBeNull();
-    expect(payload.unita).toEqual([]);
-    callback.onSuccess({ id: "nuova-operazione", rimasti: [] });
-    expect(m.navigate).toHaveBeenCalledWith("/azienda/ordini/nuova-operazione?scheda=piano&importa=1");
-  });
-
   it("appalto: senza committente non si crea; il tipo e la consegna lavori vanno nei dati", () => {
     crea("appalto");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Scuole 2027" } });
     expect(screen.getByRole("button", { name: "Crea commessa generale" })).toBeDisabled();
+    expect(screen.getByRole("status")).toHaveTextContent("Per creare manca il committente.");
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
     fireEvent.click(screen.getByRole("radio", { name: "Pubblico" }));
     fireEvent.change(screen.getByLabelText(/Consegna lavori/), { target: { value: "2027-01-10" } });
     fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
@@ -133,9 +145,9 @@ describe("creare una commessa generale", () => {
     expect(payload.dati).toEqual({ inizio: "2027-01-10", appalto: { tipo: "Pubblico" } });
   });
 
-  it("compravendita: immobile, prezzo e rogito nei dati, e il prezzo diventa la voce d'acquisto del piano", () => {
+  it("compravendita: immobile, prezzo e rogito vanno nei dati, da dove li riprende il piano", () => {
     crea("compravendita");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Corso Italia" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Corso Italia" } });
     fireEvent.change(screen.getByLabelText(/Indirizzo dell'immobile/), { target: { value: "Corso Italia 10, Torino" } });
     fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
     fireEvent.change(screen.getByLabelText("Rogito d'acquisto"), { target: { value: "2027-02-15" } });
@@ -145,85 +157,18 @@ describe("creare una commessa generale", () => {
       indirizzo: "Corso Italia 10, Torino",
       immobile: { indirizzo: "Corso Italia 10, Torino", prezzo: 185000, data_rogito: "2027-02-15" },
     });
-    const acquisto = payload.voci.find((v: { categoria: string; tipo: string }) => v.tipo === "costo" && v.categoria === "terreno");
-    expect(acquisto).toMatchObject({ importo: 185000, mese: "2027-02", nota: null });
-  });
-
-  // 15/11/2026: le date scritte nel popup spostano il calendario del piano (prima partiva sempre da oggi).
-  const voce = (voci: { tipo: string; categoria: string; mese: string }[], categoria: string) => voci.find((v) => v.categoria === categoria)?.mese;
-
-  it("appalto: il piano parte dalla consegna lavori", () => {
-    crea("appalto");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
-    fireEvent.change(screen.getByLabelText(/Consegna lavori/), { target: { value: "2027-01-10" } });
-    expect(screen.getByText(/Il calendario parte da gen 2027, dalla consegna lavori/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [{ voci }] = m.avvia.mock.calls[0];
-    expect(voce(voci, "materiali")).toBe("2027-01");
-    expect(voce(voci, "lavori")).toBe("2027-02");
-  });
-
-  it("sviluppo: la costruzione cade sull'inizio lavori, il terreno prima", () => {
-    crea("sviluppo");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Residenza" } });
-    fireEvent.change(screen.getByLabelText(/Inizio lavori/), { target: { value: "2027-03-01" } });
-    expect(screen.getByText("La costruzione parte da mar 2027; terreno e progetto prima, da nov 2026.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [{ voci }] = m.avvia.mock.calls[0];
-    expect(voce(voci, "costruzione")).toBe("2027-03");
-    expect(voce(voci, "terreno")).toBe("2026-11");
-  });
-
-  it("compravendita: rogito e inizio ristrutturazione, ognuno sulla sua voce; si dice in quante parti si rivende", () => {
-    crea("compravendita");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Corso Italia" } });
-    fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
-    fireEvent.change(screen.getByLabelText("Rogito d'acquisto"), { target: { value: "2027-02-15" } });
-    fireEvent.change(screen.getByLabelText(/Inizio ristrutturazione/), { target: { value: "2027-05-01" } });
-    fireEvent.change(screen.getByLabelText(/In quante parti lo rivendi/), { target: { value: "1" } });
-    expect(screen.getByText(/Lo rivendi intero/)).toBeInTheDocument();
-    expect(screen.getByText("Il calendario parte dal rogito, feb 2027; la ristrutturazione da mag 2027.")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [{ voci, unita }] = m.avvia.mock.calls[0];
-    expect(voce(voci, "terreno")).toBe("2027-02");
-    expect(voce(voci, "costruzione")).toBe("2027-05");
-    expect(voce(voci, "vendite")).toBe("2027-10");
-    expect(unita).toHaveLength(1);
-  });
-
-  it("compravendita da Excel: non promette che il prezzo entri nel piano", () => {
-    crea("compravendita");
-    fireEvent.change(screen.getByLabelText(/Prezzo d'acquisto/), { target: { value: "185.000" } });
-    expect(screen.getByText(/Il prezzo d'acquisto entra nel piano/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: /Ho già un business plan Excel/ }));
-    expect(screen.queryByText(/Il prezzo d'acquisto entra nel piano/)).not.toBeInTheDocument();
-  });
-
-  it("appalto con contratto da importare e budget da Excel: dice che il file si carica dopo, e apre il contratto", () => {
-    crea("appalto");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Scuole 2027" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: /importalo con l’AI/ }));
-    expect(screen.getByText(/Puoi lasciarlo vuoto: lo legge l’AI dal contratto/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("radio", { name: /Ho già il budget in Excel/ }));
-    expect(screen.getByText(/il file lo carichi poi dalla scheda Piano/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Crea commessa generale" }));
-    const [payload, callback] = m.avvia.mock.calls[0];
     expect(payload.voci).toBeNull();
-    callback.onSuccess({ id: "scuole", rimasti: [] });
-    expect(m.navigate).toHaveBeenCalledWith("/azienda/ordini/scuole?scheda=contratto&importa-contratto=1");
+    expect(payload.nuova.valore).toBeNull();
   });
 
   it("l'esempio del nome è un nome, senza l'importo dentro", () => {
     crea("appalto");
-    expect(screen.getByLabelText("Nome")).toHaveAttribute("placeholder", "Appalto manutenzione scuole 2027");
-    expect(screen.getByRole("dialog")).toHaveTextContent("Ordini di lavoro e commesse da collegare si aggiungono anche dopo");
+    expect(screen.getByLabelText(/^Nome/)).toHaveAttribute("placeholder", "Appalto manutenzione scuole 2027");
   });
 
   it("crea l'appalto con l'originale da 26 MB senza passare dall'AI e apre il contratto", () => {
     crea("appalto");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Accordo quadro" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Accordo quadro" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     const file = new File(["originale"], "Contratto registrato.pdf", { type: "application/pdf" });
     Object.defineProperty(file, "size", { value: 26_056_111 });
@@ -238,7 +183,7 @@ describe("creare una commessa generale", () => {
 
   it("se il file supera 50 MB ferma la creazione prima di salvare e si può rimuoverlo", () => {
     crea("appalto");
-    fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Accordo quadro" } });
+    fireEvent.change(screen.getByLabelText(/^Nome/), { target: { value: "Accordo quadro" } });
     fireEvent.click(screen.getByRole("button", { name: "Cliente" }));
     const file = new File(["x"], "Contratto.pdf", { type: "application/pdf" });
     Object.defineProperty(file, "size", { value: 50_000_001 });
@@ -248,5 +193,48 @@ describe("creare una commessa generale", () => {
     expect(m.avvia).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Rimuovi file selezionato" }));
     expect(screen.getByRole("button", { name: "Crea commessa generale" })).toBeEnabled();
+  });
+});
+
+describe("il primo piano riparte da quello scritto alla nascita", () => {
+  const voce = (voci: { categoria: string; mese: string; importo: number }[], categoria: string) => voci.find((v) => v.categoria === categoria);
+  const primo = (generale: Record<string, unknown>, importi = true) => {
+    render(<PrimoPiano puoModificare mese="2026-12" onCreato={vi.fn()} onImportaFile={vi.fn()}
+      riepilogo={{ generale: { id: "g", valore: null, ...generale }, figlie: [], permessi: { importi, costi: true, margini: true } } as unknown as RiepilogoGenerale} />);
+    fireEvent.click(screen.getByRole("button", { name: "Parti con queste voci" }));
+    return m.piano.mock.calls[0][0];
+  };
+  it("appalto: dalla consegna lavori", () => {
+    const voci = primo({ modello: "appalto", inizio: "2027-01-10" });
+    expect(voce(voci, "materiali")?.mese).toBe("2027-01");
+    expect(voce(voci, "lavori")?.mese).toBe("2027-02");
+  });
+  it("sviluppo: la costruzione sull'inizio lavori, il terreno prima", () => {
+    const voci = primo({ modello: "sviluppo", inizio: "2027-03-01", dati: {} });
+    expect(voce(voci, "costruzione")?.mese).toBe("2027-03");
+    expect(voce(voci, "terreno")?.mese).toBe("2026-11");
+  });
+  it("compravendita: rogito e prezzo sulla voce d'acquisto, la ristrutturazione sul suo inizio", () => {
+    const voci = primo({ modello: "compravendita", inizio: "2027-05-01", dati: { immobile: { prezzo: 185000, data_rogito: "2027-02-15" } } });
+    expect(voce(voci, "terreno")).toMatchObject({ mese: "2027-02", importo: 185000 });
+    expect(voce(voci, "costruzione")?.mese).toBe("2027-05");
+    expect(voce(voci, "vendite")?.mese).toBe("2027-10");
+  });
+  it("senza permesso sugli importi il prezzo d'acquisto non si vede", () => {
+    const voci = primo({ modello: "compravendita", dati: { immobile: { prezzo: 185000, data_rogito: "2027-02-15" } } }, false);
+    expect(voce(voci, "terreno")).toMatchObject({ mese: "2027-02", importo: 0 });
+  });
+  it("senza date parte da questo mese", () => {
+    expect(voce(primo({ modello: "sviluppo" }), "terreno")?.mese).toBe("2026-12");
+  });
+});
+
+describe("un valore che manca non è zero euro", () => {
+  it("scritto vince, la somma vale se c'è, altrimenti manca", () => {
+    expect(valoreDaMostrare(100, 40)).toBe(100);
+    expect(valoreDaMostrare(null, 40)).toBe(40);
+    expect(valoreDaMostrare(null, 0)).toBeNull();
+    expect(valoreDaMostrare(null, null)).toBeNull();
+    expect(valoreDaMostrare(0, 40)).toBe(0);
   });
 });
