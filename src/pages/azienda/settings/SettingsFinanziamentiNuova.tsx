@@ -73,6 +73,8 @@ import {
 } from "./_finanziamenti/comuni";
 import { AccessoNegato, AvvisoSolaLettura, TitoloAvviso } from "./_finanziamenti/pezzi";
 import { useT, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
+import { AvvisiLettura } from "@/components/documenti/AvvisiLettura";
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 
 type Step = 1 | 2 | 3;
 
@@ -100,6 +102,7 @@ interface FormState {
   // Lettura con l'AI (popolato dopo la chiamata alla funzione)
   ai_extracting: boolean;
   ai_progress: number;
+  ai_fasce_mancanti: string[];
   ai_detected: { finanziaria: string | null; prodotto: string | null; condizione: string | null; tan_base: number | null } | null;
   ai_confidence: number | null;
 }
@@ -126,6 +129,7 @@ const initialState: FormState = {
   parse_result: null,
   ai_extracting: false,
   ai_progress: 0,
+  ai_fasce_mancanti: [],
   ai_detected: null,
   ai_confidence: null,
 };
@@ -319,6 +323,7 @@ export default function SettingsFinanziamentiNuova() {
       ai_extracting: true,
       ai_progress: 10,
       parse_result: null,
+      ai_fasce_mancanti: [],
       ai_detected: null,
       ai_confidence: null,
     }));
@@ -355,12 +360,17 @@ export default function SettingsFinanziamentiNuova() {
           },
         },
       );
-      if (error) throw error;
+      if (error) {
+        // La funzione dice il motivo (credito finito, documento troppo lungo): va letto, altrimenti resta l'errore generico.
+        const motivo = await edgeErrorMessage(error);
+        throw motivo === error.message ? error : new Error(motivo);
+      }
 
       const result = data as {
         rows: Array<Record<string, unknown>>;
         detected: FormState["ai_detected"];
         confidence: number;
+        fasce_mancanti?: string[];
       };
 
       // 3. Porta il JSON al formato delle righe valide (lo stesso del CSV)
@@ -434,6 +444,7 @@ export default function SettingsFinanziamentiNuova() {
         ...p,
         parse_result: { righe_valide: mapped, errori },
         ai_detected: result.detected,
+        ai_fasce_mancanti: result.fasce_mancanti ?? [],
         ai_confidence: result.confidence,
         ai_progress: 100,
       }));
@@ -915,6 +926,7 @@ export default function SettingsFinanziamentiNuova() {
                     </div>
                   )}
 
+                  <AvvisiLettura fasce={form.ai_fasce_mancanti} />
                   {form.ai_detected &&
                     (form.ai_detected.finanziaria ||
                       form.ai_detected.prodotto) && (

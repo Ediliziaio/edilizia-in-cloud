@@ -303,6 +303,7 @@ function SmartDocumentImportSession({
     useState<"uploading" | "extracting_text" | "analyzing_ai" | "validating" | "review" | "failed" | null>(null);
   const [progress, setProgress] = useState("");
   const [error, setError] = useState<string | null>(null);
+  /** Falso quando l'ultima lettura è rimasta senza esito: si ripete solo se lo chiede la persona, col pulsante dedicato. */
   const [riprovaConsentita, setRiprovaConsentita] = useState(true);
   const [result, setResult] = useState<ClassifyResponse | null>(null);
   const [selectedDocType, setSelectedDocType] = useState<string>("altro");
@@ -368,7 +369,7 @@ function SmartDocumentImportSession({
     [handleFileSelect]
   );
 
-  const handleStartClassify = async () => {
+  const handleStartClassify = async (ripetiEsitoIncerto = false) => {
     if (!file || !companyId || !user || preflightAttivo.current) return;
     const estensione = "." + file.name.split(".").pop()?.toLowerCase();
     if (!ACCEPTED_EXT.includes(estensione)) { toast.error(t("Formato non supportato. Usa PDF, immagine, Excel, XPWE o DCF.")); return; }
@@ -441,6 +442,8 @@ function SmartDocumentImportSession({
         "ai-document-analyzer",
         {
           body: {
+            // Solo sulla prima chiamata: chi poi aspetta lo stato non deve far ripartire niente.
+            ...(ripetiEsitoIncerto && !cachedOnlyAnalysisId ? { ripeti_esito_incerto: true } : {}),
             ...(cachedOnlyAnalysisId ? { cached_only_analysis_id: cachedOnlyAnalysisId } : {}),
             storage_bucket: usedBucket,
             storage_path: percorsoLettura,
@@ -920,7 +923,7 @@ function SmartDocumentImportSession({
             {file && <QualitaDocumento files={[file]} primaInvio />}
 
             <div className="flex justify-end">
-              <Button onClick={handleStartClassify} disabled={!file || verificandoFoto} className="max-sm:w-full">
+              <Button onClick={() => void handleStartClassify()} disabled={!file || verificandoFoto} className="max-sm:w-full">
                 <Sparkles className="h-4 w-4 mr-1" /> {verificandoFoto ? t("Controllo le foto…") : t("Analizza e prepara importazione")}
               </Button>
             </div>
@@ -936,6 +939,12 @@ function SmartDocumentImportSession({
             onRetryRead={riprovaConsentita ? () => void handleStartClassify() : undefined}
             onCancel={handleClose}
           />
+        )}
+        {step === 2 && classifyStatus === "failed" && !riprovaConsentita && (
+          <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <p>{t("Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.")}</p>
+            <Button variant="outline" size="sm" onClick={() => void handleStartClassify(true)}>{t("Ripeti comunque la lettura")}</Button>
+          </div>
         )}
 
         {step === 3 && result && (
