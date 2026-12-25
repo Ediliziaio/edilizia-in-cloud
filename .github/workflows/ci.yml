@@ -219,6 +219,8 @@ jobs:
             src/test/logic/logoCopertinaScala.test.tsx
       - name: Finance, accounting and invoice classification regressions
         run: npm run test:finance
+      - name: Hidden sales amounts show a dash, never zero
+        run: bunx vitest run --maxWorkers=2 --testTimeout=60000 src/test/logic/importiNascosti.test.ts src/test/ui/importiNascosti.test.tsx
       - name: Configurable contracts, Cassa, minute balances and document history
         run: bun run test:personale-contratti
       - run: bunx vitest run src/test/logic/campoAssignments.test.ts src/test/logic/forecastDataset.test.ts src/test/logic/saltedgeHandlers.test.ts src/test/ui/employeeAccountSelector.test.tsx src/test/logic/protectedBankRequests.test.ts src/test/ui/createUserWizardPermessi.test.tsx src/test/security/bankBalancesPermissions.test.ts src/test/logic/employeeAccountLinking.test.ts src/test/ui/tesoreriaSaldoAggiornato.test.tsx src/test/ui/tesoreriaFattureInterne.test.tsx src/test/ui/tesoreriaErrorePersistente.test.tsx src/test/logic/permissionsRegistryParity.test.ts src/test/logic/staffPermissionsEdgeParity.test.ts --maxWorkers=2

@@ -166,7 +166,8 @@ export interface MetricResultMeta {
 export interface BreakdownRow {
   key: string;
   label: string;
-  value: number;
+  /** `null` = chi guarda non può vedere gli importi. */
+  value: number | null;
 }
 
 export interface MetricResult {

@@ -8,6 +8,7 @@ import {
   loadForecastDataset,
   readForecastPages,
 } from "@/hooks/useForecastLedger";
+import { fontiNonLette, letturaCompleta } from "@/lib/finance/caricaPrevisionale";
 
 type PageQuery = ReturnType<Parameters<typeof readForecastPages>[0]>;
 type Client = NonNullable<Parameters<typeof loadForecastDataset>[2]>;
@@ -94,6 +95,28 @@ describe("forecast sources", () => {
     const data = await loadForecastDataset("company", "2026-12-15", client);
     expect(data.issues).toContain("Pagamenti fornitori");
     expect(filters.some(f => f.table === "order_items")).toBe(false);
+  });
+
+  // A chi non ha «Importi di vendita» il database manda le rate con l'importo vuoto: contarle zero direbbe che non c'è niente da incassare.
+  it.each([
+    ["Rate da incassare", { cruscotto_rate_da_incassare: [{ id: "r", order_id: "o", expected_date: "2026-12-20", amount: null }] }],
+    ["Incassi delle rate", { blocco_incassiRate: [{ id: "i", order_id: "o", data: "2026-12-01", importo: null }] }],
+    ["Rate delle commesse", { blocco_installments: [{ id: "r", order_id: "o", amount: 1200, is_paid: false }, { id: "s", order_id: "o", amount: null, is_paid: false }] }],
+  ])("%s senza importo: la fonte risulta nascosta, non a zero e non da rileggere", async (fonte, tabelle) => {
+    const { client } = fakeClient({ blocco_items: [], blocco_installments: [], blocco_incassiRate: [], blocco_residui: [], ...tabelle } as Record<string, unknown[]>);
+    const data = await loadForecastDataset("company", "2026-12-15", client);
+    expect(data.importiNascosti).toBe(true);
+    expect(data.issues).toEqual([fonte]);
+    expect([letturaCompleta(data), fontiNonLette(data)]).toEqual([true, []]);
+    expect(data.movements.concat(data.collected)).toEqual([]);
+  });
+
+  it("un importo a zero è un importo: niente risulta nascosto, e una lettura fallita resta da rifare", async () => {
+    const zero = { blocco_items: [] as unknown[], blocco_residui: [] as unknown[], blocco_incassiRate: [] as unknown[], blocco_installments: [{ id: "r", order_id: "o", amount: 0, is_paid: false }] };
+    const data = await loadForecastDataset("company", "2026-12-15", fakeClient(zero).client);
+    expect([data.importiNascosti, data.issues]).toEqual([undefined, []]);
+    const fallita = await loadForecastDataset("company", "2026-12-15", fakeClient({ ...zero, blocco_installments: [{ id: "r", order_id: "o", amount: null }] }, ["items"]).client);
+    expect([fallita.importiNascosti, letturaCompleta(fallita), fontiNonLette(fallita)]).toEqual([true, false, ["Pagamenti fornitori"]]);
   });
 
   it("verifica i residui senza attendere il saldo e pubblica il registro solo alla fine", async () => {

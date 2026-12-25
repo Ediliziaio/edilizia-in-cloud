@@ -167,7 +167,9 @@ export function IndicatoriGuida() {
   const letti = DEFINIZIONI
     .filter((d) => dati[d.chiave].stato !== "nd")
     .sort((a, b) => URGENZA[dati[a.chiave].stato as StatoLetto] - URGENZA[dati[b.chiave].stato as StatoLetto]);
-  const daAttivare = DEFINIZIONI.filter((d) => dati[d.chiave].stato === "nd");
+  const daAttivare = DEFINIZIONI.filter((d) => dati[d.chiave].stato === "nd" && !dati[d.chiave].riservato);
+  // Senza il permesso sugli importi non manca niente da inserire: si dice perché il numero non c'è.
+  const riservati = DEFINIZIONI.filter((d) => dati[d.chiave].riservato);
 
   return (
     <Pannello icona={CircleGauge} tinta={TINTA_DI.indicatori} titolo={titolo}>
@@ -190,6 +192,11 @@ export function IndicatoriGuida() {
               </span>
             );
           })}
+        </p>
+      )}
+      {riservati.length > 0 && (
+        <p className={cn("text-xs leading-5 text-muted-foreground", letti.length + daAttivare.length > 0 && "mt-1 border-t border-border/60 pt-2")}>
+          {t("Importi non visibili con i tuoi permessi")}: {riservati.map((def) => t(def.titolo)).join(", ")}
         </p>
       )}
     </Pannello>
