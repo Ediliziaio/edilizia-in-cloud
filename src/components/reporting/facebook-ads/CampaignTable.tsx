@@ -3,7 +3,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, ExternalLink, ImageOff, Search, Users } from "lucide-react";
@@ -11,6 +10,7 @@ import { useAreaNavigate } from "@/hooks/useAreaNavigate";
 import type { useMetaAdsReport, ReportLevel } from "@/hooks/useMetaAdsReport";
 import type { NormalizedCampaignRow } from "@/lib/metaInsightsNormalizer";
 import { RANKING_ETICHETTA, STATO_ETICHETTA } from "@/lib/metaAdsReportModel";
+import { TONI_CAMPAGNE, tonoCosto } from "@/components/reporting/shared/PezziCampagne";
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -51,7 +51,7 @@ export const COLONNE: ColonnaReport[] = [
   { key: "status", label: "Stato", format: (r) => STATO_ETICHETTA[r.status ?? ""]?.testo ?? r.status ?? "—" },
   { key: "budget", label: "Budget", aiuto: "Budget giornaliero o totale impostato su Meta", format: budget, livelli: ["campaign", "adset"] },
   { key: "spend", label: "Spesa", format: (r) => fmtCurrency(r.spend), align: "right" },
-  { key: "impressions", label: "Impressioni", format: (r) => fmtNum(r.impressions), align: "right" },
+  { key: "impressions", label: "Visualizzazioni", format: (r) => fmtNum(r.impressions), align: "right" },
   { key: "reach", label: "Copertura", aiuto: "Persone diverse raggiunte", format: (r) => fmtNum(r.reach), align: "right" },
   { key: "frequency", label: "Frequenza", aiuto: "Quante volte in media la stessa persona ha visto l'annuncio. Sopra 3-4 il pubblico si stanca.", format: (r) => (r.frequency > 0 ? fmtDec(r.frequency) : "—"), align: "right" },
   { key: "link_clicks", label: "Clic sul link", format: (r) => fmtNum(r.link_clicks ?? 0), align: "right" },
@@ -78,18 +78,11 @@ const LIVELLI: { value: ReportLevel; label: string }[] = [
   { value: "ad", label: "Inserzioni" },
 ];
 
-const toni = {
-  verde: "bg-emerald-100 text-emerald-700 hover:bg-emerald-100",
-  grigio: "bg-slate-100 text-slate-600 hover:bg-slate-100",
-  giallo: "bg-amber-100 text-amber-700 hover:bg-amber-100",
-  rosso: "bg-red-100 text-red-700 hover:bg-red-100",
-};
-
 const StatusBadge = ({ status }: { status?: string }) => {
   const t = useT();
   if (!status) return <span className="text-muted-foreground text-xs">—</span>;
   const s = STATO_ETICHETTA[status.toUpperCase()];
-  return <Badge className={cn("text-xs font-medium whitespace-nowrap", toni[s?.tono ?? "grigio"])}>{s ? t(s.testo) : status}</Badge>;
+  return <Badge className={cn("text-xs font-medium whitespace-nowrap", TONI_CAMPAGNE[s?.tono ?? "grigio"])}>{s ? t(s.testo) : status}</Badge>;
 };
 
 const QualitaBadge = ({ row }: { row: NormalizedCampaignRow }) => {
@@ -104,7 +97,7 @@ const QualitaBadge = ({ row }: { row: NormalizedCampaignRow }) => {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Badge className={cn("text-xs font-medium whitespace-nowrap cursor-help", toni[q.tono])}>{t(q.testo).split(" (")[0]}</Badge>
+        <Badge className={cn("text-xs font-medium whitespace-nowrap cursor-help", TONI_CAMPAGNE[q.tono])}>{t(q.testo).split(" (")[0]}</Badge>
       </TooltipTrigger>
       <TooltipContent className="text-xs space-y-0.5">
         {righe.map(([etichetta, v]) => (
@@ -114,14 +107,6 @@ const QualitaBadge = ({ row }: { row: NormalizedCampaignRow }) => {
     </Tooltip>
   );
 };
-
-/** Verde sotto l'80% della media, rosso sopra il 130%: i costi da guardare. */
-function tonoCosto(valore: number, media: number): string {
-  if (!(valore > 0) || !(media > 0)) return "";
-  if (valore < media * 0.8) return "text-emerald-700 font-medium";
-  if (valore > media * 1.3) return "text-red-600 font-medium";
-  return "";
-}
 
 const CampaignTable = ({ report }: Props) => {
   const tr = useT();
@@ -255,7 +240,7 @@ const CampaignTable = ({ report }: Props) => {
     const tono =
       col.key === "cpl" && row.leads > 0 ? tonoCosto(row.cpl, mediaCpl)
         : col.key === "costo_vinta" && (row.vinte ?? 0) > 0 ? tonoCosto(row.costo_vinta ?? 0, mediaCostoVinta)
-          : col.key === "frequency" && row.frequency > 4 ? "text-amber-700 font-medium"
+          : col.key === "frequency" && row.frequency > 4 ? "font-medium text-orange-700 dark:text-orange-300"
             : "";
     return <span className={cn("text-sm", tono)}>{col.format(row)}</span>;
   };
@@ -264,7 +249,7 @@ const CampaignTable = ({ report }: Props) => {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <Card className="overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card">
         {/* Livelli: campagne → gruppi → inserzioni */}
         <div className="flex flex-wrap items-center gap-1 border-b px-3 pt-3">
           {LIVELLI.map((l) => (
@@ -485,7 +470,7 @@ const CampaignTable = ({ report }: Props) => {
             )}
           </table>
         </div>
-      </Card>
+      </div>
     </TooltipProvider>
   );
 };

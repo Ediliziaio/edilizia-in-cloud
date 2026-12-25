@@ -1,7 +1,6 @@
 import {
   buildAdsAttributionMetrics,
-  isGoogleAttributedContact,
-  isMetaAttributedContact,
+  piattaformaDelContatto,
   type AdsAttributionMetrics,
 } from "@/lib/ads/crmAttribution";
 
@@ -83,7 +82,7 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
   const appointmentsByContact = groupByContact(input.appointments);
 
   for (const contact of input.contacts) {
-    const platform = inferContactPlatform(contact);
+    const platform = piattaformaDelContatto(contact);
     if (!platform || !providerMatches(platform, provider)) continue;
     const identity = buildCampaignIdentity(contact, platform);
     const row = ensureRow(rows, platform, identity);
@@ -227,39 +226,6 @@ function buildCampaignIdentity(contact: AdsSalesContactRow, platform: AdsSalesPl
     sourceLabel: cleanLabel(contact.attr_source) || cleanLabel(contact.source) || platformLabel(platform),
     terms,
   };
-}
-
-function inferContactPlatform(contact: AdsSalesContactRow): AdsSalesPlatform | null {
-  const source = normalizeLookup(contact.source);
-  const attrSource = normalizeLookup(contact.attr_source);
-  const attrMedium = normalizeLookup(contact.attr_medium);
-  const hasGoogleSignals = Boolean(
-    contact.google_campaign_id ||
-      contact.google_ad_group_id ||
-      contact.google_ad_id ||
-      contact.gclid ||
-      contact.wbraid ||
-      contact.gbraid ||
-      /google|adwords/.test(source) ||
-      /google|adwords/.test(attrSource) ||
-      /cpc|ppc|paid_search/.test(attrMedium),
-  );
-  const hasMetaSignals = Boolean(
-    contact.meta_campaign_id ||
-      contact.meta_adset_id ||
-      contact.meta_ad_id ||
-      /meta|facebook|instagram/.test(source) ||
-      /meta|facebook|instagram/.test(attrSource) ||
-      /paid_social/.test(attrMedium),
-  );
-
-  if (hasGoogleSignals && !hasMetaSignals) return "google";
-  if (hasMetaSignals && !hasGoogleSignals) return "meta";
-  if (isGoogleAttributedContact(contact) && !isMetaAttributedContact(contact)) return "google";
-  if (isMetaAttributedContact(contact) && !isGoogleAttributedContact(contact)) return "meta";
-  if (hasGoogleSignals) return "google";
-  if (hasMetaSignals) return "meta";
-  return null;
 }
 
 function inferCostPlatform(cost: AdsSalesCostRow): AdsSalesPlatform | null {

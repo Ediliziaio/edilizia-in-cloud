@@ -7,6 +7,8 @@ import { giornoLocale } from "./reportRows";
 import {
   isMarketingCalendarAppointment,
   isOpenOpportunity,
+  isSalesAppointment,
+  quoteMarginPesato,
   type CommercialAppointmentRow,
   type CommercialContactRow,
   type CommercialOpportunityRow,
@@ -37,6 +39,9 @@ function cleanSource(value: string | null | undefined): string {
   return v === "" ? "Diretto / Altro" : v;
 }
 
+/** Un appuntamento di vendita del calendario commerciale: non una consegna né un inizio lavori. */
+const diVendita = (a: CommercialAppointmentRow) => isMarketingCalendarAppointment(a) && isSalesAppointment(a);
+
 // ── A) Conversioni per stadio (funnel a coorte di contatti) ────────────────
 export interface FunnelConversion {
   lead: number;
@@ -54,16 +59,20 @@ export function gruppiVolumi(rows: {
   appointments: CommercialAppointmentRow[];
   quotes: CommercialQuoteRow[];
   orders: CommercialOrderRow[];
+  /** Le opportunità vinte nel periodo (`venditeDelPeriodo`). */
+  vendite?: CommercialOpportunityRow[];
 }) {
   const quoteById = new Map(rows.quotes.map((q) => [q.id, q]));
   // Solo appuntamenti del CALENDARIO MARKETING. "appuntamenti" = PRIMI (contatti
   // distinti): un lead con 3 appuntamenti conta 1 (il suo primo), non 3.
-  const marketingAppts = rows.appointments.filter(isMarketingCalendarAppointment);
+  const marketingAppts = rows.appointments.filter(diVendita);
   const apptContacts = new Set(marketingAppts.map((a) => a.contact_id).filter(Boolean));
   const quoteContacts = new Set(rows.quotes.map((q) => q.contact_id).filter(Boolean));
-  const wonContacts = new Set(
-    rows.orders.map((o) => quoteById.get(o.quote_id ?? "")?.contact_id).filter(Boolean),
-  );
+  // Un cliente è chi ha una trattativa vinta; vale anche la commessa nata dal suo preventivo, dove le trattative non si usano.
+  const wonContacts = new Set([
+    ...(rows.vendite ?? []).map((o) => o.contact_id),
+    ...rows.orders.map((o) => quoteById.get(o.quote_id ?? "")?.contact_id),
+  ].filter(Boolean));
 
   return [rows.contacts.map(c=>c.id), [...apptContacts], [...quoteContacts], [...wonContacts]]
     .map(ids=>ids.filter((id): id is string=>!!id));
@@ -73,7 +82,7 @@ export function buildFunnelConversion(rows: Parameters<typeof gruppiVolumi>[0]):
   const [leads, apptContacts, quoteContacts, wonContacts] = gruppiVolumi(rows);
   const lead = leads.length;
   const appuntamenti = apptContacts.length;
-  const appuntamentiTotali = rows.appointments.filter(isMarketingCalendarAppointment).length;
+  const appuntamentiTotali = rows.appointments.filter(diVendita).length;
   const preventivi = quoteContacts.length;
   const vinti = wonContacts.length;
   const pct = (n: number, d: number) => {
@@ -98,21 +107,22 @@ export interface SourceBreakdownRow {
   source: string;
   lead: number;
   vinti: number;
-  fatturatoCents: number;
+  /** Il venduto. `null` se un importo non si può vedere. */
+  fatturatoCents: number | null;
   marginePct: number | null;
 }
 
 export function buildSourceBreakdown(
   contacts: CommercialContactRow[],
   quotes: CommercialQuoteRow[],
-  orders: CommercialOrderRow[],
+  /** Le opportunità vinte nel periodo (`venditeDelPeriodo`). */
+  vendite: CommercialOpportunityRow[],
 ): SourceBreakdownRow[] {
   const sourceOf = (c: CommercialContactRow) => cleanSource(c.source ?? c.attr_source);
   const contactSource = new Map(contacts.map((c) => [c.id, sourceOf(c)]));
-  const quoteById = new Map(quotes.map((q) => [q.id, q]));
 
   // margini: % e valore di ogni preventivo della fonte, per la media pesata sul valore
-  type Acc = { lead: number; vinti: number; fatturatoCents: number; margini: Array<{ pct: number; valore: number }> };
+  type Acc = { lead: number; vinti: number; fatturatoCents: number | null; margini: Array<{ pct: number; valore: number }> };
   const acc = new Map<string, Acc>();
   const ensure = (s: string): Acc => {
     let entry = acc.get(s);
@@ -126,15 +136,14 @@ export function buildSourceBreakdown(
   for (const c of contacts) ensure(sourceOf(c)).lead += 1;
   for (const q of quotes) {
     const s = contactSource.get(q.contact_id ?? "") ?? "Diretto / Altro";
-    const m = toNum(q.margine_totale_percentuale);
-    if (m !== null) ensure(s).margini.push({ pct: m, valore: toNum(q.total) ?? toNum(q.subtotal) ?? 0 });
+    const m = quoteMarginPesato(q);
+    if (m) ensure(s).margini.push(m);
   }
-  for (const o of orders) {
-    const q = quoteById.get(o.quote_id ?? "");
-    const s = q ? contactSource.get(q.contact_id ?? "") ?? "Diretto / Altro" : "Diretto / Altro";
-    const e = ensure(s);
+  // La fonte della trattativa, poi quella del contatto: come `vendite_per_fonte`.
+  for (const o of vendite) {
+    const e = ensure(o.source?.trim() || contactSource.get(o.contact_id ?? "") || cleanSource(null));
     e.vinti += 1;
-    e.fatturatoCents += toCents(o.total_amount);
+    e.fatturatoCents = e.fatturatoCents === null || o.value_visible === false ? null : e.fatturatoCents + toCents(o.value);
   }
 
   return [...acc.entries()]
@@ -149,7 +158,7 @@ export function buildSourceBreakdown(
         marginePct: m === null ? null : roundOne(m),
       };
     })
-    .sort((a, b) => b.fatturatoCents - a.fatturatoCents || b.lead - a.lead);
+    .sort((a, b) => (b.fatturatoCents ?? 0) - (a.fatturatoCents ?? 0) || b.lead - a.lead);
 }
 
 // ── C) Sales velocity: tolta il 25/11/2026. Era una seconda velocity, con regole diverse da
@@ -192,7 +201,7 @@ export function gruppiPercorso(rows: Parameters<typeof buildFunnelConversion>[0]
   let incontri = 0;
   for (const a of rows.appointments) {
     const id = a.contact_id;
-    if (!id || !isMarketingCalendarAppointment(a) || a.is_blocked_slot ||
+    if (!id || !diVendita(a) ||
         /^(cancelled|canceled|annullato|annullata)$/i.test(a.status ?? "") || !valid(a.appointment_date)) continue;
     const ingresso = leads.get(id);
     const giorno = giornoLocale(a.appointment_date);
@@ -212,6 +221,10 @@ export function gruppiPercorso(rows: Parameters<typeof buildFunnelConversion>[0]
   for (const o of rows.orders) {
     const q = offerte.get(o.quote_id ?? "");
     if (q && valid(o.created_at) && Date.parse(o.created_at) >= q.quando && !/^(cancelled|canceled|annullato|annullata)$/i.test(o.status ?? "")) vinti.add(q.id);
+  }
+  for (const o of rows.vendite ?? []) {
+    const id = o.contact_id;
+    if (id && clienti.has(id) && valid(o.won_at) && giornoLocale(o.won_at) >= primi.get(id)!) vinti.add(id);
   }
   return { ids:[[...leads.keys()], [...primi.keys()], [...clienti], [...vinti]], incontri };
 }

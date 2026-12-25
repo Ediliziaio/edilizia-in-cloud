@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { gruppiPipeline } from "@/lib/reporting/reportRows";
 import { PipelineOggi } from "@/components/reporting/PipelineOggi";
 
-vi.mock("@/lib/campo/lingua/LinguaCampo",()=>({useT:()=> (s:string)=>s}));
+vi.mock("@/lib/campo/lingua/LinguaCampo",async(vero)=>({...await vero<object>(),useT:()=> (s:string)=>s}));
 vi.mock("@/integrations/supabase/client",()=>({supabase:{}}));
 vi.mock("@/contexts/AuthContext",()=>({useAuth:()=>({})}));
 vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({})}));

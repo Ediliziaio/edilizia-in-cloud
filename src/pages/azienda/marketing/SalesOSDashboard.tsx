@@ -1,7 +1,7 @@
-import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { previsioneMensile } from "@/lib/reporting/commercialPerformanceReport";
 import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOggi";
-import React, { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
@@ -22,7 +22,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { usePipelines } from "@/hooks/useOpportunitiesData";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Attesa, AvvisoDati, BarreConfronto, DaGuardare, DatoNonLetto, NumeroChiave, Pannello, Vuoto, type RigaDaGuardare } from "@/components/dashboard/PezziCruscotti";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { SceltaPeriodoReport, TABELLA_REPORT } from "@/components/reporting/PezziReport";
+import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -47,22 +50,7 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import {
-  TrendingUp,
-  AlertTriangle,
-  Users,
-  Target,
-  Zap,
-  Loader2,
-  Receipt,
-  FileSignature,
-  Percent,
-  Download,
-  ArrowRight,
-  Flame,
-  Clock3,
-  Gauge,
-} from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock3, Download, FileSignature, Gauge, Handshake, ListChecks, Megaphone, Percent, Receipt, Target, TrendingUp, Users, Zap } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useAreaNavigate, usePercorsoArea } from "@/hooks/useAreaNavigate";
 import { COLORI_GRAFICO, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
@@ -74,11 +62,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LeadScoringConfigForm } from "@/components/marketing/LeadScoringConfigForm";
 import { RefreshCw, Settings2 } from "lucide-react";
-import { getPeriodRange, PERIOD_OPTIONS, type SalesOSPeriod } from "@/lib/salesOSPeriod";
+import { getPeriodRange, PERIOD_OPTIONS, type PeriodRange, type SalesOSPeriod } from "@/lib/salesOSPeriod";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Calendar } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { RigaMobile } from "@/components/mobile/FiltriMobile";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -111,14 +98,12 @@ type SalesOSTab = (typeof SALES_OS_TABS)[number];
 
 type SalesOSCommandAction = {
   key: string;
-  icon: React.ComponentType<{ className?: string }>;
+  gravita: RigaDaGuardare["gravita"];
   title: string;
-  value: string;
+  /** Frase coi segnaposto: i valori si mettono dopo la traduzione. */
   detail: string;
-  action: string;
+  valori?: Record<string, string | number>;
   target: SalesOSCommandTarget;
-  tone: string;
-  badge?: string;
 };
 
 function leadHasUsefulScore(lead?: { lead_score?: number | null } | null) {
@@ -130,150 +115,55 @@ function isSalesOSTab(value: string | null): value is SalesOSTab {
   return SALES_OS_TABS.includes(value as SalesOSTab);
 }
 
-function buildSalesOSCommandActions({
-  staleCount,
-  criticalStalledCount,
-  topLeadName,
-  topLeadScore,
-  hasUsefulLeadScore,
-  weightedForecast,
-  salesVelocity,
-  openOpportunities,
-  actualRevenue,
-  signedQuotesCount,
-  activeQuotesValue,
-  activeQuotesCount,
-}: {
-  staleCount: number;
+/** Cosa fare, dal più urgente. Un numero che manca (`null`) non diventa un'azione né un «tutto a posto». */
+export function buildSalesOSCommandActions({ azioniScadute, staleCount, criticalStalledCount, topLeadName, topLeadScore, hasUsefulLeadScore, weightedForecast, activeQuotesValue, activeQuotesCount }: {
+  /** Trattative aperte con la prossima azione già passata. */
+  azioniScadute: number | null;
+  staleCount: number | null;
   criticalStalledCount: number;
   topLeadName?: string | null;
   topLeadScore: number;
-  hasUsefulLeadScore: boolean;
-  weightedForecast: number;
-  salesVelocity: number;
-  openOpportunities: number;
-  actualRevenue: number;
-  signedQuotesCount: number;
-  activeQuotesValue: number;
+  /** `null` = i contatti non sono arrivati. */
+  hasUsefulLeadScore: boolean | null;
+  weightedForecast: number | null;
+  activeQuotesValue: number | null;
   activeQuotesCount: number;
 }): SalesOSCommandAction[] {
-  const actions: SalesOSCommandAction[] = [
-    {
-      key: "stalled",
-      icon: criticalStalledCount > 0 ? AlertTriangle : Clock3,
-      title: staleCount > 0 ? "Recupera opportunità ferme" : "Follow-up sotto controllo",
-      value: String(staleCount),
-      detail:
-        criticalStalledCount > 0
-          ? `${criticalStalledCount} critiche`
-          : staleCount > 0
-            ? "Da richiamare"
-            : "Nessuna oltre soglia",
-      action: staleCount > 0 ? "Apri ferme" : "Vai alla pipeline",
-      target: staleCount > 0 ? "stalled" : "pipeline",
-      tone: criticalStalledCount > 0 ? "text-red-600" : "text-emerald-600",
-      badge: criticalStalledCount > 0 ? "Priorità" : "OK",
-    },
-  ];
-
-  actions.push(
-    hasUsefulLeadScore
-      ? {
-          key: "lead",
-          icon: Flame,
-          title: "Lead ad alta priorità",
-          value: String(topLeadScore),
-          detail: topLeadName ?? "Lead selezionato",
-          action: "Apri lead",
-          target: "lead",
-          tone: "text-orange-600",
-          badge: "Score",
-        }
-      : {
-          key: "lead-scoring",
-          icon: Settings2,
-          title: "Score da configurare",
-          value: "N/D",
-          detail: "I contatti hanno score 0",
-          action: "Config scoring",
-          target: "config",
-          tone: "text-slate-600",
-          badge: "Setup",
-        },
-  );
-
-  // 15/11/2026: la scheda c'è solo quando c'è da fare (pipeline senza firme). Il ricavo firmato
-  // è già nel riquadro in cima (e, al telefono, nei numeri del comando): era scritto due volte.
-  if (actualRevenue <= 0 && (salesVelocity > 0 || activeQuotesValue > 0 || openOpportunities > 0))
-    actions.push({
-          key: "revenue-gap",
-          icon: Receipt,
-          title: "Trasforma pipeline in firme",
-          value: fmt(actualRevenue),
-          detail:
-            activeQuotesCount > 0
-              ? `${activeQuotesCount} preventivi attivi`
-              : "Nessuna firma nel periodo",
-          action: "Apri preventivi",
-          target: "quotes",
-          tone: "text-amber-700",
-          badge: "Ricavo firmato",
-        });
-
-  actions.push({
-    key: "forecast",
-    icon: TrendingUp,
-    title: weightedForecast > 0 ? "Proteggi forecast" : "Forecast da alimentare",
-    value: fmt(weightedForecast),
-    detail:
-      weightedForecast > 0
-        ? "Pesato sui prossimi 3 mesi"
-        : "Mancano valore o data di chiusura",
-    action: "Lavora pipeline",
-    target: "pipeline",
-    tone: "text-primary",
-    badge: "3 mesi",
+  const actions: SalesOSCommandAction[] = [];
+  if (azioniScadute) actions.push({
+    key: "azioni-scadute", gravita: "urgente", target: "pipeline", title: "Fai le azioni scadute",
+    detail: azioniScadute === 1 ? "1 trattativa con un'azione già passata" : "{n} trattative con un'azione già passata", valori: { n: azioniScadute },
   });
-
+  if (staleCount) actions.push({
+    key: "stalled", gravita: criticalStalledCount > 0 ? "urgente" : "attenzione", target: "stalled", title: "Riprendi le trattative ferme",
+    detail: criticalStalledCount > 0 ? "{n} ferme, {critiche} da più del doppio del previsto" : "{n} ferme oltre il tempo previsto", valori: { n: staleCount, critiche: criticalStalledCount },
+  });
+  if (activeQuotesCount > 0) actions.push({
+    key: "quotes", gravita: "attenzione", target: "quotes", title: "Richiama chi ha un preventivo in mano",
+    detail: "{n} preventivi inviati, per {importo}", valori: { n: activeQuotesCount, importo: fmt(activeQuotesValue) },
+  });
+  if (hasUsefulLeadScore) actions.push({
+    key: "lead", gravita: "informativa", target: "lead", title: "Senti il contatto migliore",
+    detail: "{nome}, punteggio {punteggio}", valori: { nome: topLeadName ?? "—", punteggio: topLeadScore },
+  });
+  if (weightedForecast === 0) actions.push({
+    key: "forecast", gravita: "informativa", target: "pipeline", title: "Completa le trattative",
+    detail: "La previsione dei prossimi 3 mesi è vuota: mancano il valore o la data di chiusura",
+  });
+  if (hasUsefulLeadScore === false) actions.push({
+    key: "lead-scoring", gravita: "informativa", target: "config", title: "Punteggio dei contatti da impostare",
+    detail: "Nessun contatto ha ancora un punteggio",
+  });
   return actions;
 }
 
-// ─── WidgetState: loading / error / empty helper (Sprint 1.3) ──────────────
-function WidgetState({
-  loading, error, empty, loadingText = "Caricamento...", emptyText = "Nessun dato", height = 200,
-}: {
-  loading?: boolean; error?: Error | null | unknown; empty?: boolean;
-  loadingText?: string; emptyText?: string; height?: number;
-}) {
+/** Attesa, lettura fallita e vuoto: tre cose diverse. */
+function Stato({ loading, error, vuoto }: { loading?: boolean; error?: boolean; vuoto?: string }) {
   const t = useT();
-  const baseClass = `flex items-center justify-center`;
-  const hStyle = { minHeight: `${height}px` };
-  if (loading) {
-    return (
-      <div className={baseClass} style={hStyle}>
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-        <span className="ml-2 text-sm text-muted-foreground">{loadingText}</span>
-      </div>
-    );
-  }
-  if (error) {
-    const msg = (error as { message?: string })?.message ?? "Errore caricamento dati";
-    return (
-      <div className={`${baseClass} flex-col gap-2 px-4 text-center`} style={hStyle}>
-        <AlertTriangle className="h-5 w-5 text-red-500" />
-        <p className="text-sm text-red-600 font-medium">{t("Impossibile caricare i dati")}</p>
-        <p className="text-xs text-muted-foreground max-w-xs break-words">{msg}</p>
-      </div>
-    );
-  }
-  if (empty) {
-    return (
-      <div className={`${baseClass} text-sm text-muted-foreground`} style={hStyle}>
-        {emptyText}
-      </div>
-    );
-  }
-  return null;
+  const queryClient = useQueryClient();
+  if (loading) return <Attesa righe={4} />;
+  if (error) return <DatoNonLetto testo={t("Dati non arrivati: non vuol dire che sono zero.")} onRiprova={() => void queryClient.invalidateQueries({ queryKey: salesOSKeys.all })} />;
+  return <Vuoto>{vuoto}</Vuoto>;
 }
 
 function useSlowQueryFallback(isLoading: boolean, timeoutMs = 3500) {
@@ -288,67 +178,6 @@ function useSlowQueryFallback(isLoading: boolean, timeoutMs = 3500) {
   }, [isLoading, timeoutMs]);
 
   return isLoading && timedOut;
-}
-
-// ─── SalesVelocityCard ────────────────────────────────────────────────────────
-
-function SalesVelocityCard({ companyId, daysBack, periodLabel, pipelineId, onAllarga }: { companyId: string; daysBack: number; periodLabel: string; pipelineId?: string; onAllarga?: () => void }) {
-  const t = useT();
-  const { data: velocity, isLoading, isError, error } = useSalesVelocity(companyId, daysBack, pipelineId);
-  const showSlowFallback = useSlowQueryFallback(isLoading);
-  const showLoading = isLoading && !showSlowFallback;
-
-  if (showLoading || isError || !velocity) {
-    return (
-      <Card>
-        <CardContent>
-          <WidgetState
-            loading={showLoading}
-            error={isError ? error : null}
-            empty={showSlowFallback || (!isLoading && !isError && !velocity)}
-            loadingText={t("Calcolo velocità...")}
-            emptyText={showSlowFallback ? t("Dati non arrivati: Sales OS resta utilizzabile.") : t("Nessun dato disponibile")}
-            height={100}
-          />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Zap className="h-4 w-4 text-primary" />
-          {t("Velocity stimata da pipeline")}
-          <span className="text-xs text-muted-foreground font-normal">({periodLabel.toLowerCase()})</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="text-lg font-bold" title={t("Valore della pipeline aperta × tasso di chiusura ÷ ciclo medio di vendita")}>
-          {fmt(velocity.sales_velocity)}
-          <span className="text-sm font-normal text-muted-foreground ml-1">/giorno</span>
-        </div>
-        {velocity.sales_velocity == null && (
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {t("Nessuna vendita chiusa nel periodo")}
-            {onAllarga && (
-              <>
-                {" · "}
-                <button type="button" onClick={onAllarga} className="font-medium text-primary hover:underline">{t("guarda gli ultimi 12 mesi")}</button>
-              </>
-            )}
-          </p>
-        )}
-        <FasciaNumeri className="mt-3">
-          <Dato nome={t("Opp. aperte")} valore={velocity.open_opportunities} />
-          <Dato nome={t("Tasso di chiusura")} valore={pct(velocity.win_rate)} />
-          <Dato nome={t("Ticket medio")} valore={fmt(velocity.avg_deal_size)} />
-          <Dato nome={t("Ciclo medio")} valore={velocity.avg_cycle_days == null ? "—" : t("{avg_cycle_days} gg", { avg_cycle_days: velocity.avg_cycle_days.toLocaleString(intlCampo()) })} />
-        </FasciaNumeri>
-      </CardContent>
-    </Card>
-  );
 }
 
 // ─── ExportCsvButton helper (Sprint 4) ────────────────────────────────────────
@@ -375,281 +204,85 @@ function ExportCsvButton({
   );
 }
 
-// ─── QuoteRevenueCard (Sprint 3) — ricavo effettivo da preventivi ─────────────
+// ─── La sintesi: cinque numeri, cosa fare, le trattative aperte ──────────────
 
-function QuoteRevenueCard({
-  companyId,
-  dateFrom,
-  dateTo,
-  periodLabel,
-  pipelineId,
-}: {
+function SalesFocusPanel({ companyId, range, pipelineId, aperte, conPunteggio, urlScheda, onAllarga }: {
   companyId: string;
-  dateFrom: string;
-  dateTo: string;
-  periodLabel: string;
+  range: PeriodRange;
   pipelineId?: string;
+  aperte: ReturnType<typeof usePipelineOggi>;
+  /** Al telefono il punteggio non si imposta: la voce non c'è. */
+  conPunteggio: boolean;
+  /** L'indirizzo di una scheda di questa pagina. */
+  urlScheda: (scheda: SalesOSTab) => string;
+  /** Senza vendite nel periodo si può guardare un anno. */
+  onAllarga?: () => void;
 }) {
   const t = useT();
-  const navigate = useAreaNavigate();
-  const { data, isLoading, isError, error } = useQuoteRevenue(companyId, dateFrom, dateTo, pipelineId);
-  const showSlowFallback = useSlowQueryFallback(isLoading);
-  const showLoading = isLoading && !showSlowFallback;
-
-  if (showLoading || isError || !data) {
-    return (
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-medium flex items-center gap-2">
-            <Receipt className="h-4 w-4 text-primary" />
-            {t("Ricavo firmato (IVA esclusa)")}
-            <span className="text-xs text-muted-foreground font-normal">({periodLabel.toLowerCase()})</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <WidgetState
-            loading={showLoading}
-            error={isError ? error : null}
-            empty={showSlowFallback || (!isLoading && !isError && !data)}
-            loadingText={t("Calcolo ricavo...")}
-            emptyText={showSlowFallback ? t("Dati non arrivati: Sales OS resta utilizzabile.") : t("Nessun dato preventivi")}
-            height={100}
-          />
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Receipt className="h-4 w-4 text-primary" />
-          {t("Ricavo firmato (IVA esclusa)")}
-          <span className="text-xs text-muted-foreground font-normal">({periodLabel.toLowerCase()})</span>
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="text-lg font-bold">{fmt(data.actual_revenue)}</div>
-        <p className="text-xs text-muted-foreground mt-0.5">{t("{signed_quotes_count} preventivi firmati · ticket medio {avg_signed_ticket}", { signed_quotes_count: String(data.signed_quotes_count ?? ""), avg_signed_ticket: fmt(data.avg_signed_ticket) })}</p>
-        <FasciaNumeri className="mt-3">
-          <Dato icona={FileSignature} nome={t("{active_quotes_count} preventivi inviati", { active_quotes_count: String(data.active_quotes_count ?? "") })} valore={fmt(data.active_quotes_value)} onClick={() => navigate(`/azienda/marketing/preventivi?stato=in_corso`)} />
-          <Dato nome={t("Opp. con preventivo attivo")} valore={data.opportunities_with_quote} onClick={() => navigate(`/azienda/marketing/opportunita?status=open`)} />
-          <Dato icona={Percent} nome={t("Tasso di accettazione")} valore={pct(data.acceptance_rate)} />
-        </FasciaNumeri>
-      </CardContent>
-    </Card>
-  );
-}
-
-// ─── SalesFocusPanel — priorità operative del venditore ──────────────────────
-
-function SalesFocusPanel({
-  companyId,
-  daysBack,
-  dateFrom,
-  dateTo,
-  periodLabel,
-  onOpenStalled,
-  onOpenConfig,
-  pipelineId,
-}: {
-  companyId: string;
-  daysBack: number;
-  dateFrom: string;
-  dateTo: string;
-  periodLabel: string;
-  onOpenStalled: () => void;
-  onOpenConfig: () => void;
-  pipelineId?: string;
-}) {
-  const t = useT();
-  const navigate = useAreaNavigate();
+  const percorso = usePercorsoArea();
   const queryClient = useQueryClient();
-  const { data: velocity, isError: erroreVelocity } = useSalesVelocity(companyId, daysBack, pipelineId);
-  const { data: stalled, isLoading: stalledLoading, isError: erroreFerme } = useStalledOpportunities(companyId, pipelineId);
-  const { data: leads, isLoading: leadsLoading, isError: erroreLead } = useTopLeads(companyId, 1);
-  const { data: forecast, isError: erroreForecast } = usePrevisioneReport(companyId,pipelineId);
-  const { data: quoteRevenue, isError: errorePreventivi } = useQuoteRevenue(companyId, dateFrom, dateTo, pipelineId);
-  // Un numero che non è arrivato non è uno zero: prima una lettura fallita
-  // delle opportunità ferme diceva «Follow-up sotto controllo — OK».
-  const nonArrivati: Partial<Record<SalesOSCommandAction["key"], boolean>> = {
-    stalled: erroreFerme,
-    lead: erroreLead,
-    "lead-scoring": erroreLead,
-    forecast: erroreForecast,
-    "revenue-gap": errorePreventivi,
-    "signed-revenue": errorePreventivi,
-  };
+  const { data: velocity, isLoading: attesaVelocity, isError: erroreVelocity } = useSalesVelocity(companyId, range.daysBack, pipelineId);
+  const { data: stalled, isLoading: attesaFerme, isError: erroreFerme } = useStalledOpportunities(companyId, pipelineId);
+  const { data: leads, isError: erroreLead } = useTopLeads(companyId, 1);
+  const { data: forecast, isError: erroreForecast } = usePrevisioneReport(companyId, pipelineId);
+  const { data: preventivi, isLoading: attesaPreventivi, isError: errorePreventivi } = useQuoteRevenue(companyId, range.dateFrom, range.dateTo, pipelineId);
+  const lentaVelocity = useSlowQueryFallback(attesaVelocity), lentiPreventivi = useSlowQueryFallback(attesaPreventivi);
   const qualcosaNonArrivato = erroreVelocity || erroreFerme || erroreLead || erroreForecast || errorePreventivi;
 
-  const criticalStalled = (stalled ?? []).filter((opp) => opp.days_stalled >= opp.stalled_threshold * 2);
   const nextLead = leads?.[0];
-  const hasUsefulLeadScore = leadHasUsefulScore(nextLead);
-  const weightedForecast = !forecast||forecast.some(item=>item.weighted_revenue==null)?null:forecast.reduce((sum,item)=>sum+item.weighted_revenue,0);
-  const staleCount = stalled?.length ?? 0;
-  const actualRevenue = quoteRevenue?.actual_revenue ?? null;
-  const activeQuotesValue = quoteRevenue?.active_quotes_value ?? null;
-  const activeQuotesCount = quoteRevenue?.active_quotes_count ?? 0;
-
-  const commandActions = buildSalesOSCommandActions({
-    staleCount,
-    criticalStalledCount: criticalStalled.length,
+  const actions = buildSalesOSCommandActions({
+    azioniScadute: aperte.dati?.gruppi["Azioni scadute"].length ?? null,
+    staleCount: stalled?.length ?? null,
+    criticalStalledCount: (stalled ?? []).filter((o) => o.days_stalled >= o.stalled_threshold * 2).length,
     topLeadName: nextLead?.full_name,
     topLeadScore: Number(nextLead?.lead_score ?? 0),
-    hasUsefulLeadScore,
-    weightedForecast,
-    salesVelocity: velocity?.sales_velocity ?? 0,
-    openOpportunities: velocity?.open_opportunities ?? 0,
-    actualRevenue,
-    signedQuotesCount: quoteRevenue?.signed_quotes_count ?? 0,
-    activeQuotesValue,
-    activeQuotesCount,
-  });
-
-  const NON_ARRIVATO = "Dati non arrivati";
-  const metrics = [
-    // 14/11/2026: velocity e ricavo firmato stanno già nei due riquadri in cima,
-    // che il telefono non mostra: qui li vede solo il telefono.
-    {
-      soloTelefono: true,
-      label: t("Velocity stimata"),
-      value: velocity ? (velocity.sales_velocity == null ? "—" : `${fmt(velocity.sales_velocity)}/giorno`) : erroreVelocity ? "—" : "...",
-      detail: erroreVelocity ? NON_ARRIVATO : `${velocity?.open_opportunities ?? 0} opportunità aperte`,
-    },
-    {
-      soloTelefono: true,
-      label: t("Ricavo firmato"),
-      value: quoteRevenue ? fmt(actualRevenue) : errorePreventivi ? "—" : "...",
-      detail: errorePreventivi ? NON_ARRIVATO : `${quoteRevenue?.signed_quotes_count ?? 0} preventivi firmati`,
-    },
-    // 15/11/2026: il forecast pesato sta già nella scheda «Proteggi forecast» qui sotto.
-    {
-      label: t("Opportunità aperte"),
-      value: velocity ? String(velocity.open_opportunities) : erroreVelocity ? "—" : "...",
-      detail: erroreVelocity ? NON_ARRIVATO : t("in tutte le fasi"),
-    },
-    {
-      label: t("Preventivi aperti"),
-      value: quoteRevenue ? fmt(activeQuotesValue) : errorePreventivi ? "—" : "...",
-      detail: errorePreventivi ? NON_ARRIVATO : t("{activeQuotesCount} inviati da chiudere", { activeQuotesCount: String(activeQuotesCount ?? "") }),
-    },
-  ];
-
-  const handleCommandClick = (target: SalesOSCommandTarget) => {
-    if (target === "stalled") {
-      onOpenStalled();
-      return;
-    }
-    if (target === "config") {
-      onOpenConfig();
-      return;
-    }
-    if (target === "lead") {
-      navigate(nextLead ? `/azienda/marketing/contatti/${nextLead.id}` : "/azienda/marketing/contatti");
-      return;
-    }
-    if (target === "quotes") {
-      navigate("/azienda/marketing/preventivi?stato=in_corso");
-      return;
-    }
-    navigate("/azienda/marketing/opportunita?status=open");
+    hasUsefulLeadScore: leads ? leadHasUsefulScore(nextLead) : null,
+    weightedForecast: !forecast || forecast.some((f) => f.weighted_revenue == null) ? null : forecast.reduce((somma, f) => somma + f.weighted_revenue, 0),
+    activeQuotesValue: preventivi?.active_quotes_value ?? null,
+    activeQuotesCount: preventivi?.active_quotes_count ?? 0,
+  }).filter((a) => conPunteggio || a.target !== "config");
+  const url: Record<SalesOSCommandTarget, string> = {
+    stalled: urlScheda("stalled"),
+    config: urlScheda("config"),
+    lead: percorso(nextLead ? `/azienda/marketing/contatti/${nextLead.id}` : "/azienda/marketing/contatti"),
+    quotes: percorso("/azienda/marketing/preventivi?stato=in_corso"),
+    pipeline: percorso("/azienda/marketing/opportunita?status=open"),
   };
 
+  const attesaV = attesaVelocity && !lentaVelocity, attesaP = attesaPreventivi && !lentiPreventivi;
+  const periodo = t(range.label).toLowerCase();
   return (
-    // Telefono: senza riquadro esterno, i numeri e le azioni stanno a filo pagina.
-    <Card className="border-slate-200 shadow-sm max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-      <CardHeader className="pb-3 max-sm:px-0 max-sm:pb-2 max-sm:pt-0">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-base max-sm:text-sm">
-              <Gauge className="h-4 w-4 text-orange-600 max-sm:hidden" />
-              {t("Comando commerciale di oggi")}
-            </CardTitle>
-          </div>
-          <Badge variant="secondary" className="max-sm:hidden">{periodLabel}</Badge>
-        </div>
-      </CardHeader>
-      <CardContent className="max-sm:p-0">
-        {/* 15/11/2026: da computer i numeri del comando erano tutti ripetuti (ricavo firmato e
-            preventivi aperti nei riquadri in cima, forecast nella scheda «Proteggi forecast»):
-            restano al telefono, dove i riquadri in cima non ci sono. */}
-        <div className="grid gap-4 max-sm:gap-3">
-          <div className="rounded-lg border bg-muted/20 p-4 sm:hidden max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1 max-sm:mt-0 max-sm:grid-cols-2 max-sm:gap-2">
-              {metrics.map((metric) => (
-                <div key={metric.label} className={`rounded-md bg-background p-3 max-sm:border max-sm:px-2.5 max-sm:py-2 ${metric.soloTelefono ? "sm:hidden" : ""}`}>
-                  <p className="text-[11px] font-medium text-muted-foreground">{metric.label}</p>
-                  <p className="mt-1 text-lg font-semibold leading-tight max-sm:mt-0.5 max-sm:text-base">{metric.value}</p>
-                  <p className="mt-1 text-xs text-muted-foreground max-sm:hidden">{metric.detail}</p>
-                </div>
-              ))}
-            </div>
-            {qualcosaNonArrivato && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
-                <span>{t("Alcuni numeri non sono arrivati: quelli con «—» non sono zeri.")}</span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 shrink-0"
-                  onClick={() => queryClient.invalidateQueries({ queryKey: salesOSKeys.all })}
-                >
-                  {t("Riprova")}
-                </Button>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div className="mb-3 flex items-center justify-between gap-3 max-sm:mb-1.5">
-              <div>
-                <p className="text-sm font-semibold max-sm:text-[13px]">{t("Cosa fare adesso")}</p>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 max-sm:gap-2">
-              {commandActions.map((voce) => {
-                const item = nonArrivati[voce.key]
-                  ? { ...voce, icon: AlertTriangle, value: "—", detail: t("Dati non arrivati: riprova tra poco."), tone: "text-red-600", badge: "Errore" }
-                  : voce;
-                const Icon = item.icon;
-                const displayValue =
-                  (item.key === "stalled" && stalledLoading) || (item.key === "lead-scoring" && leadsLoading)
-                    ? "..."
-                    : item.value;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => handleCommandClick(item.target)}
-                    // Telefono: titolo, cifra e azione; senza icona, etichetta né spiegazione.
-                    // La configurazione del punteggio si fa dal computer: sul telefono la voce non c'è.
-                    className={`group min-h-[132px] rounded-lg border bg-background p-4 text-left transition hover:border-primary/40 hover:bg-muted/30 focus:outline-none focus:ring-2 focus:ring-primary/30 max-sm:min-h-0 max-sm:border-slate-200 max-sm:px-3 max-sm:py-2.5 ${item.target === "config" ? "max-sm:hidden" : ""}`}
-                  >
-                    <div className="flex items-start justify-between gap-3 max-sm:hidden">
-                      <div className="flex items-center gap-2">
-                        <span className="rounded-md bg-muted p-2">
-                          <Icon className={`h-4 w-4 ${item.tone}`} />
-                        </span>
-                        <Badge variant="secondary" className="text-[10px]">
-                          {item.badge}
-                        </Badge>
-                      </div>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground opacity-0 transition group-hover:opacity-100" />
-                    </div>
-                    <div className="mt-3 max-sm:mt-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-2">
-                      <p className="text-sm font-semibold leading-tight max-sm:text-[13px]">{item.title}</p>
-                      <p className="mt-1 text-xl font-bold leading-tight max-sm:mt-0 max-sm:shrink-0 max-sm:text-base">{displayValue}</p>
-                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground max-sm:hidden">{item.detail}</p>
-                    </div>
-                    <p className="mt-3 text-xs font-medium text-primary max-sm:mt-0.5">{item.action}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <>
+      {qualcosaNonArrivato && (
+        <AvvisoDati onRiprova={() => void queryClient.invalidateQueries({ queryKey: salesOSKeys.all })}>
+          {t("Dati non arrivati: i numeri con «—» non sono zeri.")}
+        </AvvisoDati>
+      )}
+      <FasciaNumeri label={t("Vendite di oggi")}>
+        <NumeroChiave icona={FileSignature} tinta={TINTA_DI.acquisito} nome={t("Ricavo firmato")} attesa={attesaP}
+          valore={fmt(preventivi?.actual_revenue)} nota={preventivi && <>{t("{n} preventivi", { n: preventivi.signed_quotes_count ?? 0 })} · {periodo}</>} />
+        <NumeroChiave icona={Receipt} tinta={TINTA_DI.contratti} nome={t("Preventivi aperti")} attesa={attesaP}
+          valore={fmt(preventivi?.active_quotes_value)} nota={preventivi && t("{n} inviati, da chiudere", { n: preventivi.active_quotes_count ?? 0 })}
+          to={percorso("/azienda/marketing/preventivi?stato=in_corso")} />
+        <NumeroChiave icona={Handshake} tinta={TINTA_DI.opportunita} nome={t("Trattative aperte")} attesa={attesaV}
+          valore={velocity ? String(velocity.open_opportunities) : "—"} nota={t("in tutte le fasi")} to={percorso("/azienda/marketing/opportunita?status=open")} />
+        <NumeroChiave icona={Percent} tinta={TINTA_DI.appuntamenti} nome={t("Vinte su chiuse")} attesa={attesaV}
+          valore={pct(velocity?.win_rate)} nota={velocity?.avg_deal_size ? t("importo medio {importo}", { importo: fmt(velocity.avg_deal_size) }) : periodo} />
+        <NumeroChiave icona={Zap} tinta={TINTA_DI.lavori} nome={t("Ritmo di vendita")} attesa={attesaV}
+          valore={velocity?.sales_velocity == null ? "—" : t("{importo} al giorno", { importo: fmt(velocity.sales_velocity) })}
+          nota={!velocity ? undefined : velocity.sales_velocity != null ? t("una vendita in {n} giorni", { n: velocity.avg_cycle_days?.toLocaleString(intlCampo()) ?? "—" }) : onAllarga ? t("guarda gli ultimi 12 mesi") : t("nessuna vendita chiusa")}
+          onClick={velocity && velocity.sales_velocity == null ? onAllarga : undefined} />
+      </FasciaNumeri>
+      <div className="grid items-start gap-4 lg:grid-cols-2 max-sm:gap-3">
+        <Pannello icona={ListChecks} titolo={t("Cosa fare adesso")} tinta="oro">
+          {actions.length === 0 && qualcosaNonArrivato
+            ? <Stato error />
+            : <DaGuardare attesa={attesaFerme || (aperte.enabled && !aperte.dati && !aperte.error)}
+                voci={actions.map((a) => ({ id: a.key, gravita: a.gravita, titolo: t(a.title), dettaglio: t(a.detail, a.valori), url: url[a.target] }))} />}
+        </Pannello>
+        <PipelineOggi stato={aperte} />
+      </div>
+    </>
   );
 }
 
@@ -657,26 +290,11 @@ function SalesFocusPanel({
 
 function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
-  const { data: stages, isLoading, isError, error } = useWeightedPipeline(companyId, pipelineId);
+  const { data: stages, isLoading, isError } = useWeightedPipeline(companyId, pipelineId);
   const navigate = useAreaNavigate();
   const fermo = usePreferisceMenoMovimento();
 
-  if (isLoading || isError || !stages || stages.length === 0) {
-    return (
-      <Card>
-        <CardContent>
-          <WidgetState
-            loading={isLoading}
-            error={isError ? error : null}
-            empty={!isLoading && !isError && (!stages || stages.length === 0)}
-            loadingText={t("Caricamento pipeline...")}
-            emptyText={t("Nessuna opportunità aperta.")}
-            height={240}
-          />
-        </CardContent>
-      </Card>
-    );
-  }
+  if (isLoading || isError || !stages?.length) return <Stato loading={isLoading} error={isError} vuoto={t("Nessuna trattativa aperta.")} />;
 
   const chartData = stages.map((s) => ({
     name:
@@ -729,9 +347,9 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
         </BarChart>
       </ResponsiveContainer>
       <FasciaNumeri>
-        <StatGrafico etichetta={t("Valore pipeline")} valore={fmt(stages.some(s=>s.total_value==null)?null:stages.reduce((a,s)=>a+s.total_value,0))} nota={t("trattative aperte")} />
+        <StatGrafico etichetta={t("Valore totale")} valore={fmt(stages.some(s=>s.total_value==null)?null:stages.reduce((a,s)=>a+s.total_value,0))} nota={t("trattative aperte")} />
         <StatGrafico etichetta={t("Valore pesato")} valore={fmt(stages.some(s=>s.weighted_value==null)?null:stages.reduce((a,s)=>a+s.weighted_value,0))} nota={t("per la probabilità")} />
-        <StatGrafico etichetta={t("Opportunità")} valore={String(stages.reduce((a, s) => a + s.opportunity_count, 0))} nota={t("in {n} fasi", { n: stages.length })} />
+        <StatGrafico etichetta={t("Trattative")} valore={String(stages.reduce((a, s) => a + s.opportunity_count, 0))} nota={t("in {n} fasi", { n: stages.length })} />
       </FasciaNumeri>
     </div>
   );
@@ -741,26 +359,11 @@ function WeightedPipelineChart({ companyId, pipelineId }: { companyId: string; p
 
 function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const tr = useT();
-  const { data: forecast, isLoading, isError, error, scadute, soloAggregato } = usePrevisioneReport(companyId,pipelineId);
+  const { data: forecast, isLoading, isError, scadute, soloAggregato } = usePrevisioneReport(companyId,pipelineId);
   const fermo = usePreferisceMenoMovimento();
   const navigate = useAreaNavigate();
 
-  if (isLoading || isError || !forecast || forecast.length === 0) {
-    return (
-      <Card>
-        <CardContent>
-          <WidgetState
-            loading={isLoading}
-            error={isError ? error : null}
-            empty={!isLoading && !isError && (!forecast || forecast.length === 0)}
-            loadingText={tr("Calcolo forecast...")}
-            emptyText={tr("Nessuna opportunità con data chiusura impostata.")}
-            height={180}
-          />
-        </CardContent>
-      </Card>
-    );
-  }
+  if (isLoading || isError || !forecast?.length) return <Stato loading={isLoading} error={isError} vuoto={tr("Nessuna trattativa con la data di chiusura.")} />;
 
   const chartData = forecast.map((f) => ({
     mese: new Date(f.forecast_month).toLocaleDateString(intlCampo(), {
@@ -777,14 +380,14 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
       <FasciaNumeri>
         <StatGrafico etichetta={tr("Pesato 3 mesi")} valore={chartData.some(r=>r.Pesato==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Pesato??0), 0))} nota={tr("atteso × probabilità")} />
         <StatGrafico etichetta={tr("Atteso 3 mesi")} valore={chartData.some(r=>r.Atteso==null) ? "—" : fmt(chartData.reduce((a, r) => a + (r.Atteso??0), 0))} nota={tr("se chiudessero tutte")} />
-        <StatGrafico etichetta={tr("Opportunità")} valore={String(chartData.reduce((a, r) => a + r["N° opp"], 0))} nota={tr("con data di chiusura")} />
+        <StatGrafico etichetta={tr("Trattative")} valore={String(chartData.reduce((a, r) => a + r["N° opp"], 0))} nota={tr("con data di chiusura")} />
       </FasciaNumeri>
       {soloAggregato && <p className="text-xs">{tr("Previsione aggregata aziendale. Può includere chiusure scadute nel mese corrente.")}</p>}
       {!!scadute?.n && (
         <button
           type="button"
           onClick={() => navigate("/azienda/marketing/opportunita?status=open")}
-          className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-left text-xs text-amber-900 hover:bg-amber-100 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200"
+          className="w-full rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-left text-xs text-orange-900 hover:bg-orange-100 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200"
         >
           {scadute.n} {scadute.n === 1 ? tr("trattativa ha") : tr("trattative hanno")} {tr("la chiusura già passata (")}{fmt(scadute.valore)}{tr("). Escluse dalla previsione. Aggiorna la data")}
         </button>
@@ -818,7 +421,7 @@ function SalesForecastChart({ companyId, pipelineId }: { companyId: string; pipe
 
 function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: string; pipelineId?: string }) {
   const t = useT();
-  const { data: stalled, isLoading, isError, error } = useStalledOpportunities(companyId, pipelineId);
+  const { data: stalled, isLoading, isError } = useStalledOpportunities(companyId, pipelineId);
   const percorso = usePercorsoArea();
   const navigate = useAreaNavigate();
   // Opportunità con il nome del contatto: CSV solo con «Esporta Clienti».
@@ -885,35 +488,18 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
         valore: String(s.value ?? 0),
       })),
       [
-        { key: "opportunita", label: "Opportunità" },
+        { key: "opportunita", label: "Trattativa" },
         { key: "contatto", label: "Contatto" },
-        { key: "stage", label: "Stage" },
-        { key: "giorni_ferma", label: "Ferma da (gg)" },
-        { key: "threshold", label: "Threshold (gg)" },
+        { key: "stage", label: "Fase" },
+        { key: "giorni_ferma", label: "Ferma da (giorni)" },
+        { key: "threshold", label: "Tempo previsto (giorni)" },
         { key: "valore", label: "Valore (€)" },
       ],
       `opportunita-ferme-${new Date().toISOString().split("T")[0]}.csv`
     );
   };
 
-  if (isLoading || isError) {
-    return (
-      <WidgetState
-        loading={isLoading}
-        error={isError ? error : null}
-        loadingText={t("Analisi opportunità ferme...")}
-        height={160}
-      />
-    );
-  }
-
-  if (!stalled || stalled.length === 0)
-    return (
-      <div className="text-center py-8 space-y-1">
-        <span className="text-3xl">✅</span>
-        <p className="text-sm text-muted-foreground">{t("Nessuna opportunità ferma — ottimo lavoro!")}</p>
-      </div>
-    );
+  if (isLoading || isError || !stalled?.length) return <Stato loading={isLoading} error={isError} vuoto={t("Nessuna trattativa ferma.")} />;
 
   return (
     <>
@@ -933,13 +519,13 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
             titolo={s.opportunity_name}
             sottotitolo={[s.contact_name, s.stage_name].filter(Boolean).join(" · ")}
             valore={fmt(s.value)}
-            stato={<Badge variant={severity.variant} className="text-[10px]">{t("ferma da {days_stalled}gg", { days_stalled: String(s.days_stalled ?? "") })}</Badge>}
+            stato={<Badge variant={severity.variant} className="text-[10px]">{t("ferma da {n} giorni", { n: s.days_stalled })}</Badge>}
           />
         );
       })}
     </div>
     {canEditMarketingOpportunities && (
-      <div className="mb-2 flex flex-wrap items-end gap-2 rounded-lg border bg-muted/30 p-3 max-sm:hidden">
+      <div className="mb-2 flex flex-wrap items-end gap-2 border-b pb-3 max-sm:hidden">
         <div className="min-w-[220px] flex-1">
           <label htmlFor="ferme-azione" className="text-xs font-medium text-muted-foreground">{t("Prossima azione")}</label>
           <Input id="ferme-azione" value={azione} onChange={(e) => setAzione(e.target.value)} className="h-9" />
@@ -957,7 +543,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
         </Button>
       </div>
     )}
-    <Table className="max-sm:hidden">
+    <div className={`${TABELLA_REPORT} max-sm:hidden`}><Table>
       <TableHeader>
         <TableRow>
           {canEditMarketingOpportunities && (
@@ -969,10 +555,10 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
               />
             </TableHead>
           )}
-          <TableHead>{t("Opportunità")}</TableHead>
+          <TableHead>{t("Trattativa")}</TableHead>
           <TableHead>{t("Fase")}</TableHead>
           <TableHead>{t("Ferma da")}</TableHead>
-          <TableHead>{t("Soglia")}</TableHead>
+          <TableHead>{t("Tempo previsto")}</TableHead>
           <TableHead>{t("Prossima azione")}</TableHead>
           <TableHead className="text-right">{t("Valore")}</TableHead>
         </TableRow>
@@ -980,7 +566,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
       <TableBody>
         {stalled.map((s) => {
           const severity = severityLabel(s.days_stalled, s.stalled_threshold);
-          const nextAction = severity.label === "Critica" ? "Chiama oggi" : "Riprogramma follow-up";
+          const nextAction = severity.label === "Critica" ? "Chiama oggi" : "Fissa un ricontatto";
           return (
             <TableRow
               key={s.opportunity_id}
@@ -1005,14 +591,14 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
               <TableCell>{s.stage_name}</TableCell>
               <TableCell>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant={severity.variant} className="text-xs">{t("{days_stalled}gg", { days_stalled: String(s.days_stalled ?? "") })}</Badge>
+                  <Badge variant={severity.variant} className="text-xs">{t("{n} giorni", { n: s.days_stalled })}</Badge>
                   <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                     <Clock3 className="h-3 w-3" />
-                    {severity.label}
+                    {t(severity.label)}
                   </span>
                 </div>
               </TableCell>
-              <TableCell>{t("{stalled_threshold}gg", { stalled_threshold: String(s.stalled_threshold ?? "") })}</TableCell>
+              <TableCell>{t("{n} giorni", { n: s.stalled_threshold })}</TableCell>
               <TableCell>
                 {/* 15/11/2026: quella scritta sulla trattativa, se c'è; altrimenti il suggerimento. */}
                 {s.next_action ? (
@@ -1024,7 +610,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
                   </div>
                 ) : (
                   <Badge variant={severity.variant} className="text-xs" title={t("Suggerimento: nessuna prossima azione scritta")}>
-                    {nextAction}
+                    {t(nextAction)}
                   </Badge>
                 )}
               </TableCell>
@@ -1035,7 +621,7 @@ function StalledOpportunitiesPanel({ companyId, pipelineId }: { companyId: strin
           );
         })}
       </TableBody>
-    </Table>
+    </Table></div>
     </>
   );
 }
@@ -1050,28 +636,15 @@ function RicalcolaScore({ companyId }: { companyId: string }) {
   const ricalcola = useRecalculateAllLeadScores(companyId);
   if (!canEditMarketingContacts) return null;
   return (
-    <Card>
-      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="text-sm font-medium">{t("Score dei contatti")}</p>
-          <p className="text-xs text-muted-foreground">{t("Ricalcola con le regole qui sotto (o quelle di partenza, se non le hai cambiate).")}</p>
-        </div>
-        <Button
-          size="sm"
-          className="gap-1.5 shrink-0"
-          disabled={ricalcola.isPending}
-          onClick={() =>
-            ricalcola.mutate(undefined, {
-              onSuccess: (r) => toast.success(t("Score ricalcolato per {updated} contatti", { updated: String(r.updated ?? "") })),
-              onError: (e) => toast.error(e instanceof Error ? e.message : t("Ricalcolo non riuscito")),
-            })
-          }
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${ricalcola.isPending ? "animate-spin" : ""}`} />
-          {ricalcola.isPending ? t("Ricalcolo…") : t("Ricalcola gli score")}
-        </Button>
-      </CardContent>
-    </Card>
+    <Pannello icona={Target} titolo={t("Punteggio dei contatti")} nota={t("si ricalcola con le regole qui sotto")} azione={(
+      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={ricalcola.isPending}
+        onClick={() => ricalcola.mutate(undefined, {
+          onSuccess: (r) => toast.success(t("Punteggio ricalcolato per {updated} contatti", { updated: String(r.updated ?? "") })),
+          onError: (e) => toast.error(e instanceof Error ? e.message : t("Ricalcolo non riuscito")),
+        })}>
+        <RefreshCw className={ricalcola.isPending ? "animate-spin" : undefined} />{ricalcola.isPending ? t("Ricalcolo…") : t("Ricalcola")}
+      </Button>
+    )}>{null}</Pannello>
   );
 }
 
@@ -1086,20 +659,9 @@ function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
   const permissions = usePermissions();
   if (!permissions.canViewMarketingReports) return null;
   return (
-    // Telefono: niente rimando descrittivo, la classifica si apre da Reportistica.
-    <Card className="max-sm:hidden">
-      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <Users className="h-5 w-5 text-primary mt-0.5 shrink-0" />
-          <div>
-            <p className="text-sm font-medium">{t("Classifica venditori")}</p>
-          </div>
-        </div>
-        <Button size="sm" variant="outline" className="gap-1 shrink-0" onClick={() => (onApri ? onApri() : navigate("/azienda/marketing/reportistica?tab=venditori"))}>
-          {t("Apri la classifica")} <ArrowRight className="h-3.5 w-3.5" />
-        </Button>
-      </CardContent>
-    </Card>
+    <Button size="sm" variant="outline" className="h-8 text-xs max-sm:hidden" onClick={() => (onApri ? onApri() : navigate("/azienda/marketing/reportistica?tab=venditori"))}>
+      {t("Classifica venditori")} <ArrowRight className="h-3.5 w-3.5" />
+    </Button>
   );
 }
 
@@ -1107,80 +669,16 @@ function RimandoClassificaVenditori({ onApri }: { onApri?: () => void }) {
 
 function ConversionBySourceChart({ companyId, dateFrom, dateTo, pipelineId }: { companyId: string; dateFrom: string | null; dateTo: string; pipelineId?: string }) {
   const t = useT();
-  const navigate = useAreaNavigate();
-  const { data: sources, isLoading, isError, error } = useConversionBySource(companyId, dateFrom, dateTo, pipelineId);
-
-  if (isLoading || isError) {
-    return (
-      <WidgetState
-        loading={isLoading}
-        error={isError ? error : null}
-        loadingText={t("Analisi fonti lead...")}
-        height={200}
-      />
-    );
-  }
-
-  if (!sources || sources.length === 0)
-    return (
-      <div className="text-center py-8">
-        <p className="text-sm text-muted-foreground">{t("Nessun dato fonte lead disponibile.")}</p>
-      </div>
-    );
-
-  // Sull'asse il nome leggibile (i moduli per nome, non «form_<id>»); il clic
-  // filtra con la fonte vera, che è quella scritta sulle opportunità.
-  const chartData = sources.slice(0, 8).map((s) => ({
-    fonte: s.label.length > 15 ? s.label.slice(0, 15) + "…" : s.label,
-    origine: s.source,
-    Opportunità: s.total_opportunities,
-    "Chiuse vinte": s.won_opportunities,
-    "Win rate %": parseFloat(s.win_rate.toFixed(1)),
-  }));
-
-  const goSource = (src: string) =>
-    navigate(`/azienda/marketing/opportunita?source=${encodeURIComponent(src)}`);
-
+  const percorso = usePercorsoArea();
+  const { data: sources, isLoading, isError } = useConversionBySource(companyId, dateFrom, dateTo, pipelineId);
+  if (isLoading || isError || !sources?.length) return <Stato loading={isLoading} error={isError} vuoto={t("Nessuna trattativa nata nel periodo.")} />;
+  // Il nome è quello leggibile (i moduli per nome, non «form_<id>»); il link filtra con la fonte vera, scritta sulle trattative.
+  const goSource = (origine: string) => percorso(`/azienda/marketing/opportunita?source=${encodeURIComponent(origine)}`);
   return (
-    <div className="space-y-4">
-      <ResponsiveContainer width="100%" height={220}>
-        <BarChart
-          data={chartData}
-          onClick={(e: any) => {
-            const origine = e?.activePayload?.[0]?.payload?.origine;
-            if (origine) goSource(origine);
-          }}
-        >
-          <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-          <XAxis dataKey="fonte" tick={{ fontSize: 11 }} />
-          <YAxis tick={{ fontSize: 11 }} />
-          <Legend />
-          <Tooltip
-            formatter={(value: number, name: string) =>
-              name === "Win rate %"
-                ? [`${value.toFixed(1)}%`, name]
-                : [value, name]
-            }
-          />
-          <Bar dataKey="Opportunità" fill="hsl(var(--muted-foreground))" opacity={0.5} radius={[2, 2, 0, 0]} style={{ cursor: "pointer" }} />
-          <Bar dataKey="Chiuse vinte" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} style={{ cursor: "pointer" }} />
-        </BarChart>
-      </ResponsiveContainer>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        {sources.slice(0, 4).map((s) => (
-          <button
-            key={s.source}
-            onClick={() => goSource(s.source)}
-            className="text-center rounded-md p-2 hover:bg-muted/60 transition"
-          >
-            <p className="text-xs text-muted-foreground truncate" title={s.label}>{s.label}</p>
-            <p className="text-sm font-semibold">
-              {fmt(s.total_won_value)}
-            </p>
-          </button>
-        ))}
-      </div>
-    </div>
+    <BarreConfronto righe={sources.slice(0, 10).map(({ source: origine, ...s }) => ({
+      id: origine, nome: s.label, valore: s.total_opportunities, testo: String(s.total_opportunities), to: goSource(origine),
+      nota: s.won_opportunities ? t("{n} vinte ({percentuale}) · {importo}", { n: s.won_opportunities, percentuale: pct(s.win_rate), importo: fmt(s.total_won_value) }) : t("nessuna vinta"),
+    }))} />
   );
 }
 
@@ -1190,7 +688,7 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
   const t = useT();
   const percorso = usePercorsoArea();
   const navigate = useAreaNavigate();
-  const { data: leads, isLoading, isError, error } = useTopLeads(companyId, limit);
+  const { data: leads, isLoading, isError } = useTopLeads(companyId, limit);
   // Nomi dei lead: CSV solo con «Esporta Clienti».
   const { canExportClients } = usePermissions();
 
@@ -1223,41 +721,26 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
       [
         { key: "nome", label: "Nome" },
         { key: "azienda", label: "Azienda" },
-        { key: "tier_icp", label: "Livello ICP" },
-        { key: "lead_score", label: "Lead score" },
-        { key: "icp_score", label: "ICP score" },
+        { key: "tier_icp", label: "Fascia" },
+        { key: "lead_score", label: "Punteggio" },
+        { key: "icp_score", label: "Somiglianza al cliente ideale" },
         { key: "fonte", label: "Fonte" },
         { key: "citta", label: "Città" },
-        { key: "opp_aperte", label: "Opp. aperte" },
+        { key: "opp_aperte", label: "Trattative aperte" },
         { key: "ultima_attivita", label: "Ultima attività" },
       ],
       `top-lead-${new Date().toISOString().split("T")[0]}.csv`
     );
   };
 
-  if (isLoading || isError) {
-    return (
-      <WidgetState
-        loading={isLoading}
-        error={isError ? error : null}
-        loadingText={t("Calcolo lead score...")}
-        height={160}
-      />
-    );
-  }
-
-  if (!leads || leads.length === 0)
-    return (
-      <div className="text-center py-8">
-        <p className="text-sm text-muted-foreground">{t("Nessun lead con score disponibile.")}</p>
-      </div>
-    );
+  // Con tutti i punteggi a zero la «classifica» sarebbe un elenco a caso.
+  if (isLoading || isError || !leads?.some(leadHasUsefulScore)) return <Stato loading={isLoading} error={isError} vuoto={t("Nessun contatto ha ancora un punteggio.")} />;
 
   const tierColor: Record<string, string> = {
-    A: "bg-green-100 text-green-800",
-    B: "bg-blue-100 text-blue-800",
-    C: "bg-yellow-100 text-yellow-800",
-    D: "bg-gray-100 text-gray-800",
+    A: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300",
+    B: "bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300",
+    C: "bg-orange-100 text-orange-800 dark:bg-orange-500/15 dark:text-orange-300",
+    D: "bg-muted text-muted-foreground",
   };
 
   return (
@@ -1277,20 +760,20 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
             to={percorso(`/azienda/marketing/contatti/${lead.id}`)}
             titolo={lead.full_name}
             sottotitolo={[lead.company_name, lead.source].filter(Boolean).join(" · ")}
-            valore={hasScore ? `${lead.lead_score}` : "N/D"}
+            valore={hasScore ? `${lead.lead_score}` : "—"}
             stato={lead.icp_tier ? <Badge className={`text-[10px] ${tierColor[lead.icp_tier] ?? ""}`}>{lead.icp_tier}</Badge> : undefined}
           />
         );
       })}
     </div>
-    <Table className="max-sm:hidden">
+    <div className={`${TABELLA_REPORT} max-sm:hidden`}><Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Lead</TableHead>
-          <TableHead>{t("Livello ICP")}</TableHead>
-          <TableHead>{t("Score")}</TableHead>
+          <TableHead>{t("Contatto")}</TableHead>
+          <TableHead>{t("Fascia")}</TableHead>
+          <TableHead>{t("Punteggio")}</TableHead>
           <TableHead>{t("Fonte")}</TableHead>
-          <TableHead className="text-right">{t("Opp. aperte")}</TableHead>
+          <TableHead className="text-right">{t("Trattative aperte")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -1324,12 +807,9 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
                       <Progress value={hasScore ? lead.lead_score : 0} className="h-2" />
                     </div>
                     <span className="text-sm font-semibold">
-                      {hasScore ? lead.lead_score : "N/D"}
+                      {hasScore ? lead.lead_score : "—"}
                     </span>
                   </div>
-                  {!hasScore && (
-                    <p className="text-xs text-muted-foreground">{t("Score da configurare")}</p>
-                  )}
                 </div>
               </TableCell>
               <TableCell>
@@ -1346,7 +826,7 @@ function TopLeadsTable({ companyId, limit = 10 }: { companyId: string; limit?: n
           );
         })}
       </TableBody>
-    </Table>
+    </Table></div>
     </>
   );
 }
@@ -1404,18 +884,14 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
   const isMobile = useIsMobile();
   const schedaAttiva = isMobile && (activeTab === "analisi" || activeTab === "config") ? "pipeline" : activeTab;
 
-  const handleTabChange = (value: string) => {
-    const nextTab = isSalesOSTab(value) ? value : "pipeline";
-
-
+  const parametriScheda = (scheda: SalesOSTab) => {
     const nextParams = new URLSearchParams(searchParams);
-    if (nextTab === "pipeline") {
-      nextParams.delete(chiaveScheda);
-    } else {
-      nextParams.set(chiaveScheda, nextTab);
-    }
-    setSearchParams(nextParams);
+    if (scheda === "pipeline") nextParams.delete(chiaveScheda);
+    else nextParams.set(chiaveScheda, scheda);
+    return nextParams;
   };
+  const urlScheda = (scheda: SalesOSTab) => `?${parametriScheda(scheda)}`;
+  const handleTabChange = (value: string) => setSearchParams(parametriScheda(isSalesOSTab(value) ? value : "pipeline"));
 
   if (!companyId)
     return (
@@ -1425,168 +901,85 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
       </div>
     );
 
+  const [anno, mese, giorno] = range.dateFrom.split("-").map(Number);
   const selettori = (
     <>
       {pipelines.length > 1 && (
-        <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm">
-          <Target className="h-3.5 w-3.5 text-orange-500" />
-          <Select value={pipelineId ?? "tutte"} onValueChange={setPipelineId}>
-            <SelectTrigger className="h-7 w-[190px] border-0 bg-transparent px-1 text-xs shadow-none" aria-label={t("Pipeline")}>
-              <SelectValue placeholder={t("Pipeline")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="tutte">{t("Tutte le pipeline")}</SelectItem>
-              {pipelines.map((p: { id: string; name: string }) => (
-                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
-      <div className="flex h-8 items-center gap-1.5 rounded-lg border border-slate-200 bg-white/80 px-2 shadow-sm max-sm:h-auto max-sm:rounded-xl max-sm:px-1 max-sm:py-0">
-        <Calendar className="h-3.5 w-3.5 text-orange-500 max-sm:hidden" />
-        <Select value={period} onValueChange={(v) => setPeriod(v as SalesOSPeriod)}>
-          <SelectTrigger className="h-7 w-[180px] border-0 bg-transparent px-1 text-xs shadow-none max-sm:h-9 max-sm:w-[130px] max-sm:px-3 max-sm:text-sm">
-            <SelectValue placeholder={t("Periodo")} />
-          </SelectTrigger>
-          <SelectContent>
-            {PERIOD_OPTIONS.map((opt) => (
-              <SelectItem key={opt.value} value={opt.value}>
-                {opt.label}
-              </SelectItem>
-            ))}
+        <Select value={pipelineId ?? "tutte"} onValueChange={setPipelineId}>
+          <SelectTrigger className="h-8 w-auto max-w-52 gap-1.5 text-xs" aria-label={t("Pipeline")}><SelectValue /></SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="tutte">{t("Tutte le pipeline")}</SelectItem>
+            {pipelines.map((p: { id: string; name: string }) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
           </SelectContent>
         </Select>
-      </div>
+      )}
+      <SceltaPeriodoReport voci={PERIOD_OPTIONS.map((o) => ({ id: o.value, nome: o.label }))} scelta={period} da={new Date(anno, mese - 1, giorno)} a={new Date()} onScegli={setPeriod} />
     </>
   );
 
   const sintesi = (
-    <>
-      {/* KPI Bar — telefono no: gli stessi numeri stanno nel «comando di oggi» qui sotto. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-sm:hidden">
-        <SalesVelocityCard companyId={companyId} daysBack={range.daysBack} periodLabel={range.label} pipelineId={pipelineId} onAllarga={period === "12m" ? undefined : () => setPeriod("12m")} />
-        <QuoteRevenueCard
-          companyId={companyId}
-          dateFrom={range.dateFrom}
-          dateTo={range.dateTo}
-          periodLabel={range.label}
-          pipelineId={pipelineId}
-        />
-      </div>
-
-      <PipelineOggi stato={aperte} />
-      <SalesFocusPanel
-        companyId={companyId}
-        daysBack={range.daysBack}
-        dateFrom={range.dateFrom}
-        dateTo={range.dateTo}
-        periodLabel={range.label}
-        onOpenStalled={() => handleTabChange("stalled")}
-        onOpenConfig={() => handleTabChange("config")}
-        pipelineId={pipelineId}
-      />
-    </>
+    <SalesFocusPanel
+      companyId={companyId}
+      range={range}
+      pipelineId={pipelineId}
+      aperte={aperte}
+      conPunteggio={!isMobile}
+      urlScheda={urlScheda}
+      onAllarga={period === "12m" ? undefined : () => setPeriod("12m")}
+    />
   );
 
   const pannelli = (
     <>
-      {/* TAB: Pipeline & Forecast */}
-      <TabsContent value="pipeline" className="space-y-4 mt-4 max-sm:mt-3">
-        {/* Deal Health Overview */}
+      <TabsContent value="pipeline" className="mt-4 space-y-4 max-sm:mt-3">
         <DealHealthOverview companyId={companyId} pipelineId={pipelineId} />
         {/* Telefono: i due grafici restano al computer. */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 max-sm:hidden">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <Target className="h-4 w-4 text-primary" />
-                {t("Pipeline Pesata per Stage")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <WeightedPipelineChart companyId={companyId} pipelineId={pipelineId} />
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium flex items-center gap-2">
-                <TrendingUp className="h-4 w-4 text-green-500" />
-                {t("Forecast: questo mese e i due successivi")}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <SalesForecastChart companyId={companyId} pipelineId={pipelineId} />
-            </CardContent>
-          </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-2 max-sm:hidden">
+          <Pannello icona={Target} titolo={t("Valore per fase")} nota={t("in chiaro il totale, pieno quanto ci si aspetta")}>
+            <WeightedPipelineChart companyId={companyId} pipelineId={pipelineId} />
+          </Pannello>
+          <Pannello icona={TrendingUp} titolo={t("Previsione")} nota={t("questo mese e i due successivi")} tinta="acqua">
+            <SalesForecastChart companyId={companyId} pipelineId={pipelineId} />
+          </Pannello>
         </div>
       </TabsContent>
-      {/* TAB: Opportunità ferme */}
       <TabsContent value="stalled" className="mt-4 max-sm:mt-3">
-        {/* Telefono: elenco a filo pagina, senza riquadro. */}
-        <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-          <CardHeader className="max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-destructive max-sm:hidden" />
-              {t("Opportunità ferme")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="max-sm:p-0">
-            <StalledOpportunitiesPanel companyId={companyId} pipelineId={pipelineId} />
-          </CardContent>
-        </Card>
+        <Pannello icona={AlertTriangle} titolo={t("Trattative ferme")} nota={t("oltre il tempo previsto per la fase")} tinta="arancio">
+          <StalledOpportunitiesPanel companyId={companyId} pipelineId={pipelineId} />
+        </Pannello>
       </TabsContent>
-      {/* TAB: Lead (il valore resta «team» per i link salvati) */}
-      <TabsContent value="team" className="space-y-4 mt-4 max-sm:mt-3">
-        <RimandoClassificaVenditori
-          onApri={incorporata ? () => {
-            // Stessa pagina: si cambia scheda, la pipeline scelta resta.
-            const nextParams = new URLSearchParams();
-            nextParams.set("tab", "venditori");
-            if (pipelineId) nextParams.set("pipeline", pipelineId);
-            setSearchParams(nextParams);
-          } : undefined}
-        />
-        <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 max-sm:px-0 max-sm:pb-1 max-sm:pt-0">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Target className="h-4 w-4 text-primary max-sm:hidden" />
-              {t("Top Lead per Score")}
-            </CardTitle>
+      {/* Il valore resta «team» per i link salvati. */}
+      <TabsContent value="team" className="mt-4 max-sm:mt-3">
+        <Pannello icona={Users} titolo={t("Contatti migliori")} nota={t("per punteggio")} azione={(
+          <div className="flex gap-2">
+            <RimandoClassificaVenditori
+              onApri={incorporata ? () => {
+                // Stessa pagina: si cambia scheda, la pipeline scelta resta.
+                const nextParams = new URLSearchParams();
+                nextParams.set("tab", "venditori");
+                if (pipelineId) nextParams.set("pipeline", pipelineId);
+                setSearchParams(nextParams);
+              } : undefined}
+            />
             <Select value={String(topLeadsLimit)} onValueChange={(v) => setTopLeadsLimit(Number(v))}>
-              <SelectTrigger className="w-[110px] h-8 text-xs">
-                <SelectValue placeholder={t("Top 10")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="10">{t("Top 10")}</SelectItem>
-                <SelectItem value="25">{t("Top 25")}</SelectItem>
-                <SelectItem value="50">{t("Top 50")}</SelectItem>
-                <SelectItem value="100">{t("Top 100")}</SelectItem>
+              <SelectTrigger className="h-8 w-auto gap-1.5 text-xs" aria-label={t("Quanti contatti")}><SelectValue /></SelectTrigger>
+              <SelectContent align="end">
+                {[10, 25, 50, 100].map((n) => <SelectItem key={n} value={String(n)}>{t("Primi {n}", { n })}</SelectItem>)}
               </SelectContent>
             </Select>
-          </CardHeader>
-          <CardContent className="max-sm:p-0">
-            <TopLeadsTable companyId={companyId} limit={topLeadsLimit} />
-          </CardContent>
-        </Card>
+          </div>
+        )}>
+          <TopLeadsTable companyId={companyId} limit={topLeadsLimit} />
+        </Pannello>
       </TabsContent>
-      {/* TAB: Config Lead Scoring (Sprint 4) */}
-      <TabsContent value="config" className="mt-4 space-y-3">
+      <TabsContent value="config" className="mt-4 space-y-4">
         <RicalcolaScore companyId={companyId} />
         <LeadScoringConfigForm companyId={companyId} />
       </TabsContent>
-      {/* TAB: Analisi conversione */}
       <TabsContent value="analisi" className="mt-4">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">
-              {t("Conversione per Fonte Lead")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ConversionBySourceChart companyId={companyId} dateFrom={range.dateFrom} dateTo={range.dateTo} pipelineId={pipelineId} />
-          </CardContent>
-        </Card>
+        <Pannello icona={Megaphone} titolo={t("Trattative per fonte")} nota={t(range.label).toLowerCase()} tinta="cielo">
+          <ConversionBySourceChart companyId={companyId} dateFrom={range.dateFrom} dateTo={range.dateTo} pipelineId={pipelineId} />
+        </Pannello>
       </TabsContent>
     </>
   );
@@ -1597,12 +990,12 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
       schede={{
         label: "Sales OS", scelta: schedaAttiva, onCambia: handleTabChange,
         voci: [
-          { id: "pipeline", label: t("Pipeline"), icon: TrendingUp },
+          { id: "pipeline", label: t("Trattative"), icon: TrendingUp },
           { id: "stalled", label: t("Ferme"), icon: AlertTriangle },
-          { id: "team", label: "Lead", icon: Flame },
+          { id: "team", label: t("Contatti"), icon: Users },
           ...(isMobile ? [] : [
-            { id: "analisi", label: t("Analisi"), icon: Zap },
-            { id: "config", label: t("Config"), icon: Settings2 },
+            { id: "analisi", label: t("Fonti"), icon: Megaphone },
+            { id: "config", label: t("Punteggio"), icon: Settings2 },
           ]),
         ],
       }}>
@@ -1612,36 +1005,17 @@ export default function SalesOSDashboard({ incorporata = false }: { incorporata?
   );
 
   return (
-    <div className="space-y-6 max-sm:space-y-3">
-      <div className="flex flex-wrap items-center justify-end gap-2">{selettori}</div>
-
+    <div className="space-y-4 max-sm:space-y-3">
+      <ComandiPagina filtri={selettori} />
       {sintesi}
-
-      {/* Tabs principali */}
       <Tabs value={schedaAttiva} onValueChange={handleTabChange}>
-        <TabsList className="flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto sm:grid sm:max-w-2xl sm:grid-cols-5">
-          <TabsTrigger value="pipeline" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
-            <TrendingUp className="h-3.5 w-3.5" />
-            {t("Pipeline")}
-          </TabsTrigger>
-          <TabsTrigger value="stalled" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
-            <AlertTriangle className="h-3.5 w-3.5" />
-            {t("Ferme")}
-          </TabsTrigger>
-          <TabsTrigger value="team" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:flex-1 max-sm:justify-center">
-            <Flame className="h-3.5 w-3.5" />
-            Lead
-          </TabsTrigger>
-          <TabsTrigger value="analisi" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
-            <Zap className="h-3.5 w-3.5" />
-            {t("Analisi")}
-          </TabsTrigger>
-          <TabsTrigger value="config" className="flex shrink-0 items-center gap-1.5 whitespace-nowrap max-sm:hidden">
-            <Settings2 className="h-3.5 w-3.5" />
-            {t("Config")}
-          </TabsTrigger>
+        <TabsList className="max-w-full justify-start overflow-x-auto max-sm:w-full">
+          <TabsTrigger value="pipeline" className="max-sm:flex-1">{t("Trattative")}</TabsTrigger>
+          <TabsTrigger value="stalled" className="max-sm:flex-1">{t("Ferme")}</TabsTrigger>
+          <TabsTrigger value="team" className="max-sm:flex-1">{t("Contatti")}</TabsTrigger>
+          <TabsTrigger value="analisi" className="max-sm:hidden">{t("Fonti")}</TabsTrigger>
+          <TabsTrigger value="config" className="max-sm:hidden">{t("Punteggio")}</TabsTrigger>
         </TabsList>
-
         {pannelli}
       </Tabs>
     </div>

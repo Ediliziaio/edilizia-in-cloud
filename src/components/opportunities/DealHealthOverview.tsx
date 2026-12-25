@@ -108,14 +108,14 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
 
   // 14/11/2026: da computer una ciambella con la quota di ogni stato accanto ai
   // quattro numeri; al telefono restano i quattro numeri in una riga.
-  const COLORI = ['hsl(142 64% 40%)', 'hsl(38 92% 50%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
+  const COLORI = ['hsl(142 64% 40%)', 'hsl(24 95% 53%)', 'hsl(0 72% 51%)', 'hsl(215 16% 47%)'];
   const daSistemare = counts.critical + counts.dead;
   return (
     <>
     <FasciaNumeri className="sm:hidden">
       {items.map((item) => <Dato key={item.label} nome={item.label} valore={item.count} tono={item.tono} />)}
     </FasciaNumeri>
-    <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+    <div className="grid gap-4 rounded-xl border bg-card p-3 max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <div>
         <p className="text-sm font-semibold text-foreground">{t("Salute delle trattative aperte")}</p>
         <p className="mb-3 text-xs text-muted-foreground">
@@ -123,7 +123,7 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
         </p>
         <Ciambella
           titolo={t("Salute delle trattative")}
-          etichettaCentro="Aperte"
+          etichettaCentro={t("Aperte")}
           dimensione={130}
           formato={(v) => String(v)}
           formatoCentro={(v) => String(v)}

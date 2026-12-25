@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -62,8 +63,8 @@ export function ReportExportMenu({ rows, columns, filenameBase, disabled }: Repo
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" disabled={disabled || !rows.length}>
-          <Download className="h-4 w-4 mr-1.5" />
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={disabled || !rows.length}>
+          <Download />
           {t("Esporta")}
         </Button>
       </DropdownMenuTrigger>

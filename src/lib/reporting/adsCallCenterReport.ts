@@ -1,6 +1,5 @@
 import {
-  isGoogleAttributedContact,
-  isMetaAttributedContact,
+  piattaformaDelContatto,
   type MetaAttributedContactLike,
 } from "@/lib/ads/crmAttribution";
 import { percentuale, rapporto, tassiCommerciali } from "@/lib/kpi/definizioniComuni";
@@ -90,7 +89,7 @@ export function buildAdsCallCenterReportRows(input: BuildInput): AdsCallCenterRe
   const appointmentsByContact = groupByContact(input.appointments ?? []);
 
   for (const contact of input.contacts) {
-    const platform = inferContactPlatform(contact);
+    const platform = piattaformaDelContatto(contact);
     if (!platform || !providerMatches(platform, provider)) continue;
 
     const identity = buildCampaignIdentity(contact, platform);
@@ -219,17 +218,7 @@ function buildMetrics(input: {
 
 /** Vero se il contatto arriva da un annuncio (Meta o Google): solo di questi servono chiamate e appuntamenti. */
 export function contattoDaAnnuncio(contact: AdsCallCenterContactRow): boolean {
-  return inferContactPlatform(contact) !== null;
-}
-
-function inferContactPlatform(contact: AdsCallCenterContactRow): AdsCallCenterPlatform | null {
-  const google = isGoogleAttributedContact(contact);
-  const meta = isMetaAttributedContact(contact);
-  if (google && !meta) return "google";
-  if (meta && !google) return "meta";
-  if (google) return "google";
-  if (meta) return "meta";
-  return null;
+  return piattaformaDelContatto(contact) !== null;
 }
 
 function buildCampaignIdentity(contact: AdsCallCenterContactRow, platform: AdsCallCenterPlatform) {
