@@ -38,7 +38,7 @@ export function OrizzonteCassa({ oggi, previsti, ritardo, avvisi, fonti = [] }: 
     {valido && !parziale && p.primo && <p className="mt-2 font-medium">Primo giorno in negativo · {dataIt(p.primo)}</p>}
     <p className="my-2 text-xs text-muted-foreground">{!scenario && "Solo scadenze operative, senza finanziamenti."} Arretrati riportati a oggi. Incassi posticipati di {ritardo} mesi. Movimenti stimati nel periodo · {p.stimati}.</p>
     {!valido ? <p>Indica un saldo con al massimo due decimali, senza separatori delle migliaia.</p> : <>
-      {parziale && <p className="mb-2 text-amber-800">Proiezione parziale. Verifica gli avvisi e le scadenze escluse prima di usare i saldi.</p>}
+      {parziale && <p className="mb-2 text-orange-800">Proiezione parziale. Verifica gli avvisi e le scadenze escluse prima di usare i saldi.</p>}
       {movimenti.length === 0 ? <p>Nessun movimento con data nel periodo.</p> :
         <div className="max-h-72 overflow-auto"><table className="w-full text-right tabular-nums" aria-label="Cassa giornaliera a 13 settimane">
           <thead className="sticky top-0 bg-card"><tr><th className="text-left">Giorno</th><th>Entrate</th><th>Uscite</th>{scenario && <th>Fonti nette</th>}<th>Saldo</th></tr></thead>

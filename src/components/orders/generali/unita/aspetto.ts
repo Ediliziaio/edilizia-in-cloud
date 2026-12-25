@@ -14,26 +14,30 @@ export const euroPreciso = (n: number | null) => n === null ? "—" : n.toLocale
   useGrouping: "always" as unknown as boolean,
 });
 
-export const STILE_STATO: Record<StatoVendita, { casella: string; punto: string; scelto: string }> = {
+export const STILE_STATO: Record<StatoVendita, { casella: string; punto: string; scelto: string; testa: string }> = {
   libera: {
     casella: "border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-50 dark:hover:bg-emerald-500/20",
     punto: "bg-emerald-500",
     scelto: "border-emerald-500 bg-emerald-500 text-white",
+    testa: "bg-emerald-700 text-white",
   },
   prenotata: {
     casella: "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-50 dark:hover:bg-amber-500/20",
     punto: "bg-amber-400",
     scelto: "border-amber-400 bg-amber-400 text-amber-950",
+    testa: "bg-amber-400 text-amber-950",
   },
   compromesso: {
     casella: "border-orange-300 bg-orange-50 text-orange-950 hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-50 dark:hover:bg-orange-500/20",
     punto: "bg-orange-500",
     scelto: "border-orange-500 bg-orange-500 text-white",
+    testa: "bg-orange-600 text-white",
   },
   rogitata: {
     casella: "border-rose-300 bg-rose-50 text-rose-950 hover:bg-rose-100 dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-50 dark:hover:bg-rose-500/20",
     punto: "bg-rose-500",
     scelto: "border-rose-500 bg-rose-500 text-white",
+    testa: "bg-rose-700 text-white",
   },
 };
 
@@ -42,6 +46,7 @@ export const STILE_AFFITTO: (typeof STILE_STATO)["libera"] = {
   casella: "border-sky-300 bg-sky-50 text-sky-950 hover:bg-sky-100 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-50 dark:hover:bg-sky-500/20",
   punto: "bg-sky-500",
   scelto: "border-sky-500 bg-sky-500 text-white",
+  testa: "bg-sky-700 text-white",
 };
 export const stileUnita = (u: Parameters<typeof inAffitto>[0]) => (inAffitto(u) ? STILE_AFFITTO : STILE_STATO[u.stato]);
 

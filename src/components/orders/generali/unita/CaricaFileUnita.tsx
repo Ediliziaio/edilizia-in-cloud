@@ -132,7 +132,7 @@ export function CaricaFileUnita({ generaleId, modello, unita, onClose }: {
             </ul>
           )}
           {senzaUnita > 0 && (
-            <p className="text-xs text-amber-700 dark:text-amber-400">
+            <p className="text-xs text-orange-700 dark:text-orange-400">
               {senzaUnita === 1 ? t("Un file non ha un'unità: scegli la sua, o resta fuori.") : t("{n} file non hanno un'unità: scegli la loro, o restano fuori.", { n: senzaUnita })}
             </p>
           )}

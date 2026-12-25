@@ -24,7 +24,7 @@ function StatoGaranzia({ g, oggi }: { g: Garanzia; oggi: string }) {
   if (!g.scadenza) return <Badge variant="outline" className="font-normal">{t("Senza scadenza")}</Badge>;
   const mancano = giorniTra(oggi, g.scadenza);
   if (mancano < 0) return <Badge variant="destructive" className="font-normal">{t("Scaduta il {data}", { data: dataIt(g.scadenza) })}</Badge>;
-  if (mancano <= 30) return <Badge className="bg-amber-500 font-normal text-white hover:bg-amber-500">{t("Scade il {data}", { data: dataIt(g.scadenza) })}</Badge>;
+  if (mancano <= 30) return <Badge className="bg-orange-500 font-normal text-white hover:bg-orange-500">{t("Scade il {data}", { data: dataIt(g.scadenza) })}</Badge>;
   return <Badge variant="outline" className="font-normal">{t("Scade il {data}", { data: dataIt(g.scadenza) })}</Badge>;
 }
 

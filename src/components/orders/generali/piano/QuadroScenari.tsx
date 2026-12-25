@@ -80,7 +80,11 @@ export function Rendimenti({
   );
 }
 
-export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Preferenze; modello: ModelloGenerale; compatto?: boolean }) {
+export function FiltriQuadro({ pref, modello, compatto = false, ivaFuori = false }: {
+  pref: Preferenze; modello: ModelloGenerale; compatto?: boolean;
+  /** L'interruttore «Con IVA / Senza IVA» sta già in vista nella testata. */
+  ivaFuori?: boolean;
+}) {
   const { scelte: s, cambia } = pref;
   const [salva, setSalva] = useState(false);
   const stile = compatto ? "w-full rounded-md border bg-background p-2 text-sm" : "min-h-10 max-w-full py-2 rounded-md border border-input bg-background px-2 text-sm";
@@ -122,7 +126,7 @@ export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Prefer
       )}
       {(compatto || s.vista !== "classica") && (
         <>
-          <select
+          {!ivaFuori && <select
             className={stile}
             aria-label="Importi della commessa"
             value={Number(s.iva)}
@@ -130,7 +134,7 @@ export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Prefer
           >
             <option value="1">{compatto ? "Vendite previste con IVA" : "Con IVA"}</option>
             <option value="0">Senza IVA</option>
-          </select>
+          </select>}
           <select
             className={stile}
             aria-label="Base del margine"
@@ -140,7 +144,7 @@ export function FiltriQuadro({ pref, modello, compatto = false }: { pref: Prefer
             <option value="costi">Margine sui costi</option>
             <option value="ricavi">Margine sui ricavi</option>
           </select>
-          {s.iva && eImmobiliare(modello) && (
+          {!ivaFuori && s.iva && eImmobiliare(modello) && (
             <select
               className={stile}
               aria-label="Simulazione IVA sulle vendite senza aliquota di questa commessa"
@@ -359,7 +363,7 @@ export function QuadroScenari({
               </thead>
               <tbody>
                 {piano.cassa.stima.map((m) => (
-                  <tr key={m.mese} className={m.mese === picco ? "bg-amber-100 font-bold text-amber-950" : "border-b"}>
+                  <tr key={m.mese} className={m.mese === picco ? "bg-orange-100 font-bold text-orange-950" : "border-b"}>
                     <th>{nomeMese(m.mese)}</th>
                     <td>{eur(m.entrate)}</td>
                     <td>{eur(m.uscite)}</td>

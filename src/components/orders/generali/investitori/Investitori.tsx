@@ -46,7 +46,7 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 
 const ICONE: Record<TipoFonte, typeof User> = { propri: Wallet, capitale: User, prestito: User, banca: Landmark, finanziamento: CreditCard };
-const COLORI_GRUPPO = { propri: "bg-slate-500", investitori: "bg-sky-600", debito: "bg-amber-500" } as const;
+const COLORI_GRUPPO = { propri: "bg-slate-500", investitori: "bg-sky-600", debito: "bg-orange-500" } as const;
 const VISTE = [
   { id: "fonti", nome: "Fonti", Icona: Landmark },
   { id: "movimenti", nome: "Movimenti", Icona: ClipboardList },
@@ -241,7 +241,7 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
         <Icona className="size-4" aria-hidden="true" /> {t(nome)}
       </Button>)}
       {daConfermare > 0 && <Button size="sm" variant="outline" asChild
-        className="ml-auto h-8 gap-1.5 border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100 hover:text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        className="ml-auto h-8 gap-1.5 border-orange-200 bg-orange-50 text-orange-900 hover:bg-orange-100 hover:text-orange-950 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
         <Link to={{ search: registroDaConfermare.toString() }} onClick={() => setChiaveRegistro(n => n + 1)}>
           <ClipboardList className="size-4" aria-hidden="true" /> {t("Da confermare")} <span className="tabular-nums">{daConfermare}</span>
         </Link>
@@ -252,14 +252,14 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
       {inv.pianoVuoto ? t("Completa {modello} per vedere fabbisogno e rientri stimati.", { modello: String(nomePiano(g.modello) ?? "") }) : t("Le stime usano una versione del piano in bozza.")}
     </p>}
     {vista === "fonti" && conti.fonti.some(c => c.fonte.impegno > 0 && c.versato === 0) &&
-      <div className="rounded-lg border border-amber-300 p-3 text-sm">
+      <div className="rounded-lg border border-orange-300 p-3 text-sm">
         <strong>Impegni senza versamenti registrati</strong>
         <p>Questi importi non sono liquidità disponibile. Controlla i movimenti prima di registrare un versamento.</p>
         <ul>{conti.fonti.filter(c => c.fonte.impegno > 0 && c.versato === 0).map(c =>
           <li key={c.fonte.id}>{c.fonte.nome} · {euro(c.fonte.impegno)}</li>)}</ul>
       </div>}
     {(vista === "fonti" || vista === "analisi") && conti.avvisi.length > 0 && <div role="alert"
-      className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+      className="rounded-md border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
       <p className="flex items-start gap-2"><AlertTriangle className="size-4 shrink-0" aria-hidden="true" />{conti.avvisi[0]}</p>
       {conti.avvisi.length > 1 && <details className="generale-freccia-apribile ml-6 mt-1">
         <summary className="cursor-pointer font-medium">{t("Altre verifiche ({n})", { n: conti.avvisi.length - 1 })}</summary>
@@ -571,7 +571,7 @@ function DettaglioFonte({
                 <tr key={m.id} className="border-b last:border-b-0">
                   <td className="py-1.5 pr-3 tabular-nums">
                     {dataBreve(m.data)}
-                    {previsto && <span className="block text-xs text-amber-700">{tr("Previsto")}</span>}
+                    {previsto && <span className="block text-xs text-orange-700">{tr("Previsto")}</span>}
                   </td>
                   <td className="py-1.5 pr-3">
                     <p className="truncate" title={[nome(m.tipo), notaMovimento(m.nota)].filter(Boolean).join(" · ")}>
@@ -610,7 +610,7 @@ function DettaglioFonte({
         {c.fonte.scadenzaPolizza && <p className={c.fonte.scadenzaPolizza < oggi ? "text-destructive" : ""}>
           {c.fonte.scadenzaPolizza < oggi ? "Polizza scaduta" : "Scadenza polizza"} · {dataBreve(c.fonte.scadenzaPolizza)}
         </p>}
-        {c.versato === 0 && c.fonte.impegno > 0 && <p className="text-amber-700">Nessun versamento registrato. L’impegno non è liquidità disponibile.</p>}
+        {c.versato === 0 && c.fonte.impegno > 0 && <p className="text-orange-700">Nessun versamento registrato. L’impegno non è liquidità disponibile.</p>}
         {c.interessiMaturati !== null && (
           <p>{tr("Interessi maturati fino a oggi:")} <span className="font-medium tabular-nums">{euro(c.interessiMaturati)}</span></p>
         )}

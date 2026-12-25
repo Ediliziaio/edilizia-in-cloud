@@ -132,7 +132,7 @@ export function CassaIndicatori({
   const ordinaMesi = (k: string) => setOrdineMesi((o) => prossimoOrdinamento(o, k));
   const scollegate = conUnita ? piano.confronto.ricavi.filter(r => r.voce && r.categoria === "vendite" && !r.voce.figliaId && r.aFinire > 0) : [];
   const prove = <>
-    {scollegate.length > 0 && <details className="my-2 rounded border border-amber-300 p-2 text-sm">
+    {scollegate.length > 0 && <details className="my-2 rounded border border-orange-300 p-2 text-sm">
       <summary className="cursor-pointer">Vendite senza unità collegata ({scollegate.length})</summary>
       <p>In Voci collega ogni vendita alla sua unità. Altrimenti la simulazione può scontare anche i prezzi già concordati e ignorare il mese del rogito.</p>
       <ul>{scollegate.map(r => <li key={r.chiave}>{r.etichetta} · {euro(r.aFinire)}</li>)}</ul>
@@ -157,7 +157,7 @@ export function CassaIndicatori({
     return (
       <div
         role="status"
-        className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/20 dark:text-amber-100"
+        className="rounded-lg border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 dark:border-orange-800 dark:bg-orange-950/20 dark:text-orange-100"
       >
         {piano.budgetCompleto === false && <p>{t("In Voci apri le righe senza importo contrassegnate come «Da stimare». Inserisci il previsto oppure conferma esplicitamente zero.")}</p>}
         {senzaDate &&

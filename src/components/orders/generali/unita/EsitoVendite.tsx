@@ -18,10 +18,12 @@ export function EsitoVendite({r,modifica}:{r:RiepilogoGenerale;modifica:boolean}
   const visibile=r.permessi.importi && rogiti.every(f=>f.residuoUnita!=null);
   const aperti=rogiti.filter(f=>f.residuoUnita!=null && Math.abs(f.residuoUnita)>=0.005);
   const completo=rogiti.length===attive.length && visibile && !aperti.length;
-  return <section className="mb-3 rounded-xl border p-4 text-sm">
+  // Quante sono libere, prenotate o rogitate lo dice già la riga degli stati: qui solo rogiti e chiusura.
+  if(!chiusa && !rogiti.length) return null;
+  return <section className="generale-panel mb-3 px-4 py-2.5 text-[13px]">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <strong>{chiusa?"Operazione chiusa":"Avanzamento vendite"}</strong>
-      {(["libera","prenotata","compromesso","rogitata"] as const).map((st,i)=><span key={st}>{["Disponibili","Prenotate","Preliminari","Rogitate"][i]} <b>{attive.filter(f=>f.statoVendita===st && !affittate.has(f.id)).length}</b></span>)}
+      <strong className="text-[color:var(--blu,inherit)]">{chiusa?"Operazione chiusa":"Avanzamento vendite"}</strong>
+      <span>Rogitate <b>{rogiti.length}</b> su {attive.length}</span>
       {affittate.size>0 && <span>In affitto <b>{affittate.size}</b></span>}
       {visibile && <span>Da incassare sui rogiti <b>{euro(rogiti.reduce((s,f)=>s+Math.max(0,f.residuoUnita??0),0))}</b></span>}
       {modifica && r.permessi.margini && r.permessi.costi && completo && !chiusa && !conferma &&

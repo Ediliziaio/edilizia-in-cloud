@@ -60,6 +60,31 @@ describe("PDF del dossier", () => {
     expect(testo).toContain("-€ 300.000");
   });
 
+  it("con IVA: aggiunge imponibile, IVA e totale; margine e resto non cambiano", async () => {
+    const base = inputSviluppo();
+    const senza = componiDossier({ ...base, ivaRighe: [] });
+    expect(senza.piano?.conIva).toBeUndefined();
+    const d = componiDossier({ ...base, ivaRighe: [], conIva: true, ivaSimulata: 10 });
+    const ricavi = d.piano!.conIva!.righe.find((x) => x.nome === "Ricavi" && x.colonna === "Previsto")!;
+    expect(ricavi.netto).toBe(d.piano!.totali.ricavi.previsto);
+    expect(ricavi.totale).toBeCloseTo(ricavi.netto + ricavi.iva!, 2);
+    expect(ricavi.iva).toBeGreaterThan(0);
+    expect(d.piano!.totali).toEqual(senza.piano!.totali);
+    // Senza aliquota e senza ipotesi l'IVA è «da definire», non zero.
+    const ignota = componiDossier({ ...base, ivaRighe: [], conIva: true });
+    expect(ignota.piano!.conIva!.righe[0]).toMatchObject({ nome: "Ricavi", iva: null, totale: null });
+    const { testo } = await leggi(d);
+    expect(testo).toContain("totale con iva");
+    expect(testo).toContain("il margine si calcola sempre senza iva");
+    expect((await leggi(senza)).testo).not.toContain("totale con iva");
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(await creaExcelDossier(d) as never);
+    const foglio = wb.getWorksheet("Piano economico")!;
+    const celle: unknown[] = [];
+    foglio.eachRow((r) => r.eachCell((c) => celle.push(c.value)));
+    expect(celle).toContain("Totali con IVA");
+  });
+
   it("per la banca: nessun nome di socio né la sua quota", async () => {
     const d = componiDossier(inputSviluppo({ modello: "banca", sezioni: MODELLI_DOSSIER.banca.sezioni }));
     const { testo } = await leggi(d);

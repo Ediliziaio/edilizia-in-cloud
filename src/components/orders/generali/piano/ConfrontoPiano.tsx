@@ -239,6 +239,7 @@ export function ConfrontoPiano({
       <section
         className="generale-panel generale-plan-priorities"
         data-largo={soloScostamenti || undefined}
+        data-vuoto={!scostamenti.length || undefined}
         aria-labelledby="scostamenti-piano-titolo"
       >
         <header className="generale-panel-heading">
@@ -315,14 +316,14 @@ export function ConfrontoPiano({
             ))}
           </ul>
         )}
-        <footer className="generale-panel-footer">
+        {scostamenti.length > 0 && <footer className="generale-panel-footer">
           <span>
             {scostamenti.length > 3
               ? `${tr("Le tre voci con l’impatto maggiore.")} `
               : ""}
             {tr("I filtri della tabella non cambiano questo riepilogo.")}
           </span>
-        </footer>
+        </footer>}
       </section>
     </div>
   );

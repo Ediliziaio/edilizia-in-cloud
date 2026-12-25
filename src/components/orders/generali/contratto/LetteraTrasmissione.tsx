@@ -186,7 +186,7 @@ function EditorLettera({ orderId, salId, sal, contratto, valoreContratto: valore
         </DialogDescription>
       </DialogHeader>
       {sal.bozza && (
-        <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        <p role="status" className="rounded-md border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-900">
           {t("Il SAL è ancora in bozza: se cambi il verbale, gli importi della lettera cambiano con lui. Spediscila dopo averlo emesso.")}
         </p>
       )}

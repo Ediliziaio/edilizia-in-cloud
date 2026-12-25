@@ -123,6 +123,7 @@ interface Scelte {
   al: string;
   note: string;
   foto: string[];
+  conIva: boolean;
 }
 
 interface Anteprima { scelte: string; dati: DatiDossier; blob: Blob; url: string }
@@ -136,7 +137,7 @@ function Prepara({ riepilogo, onChiudi }: { riepilogo: RiepilogoGenerale; onChiu
   const t = useT();
   // null = la versione del piano che la scheda guarda di solito (l'approvata, se c'è).
   const [versioneId, setVersioneId] = useState<string | null>(null);
-  const { input, isLoading, versioni, versionePiano } = useDatiDossier(riepilogo, { versioneId });
+  const { input, isLoading, versioni, versionePiano, conIvaDiSolito } = useDatiDossier(riepilogo, { versioneId });
   // Il primo caricamento mostra l'attesa; cambiando versione l'editor resta aperto con le sue scelte.
   const [pronto, setPronto] = useState(false);
   useEffect(() => { if (input && !isLoading) setPronto(true); }, [input, isLoading]);
@@ -156,13 +157,13 @@ function Prepara({ riepilogo, onChiudi }: { riepilogo: RiepilogoGenerale; onChiu
   return (
     <Editor
       riepilogo={riepilogo} onChiudi={onChiudi} input={input} candidate={candidate} disponibili={disponibili}
-      versioni={versioni} versionePiano={versionePiano} caricoNumeri={isLoading}
+      versioni={versioni} versionePiano={versionePiano} caricoNumeri={isLoading} conIvaDiSolito={!!conIvaDiSolito}
       scegliVersione={(id) => setVersioneId(id === versioni.find((v) => v.stato === "approvata")?.id ? null : id)}
     />
   );
 }
 
-function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, versionePiano, caricoNumeri, scegliVersione }: {
+function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, versionePiano, caricoNumeri, conIvaDiSolito, scegliVersione }: {
   riepilogo: RiepilogoGenerale;
   onChiudi: () => void;
   input: NonNullable<ReturnType<typeof useDatiDossier>["input"]>;
@@ -172,6 +173,8 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
   versionePiano: VersionePiano | null;
   /** Vero mentre arrivano i numeri di un'altra versione del piano. */
   caricoNumeri: boolean;
+  /** Chi guarda la commessa con IVA trova la spunta già messa. */
+  conIvaDiSolito: boolean;
   scegliVersione: (id: string) => void;
 }) {
   const t = useT();
@@ -188,6 +191,7 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
     al: oggi(),
     note: "",
     foto: candidate.slice(0, 6).map((f) => f.id),
+    conIva: conIvaDiSolito,
   }));
 
   const [anteprima, setAnteprima] = useState<Anteprima | null>(null);
@@ -214,6 +218,7 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
         periodo: { dal: s.dal || null, al: s.al || oggi() },
         note: s.note,
         foto,
+        conIva: s.conIva,
       });
       const { pdf, Doc } = await caricaPdf();
       const blob = await pdf(<Doc d={dati} />).toBlob();
@@ -326,7 +331,7 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
         const d = componiDossier({
           ...input, modello: m, sezioni,
           periodo: { dal: scelte.dal || null, al: scelte.al || oggi() },
-          note: scelte.note, foto: anteprima.dati.foto,
+          note: scelte.note, foto: anteprima.dati.foto, conIva: scelte.conIva,
         });
         const blob = d.modello === anteprima.dati.modello && JSON.stringify(d.sezioni) === JSON.stringify(anteprima.dati.sezioni)
           ? anteprima.blob
@@ -417,6 +422,16 @@ function Editor({ riepilogo, onChiudi, input, candidate, disponibili, versioni, 
               </div>
             ))}
           </fieldset>
+
+          {scelte.sezioni.includes("piano") && (
+            <div className="flex items-start gap-2">
+              <Checkbox id="dossier-iva" className="mt-0.5" checked={scelte.conIva && !!input.ivaRighe} disabled={!input.ivaRighe} onCheckedChange={(v) => cambia({ conIva: v === true })} />
+              <Label htmlFor="dossier-iva" className="text-sm font-normal leading-tight">
+                {t("Aggiungi i totali con IVA")}
+                <span className="block text-xs text-muted-foreground">{input.ivaRighe ? t("Ricavi e costi con imponibile, IVA e totale. Il margine resta senza IVA.") : t("IVA non disponibile")}</span>
+              </Label>
+            </div>
+          )}
 
           {versioni.length > 1 && scelte.sezioni.some((x) => x === "piano" || x === "cassa" || x === "andamento" || x === "fonti" || x === "investitori") && (
             <div className="space-y-1.5">

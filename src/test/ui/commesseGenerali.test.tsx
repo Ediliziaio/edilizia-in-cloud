@@ -149,20 +149,20 @@ describe("la pagina della commessa generale", () => {
   it("il contratto scala: valore, da assegnare, eseguito, fatturato e incassato con le stesse basi", () => {
     disegna();
     const scala = screen.getByRole("region", { name: "La commessa in numeri" });
-    expect(within(scala).getByText("Valore del contratto").parentElement).toHaveTextContent(/2\.970\.000/);
-    expect(within(scala).getByText("Fatturato", { selector: ".generale-kpi-label" }).parentElement).toHaveTextContent(/1\.194\.000/);
-    expect(within(scala).getByText("Da assegnare").parentElement).toHaveTextContent(/570\.000/);
+    expect(within(scala).getByText("Valore del contratto").closest(".dato")).toHaveTextContent(/2\.970\.000/);
+    expect(within(scala).getByText("Fatturato", { selector: ".dato-nome > span" }).closest(".dato")).toHaveTextContent(/1\.194\.000/);
+    expect(within(scala).getByText("Da assegnare").closest(".dato")).toHaveTextContent(/570\.000/);
     expect(within(scala).getByText("Incassato")).toBeVisible();
     expect(within(scala).getByText(/900\.000\s+€/, { selector: "dd span" })).toBeVisible();
   });
 
-  it("mostra gli indicatori prima delle schede e gli importi dei lavori solo su richiesta", () => {
+  it("mostra gli indicatori sotto le schede e prima dei lavori, e gli importi dei lavori solo su richiesta", () => {
     disegna();
     const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
     const schede = screen.getByRole("tablist", { name: "Schede della commessa" });
     const lavori = screen.getByRole("region", { name: /Lavori collegati/ });
-    expect(numeri.compareDocumentPosition(schede) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(schede.compareDocumentPosition(lavori) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(schede.compareDocumentPosition(numeri) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(numeri.compareDocumentPosition(lavori) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(lavori).queryByRole("columnheader", { name: "Margine a oggi" })).not.toBeInTheDocument();
     apriImportiLavori();
     expect(within(lavori).getByRole("columnheader", { name: "Margine a oggi" })).toBeVisible();
@@ -447,8 +447,8 @@ describe("le schede dei moduli", () => {
     };
     disegna();
     const numeri = screen.getByRole("region", { name: "La commessa in numeri" });
-    expect(within(numeri).getByText("Vendite confermate", { selector: ".generale-kpi-label" }).parentElement).toHaveTextContent("0 €");
-    expect(within(numeri).getByText("Da incassare").parentElement).toHaveTextContent("0 €");
+    expect(within(numeri).getByText("Vendite confermate", { selector: ".dato-nome > span" }).closest(".dato")).toHaveTextContent("0 €");
+    expect(within(numeri).getByText("Da incassare").closest(".dato")).toHaveTextContent("0 €");
     expect(screen.queryByText("Speso finora")).not.toBeInTheDocument();
   });
 

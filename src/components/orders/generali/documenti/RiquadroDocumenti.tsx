@@ -33,9 +33,9 @@ export function RiquadroDocumenti({ riepilogo }: PropsScheda) {
     <button
       type="button"
       onClick={apri}
-      className="generale-avviso-documenti flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-amber-900 hover:underline dark:text-amber-200"
+      className="generale-avviso-documenti flex w-full items-center gap-2 px-3 py-2 text-left text-[13px] text-orange-900 hover:underline dark:text-orange-200"
     >
-      <AlertTriangle className="size-4 shrink-0 text-amber-600" aria-hidden="true" />
+      <AlertTriangle className="size-4 shrink-0 text-orange-600" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <span className="font-medium">{t("Documenti")}</span>
         {" · "}

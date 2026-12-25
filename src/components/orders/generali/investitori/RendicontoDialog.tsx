@@ -249,7 +249,7 @@ function Contenuto({ onOpenChange, riepilogo, fonteId, conti, numeriPiano, vendi
             <Button type="button" variant="outline" size="sm" onClick={() => setNoteStampa(note.trim() || null)} disabled={inPreparazione || !noteDaAggiornare}>
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> {t("Aggiorna l'anteprima")}
             </Button>
-            {noteDaAggiornare && <p className="text-xs text-amber-700 dark:text-amber-400">{t("Le note cambiate entrano nel PDF quando aggiorni l'anteprima.")}</p>}
+            {noteDaAggiornare && <p className="text-xs text-orange-700 dark:text-orange-400">{t("Le note cambiate entrano nel PDF quando aggiorni l'anteprima.")}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="rend-a">{t("Invia a")}</Label>

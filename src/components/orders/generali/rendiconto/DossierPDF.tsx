@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Document, Font, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import {
-  NOMI_SEZIONE, giornoIt,
+  NOMI_SEZIONE, giornoIt, notaConIva,
   type DatiDossier, type NumeroChiave, type Tono,
 } from "@/lib/orders/generali/rendiconto";
 import { valoreDaMostrare } from "@/lib/orders/commesseGenerali";
@@ -386,6 +386,16 @@ function Piano({ d }: { d: DatiDossier }) {
           <Text key={j} style={[s.td, s.bold, { color: j === 4 ? C.orangeSuFascia : C.white, width: LARGHEZZE_PIANO[j] }, j > 0 ? s.destra : {}]}>{v}</Text>
         ))}
       </View>
+      {p.conIva ? (
+        <View style={{ marginTop: 8 }} wrap={false}>
+          <Text style={s.label}>Totali con IVA</Text>
+          <Tabella
+            col={[{ titolo: "", w: "34%" }, { titolo: "Imponibile", w: "22%", destra: true }, { titolo: "IVA", w: "22%", destra: true }, { titolo: "Totale con IVA", w: "22%", destra: true }]}
+            righe={p.conIva.righe.map((x) => [`${x.nome} · ${x.colonna.toLowerCase()}`, soldi(x.netto), x.iva === null ? "da definire" : soldi(x.iva), x.totale === null ? "—" : soldi(x.totale)])}
+          />
+          <Text style={s.nota}>{notaConIva(p.conIva)}</Text>
+        </View>
+      ) : null}
       <View style={[s.numeri, { marginTop: 8 }]} wrap={false}>
         <Numero n={{ etichetta: "Margine sui ricavi", valore: p.indicatori.marginePct, formato: "percento" }} />
         <Numero n={{ etichetta: "ROI (margine sui costi)", valore: p.indicatori.roi, formato: "percento" }} />
@@ -775,7 +785,7 @@ function Copertina({ d }: { d: DatiDossier }) {
         </View>
       ) : null}
       <Text style={[s.nota, { marginTop: 18 }]}>
-        Importi in euro al netto dell'IVA.
+        Importi in euro al netto dell'IVA{d.piano?.conIva ? ", salvo i totali con IVA del piano economico" : ""}.
         {d.piano || d.cassa || d.fonti || d.investitori ? " I numeri «a finire» e le stime sono calcolati sul piano economico alla data del dossier e possono cambiare." : ""}
       </Text>
       <Piede d={d} />

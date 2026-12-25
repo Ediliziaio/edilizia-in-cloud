@@ -88,7 +88,7 @@ function Cifra({ etichetta, valore, tono, scenario }: { etichetta: string; valor
       <p className="text-[11px] text-muted-foreground">{etichetta}</p>
       <p className={cn("text-lg font-semibold tabular-nums", tono)}>
         {valore}
-        {scenario !== undefined && scenario !== valore && <span className="ml-1.5 text-sm font-normal text-amber-700 dark:text-amber-400">→ {scenario}</span>}
+        {scenario !== undefined && scenario !== valore && <span className="ml-1.5 text-sm font-normal text-orange-700 dark:text-orange-400">→ {scenario}</span>}
       </p>
     </div>
   );

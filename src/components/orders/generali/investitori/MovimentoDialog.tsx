@@ -84,7 +84,7 @@ function Modulo({ onOpenChange, generaleId, fonte, oggi, unita = [] }: Props) {
           <div className="space-y-1.5">
             <Label htmlFor="mov-data">{tr("Data")}</Label>
             <Input id="mov-data" type="date" value={data} onChange={(e) => setData(e.target.value)} aria-invalid={(tentato && !!errData) || undefined} />
-            {data > oggi && <p className="text-xs text-amber-700">{tr("Data futura: resta previsto fino alla conferma del movimento effettivo.")}</p>}
+            {data > oggi && <p className="text-xs text-orange-700">{tr("Data futura: resta previsto fino alla conferma del movimento effettivo.")}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="mov-importo">{tr("Importo (€)")}</Label>
