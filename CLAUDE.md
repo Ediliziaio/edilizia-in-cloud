@@ -418,6 +418,26 @@ Quindi:
   diventa rossa se il portale ne usa un altro o se l'elenco non è più quello del vincolo. Fino al 24/12/2026 il portale cercava
   «inviata», «da_firmare»: «Leggi e firma» non compariva mai.
 
+## I totali dell'azienda
+
+**A che punto è (25/12/2026).** La migrazione `totali_azienda_protetti` aspetta in `supabase/migrations-pending/`: si applica
+quando l'app che scrive «—» è online, perché quella di prima al posto di un numero vuoto scrive 0. Chi la applica toglie questo paragrafo.
+
+Chi non ha «Venduto e importi» non riceve nemmeno le somme: venduto, incassato, da incassare, valore dei clienti. Incassi, costi e
+margini seguono ognuno il proprio permesso. Lo decide una funzione sola, `private.vede_totali(azienda, cosa)`, che legge
+`private.diritti_economici_azienda`.
+- Una funzione che il browser può chiamare e che somma commesse, rate, varianti, fatture o costi chiede `vede_totali`: a chi non può
+  il numero arriva **vuoto, mai zero**. Righe, nomi, date e conteggi restano quelli di tutti. Se passa dal controllo commerciale si
+  correggono insieme la copia ufficiale e quella `commercial_rls_rpc_*`.
+- Nell'app decide il valore arrivato, non il permesso: un `null` si mostra «—» con «Importi non visibili con i tuoi permessi»
+  (`importoVisibile` e `sommaVisibile`, `lib/numberUtils.ts`). Un totale a cui manca una parte è «—» tutto: una somma parziale
+  sembrerebbe quella vera.
+- Nel Previsionale le rate senza cifra stanno in `nascosti`, fuori da `movements` e `collected`: chi somma i movimenti non le trova a
+  zero, chi elenca o conta usa `conRigheNascoste`.
+- In `cruscotto_indicatori` una lettura sta dentro un `execute` apposta: scritta come le altre diventa dieci volte più lenta dal sesto
+  uso nella stessa connessione.
+- `totaliAziendaProtetti.test.ts` (in `test:critical`) diventa rossa se una di queste funzioni ridà un numero a chi non può vederlo.
+
 ## Lo stato di un materiale non è `order_items.status`
 
 `order_items.status` è quello scritto a mano: l'ordine d'acquisto e la bolla non lo aggiornano. Merce ordinata e arrivata

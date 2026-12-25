@@ -10,8 +10,8 @@
 export const LINGUETTE_CON_CONTEGGIO = ["aperte", "tutte", "da_incassare", "da_pagare", "scadute", "pagate"] as const;
 export type LinguettaConConteggio = (typeof LINGUETTE_CON_CONTEGGIO)[number];
 
-/** Quante scadenze e quanti euro. */
-export interface Somma { n: number; importo: number }
+/** Quante scadenze e quanti euro: `null` se fra loro c'è una rata che chi guarda non può vedere in euro. */
+export interface Somma { n: number; importo: number | null }
 
 export interface RiepilogoDirezione {
   /** Tutte le scadenze del periodo (non annullate): importo pieno. */

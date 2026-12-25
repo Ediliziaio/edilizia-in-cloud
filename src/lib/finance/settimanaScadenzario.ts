@@ -16,8 +16,8 @@ export interface SettimanaScadenzario { incassare: Somma; pagare: Somma; troncat
 const arrotonda = (n: number) => Math.round(n * 100) / 100;
 
 /** Saldo netto atteso del periodo: ancora da incassare meno ancora da pagare, sulle righe dei riquadri. */
-export const saldoNettoAtteso = (r: Pick<RiepilogoPeriodo, "entrate" | "uscite">) =>
-  arrotonda(r.entrate.aperto.importo - r.uscite.aperto.importo);
+export const saldoNettoAtteso = (r: Pick<RiepilogoPeriodo, "entrate" | "uscite">): number | null =>
+  r.entrate.aperto.importo === null || r.uscite.aperto.importo === null ? null : arrotonda(r.entrate.aperto.importo - r.uscite.aperto.importo);
 
 /** Filtri della settimana in corso: da oggi a domenica, solo aperte, senza «senza data». */
 export function filtriSettimana(f: ScadenzarioFilters, oggi = oggiIso()): ScadenzarioFilters {

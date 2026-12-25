@@ -154,7 +154,10 @@ export function useWidgetArricchiti({ layout, resolved, overrideFilters, enabled
           status: "ok",
           value: valore,
           breakdown: [],
-          nonDisponibile: valore == null ? "Il calcolo non è possibile coi dati del periodo (divisione per zero o dato mancante)." : undefined,
+          // Un dato letto ma vuoto è un importo che chi guarda non può vedere: il database gli altri vuoti li scrive zero.
+          nonDisponibile: valore != null ? undefined
+            : Object.values(valori).some((v) => v == null) ? "Importi non visibili con i tuoi permessi"
+            : "Il calcolo non è possibile coi dati del periodo (divisione per zero o dato mancante).",
           meta: {
             metric_id: "formula", aggregation: "none", breakdown_dim: "none",
             period_from: letti[0]?.data?.meta.period_from ?? null,

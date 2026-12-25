@@ -19,7 +19,9 @@ import { formatCurrency } from "@/lib/formatters";
 import { etichettaMetodo, gruppoMetodo } from "@/lib/finance/metodoScadenza";
 import { eCoperta, statoConEffetti, testoBadgeEffetti, titoloBadgeEffetti, type Effetto } from "@/lib/finance/effettiScadenzario";
 
-const fmtEur = (n: number) => formatCurrency(n);
+/** `null` = importo che chi guarda non può vedere. */
+const fmtEur = (n: number | null) => n === null ? "—" : formatCurrency(n);
+const conSegno = (s: Scadenza, n: number | null) => (n === null ? "" : s.direction === "uscita" ? "−" : "+") + fmtEur(n);
 
 const TIPO_LABELS: Record<string, { label: string; color: string }> = {
   incasso_cliente: { label: "Incasso", color: "bg-green-100 text-green-800" },
@@ -84,7 +86,7 @@ const monthLabel = (d: Date | null) => {
 };
 
 /** I totali di un mese nella riga del titolo: quanto entra, quanto esce, quanto resta aperto. */
-interface TotaliMese { incassi: number; pagamenti: number; apertoIn: number; apertoOut: number }
+interface TotaliMese { incassi: number | null; pagamenti: number; apertoIn: number | null; apertoOut: number }
 
 
 export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnnullaIncasso, onAdd, onRowClick, onNota, onModifica, solaLettura = false, selezionate, onSeleziona, onSelezionaPagina, tutteSelezionate, selezioneParziale, inCorso = false, pagaSulPosto, colonne, rimandoVuoto, effetti, aziendaConti, contiDocumenti: disponibili }: Props) {
@@ -104,7 +106,9 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
       const k = monthLabel(s.due_date ? new Date(s.due_date) : null);
       const t = m.get(k) ?? { incassi: 0, pagamenti: 0, apertoIn: 0, apertoOut: 0 };
       const resto = Math.max(0, Number(s.amount) - Number(s.paid_amount || 0));
-      if (s.direction === "entrata") { t.incassi += Number(s.amount); t.apertoIn += s.status === "pagata" ? 0 : resto; }
+      // Una rata senza importo visibile: il totale del mese non è più piccolo, manca.
+      if (s.direction === "entrata" && (s.amount === null || t.incassi === null)) { t.incassi = null; t.apertoIn = null; }
+      else if (s.direction === "entrata") { t.incassi += Number(s.amount); t.apertoIn += s.status === "pagata" ? 0 : resto; }
       else { t.pagamenti += Number(s.amount); t.apertoOut += s.status === "pagata" ? 0 : resto; }
       m.set(k, t);
     }
@@ -148,7 +152,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
       {scadenze.map((s, idx) => {
         const dueDate = s.due_date ? new Date(s.due_date) : null;
         const showMonthHeader = idx === 0 || monthLabel(dueDate) !== monthLabel(scadenze[idx - 1].due_date ? new Date(scadenze[idx - 1].due_date!) : null);
-        const remaining = s.amount - s.paid_amount;
+        const remaining = s.amount === null ? null : s.amount - s.paid_amount;
         const daysLeft = dueDate ? differenceInDays(dueDate, new Date()) : NaN;
         const effettiRiga = effetti?.get(s.id);
         const coperta = eCoperta(effettiRiga, remaining);
@@ -196,7 +200,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
               {onModifica && !percheScadenzaNonModificabile(s) && <Button size="icon" variant="ghost" className="size-11 shrink-0" disabled={inCorso} aria-label={tTesto("Modifica {descrizione}", { descrizione: String(s.description ?? "") })} onClick={(e) => { e.stopPropagation(); onModifica(s); }}><Pencil className="h-4 w-4" /></Button>}
               <div className="shrink-0 text-right">
                 <p className={`text-[13px] font-semibold leading-tight tabular-nums ${s.direction === "entrata" ? "text-green-700" : ""}`}>
-                  {s.direction === "uscita" ? "−" : "+"}{fmtEur(isPaid || isCancelled ? s.amount : remaining)}
+                  {conSegno(s, isPaid || isCancelled ? s.amount : remaining)}
                 </p>
                 {isPaid || isCancelled ? (
                   <p className="mt-0.5 text-[11px] leading-tight text-muted-foreground">{isPaid ? tTesto("Saldato") : tTesto("Annullata")}</p>
@@ -254,7 +258,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
           {(s, idx, contiDocumenti) => {
             const dueDate = s.due_date ? new Date(s.due_date) : null;
             const showMonthHeader = idx === 0 || monthLabel(dueDate) !== monthLabel(scadenze[idx - 1].due_date ? new Date(scadenze[idx - 1].due_date!) : null);
-            const remaining = Math.max(0, s.amount - s.paid_amount);
+            const remaining = s.amount === null ? null : Math.max(0, s.amount - s.paid_amount);
             const effettiRiga = effetti?.get(s.id);
             const stato = statoConEffetti(s, effettiRiga);
             const daysLeft = giorniDaOggi(s.due_date);
@@ -276,7 +280,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                       <td colSpan={mostrate.length + 1 + (onSeleziona ? 1 : 0)} className="!py-1.5 text-xs">
                         <span className="flex flex-wrap items-center gap-x-4 gap-y-0.5">
                           <span className="font-semibold text-foreground">{meseMostrato(dueDate)}</span>
-                          {t && t.incassi > 0 && <span className="tabular-nums text-emerald-700 dark:text-emerald-400">{tTesto("↓ {incassi} da clienti", { incassi: fmtEur(t.incassi) })}</span>}
+                          {t && (t.incassi === null || t.incassi > 0) && <span className="tabular-nums text-emerald-700 dark:text-emerald-400">{tTesto("↓ {incassi} da clienti", { incassi: fmtEur(t.incassi) })}</span>}
                           {t && t.pagamenti > 0 && <span className="tabular-nums text-rose-700 dark:text-rose-400">{tTesto("↑ {pagamenti} a fornitori", { pagamenti: fmtEur(t.pagamenti) })}</span>}
                           {/* «Ancora aperto» solo se non è tutto il mese: in «Aperte» ripeterebbe le stesse cifre. */}
                           {t && (t.apertoIn > 0 || t.apertoOut > 0) && (Math.abs(t.apertoIn - t.incassi) > 0.005 || Math.abs(t.apertoOut - t.pagamenti) > 0.005) && (
@@ -330,7 +334,7 @@ export default function ScadenzarioTable({ scadenze, onMarkPaid, onCancel, onAnn
                     : <span className="text-muted-foreground">—</span>}
                 </td>,
                     importo: <td key="importo" className={`text-right tabular-nums ${s.direction === "entrata" ? "text-green-700" : ""}`}>
-                  {s.direction === "uscita" ? "−" : "+"}{fmtEur(s.amount)}
+                  {conSegno(s, s.amount)}
                 </td>,
                     residuo: <td key="residuo" className={`text-right tabular-nums ${isOverdue ? "font-semibold text-destructive" : "font-medium"}`}
                   title={s.status === "parziale" && s.amount > 0 ? `${fmtEur(s.paid_amount)} già ${s.direction === "entrata" ? "incassati" : "pagati"} (${Math.round((s.paid_amount / s.amount) * 100)}%)` : undefined}>
