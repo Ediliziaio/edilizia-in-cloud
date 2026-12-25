@@ -1,5 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SettingsOrderStatus from "@/pages/azienda/settings/SettingsOrderStatus";
@@ -21,7 +22,7 @@ vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ canEditSettingsOrders: true, solaLettura: state.solaLettura }),
 }));
 vi.mock("@/components/orders/PlaybookEditorDialog", () => ({ PlaybookEditorDialog: (): null => null }));
-vi.mock("@/components/settings/OrderStatusConfig", () => ({ OrderStatusConfig: () => <p>Stati della pipeline principale</p> }));
+vi.mock("@/components/settings/OrderStatusConfig", () => ({ OrderStatusConfig: ({ sopra }: { sopra?: ReactNode }) => <>{sopra}<p>Stati della pipeline principale</p></> }));
 vi.mock("@/lib/orders/pipelineLocali", () => ({
   usePipelineLocali: () => ({
     pipeline: [

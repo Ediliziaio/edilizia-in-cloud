@@ -191,7 +191,7 @@ export function PrezzoDalCostoDialog({ open, onClose, modo, items, companyId, sp
                     <td className="max-w-[240px] truncate p-2">{r.t.nome}</td>
                     <td className="p-2 text-right tabular-nums text-muted-foreground">{formatPrezzoUnitario(r.prima)}</td>
                     <td className="p-2 text-right font-medium tabular-nums">{formatPrezzoUnitario(r.dopo)}</td>
-                    <td className={`p-2 text-right tabular-nums ${r.margine != null && r.margine < sogliaMinima ? "text-amber-700" : ""}`}>
+                    <td className={`p-2 text-right tabular-nums ${r.margine != null && r.margine < sogliaMinima ? "text-orange-700" : ""}`}>
                       {r.margine != null ? `${r.margine.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}%` : "—"}
                     </td>
                   </tr>
@@ -209,7 +209,7 @@ export function PrezzoDalCostoDialog({ open, onClose, modo, items, companyId, sp
             <p>{tTesto(righe.length === 1 ? "Ricarico {ricarico} = margine {margine}% su {n} voce." : "Ricarico {ricarico} = margine {margine}% su {n} voci.", { ricarico: formatRicarico(ricarico), margine: (margineDaRicarico(ricarico) ?? 0).toLocaleString(intlCampo(), { maximumFractionDigits: 1 }), n: righe.length })}</p>
           )}
           {senzaCosto > 0 && modo === "applica" && <p>{tTesto(senzaCosto === 1 ? "{n} voce senza costo resta com'è." : "{n} voci senza costo restano com'è.", { n: senzaCosto })}</p>}
-          {sottoMinimo > 0 && <p className="text-amber-700">{tTesto(sottoMinimo === 1 ? "{n} voce resta sotto il margine minimo del {soglia}%." : "{n} voci restano sotto il margine minimo del {soglia}%.", { n: sottoMinimo, soglia: sogliaMinima })}</p>}
+          {sottoMinimo > 0 && <p className="text-orange-700">{tTesto(sottoMinimo === 1 ? "{n} voce resta sotto il margine minimo del {soglia}%." : "{n} voci restano sotto il margine minimo del {soglia}%.", { n: sottoMinimo, soglia: sogliaMinima })}</p>}
           <p>{tTesto("I preventivi già fatti non cambiano: hanno il loro prezzo copiato dentro.")}</p>
         </div>
 

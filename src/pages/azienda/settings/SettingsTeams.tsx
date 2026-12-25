@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useCallback } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -351,9 +352,11 @@ export default function SettingsTeams() {
           <h2 className="text-2xl font-bold tracking-tight">{tr("Gestione Team")}</h2>
           <p className="text-muted-foreground">{tr("Crea, gestisci e trascina membri tra i team")}</p>
         </div>
-        <Button className="w-full sm:w-auto" onClick={() => { resetForm(); setCreateOpen(true); }}>
-          <Plus className="h-4 w-4 mr-2" /> {tr("Nuovo Team")}
-        </Button>
+        <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo Team"), onClick: () => { resetForm(); setCreateOpen(true); } }}>
+          <Button className="w-full sm:w-auto" onClick={() => { resetForm(); setCreateOpen(true); }}>
+            <Plus className="h-4 w-4 mr-2" /> {tr("Nuovo Team")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       {/* KPI Dashboard */}
@@ -386,7 +389,7 @@ export default function SettingsTeams() {
             <Users className="h-12 w-12 text-muted-foreground/40 mb-4" />
             <p className="text-lg font-medium">{tr("Nessun team creato")}</p>
             <p className="text-sm text-muted-foreground mb-4">{tr("Crea il primo team per organizzare il tuo staff")}</p>
-            <Button onClick={() => { resetForm(); setCreateOpen(true); }}>
+            <Button variant="outline" onClick={() => { resetForm(); setCreateOpen(true); }}>
               <Plus className="h-4 w-4 mr-2" /> {tr("Crea Team")}
             </Button>
           </CardContent>

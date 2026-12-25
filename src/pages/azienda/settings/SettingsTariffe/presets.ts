@@ -197,6 +197,6 @@ export const PRESET_CATALOGHI: Array<{
   { id: "pittura", nome: "Pittura e decorazioni", descrizione: "Preparazione fondi, rasatura, stuccatura, tinteggiature interne/esterne, verniciature infissi e decorativi.", icon: PaintBucket, iconClass: "bg-fuchsia-100 text-fuchsia-700" },
   { id: "tetti_ripasso", nome: "Ripasso tetti", descrizione: "Manutenzione coperture: ripasso coppi, sostituzioni puntuali, pulizia canali, antimuschio, sigillature.", icon: Cloud, iconClass: "bg-sky-100 text-sky-700" },
   { id: "tetti_rifacimento", nome: "Rifacimento tetti", descrizione: "Rimozione manto (incluso amianto), freno vapore, isolante, listelli ventilazione, nuovo manto, lattoneria e lucernari.", icon: Construction, iconClass: "bg-stone-200 text-stone-700" },
-  { id: "scavi", nome: "Scavi a terra", descrizione: "Sbancamento, fondazioni, scavi puntuali, nolo escavatore, trasporto terra e reinterro.", icon: Shovel, iconClass: "bg-amber-100 text-amber-700" },
+  { id: "scavi", nome: "Scavi a terra", descrizione: "Sbancamento, fondazioni, scavi puntuali, nolo escavatore, trasporto terra e reinterro.", icon: Shovel, iconClass: "bg-orange-100 text-orange-700" },
   { id: "piscine", nome: "Realizzazione piscine", descrizione: "Progetto + scavo + armatura + impermeabilizzazione + rivestimento mosaico + impianto di filtraggio e illuminazione.", icon: Waves, iconClass: "bg-teal-100 text-teal-700" },
 ];

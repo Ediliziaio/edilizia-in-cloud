@@ -216,15 +216,15 @@ describe("Il mio profilo: dati personali", () => {
     expect(document.body.textContent).not.toMatch(/Claude|ChatGPT|assistenti AI|https?:\/\//i);
   });
 
-  it("«Salva modifiche» compare solo quando c'è qualcosa da salvare, e «Annulla» rimette com'era", async () => {
+  it("«Salva modifiche» si accende solo quando c'è qualcosa da salvare, e «Annulla» rimette com'era", async () => {
     apri("/azienda/impostazioni/mio-profilo");
     const nome = await screen.findByLabelText("Nome");
-    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
     fireEvent.change(nome, { target: { value: "Marco" } });
     expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
     expect(nome).toHaveValue("Mario");
-    expect(screen.queryByRole("button", { name: "Salva modifiche" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Salva modifiche" })).toBeDisabled();
   });
 
   it("all'amministratore dà la strada per cambiare l'email; al dipendente dice a chi chiederlo", async () => {

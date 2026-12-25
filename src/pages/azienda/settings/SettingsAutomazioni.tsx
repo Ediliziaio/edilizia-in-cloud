@@ -23,7 +23,7 @@ import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 const TONO: Record<string, string> = {
   neutro: "text-muted-foreground",
   ok: "text-emerald-700 dark:text-emerald-400",
-  attenzione: "text-amber-700 dark:text-amber-400",
+  attenzione: "text-orange-700 dark:text-orange-400",
   errore: "text-destructive",
 };
 

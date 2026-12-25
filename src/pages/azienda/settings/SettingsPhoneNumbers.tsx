@@ -228,7 +228,7 @@ export default function SettingsPhoneNumbers() {
         azione={<>
         {isAdmin && (
         <Dialog open={purchaseOpen} onOpenChange={(open) => { if (purchaseMutation.isPending) return; setPurchaseOpen(open); if (!open) resetPurchase(); }}>
-          <NuovoInTestata dati={{ etichetta: t("Acquista un numero"), onClick: () => setPurchaseOpen(true), disabled: !canBuyNumbers }}>
+          <NuovoInTestata sempre dati={{ etichetta: t("Acquista un numero"), onClick: () => setPurchaseOpen(true), disabled: !canBuyNumbers }}>
             <DialogTrigger asChild>
               <Button size="sm" disabled={!canBuyNumbers} className="max-md:h-11">
                 <Plus className="mr-1.5 h-4 w-4" />{t("Acquista un numero")}

@@ -65,12 +65,14 @@ function TitoloPagina({ titolo, icona: Icona }: { titolo: ReactNode; icona?: Ele
  * Una scheda divisa in sezioni (Rapportini: Rapportini | Rendiconti | Giornale): titolo e selettore stanno qui e
  * non si muovono; la sezione aperta disegna come sempre la sua `TestataScheda`, che mette solo i comandi a destra.
  */
-export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, children }: {
+export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, inFondo, children }: {
   titolo: ReactNode; icona?: ElementType; sezioni?: ReactNode;
   /** Testata di una pagina a sé: si usa da `PaginaAzienda`. */
   pagina?: boolean;
   /** Da telefono: la freccia al posto dell'icona. */
   indietro?: Indietro;
+  /** Da computer e tablet, dopo i comandi: ciò che sta sempre all'estrema destra (la ricerca delle Impostazioni). */
+  inFondo?: ReactNode;
   children: ReactNode;
 }) {
   const [nodo, setNodo] = useState<HTMLElement | null>(null);
@@ -89,7 +91,12 @@ export function TestataConSezioni({ titolo, icona, sezioni, pagina, indietro, ch
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
       <TitoloPagina titolo={titolo} icona={icona} />
       {sezioni && <div className="min-w-0 max-w-full max-sm:order-last max-sm:w-full">{sezioni}</div>}
-      <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden" />
+      {inFondo ? (
+        <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5">
+          <div ref={setNodo} className="contents" />
+          {inFondo}
+        </div>
+      ) : <div ref={setNodo} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1.5 empty:hidden" />}
     </header>
     <PostoComandi.Provider value={posto}>{children}</PostoComandi.Provider>
   </>;
@@ -149,10 +156,15 @@ export function MenuAltre({ etichetta, voci, larghezza = "w-56", bottoneRef, cla
  * Un «Nuovo…» che da computer e tablet sta dentro il suo pannello: da telefono sale in testata, al posto di tutti gli
  * altri. `dati` vuoto = chi guarda non può creare. Fuori da una pagina con la testata resta dov'è.
  */
-export function NuovoInTestata({ dati, azioni, altre, children }: { dati?: DatiNuovo | false | null; azioni?: ReactNode; altre?: VoceAltre[]; children?: ReactNode }) {
+export function NuovoInTestata({ dati, azioni, altre, sempre, children }: {
+  dati?: DatiNuovo | false | null; azioni?: ReactNode; altre?: VoceAltre[];
+  /** Anche da computer e tablet: `children` serve solo dove la testata non c'è. */
+  sempre?: boolean;
+  children?: ReactNode;
+}) {
   const ospite = useContext(PostoComandi);
   const telefono = useIsMobile();
-  if (!telefono || !ospite) return <>{children}</>;
+  if (!ospite || (!telefono && !sempre)) return <>{children}</>;
   return <TestataScheda nuovo={dati || undefined} azioni={azioni} altre={altre} />;
 }
 

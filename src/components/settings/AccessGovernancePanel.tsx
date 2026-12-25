@@ -117,7 +117,7 @@ type GovernanceFetchResult = {
 
 const RISK_STYLES: Record<AccessRiskLevel, string> = {
   high: "border-red-200 bg-red-50 text-red-700",
-  medium: "border-amber-200 bg-amber-50 text-amber-700",
+  medium: "border-orange-200 bg-orange-50 text-orange-700",
   low: "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 
@@ -180,7 +180,7 @@ function KpiCard({
     <div className={cn(
       "rounded-lg border bg-card p-4",
       tone === "good" && "border-emerald-200 bg-emerald-50/60",
-      tone === "warn" && "border-amber-200 bg-amber-50/60",
+      tone === "warn" && "border-orange-200 bg-orange-50/60",
       tone === "bad" && "border-red-200 bg-red-50/60",
     )}>
       <div className="flex items-center justify-between gap-3">
@@ -477,10 +477,10 @@ export function AccessGovernancePanel({ puoAprireScheda = false }: { puoAprireSc
 
   if (isError) {
     return (
-      <Card className="border-amber-200 bg-amber-50/60">
+      <Card className="border-orange-200 bg-orange-50/60">
         <CardHeader>
           <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
-            <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+            <AlertTriangle className="h-4 w-4 text-orange-600" aria-hidden="true" />
             {t("Non riesco a verificare tutti gli accessi")}
           </h2>
           <CardDescription>
@@ -541,13 +541,13 @@ export function AccessGovernancePanel({ puoAprireScheda = false }: { puoAprireSc
             {checklist.map((item) => (
               <div key={item.label} className={cn(
                 "rounded-lg border p-3",
-                item.ok ? "border-emerald-200 bg-emerald-50/50" : "border-amber-200 bg-amber-50/50",
+                item.ok ? "border-emerald-200 bg-emerald-50/50" : "border-orange-200 bg-orange-50/50",
               )}>
                 <div className="flex items-center gap-2">
                   {item.ok ? (
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                   ) : (
-                    <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                    <AlertTriangle className="h-4 w-4 text-orange-600" aria-hidden="true" />
                   )}
                   <p className="text-sm font-medium">{item.label}</p>
                 </div>
@@ -559,12 +559,12 @@ export function AccessGovernancePanel({ puoAprireScheda = false }: { puoAprireSc
       </Card>
 
       {governance.warnings.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/60">
-          <CardContent className="flex flex-col gap-2 py-3 text-sm text-amber-800 md:flex-row md:items-center">
+        <Card className="border-orange-200 bg-orange-50/60">
+          <CardContent className="flex flex-col gap-2 py-3 text-sm text-orange-800 md:flex-row md:items-center">
             <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <div>
               <p className="font-medium">{t("L'elenco potrebbe essere incompleto: alcune informazioni non sono arrivate.")}</p>
-              <p className="text-xs text-amber-700">{t("Ricarica la pagina; se il problema resta, scrivi all'assistenza.")}</p>
+              <p className="text-xs text-orange-700">{t("Ricarica la pagina; se il problema resta, scrivi all'assistenza.")}</p>
             </div>
           </CardContent>
         </Card>

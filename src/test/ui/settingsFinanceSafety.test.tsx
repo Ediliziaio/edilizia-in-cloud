@@ -131,7 +131,7 @@ describe("Automazioni finanza: salvataggi controllati", () => {
     open();
     expect(await screen.findByLabelText("Email per avvisi")).toBeDisabled();
     expect(screen.getByRole("switch", { name: "Prepara gli avvisi email" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Salva impostazioni" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Salva impostazioni" })).toBeNull();
     expect(screen.getByRole("note")).toHaveTextContent("Sola lettura: qui serve il permesso «Costi», e chi ce l'ha in «Sola lettura» non può scrivere.");
   });
   it("con il permesso non compare la frase di sola lettura", async () => {

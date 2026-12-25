@@ -32,7 +32,7 @@ export default function SettingsFamilyEditor() {
           aria-live="polite"
         >
           <ShieldAlert
-            className="h-12 w-12 text-amber-500"
+            className="h-12 w-12 text-orange-500"
             aria-hidden="true"
           />
           <div>

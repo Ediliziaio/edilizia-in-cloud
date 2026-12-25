@@ -17,9 +17,8 @@
 import { Suspense, useMemo, useState } from "react";
 import { lazyWithRetry as lazy } from "@/lib/lazyWithRetry";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, Lock, Save } from "lucide-react";
+import { Lock } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,6 +33,7 @@ import {
 } from "@/lib/silvio-commessa/autonomia";
 import { AZIONI_SILVIO, SEMPRE_TU, livelloDi, sogliaDi, type AzioneSilvio, type LivelloAutonomia } from "../../../../shared/silvio-commessa/autonomia.ts";
 import { cn } from "@/lib/utils";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const QuantoLavoraSilvio = lazy(() => import("@/components/silvio-commessa/QuantoLavoraSilvio"));
@@ -167,7 +167,14 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <BarraImpostazioni>
+        {puoModificare && (
+          <SalvaImpostazioni modificato={cambiata} inCorso={salvando} onSalva={() => void salva()} onAnnulla={() => setModifiche(null)}
+            etichetta={t("Salva")} disabled={!cambiata || !!errore || salvando} />
+        )}
+      </BarraImpostazioni>
+      {errore && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{errore}</p>}
       <SezioneImpostazione
         id="silvio-commesse"
         titolo={t("Cosa può fare Silvio")}
@@ -239,23 +246,6 @@ export default function SettingsSilvioCommesse({ db }: { db?: ClientAutonomia } 
             <QuantoLavoraSilvio companyId={companyId} />
           </Suspense>
         </SezioneImpostazione>
-      )}
-
-      {/* In fondo alla pagina; con una modifica in corso resta a galla (`sticky` qui non funziona:
-          scorre il documento, e i contenitori hanno overflow). Al centro: a destra c'è il pulsante di Silvio. */}
-      {puoModificare && (
-        <div className={cn("flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-2 shadow-sm",
-          cambiata && "fixed bottom-24 left-1/2 z-40 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 shadow-lg md:bottom-4")}>
-          <Button type="button" size="sm" className="h-8 gap-1" disabled={!cambiata || !!errore || salvando} onClick={() => void salva()}>
-            {salvando ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}{t("Salva")}
-          </Button>
-          {cambiata && (
-            <Button type="button" size="sm" variant="ghost" className="h-8" disabled={salvando} onClick={() => setModifiche(null)}>{t("Annulla")}</Button>
-          )}
-          {errore
-            ? <p role="alert" className="min-w-0 text-xs text-red-700">{errore}</p>
-            : <p className="text-xs text-muted-foreground">{cambiata ? t("Modifiche da salvare") : t("Nessuna modifica")}</p>}
-        </div>
       )}
     </div>
   );

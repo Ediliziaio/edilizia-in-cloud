@@ -115,7 +115,7 @@ export function RegistroCampiModuli() {
       </div>
 
       {doppiConAltri.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50/60 p-2.5 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+        <div className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50/60 p-2.5 text-xs text-orange-800 dark:border-orange-900/40 dark:bg-orange-950/20 dark:text-orange-200">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {tr("Lo stesso nome è usato anche nell’altro impianto:")}{" "}
@@ -126,7 +126,7 @@ export function RegistroCampiModuli() {
       )}
 
       {chiaviDoppie.length > 0 && (
-        <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50/60 p-2.5 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+        <div className="flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50/60 p-2.5 text-xs text-orange-800 dark:border-orange-900/40 dark:bg-orange-950/20 dark:text-orange-200">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {tr("Due moduli usano la stessa chiave per campi diversi:")}{" "}

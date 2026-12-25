@@ -15,7 +15,7 @@ import { lazy, Suspense, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ExternalLink, Download, AlertTriangle, CreditCard, Clock,
-  Sparkles, ArrowRight, Wallet, Layers, Receipt, ShieldCheck, Loader2, Gift,
+  Sparkles, ArrowRight, Receipt, ShieldCheck, Loader2, Gift,
   ArrowUpRight, ArrowDownRight, XCircle,
 } from "lucide-react";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -27,7 +27,7 @@ import {
 } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
@@ -45,6 +45,7 @@ import { EMAIL_ASSISTENZA } from "@/lib/impostazioni/contattiEdiliziaInCloud";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { AvvisoSoloDaComputer } from "@/components/mobile/SoloDaComputer";
 import { SpazioArchiviazioneCard } from "@/components/billing/SpazioArchiviazioneCard";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 // Lazy-load contenuto Portafoglio (la pagina Crediti & Saldo ha già tutta la logica)
 const SettingsCrediti = lazy(() => import("@/pages/azienda/settings/SettingsCredits"));
@@ -278,7 +279,7 @@ function TabAbbonamenti() {
               non c'è un primo pagamento, quindi qui si paga il piano assegnato. */}
           {daAttivare && <AttivaPiano billing={billing} />}
           {appenaPagato && abbonamentoDaAttivare(billing) && (
-            <Alert className="mt-5">
+            <Alert className="mt-0">
               <Clock className="h-4 w-4" />
               <AlertDescription>
                 {t("Pagamento ricevuto: l'abbonamento si attiva in pochi secondi. Ricarica la pagina per vederlo attivo.")}
@@ -313,14 +314,14 @@ function TabAbbonamenti() {
             const isExpired = trialEnd.getTime() < adesso;
             const dateLabel = format(trialEnd, "d MMMM yyyy", { locale: dateFnsCampo() });
             return isExpired ? (
-              <Alert variant="destructive" className="mt-5">
+              <Alert variant="destructive" className="mt-0">
                 <AlertTriangle className="h-4 w-4" />
                 <AlertDescription>
                   {t("Il periodo di prova è terminato il")} <strong>{dateLabel}</strong>{t(". Attiva l'abbonamento per tornare a usare tutto.")}
                 </AlertDescription>
               </Alert>
             ) : (
-              <Alert className="mt-5">
+              <Alert className="mt-0">
                 <Clock className="h-4 w-4" />
                 <AlertDescription>
                   {t("Il periodo di prova termina il")} <strong>{dateLabel}</strong>{t(". Attiva l'abbonamento per continuare senza interruzioni.")}
@@ -331,7 +332,7 @@ function TabAbbonamenti() {
 
           {/* Dunning */}
           {billing.isInDunning && (
-            <Alert variant="destructive" className="mt-5">
+            <Alert variant="destructive" className="mt-0">
               <AlertTriangle className="h-4 w-4" />
               <AlertDescription>
                 <p>
@@ -364,7 +365,7 @@ function TabAbbonamenti() {
 
           {/* Cancellazione programmata — l'abbonamento resta attivo fino a fine periodo. */}
           {suStripe && billing.cancelAtPeriodEnd && (
-            <Alert className="mt-5 border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900">
+            <Alert className="mt-5 border-orange-200 bg-orange-50 dark:bg-orange-950/20 dark:border-orange-900">
               <Clock className="h-4 w-4" />
               <AlertDescription>
                 {t("Abbonamento in")} <strong>{t("cancellazione")}</strong>{t(": resta attivo")}
@@ -469,8 +470,8 @@ function TabAbbonamenti() {
               onClick={() => { setModifyOpen(false); setPlanDialog("downgrade"); }}
               className="w-full rounded-xl border p-4 flex items-center gap-3 text-left hover:bg-muted/50 transition-colors"
             >
-              <div className="h-9 w-9 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
-                <ArrowDownRight className="h-5 w-5 text-amber-600" />
+              <div className="h-9 w-9 rounded-full bg-orange-100 dark:bg-orange-900/40 flex items-center justify-center shrink-0">
+                <ArrowDownRight className="h-5 w-5 text-orange-600" />
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-semibold text-sm">{t("Passa a un piano più economico")}</p>
@@ -632,7 +633,7 @@ function TabPagamenti() {
                     ) : (
                       t("Carta registrata")
                     )}
-                    {carta && <span className={carta === "scaduta" ? "font-medium text-destructive" : "font-medium text-amber-700 dark:text-amber-400"}> · {carta === "scaduta" ? t("scaduta: cambiala con «Gestisci»") : t("sta per scadere: cambiala con «Gestisci»")}</span>}
+                    {carta && <span className={carta === "scaduta" ? "font-medium text-destructive" : "font-medium text-orange-700 dark:text-orange-400"}> · {carta === "scaduta" ? t("scaduta: cambiala con «Gestisci»") : t("sta per scadere: cambiala con «Gestisci»")}</span>}
                     {pm.funding ? ` · ${pm.funding === "credit" ? t("Credito") : pm.funding === "debit" ? t("Debito") : pm.funding}` : null}
                   </p>
                 </div>
@@ -704,7 +705,7 @@ function TabPagamenti() {
                   ))}
                 </dl>
                 {campiMancanti > 0 && (
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-amber-700 dark:text-amber-400">
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-orange-700 dark:text-orange-400">
                     <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                     {campiMancanti === 1 ? t("Un campo manca o è da correggere.") : t("{n} campi mancano o sono da correggere.", { n: campiMancanti })}
                     <Button variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setDatiAperti(true)}>{t("Completa")}</Button>
@@ -1091,33 +1092,27 @@ export default function SettingsSubscriptionBilling() {
           <AlertDescription>{t(esito)}</AlertDescription>
         </Alert>
       )}
-      <Tabs value={activeTab} onValueChange={setTab} className="w-full">
-        <TabsList className={`grid w-full max-w-md ${canManagePlan ? "grid-cols-3" : "grid-cols-1"}`}>
-          {canManagePlan && <>
-          <TabsTrigger value="abbonamenti" className="gap-1.5">
-            <Layers className="h-3.5 w-3.5" />
-            {t("Piano")}
-          </TabsTrigger>
-          <TabsTrigger value="pagamenti" className="gap-1.5">
-            <CreditCard className="h-3.5 w-3.5" />
-            {t("Pagamenti")}
-          </TabsTrigger>
-          </>}
-          <TabsTrigger value="portafoglio" className="gap-1.5">
-            <Wallet className="h-3.5 w-3.5" />
-            {t("Crediti")}
-          </TabsTrigger>
-        </TabsList>
+      <Tabs value={activeTab} onValueChange={setTab} className="w-full space-y-3">
+        <BarraImpostazioni schede={{
+          label: t("Piano abbonamento"),
+          voci: [
+            ...(canManagePlan ? [{ id: "abbonamenti", label: t("Piano") }] : []),
+            ...(canManagePlan ? [{ id: "pagamenti", label: t("Pagamenti") }] : []),
+            { id: "portafoglio", label: t("Crediti") },
+          ],
+          scelta: activeTab,
+          onCambia: setTab,
+        }} />
 
         {canManagePlan && <>
-          <TabsContent value="abbonamenti" className="mt-5">
+          <TabsContent value="abbonamenti" className="mt-0">
             {isMobile ? <AvvisoSoloDaComputer titolo={t("L'abbonamento si gestisce e si rinnova dal computer")} /> : isScopriPlan ? pianoScopri : <TabAbbonamenti />}
           </TabsContent>
-          <TabsContent value="pagamenti" className="mt-5">
+          <TabsContent value="pagamenti" className="mt-0">
             {isMobile ? <AvvisoSoloDaComputer titolo={t("I pagamenti dell'abbonamento si gestiscono dal computer")} /> : <TabPagamenti />}
           </TabsContent>
         </>}
-        <TabsContent value="portafoglio" className="mt-5">
+        <TabsContent value="portafoglio" className="mt-0">
           <TabPortafoglio />
         </TabsContent>
       </Tabs>

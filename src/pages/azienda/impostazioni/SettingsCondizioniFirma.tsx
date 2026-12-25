@@ -256,7 +256,7 @@ export default function SettingsCondizioniFirma({ dentroArchivio = false }: { de
   }
 
   return (
-    <div className="max-w-4xl space-y-6">
+    <div className="space-y-3">
       {/* Il posto unico dei modelli contrattuali è l'archivio (07/11/2026): queste clausole si portano lì. */}
       {!dentroArchivio && (
         <Alert>
@@ -276,7 +276,7 @@ export default function SettingsCondizioniFirma({ dentroArchivio = false }: { de
       )}
 
       <div className="flex items-start gap-3">
-        <Gavel className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
+        <Gavel className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" aria-hidden="true" />
         <div className="space-y-1 text-sm text-muted-foreground">
           <p>
             {tr("Decidi cosa accetta il cliente quando firma un preventivo dal link che riceve. Vale per il preventivo generico e per i preventivatori (serramenti, bagni, tetti, ristrutturazioni…).")}
@@ -291,13 +291,14 @@ export default function SettingsCondizioniFirma({ dentroArchivio = false }: { de
         </div>
       </div>
 
+      <div className="grid items-start gap-3 xl:grid-cols-2">
       {/* ── Clausole da approvare a parte ─────────────────────────────────── */}
       <Card>
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
-                <ShieldAlert className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                <ShieldAlert className="h-4 w-4 text-orange-600" aria-hidden="true" />
                 {tr("Clausole da approvare a parte")}
               </h2>
               <CardDescription>
@@ -366,7 +367,7 @@ export default function SettingsCondizioniFirma({ dentroArchivio = false }: { de
                     aria-label={tr("Testo della clausola")}
                   />
                   {!String(valore(c, "content") ?? "").trim() && (
-                    <p className="text-xs text-amber-700">
+                    <p className="text-xs text-orange-700">
                       {tr("Senza testo la clausola non viene mostrata al cliente.")}
                     </p>
                   )}
@@ -439,6 +440,8 @@ export default function SettingsCondizioniFirma({ dentroArchivio = false }: { de
           ))}
         </CardContent>
       </Card>
+
+      </div>
 
       <p className="flex items-start gap-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />

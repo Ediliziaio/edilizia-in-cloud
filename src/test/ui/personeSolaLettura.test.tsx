@@ -74,8 +74,7 @@ describe("Schede di Persone & Accessi", () => {
   it("l'amministratore vede sei schede in riga, nell'ordine giusto, e tre voci in «Altro»", async () => {
     apri();
     const nomi = screen.getAllByRole("tab").map((t) => t.textContent);
-    // Le tre di «Altro» ci sono ma nascoste: Radix deve conoscere la scheda attiva.
-    expect(nomi).toEqual(["Utenti", "Dipendenti", "Venditori", "Subappaltatori", "Team", "Commercialista", "Da altre aziende", "Controllo accessi", "Modelli di permessi"]);
+    expect(nomi).toEqual(["Utenti", "Dipendenti", "Venditori", "Subappaltatori", "Team", "Commercialista"]);
     fireEvent.keyDown(screen.getByRole("button", { name: /^Altro/ }), { key: "Enter" });
     const voci = (await screen.findAllByRole("menuitem")).map((v) => v.textContent);
     expect(voci).toEqual(["Da altre aziende", "Controllo accessi", "Modelli di permessi"]);
@@ -196,7 +195,7 @@ describe("Telefono", () => {
     permessi.valori = { isAdmin: true, isLoading: false };
     apri("?tab=venditori");
     expect(screen.getByText("Utenti contenuto")).toBeVisible();
-    expect(screen.getByRole("tablist", { hidden: true })).toHaveClass("max-sm:hidden");
+    expect(screen.getByRole("tablist", { hidden: true }).closest(".max-sm\\:hidden")).not.toBeNull();
   });
 
   it("chi non vede gli utenti ma vede i dipendenti ha la barra per cambiare scheda (prima restava bloccato)", () => {

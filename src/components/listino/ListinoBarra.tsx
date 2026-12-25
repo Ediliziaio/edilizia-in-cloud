@@ -5,6 +5,7 @@
  * intera sopra i prodotti (la pagina deve far vedere il listino, non le sue
  * intestazioni).
  */
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -263,14 +264,16 @@ export function ListinoBarra({
               </Button>
             )}
             {onNuovoProdotto && (
-              <Button
-                size="sm"
-                className="h-8 gap-1 px-3 text-xs font-semibold bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-sm hover:from-orange-600 hover:to-amber-500"
-                onClick={onNuovoProdotto}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                {t("Nuovo")}<span className="hidden sm:inline"> {t("prodotto")}</span>
-              </Button>
+              <NuovoInTestata sempre dati={{ etichetta: t("Nuovo prodotto"), onClick: onNuovoProdotto }}>
+                <Button
+                  size="sm"
+                  className="h-8 gap-1 px-3 text-xs font-semibold bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow-sm hover:from-orange-600 hover:to-amber-500"
+                  onClick={onNuovoProdotto}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  {t("Nuovo")}<span className="hidden sm:inline"> {t("prodotto")}</span>
+                </Button>
+              </NuovoInTestata>
             )}
           </>
         )}

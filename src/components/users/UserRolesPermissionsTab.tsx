@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { MagazzinoCampoPermission } from "./MagazzinoCampoPermission";
 import { OrderDataPermissions } from "./OrderDataPermissions";
 import { PipelineVisibilitySelector } from "./PipelineVisibilitySelector";
@@ -209,7 +211,7 @@ const ROLE_CONFIG: Record<CompanyRole, { label: string; icon: React.ComponentTyp
   employee: {
     label: NOME_RUOLO.employee,
     icon: HardHat,
-    color: "text-amber-600",
+    color: "text-orange-600",
     description: "Accesso limitato ai moduli di cantiere. Accede via app Area Campo.",
   },
   subcontractor: {
@@ -286,6 +288,7 @@ export function UserRolesPermissionsTab({
     setPendingRoleChange(null);
   }
 
+  const isMobile = useIsMobile();
   const isDirty = useMemo(() => {
     const keys = Object.keys(DEFAULT_PERMISSIONS) as (keyof StaffPermissions)[];
     return keys.some((key) => !stessoValore(permissions[key], originalPermissions[key]));
@@ -447,7 +450,7 @@ export function UserRolesPermissionsTab({
       <div className="space-y-5 pb-24 max-md:space-y-3 max-md:pb-40">
         <div className="space-y-1">
           <h2 className="text-lg font-semibold">{t("Accesso e autorizzazioni")}</h2>
-          <p className="text-sm text-muted-foreground">{t("Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.")}</p>
+          <p className="text-sm text-muted-foreground">{t("Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».")}</p>
         </div>
         {/* Il riquadro «Ruolo attuale» è stato tolto (25/09/2026): ripeteva il
             ruolo del menu qui sotto e il conteggio dei permessi, che ora sta
@@ -486,7 +489,7 @@ export function UserRolesPermissionsTab({
                 >
                   <SelectTrigger
                     aria-label={t("Ruolo principale")}
-                    className={cn("w-full md:w-[320px]", pendingRoleChange && "border-amber-400 ring-1 ring-amber-300")}
+                    className={cn("w-full md:w-[320px]", pendingRoleChange && "border-orange-400 ring-1 ring-orange-300")}
                   >
                     <SelectValue />
                   </SelectTrigger>
@@ -532,7 +535,7 @@ export function UserRolesPermissionsTab({
                 )}
               </div>
               {pendingRoleChange && (
-                <p className="text-xs text-amber-700 dark:text-amber-400 mt-1.5 flex items-start gap-1.5">
+                <p className="text-xs text-orange-700 dark:text-orange-400 mt-1.5 flex items-start gap-1.5">
                   <Info className="h-3 w-3 mt-0.5 shrink-0" />
                   <span>
                     {pendingRoleChange === "company_admin"
@@ -552,7 +555,7 @@ export function UserRolesPermissionsTab({
             </div>
 
             <p className="text-xs text-muted-foreground">{t(roleMeta.description)}</p>
-            {isDirty && <p className="text-xs text-amber-800 dark:text-amber-300">{t("Salva o annulla prima i permessi in bozza per cambiare il tipo di accesso o le funzioni aggiuntive.")}</p>}
+            {isDirty && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Salva o annulla prima i permessi in bozza per cambiare il tipo di accesso o le funzioni aggiuntive.")}</p>}
 
             {/* Ruoli aggiuntivi (21/09/2026): per qualunque ruolo principale,
                 amministratore compreso, tranne il Subappaltatore. Nascosti
@@ -611,7 +614,7 @@ export function UserRolesPermissionsTab({
         </Card>
 
         {!isAdmin && selectedRole === "company_staff" && <OfficeProfileSelector permissions={permissions} onChange={setPermissions} disabled={readOnly || isChangingRole || !!pendingRoleChange} />}
-        {pendingRoleChange && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("Conferma o annulla il cambio di accesso prima di modificare i permessi.")}</p>}
+        {pendingRoleChange && <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">{t("Conferma o annulla il cambio di accesso prima di modificare i permessi.")}</p>}
         <fieldset disabled={!!pendingRoleChange || isChangingRole} className="min-w-0 space-y-5 disabled:opacity-60">
         <OfficeAccessSummary permissions={permissions} administrator={isAdmin} fieldAccess={selectedRole === "employee" || selectedRole === "subcontractor"} />
         {selectedRole === "employee" && (
@@ -875,7 +878,7 @@ export function UserRolesPermissionsTab({
                                         {t(mod.description)}
                                       </p>
                                       {viewBloccato && (
-                                        <p className="text-[11px] text-amber-600 mt-0.5">{SOLA_LETTURA_BLOCKED_NOTE}</p>
+                                        <p className="text-[11px] text-orange-600 mt-0.5">{SOLA_LETTURA_BLOCKED_NOTE}</p>
                                       )}
                                       {mod.includes && mod.includes.length > 0 && (
                                         <p className="text-[10px] text-muted-foreground/70 mt-1 flex items-center gap-1 max-sm:hidden">
@@ -903,7 +906,7 @@ export function UserRolesPermissionsTab({
                                         {t("Modifica")}
                                       </Label>
                                       {editBloccato && (
-                                        <span className="text-[11px] text-amber-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
+                                        <span className="text-[11px] text-orange-600">{SOLA_LETTURA_BLOCKED_NOTE}</span>
                                       )}
                                     </div>
                                   </div>
@@ -963,8 +966,19 @@ export function UserRolesPermissionsTab({
 
         </fieldset>
 
+        {/* Da computer stato e «Salva permessi» stanno nella barra in cima, come nelle altre Impostazioni. */}
+        {!isAdmin && !readOnly && !isMobile && (
+          <BarraImpostazioni>
+            <SalvaImpostazioni
+              modificato={isDirty} inCorso={isLoading} etichetta={t("Salva permessi")}
+              onSalva={() => onSave(permissions)} onAnnulla={() => setPermissions(originalPermissions)}
+              disabled={isLoading || !isDirty || !!pendingRoleChange || isChangingRole}
+              prima={isDirty && <PermissionsChangeReview before={originalPermissions} after={permissions} pipelines={pipelineAzienda} />}
+            />
+          </BarraImpostazioni>
+        )}
         {/* Sticky save bar */}
-        {!isAdmin && !readOnly && isDirty && (
+        {!isAdmin && !readOnly && isDirty && isMobile && (
           <div
             ref={saveBarRef}
             className={cn(
@@ -979,7 +993,7 @@ export function UserRolesPermissionsTab({
             <div className="bg-background/95 backdrop-blur-md border-t shadow-lg max-md:rounded-xl max-md:border">
               <div className="max-w-[1600px] mx-auto px-4 py-3 flex items-center justify-between gap-3 flex-wrap max-md:flex-wrap max-md:px-3 max-md:py-2">
                 <div className="flex items-center gap-2 text-sm">
-                  <span className="inline-block h-2 w-2 rounded-full bg-amber-500 animate-pulse" />
+                  <span className="inline-block h-2 w-2 rounded-full bg-orange-500 animate-pulse" />
                   <span className="font-medium max-md:text-xs">{t("Modifiche non salvate")}</span>
                   <span className="text-muted-foreground hidden sm:inline">{t("· {active} moduli visibili", { active: String(totalPermissionsCount.active ?? "") })}</span>
                 </div>

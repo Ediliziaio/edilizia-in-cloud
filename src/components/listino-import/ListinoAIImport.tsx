@@ -227,7 +227,7 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
 
   /* ────────────────── Render ────────────────── */
   return (
-    <Card className="max-w-6xl">
+    <Card>
       <CardHeader>
         <CardTitle className="text-lg flex items-center gap-2">
           <Sparkles className="h-5 w-5 text-primary" />
@@ -307,7 +307,7 @@ export function ListinoAIImport({ onComplete }: ListinoAIImportProps) {
               {result.detected_supplier && <div>{t("Fornitore rilevato: {detected_supplier}", { detected_supplier: String(result.detected_supplier ?? "") })}</div>}
               <div>{t("Costo stimato della lettura: €{totalCostEur}", { totalCostEur: String(totalCostEur ?? "") })}</div>
               {result.confidence < 0.6 && (
-                <div className="text-amber-700 dark:text-amber-400 flex items-center gap-1">
+                <div className="text-orange-700 dark:text-orange-400 flex items-center gap-1">
                   <AlertTriangle className="h-3 w-3" /> {t("Affidabilità bassa: controlla le righe con attenzione prima di importare.")}
                 </div>
               )}

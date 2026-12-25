@@ -480,7 +480,7 @@ export default function GoogleCalendarConnectionTab({ ambito = "appuntamenti" }:
                   ? `${primaryCal.summary}${primaryCal.primary ? " (calendario principale)" : ""}`
                   : (settings?.primary_calendar_id === "primary"
                       ? t("Calendario principale Google")
-                      : <span className="text-amber-700">{t("⚠ Nessun calendario selezionato")}</span>)}
+                      : <span className="text-orange-700">{t("⚠ Nessun calendario selezionato")}</span>)}
               </span>
             </div>
             {editingPrimary && (

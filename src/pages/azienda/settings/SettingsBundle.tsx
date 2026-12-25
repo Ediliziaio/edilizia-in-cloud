@@ -680,18 +680,23 @@ export default function SettingsBundle() {
       </div>}
       {/* Il titolo della pagina lo mette il layout (Listino › scheda «Kit e pacchetti»): qui solo a cosa serve, e i pulsanti. */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <p className="min-w-0 max-w-2xl text-sm text-muted-foreground">
+        <p className="min-w-0 flex-1 text-sm text-muted-foreground">
           {tr("Gruppi di voci già pronti, da aggiungere a un preventivo con un clic, per partire da una configurazione standard.")}
           {isFvVertical && ` ${tr("I kit fotovoltaici portano la loro potenza e il loro prezzo: si scelgono nel preventivo fotovoltaico.")}`}
         </p>
         {/* Da telefono il «+» e il «⋯» della testata, come in ogni altra pagina. */}
-        <NuovoInTestata dati={{ etichetta: tr("Nuovo pacchetto"), onClick: openNew, disabled: !puoModificare, title: puoModificare ? undefined : senzaPermesso }}
+        <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo pacchetto"), onClick: openNew, disabled: !puoModificare, title: puoModificare ? undefined : senzaPermesso }}
           altre={puoInstallareEsempi && puoModificare ? [{ etichetta: tr("Installa 5 pacchetti di esempio"), icona: Sparkles, onSelect: () => installTemplatesMut.mutate(), disabled: installTemplatesMut.isPending }] : undefined}>
-        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={openNew} disabled={!puoModificare} title={!puoModificare ? senzaPermesso : undefined}>
+            <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+            {tr("Nuovo pacchetto")}
+          </Button>
+        </NuovoInTestata>
           {puoInstallareEsempi && (
             <Button
               variant="outline"
               size="sm"
+              className="shrink-0 max-md:hidden"
               onClick={() => installTemplatesMut.mutate()}
               disabled={installTemplatesMut.isPending || !puoModificare}
               title={!puoModificare ? senzaPermesso : undefined}
@@ -700,12 +705,6 @@ export default function SettingsBundle() {
               {installTemplatesMut.isPending ? tr("Installazione…") : tr("Installa 5 pacchetti di esempio")}
             </Button>
           )}
-          <Button size="sm" onClick={openNew} disabled={!puoModificare} title={!puoModificare ? senzaPermesso : undefined}>
-            <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
-            {tr("Nuovo pacchetto")}
-          </Button>
-        </div>
-        </NuovoInTestata>
       </div>
 
       {!puoModificare && (
@@ -838,7 +837,7 @@ export default function SettingsBundle() {
                         <span className="text-muted-foreground">—</span>
                       )}
                     </TableCell>
-                    <TableCell>{b.voci == null ? "—" : b.voci.length || <span className="text-amber-700">{tr("Nessuna voce")}</span>}</TableCell>
+                    <TableCell>{b.voci == null ? "—" : b.voci.length || <span className="text-orange-700">{tr("Nessuna voce")}</span>}</TableCell>
                     {colonneFv && (
                       <>
                         <TableCell className="whitespace-nowrap tabular-nums">

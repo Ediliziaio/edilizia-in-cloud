@@ -12,7 +12,7 @@ export const ICONE_IMPIANTO = ["🔥", "🌡️", "💧", "⚡", "☀️", "🔧
 
 export const CATEGORIE_INTERVENTO: { value: CategoriaIntervento; label: string; color: string }[] = [
   { value: "manutenzione_ordinaria",     label: "Manutenzione ordinaria",     color: "bg-green-100 text-green-700" },
-  { value: "manutenzione_straordinaria", label: "Manutenzione straordinaria", color: "bg-amber-100 text-amber-700" },
+  { value: "manutenzione_straordinaria", label: "Manutenzione straordinaria", color: "bg-orange-100 text-orange-700" },
   { value: "guasto",                     label: "Guasto / emergenza",         color: "bg-red-100 text-red-700" },
   { value: "installazione",              label: "Installazione",              color: "bg-blue-100 text-blue-700" },
   { value: "sopralluogo",                label: "Sopralluogo",                color: "bg-yellow-100 text-yellow-700" },

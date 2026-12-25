@@ -1,9 +1,10 @@
 import { CollegamentiImpostazioni } from "@/components/impostazioni/CollegamentiImpostazioni";
 import { Suspense } from "react";
 import "@/styles/impostazioni.css";
-import { Outlet, useLocation, useNavigate, Link } from "react-router-dom";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { SettingsSearch } from "@/components/layouts/SettingsSearch";
 import { Settings } from "lucide-react";
+import { useSidebarFacoltativa } from "@/components/ui/sidebar";
 import { TestataConSezioni } from "@/components/orders/TestataScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -11,7 +12,8 @@ import { useStatoPiano } from "@/hooks/useStatoPiano";
 import { impostazioneNelPiano, nomiRequisito } from "@/lib/impostazioni/pianoImpostazioni";
 import { NonNelPiano } from "@/components/settings/NonNelPiano";
 import { isIOS as isIOSNativePlatform } from "@/lib/mobile/platform";
-import { cn } from "@/lib/utils";
+import { BarraGruppo } from "@/components/impostazioni/BarraImpostazioni";
+import { iconaDellaSezione } from "@/lib/impostazioni/iconeImpostazioni";
 import {
   gruppoDellaSezione,
   schedaDellaSezione,
@@ -35,6 +37,9 @@ export function SettingsLayout() {
   const naviga = useNavigate();
   const telefono = useIsMobile();
   const permissions = usePermissions();
+  // Una ricerca sola: col menu di sinistra in vista è la sua, altrimenti (tablet, menu ridotto) sta in testata.
+  const barra = useSidebarFacoltativa();
+  const ricercaNelMenu = Boolean(barra && !barra.isMobile && barra.state === "expanded");
   const { stato: piano } = useStatoPiano();
   // Pagine raggruppate (Listino, Modelli preventivi e contratti, Firma e condizioni): titolo
   // del gruppo e schede per passare da una pagina all'altra. Le schede fuori
@@ -84,55 +89,17 @@ export function SettingsLayout() {
     </div>
   );
 
+  const pagina = <div className="settings-content min-w-0 flex-1 space-y-3">{contenuto}</div>;
+  // Da computer e tablet la testata di tutte le altre pagine (25/12/2026): icona, titolo, comandi della pagina e, dove il
+  // menu non è in vista, la ricerca all'estrema destra. La fascia bianca squadrata di prima non c'è più.
   return (
-    <div className="settings-workspace flex min-w-0 flex-col min-h-full">
-      {/* Header contestuale — titolo + descrizione derivati dall'URL corrente. */}
-      <div className="border-b bg-background px-4 py-2.5">
-        <div className="flex items-start gap-3">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 flex-1 min-w-0">
-            <div className="min-w-0">
-              <h1 className="text-xl font-semibold tracking-tight break-words">{t(title)}</h1>
-              {/* 25/11/2026: anche da computer la frase resta solo per i lettori di schermo, come nelle
-                  testate di tutte le altre pagine. */}
-              <p className="sr-only">{t(description)}</p>
-            </div>
-            {/* v8.6.71 — Search settings: nascosta su mobile (richiesto), resta su desktop */}
-            <div className="hidden md:block">
-              <SettingsSearch />
-            </div>
-          </div>
-        </div>
-        {schede.length > 1 && (
-          <nav
-            aria-label={t("Schede di {titolo}", { titolo: t(title) })}
-            className="mt-2 flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border bg-card p-1"
-          >
-            {schede.map((scheda) => {
-              const attiva = scheda === schedaAttiva;
-              return (
-                <Link
-                  key={scheda.sezione}
-                  to={scheda.to}
-                  aria-current={attiva ? "page" : undefined}
-                  className={cn(
-                    "whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
-                    attiva
-                      ? "border-orange-200 bg-orange-50 text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white"
-                      : "border-transparent text-muted-foreground hover:bg-muted hover:text-foreground",
-                  )}
-                >
-                  {t(scheda.etichetta)}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
-      </div>
-
-      {/* Contenuto della pagina figlia — larghezza piena */}
-      <div className="settings-content min-w-0 flex-1 px-4 py-3">
-        {contenuto}
-      </div>
+    <div className="settings-workspace eic-workspace eic-pagina flex min-h-full min-w-0 flex-col gap-3">
+      <TestataConSezioni pagina titolo={t(title)} icona={iconaDellaSezione(sezione)} inFondo={ricercaNelMenu ? undefined : <SettingsSearch />}>
+        <p className="sr-only">{t(description)}</p>
+        {schede.length > 1
+          ? <BarraGruppo label={t("Schede di {titolo}", { titolo: t(title) })} voci={schede.map((s) => ({ to: s.to, label: t(s.etichetta), attiva: s === schedaAttiva }))}>{pagina}</BarraGruppo>
+          : pagina}
+      </TestataConSezioni>
     </div>
   );
 }

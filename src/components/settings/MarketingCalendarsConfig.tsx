@@ -30,7 +30,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ChevronDown, Plus, Search, Trash2, CalendarDays, Link2, Clock, Route, Copy, AlertTriangle, ExternalLink, Code2, Loader2 } from "lucide-react";
+import { ChevronDown, Plus, Search, Trash2, CalendarDays, Link2, Copy, AlertTriangle, ExternalLink, Code2, Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import ElencoCalendari, { type Mancanza, type RigaCalendario } from "./ElencoCalendari";
 import CalendarDialog, { type CalendarFormData } from "./CalendarDialog";
@@ -39,6 +39,7 @@ import AppleCalendarConnectionTab from "./AppleCalendarConnectionTab";
 import OutlookCalendarConnectionTab from "./OutlookCalendarConnectionTab";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { buildBookingBadgeCode, buildBookingButtonCode, buildBookingEmbedCode, buildBookingInlineCode, buildBookingPopupCode, buildBookingUrl, normalizeBookingSlug } from "@/lib/bookingLinks";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type MarketingCalendar = {
@@ -828,7 +829,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {!canManageCalendars && (
         <AvvisoSolaLettura>
           {t("Sola lettura: per creare, modificare, disattivare o sincronizzare un calendario serve un amministratore o il permesso «Modifica» su Personalizzazione.")}
@@ -838,12 +839,19 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
       <Tabs value={activeTab} onValueChange={handleTabChange} className="space-y-4">
         {/* Schede nell'ordine in cui si usano. I valori nell'indirizzo (?tab=availability, ?tab=preferences) non cambiano: ricerca e
             collegamenti già in giro continuano ad aprire la scheda giusta. */}
-        {!schedeInTestata && <TabsList className="w-full sm:w-auto max-w-full h-auto flex-wrap justify-start gap-1 sm:flex-nowrap overflow-x-auto">
-          <TabsTrigger value="calendars" className="gap-2 shrink-0 max-md:min-h-11"><CalendarDays className="h-4 w-4" />{t("Calendari")}</TabsTrigger>
-          <TabsTrigger value="availability" className="gap-2 shrink-0 max-md:min-h-11"><Clock className="h-4 w-4" />{t("Orari")}</TabsTrigger>
-          <TabsTrigger value="preferences" className="gap-2 shrink-0 max-md:min-h-11"><Route className="h-4 w-4" />{t("Spostamenti")}</TabsTrigger>
-          <TabsTrigger value="connections" className="gap-2 shrink-0 max-md:min-h-11"><Link2 className="h-4 w-4" />{t("Collegamenti")}</TabsTrigger>
-        </TabsList>}
+        {!schedeInTestata && (
+          <BarraImpostazioni schede={{
+            label: t("Appuntamenti e prenotazioni"),
+            voci: [
+              { id: "calendars", label: t("Calendari") },
+              { id: "availability", label: t("Orari") },
+              { id: "preferences", label: t("Spostamenti") },
+              { id: "connections", label: t("Collegamenti") },
+            ],
+            scelta: activeTab,
+            onCambia: handleTabChange,
+          }} />
+        )}
 
         {/* TAB: CALENDARI */}
         {/* 09/09/2026 — I quattro pannelli erano montati a forza tutti insieme:
@@ -865,7 +873,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
                 <button key={f} type="button" aria-pressed={filtro === f} onClick={() => setFiltro(f)}
                   className={cn(f === "attivi" && filtro !== f && "max-md:hidden", "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:relative max-md:h-9 max-md:before:absolute max-md:before:inset-x-0 max-md:before:-inset-y-1 max-md:before:content-['']",
                     filtro === f ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
-                      : f === "da_completare" ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                      : f === "da_completare" ? "border-orange-300 bg-orange-50 text-orange-900 hover:bg-orange-100"
                       : "bg-card text-foreground hover:bg-muted")}>
                   {etichettaFiltro[f]} <span className="tabular-nums opacity-80">{n}</span>
                 </button>
@@ -887,7 +895,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
             </Button>}
             <div className="ml-auto flex flex-wrap gap-2 max-md:ml-0 max-md:w-full">
             {advancedBooking&&<Button variant="outline" disabled={!canManageCalendars} onClick={()=>{setWizardCreate(true);setEditingCalendar(null);setDialogOpen(true);}} className="h-8 px-2.5 text-xs max-md:h-11 max-md:flex-1">{t("Configura showroom")}</Button>}
-            <NuovoInTestata dati={{ etichetta: t("Nuovo calendario"), onClick: () => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }, disabled: !canManageCalendars }}>
+            <NuovoInTestata sempre dati={{ etichetta: t("Nuovo calendario"), onClick: () => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }, disabled: !canManageCalendars }}>
               <Button onClick={() => { setWizardCreate(false); setEditingCalendar(null); setDialogOpen(true); }} disabled={!canManageCalendars} className="h-8 gap-1.5 px-2.5 text-xs max-md:h-11 max-md:flex-1">
                 <Plus className="h-3.5 w-3.5" /> {t("Nuovo calendario")}
               </Button>
@@ -949,7 +957,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
         {/* TAB: ORARI — gli orari in cui i clienti possono prenotare con il link.
             Il primo calendario è già scelto; chi ne ha uno solo non sceglie niente. */}
         <TabsContent value="availability" className="space-y-4">
-          <Card className="max-w-4xl">
+          <Card>
             <CardHeader className="p-4 pb-3">
               <h2 className="text-base font-semibold leading-none tracking-tight">{t("Orari di prenotazione")}</h2>
               <CardDescription>{t("Sono gli orari in cui i clienti possono prenotare con il link.")}</CardDescription>
@@ -984,7 +992,7 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
                   ) : (
                     <>
                       {!settimanali.length && !bozzaOrari && (
-                        <p role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+                        <p role="status" className="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-950">
                           {t("Nessun orario settimanale salvato.")}
                         </p>
                       )}
@@ -1262,9 +1270,9 @@ export default function MarketingCalendarsConfig({ schedeInTestata }: { /** Le s
                 </div>
 
                 {!sharingCalendar.booking_slug ? (
-                  <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <div className="mt-4 rounded-md border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
                     <p className="font-medium">{t("Questo calendario non ha ancora un link pubblico.")}</p>
-                    <p className="mt-1 text-xs text-amber-800/80">{t("Generalo per avere una pagina dove i clienti prenotano da soli.")}</p>
+                    <p className="mt-1 text-xs text-orange-800/80">{t("Generalo per avere una pagina dove i clienti prenotano da soli.")}</p>
                     <Button
                       className="mt-3 gap-2"
                       size="sm"

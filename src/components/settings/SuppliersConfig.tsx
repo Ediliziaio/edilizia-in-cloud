@@ -1244,14 +1244,14 @@ export function SuppliersConfig({
                     <button
                       type="button"
                       /* Con un filtro acceso, sul telefono la riga è già piena: i doppioni tornano togliendolo. */
-                      className={cn("tap-compact -my-2 ml-2 py-2 font-medium text-amber-800 underline underline-offset-2", filtriAttivi && "max-sm:hidden")}
+                      className={cn("tap-compact -my-2 ml-2 py-2 font-medium text-orange-800 underline underline-offset-2", filtriAttivi && "max-sm:hidden")}
                       aria-label={`${duplicateCandidates.length} possibili doppioni`}
                       disabled={isSaving}
                       onClick={() => setMergeDialogOpen(true)}
                     >
                       {testoDoppioni}
                     </button>
-                  ) : <span className="ml-2 font-medium text-amber-800">{testoDoppioni}</span>
+                  ) : <span className="ml-2 font-medium text-orange-800">{testoDoppioni}</span>
                 )}
                 {avviso}
                 {movimentiErrore && <span className="ml-2 text-red-700">Ordini e pagamenti non letti</span>}

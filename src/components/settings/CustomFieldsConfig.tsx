@@ -28,7 +28,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
 import { Plus, Trash2, Search, Copy, Lock, AlertCircle, Pencil, Undo2, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -40,6 +40,7 @@ import { useRegistroCampi } from "@/hooks/useRegistroCampi";
 import { OGGETTI_MODULO, nomiDoppiAltroImpianto } from "@/lib/custom-fields/registroCampi";
 import { readDefinitionPages } from "@/lib/custom-fields/federatedCatalogue";
 import { fieldObjectType, customFieldKey, haVariabile, nomeOggetto, usoDelCampo, GROUP_OPTIONS, OBJECT_NAME_MAP, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 export { GROUP_OPTIONS, OBJECT_NAME_MAP, RENDERED_OBJECT_TYPES, isObjectRendered, toSnakeCase } from "@/lib/custom-fields/objects";
 
@@ -157,7 +158,7 @@ async function getCustomFieldUsageCounts(fieldId: string, objectType?: string, c
 export const FOLDER_COLORS: Record<string, string> = {
   contact: "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
   general_info: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-  additional_info: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  additional_info: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   opportunity_details: "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300",
   appointment: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300",
   order: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
@@ -167,7 +168,7 @@ export const FOLDER_COLORS: Record<string, string> = {
   task: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300",
   employee: "bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300",
   candidato: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
-  colloquio: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  colloquio: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   warehouse: "bg-lime-100 text-lime-800 dark:bg-lime-900/40 dark:text-lime-300",
   user: "bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300",
   salesperson: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/40 dark:text-fuchsia-300",
@@ -190,7 +191,7 @@ export const FOLDER_COLORS: Record<string, string> = {
   contratto_subappalto: "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300",
   sal_subappaltatore: "bg-fuchsia-100 text-fuchsia-800 dark:bg-fuchsia-900/40 dark:text-fuchsia-300",
   // ── Acquisti ──────────────────────────────────────────────────────────────
-  ordine_acquisto: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
+  ordine_acquisto: "bg-orange-100 text-orange-800 dark:bg-orange-900/40 dark:text-orange-300",
   ddt_ricezione: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300",
   // ── Finanza ───────────────────────────────────────────────────────────────
   costo_aziendale: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
@@ -1804,6 +1805,7 @@ export function CustomFieldsConfig() {
       .catch(() => toast.error(tr("Non è stato possibile copiare la variabile")));
   };
 
+  const cambiaScheda = (tab: string) => { if (!busy) { setActiveTab(tab); setGroupBy("all"); setCurrentPage(1); } };
   const mostraCampi = activeTab === "custom" || activeTab === "system";
   const total = filtered.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
@@ -1813,45 +1815,29 @@ export function CustomFieldsConfig() {
   return (
     <div className="min-w-0 space-y-0 max-md:[&_table]:block max-md:[&_thead]:hidden max-md:[&_tbody]:block max-md:[&_tr]:grid max-md:[&_tr]:grid-cols-2 max-md:[&_tr]:gap-x-2 max-md:[&_tr]:p-2 max-md:[&_td]:block max-md:[&_td]:min-w-0 max-md:[&_td]:break-words max-md:[&_td]:p-1">
       {/* Campi aziendali, variabili di sistema, eliminati e modelli restano separati.
-          flex-wrap: a 375 px il pulsante «Aggiungi campo» andava in overflow. */}
-      <div className="flex flex-wrap items-center justify-between gap-2 mb-0">
-        <Tabs value={activeTab} onValueChange={(tab) => { if (!busy) { setActiveTab(tab); setGroupBy("all"); setCurrentPage(1); } }} className="min-w-0 max-w-full">
-          <TabsList className="h-auto max-w-full justify-start overflow-x-auto max-md:!flex-nowrap max-md:[scrollbar-width:none] max-md:[&>button]:!min-h-9 max-md:[&>button]:shrink-0 max-md:[&>button]:!whitespace-nowrap max-md:[&>button]:!rounded-full max-md:[&>button]:![border-bottom-color:hsl(var(--border))] max-md:[&>button[data-state=active]]:![border-bottom-color:#fdba74] max-md:bg-transparent max-md:p-0">
-            <TabsTrigger value="custom">
-              {tr("Campi dell’azienda")}
-            </TabsTrigger>
-            <TabsTrigger value="system">{tr("Variabili di sistema")}</TabsTrigger>
-            <TabsTrigger value="deleted">
-              {tr("Campi eliminati")}
-              {deletedFields.length > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">
-                  {deletedFields.length}
-                </span>
-              )}
-            </TabsTrigger>
-            {/* Lo stesso registro, dal lato del cantiere: i campi dei moduli di rapportino e verbale. */}
-            <TabsTrigger value="moduli">
-              {tr("Rapportini e verbali")}
-              {campiModuliCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">
-                  {campiModuliCount}
-                </span>
-              )}
-            </TabsTrigger>
-            <TabsTrigger value="models">{tr("Modelli e schede tecniche")}</TabsTrigger>
-          </TabsList>
+          «Aggiungi campo» sta nella testata. */}
+        <Tabs value={activeTab} onValueChange={cambiaScheda} className="mb-3 min-w-0 max-w-full">
+          <BarraImpostazioni schede={{
+            label: tr("Campi personalizzati"),
+            voci: [
+              { id: "custom", label: tr("Campi dell’azienda") },
+              { id: "system", label: tr("Variabili di sistema") },
+              { id: "deleted", label: tr("Campi eliminati"), badge: deletedFields.length > 0 ? <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">{deletedFields.length}</span> : undefined },
+              { id: "moduli", label: tr("Rapportini e verbali"), badge: campiModuliCount > 0 ? <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-foreground/75">{campiModuliCount}</span> : undefined },
+              { id: "models", label: tr("Modelli e schede tecniche") },
+            ],
+            scelta: activeTab,
+            onCambia: cambiaScheda,
+          }} />
         </Tabs>
 
         {puoModificare && activeTab === "custom" && (
-          <div className="flex shrink-0 items-center gap-2 pb-1">
-            <NuovoInTestata dati={{ etichetta: tr("Aggiungi campo"), onClick: openCreateDialog, disabled: !companyId || isLoading || isError || busy }}>
+            <NuovoInTestata sempre dati={{ etichetta: tr("Aggiungi campo"), onClick: openCreateDialog, disabled: !companyId || isLoading || isError || busy }}>
               <Button ref={aggiungiRef} size="sm" onClick={openCreateDialog} disabled={!companyId || isLoading || isError || busy} className="max-md:h-10">
                 <Plus className="h-4 w-4 mr-1.5" /> {tr("Aggiungi campo")}
               </Button>
             </NuovoInTestata>
-          </div>
         )}
-      </div>
 
       {activeTab === "models" && <FederatedFieldCatalogue key={companyId} />}
       {activeTab === "moduli" && <RegistroCampiModuli key={companyId} />}
@@ -1907,7 +1893,7 @@ export function CustomFieldsConfig() {
 
       {/* ── Campi su schede che non li mostrano ── */}
       {activeTab === "custom" && fuoriDalleSchedeCount > 0 && (
-        <div className="mb-3 flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50/60 p-2.5 text-xs text-amber-800 dark:border-amber-900/40 dark:bg-amber-950/20 dark:text-amber-200">
+        <div className="mb-3 flex items-start gap-2 rounded-md border border-orange-300 bg-orange-50/60 p-2.5 text-xs text-orange-800 dark:border-orange-900/40 dark:bg-orange-950/20 dark:text-orange-200">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {fuoriDalleSchedeCount === 1
@@ -1978,7 +1964,7 @@ export function CustomFieldsConfig() {
                           <Badge
                             variant="outline"
                             title={tr("Questa scheda non mostra i campi dell’azienda: il valore non si può compilare.")}
-                            className="border-amber-300 px-1.5 py-0 text-[10px] font-normal text-amber-700 dark:border-amber-900/50 dark:text-amber-300"
+                            className="border-orange-300 px-1.5 py-0 text-[10px] font-normal text-orange-700 dark:border-orange-900/50 dark:text-orange-300"
                           >
                             {tr("Non compare nelle schede")}
                           </Badge>
@@ -2219,7 +2205,7 @@ export function CustomFieldsConfig() {
               {/* Un nome che esiste già nei moduli di cantiere: si avvisa, non si blocca. Serve a non far
                   nascere tre «Metri posati» che significano cose diverse. */}
               {nomiDoppi.length > 0 && (
-                <p role="status" className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+                <p role="status" className="flex items-start gap-1.5 text-xs text-orange-700 dark:text-orange-400">
                   <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>
                     {nomiDoppi.length === 1
@@ -2315,7 +2301,7 @@ export function CustomFieldsConfig() {
             </details>}
             {!editTarget && haVariabile(objectType) && <p className="text-xs text-muted-foreground">{tr(objectType === "contact" ? "Dopo il salvataggio, dall’elenco lo copi nelle email e nelle automazioni." : "Dopo il salvataggio, dall’elenco lo copi nei testi delle automazioni.")}</p>}
             {editTarget && (
-              <p className="text-xs text-amber-700 dark:text-amber-400">
+              <p className="text-xs text-orange-700 dark:text-orange-400">
                 {tr("Se il campo ha già dei valori scritti, il tipo, dove compare e le opzioni non si possono cambiare.")}
               </p>
             )}

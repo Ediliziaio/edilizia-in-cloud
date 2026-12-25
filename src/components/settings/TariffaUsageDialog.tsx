@@ -88,7 +88,7 @@ export function TariffaUsageDialog({
           </div>
         ) : isError ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center">
-            <AlertTriangle className="h-8 w-8 text-amber-500" />
+            <AlertTriangle className="h-8 w-8 text-orange-500" />
             <p className="text-sm text-muted-foreground">
               {t("Non è stato possibile verificare i collegamenti.")}
             </p>

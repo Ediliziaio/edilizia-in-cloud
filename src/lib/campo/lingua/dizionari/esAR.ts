@@ -5873,7 +5873,7 @@ const dizionario: Dizionario = {
   "Quella di prima smette di funzionare subito. La nuova arriva alla persona per email.": "La anterior deja de funcionar de inmediato. La nueva le llega a la persona por mail.",
   "La nuova password è già arrivata alla persona per email. Se vuoi dargliela anche a voce, eccola: comunicala in modo sicuro.": "La nueva contraseña ya le ha llegado a la persona por mail. Si querés dársela también de palabra, acá está: comunícala de forma segura.",
   "Può consultare quest’area. Per creare o modificare, attiva anche «Modifica».": "Puede consultar esta área. Para crear o modificar, activá también «Modificar».",
-  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme dal pulsante in basso.": "Elegí cómo accede esta persona y qué datos puede usar. Los cambios en los permisos se guardan juntos con el botón de abajo.",
+  "Scegli come accede questa persona e quali dati può usare. Le modifiche ai permessi si salvano insieme con «Salva permessi».": "Elegí cómo accede esta persona y qué datos puede usar. Los cambios en los permisos se guardan juntos con «Guardar permisos».",
   "Non è ancora salvato: conferma per applicarlo.": "Todavía no está guardado: confirmá para aplicarlo.",
   "Non puoi modificare il tuo ruolo admin da qui. Chiedi a un altro amministratore di farlo.": "No podés modificar tu rol de administrador desde acá. Pedí a otro administrador que lo haga.",
   "Salva o annulla prima i permessi in bozza per cambiare il tipo di accesso o le funzioni aggiuntive.": "Antes guardá o cancelá los permisos en borrador para cambiar el tipo de acceso o las funciones adicionales.",

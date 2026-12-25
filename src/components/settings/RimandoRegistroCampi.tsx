@@ -51,7 +51,7 @@ export function RimandoRegistroCampi({ etichette = [] }: { etichette?: string[] 
         </div>
       )}
       {doppi.map(([nome, oggetti]) => (
-        <p key={nome} role="status" className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+        <p key={nome} role="status" className="flex items-start gap-1.5 text-xs text-orange-700 dark:text-orange-400">
           <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {tr("Esiste già un campo «{nome}» su «{oggetto}».", { nome, oggetto: tr(oggetti[0]) })}

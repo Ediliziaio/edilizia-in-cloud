@@ -247,7 +247,7 @@ export default function OutlookCalendarConnectionTab() {
 
   const daRicollegare = !!connection && !isConnected;
   const pulsanteCollega = (
-    <Button onClick={handleConnect} disabled={connecting}>
+    <Button variant="outline" onClick={handleConnect} disabled={connecting}>
       {connecting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
       {connecting ? t("Connessione in corso...") : daRicollegare ? t("Ricollega") : t("Collega")}
     </Button>

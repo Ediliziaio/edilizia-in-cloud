@@ -1,5 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,12 +17,11 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { Plus, Loader2, AlertTriangle, Save, ListChecks, Users, CalendarDays, ArrowUpRight } from "lucide-react";
+import { Plus, Loader2, AlertTriangle, ListChecks, Users, CalendarDays, ArrowUpRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
-import { useSettingsFloatingBar } from "@/hooks/useSettingsFloatingBar";
 import { useOrderStatusUsage } from "@/hooks/useOrderStatusUsage";
 import { loadCatalogPages } from "@/lib/listino/loadCatalogPages";
 import { SQUADRE_OPERAI, CALENDARI_SQUADRE } from "@/lib/manodopera/collegamentiSquadre";
@@ -32,11 +31,11 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AmbitoImpostazione,
-  IndiceSezioni,
   RigaInterruttore,
   SezioneImpostazione,
   type VoceIndice,
 } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni, SalvaImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { AvvisoAreaClienti } from "@/components/impostazioni/AvvisoAreaClienti";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import { StatusItem } from "./StatusItem";
@@ -80,14 +79,14 @@ function messaggioErroreSalvataggioStati(errore: unknown, t: (testo: string, val
   return t("Non sono riuscito a salvare. Riprova tra poco.");
 }
 
-export function OrderStatusConfig() {
+export function OrderStatusConfig({ sopra }: { /** La scelta della pipeline: sta sotto la barra, non sopra. */ sopra?: ReactNode } = {}) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   if (!effectiveCompany?.id) return <Alert><AlertDescription>{t("Seleziona un’azienda per consultare gli stati delle commesse.")}</AlertDescription></Alert>;
-  return <OrderStatusConfigCompany key={effectiveCompany.id} />;
+  return <OrderStatusConfigCompany key={effectiveCompany.id} sopra={sopra} />;
 }
 
-function OrderStatusConfigCompany() {
+function OrderStatusConfigCompany({ sopra }: { sopra?: ReactNode }) {
   const t = useT();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
@@ -103,7 +102,6 @@ function OrderStatusConfigCompany() {
   const [avvisoInCorso, setAvvisoInCorso] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
-  const { contenitore, barra, stile, altezza } = useSettingsFloatingBar();
   const vedeCommesse = Boolean(permissions.isAdmin || permissions.canViewOrders);
   const uso = useOrderStatusUsage(company?.id, vedeCommesse);
 
@@ -332,39 +330,14 @@ function OrderStatusConfigCompany() {
   const previewStatusId = statuses.some(s => s.id === previewId) ? previewId : statuses[0]?.id;
 
   return (
-    <div className="w-full min-w-0 space-y-4 [&_section]:scroll-mt-44 sm:[&_section]:scroll-mt-32" data-testid="stati-commessa-pagina">
+    <div className="w-full min-w-0 space-y-3 [&_section]:scroll-mt-44 sm:[&_section]:scroll-mt-32" data-testid="stati-commessa-pagina">
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso="Configurazione Ordini" />}
+      <BarraImpostazioni sezioni={{ voci: SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) })), onVai: vai }}>
+        <SalvaImpostazioni modificato={hasChanges} inCorso={isSaving} onSalva={handleSave} onAnnulla={annullaModifiche} annulla={t("Annulla le modifiche")} />
+      </BarraImpostazioni>
+      {sopra}
       <p className="text-sm text-muted-foreground">{t("Gli stati descrivono il percorso operativo della commessa. La pipeline delle Opportunità segue la vendita; le lavorazioni seguono l'avanzamento del cantiere. Pagamenti, materiali e assistenza restano distinti.")}</p>
-      <div ref={contenitore} className="sticky top-2 z-20" style={{ height: altezza }}>
-        <div ref={barra} style={stile} className="z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
-          <IndiceSezioni voci={SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) }))} onVai={vai} />
-          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-            {/* A riposo lo stato lo legge solo il lettore di schermo: la barra serve alle scorciatoie e ai pulsanti. */}
-            <p
-              role="status"
-              className={cn(
-                "text-xs max-sm:sr-only",
-                isSaving || hasChanges ? "text-muted-foreground" : "sr-only",
-                hasChanges && !isSaving && "font-medium text-amber-700 dark:text-amber-400",
-              )}
-            >
-              {isSaving ? t("Salvataggio…") : hasChanges ? t("Modifiche non salvate") : t("Nessuna modifica da salvare")}
-            </p>
-            {hasChanges && (
-              <Button size="sm" variant="ghost" onClick={annullaModifiche} disabled={isSaving}>
-                <span className="max-sm:sr-only">{t("Annulla le modifiche")}</span>
-                <span className="sm:hidden" aria-hidden="true">{t("Annulla")}</span>
-              </Button>
-            )}
-            <Button size="sm" onClick={handleSave} disabled={!hasChanges || isSaving}>
-              {isSaving ? <Loader2 className="h-4 w-4 animate-spin sm:mr-2" /> : <Save className="h-4 w-4 sm:mr-2" />}
-              {/* Da telefono resta l'icona: il nome lo legge comunque il lettore di schermo. */}
-              <span>{t("Salva modifiche")}</span>
-            </Button>
-          </div>
-        </div>
-      </div>
-      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid min-w-0 items-start gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
       <fieldset disabled={!canChange} className="m-0 min-w-0 space-y-4 border-0 p-0">
 
 

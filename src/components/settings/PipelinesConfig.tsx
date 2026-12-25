@@ -543,7 +543,7 @@ export function PipelinesConfig() {
         // La prima per posizione è quella che si apre in Opportunità (marketingOpportunities.ts).
         descrizione={pipelines.length > 1 ? tr("La prima pipeline dell'elenco è quella che si apre in Opportunità.") : undefined}
         azione={puoModificare && (
-          <NuovoInTestata dati={{ etichetta: tr("Nuova pipeline"), onClick: openCreateDialog, disabled: busy }}>
+          <NuovoInTestata sempre dati={{ etichetta: tr("Nuova pipeline"), onClick: openCreateDialog, disabled: busy }}>
             <Button size="sm" disabled={busy} onClick={openCreateDialog} className="max-md:h-11">
               <Plus className="mr-1.5 h-4 w-4" /> {tr("Nuova pipeline")}
             </Button>

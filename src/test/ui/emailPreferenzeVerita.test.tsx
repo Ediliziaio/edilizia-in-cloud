@@ -95,15 +95,14 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("chi può cambiarle", () => {
-  it("chi amministra: i campi sono attivi, la barra «Salva» compare solo con una modifica", async () => {
+  it("chi amministra: i campi sono attivi, «Salva» si accende solo con una modifica", async () => {
     monta();
     const nome = await screen.findByLabelText("Nome che vede il cliente");
     expect(nome).not.toBeDisabled();
     expect(screen.queryByText(SOLO_LETTURA)).toBeNull();
-    senzaBarra();
+    expect(salva().disabled).toBe(true);
     expect(screen.getByRole("status")).toHaveTextContent("Nessuna modifica da salvare");
     fireEvent.change(nome, { target: { value: "Rossi SRL" } });
-    expect(screen.getByText("Hai modifiche non salvate")).toBeTruthy();
     expect(salva().disabled).toBe(false);
     expect(screen.getByRole("status")).toHaveTextContent("Modifiche non salvate");
   });
@@ -247,12 +246,10 @@ describe("testi veri e ordine", () => {
     expect(document.body.textContent).not.toMatch(/white-label/i);
   });
 
-  it("titolo vero nella pagina e sezioni: chi scrive, dominio per tipo di email, brand", async () => {
+  it("sezioni (il titolo sta nella testata): chi scrive, dominio per tipo di email, brand", async () => {
     monta();
     await screen.findByLabelText("Nome che vede il cliente");
-    expect(screen.getByRole("heading", { level: 2, name: "Mittente e aspetto delle email" })).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Mittente e aspetto delle email",
       "Chi scrive",
       "Da quale dominio partono le email",
       "Brand",

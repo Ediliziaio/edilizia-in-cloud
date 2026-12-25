@@ -11,7 +11,8 @@ import ModelliFasiConfig from "@/components/settings/ModelliFasiConfig";
 import NuovaCommessaConfig from "@/components/settings/NuovaCommessaConfig";
 import TipiLavoroConfig from "@/components/settings/TipiLavoroConfig";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
-import { AmbitoImpostazione, IndiceSezioni, SezioneImpostazione, type VoceIndice } from "@/components/impostazioni/SezioneImpostazione";
+import { AmbitoImpostazione, SezioneImpostazione, type VoceIndice } from "@/components/impostazioni/SezioneImpostazione";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVaiASezione } from "@/hooks/useVaiASezione";
@@ -31,9 +32,9 @@ export default function SettingsModelliFasi() {
   const puoModificare = !permissions.isLoading && (role === "company_admin" || role === "super_admin" || !!permissions.canEditSettingsOrders);
   const { evidenziata, vai } = useVaiASezione(true);
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {!permissions.isLoading && !puoModificare && <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />}
-      <IndiceSezioni voci={SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) }))} onVai={vai} />
+      <BarraImpostazioni sezioni={{ voci: SEZIONI.map((v) => ({ ...v, etichetta: t(v.etichetta) })), onVai: vai }} />
       {/* Prima i lavori: decidono quali modelli standard si vedono qui sotto e nelle commesse. */}
       <TipiLavoroConfig puoModificare={puoModificare} evidenziata={evidenziata === "lavori"} />
       <ModelliFasiConfig evidenziata={evidenziata === "modelli"} />

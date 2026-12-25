@@ -63,7 +63,7 @@ describe("Scheda utente — Pipeline visibili", () => {
     // Senza restrizione: nessuna spunta, e il motivo scritto sotto.
     expect(within(box).getByText(/Non ci sono restrizioni sulle pipeline/)).toBeInTheDocument();
     expect(within(box).queryAllByRole("checkbox")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /salva permessi/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /salva permessi/i })).toBeDisabled();
 
     // «Solo le pipeline selezionate» parte da tutte spuntate: si restringe togliendo.
     fireEvent.click(within(box).getByRole("radio", { name: "Solo le pipeline selezionate" }));
@@ -83,7 +83,7 @@ describe("Scheda utente — Pipeline visibili", () => {
     fireEvent.click(fase1);
     expect(screen.getByRole("button", { name: /salva permessi/i })).toBeEnabled();
     fireEvent.click(spunta(box, "1° Fase - Contatto"));
-    expect(screen.queryByRole("button", { name: /salva permessi/i })).toBeNull();
+    expect(screen.getByRole("button", { name: /salva permessi/i })).toBeDisabled();
   }, TIMEOUT_MATRICE_PERMESSI);
 
   it("una pipeline cancellata non resta spuntata di nascosto", () => {

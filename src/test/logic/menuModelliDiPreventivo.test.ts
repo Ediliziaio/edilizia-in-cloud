@@ -12,17 +12,17 @@ const COMPLETO: StatoPiano = { tuttoVisibile: true, pianoLimitato: false, modulo
 const SENZA_PREVENTIVI: StatoPiano = { tuttoVisibile: false, pianoLimitato: false, moduloIncluso: () => false, livelloFunzione: () => "disabled" };
 
 function voci(permessi: Record<string, boolean>, { isAdmin = false, piano = COMPLETO } = {}) {
-  const gruppo = buildSettingsGroups(isAdmin, permessi as unknown as Permissions, piano, false).find((g) => g.label === "Vendite e documenti");
+  const gruppo = buildSettingsGroups(isAdmin, permessi as unknown as Permissions, piano, false).find((g) => g.label === "Preventivi e vendite");
   expect(gruppo).toBeDefined();
   return gruppo!.items;
 }
 
-describe("menu «Vendite e documenti»", () => {
+describe("menu «Preventivi e vendite»", () => {
   it("i preventivi restano nel gruppo vendite con tutte le altre voci, una volta sola e nell’ordine", () => {
     expect(voci({}, { isAdmin: true }).filter((v) => v.visible).map((v) => v.label)).toEqual([
-      "Pipeline di vendita", "Motivi di perdita", "Listino", "Modelli preventivi e contratti",
-      "Modelli PDF", "Contratti, condizioni e firma", "Modelli di pagamento", "Modelli di sopralluogo",
-      "Finanziamenti", "Fornitori", "Catalogo render", "Tag",
+      "Listino", "Modelli preventivi e contratti", "Contratti, condizioni e firma", "Modelli PDF",
+      "Pipeline di vendita", "Motivi di perdita", "Finanziamenti", "Appuntamenti e prenotazioni",
+      "Moduli contatto del sito", "Lead Facebook e Instagram",
     ]);
   });
 

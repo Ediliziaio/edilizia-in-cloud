@@ -220,7 +220,7 @@ export default function SettingsCatalogoRender() {
           </Select>
           {canEdit && (
             <>
-              <NuovoInTestata dati={{ etichetta: t("Carica foto"), onClick: () => fileInput.current?.click() }}>
+              <NuovoInTestata sempre dati={{ etichetta: t("Carica foto"), onClick: () => fileInput.current?.click() }}>
                 <Button className="flex-1 md:flex-none" onClick={() => fileInput.current?.click()}>
                   <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("Carica foto")}
                 </Button>

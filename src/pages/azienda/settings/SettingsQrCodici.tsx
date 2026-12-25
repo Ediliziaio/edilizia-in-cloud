@@ -36,8 +36,6 @@ import { format } from "date-fns";
 import { it as itLocale } from "date-fns/locale";
 import {
   Tabs,
-  TabsList,
-  TabsTrigger,
   TabsContent,
 } from "@/components/ui/tabs";
 import {
@@ -83,6 +81,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { BarraImpostazioni } from "@/components/impostazioni/BarraImpostazioni";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const BarcodeScanner = lazy(() =>
@@ -404,7 +403,7 @@ function QrDinamiciTab({ puoModificare }: { puoModificare: boolean }) {
               </CardDescription>
             </div>
             {puoModificare && (
-              <NuovoInTestata dati={{ etichetta: t("Nuovo QR"), onClick: openCreate }}>
+              <NuovoInTestata sempre dati={{ etichetta: t("Nuovo QR"), onClick: openCreate }}>
                 <Button onClick={openCreate}>
                   <Plus className="h-4 w-4 mr-2" />
                   {t("Nuovo QR")}
@@ -757,7 +756,7 @@ function FinestraQr({
 function QrStatusBadge({ qr }: { qr: DynamicQrCode }) {
   const t = useT();
   if (qr.status === "archived") return <Badge variant="outline" className="text-muted-foreground">{t("Archiviato")}</Badge>;
-  if (isExpired(qr.expires_at)) return <Badge className="bg-amber-100 text-amber-700 border-amber-200">{t("Scaduto")}</Badge>;
+  if (isExpired(qr.expires_at)) return <Badge className="bg-orange-100 text-orange-700 border-orange-200">{t("Scaduto")}</Badge>;
   if (qr.status === "inactive") return <Badge variant="secondary">{t("Disattivato")}</Badge>;
   return <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200">{t("Attivo")}</Badge>;
 }
@@ -969,7 +968,7 @@ function ResolutionBadge({ status }: { status: string }) {
   const t = useT();
   const cfg: Record<string, { label: string; className: string; icon: typeof CheckCircle2 }> = {
     matched: { label: t("Trovato"), className: "bg-emerald-100 text-emerald-700 border-emerald-200", icon: CheckCircle2 },
-    matched_ambiguous: { label: t("Ambiguo"), className: "bg-amber-100 text-amber-700 border-amber-200", icon: HelpCircle },
+    matched_ambiguous: { label: t("Ambiguo"), className: "bg-orange-100 text-orange-700 border-orange-200", icon: HelpCircle },
     new_item_created: { label: t("Nuovo articolo"), className: "bg-blue-100 text-blue-700 border-blue-200", icon: Package },
     unresolved: { label: t("Non trovato"), className: "bg-zinc-100 text-zinc-700 border-zinc-200", icon: HelpCircle },
     rejected: { label: t("Rifiutato"), className: "bg-rose-100 text-rose-700 border-rose-200", icon: AlertCircle },
@@ -1137,7 +1136,7 @@ function PerFornitoreTab() {
 }
 
 function CoverageBar({ pct }: { pct: number }) {
-  const color = pct >= 80 ? "bg-emerald-500" : pct >= 40 ? "bg-amber-500" : "bg-rose-500";
+  const color = pct >= 80 ? "bg-emerald-500" : pct >= 40 ? "bg-orange-500" : "bg-rose-500";
   return (
     <div className="flex items-center justify-end gap-2 min-w-[120px]">
       <div className="w-20 h-2 rounded-full bg-muted overflow-hidden">
@@ -1324,7 +1323,7 @@ function ActionDescription({ action, rows }: { action: UiAction; rows: RawMatchR
     case "confirm_ambiguous":
       return (
         <div className="flex items-start gap-2 text-sm">
-          <HelpCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
+          <HelpCircle className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" />
           <div>
             <p className="font-medium">{t("Più articoli possibili: l'operatore sceglie")}</p>
             <p className="text-xs text-muted-foreground">{t("{n} candidati. Il magazzino mostra una finestra per scegliere.", { n: action.rows.length })}</p>
@@ -1373,13 +1372,18 @@ export default function SettingsQrCodici() {
     <div className="space-y-4">
       {!isAdmin && <AvvisoSolaLetturaImpostazioni permesso={t("Configurazione Ordini")} />}
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="dinamici">{t("QR con link")}</TabsTrigger>
-          <TabsTrigger value="panoramica">{t("Scansioni")}</TabsTrigger>
-          <TabsTrigger value="per-fornitore">{t("Per fornitore")}</TabsTrigger>
-          <TabsTrigger value="test-scan">{t("Prova una scansione")}</TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={setTab} className="space-y-3">
+        <BarraImpostazioni schede={{
+          label: t("QR con link"),
+          voci: [
+            { id: "dinamici", label: t("QR con link") },
+            { id: "panoramica", label: t("Scansioni") },
+            { id: "per-fornitore", label: t("Per fornitore") },
+            { id: "test-scan", label: t("Prova una scansione") },
+          ],
+          scelta: tab,
+          onCambia: setTab,
+        }} />
         <TabsContent value="dinamici" className="mt-4">
           <QrDinamiciTab puoModificare={isAdmin} />
         </TabsContent>

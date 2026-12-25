@@ -283,7 +283,7 @@ function Editor({
               setError("");
               onDirty(false);
             }} />
-            {dirty && <span className="text-xs text-amber-700">{t("Modifiche non salvate")}</span>}
+            {dirty && <span className="text-xs text-orange-700">{t("Modifiche non salvate")}</span>}
           </div>}
         </CardContent>
       </Card>}

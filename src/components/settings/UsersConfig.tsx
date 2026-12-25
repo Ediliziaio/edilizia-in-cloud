@@ -124,7 +124,7 @@ const ROLE_CONFIG: Record<EffectiveRole, { label: string; icon: React.ElementTyp
   company_staff: { label: NOME_RUOLO.company_staff, icon: UserCheck, color: "bg-slate-100 text-slate-700 border-slate-200" },
   salesperson: { label: NOME_RUOLO.salesperson, icon: TrendingUp, color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   call_center: { label: NOME_RUOLO.call_center, icon: Phone, color: "bg-blue-50 text-blue-700 border-blue-200" },
-  employee: { label: NOME_RUOLO.employee, icon: HardHat, color: "bg-amber-50 text-amber-700 border-amber-200" },
+  employee: { label: NOME_RUOLO.employee, icon: HardHat, color: "bg-orange-50 text-orange-700 border-orange-200" },
   subcontractor: { label: NOME_RUOLO.subcontractor, icon: Building2, color: "bg-purple-50 text-purple-700 border-purple-200" },
 };
 
@@ -192,7 +192,7 @@ function UserStatus({ u, breve = false }: { u: CompanyUser; breve?: boolean }) {
       // in un riquadro, non in una pillola che si gonfia.
       <Badge
         variant="outline"
-        className={`items-start gap-1 text-[10px] font-normal leading-tight text-amber-600 border-amber-300 bg-amber-50 ${
+        className={`items-start gap-1 text-[10px] font-normal leading-tight text-orange-600 border-orange-300 bg-orange-50 ${
           breve ? "whitespace-nowrap" : "rounded-md px-2 py-1 text-left whitespace-normal"
         }`}
       >
@@ -307,7 +307,7 @@ function DeleteUserDialog({
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+          <div className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
             <p className="font-medium flex items-center gap-1.5 mb-1">
               <AlertTriangle className="h-4 w-4" />
               {t("Dati associati")}
@@ -1249,11 +1249,11 @@ export function UsersConfig() {
       </div>
 
       {companyUsersWarnings.length > 0 && (
-        <div role="status" className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-800">
+        <div role="status" className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50/70 p-3 text-sm text-orange-800">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <div>
             <p className="font-medium">{tr("L'elenco potrebbe essere incompleto")}</p>
-            <p className="mt-0.5 text-xs text-amber-700">
+            <p className="mt-0.5 text-xs text-orange-700">
               {tr("Alcune informazioni non sono arrivate. Ricarica la pagina; se il problema resta, scrivi all'assistenza.")}
             </p>
           </div>
@@ -1333,11 +1333,13 @@ export function UsersConfig() {
             </div>
 
             <div className="flex items-center gap-2 ml-auto lg:order-2">
-              {canManageUsers && (
-                <Button onClick={() => setCreateDialogOpen(true)} size="sm">
-                  <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
-                  {tr("Nuovo utente")}
-                </Button>
+              {canManageUsers && !isMobile && (
+                <NuovoInTestata sempre dati={{ etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
+                  <Button onClick={() => setCreateDialogOpen(true)} size="sm">
+                    <Plus className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                    {tr("Nuovo utente")}
+                  </Button>
+                </NuovoInTestata>
               )}
               {/* Niente export su telefono. */}
               {!isMobile && (
@@ -1552,7 +1554,7 @@ export function UsersConfig() {
                                   </DropdownMenuItem>
                                 ) : (
                                   <DropdownMenuItem onClick={() => blockAccessMutation.mutate({ userId: u.id, block: true })}
-                                    className="text-amber-700">
+                                    className="text-orange-700">
                                     <ShieldOff className="h-4 w-4 mr-2" /> {tr("Blocca accesso")}
                                   </DropdownMenuItem>
                                 )}

@@ -19,7 +19,7 @@
 import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useEffect } from "react";
 import {
-  Plus, Pencil, Trash2, Percent, AlertCircle, Info, Calculator,
+  Plus, Pencil, Trash2, AlertCircle, Info, Calculator,
   CheckCircle2, XCircle, AlertTriangle, Loader2, ChevronRight,
 } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -314,22 +314,14 @@ export default function SettingsScontistica() {
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className="p-4 sm:p-6 space-y-4 sm:space-y-6">
+      <div className="space-y-3">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-              <Percent className="h-5 w-5 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-xl sm:text-2xl font-bold leading-tight">{tr("Regole di scontistica")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {tr("Limiti di sconto validi per TUTTI i preventivatori (serramenti e fotovoltaico) e per tutti i tipi di cliente, privati inclusi —")}{" "}
-                {tr("{configurate} configurate, {attive} attive.", { configurate: rules.length, attive: activeCount })}
-              </p>
-            </div>
-          </div>
-          <NuovoInTestata dati={{ etichetta: tr("Nuova regola"), onClick: openNew }}>
+          <p className="min-w-0 text-sm text-muted-foreground">
+            {tr("Limiti di sconto validi per TUTTI i preventivatori (serramenti e fotovoltaico) e per tutti i tipi di cliente, privati inclusi —")}{" "}
+            {tr("{configurate} configurate, {attive} attive.", { configurate: rules.length, attive: activeCount })}
+          </p>
+          <NuovoInTestata sempre dati={{ etichetta: tr("Nuova regola"), onClick: openNew }}>
             <Button onClick={openNew} size="sm" className="w-full sm:w-auto">
               <Plus className="h-4 w-4 mr-1.5" />
               {tr("Nuova regola")}
@@ -514,7 +506,7 @@ export default function SettingsScontistica() {
                           </SelectContent>
                         </Select>
                         {salespeople.length === 0 && !salespeopleLoading && (
-                          <FormDescription className="text-xs text-amber-600">
+                          <FormDescription className="text-xs text-orange-600">
                             {tr("⚠ Nessun commerciale attivo. Aggiungili in Impostazioni › Commerciali.")}
                           </FormDescription>
                         )}
@@ -1176,13 +1168,13 @@ function DiscountSimulator({
           verdict.kind === "ok"
             ? "border-l-emerald-500 bg-emerald-50/50 dark:bg-emerald-900/10"
             : verdict.kind === "approve"
-            ? "border-l-amber-500 bg-amber-50/50 dark:bg-amber-900/10"
+            ? "border-l-orange-500 bg-orange-50/50 dark:bg-orange-900/10"
             : "border-l-red-500 bg-red-50/50 dark:bg-red-900/10"
         }`}>
           {verdict.kind === "ok" ? (
             <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
           ) : verdict.kind === "approve" ? (
-            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
           ) : (
             <XCircle className="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
           )}
