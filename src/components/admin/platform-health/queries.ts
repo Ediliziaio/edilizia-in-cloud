@@ -1,17 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { segnalazioniKey, type RigaErrore } from "./data";
+import { segnalazioniKey, type RigaErrore, type Salute } from "./data";
 import { causaEmail, chiaveFlusso, eGuasto, GIORNI_INDIETRO, SERVIZI_PIATTAFORMA, type InvioFallito, type InvioRiuscito, type LetturaEmail } from "./email";
 import type { Appuntamento, Contatto, InvioArrivato, InvioMancato, LetturaPersone } from "./persone";
-import type { AllarmeAi } from "./problemi";
+import { trovaProblemi, type AllarmeAi } from "./problemi";
 
-const ritmo = { staleTime: 60_000, refetchInterval: 120_000 };
+const OGNI = 120_000;
+const ritmoDi = (ogni: number) => ({ staleTime: 60_000, refetchInterval: ogni });
+export const saluteKey = ["admin-platform-health"] as const;
 const ORE = 48;
 
-export function useSegnalazioni() {
+export function useSegnalazioni(ogni = OGNI) {
   return useQuery({
     queryKey: [...segnalazioniKey, "piattaforma"],
-    ...ritmo,
+    ...ritmoDi(ogni),
     queryFn: async () => {
       const { data, error } = await supabase.rpc("admin_errori_raggruppati" as never, { p_ore: ORE, p_limit: 100 } as never);
       if (error) throw error;
@@ -21,10 +23,10 @@ export function useSegnalazioni() {
 }
 
 /** Schermate andate in errore agli utenti, raggruppate per pagina e messaggio. */
-export function useSchermateInErrore() {
+export function useSchermateInErrore(ogni = OGNI) {
   return useQuery({
     queryKey: [...segnalazioniKey, "schermate"],
-    ...ritmo,
+    ...ritmoDi(ogni),
     queryFn: async () => {
       const { data, error } = await supabase.from("system_health_metrics").select("id, error_message, metadata, recorded_at")
         .eq("metric_type", "client_error").gte("recorded_at", new Date(Date.now() - ORE * 3_600_000).toISOString())
@@ -54,10 +56,10 @@ export function useSchermateInErrore() {
   });
 }
 
-export function useAllarmiAi() {
+export function useAllarmiAi(ogni = OGNI) {
   return useQuery({
     queryKey: [...segnalazioniKey, "ai"],
-    ...ritmo,
+    ...ritmoDi(ogni),
     queryFn: async () => {
       const { data, error } = await supabase.from("ai_allarmi")
         .select("provider, motivo, aperto_il, ultima_vista, conteggio, funzioni").is("chiuso_il", null).order("aperto_il");
@@ -152,8 +154,8 @@ async function primaDelPeriodo(falliti: InvioFallito[], riusciti: InvioRiuscito[
 }
 
 /** Invii delle ultime 48 ore. Sta sotto la chiave delle segnalazioni: «Aggiorna» rinfresca anche questo. */
-export function useInviiEmail() {
-  return useQuery({ queryKey: [...segnalazioniKey, "email"], ...ritmo, queryFn: leggiEmail });
+export function useInviiEmail(ogni = OGNI) {
+  return useQuery({ queryKey: [...segnalazioniKey, "email"], ...ritmoDi(ogni), queryFn: leggiEmail });
 }
 
 // Come testo semplice: il calcolo dei tipi su queste colonne supera il limite di TypeScript.
@@ -210,4 +212,37 @@ async function leggiPersone(giorni: number): Promise<LetturaPersone> {
 /** Si legge solo aprendo la scheda Email, senza ripetersi da sola: sono molte righe e cambiano poco. */
 export function usePersoneSenzaEmail(giorni: number) {
   return useQuery({ queryKey: [...segnalazioniKey, "persone", giorni], staleTime: 300_000, queryFn: () => leggiPersone(giorni) });
+}
+
+/**
+ * La salute della piattaforma e i problemi trovati: li leggono la pagina «Salute» e la Dashboard, dagli stessi dati.
+ * La Dashboard si aggiorna più di rado, perché resta aperta tutto il giorno.
+ */
+export function useSalutePiattaforma(ogni = OGNI) {
+  const salute = useQuery({
+    queryKey: saluteKey,
+    ...ritmoDi(ogni),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("admin_platform_health");
+      if (error) throw error;
+      const letta = data as unknown as Salute | null;
+      if (!letta?.riepilogo || !Array.isArray(letta.job) || !Array.isArray(letta.job_falliti) || !Array.isArray(letta.funzioni)) {
+        throw new Error("Verifica della piattaforma incompleta");
+      }
+      return letta;
+    },
+  });
+  const segnalazioni = useSegnalazioni(ogni);
+  const schermate = useSchermateInErrore(ogni);
+  const allarmi = useAllarmiAi(ogni);
+  const email = useInviiEmail(ogni);
+  const incomplete = { segnalazioni: segnalazioni.isError, schermate: schermate.isError, ai: allarmi.isError, email: email.isError || !!email.data?.incompleto };
+  return {
+    salute, email: email.data, incomplete,
+    problemi: salute.data
+      ? trovaProblemi({ salute: salute.data, segnalazioni: segnalazioni.data, schermate: schermate.data, allarmi: allarmi.data, email: email.data }) : [],
+    inAttesa: segnalazioni.isLoading || schermate.isLoading || allarmi.isLoading || email.isLoading,
+    nonLette: [incomplete.segnalazioni && "segnalazioni", incomplete.schermate && "schermate", incomplete.ai && "allarmi AI", incomplete.email && "email"]
+      .filter((nome): nome is string => !!nome),
+  };
 }

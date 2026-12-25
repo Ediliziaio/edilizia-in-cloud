@@ -209,7 +209,7 @@ describe("le pagine", () => {
     expect(pagina).toContain('{ id: "prodotti", label: "Prodotti singoli"');
     expect(pagina).toContain('{ id: "marche", label: "Marche e serie"');
     expect(pagina).toContain("<ModelliAreaTab />");
-    expect(leggi("src/components/layouts/AdminLayout.tsx")).toContain('title: "Libreria listino"');
+    expect(leggi("src/config/adminNav.ts")).toContain('title: "Libreria listino"');
   });
 
   it("«+ Area» nel listino dell'azienda installa dal modello e apre l'area", () => {
