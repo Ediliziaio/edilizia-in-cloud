@@ -21,7 +21,7 @@ export function RiepilogoCommerciale({
   return (
     <div className="space-y-2 text-xs">
       {note.length > 0 && (
-        <div className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-amber-950">
+        <div className="rounded-lg border border-orange-200 bg-orange-50 p-2 text-orange-950">
           <strong>{t("Da verificare")}</strong>
           <ul className="list-disc space-y-1 pl-4">
             {note.map((n) => (

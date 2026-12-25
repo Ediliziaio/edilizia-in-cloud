@@ -1517,7 +1517,7 @@ function DemoMailboxExperience() {
             return (
               <div
                 key={`demo-${folder.label}`}
-                className={selected ? "rounded-xl border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "rounded-xl text-slate-600 hover:bg-white"}
+                className={selected ? "segno-marchio rounded-xl border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "rounded-xl text-slate-600 hover:bg-white"}
               >
                 <div className="flex h-9 w-full items-center gap-1 px-1.5 text-sm font-semibold">
                   <button

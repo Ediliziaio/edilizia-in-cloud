@@ -8,9 +8,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Il link wa.me di un telefono, col prefisso italiano se manca; null senza numero. */
 export function linkWhatsApp(telefono: string | null | undefined): string | null {
-  const cifre = (telefono ?? "").replace(/\D/g, "");
+  const scritto = (telefono ?? "").trim();
+  const cifre = scritto.replace(/\D/g, "").replace(/^00/, "");
   if (!cifre) return null;
-  return `https://wa.me/${cifre.startsWith("39") || cifre.length > 10 ? cifre : `39${cifre}`}`;
+  // «391 234 5678» è un cellulare italiano, non un numero che ha già il 39: il prefisso si riconosce dalla lunghezza o dal «+».
+  return `https://wa.me/${/^(\+|00)/.test(scritto) || cifre.length > 10 ? cifre : `39${cifre}`}`;
 }
 
 interface Props {

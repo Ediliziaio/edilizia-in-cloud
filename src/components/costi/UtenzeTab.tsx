@@ -41,7 +41,7 @@ const COSTO: Record<string, string> = {
   misto: "da ripartire a mano", sospesa: "sospesa",
 };
 const Icona = ({ tipo }: { tipo: string }) =>
-  tipo === "luce" ? <Zap className="h-4 w-4 text-amber-500" />
+  tipo === "luce" ? <Zap className="h-4 w-4 text-orange-500" />
   : tipo === "gas" ? <Flame className="h-4 w-4 text-orange-600" />
   : tipo === "acqua" ? <Droplet className="h-4 w-4 text-sky-600" />
   : tipo === "telefono" ? <Phone className="h-4 w-4 text-sky-600" />
@@ -231,7 +231,7 @@ function RigaUtenza({ utenza: u, dati, puoDecidere, occupato, onCollega, annoFa 
       <td className="p-2">{ultimo?.periodo_dal ? `${formatDateShort(ultimo.periodo_dal)} – ${formatDateShort(ultimo.periodo_al ?? ultimo.periodo_dal)}` : "—"}</td>
       <td className="p-2 text-right tabular-nums">{formatCurrency(anno)}</td>
       <td className="p-2">
-        <span className={attuale ? "font-medium" : "text-amber-700 dark:text-amber-400"}>{attuale ? nomeDi(attuale) : tr("Da collegare")}</span>
+        <span className={attuale ? "font-medium" : "text-orange-700 dark:text-orange-400"}>{attuale ? nomeDi(attuale) : tr("Da collegare")}</span>
         {attuale && attuale.valido_dal > "1900-01-01" && <span className="block text-xs text-muted-foreground">{tr("dal {valido_dal}", { valido_dal: formatDateShort(attuale.valido_dal) })}</span>}
         {puoDecidere && (
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">

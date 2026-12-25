@@ -26,7 +26,9 @@ export function previewAutomationConfiguration(nodes: PreviewNode[]) {
 }
 
 /** Pure and bounded: never creates enrollments, writes data or calls a provider. */
-export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[], contact: Record<string, any>, timeZone = "Europe/Rome", scenario?: PlatformPreviewScenario): PreviewStep[] {
+export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[], contact: Record<string, any>, timeZone = "Europe/Rome", scenario?: PlatformPreviewScenario,
+  /** La prova nell'editor: si suppone che il fatto sia appena successo e si vede tutta la strada. Ciò che dipende dai dati veri resta segnato così. */
+  supponi = false): PreviewStep[] {
   if (graphHasCycle(edges)) return [{ nodeId: "", label: "Flusso", status: "blocked", detail: "Connessioni circolari: correggi il grafo prima della prova." }];
   const steps: PreviewStep[] = [];
   const byId = new Map(nodes.map(node => [node.id, node]));
@@ -40,6 +42,7 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
     return key === field && key.includes(".") ? token : fields[field] == null ? token : String(fields[field]);
   });
   const visited = new Set<string>();
+  const incerti = new Set<string>();
   while (pending.length && steps.length < 200) {
     const id = pending.shift()!;
     if (visited.has(id)) continue;
@@ -63,7 +66,8 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
         else step.detail = "Filtri verificati sui dati simulati: nessun evento reale creato.";
       }
       else if (!/^(contatto_|tag_|contact_|contact_tag|compleanno_contatto)/.test(itemId) || JSON.stringify(cfg).includes("custom_field.")) {
-        step.status = "unverified"; step.detail = "Serve il record originale dell’evento o i suoi campi personalizzati. Il solo contatto non basta."; outgoing = [];
+        step.status = "unverified"; step.detail = "Serve il record originale dell’evento o i suoi campi personalizzati. Il solo contatto non basta."; outgoing = supponi ? outgoing : [];
+        if (supponi) { step.status = "planned"; step.detail = "Supponiamo che sia appena successo a questa persona."; }
       } else if (!matchesAutomationTriggerConfig(cfg, contact, timeZone)) {
         step.status = "skipped"; step.detail = "I filtri non corrispondono: questo ingresso non prosegue."; outgoing = [];
       } else step.detail = "Filtri del contatto verificati. È simulato l’evento, non il suo verificarsi reale.";
@@ -74,7 +78,8 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
         const rows = Array.isArray(cfg.condizioni) ? cfg.condizioni : [{ campo: cfg.condition_field ?? cfg.variabile, operatore: cfg.condition_operator ?? cfg.operatore, valore: cfg.condition_value ?? cfg.valore }];
         const conditionFields = rows.map((row: any) => String(row.campo ?? row.variabile ?? "").replace(/^\{\{\s*|\s*\}\}$/g, ""));
         if (conditionFields.some((field: string) => scenario ? !Object.hasOwn(fields, field) : (field.includes(".") && !/^(contatto|contact)\./.test(field)) || !Object.hasOwn(fields, field.replace(/^(contatto|contact)\./, ""))) || rows.some((row: any) => eOperatoreData(row.operatore))) {
-          step.status = "unverified"; step.detail = "Questo criterio richiede dati aggiuntivi o il calendario: ramo non simulato."; outgoing = [];
+          step.status = "unverified"; step.detail = "Questo criterio richiede dati aggiuntivi o il calendario: ramo non simulato."; outgoing = supponi ? outgoing : [];
+          if (supponi) { step.detail = "Qui serve un dato che si conosce solo quando succede davvero: può andare in tutte le strade."; outgoing.forEach(edge => incerti.add(edge.target)); }
         } else {
           const matched = evaluateAutomationFilters({ logic: cfg.operatore_logico ?? "AND", conditions: rows.map((row: any, index: number) => ({ field: scenario ? conditionFields[index] : conditionFields[index].replace(/^(contatto|contact)\./, ""), operator: conditionOperatorAliases[row.operatore ?? "uguale"] ?? row.operatore, value: row.valore })) }, fields, { timeZone });
           step.detail = node.type === "goal" ? `Obiettivo ${matched ? "raggiunto: il flusso termina" : "non raggiunto: prosegue"}.` : `Criterio verificato: ramo ${matched ? "Sì" : "No"}.`;
@@ -88,9 +93,10 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
     } else if (node.type === "delay") {
       const errors = delayConfigErrors(cfg);
       if (errors.length) { step.status = "blocked"; step.detail = errors.join(" "); outgoing = []; }
-      else step.detail = "Attesa configurata. Data effettiva e finestra d’invio verranno calcolate dal motore; qui non si aspetta.";
+      else step.detail = "Si ferma per il tempo scelto, poi prosegue. Qui non si aspetta.";
     } else if (node.type === "split") {
       step.status = "unverified"; step.detail = "Sono mostrati tutti i rami possibili; nessuna assegnazione casuale viene eseguita.";
+      outgoing.forEach(edge => incerti.add(edge.target));
     } else if (node.type === "action") {
       const missing = campiObbligatoriMancanti(itemId, cfg);
       const invalid = actionConfigErrors(cfg);
@@ -99,16 +105,18 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
       else {
         step.status = "unverified";
         step.detail = "Configurazione obbligatoria presente. Permessi, disponibilità dei record e servizio esterno NON verificati.";
+        if (supponi) { step.status = "planned"; step.detail = "Arriverebbe qui. Invio, permessi e collegamenti si vedono solo quando lavora davvero."; }
         const text = cfg.corpo ?? cfg.email_body ?? cfg.messaggio ?? cfg.testo ?? cfg.titolo ?? cfg.nome ?? cfg.prompt;
         if (typeof text === "string") {
           step.text = resolveText(text);
-          if (step.text.includes("{{")) step.detail += " Alcune variabili richiedono altri dati e restano evidenziate nel testo.";
+          if (step.text.includes("{{")) step.detail += supponi ? " Le parti fra parentesi si riempiono con i dati veri." : " Alcune variabili richiedono altri dati e restano evidenziate nel testo.";
         }
       }
       if (itemId === "end_automation") { outgoing = []; step.detail = "Termine dell’iscrizione: nessun passo successivo previsto."; }
-      if (["vai_a", "wait_for_event", "drip_sequenza"].includes(itemId)) { outgoing = []; step.detail += " Salti, eventi attesi e ripetizioni richiedono il collaudo specifico del motore."; }
+      if (["vai_a", "wait_for_event", "drip_sequenza"].includes(itemId)) { outgoing = []; step.detail += supponi ? " Da qui in poi dipende da cosa succede: la prova si ferma." : " Salti, eventi attesi e ripetizioni richiedono il collaudo specifico del motore."; }
     } else { step.status = "unverified"; step.detail = "Tipo di passo non supportato dalla simulazione."; outgoing = []; }
     if (outgoing.length) step.targets = outgoing.map(edge => edge.target);
+    if (supponi && incerti.has(id)) { if (step.status === "planned") step.status = "unverified"; outgoing.forEach(edge => incerti.add(edge.target)); }
     steps.push(step);
     pending.push(...outgoing.map(edge => edge.target));
   }
@@ -118,10 +126,10 @@ export function previewAutomationPath(nodes: PreviewNode[], edges: PreviewEdge[]
 /** Confronto locale limitato ai risultati della ricerca già visibili. */
 export function compareAutomationPaths(
   nodes: PreviewNode[], edges: PreviewEdge[], contacts: Array<Record<string, unknown> & { id: string }>,
-  timeZone = "Europe/Rome",
+  timeZone = "Europe/Rome", supponi = false,
 ) {
   return contacts.slice(0, 10).map(contact => {
-    const path = previewAutomationPath(nodes, edges, contact, timeZone);
+    const path = previewAutomationPath(nodes, edges, contact, timeZone, undefined, supponi);
     const counts = { planned: 0, skipped: 0, blocked: 0, unverified: 0 };
     for (const step of path) counts[step.status]++;
     return { id: contact.id, counts };

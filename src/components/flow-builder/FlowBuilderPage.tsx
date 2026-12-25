@@ -1,1335 +1,395 @@
-import type { PreviewStep } from "@/lib/automationPreview";
-import { useCallback, useRef, useState, useEffect, useMemo } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { filterErrors, automationTriggerConfigErrors } from "../../../supabase/functions/_shared/automationFilters";
-import { actionConfigErrors, conditionConfigErrors, delayConfigErrors, connectionCreatesCycle, graphHasCycle } from "../../../supabase/functions/_shared/automationValidation";
-import type { WorkflowError } from "./panels/WorkflowErrorsPanel";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
-  ReactFlow,
-  Background,
-  Controls,
-  MiniMap,
-  MarkerType,
-  Panel,
-  addEdge,
-  useNodesState,
-  useEdgesState,
-  type Connection,
-  type Node,
-  type Edge,
-  type OnConnect,
-  BackgroundVariant,
+  ReactFlow, Background, BackgroundVariant, Controls, MarkerType, MiniMap, Panel, useEdgesState, useNodesState,
+  type Connection, type Edge, type Node, type ReactFlowInstance,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { AlertCircle, Loader2, Plus, Wand2 } from "lucide-react";
+import { toast } from "sonner";
 
+import { supabase } from "@/integrations/supabase/client";
+import { connectionCreatesCycle } from "../../../supabase/functions/_shared/automationValidation";
 import { useAutomationBuilder } from "@/hooks/useAutomationBuilder";
-import { useIsAdminMarketing } from "@/hooks/useMarketingRoutePrefix";
-import { nodesToReactFlow, connectionsToEdges, insertedStepIncomingEdge } from "@/components/flow-builder/hooks/useFlowAdapter";
-import { nodeTypes, edgeTypes } from "@/components/flow-builder/nodes";
-import { NodeMeasureFix } from "@/components/flow-builder/NodeMeasureFix";
-import { withTriggerScaffold, triggerEntryTargets } from "./triggerScaffold";
-import { FlowAutoLayout } from "@/components/flow-builder/FlowAutoLayout";
-import { computeAutoLayout } from "@/components/flow-builder/autoLayout";
-import { FlowBuilderHeader, type BuilderTab } from "./FlowBuilderHeader";
-import { FlowBuilderSidebar, type LeftPanel } from "./FlowBuilderSidebar";
-import { WorkflowRightPanel } from "./WorkflowRightPanel";
-import { WorkflowImpostazioni } from "./tabs/WorkflowImpostazioni";
-import { WorkflowCronologia } from "./tabs/WorkflowCronologia";
-import { WorkflowRegistro } from "./tabs/WorkflowRegistro";
-import { TestFlowDialog } from "./TestFlowDialog";
-import { seedConfigDefaults, campiObbligatoriMancanti, type CatalogItem } from "@/lib/flow-node-catalog";
-import { Loader2, AlertCircle, Wand2, Monitor } from "lucide-react";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useIsAdminMarketing, useMarketingRoutePrefix } from "@/hooks/useMarketingRoutePrefix";
+import { seedConfigDefaults, type CatalogItem } from "@/lib/flow-node-catalog";
+import { idVoce, leggiAutomazione, riassuntoPasso } from "@/lib/automations/fraseAutomazione";
+import type { PreviewStep } from "@/lib/automationPreview";
+import type { AutomationNode } from "@/types/automationBuilder";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { PrimaDiAccendere } from "@/components/automazioni/PrimaDiAccendere";
 import { FraseInRiga } from "@/components/automazioni/FraseAutomazione";
-import { leggiAutomazione } from "@/lib/automations/fraseAutomazione";
-import { useToast } from "@/hooks/use-toast";
-import { toast } from "sonner";
-import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { edgeTypes, nodeTypes } from "@/components/flow-builder/nodes";
+import { NodeMeasureFix } from "@/components/flow-builder/NodeMeasureFix";
+import { FlowAutoLayout } from "@/components/flow-builder/FlowAutoLayout";
+import { computeAutoLayout } from "@/components/flow-builder/autoLayout";
+import { nomeScelto, nomeVoce } from "./catalog/nomiPassi";
+import { controllaFlusso } from "./controlliFlusso";
+import { disegna, fondi, puntoDellArco } from "./disegnoPassi";
+import { datiDellaPartenza } from "./contattoDellaPartenza";
+import { FlowBuilderHeader, type BuilderTab } from "./FlowBuilderHeader";
+import { FlowBuilderSidebar, type LeftPanel } from "./FlowBuilderSidebar";
+import { aggiungiPartenza, duplica, inFondo, puntoDopo, inserisci, ramiSplit, siPuoSpostare, sposta, togli, type Grafo, type Punto } from "./grafoPassi";
+import { TestFlowDialog } from "./TestFlowDialog";
+import { WorkflowRightPanel } from "./WorkflowRightPanel";
+import { WorkflowCronologia } from "./tabs/WorkflowCronologia";
+import { WorkflowImpostazioni } from "./tabs/WorkflowImpostazioni";
+import { WorkflowRegistro } from "./tabs/WorkflowRegistro";
 
 const schedaDalLink = (tab: string | null): BuilderTab | null =>
   tab === "impostazioni" || tab === "cronologia" || tab === "registro" ? tab : null;
 
+/** Il nome che riceve la bozza creata aprendo «Nuova automazione»: resta così com'è nei dati. */
+const NOME_BOZZA = "Nuova Automazione";
+/** Chiavi che servono solo a disegnare: non finiscono mai nel passo salvato. */
+const SOLO_DISEGNO = ["hasError", "hasWarning", "validationMessage", "riassunto", "onOpenCatalog", "onAddTrigger", "onAddStep", "isEmpty"];
+const VISTA = { padding: 0.22, maxZoom: 1 };
+const eNota = (n: AutomationNode) => idVoce(n.config_json) === "note";
+const scriveInUnCampo = (e: KeyboardEvent) => e.target instanceof HTMLElement && (e.target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName));
+
+type PannelloDestro = null | { tipo: "partenza" } | { tipo: "aggiungi"; punto: Punto | null } | { tipo: "passo"; id: string };
+
+/** Ogni automazione ha il suo editor: passando a un'altra non resta appeso niente di quella di prima. */
 export function FlowBuilderPage() {
+  const { id } = useParams<{ id?: string }>();
+  return <Editor key={id ?? "nuova"} />;
+}
+
+function Schermata({ children }: { children: React.ReactNode }) {
+  return <div className="flex h-dvh items-center justify-center bg-background p-6"><div className="flex max-w-sm flex-col items-center gap-4 text-center">{children}</div></div>;
+}
+
+function Editor() {
   const tr = useT();
   const { id: routeId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
-  const isMobileDevice = useIsMobile();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
-  const { toast: uiToast } = useToast();
-  const isNewFlowRoute = !routeId || routeId === "nuova";
-  const flowId = isNewFlowRoute ? undefined : routeId;
-  const creationAttemptedRef = useRef(false);
-
+  const prefisso = useMarketingRoutePrefix();
   const isAdmin = useIsAdminMarketing();
+  const nuova = !routeId || routeId === "nuova";
+  const flowId = nuova ? undefined : routeId;
+
   const builder = useAutomationBuilder(flowId);
   const {
-    flow, isLoading, isSaving, hasUnsavedChanges, canUndo, canRedo,
-    undo, redo, saveImmediate, togglePublish,
-    addNode, updateNode, updateNodePositions, removeNode, removeConnection, addConnection,
-    effectiveCompany, user, createFlowMutation, updateFlowMutation,
+    flow, nodes: passi, connections: collegamenti, isLoading, isSaving, hasUnsavedChanges, canUndo, canRedo, letto, erroreLettura,
+    applica, undo, redo, saveImmediate, togglePublish, effectiveCompany, user, createFlowMutation, updateFlowMutation,
   } = builder;
+  const grafo = useMemo<Grafo>(() => ({ nodes: passi, connections: collegamenti }), [passi, collegamenti]);
+  const companyId = effectiveCompany?.id;
+  const ctx = useMemo(() => ({ flowId: flowId ?? "", companyId: companyId ?? "" }), [flowId, companyId]);
 
-  // UI state
-  // "?tab=impostazioni" comes from the "Tocca a te approvare" bell notification, "?tab=registro" from the errors of the list.
+  // «?tab=impostazioni» arriva dalla campanella «Tocca a te approvare», «?tab=registro» dagli errori dell'elenco.
   const [activeTab, setActiveTab] = useState<BuilderTab>(() => schedaDalLink(searchParams.get("tab")) ?? "builder");
-  // Also when the page is already open on another flow or tab (adjusting state during render, no effect).
-  const tabLink = `${flowId ?? ""}|${searchParams.get("tab") ?? ""}`;
+  const tabLink = searchParams.get("tab") ?? "";
   const [lastTabLink, setLastTabLink] = useState(tabLink);
   if (tabLink !== lastTabLink) {
     setLastTabLink(tabLink);
-    const scheda = schedaDalLink(searchParams.get("tab"));
+    const scheda = schedaDalLink(tabLink);
     if (scheda) setActiveTab(scheda);
   }
   const requestedPanel = searchParams.get("panel") || searchParams.get("mode");
   const [leftPanel, setLeftPanel] = useState<LeftPanel>(requestedPanel === "ai" ? "ai" : "none");
-  const panelLink = JSON.stringify([flowId, searchParams.toString()]);
-  const [lastPanelLink, setLastPanelLink] = useState(panelLink);
-  if (lastPanelLink !== panelLink) {
-    setLastPanelLink(panelLink);
+  const [lastRequestedPanel, setLastRequestedPanel] = useState(requestedPanel);
+  if (lastRequestedPanel !== requestedPanel) {
+    setLastRequestedPanel(requestedPanel);
     if (requestedPanel === "ai") setLeftPanel("ai");
   }
-  const [rightPanelOpen, setRightPanelOpen] = useState(false);
-  const [rightPanelMode, setRightPanelMode] = useState<"catalog" | "config">("catalog");
-  const [catalogTab, setCatalogTab] = useState<"trigger" | "action" | "condition">("trigger");
-  const [catalogContext, setCatalogContext] = useState<"trigger" | "action">("trigger");
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [pendingInsertEdgeId, setPendingInsertEdgeId] = useState<string | null>(null);
-  const [simulation, setSimulation] = useState<{key:string;path:PreviewStep[]}>();
-  const [testDialogOpen, setTestDialogOpen] = useState(false);
-  const [publishDialogOpen, setPublishDialogOpen] = useState(false);
-  const [testEnrollmentId, setTestEnrollmentId] = useState<string | null>(null);
-  const [nodeTestStatus, setNodeTestStatus] = useState<Record<string, "success" | "error" | "skipped">>({});
-  const [nodeTestData, setNodeTestData] = useState<Record<string, { input?: unknown; output?: unknown }>>({});
 
-  // ReactFlow state
-  const [rfNodes, setRfNodes, onNodesChange] = useNodesState([]);
-  const [selectionRevision, setSelectionRevision] = useState(builder.revision);
-  if (selectionRevision !== builder.revision) {
-    setSelectionRevision(builder.revision);
-    if (builder.revision && selectedNodeId && !builder.nodes.some(n => n.id === selectedNodeId) &&
-        !rfNodes.some(n => n.id === selectedNodeId && (n.type === "end" || n.data?.isEmpty))) {
-      setSelectedNodeId(null);
-    }
+  const [pannello, setPannello] = useState<PannelloDestro>(() => ((location.state as { bozzaNuova?: boolean } | null)?.bozzaNuova ? { tipo: "partenza" } : null));
+  const [simulazione, setSimulazione] = useState<{ grafo: Grafo; path: PreviewStep[] }>();
+  const [provaAperta, setProvaAperta] = useState(false);
+  const [accendiAperta, setAccendiAperta] = useState(false);
+  const [uscita, setUscita] = useState(false);
+  const [archivia, setArchivia] = useState(false);
+  const [flowInstance, setFlowInstance] = useState<ReactFlowInstance | null>(null);
+  const tela = useRef<HTMLDivElement>(null);
+
+  // ── Il disegno discende dai passi: qui si aggiungono solo misure, posizioni a schermo e selezione ──
+  const [rfNodes, setRfNodes, onNodesChange] = useNodesState<Node>([]);
+  const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const scegliPartenza = useCallback(() => setPannello({ tipo: "partenza" }), []);
+  const [arcoScelto, setArcoScelto] = useState<string | null>(null);
+  const disegno = useMemo(
+    () => (letto ? disegna(grafo, { onAddStep: setArcoScelto, onOpenCatalog: scegliPartenza }) : null),
+    [letto, grafo, scegliPartenza],
+  );
+  // Il «+» dà solo il nome dell'arco: il punto si legge dal disegno di adesso.
+  if (arcoScelto) {
+    const arco = disegno?.edges.find((e) => e.id === arcoScelto);
+    setArcoScelto(null);
+    if (arco) setPannello({ tipo: "aggiungi", punto: puntoDellArco(grafo, arco) });
   }
-  const [rfEdges, setRfEdges, onEdgesChange] = useEdgesState([]);
-  const reactFlowWrapper = useRef<HTMLDivElement>(null);
-  const [reactFlowInstance, setReactFlowInstance] = useState<any>(null);
-  const initializedRef = useRef(false);
-  // Posizioni e config NON fanno parte della chiave: il drag resta libero.
-  const topologyKey = useMemo(() => JSON.stringify([
-    flowId,
-    rfNodes.filter((n) => n.type !== "note").map((n) => [n.id, n.type, Boolean(n.data?.isEmpty)]).sort(),
-    rfEdges.map((e) => [e.id, e.source, e.sourceHandle, e.target, e.targetHandle]).sort(),
-  ]), [flowId, rfNodes, rfEdges]);
-  const simulationKey = useMemo(()=>testDialogOpen || simulation
-    ? JSON.stringify([topologyKey,rfNodes.map(n=>n.data),rfEdges.map(e=>e.label)])
-    : "", [testDialogOpen,simulation,topologyKey,rfNodes,rfEdges]);
-  const overlay = simulation?.key===simulationKey ? simulation.path : undefined;
-  const visual = useMemo(()=>{
-    if(!overlay)return {nodes:rfNodes,edges:rfEdges};
-    const byId=new Map(overlay.map(step=>[step.nodeId,step]));
+  const disegnoPrima = useRef<Node[]>([]);
+  useEffect(() => {
+    if (!disegno) return;
+    const prima = disegnoPrima.current;
+    disegnoPrima.current = disegno.nodes;
+    setRfNodes((ora) => fondi(ora, prima, disegno.nodes));
+    setRfEdges(disegno.edges);
+  }, [disegno, setRfNodes, setRfEdges]);
+
+  const scelto = pannello?.tipo === "passo" ? disegno?.nodes.find((n) => n.id === pannello.id) ?? null : null;
+  const partenze = useMemo(() => passi.filter((n) => n.node_type === "trigger"), [passi]);
+  const triggerItemId = idVoce(partenze.find((n) => idVoce(n.config_json))?.config_json) ?? undefined;
+
+  // ── Cosa manca, cosa fa ogni passo, la frase intera ──
+  const errori = useMemo(() => controllaFlusso(grafo, tr), [grafo, tr]);
+  const bloccanti = useMemo(() => errori.filter((e) => e.tipo === "errore"), [errori]);
+  const frase = useMemo(() => leggiAutomazione(passi, collegamenti, tr), [passi, collegamenti, tr]);
+  const inPiu = useMemo(() => new Map(passi.map((n) => {
+    const suoi = errori.filter((e) => e.nodeId === n.id);
+    const primo = suoi.find((e) => e.tipo === "errore") ?? suoi[0];
+    return [n.id, { riassunto: riassuntoPasso(n, tr), hasError: primo?.tipo === "errore", hasWarning: primo?.tipo === "avviso", validationMessage: primo?.messaggio }];
+  })), [passi, errori, tr]);
+  const nomePasso = useCallback((id: string | null) => {
+    const n = passi.find((p) => p.id === id);
+    if (!n) return null;
+    const voce = idVoce(n.config_json) ?? "";
+    return nomeScelto(voce, n.label) ?? tr(nomeVoce(voce));
+  }, [passi, tr]);
+
+  const percorso = simulazione?.grafo === grafo ? simulazione.path : undefined;
+  const sceltoId = pannello?.tipo === "passo" ? pannello.id : undefined;
+  const visual = useMemo(() => {
+    const perId = percorso && new Map(percorso.map((s) => [s.nodeId, s]));
     return {
-      nodes:rfNodes.map(node=>{
-        const step=byId.get(node.id);
-        const color=step?.status==="blocked"?"#dc2626":step?.status==="unverified"?"#d97706":"#2563eb";
-        return {...node,style:{...node.style,...(!step||step.status==="skipped"?{opacity:0.38}:{outline:"3px solid "+color,outlineOffset:4,borderRadius:12})}};
+      nodes: rfNodes.map((n) => {
+        const passo = perId?.get(n.id);
+        const colore = passo?.status === "blocked" ? "#dc2626" : passo?.status === "unverified" ? "#ea580c" : "#2563eb";
+        return {
+          ...n,
+          selected: n.selected || n.id === sceltoId,
+          ariaLabel: nomePasso(n.id) ?? undefined,
+          data: inPiu.has(n.id) ? { ...n.data, ...inPiu.get(n.id) } : n.data,
+          ...(perId ? { style: { ...n.style, ...(!passo || passo.status === "skipped" ? { opacity: 0.38 } : { outline: `3px solid ${colore}`, outlineOffset: 4, borderRadius: 12 }) } } : {}),
+        };
       }),
-      edges:rfEdges.map(edge=>byId.get(edge.source)?.targets?.includes(edge.target)
-        ? {...edge,style:{...edge.style,stroke:"#2563eb",strokeWidth:3}} : {...edge,style:{...edge.style,opacity:0.22}}),
+      edges: !perId ? rfEdges : rfEdges.map((e) => ({
+        ...e, style: { ...e.style, ...(perId.get(e.source)?.targets?.includes(e.target) ? { stroke: "#2563eb", strokeWidth: 3 } : { opacity: 0.22 }) },
+      })),
     };
-  },[overlay,rfNodes,rfEdges]);
+  }, [percorso, rfNodes, rfEdges, inPiu, sceltoId, nomePasso]);
+
+  // Le posizioni non fanno parte della chiave: chi trascina un passo lo lascia dove vuole.
+  const topologyKey = useMemo(() => JSON.stringify([
+    rfNodes.filter((n) => n.type !== "note").map((n) => [n.id, n.type]).sort(),
+    rfEdges.map((e) => [e.id, e.source, e.sourceHandle, e.target]).sort(),
+  ]), [rfNodes, rfEdges]);
   const applyVisualLayout = useCallback((positions: Record<string, { x: number; y: number }>) => {
-    setRfNodes((nds) => nds.map((n) => positions[n.id] ? { ...n, position: positions[n.id] } : n));
+    setRfNodes((nds) => nds.map((n) => (positions[n.id] ? { ...n, position: positions[n.id] } : n)));
   }, [setRfNodes]);
 
-  // Open catalog panel with context filtering
-  const openCatalog = useCallback((tab?: "trigger" | "action" | "condition") => {
-    const ctx = tab === "trigger" ? "trigger" : "action";
-    setPendingInsertEdgeId(null);
-    setCatalogContext(ctx);
-    setRightPanelOpen(true);
-    setRightPanelMode("catalog");
-    setSelectedNodeId(null);
-    if (tab) setCatalogTab(tab);
-  }, []);
-
-  // Open catalog for edge insertion (tracks which edge was clicked)
-  const openCatalogForEdge = useCallback((edgeId: string) => {
-    openCatalog("action");
-    setPendingInsertEdgeId(edgeId);
-  }, [openCatalog]);
-
-
-  // Scaffold "Fine" (function declaration: hoisted, usata dagli effect sopra).
-  // Due garanzie:
-  //  1. Gli archi salvati in DB verso un nodo Fine mai materializzato (il nodo
-  //     end non viene persistito) vengono resi renderizzabili ricreando il
-  //     nodo end con lo STESSO id — senza, ReactFlow scartava l'arco e il "+"
-  //     spariva sotto l'ultimo passo.
-  //  2. Ogni nodo foglia (nessun arco uscente) riceve un arco visivo
-  //     tratteggiato verso un nodo Fine condiviso: il "+" c'è SEMPRE.
-  function withEndScaffold(nodes: Node[], edges: Edge[]): { nodes: Node[]; edges: Edge[] } {
-    const outNodes = [...nodes];
-    const outEdges = [...edges];
-    const nodeIds = new Set(outNodes.map((n) => n.id));
-
-    for (const e of outEdges) {
-      if (!nodeIds.has(e.target) && nodeIds.has(e.source)) {
-        const src = outNodes.find((n) => n.id === e.source);
-        outNodes.push({
-          id: e.target,
-          type: "end",
-          position: { x: (src?.position?.x ?? 300) + 60, y: (src?.position?.y ?? 200) + 180 },
-          data: { label: "Fine", nodeType: "end" },
-        });
-        nodeIds.add(e.target);
-      }
-    }
-
-    const leaves = outNodes.filter(
-      (n) => n.type !== "end" && n.type !== "note" && !n.data?.isEmpty && !outEdges.some((e) => e.source === n.id),
-    );
-    if (leaves.length > 0) {
-      let endNode = outNodes.find((n) => n.type === "end");
-      if (!endNode) {
-        const maxY = Math.max(...leaves.map((n) => n.position?.y ?? 0));
-        const anchor = leaves.find((n) => (n.position?.y ?? 0) === maxY) ?? leaves[0];
-        endNode = {
-          id: "visual-end",
-          type: "end",
-          position: { x: (anchor.position?.x ?? 300) + 60, y: maxY + 180 },
-          data: { label: "Fine", nodeType: "end" },
-        };
-        outNodes.push(endNode);
-      }
-      for (const leaf of leaves) {
-        outEdges.push({
-          id: `visual-fine-${leaf.id}`,
-          source: leaf.id,
-          target: endNode.id,
-          type: "addStep",
-          animated: false,
-          style: { strokeWidth: 1.5, strokeDasharray: "6 3" },
-          data: { onAddStep: (eid: string) => openCatalogForEdge(eid) },
-        });
-      }
-    }
-    return { nodes: outNodes, edges: outEdges };
-  }
-
-
-  // Reset initialized flag when flowId changes (e.g. /nuova → /{realId})
-  useEffect(() => { initializedRef.current = false; }, [flowId]);
-  // Reset creation guard on route change
-  useEffect(() => { if (!isNewFlowRoute) creationAttemptedRef.current = false; }, [isNewFlowRoute]);
-
-  // Sync DB → ReactFlow (only on initial load).
-  // Si aspetta che TUTTE le query siano finite (`!isLoading`) e si legge dai DATI
-  // GREZZI `dbNodes`/`dbConnections` (non dagli state `nodes`/`connections`, che si
-  // sincronizzano un render dopo). Così nodi ED edge vengono disegnati insieme: senza
-  // questo, una race disegnava i nodi ma con `connections` ancora vuoto → niente linee.
+  // ── Gesti sui passi ──
+  const avviso = useRef<string | number | undefined>(undefined);
+  const cambia = useCallback((g: Grafo, gesto?: string) => {
+    if (avviso.current !== undefined) { toast.dismiss(avviso.current); avviso.current = undefined; }
+    applica({ nodes: g.nodes, connections: g.connections }, gesto);
+  }, [applica]);
+  const apriPasso = useCallback((id: string) => {
+    setRfNodes((nds) => nds.map((n) => (n.selected && n.id !== id ? { ...n, selected: false } : n)));
+    setPannello({ tipo: "passo", id });
+  }, [setRfNodes]);
+  // Il pannello non deve coprire il passo che si sta compilando: se serve, il disegno si scosta quanto basta.
+  const inPannello = pannello?.tipo === "passo" ? pannello.id : undefined;
   useEffect(() => {
-    if (initializedRef.current) return;
-    // Disabled queries are not loading while authentication/company context restores.
-    // Do not lock an empty canvas before those queries have actually run.
-    if (!effectiveCompany?.id || !user?.id || isLoading) return;
-    if (builder.dbNodes.length > 0 || builder.dbConnections.length > 0) {
-      const rfNodesData = nodesToReactFlow(builder.dbNodes);
-      // Inject onOpenCatalog on empty triggers
-      const mappedNodes = rfNodesData.map(n => {
-        if (n.type === "trigger" && !n.data?.itemId) {
-          return { ...n, data: { ...n.data, onOpenCatalog: () => openCatalog("trigger") } };
-        }
-        if (n.type === "trigger" && n.data?.itemId) {
-          return { ...n, data: { ...n.data, onAddTrigger: () => openCatalog("trigger") } };
-        }
-        return n;
-      });
-      // Inject onAddStep callback into all edges loaded from DB
-      const rfEdgesData = connectionsToEdges(builder.dbConnections);
-      const mappedEdges = rfEdgesData.map(e => ({
-        ...e,
-        data: { ...e.data, onAddStep: (edgeId: string) => openCatalogForEdge(edgeId) },
-      }));
-      // Scaffold "Fine": senza, l'ultimo nodo del flusso non ha l'arco col
-      // "+" e non si può aggiungere nulla in coda (bug segnalato).
-      const scaffolded = withEndScaffold(mappedNodes, mappedEdges);
-      const entry = withTriggerScaffold(scaffolded.nodes, scaffolded.edges, () => openCatalog("trigger"), openCatalogForEdge);
-      setRfNodes(entry.nodes);
-      setRfEdges(entry.edges);
-      initializedRef.current = true;
-    } else if (builder.remoteEmpty && (flowId || isNewFlowRoute)) {
-      // Empty canvas placeholder: trigger + end node.
-      // Si usa `remoteEmpty` (derivato dai DATI GREZZI della query) e NON
-      // `builder.nodes.length === 0`: lo state `nodes` si sincronizza un render
-      // dopo che `isLoading` diventa false, e quella finestra faceva scattare il
-      // placeholder (con lock permanente) su flussi che in realtà hanno nodi.
-      const triggerId = "placeholder-trigger";
-      const endId = "placeholder-end";
-      setRfNodes([
-        {
-          id: triggerId,
-          type: "trigger",
-          position: { x: 300, y: 80 },
-          data: { label: "Scegli da cosa parte", isEmpty: true, nodeType: "trigger", onOpenCatalog: () => openCatalog("trigger") },
-        },
-        {
-          id: endId,
-          type: "end",
-          position: { x: 300, y: 300 },
-          data: { label: "Fine", nodeType: "end" },
-        },
-      ]);
-      setRfEdges([
-        {
-          id: "e-placeholder",
-          source: triggerId,
-          target: endId,
-          type: "addStep",
-          animated: false,
-          style: { strokeWidth: 1.5, strokeDasharray: "6 3" },
-          data: { onAddStep: (edgeId: string) => openCatalogForEdge(edgeId) },
-        },
-      ]);
-      initializedRef.current = true;
-    }
-  }, [builder.dbNodes, builder.dbConnections, builder.remoteEmpty, setRfNodes, setRfEdges, flowId, isNewFlowRoute, isLoading, effectiveCompany?.id, user?.id]);
+    if (!inPannello || !flowInstance) return;
+    const attesa = window.setTimeout(() => {
+      const scheda = tela.current?.querySelector(`.react-flow__node[data-id="${CSS.escape(inPannello)}"]`)?.getBoundingClientRect();
+      const lato = document.getElementById("pannello-passo")?.getBoundingClientRect();
+      const area = tela.current?.getBoundingClientRect();
+      if (!scheda?.width || !lato || !area) return;
+      const destra = Math.min(area.right, lato.left) - 16;
+      const manca = scheda.right > destra ? destra - scheda.right : scheda.left < area.left + 16 ? area.left + 16 - scheda.left : 0;
+      const v = flowInstance.getViewport();
+      if (manca) void flowInstance.setViewport({ ...v, x: v.x + manca }, { duration: 200 });
+    }, 80);
+    return () => window.clearTimeout(attesa);
+  }, [inPannello, flowInstance]);
+  const vaiAlPasso = useCallback((id: string) => {
+    setActiveTab("builder");
+    apriPasso(id);
+    void flowInstance?.fitView({ nodes: [{ id }], duration: 300, maxZoom: 1, padding: 0.8 });
+  }, [apriPasso, flowInstance]);
 
-  // Undo/Redo → risincronizza il canvas dal mirror del hook. Il mirror
-  // (builder.nodes/connections) è ciò che "Salva" persiste: senza questo
-  // resync Ctrl+Z non cambiava nulla a schermo ma il salvataggio scriveva
-  // comunque lo stato rollbackato → perdita dati silenziosa. I nodi solo
-  // visivi (Fine, trigger placeholder) e i loro archi non vivono nel mirror:
-  // si preservano dal canvas corrente finché i loro estremi esistono ancora.
-  useEffect(() => {
-    if (builder.revision === 0) return;
-    const rebuilt = nodesToReactFlow(builder.nodes).map((n) => {
-      if (n.type === "trigger" && !n.data?.itemId) {
-        return { ...n, data: { ...n.data, onOpenCatalog: () => openCatalog("trigger") } };
-      }
-      if (n.type === "trigger" && n.data?.itemId) {
-        return { ...n, data: { ...n.data, onAddTrigger: () => openCatalog("trigger") } };
-      }
-      return n;
+  const aggiungi = useCallback((item: CatalogItem, punto: Punto | null, dove?: { x: number; y: number }) => {
+    if (!flowId || !companyId || !user) { toast.error(tr("L'automazione non è ancora pronta: riprova fra un attimo.")); return; }
+    const adesso = new Date().toISOString();
+    const config: Record<string, unknown> = { item_id: item.id, ...datiDellaPartenza(item.id, triggerItemId), ...seedConfigDefaults(item.id) };
+    if (item.kind === "note") config.note_text = "";
+    const nuovo: AutomationNode = {
+      id: crypto.randomUUID(), flow_id: flowId, company_id: companyId,
+      node_type: ["trigger", "condition", "delay", "goal", "split"].includes(item.kind) ? item.kind as AutomationNode["node_type"] : "action",
+      position_x: Math.round(dove?.x ?? 300), position_y: Math.round(dove?.y ?? 80),
+      config_json: config, label: item.label, created_at: adesso, updated_at: adesso,
+    };
+    if (item.kind === "note") cambia({ ...grafo, nodes: [...grafo.nodes, nuovo] });
+    else if (item.kind === "trigger") cambia(aggiungiPartenza(grafo, nuovo, ctx));
+    else cambia(inserisci(grafo, punto ?? inFondo(grafo), nuovo, ctx));
+    apriPasso(nuovo.id);
+  }, [flowId, companyId, user, triggerItemId, grafo, ctx, cambia, apriPasso, tr]);
+
+  const aggiornaPasso = useCallback((id: string, dati: Record<string, any>) => {
+    const pulito = Object.fromEntries(Object.entries(dati).filter(([k]) => !SOLO_DISEGNO.includes(k)));
+    const prima = passi.find((n) => n.id === id);
+    if (!prima) return;
+    const config = prima.config_json ?? {};
+    const toccati = Object.keys(pulito).filter((k) => pulito[k] !== (k === "label" ? prima.label : config[k]) && !["itemId", "nodeType", "dbNodeId"].includes(k));
+    cambia({
+      ...grafo,
+      nodes: passi.map((n) => (n.id === id ? { ...n, config_json: { item_id: pulito.itemId, ...pulito }, label: pulito.label ?? null } : n)),
+    }, `${id}:${toccati.join()}`);
+  }, [grafo, passi, cambia]);
+
+  const elimina = useCallback((ids: string[]) => {
+    const veri = ids.filter((id) => passi.some((n) => n.id === id));
+    if (!veri.length) return;
+    let staccati = 0;
+    let g: Grafo = grafo;
+    for (const id of veri) { const r = togli(g, id, ctx); staccati += r.staccati; g = r; }
+    cambia(g);
+    setPannello(null);
+    avviso.current = toast(veri.length > 1 ? tr("{n} passi eliminati", { n: veri.length }) : tr("Passo eliminato"), {
+      description: staccati ? tr("Aveva più strade: i passi che stavano sotto sono rimasti staccati. Collegali dove servono.") : undefined,
+      action: { label: tr("Annulla"), onClick: () => undo() },
+      duration: 8000,
     });
-    const rebuiltIds = new Set(rebuilt.map((n) => n.id));
-    const visualOnlyNodes = rfNodes.filter(
-      (n) => !rebuiltIds.has(n.id) && (n.type === "end" || Boolean(n.data?.isEmpty))
-    );
-    const allIds = new Set([...rebuilt, ...visualOnlyNodes].map((n) => n.id));
-    const mirrorEdgeIds = new Set(builder.connections.map((c) => c.id));
-    const rebuiltEdges = connectionsToEdges(builder.connections)
-      .filter((e) => allIds.has(e.source) && allIds.has(e.target))
-      .map((e) => ({ ...e, data: { ...e.data, onAddStep: (edgeId: string) => openCatalogForEdge(edgeId) } }));
-    const visualOnlyEdges = rfEdges.filter(
-      (e) => !mirrorEdgeIds.has(e.id) && allIds.has(e.source) && allIds.has(e.target)
-        && (e.id.startsWith("visual-") || visualOnlyNodes.some(n => n.id === e.source || n.id === e.target))
-    );
-    const ends = withEndScaffold([...rebuilt, ...visualOnlyNodes], [...rebuiltEdges, ...visualOnlyEdges]);
-    const rebuiltScaffolded = withTriggerScaffold(ends.nodes, ends.edges, () => openCatalog("trigger"), openCatalogForEdge);
-    setRfNodes(rebuiltScaffolded.nodes);
-    setRfEdges(rebuiltScaffolded.edges);
-    // Solo `revision` nelle deps: rfNodes/rfEdges cambiano ad ogni resync e
-    // rimetterli qui creerebbe un loop; servono solo come snapshot corrente.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [builder.revision]);
+  }, [passi, grafo, ctx, cambia, undo, tr]);
 
-  // Deleting the last trigger (keyboard or config panel) must leave an accessible entry card.
-  useEffect(() => {
-    if (!initializedRef.current || !rfNodes.length || isLoading) return;
-    const entry = withTriggerScaffold(rfNodes, rfEdges, () => openCatalog("trigger"), openCatalogForEdge);
-    if (entry.nodes !== rfNodes) setRfNodes(entry.nodes);
-    if (entry.edges !== rfEdges) setRfEdges(entry.edges);
-    // Topology only: moving a card or editing its config must not reset the graph.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [topologyKey]);
-
-  // Il riordino visivo vive dentro ReactFlow (FlowAutoLayout), dove sono
-  // disponibili le misure effettive. Nessun timer basato sul caricamento DB.
-
-  // Create flow if new
-  useEffect(() => {
-    if (isNewFlowRoute && effectiveCompany && user && !createFlowMutation.isPending && !createFlowMutation.data && !creationAttemptedRef.current) {
-      creationAttemptedRef.current = true;
-      createFlowMutation.mutate("Nuova Automazione", {
-        onSuccess: (data) => {
-          // Detect current path prefix for admin vs company
-          const prefix = window.location.pathname.startsWith("/admin") ? "/admin" : "/azienda";
-          const panelParam = searchParams.get("panel") || searchParams.get("mode");
-          navigate(`${prefix}/marketing/automazioni/${data.id}${panelParam === "ai" ? "?panel=ai" : ""}`, { replace: true });
-        },
-      });
+  // Canc e Backspace passano dagli stessi gesti del pannello: il disegno si aggiorna di conseguenza.
+  const primaDiEliminare = useCallback(async ({ nodes, edges }: { nodes: Node[]; edges: Edge[] }) => {
+    if (nodes.length) elimina(nodes.map((n) => n.id));
+    else {
+      const via = new Set(edges.map((e) => e.id));
+      if (collegamenti.some((c) => via.has(c.id))) cambia({ ...grafo, connections: collegamenti.filter((c) => !via.has(c.id)) });
     }
-  }, [isNewFlowRoute, effectiveCompany, user, searchParams, createFlowMutation, navigate]);
+    return false;
+  }, [elimina, collegamenti, grafo, cambia]);
 
-  // Handle connect
-  const onConnect: OnConnect = useCallback(
-    (params: Connection) => {
-      if (!params.source || !params.target) return;
-      if (params.source === params.target) return;
+  const collega = useCallback(({ source, target, sourceHandle }: Connection) => {
+    const da = passi.find((n) => n.id === source), a = passi.find((n) => n.id === target);
+    if (!da || !a || da === a || eNota(da) || eNota(a)) return;
+    if (a.node_type === "trigger") { toast.error(tr("Niente può stare prima della partenza.")); return; }
+    if (connectionCreatesCycle(collegamenti.map((c) => ({ source: c.from_node_id, target: c.to_node_id })), da.id, a.id)) {
+      toast.error(tr("Questo collegamento tornerebbe a un passo precedente e ripeterebbe le azioni."));
+      return;
+    }
+    const ramo = /^split_(\d)$/.exec(sourceHandle ?? "")?.[1];
+    const etichetta = sourceHandle === "yes" ? "Sì" : sourceHandle === "no" ? "No" : ramo ? ramiSplit(da.config_json)[Number(ramo)] ?? null : null;
+    if (collegamenti.some((c) => c.from_node_id === da.id && c.to_node_id === a.id && (c.label ?? null) === etichetta)) return;
+    cambia({ ...grafo, connections: [...collegamenti, { id: crypto.randomUUID(), ...{ flow_id: ctx.flowId, company_id: ctx.companyId }, from_node_id: da.id, to_node_id: a.id, label: etichetta, created_at: new Date().toISOString() }] });
+  }, [passi, collegamenti, grafo, ctx, cambia, tr]);
 
-      const sourceNode = rfNodes.find((n) => n.id === params.source);
-      const targetNode = rfNodes.find((n) => n.id === params.target);
+  const spostaA = useCallback((posizioni: Record<string, { x: number; y: number }>) => {
+    const nodes = passi.map((n) => {
+      const p = posizioni[n.id];
+      const x = p ? Math.round(p.x) : n.position_x, y = p ? Math.round(p.y) : n.position_y;
+      return x === n.position_x && y === n.position_y ? n : { ...n, position_x: x, position_y: y };
+    });
+    // «Fine» si trascina ma non si salva: muoverlo non lascia modifiche da salvare.
+    if (nodes.some((n, i) => n !== passi[i])) cambia({ ...grafo, nodes });
+  }, [grafo, passi, cambia]);
 
-      if (sourceNode?.type === "note" || targetNode?.type === "note") return;
-      if (targetNode?.type === "trigger") {
-        uiToast({ title: tr("Connessione non valida"), description: tr("Niente può stare prima della partenza."), variant: "destructive" });
-        return;
-      }
-      if (connectionCreatesCycle(rfEdges, params.source, params.target)) {
-        uiToast({ title: tr("Connessione circolare"), description: tr("Questo collegamento tornerebbe a un passo precedente e ripeterebbe le azioni."), variant: "destructive" });
-        return;
-      }
-
-      const newEdge: Edge = {
-        id: crypto.randomUUID(),
-        source: params.source,
-        target: params.target,
-        sourceHandle: params.sourceHandle ?? undefined,
-        targetHandle: params.targetHandle ?? undefined,
-        type: "addStep",
-        animated: false,
-        style: { strokeWidth: 2 },
-        data: { onAddStep: (edgeId: string) => openCatalogForEdge(edgeId) },
-        // Label di ramo: il motore li normalizza (Sì/yes, No/no) — per gli
-        // split l'handle split_N diventa la lettera del ramo: split_0 "A",
-        // split_1 "B", split_2 "C"… (senza label il motore seguiva TUTTI i rami,
-        // e prima dal terzo in poi l'arco nasceva senza nome).
-        label: params.sourceHandle === "yes" ? "Sì"
-          : params.sourceHandle === "no" ? "No"
-          : /^split_[0-4]$/.test(params.sourceHandle ?? "")
-            ? String.fromCharCode(65 + Number((params.sourceHandle as string).slice(6)))
-          : undefined,
-      };
-      setRfEdges((eds) => addEdge(newEdge, eds));
-      if (flowId && effectiveCompany) {
-        addConnection({
-          id: newEdge.id, flow_id: flowId, company_id: effectiveCompany.id,
-          from_node_id: params.source, to_node_id: params.target,
-          label: (newEdge.label as string) ?? null, created_at: new Date().toISOString(),
-        });
-      }
-    },
-    [flowId, effectiveCompany, setRfEdges, addConnection, rfNodes, rfEdges, uiToast]
-  );
-
-  const onNodesDelete = useCallback(
-    (deletedNodes: Node[]) => {
-      // Protect end nodes from deletion
-      const safeDeletions = deletedNodes.filter((n) => n.type !== "end");
-      if (safeDeletions.length < deletedNodes.length) {
-        toast.info(tr("Il nodo Fine non può essere eliminato."));
-      }
-      for (const node of safeDeletions) removeNode(node.id);
-      setSelectedNodeId((prev) => safeDeletions.some((n) => n.id === prev) ? null : prev);
-    },
-    [removeNode]
-  );
-
-  const onEdgesDelete = useCallback(
-    (deletedEdges: Edge[]) => { for (const edge of deletedEdges) removeConnection(edge.id); },
-    [removeConnection]
-  );
-
-  // Handle drop from right panel catalog
-  const onDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "move";
-  }, []);
-
-  const addNodeFromItem = useCallback(
-    (item: CatalogItem, position?: { x: number; y: number }) => {
-      if (!flowId || !effectiveCompany || !user) {
-        toast.error(tr("Impossibile aggiungere il nodo: il flusso non è ancora pronto."));
-        return;
-      }
-
-      // If selecting a trigger and there's a placeholder trigger, replace it
-      if (item.kind === "trigger") {
-        const placeholder = rfNodes.find((n) => n.type === "trigger" && n.data?.isEmpty);
-        if (placeholder) {
-          const newNodeId = crypto.randomUUID();
-          setRfNodes((nds) =>
-            nds.map((n) =>
-              n.id === placeholder.id
-                ? {
-                    ...n,
-                    id: newNodeId,
-                    data: {
-                      label: item.label,
-                      nodeType: "trigger",
-                      itemId: item.id,
-                      dbNodeId: newNodeId,
-                      ...seedConfigDefaults(item.id),
-                      onAddTrigger: () => openCatalog("trigger"),
-                    },
-                  }
-                : n
-            )
-          );
-          // Update edges that referenced the placeholder
-          const entryEdges = rfEdges.filter(e => e.source === placeholder.id).map(e => ({ ...e, id: crypto.randomUUID(), source: newNodeId }));
-          setRfEdges(eds => [...eds.filter(e => e.source !== placeholder.id && e.target !== placeholder.id), ...entryEdges]);
-          addNode({
-            id: newNodeId, flow_id: flowId, company_id: effectiveCompany.id,
-            node_type: "trigger",
-            position_x: Math.round(placeholder.position.x), position_y: Math.round(placeholder.position.y),
-            config_json: { item_id: item.id, ...seedConfigDefaults(item.id) },
-            label: item.label, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-          });
-          // Persist real entry connections too; otherwise they disappear on save/reload.
-          for (const edge of entryEdges) {
-            if (!rfNodes.some(n => n.id === edge.target && n.type !== "end" && !n.data?.isEmpty)) continue;
-            addConnection({ id: edge.id, flow_id: flowId, company_id: effectiveCompany.id,
-              from_node_id: newNodeId, to_node_id: edge.target, label: (edge.label as string) ?? null, created_at: new Date().toISOString() });
-          }
-          // Auto-open config for the new trigger
-          setSelectedNodeId(newNodeId);
-          setRightPanelMode("config");
-          return;
-        }
-      }
-
-      // If adding extra trigger (no placeholder), align horizontally
-      if (item.kind === "trigger") {
-        const existingTriggers = rfNodes.filter((n) => n.type === "trigger");
-        const firstTrigger = existingTriggers[0];
-        const baseY = firstTrigger?.position.y ?? 100;
-        const offsetX = existingTriggers.length * 280;
-        const pos = position ?? { x: 300 + offsetX, y: baseY };
-        const newNodeId = crypto.randomUUID();
-        const rfNode: Node = {
-          id: newNodeId,
-          type: "trigger",
-          position: pos,
-          data: { label: item.label, nodeType: "trigger", itemId: item.id, dbNodeId: newNodeId, ...seedConfigDefaults(item.id), onAddTrigger: () => openCatalog("trigger") },
-        };
-        setRfNodes((nds) => [...nds, rfNode]);
-        // Connect to the first action or end node
-        const endNode = rfNodes.find((n) => n.type === "end");
-        const firstActionEdge = rfEdges.find((e) => e.source === existingTriggers[0]?.id);
-        const targetId = firstActionEdge?.target ?? triggerEntryTargets(rfNodes, rfEdges)[0]?.id ?? endNode?.id;
-        if (targetId) {
-          const edgeId = crypto.randomUUID();
-          const newEdge: Edge = {
-            id: edgeId,
-            source: newNodeId,
-            target: targetId,
-            type: "addStep",
-            animated: false,
-            style: { strokeWidth: 2 },
-            data: { onAddStep: (eid: string) => openCatalogForEdge(eid) },
-          };
-          setRfEdges((eds) => [...eds, newEdge]);
-          if (flowId && effectiveCompany) {
-            addConnection({
-              id: edgeId, flow_id: flowId, company_id: effectiveCompany.id,
-              from_node_id: newNodeId, to_node_id: targetId,
-              label: null, created_at: new Date().toISOString(),
-            });
-          }
-        }
-        addNode({
-          id: newNodeId, flow_id: flowId, company_id: effectiveCompany.id,
-          node_type: "trigger",
-          position_x: Math.round(pos.x), position_y: Math.round(pos.y),
-          config_json: { item_id: item.id, ...seedConfigDefaults(item.id) },
-          label: item.label, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-        });
-        // Auto-open config for the new trigger
-        setSelectedNodeId(newNodeId);
-        setRightPanelMode("config");
-        return;
-      }
-
-      const pos = position ?? { x: 300 + Math.random() * 100, y: 200 + rfNodes.length * 120 };
-      const newNodeId = crypto.randomUUID();
-      const rfNode: Node = {
-        id: newNodeId,
-        type: item.kind,
-        position: pos,
-        data: {
-          label: item.label,
-          nodeType: item.kind === "condition" ? "condition" : item.kind === "delay" ? "delay" : item.kind === "goal" ? "goal" : item.kind === "split" ? "split" : "action",
-          itemId: item.id,
-          dbNodeId: newNodeId,
-          ...seedConfigDefaults(item.id),
-          ...(item.kind === "note" ? { note_text: "" } : {}),
-        },
-      };
-
-      setRfNodes((nds) => [...nds, rfNode]);
-      addNode({
-        id: newNodeId, flow_id: flowId, company_id: effectiveCompany.id,
-        node_type: rfNode.data.nodeType as any,
-        position_x: Math.round(pos.x), position_y: Math.round(pos.y),
-        config_json: { item_id: item.id, ...seedConfigDefaults(item.id), ...(item.kind === "note" ? { note_text: "" } : {}) },
-        label: item.label, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-      });
-
-      // Auto-connessione: niente nodi orfani. Il nuovo nodo (non-nota) viene
-      // inserito nel flusso appena prima del nodo "Fine".
-      if (item.kind !== "note") {
-        const endNode = rfNodes.find((n) => n.type === "end");
-        const edgeToEnd = endNode ? rfEdges.find((e) => e.target === endNode.id) : undefined;
-        const mkEdge = (source: string, target: string): Edge => ({
-          id: crypto.randomUUID(), source, target, type: "addStep", animated: false,
-          style: { strokeWidth: 2 }, data: { onAddStep: (eid: string) => openCatalogForEdge(eid) },
-        });
-        const persist = (e: Edge) => {
-          if (flowId && effectiveCompany) addConnection({
-            id: e.id, flow_id: flowId, company_id: effectiveCompany.id,
-            from_node_id: e.source, to_node_id: e.target, label: typeof e.label === "string" ? e.label : null, created_at: new Date().toISOString(),
-          });
-        };
-        // I nodi "Fine" sono SOLO visivi (non nel mirror/DB): un arco verso di
-        // loro non va persistito — al reload lo scaffold lo rigenera da solo.
-        const isMirrorNode = (id: string) => builder.nodes.some((n) => n.id === id);
-        if (edgeToEnd) {
-          // sorgente → nuovo → Fine (sostituisce sorgente → Fine)
-          const e1 = insertedStepIncomingEdge(edgeToEnd, crypto.randomUUID(), newNodeId);
-          const e2 = mkEdge(newNodeId, edgeToEnd.target);
-          setRfEdges((eds) => [...eds.filter((e) => e.id !== edgeToEnd.id), e1, e2]);
-          removeConnection(edgeToEnd.id);
-          persist(e1);
-          if (isMirrorNode(edgeToEnd.target)) persist(e2);
-        } else {
-          // nessun arco verso Fine: collega da un nodo "foglia" (senza archi uscenti) al nuovo, e nuovo → Fine
-          const leaf = rfNodes.find((n) => n.type !== "end" && n.type !== "note" && !rfEdges.some((e) => e.source === n.id))
-            ?? rfNodes.find((n) => n.type === "trigger");
-          if (leaf) { const e1 = mkEdge(leaf.id, newNodeId); setRfEdges((eds) => [...eds, e1]); persist(e1); }
-          if (endNode) { const e2 = mkEdge(newNodeId, endNode.id); setRfEdges((eds) => [...eds, e2]); }
-        }
-      }
-
-      // Auto-open config for non-note nodes
-      if (item.kind !== "note") {
-        setSelectedNodeId(newNodeId);
-        setRightPanelOpen(true);
-        setRightPanelMode("config");
-      }
-    },
-    [flowId, effectiveCompany, user, setRfNodes, setRfEdges, addNode, addConnection, removeConnection, rfNodes, rfEdges, openCatalogForEdge]
-  );
-
-  // (spostato dopo addNodeFromItem: TS2448 used-before-declaration)
-  const onDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      const data = e.dataTransfer.getData("application/flow-node");
-      if (!data || !reactFlowInstance || !flowId || !effectiveCompany || !user) return;
-
-      const item: CatalogItem = JSON.parse(data);
-      const position = reactFlowInstance.screenToFlowPosition({ x: e.clientX, y: e.clientY });
-      addNodeFromItem(item, position);
-    },
-    // addNodeFromItem nelle deps: la closure stale ragionava su rfNodes/rfEdges
-    // del primo render → auto-connessioni sbagliate dal secondo drop in poi.
-    [reactFlowInstance, flowId, effectiveCompany, user, addNodeFromItem]
-  );
-
-  const handleSelectItem = useCallback(
-    (item: CatalogItem) => {
-      // If we have a pending edge insertion, insert node into that edge
-      if (pendingInsertEdgeId) {
-        const edge = rfEdges.find((e) => e.id === pendingInsertEdgeId);
-        if (edge && flowId && effectiveCompany && user) {
-          const sourceNode = rfNodes.find((n) => n.id === edge.source);
-          const targetNode = rfNodes.find((n) => n.id === edge.target);
-          if (sourceNode && targetNode) {
-            const midX = (sourceNode.position.x + targetNode.position.x) / 2;
-            const midY = (sourceNode.position.y + targetNode.position.y) / 2;
-
-            // Shift target node and all nodes below it down by 160px
-            const targetY = targetNode.position.y;
-            const shouldShift = (n: Node) =>
-              n.position.y >= targetY && n.id !== sourceNode.id && n.type !== "trigger";
-            setRfNodes((nds) =>
-              nds.map((n) => {
-                if (shouldShift(n)) {
-                  return { ...n, position: { ...n.position, y: n.position.y + 160 } };
-                }
-                return n;
-              })
-            );
-            // Lo shift va propagato anche al mirror: applicarlo solo a ReactFlow
-            // faceva salvare le posizioni VECCHIE → al reload i nodi tornavano
-            // sovrapposti. (I nodi solo-visivi non nel mirror vengono ignorati.)
-            const shiftedPositions: Record<string, { x: number; y: number }> = {};
-            for (const n of rfNodes) {
-              if (shouldShift(n)) shiftedPositions[n.id] = { x: n.position.x, y: n.position.y + 160 };
-            }
-            if (Object.keys(shiftedPositions).length > 0) updateNodePositions(shiftedPositions);
-
-            const newNodeId = crypto.randomUUID();
-            const pos = { x: sourceNode.position.x, y: midY };
-            const nodeType = item.kind === "condition" ? "condition" : item.kind === "delay" ? "delay" : item.kind === "goal" ? "goal" : item.kind === "split" ? "split" : "action";
-
-            const rfNode: Node = {
-              id: newNodeId,
-              type: item.kind,
-              position: pos,
-              data: { label: item.label, nodeType, itemId: item.id, dbNodeId: newNodeId, ...seedConfigDefaults(item.id) },
-            };
-
-            // Remove old edge, add node, add new edges
-            const edge1Id = crypto.randomUUID();
-            const edge2Id = crypto.randomUUID();
-            const makeEdge = (id: string, source: string, target: string, sourceHandle?: string, label?: string): Edge => ({
-              id,
-              source,
-              target,
-              sourceHandle,
-              type: "addStep",
-              animated: false,
-              style: { strokeWidth: 2 },
-              data: { onAddStep: (eid: string) => openCatalogForEdge(eid) },
-              label,
-            });
-            // Inserire sul "+" di un ramo deve conservarne anche l'uscita e
-            // l'etichetta: sono la stessa condizione, non un arco generico.
-            const incomingEdge = insertedStepIncomingEdge(edge, edge1Id, newNodeId);
-            const incomingLabel = typeof edge.label === "string" ? edge.label : null;
-
-            if (item.kind === "condition") {
-              // Condition node: "yes" branch goes to original target, "no" branch goes to a new End node
-              const endNodeId = crypto.randomUUID();
-              const edge3Id = crypto.randomUUID();
-              const endPos = { x: pos.x + 200, y: pos.y + 160 };
-
-              setRfEdges((eds) => [
-                ...eds.filter((e) => e.id !== pendingInsertEdgeId),
-                incomingEdge,
-                makeEdge(edge2Id, newNodeId, edge.target, "yes", "Sì"),
-                makeEdge(edge3Id, newNodeId, endNodeId, "no", "No"),
-              ]);
-              setRfNodes((nds) => [
-                ...nds,
-                rfNode,
-                {
-                  id: endNodeId,
-                  type: "end",
-                  position: endPos,
-                  data: { label: "Fine", nodeType: "end" },
-                },
-              ]);
-
-              removeConnection(pendingInsertEdgeId);
-              addConnection({
-                id: edge1Id, flow_id: flowId, company_id: effectiveCompany.id,
-                from_node_id: edge.source, to_node_id: newNodeId,
-                label: incomingLabel, created_at: new Date().toISOString(),
-              });
-              if (builder.nodes.some((n) => n.id === edge.target)) addConnection({
-                id: edge2Id, flow_id: flowId, company_id: effectiveCompany.id,
-                from_node_id: newNodeId, to_node_id: edge.target,
-                label: "Sì", created_at: new Date().toISOString(),
-              });
-            } else if (item.kind === "split") {
-              // Split A/B node: branch A goes to original target, branch B goes to new End node
-              const endNodeId = crypto.randomUUID();
-              const edge3Id = crypto.randomUUID();
-              const endPos = { x: pos.x + 200, y: pos.y + 160 };
-
-              setRfEdges((eds) => [
-                ...eds.filter((e) => e.id !== pendingInsertEdgeId),
-                incomingEdge,
-                makeEdge(edge2Id, newNodeId, edge.target, "split_0", "A: 50%"),
-                makeEdge(edge3Id, newNodeId, endNodeId, "split_1", "B: 50%"),
-              ]);
-              setRfNodes((nds) => [
-                ...nds,
-                rfNode,
-                {
-                  id: endNodeId,
-                  type: "end",
-                  position: endPos,
-                  data: { label: "Fine", nodeType: "end" },
-                },
-              ]);
-
-              removeConnection(pendingInsertEdgeId);
-              addConnection({
-                id: edge1Id, flow_id: flowId, company_id: effectiveCompany.id,
-                from_node_id: edge.source, to_node_id: newNodeId,
-                label: incomingLabel, created_at: new Date().toISOString(),
-              });
-              if (builder.nodes.some((n) => n.id === edge.target)) addConnection({
-                id: edge2Id, flow_id: flowId, company_id: effectiveCompany.id,
-                from_node_id: newNodeId, to_node_id: edge.target,
-                label: "A: 50%", created_at: new Date().toISOString(),
-              });
-            } else {
-              setRfEdges((eds) => [
-                ...eds.filter((e) => e.id !== pendingInsertEdgeId),
-                incomingEdge,
-                makeEdge(edge2Id, newNodeId, edge.target),
-              ]);
-              setRfNodes((nds) => [...nds, rfNode]);
-            }
-
-            // Persist node + edges (condition e split hanno già persistito le
-            // LORO connessioni etichettate sopra: ri-aggiungerle qui creava id
-            // duplicati → upsert Postgres in errore al salvataggio).
-            if (item.kind !== "condition") {
-              if (item.kind !== "split") removeConnection(pendingInsertEdgeId);
-              addNode({
-                id: newNodeId, flow_id: flowId, company_id: effectiveCompany.id,
-                node_type: nodeType as any,
-                position_x: Math.round(pos.x), position_y: Math.round(pos.y),
-                config_json: { item_id: item.id, ...seedConfigDefaults(item.id) },
-                label: item.label, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-              });
-              if (item.kind !== "split") {
-                addConnection({
-                  id: edge1Id, flow_id: flowId, company_id: effectiveCompany.id,
-                  from_node_id: edge.source, to_node_id: newNodeId,
-                  label: incomingLabel, created_at: new Date().toISOString(),
-                });
-                // Arco verso il nodo Fine visivo: NON persistere (il nodo end
-                // non esiste in DB; lo scaffold rigenera l'arco al reload).
-                if (builder.nodes.some((n) => n.id === edge.target)) addConnection({
-                  id: edge2Id, flow_id: flowId, company_id: effectiveCompany.id,
-                  from_node_id: newNodeId, to_node_id: edge.target,
-                  label: null, created_at: new Date().toISOString(),
-                });
-              }
-            } else {
-              // Condition node already persisted; just persist the main node
-              addNode({
-                id: newNodeId, flow_id: flowId, company_id: effectiveCompany.id,
-                node_type: nodeType as any,
-                position_x: Math.round(pos.x), position_y: Math.round(pos.y),
-                config_json: { item_id: item.id, ...seedConfigDefaults(item.id) },
-                label: item.label, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-              });
-            }
-
-            // Auto-open config for the inserted node
-            setSelectedNodeId(newNodeId);
-            setRightPanelMode("config");
-          }
-        }
-        setPendingInsertEdgeId(null);
-        return;
-      }
-
-      addNodeFromItem(item);
-    },
-    [addNodeFromItem, pendingInsertEdgeId, rfEdges, rfNodes, flowId, effectiveCompany, user, setRfNodes, setRfEdges, addNode, addConnection, removeConnection, updateNodePositions, openCatalogForEdge]
-  );
-
-  const onNodeDragStop = useCallback(
-    (_: any, node: Node) => {
-      updateNode(node.id, { position_x: Math.round(node.position.x), position_y: Math.round(node.position.y) });
-    },
-    [updateNode]
-  );
-
-  // Auto-layout "Riordina": ridispone i nodi in un layout verticale pulito
-  // seguendo il grafo dai trigger. Aggiorna sia la vista (rfNodes) sia lo stato
-  // DB-mirror marcando il flow come dirty (stesso meccanismo di onNodeDragStop,
-  // ma in blocco → un solo undo/salvataggio). Risolve i flussi esistenti in cui
-  // il nodo "Fine" resta lontano/scollegato.
-  const handleAutoLayout = useCallback(() => {
+  const riordina = () => {
     const { positions, movedCount } = computeAutoLayout(rfNodes, rfEdges);
-    if (Object.keys(positions).length === 0) {
-      toast.info(tr("Nessun nodo da riordinare"));
-      return;
-    }
-    // Niente da muovere → niente updateNodePositions: marcava il flusso come
-    // "modifiche non salvate" (pallino su Salva + prompt all'uscita) senza
-    // alcuna modifica reale.
-    if (movedCount === 0) {
-      try { reactFlowInstance?.fitView?.({ padding: 0.22, maxZoom: 1, duration: 240 }); } catch { /* noop */ }
-      toast.success(tr("Il flusso è già ordinato"));
-      return;
-    }
-    setRfNodes((nds) => nds.map((n) => (positions[n.id] ? { ...n, position: positions[n.id] } : n)));
-    updateNodePositions(positions);
-    // Rinquadra la vista sul nuovo layout (dopo l'applicazione delle posizioni).
-    window.setTimeout(() => {
-      try { reactFlowInstance?.fitView?.({ padding: 0.22, maxZoom: 1, duration: 240 }); } catch { /* noop */ }
-    }, 60);
-    toast.success(tr("Flusso riordinato"));
-  }, [rfNodes, rfEdges, setRfNodes, updateNodePositions, reactFlowInstance]);
+    // Niente da muovere: il flusso non diventa «da salvare» per un riordino che non sposta niente.
+    if (movedCount) { applyVisualLayout(positions); spostaA(positions); }
+    window.setTimeout(() => { void flowInstance?.fitView({ ...VISTA, duration: 240 }); }, 60);
+    toast.success(movedCount ? tr("Passi rimessi in fila") : tr("I passi sono già in fila"));
+  };
 
-
-  // Node click → open config in right panel (but NOT for empty trigger placeholder)
-  const onNodeClick = useCallback((_: any, node: Node) => {
-    if (node.type === "note") return;
-    // If clicking an empty trigger placeholder, open trigger catalog instead
-    if (node.type === "trigger" && node.data?.isEmpty) {
-      openCatalog("trigger");
-      return;
-    }
-    setSelectedNodeId(node.id);
-    setRightPanelOpen(true);
-    setRightPanelMode("config");
-  }, [openCatalog]);
-
-  const onPaneClick = useCallback(() => {
-    setSelectedNodeId(null);
-    if (rightPanelMode === "config") {
-      setRightPanelOpen(false);
-    }
-  }, [rightPanelMode]);
-
-  // Config panel handlers
-  const selectedRfNode = useMemo(
-    () => rfNodes.find((n) => n.id === selectedNodeId) ?? null,
-    [rfNodes, selectedNodeId]
-  );
-
-  // Trigger context: itemId of the first configured trigger node
-  const triggerItemId = useMemo(() => {
-    const t = rfNodes.find(n => n.type === "trigger" && !n.data?.isEmpty);
-    return (t?.data?.itemId as string) || undefined;
-  }, [rfNodes]);
-
-  const handleUpdateNodeData = useCallback(
-    (nodeId: string, newData: Record<string, any>) => {
-      setRfNodes((nds) => nds.map((n) => (n.id === nodeId ? { ...n, data: newData } : n)));
-      updateNode(nodeId, { config_json: { item_id: newData.itemId, ...newData }, label: newData.label ?? null });
-    },
-    [setRfNodes, updateNode]
-  );
-
-  const handleDeleteNode = useCallback(
-    (nodeId: string) => {
-      // Find incoming and outgoing edges to reconnect
-      const incomingEdges = rfEdges.filter((e) => e.target === nodeId);
-      const outgoingEdges = rfEdges.filter((e) => e.source === nodeId);
-
-      // Build reconnection edges: for each (source → deleted → target), create source → target
-      const newEdges: Edge[] = [];
-      if (incomingEdges.length && outgoingEdges.length > 1) toast.info(tr("Passo con più rami rimosso: ricollega esplicitamente il percorso desiderato."));
-      for (const inEdge of incomingEdges) {
-        for (const outEdge of outgoingEdges.length <= 1 ? outgoingEdges : []) {
-          const newEdgeId = crypto.randomUUID();
-          newEdges.push({
-            id: newEdgeId,
-            source: inEdge.source,
-            sourceHandle: inEdge.sourceHandle,
-            label: inEdge.label,
-            target: outEdge.target,
-            targetHandle: outEdge.targetHandle,
-            type: "addStep",
-            animated: false,
-            style: { strokeWidth: 2 },
-            data: { onAddStep: (eid: string) => openCatalogForEdge(eid) },
-          });
-          // Persist new connection
-          addConnection({
-            id: newEdgeId,
-            flow_id: flowId,
-            company_id: effectiveCompany?.id ?? "",
-            from_node_id: inEdge.source,
-            to_node_id: outEdge.target,
-            label: (inEdge.label as string) ?? null, created_at: new Date().toISOString(),
-          });
-        }
-      }
-
-      // Remove old edges for the deleted node, add reconnection edges
-      setRfEdges((eds) => [
-        ...eds.filter((e) => e.source !== nodeId && e.target !== nodeId),
-        ...newEdges,
-      ]);
-
-      // Remove old connections from persistence
-      for (const e of [...incomingEdges, ...outgoingEdges]) {
-        removeConnection(e.id);
-      }
-
-      setRfNodes((nds) => nds.filter((n) => n.id !== nodeId));
-      removeNode(nodeId);
-      setSelectedNodeId(null);
-      setRightPanelOpen(false);
-    },
-    [setRfNodes, setRfEdges, rfEdges, removeNode, addConnection, removeConnection, flowId, effectiveCompany, openCatalogForEdge]
-  );
-
-  const handleUpdateName = useCallback(
-    (name: string) => {
-      updateFlowMutation.mutate({ name });
-    },
-    [updateFlowMutation]
-  );
-
-  const handleArchive = useCallback(() => {
-    updateFlowMutation.mutate({ status: "archived" as any });
-    toast.success(tr("Workflow archiviato"));
-  }, [updateFlowMutation]);
-
-  const handleBack = useCallback(async () => {
-    const prefix = window.location.pathname.startsWith("/admin") ? "/admin" : "/azienda";
-    const backUrl = `${prefix}/marketing/automazioni`;
-    const hasPersistedNodes = builder.nodes.some((n) => n.node_type !== ("end" as typeof n.node_type));
-
-    // If flow was auto-created but user never added any persisted nodes, delete it silently.
-    if (flowId && !hasPersistedNodes) {
-      try {
-        // Definitiva, non cestino: è la bozza vuota che l'editor ha creato da
-        // solo aprendo «Nuova automazione». Nel cestino sarebbe solo rumore.
-        await supabase.rpc("automazione_elimina_definitivamente", { p_flow_id: flowId });
-      } catch { /* silently ignore */ }
-    }
-    navigate(backUrl);
-  }, [flowId, builder.nodes, navigate, effectiveCompany?.id]);
-
-  // Compute validation errors from nodes
-  const validationErrors = useMemo<WorkflowError[]>(() => {
-    const errs: WorkflowError[] = [];
-    const nonNoteNodes = rfNodes.filter(n => n.type !== "note");
-    const configuredTriggers = nonNoteNodes.filter(n => n.type === "trigger" && !n.data?.isEmpty);
-    const configuredActions = nonNoteNodes.filter(n => n.type === "action" && (n.data?.itemId || n.data?.action_type));
-    const triggerIds = configuredTriggers
-      .map((n) => String(n.data?.itemId ?? n.data?.trigger_event ?? ""))
-      .filter(Boolean);
-    const actionIds = configuredActions
-      .map((n) => String(n.data?.itemId ?? n.data?.action_type ?? ""))
-      .filter(Boolean);
-
-    // No trigger at all
-    if (nonNoteNodes.length > 1 && !nonNoteNodes.some(n => n.type === "trigger")) {
-      errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "avviso", messaggio: tr("Flusso ricevente: parte solo quando un'altra automazione iscrive un contatto.") });
-    }
-    if (graphHasCycle(rfEdges)) errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "errore", messaggio: tr("Il flusso contiene connessioni circolari.") });
-
-    if (configuredTriggers.length > 1) {
-      errs.push({ nodeId: "", nodeLabel: tr("Flusso"), tipo: "avviso", messaggio: tr("Ci sono più partenze: controlla che non facciano entrare lo stesso contatto due volte.") });
-    }
-
-    const hasContactUpdateLoop = triggerIds.some(id => ["contatto_aggiornato", "contact_updated", "tag_aggiunto", "tag_rimosso"].includes(id))
-      && actionIds.some(id => ["aggiorna_campo", "update_field", "update_contact", "aggiungi_tag", "rimuovi_tag", "add_tag", "remove_tag"].includes(id));
-    const hasOpportunityUpdateLoop = triggerIds.some(id => ["opportunita_stage_cambiato", "pipeline_stage_change", "opportunity_updated", "opportunita_aggiornata"].includes(id))
-      && actionIds.some(id => ["sposta_opportunita", "move_opportunity", "aggiorna_campo", "update_field"].includes(id));
-    if (hasContactUpdateLoop || hasOpportunityUpdateLoop) {
-      errs.push({
-        nodeId: "",
-        nodeLabel: tr("Anti-loop"),
-        tipo: "avviso",
-        messaggio: tr("La partenza e un'azione toccano gli stessi dati: controlla le condizioni, altrimenti il flusso può ripartire di continuo."),
-      });
-    }
-
-    for (const n of nonNoteNodes) {
-      if (n.type === "end") continue;
-      if (n.type === "trigger") for (const message of automationTriggerConfigErrors(n.data ?? {})) {
-        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Partenza"), tipo: "errore", messaggio: message });
-      }
-      for (const message of filterErrors(n.data?.trigger_filters ?? n.data?.filters)) {
-        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Partenza"), tipo: "errore", messaggio: message });
-      }
-
-      // Trigger: empty placeholder not configured. Con almeno uno step
-      // operativo NON è un errore: il flusso può vivere da "ricevente"
-      // (iscritto da un'altra automazione) — resta un avviso informativo.
-      if (n.type === "trigger" && n.data?.isEmpty) {
-        const haStep = nonNoteNodes.some((x) => ["action", "condition", "delay", "goal", "split"].includes(String(x.type)));
-        errs.push({
-          nodeId: n.id,
-          nodeLabel: tr("Partenza"),
-          tipo: haStep ? "avviso" : "errore",
-          messaggio: haStep
-            ? tr("Nessuna partenza: l'automazione partirà solo se un'altra automazione ci manda dentro contatti (azione \"Passa a un'altra automazione\").")
-            : tr("Partenza da completare — scegli quando deve partire il flusso."),
-        });
-        continue;
-      }
-
-      // Action without type configured
-      if (n.type === "action" && !n.data?.itemId && !n.data?.action_type) {
-        errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Azione"), tipo: "errore", messaggio: tr("Azione non configurata — apri il nodo e scegli il tipo di azione.") });
-      }
-
-      // Campi obbligatori del catalogo non compilati.
-      // PRIMA mancava del tutto: si controllava che l'azione avesse un TIPO, mai
-      // che avesse i suoi campi required. Un nodo "Notifica interna" senza
-      // messaggio passava i controlli, si pubblicava, e poi il motore lo
-      // rifiutava a ogni contatto ("Nessun messaggio configurato") — 21 lead
-      // falliti su Suntech prima che ce ne accorgessimo. Vale per OGNI nodo.
-      const itemId = String(n.data?.itemId ?? n.data?.action_type ?? n.data?.trigger_event ?? "");
-      if (itemId) {
-        const mancanti = campiObbligatoriMancanti(itemId, n.data as Record<string, unknown> | undefined);
-        if (mancanti.length > 0) {
-          errs.push({
-            nodeId: n.id,
-            nodeLabel: n.data?.label || tr("Nodo"),
-            tipo: "errore",
-            messaggio: tr("Campi obbligatori non compilati: {campi}.", { campi: mancanti.map((f) => f.label).join(", ") }),
-          });
-        }
-      }
-
-      // Condition without field
-      if (n.type === "action") {
-        for (const message of actionConfigErrors(n.data)) errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Azione"), tipo: "errore", messaggio: message });
-      }
-      if (n.type === "condition" || n.type === "goal") {
-        for (const message of conditionConfigErrors(n.data)) errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Condizione"), tipo: "errore", messaggio: message });
-      }
-
-      // Attesa senza durata. Le tre forme si misurano su campi diversi:
-      // "attendi per" su delay_durata, "fino a un orario" su delay_orario,
-      // "prima dell'appuntamento" su delay_ore — prima le ultime due erano
-      // sempre segnalate come non impostate, pur essendo complete.
-      if (n.type === "delay") {
-        for (const message of delayConfigErrors(n.data)) errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Attesa"), tipo: "errore", messaggio: message });
-      }
-
-      // Disconnected node (no incoming edge, except trigger)
-      if (n.type !== "trigger") {
-        const hasIncoming = rfEdges.some(e => e.target === n.id);
-        if (!hasIncoming) {
-          errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Nodo"), tipo: "avviso", messaggio: tr("Nodo isolato — nessuna connessione in ingresso.") });
-        }
-      }
-
-      // Action / trigger: no outgoing edge (and not goal/end)
-      if (n.type !== "end" && n.type !== "goal") {
-        const hasOutgoing = rfEdges.some(e => e.source === n.id);
-        if (!hasOutgoing) {
-          errs.push({ nodeId: n.id, nodeLabel: n.data?.label || tr("Nodo"), tipo: "avviso", messaggio: tr("Nodo terminale senza connessione uscente — aggiungi un'azione successiva.") });
-        }
-      }
-    }
-
-    return errs;
-  }, [rfNodes, rfEdges, tr]);
-
-  const readinessChecks = useMemo(() => {
-    const nonNoteNodes = rfNodes.filter(n => n.type !== "note");
-    const hasTrigger = nonNoteNodes.some(n => n.type === "trigger" && !n.data?.isEmpty);
-    const hasAction = nonNoteNodes.some(n => ["action", "condition", "delay", "goal", "split"].includes(String(n.type)));
-    const blockingErrors = validationErrors.filter(e => e.tipo === "errore").length;
-    const validFilters = nonNoteNodes.every(n => filterErrors(n.data?.trigger_filters ?? n.data?.filters).length === 0);
-    const warnings = validationErrors.filter(e => e.tipo === "avviso").length;
-
-    return [
-      // Un flusso SENZA trigger è legittimo: è "ricevente" — parte solo quando
-      // un'altra automazione ci manda dentro l'entità (azione "Passa a
-      // un'altra automazione"). Si pubblica, con l'avviso che lo dice chiaro.
-      hasTrigger
-        ? { label: tr("Partenza scelta"), ok: true }
-        : { label: tr("Senza partenza: parte solo se richiamata da un'altra automazione"), ok: hasAction, warning: true },
-      { label: tr("Almeno uno step operativo"), ok: hasAction },
-      { label: tr("Nessun errore bloccante"), ok: blockingErrors === 0 },
-      { label: tr("Filtri completi e validi"), ok: validFilters },
-      // Gli AVVISI non bloccano il publish: i nodi Fine non vengono persistiti
-      // by-design, quindi alla riapertura l'ultimo nodo risulta "senza uscita"
-      // e con `ok: warnings === 0` NESSUN flusso lineare era ripubblicabile.
-      // Il motore chiude comunque l'iscrizione sui nodi foglia.
-      { label: warnings === 0 ? tr("Controlli anti-loop verificati") : tr("{warnings} avvisi (non bloccanti)", { warnings: String(warnings ?? "") }), ok: true, warning: warnings > 0 },
-    ];
-  }, [rfNodes, validationErrors, tr]);
-
-  // Cosa fa, a parole, e chi riceve cosa: gli stessi passi appena scritti, anche non ancora salvati.
-  const frase = useMemo(() => leggiAutomazione(builder.nodes, builder.connections, tr), [builder.nodes, builder.connections, tr]);
-
-  const canPublish = readinessChecks.every(check => check.ok);
-
+  // ── Bozza nuova ──
+  const creazioneAvviata = useRef(false);
   useEffect(() => {
-    const messages = new Map<string, string>();
-    for (const issue of validationErrors) {
-      if (issue.nodeId && (issue.tipo === "errore" || !messages.has(issue.nodeId))) {
-        messages.set(issue.nodeId, issue.messaggio);
-      }
-    }
-    const errorNodeIds = new Set(validationErrors.filter(e => e.tipo === "errore" && e.nodeId).map(e => e.nodeId));
-    const warningNodeIds = new Set(validationErrors.filter(e => e.tipo === "avviso" && e.nodeId).map(e => e.nodeId));
-
-    setRfNodes((nodes) => {
-      let changed = false;
-      const next = nodes.map((node) => {
-        const hasError = errorNodeIds.has(node.id);
-        const hasWarning = warningNodeIds.has(node.id);
-        const validationMessage = messages.get(node.id);
-        if (node.data?.hasError === hasError && node.data?.hasWarning === hasWarning &&
-            node.data?.validationMessage === validationMessage) return node;
-        changed = true;
-        return { ...node, data: { ...node.data, hasError, hasWarning, validationMessage } };
-      });
-      return changed ? next : nodes;
+    if (!nuova || !effectiveCompany || !user || creazioneAvviata.current) return;
+    creazioneAvviata.current = true;
+    createFlowMutation.mutate(NOME_BOZZA, {
+      onSuccess: (data) => navigate(`${prefisso}/automazioni/${data.id}${requestedPanel === "ai" ? "?panel=ai" : ""}`, { replace: true, state: { bozzaNuova: true } }),
     });
-  }, [validationErrors, setRfNodes]);
+  }, [nuova, effectiveCompany, user, requestedPanel, createFlowMutation, navigate, prefisso]);
 
-  // Badge counts for tabs
+  // ── Uscire senza perdere niente ──
+  const esci = useCallback(async () => {
+    // Si butta solo la bozza vuota nata in questa apertura: mai un flusso che non si è riusciti a leggere o già toccato.
+    const bozza = (location.state as { bozzaNuova?: boolean } | null)?.bozzaNuova === true;
+    if (bozza && flowId && letto && !erroreLettura && !passi.length && !hasUnsavedChanges && flow?.status === "draft" && flow.name === NOME_BOZZA && flow.version <= 1) {
+      // Definitiva, non nel cestino: è la bozza che l'editor ha creato da solo aprendo «Nuova automazione».
+      try { await supabase.rpc("automazione_elimina_definitivamente", { p_flow_id: flowId }); } catch { /* resta in elenco come bozza */ }
+    }
+    navigate(`${prefisso}/automazioni`);
+  }, [location.state, flowId, letto, erroreLettura, passi.length, hasUnsavedChanges, flow, navigate, prefisso]);
+  // Il tasto indietro del browser: una voce di cronologia in più fa da fermo finché ci sono modifiche.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const ferma = () => { if (!window.history.state?.fermo) window.history.pushState({ ...window.history.state, fermo: true }, "", window.location.href); };
+    ferma();
+    const indietro = () => { ferma(); setUscita(true); };
+    window.addEventListener("popstate", indietro);
+    return () => window.removeEventListener("popstate", indietro);
+  }, [hasUnsavedChanges]);
+
+  // ── Tastiera: dentro un campo, Ctrl+Z resta quello del campo ──
+  useEffect(() => {
+    const premuto = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const tasto = e.key.toLowerCase();
+      if (tasto === "s") { e.preventDefault(); if (hasUnsavedChanges) void saveImmediate(); return; }
+      if (scriveInUnCampo(e)) return;
+      if (tasto === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
+      else if (tasto === "y" || tasto === "z") { e.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", premuto);
+    return () => window.removeEventListener("keydown", premuto);
+  }, [undo, redo, saveImmediate, hasUnsavedChanges]);
+
   const { data: enrollmentCount = 0 } = useQuery({
     queryKey: ["flow-enrollment-count", flowId],
     queryFn: async () => {
-      const { count } = await (supabase as any)
-        .from("automation_enrollments")
-        .select("id", { count: "exact", head: true })
-        .eq("flow_id", flowId!);
+      const { count } = await (supabase as any).from("automation_enrollments").select("id", { count: "exact", head: true }).eq("flow_id", flowId!);
       return count ?? 0;
     },
     enabled: !!flowId,
     refetchInterval: activeTab === "cronologia" ? false : 30000,
   });
 
-  // Canvas overlay: poll execution log after test
-  useQuery({
-    queryKey: ["test-overlay", testEnrollmentId],
-    queryFn: async () => {
-      const { data } = await (supabase as any)
-        .from("automation_execution_log")
-        .select("node_id, status, input_json, output_json")
-        .eq("enrollment_id", testEnrollmentId!);
-      if (!data?.length) return null;
-      const statuses: Record<string, "success" | "error" | "skipped"> = {};
-      const payloads: Record<string, { input?: unknown; output?: unknown }> = {};
-      for (const row of data) {
-        statuses[row.node_id] = row.status;
-        payloads[row.node_id] = { input: row.input_json, output: row.output_json };
-      }
-      setNodeTestStatus(statuses);
-      setNodeTestData(payloads);
-      return statuses;
-    },
-    enabled: !!testEnrollmentId,
-    // 2026-05-27 (perf audit): polling ogni 2s era senza upper bound — se
-    // l'utente lascia la pagina aperta con testEnrollmentId attivo (cambio
-    // tab, distrazione) il polling batte Supabase 30/min indefinitamente.
-    // Ora: polling 2s SOLO se almeno un nodo è ancora in-flight (no status
-    // terminale). Quando tutti i nodi hanno status finale, refetchInterval
-    // ritorna false (stop polling). Safety extra: cap massimo 5 min
-    // dall'inizio test.
-    refetchInterval: (query) => {
-      const data = query.state.data as Record<string, string> | undefined;
-      // Se non abbiamo dati ancora, continua a polling (test appena partito)
-      if (!data) return 2000;
-      const values = Object.values(data);
-      if (values.length === 0) return 2000;
-      // Se ALMENO uno non è in stato finale, continua
-      const allTerminal = values.every((s) => s === "success" || s === "error" || s === "skipped");
-      return allTerminal ? false : 2000;
-    },
-    refetchIntervalInBackground: false,
-  });
-
-  // Overlay del test: evidenzia i NODI (ring) e fa "scorrere i dati" nelle LINEE.
-  useEffect(() => {
-    // Test azzerato → ripristina lo stile delle linee toccate
-    if (Object.keys(nodeTestStatus).length === 0) {
-      setRfEdges(eds =>
-        eds.some(e => (e.data as { __flow?: boolean } | undefined)?.__flow)
-          ? eds.map(e =>
-              (e.data as { __flow?: boolean } | undefined)?.__flow
-                ? { ...e, animated: false, style: { ...e.style, stroke: undefined, strokeWidth: 1.5, filter: undefined }, data: { ...e.data, __flow: false } }
-                : e,
-            )
-          : eds,
-      );
-      return;
-    }
-    // Mappa id-nodo-ReactFlow → stato (via dbNodeId)
-    const statusByRfId: Record<string, string> = {};
-    for (const n of rfNodes) {
-      const dbId = (n.data?.dbNodeId as string) || n.id;
-      const st = nodeTestStatus[dbId];
-      if (st) statusByRfId[n.id] = st;
-    }
-    // Ring sui nodi
-    setRfNodes(nds => nds.map(n => {
-      const dbId = (n.data?.dbNodeId as string) || n.id;
-      const status = nodeTestStatus[dbId];
-      if (!status) return { ...n, className: "" };
-      const ring = status === "success"
-        ? "ring-2 ring-green-500 ring-offset-1"
-        : status === "error"
-        ? "ring-2 ring-red-500 ring-offset-1"
-        : "ring-2 ring-muted-foreground ring-offset-1";
-      return { ...n, className: ring };
-    }));
-    // Flusso dati sulle linee: la linea in uscita da un nodo completato si
-    // illumina, anima (tratteggio in movimento) e trasporta i dati a valle.
-    setRfEdges(eds => eds.map(e => {
-      const srcStatus = statusByRfId[e.source];
-      if (srcStatus === "success") {
-        return { ...e, animated: true, style: { ...e.style, stroke: "#22c55e", strokeWidth: 2.5, strokeDasharray: undefined, filter: "drop-shadow(0 0 4px rgba(34,197,94,0.55))" }, data: { ...e.data, __flow: true } };
-      }
-      if (srcStatus === "error") {
-        return { ...e, animated: false, style: { ...e.style, stroke: "#ef4444", strokeWidth: 2, filter: "drop-shadow(0 0 3px rgba(239,68,68,0.5))" }, data: { ...e.data, __flow: true } };
-      }
-      return e;
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nodeTestStatus, setRfNodes, setRfEdges]);
-
-  // Auto-save removed: manual save only via Ctrl+S or Save button
-
-  // Keyboard shortcuts
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "z" && !e.shiftKey) { e.preventDefault(); undo(); }
-      if ((e.ctrlKey || e.metaKey) && (e.key === "y" || (e.key === "z" && e.shiftKey))) { e.preventDefault(); redo(); }
-      if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); saveImmediate(); }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [undo, redo, saveImmediate]);
-
-  // Error / loading states
-  const isError = !isLoading && flowId && !flow && !isNewFlowRoute;
-
-  // Guard: require company selection for super_admin
   if (!effectiveCompany && !isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4 text-center max-w-sm">
-          <AlertCircle className="h-10 w-10 text-warning" />
-          <p className="text-sm font-medium text-foreground">{tr("Seleziona un'azienda")}</p>
-          <p className="text-xs text-muted-foreground">{tr("Per utilizzare il builder delle automazioni devi prima selezionare un'azienda dal selettore in alto.")}</p>
-          <Button variant="outline" size="sm" onClick={() => navigate(-1)}>{tr("Torna indietro")}</Button>
-        </div>
-      </div>
+      <Schermata>
+        <AlertCircle className="h-10 w-10 text-warning" />
+        <p className="text-sm font-medium text-foreground">{tr("Seleziona un'azienda")}</p>
+        <p className="text-xs text-muted-foreground">{tr("Per utilizzare il builder delle automazioni devi prima selezionare un'azienda dal selettore in alto.")}</p>
+        <Button variant="outline" size="sm" onClick={() => navigate(-1)}>{tr("Torna indietro")}</Button>
+      </Schermata>
     );
   }
-
-  if (isLoading || (isNewFlowRoute && createFlowMutation.isPending)) {
+  if (erroreLettura || createFlowMutation.isError || (!nuova && !isLoading && !flow)) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-
-  if (isError) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4 text-center">
-          <AlertCircle className="h-10 w-10 text-destructive" />
-          <p className="text-sm text-muted-foreground">{tr("Errore nel caricamento del flow.")}</p>
-          <Button variant="outline" size="sm" onClick={() => navigate(-1)}>{tr("Torna indietro")}</Button>
+      <Schermata>
+        <AlertCircle className="h-10 w-10 text-destructive" />
+        <p role="alert" className="text-sm text-muted-foreground">{nuova ? tr("La nuova automazione non è stata creata.") : tr("Non sono riuscito a leggere questa automazione.")}</p>
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" onClick={() => navigate(`${prefisso}/automazioni`)}>{tr("Torna ai flussi")}</Button>
+          {erroreLettura && <Button size="sm" onClick={() => void builder.rileggi()}>{tr("Riprova")}</Button>}
         </div>
-      </div>
+      </Schermata>
     );
   }
+  if (isLoading || nuova || !letto) return <Schermata><Loader2 aria-label={tr("Caricamento…")} className="h-8 w-8 animate-spin text-muted-foreground" /></Schermata>;
 
-  // Il builder è un canvas drag-drop (ReactFlow): inusabile a dito su 375px.
-  // Su mobile mostriamo un messaggio invece del canvas rotto.
-  if (isMobileDevice) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background p-6">
-        <div className="flex max-w-sm flex-col items-center gap-4 text-center">
-          <Monitor className="h-10 w-10 text-muted-foreground" />
-          <p className="text-sm font-medium text-foreground">{tr("Il builder delle automazioni richiede un computer")}</p>
-          <p className="text-xs text-muted-foreground">{tr("L'editor a nodi (trascina e collega) non è utilizzabile da telefono. Aprilo da desktop per creare o modificare un flusso.")}</p>
-          <Button variant="outline" size="sm" onClick={() => navigate(-1)}>{tr("Torna ai flussi")}</Button>
-        </div>
-      </div>
-    );
-  }
+  const punto = pannello?.tipo === "aggiungi" ? pannello.punto ?? inFondo(grafo) : null;
+  const primaDelPunto = nomePasso(punto?.da ?? null);
+  const dove = !primaDelPunto ? undefined
+    : punto?.etichetta ? tr("Dopo «{passo}», strada {strada}", { passo: primaDelPunto, strada: punto.etichetta }) : tr("Dopo «{passo}»", { passo: primaDelPunto });
+  const accesa = flow?.status === "published";
+  const avvisi = errori.filter((e) => e.tipo === "avviso");
 
   return (
-    <div className="flex h-screen flex-col bg-background">
-      {/* Top bar */}
+    <div className="flex h-dvh flex-col bg-background">
       <FlowBuilderHeader
         flow={flow}
         isSaving={isSaving}
@@ -1338,183 +398,163 @@ export function FlowBuilderPage() {
         canRedo={canRedo}
         activeTab={activeTab}
         onTabChange={setActiveTab}
-        onSave={saveImmediate}
+        onSave={() => void saveImmediate()}
         onUndo={undo}
         onRedo={redo}
-        onTogglePublish={() => {
-          if (flow?.status === "published") {
-            togglePublish();
-            return;
-          }
-          if (!canPublish) {
-            setLeftPanel("errors");
-            toast.error(tr("Automazione non pronta"), { description: validationErrors.find(e => e.tipo === "errore")?.messaggio || tr("Controlla la checklist prima di pubblicare.") });
-            return;
-          }
-          setPublishDialogOpen(true);
-        }}
-        onUpdateName={handleUpdateName}
-        onArchive={handleArchive}
-        onTest={() => setTestDialogOpen(true)}
-        onBack={handleBack}
-        tabBadges={{ cronologia: enrollmentCount > 0 ? enrollmentCount : undefined }}
+        onTogglePublish={() => (accesa ? void togglePublish() : setAccendiAperta(true))}
+        onUpdateName={(name) => updateFlowMutation.mutate({ name })}
+        onArchive={() => setArchivia(true)}
+        onTest={() => setProvaAperta(true)}
+        onBack={() => (hasUnsavedChanges ? setUscita(true) : void esci())}
+        tabBadges={{ cronologia: enrollmentCount || undefined }}
       />
 
-      {/* La stessa frase dell'elenco, che segue i passi mentre si disegna. */}
-      {(frase.quando || frase.fai.length > 0) && (
-        <p className="shrink-0 truncate border-b bg-card px-4 py-1.5 text-[13px]"><FraseInRiga frase={frase} /></p>
-      )}
+      {/* La stessa frase dell'elenco, intera, che segue i passi mentre si disegna. */}
+      <p aria-live="polite" className="max-h-24 shrink-0 overflow-y-auto border-b bg-card px-4 py-2 text-sm leading-6">
+        {passi.length ? <FraseInRiga frase={frase} /> : <span className="text-muted-foreground">{tr("Scegli da cosa parte: qui leggerai a parole cosa farà.")}</span>}
+      </p>
 
       <PrimaDiAccendere
-        aperta={publishDialogOpen}
-        onChiudi={() => setPublishDialogOpen(false)}
+        aperta={accendiAperta}
+        onChiudi={() => setAccendiAperta(false)}
         nome={flow?.name ?? ""}
         frase={frase}
-        controlli={readinessChecks.some((c) => c.warning) ? (
+        mancano={bloccanti.map((e) => `${e.nodeLabel}: ${e.messaggio}`)}
+        controlli={avvisi.length ? (
           <ul className="space-y-1 border-t pt-3 text-xs text-muted-foreground">
-            {readinessChecks.filter((c) => c.warning).map((c) => <li key={c.label}>{c.label}</li>)}
+            {avvisi.map((e, i) => <li key={i}>{e.nodeId ? `${e.nodeLabel}: ` : ""}{e.messaggio}</li>)}
           </ul>
         ) : undefined}
-        etichettaModifica={tr("Torna a modificare")}
-        onModifica={() => setPublishDialogOpen(false)}
-        onProva={() => { setPublishDialogOpen(false); setTestDialogOpen(true); }}
-        onAccendi={() => { setPublishDialogOpen(false); void togglePublish(); }}
+        etichettaModifica={bloccanti.length ? tr("Vai a completare") : tr("Torna a modificare")}
+        onModifica={() => {
+          setAccendiAperta(false);
+          if (!bloccanti.length) return;
+          setLeftPanel("errors");
+          const primo = bloccanti.find((e) => e.nodeId);
+          if (primo) vaiAlPasso(primo.nodeId);
+          else setPannello(partenze.length ? { tipo: "aggiungi", punto: null } : { tipo: "partenza" });
+        }}
+        onProva={() => { setAccendiAperta(false); setProvaAperta(true); }}
+        onAccendi={() => { setAccendiAperta(false); void togglePublish(); }}
       />
 
-      {/* Test dialog */}
       <TestFlowDialog
-        open={testDialogOpen}
-        onShowPath={path=>{setSimulation({key:simulationKey,path});void reactFlowInstance?.fitView({padding:0.2,duration:200});}}
-        onClose={() => setTestDialogOpen(false)}
+        open={provaAperta}
+        onShowPath={(path) => { setActiveTab("builder"); setPannello(null); setSimulazione({ grafo, path }); void flowInstance?.fitView({ padding: 0.2, duration: 200 }); }}
+        onClose={() => setProvaAperta(false)}
         flow={flow}
-        companyId={effectiveCompany?.id}
-        nodes={rfNodes}
-        edges={rfEdges}
+        companyId={companyId}
+        nodes={disegno?.nodes ?? []}
+        edges={disegno?.edges ?? []}
       />
 
-      {/* Body */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left sidebar — only in builder tab */}
+      <AlertDialog open={uscita} onOpenChange={setUscita}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Ci sono modifiche da salvare")}</AlertDialogTitle>
+            <AlertDialogDescription>{accesa
+              ? tr("L'automazione è accesa e lavora ancora com'era prima delle ultime modifiche.")
+              : tr("Se esci senza salvare, le ultime modifiche si perdono.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Resta qui")}</AlertDialogCancel>
+            <Button variant="outline" onClick={() => navigate(`${prefisso}/automazioni`)}>{tr("Esci senza salvare")}</Button>
+            <Button disabled={isSaving} onClick={async () => { if (await saveImmediate()) navigate(`${prefisso}/automazioni`); else setUscita(false); }}>{tr("Salva ed esci")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={archivia} onOpenChange={setArchivia}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{tr("Archiviare questa automazione?")}</AlertDialogTitle>
+            <AlertDialogDescription>{tr("Smette di partire per i casi nuovi e passa fra quelle archiviate. I passi e la cronologia restano.")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{tr("Annulla")}</AlertDialogCancel>
+            <Button onClick={() => { setArchivia(false); updateFlowMutation.mutate({ status: "archived" }, { onSuccess: () => { toast.success(tr("Automazione archiviata")); } }); }}>{tr("Archivia")}</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {activeTab === "builder" && (
-          <FlowBuilderSidebar activePanel={leftPanel} onPanelChange={setLeftPanel} flowId={flowId} companyId={effectiveCompany?.id} nodes={rfNodes} onFocusNode={(id) => {
-            setSelectedNodeId(id); setRightPanelMode("config"); setRightPanelOpen(true);
-            void reactFlowInstance?.fitView({ nodes: [{ id }], duration: 300, maxZoom: 1, padding: 0.8 });
-          }} errors={validationErrors} readinessChecks={readinessChecks} onVersionRestored={builder.applyRestoredGraph} isSaving={builder.isSaving} />
+          <FlowBuilderSidebar activePanel={leftPanel} onPanelChange={setLeftPanel} flowId={flowId} companyId={companyId} nodes={disegno?.nodes ?? []}
+            onFocusNode={vaiAlPasso} errors={errori} onVersionRestored={builder.applyRestoredGraph} isSaving={isSaving} />
         )}
 
-        {/* Center content */}
-        <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {activeTab === "builder" && (
-            <div className="flex-1 relative" ref={reactFlowWrapper}>
-              {overlay && <button className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg border bg-background px-3 py-2 text-xs shadow"
-                onClick={()=>setSimulation(undefined)}>{tr("Simulazione")} · <span className="text-blue-600">{tr("Previsto")}</span> · <span className="text-orange-700">{tr("Da verificare")}</span> · <span className="text-destructive">{tr("Da correggere")}</span> · {tr("Chiudi")} ×</button>}
+            <div
+              className="relative flex-1"
+              ref={tela}
+              onKeyDown={(e) => {
+                // Con Tab si passa da un passo all'altro, con Invio si apre.
+                const id = e.key === "Enter" && e.target instanceof HTMLElement && e.target.classList.contains("react-flow__node") ? e.target.dataset.id : undefined;
+                if (id && passi.some((n) => n.id === id)) apriPasso(id);
+              }}
+            >
+              {percorso && (
+                <div role="status" className="absolute left-1/2 top-3 z-20 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border bg-background px-3 py-2 text-xs shadow">
+                  <span className="font-medium">{tr("Percorso della prova")}</span>
+                  <span className="text-blue-600 dark:text-blue-400">{tr("Lo farebbe")}</span>
+                  <span className="text-orange-700 dark:text-orange-400">{tr("Dipende dai dati veri")}</span>
+                  <span className="text-destructive">{tr("Da correggere")}</span>
+                  <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setSimulazione(undefined)}>{tr("Chiudi la prova")}</Button>
+                </div>
+              )}
               <ReactFlow
                 nodes={visual.nodes}
                 edges={visual.edges}
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
-                onConnect={onConnect}
-                onNodesDelete={onNodesDelete}
-                onEdgesDelete={onEdgesDelete}
-                onInit={setReactFlowInstance}
-                onDrop={onDrop}
-                onDragOver={onDragOver}
-                onNodeDragStop={onNodeDragStop}
-                onNodeClick={onNodeClick}
-                onPaneClick={onPaneClick}
+                onConnect={collega}
+                onBeforeDelete={primaDiEliminare}
+                onInit={setFlowInstance}
+                onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const dati = e.dataTransfer.getData("application/flow-node");
+                  if (dati && flowInstance) aggiungi(JSON.parse(dati) as CatalogItem, punto, flowInstance.screenToFlowPosition({ x: e.clientX, y: e.clientY }));
+                }}
+                onNodeDragStop={(_, __, mossi) => spostaA(Object.fromEntries(mossi.map((n) => [n.id, n.position])))}
+                onNodeClick={(_, n) => { if (n.data?.isEmpty) scegliPartenza(); else if (n.type !== "end") apriPasso(n.id); }}
+                onPaneClick={() => { if (pannello?.tipo === "passo") setPannello(null); }}
                 nodeTypes={nodeTypes}
                 edgeTypes={edgeTypes}
                 defaultEdgeOptions={{ type: "addStep", style: { stroke: "#64748b", strokeWidth: 2 }, markerEnd: { type: MarkerType.ArrowClosed, width: 16, height: 16, color: "#64748b" } }}
                 fitView
-                fitViewOptions={{ padding: 0.22, maxZoom: 1 }}
+                fitViewOptions={VISTA}
                 deleteKeyCode={["Backspace", "Delete"]}
+                ariaLabelConfig={{
+                  "controls.ariaLabel": tr("Vista del disegno"), "controls.zoomIn.ariaLabel": tr("Ingrandisci"), "controls.zoomOut.ariaLabel": tr("Rimpicciolisci"),
+                  "controls.fitView.ariaLabel": tr("Mostra tutto"),
+                  "node.a11yDescription.default": tr("Premi Invio per aprire il passo, Canc per eliminarlo."), "node.a11yDescription.keyboardDisabled": tr("Premi Invio per aprire il passo, Canc per eliminarlo."),
+                  "edge.a11yDescription.default": tr("Premi Canc per togliere il collegamento."),
+                }}
                 className="bg-muted/30"
+                // I comandi del disegno seguono il tema dell'app: da soli resterebbero bianchi anche nel tema scuro.
+                style={{
+                  "--xy-controls-button-background-color": "hsl(var(--background))", "--xy-controls-button-background-color-hover": "hsl(var(--muted))",
+                  "--xy-controls-button-color": "hsl(var(--foreground))", "--xy-controls-button-color-hover": "hsl(var(--foreground))",
+                  "--xy-controls-button-border-color": "hsl(var(--border))", "--xy-attribution-background-color": "transparent",
+                } as CSSProperties}
               >
-                {/* Forza la misurazione dei nodi al mount: senza, su React 19 + RF v12
-                    il ResizeObserver interno non scatta e gli archi/linee non vengono disegnati. */}
+                {/* Forza la misurazione dei passi: senza, su React 19 le linee non vengono disegnate. */}
                 <NodeMeasureFix />
                 <FlowAutoLayout topologyKey={topologyKey} onLayout={applyVisualLayout} />
                 <Background variant={BackgroundVariant.Dots} gap={20} size={1} />
-                <Controls fitViewOptions={{ padding: 0.22, maxZoom: 1 }} />
-                <Panel position="top-left">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 gap-1.5 text-xs shadow-sm"
-                    onClick={handleAutoLayout}
-                    title={tr("Rimette i passi in fila, dall'alto in basso, partendo dall'inizio")}
-                  >
-                    <Wand2 className="h-3.5 w-3.5" />
-                    {tr("Riordina dall’alto")}
+                <Controls showInteractive={false} fitViewOptions={VISTA} />
+                <Panel position="top-left" className="flex gap-1.5">
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs shadow-sm" onClick={() => setPannello(partenze.length ? { tipo: "aggiungi", punto: null } : { tipo: "partenza" })}>
+                    <Plus className="h-4 w-4" />{partenze.length ? tr("Aggiungi un passo") : tr("Scegli da cosa parte")}
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs shadow-sm" onClick={riordina} title={tr("Rimette i passi in fila, dall'alto in basso, partendo dall'inizio")}>
+                    <Wand2 className="h-4 w-4" />{tr("Metti in fila")}
                   </Button>
                 </Panel>
-                <MiniMap
-                  nodeStrokeWidth={3}
-                  className="!bg-background !border-border"
-                  maskColor="hsl(var(--muted) / 0.5)"
-                />
+                {passi.length > 6 && <MiniMap nodeStrokeWidth={3} className="!border-border !bg-background max-lg:!hidden" maskColor="hsl(var(--muted) / 0.5)" ariaLabel={tr("Mappa del disegno")} />}
               </ReactFlow>
-
-              {/* Floating button to open catalog when right panel is closed.
-                  z-10 → sempre sopra le chrome di React Flow; max-w + flex-wrap +
-                  shrink-0 → il secondo pulsante ("+ Azione") non viene mai tagliato
-                  a destra: se lo spazio è poco i pulsanti vanno a capo invece di
-                  sforare il bordo del canvas. */}
-              {!rightPanelOpen && (
-                <div className="absolute top-3 right-3 z-10 flex max-w-[calc(100%-1.5rem)] flex-wrap justify-end gap-1.5">
-                  <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs shadow-sm" onClick={() => openCatalog("trigger")}>
-                    {tr("+ Partenza")}
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs shadow-sm" onClick={() => openCatalog("action")}>
-                    {tr("+ Azione")}
-                  </Button>
-                </div>
-              )}
-
-              {/* Inspector dati: durante il test mostra i valori in transito per nodo */}
-              {testEnrollmentId && Object.keys(nodeTestData).length > 0 && (
-                <div className="absolute bottom-3 left-3 z-10 w-72 max-h-[45%] overflow-auto rounded-lg border bg-background/95 shadow-lg backdrop-blur">
-                  <div className="sticky top-0 flex items-center gap-2 border-b bg-background/95 px-3 py-2 text-xs font-medium">
-                    <span className="relative flex h-2 w-2">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-400 opacity-75" />
-                      <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
-                    </span>
-                    {tr("Dati in transito (test)")}
-                  </div>
-                  <div className="divide-y">
-                    {rfNodes
-                      .map((n) => ({ id: (n.data?.dbNodeId as string) || n.id, label: String(n.data?.label ?? "Nodo") }))
-                      .filter((n) => nodeTestData[n.id])
-                      .map((n) => {
-                        const st = nodeTestStatus[n.id];
-                        const out = nodeTestData[n.id]?.output as Record<string, unknown> | undefined;
-                        const entries = out && typeof out === "object" && !Array.isArray(out) ? Object.entries(out).slice(0, 8) : [];
-                        return (
-                          <div key={n.id} className="px-3 py-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="truncate text-xs font-medium">{n.label}</span>
-                              <span className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] ${st === "success" ? "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300" : st === "error" ? "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300" : "bg-muted text-muted-foreground"}`}>
-                                {st ?? "—"}
-                              </span>
-                            </div>
-                            {entries.length > 0 ? (
-                              <div className="mt-1 space-y-0.5">
-                                {entries.map(([k, v]) => (
-                                  <div key={k} className="flex gap-1.5 font-mono text-[10px]">
-                                    <span className="max-w-[45%] truncate text-muted-foreground">{k}</span>
-                                    <span className="truncate">{typeof v === "object" ? JSON.stringify(v) : String(v)}</span>
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div className="mt-1 text-[10px] text-muted-foreground">{tr("nessun dato in output")}</div>
-                            )}
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
             </div>
           )}
           {activeTab === "impostazioni" && <WorkflowImpostazioni flowId={flowId} />}
@@ -1522,22 +562,23 @@ export function FlowBuilderPage() {
           {activeTab === "registro" && <WorkflowRegistro flowId={flowId} />}
         </div>
 
-        {/* Right panel — only in builder tab */}
-        {activeTab === "builder" && rightPanelOpen && (
+        {activeTab === "builder" && pannello && (pannello.tipo !== "passo" || scelto) && (
           <WorkflowRightPanel
             flowId={flowId}
-            mode={rightPanelMode}
-            catalogTab={catalogTab}
-            catalogContext={catalogContext}
-            onCatalogTabChange={setCatalogTab}
-            selectedNode={selectedRfNode}
-            onUpdateData={handleUpdateNodeData}
-            onDelete={handleDeleteNode}
-            onClose={() => { setRightPanelOpen(false); setSelectedNodeId(null); }}
-            onSave={saveImmediate}
-            onDragStart={() => {}}
-            onSelectItem={handleSelectItem}
-            companyId={effectiveCompany?.id}
+            mode={pannello.tipo === "passo" ? "config" : "catalog"}
+            catalogContext={pannello.tipo === "partenza" ? "trigger" : "action"}
+            dove={dove}
+            selectedNode={scelto}
+            onUpdateData={aggiornaPasso}
+            onDelete={(id) => elimina([id])}
+            onDuplicate={scelto && duplica(grafo, scelto.id, ctx) ? (id) => { const r = duplica(grafo, id, ctx); if (r) { cambia(r); apriPasso(r.nuovo); } } : undefined}
+            onMoveUp={scelto && siPuoSpostare(grafo, scelto.id, "su") ? (id) => { const r = sposta(grafo, id, "su"); if (r) cambia(r); } : undefined}
+            onMoveDown={scelto && siPuoSpostare(grafo, scelto.id, "giu") ? (id) => { const r = sposta(grafo, id, "giu"); if (r) cambia(r); } : undefined}
+            onAddAfter={(id) => setPannello({ tipo: "aggiungi", punto: puntoDopo(grafo, id) })}
+            onClose={() => setPannello(null)}
+            onSelectItem={(item) => aggiungi(item, punto)}
+            problemi={scelto ? errori.filter((e) => e.nodeId === scelto.id) : []}
+            companyId={companyId}
             triggerItemId={triggerItemId}
             isAdmin={isAdmin}
           />

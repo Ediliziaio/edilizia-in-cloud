@@ -99,9 +99,9 @@ vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ 
 
 import ContabilitaGenerale from "@/components/contabilita/ContabilitaGenerale";
 
-/** Stampe ed esportazioni stanno nel «…» della testata (23/12/2026). */
+/** Stampe ed esportazioni stanno in «Stampa ed esporta», accanto ai comandi (25/12/2026). */
 async function dalMenu(voce: string) {
-  fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter", code: "Enter" });
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Stampa ed esporta" }), { key: "Enter", code: "Enter" });
   fireEvent.click(await screen.findByRole("menuitem", { name: voce }));
 }
 
@@ -171,7 +171,8 @@ it("liquidazione IVA in contabilità: si stampa e si scarica (23/11/2026)", asyn
   expect(csv.file).toHaveLength(1);
   expect(csv.file[0].nome).toBe("liquidazioni-iva-2026-mensili");
   expect(csv.file[0].contenuto.split("\r\n")).toHaveLength(13);
-  expect(screen.getByRole("button", { name: /Stampa liquidazioni/ })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("button", { name: "Stampa ed esporta" }), { key: "Enter", code: "Enter" });
+  expect(await screen.findByRole("menuitem", { name: "Stampa liquidazioni" })).toBeTruthy();
 });
 
 it("vista IVA: si apre sui registri IVA, che portano alla liquidazione periodica con LIPE e F24", async () => {

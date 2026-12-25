@@ -282,7 +282,7 @@ export function FvGoogleSolarPanel({
         </p>
       )}
       {errore && (
-        <p role="status" className="text-xs text-amber-800">
+        <p role="status" className="text-xs text-orange-800">
           {t("{errore} Il disegno salvato resta disponibile.", {
             errore: String(errore ?? ""),
           })}
@@ -431,7 +431,7 @@ export function FvGoogleSolarPanel({
                 m
               </p>
               {proponi.avvisoAltezza && (
-                <p className="text-amber-800">
+                <p className="text-orange-800">
                   {t(
                     "{avvisoAltezza}. Le pendenze restano consultabili; l’altezza già inserita viene mantenuta.",
                     { avvisoAltezza: String(proponi.avvisoAltezza ?? "") },
@@ -448,7 +448,7 @@ export function FvGoogleSolarPanel({
                 </p>
               ))}
               {segnali.length > 0 && (
-                <p className="text-amber-800">
+                <p className="text-orange-800">
                   Punti rossi · possibili ostacoli. Verificali e disegnali prima
                   della posa. Non sono esclusi automaticamente.
                 </p>

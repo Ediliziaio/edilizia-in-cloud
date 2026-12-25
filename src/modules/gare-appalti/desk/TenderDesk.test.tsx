@@ -73,7 +73,7 @@ it('con requisiti registrati mostra la guida e conserva le altre attività senza
  expect(host.querySelector('.ga-desk-next')).toBeNull();
  expect(host.textContent).toContain('Controllo 1 di 1');
  expect(host.textContent).toContain('Prova necessaria');
- expect(host.textContent).toContain('Altre attività della gara');
+ expect(host.textContent).toContain('Cosa manca');
  expect(env.local.mock.calls.some(c=>c[1]==='start')).toBe(false);
  expect(env.update).not.toHaveBeenCalled();
 });

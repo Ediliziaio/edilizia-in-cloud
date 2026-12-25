@@ -51,7 +51,7 @@ const ACCENTS = [
   { bar: "bg-violet-400", dot: "bg-violet-500", pill: "bg-violet-50 text-violet-700 border-violet-200" },
   { bar: "bg-emerald-400", dot: "bg-emerald-500", pill: "bg-emerald-50 text-emerald-700 border-emerald-200" },
   { bar: "bg-rose-400", dot: "bg-rose-500", pill: "bg-rose-50 text-rose-700 border-rose-200" },
-  { bar: "bg-amber-400", dot: "bg-amber-500", pill: "bg-amber-50 text-amber-700 border-amber-200" },
+  { bar: "bg-orange-400", dot: "bg-orange-500", pill: "bg-orange-50 text-orange-700 border-orange-200" },
 ] as const;
 
 interface Props {

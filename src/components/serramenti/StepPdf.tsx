@@ -124,7 +124,9 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
     {
       ok: !!(p.cantiere_indirizzo || p.cliente_indirizzo),
       label: t("Indirizzo dei lavori"),
-      hint: !p.cantiere_indirizzo && !p.cliente_indirizzo ? t("Scrivilo nel passo Contatto") : undefined,
+      hint: !p.cantiere_indirizzo && !p.cliente_indirizzo ? t("Facoltativo: se resta vuoto, nel PDF non esce.") : undefined,
+      // Mai obbligatorio, come la presentazione dell'impresa (Florin, 25/12/2026).
+      facoltativo: true,
       breve: "indirizzo", passo: "cliente",
     },
     {
@@ -271,8 +273,8 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
       </SrCard>
 
       {isMobile && mancano.length > 0 && (
-        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+        <div className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-500" />
           <p>
             {t("Da completare:")}{" "}
             {mancano.map((c, i) => (
@@ -307,10 +309,10 @@ export function StepPdf({ progettoId, detail, onIndietro, onVaiAlPasso, onCondiz
               {c.ok ? (
                 <Check className="h-4 w-4 text-orange-600 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className={`h-4 w-4 shrink-0 mt-0.5 ${c.facoltativo ? "text-slate-400" : "text-amber-500"}`} />
+                <AlertCircle className={`h-4 w-4 shrink-0 mt-0.5 ${c.facoltativo ? "text-slate-400" : "text-orange-500"}`} />
               )}
               <div className="flex-1">
-                <span className={c.ok ? "text-foreground" : c.facoltativo ? "text-muted-foreground" : "text-amber-700 font-medium"}>{c.label}</span>
+                <span className={c.ok ? "text-foreground" : c.facoltativo ? "text-muted-foreground" : "text-orange-700 font-medium"}>{c.label}</span>
                 {c.hint && (
                   <span className="text-muted-foreground ml-1">— {c.hint}</span>
                 )}

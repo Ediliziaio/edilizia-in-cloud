@@ -2,7 +2,7 @@
  * MobileBrandSwitcher — Brand header per mobile.
  *
  * Mostra:
- *   - Logo Edilizia in Cloud piccolo in alto
+ *   - Logo dell'azienda, se ha personalizzato la piattaforma, altrimenti quello di Edilizia in Cloud
  *   - Nome azienda corrente sotto (con truncate)
  *
  * Comportamento al tap:
@@ -20,6 +20,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { getCompanyAccessRoleLabel } from "@/lib/auth/multiCompany";
 import { cn } from "@/lib/utils";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
+import { useBranding } from "@/hooks/useBranding";
+import { useBrandSettings } from "@/hooks/useBrandSettings";
 import ediliziaLogoSmall from "@/assets/edilizia-in-cloud-logo-small.webp";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -36,6 +39,9 @@ export function MobileBrandSwitcher() {
     switchMultiCompany,
   } = useAuth();
   const t = useT();
+  const { branding } = useBranding();
+  const { effectiveBrand } = useBrandSettings();
+  const logo = effectiveBrand.isWhiteLabel ? branding?.logo_url ?? effectiveBrand.logoUrl : null;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -54,17 +60,17 @@ export function MobileBrandSwitcher() {
   }, [multiCompanyAccesses, query, t]);
 
   /**
-   * Stack visivo: logo EiC sopra + nome azienda sotto, entrambi flush a sx.
+   * Stack visivo: logo sopra + nome azienda sotto, entrambi flush a sx.
    * Compatto per stare in header h-14, ma logo grande e leggibile.
    */
   const brandStack = (
     <span className="flex flex-col items-start min-w-0 flex-1 leading-none">
-      <img
+      {logo ? <LogoAzienda url={logo} nome={activeName} className="pointer-events-none block h-8 max-w-[min(150px,100%)] select-none object-left" /> : <img
         src={ediliziaLogoSmall}
         alt="EdiliziaInCloud"
         className="h-8 w-auto max-w-full object-contain object-left block select-none pointer-events-none"
         loading="eager"
-      />
+      />}
       <span dir="auto" className="block text-left font-semibold text-[11px] truncate w-full text-foreground leading-none mt-1">
         {activeName}
       </span>

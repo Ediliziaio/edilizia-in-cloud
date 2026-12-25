@@ -82,7 +82,7 @@ const giornata = (id: string, extra = {}): GiornataWithProfilo =>
 function Url() {
   return <output data-testid="url">{useLocation().search}</output>;
 }
-function mount(url = "/azienda/personale?tab=presenze") {
+function mount(url = "/azienda/personale?tab=presenze&vista_presenze=hr") {
   return render(
     <MemoryRouter initialEntries={[url]}>
       <TabPresenze />
@@ -183,7 +183,7 @@ describe("pagina presenze: una vista alla volta", () => {
     );
     expect(screen.getByLabelText("Mese delle presenze")).toHaveValue("2026-10");
     expect(
-      screen.getByRole("button", { name: "Giornate HR" }),
+      screen.getByRole("button", { name: "Calendario" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
   it("combines search and department filters and resets the results", () => {

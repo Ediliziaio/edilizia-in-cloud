@@ -31,7 +31,7 @@ describe("platform automation preview UI", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Demo.*active/ }));
     changeFormControl(screen.getByLabelText("Evento da simulare"), { target: { value: "trigger" } });
     changeFormControl(screen.getByLabelText("Crediti disponibili (€)"), { target: { value: "2" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fai la prova" }));
     expect(screen.getByText(/Ciao Demo/)).toBeInTheDocument();
     expect(screen.getByText(/Nessun messaggio inviato/)).toBeInTheDocument();
     expect(calls).toEqual(["companies"]);
@@ -41,7 +41,7 @@ describe("platform automation preview UI", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Demo.*active/ }));
     changeFormControl(screen.getByLabelText("Evento da simulare"), { target: { value: "trigger" } });
     changeFormControl(screen.getByLabelText("Crediti disponibili (€)"), { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Verifica percorso e testi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Fai la prova" }));
     expect(screen.getByText("I dati dell’evento simulato non soddisfano i filtri.")).toBeInTheDocument();
     expect(screen.queryByText(/Ciao Demo/)).not.toBeInTheDocument();
   });

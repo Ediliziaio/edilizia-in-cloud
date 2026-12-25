@@ -35,7 +35,7 @@ export function SceltaVoceCantiere({ conto, mappa, modifica, tabellaPresente, sa
       disabled={spenta}
       aria-label={t("Voce del conto economico del cantiere per {conto}", { conto })}
       title={!tabellaPresente ? t("La scelta sarà disponibile dopo il prossimo aggiornamento: per ora vale la proposta.") : undefined}
-      className={cn("h-8 w-full max-w-[16rem] rounded-md border border-input bg-background px-2 text-xs", !valore && !serie && "text-amber-700", className)}
+      className={cn("h-8 w-full max-w-[16rem] rounded-md border border-input bg-background px-2 text-xs", !valore && !serie && "text-orange-700", className)}
       onChange={(e) => {
         const nuova = voceDaSalvare(conto, e.target.value);
         if (nuova === (valore || null)) return;

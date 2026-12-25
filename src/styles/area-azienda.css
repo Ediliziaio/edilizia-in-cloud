@@ -1,37 +1,37 @@
 /* Aspetto comune dell'area azienda: gli stessi colori, schede, pulsanti e riquadri di Centralino e
    Agenti AI in tutte le pagine. La classe `eic-azienda` sta sul <body> (la mette CompanyLayout), così
    vale anche per finestre e menu, che stanno fuori dalla pagina. Gli altri ambienti non cambiano.
-   Blu e arancione arrivano sempre dal marchio dell'azienda (--brand-*, lib/brandTheme.ts); dopo la
-   virgola c'è il colore di EdiliziaInCloud. */
+   Il marchio dell'azienda arriva da --brand-* (lib/brandTheme.ts); dopo la virgola c'è il colore di
+   EdiliziaInCloud. I --tono-* e i colori dei grafici sono fissi: dicono qualcosa (vedi marchio.css). */
 .eic-azienda {
   --primary: var(--brand-navy-tinta, 213 60%) 26%; --primary-foreground: 0 0% 100%; --ring: var(--brand-navy-tinta, 213 60%) 40%;
-  --chart-1: var(--brand-navy-tinta, 213 60%) 34%; --chart-4: 217 14% 50%;
+  --chart-1: 213 60% 34%; --chart-4: 217 14% 50%;
   --testo-bottoni: hsl(var(--brand-testo, 0 0% 100%));
-  --blu: rgb(var(--brand-navy, 27 63 107));
+  --blu: rgb(var(--brand-navy, 27 63 107)); --blu-fisso: rgb(27 63 107);
   --scelta-fondo: rgb(var(--brand-orange-50, 255 247 237)); --scelta-bordo: rgb(var(--brand-orange-200, 254 215 170)); --scelta-testo: rgb(var(--brand-orange-700, 194 65 12));
   --vetro: #fff; --vetro-bordo: #e2e8f0; --vetro-ombra: none;
-  --tono-blu-50: var(--brand-blu-50, 241 244 248);
-  --tono-blu-100: var(--brand-blu-100, 226 233 242);
-  --tono-blu-200: var(--brand-blu-200, 203 214 229);
-  --tono-blu-300: var(--brand-blu-300, 163 181 205);
-  --tono-blu-400: var(--brand-blu-400, 110 136 171);
-  --tono-blu-500: var(--brand-blu-500, 58 94 143);
-  --tono-blu-600: var(--brand-blu-600, 38 77 124);
-  --tono-blu-700: var(--brand-blu-700, 27 63 107);
-  --tono-blu-800: var(--brand-blu-800, 22 52 90);
-  --tono-blu-900: var(--brand-blu-900, 18 43 74);
-  --tono-blu-950: var(--brand-blu-950, 11 27 48);
-  --tono-cielo-50: var(--brand-blu-50, 241 244 248);
-  --tono-cielo-100: var(--brand-blu-100, 226 233 242);
-  --tono-cielo-200: var(--brand-blu-200, 203 214 229);
-  --tono-cielo-300: var(--brand-blu-300, 163 181 205);
-  --tono-cielo-400: var(--brand-blu-400, 110 136 171);
-  --tono-cielo-500: var(--brand-blu-400, 110 136 171);
-  --tono-cielo-600: var(--brand-blu-500, 58 94 143);
-  --tono-cielo-700: var(--brand-blu-600, 38 77 124);
-  --tono-cielo-800: var(--brand-blu-700, 27 63 107);
-  --tono-cielo-900: var(--brand-blu-800, 22 52 90);
-  --tono-cielo-950: var(--brand-blu-950, 11 27 48);
+  --tono-blu-50: 241 244 248;
+  --tono-blu-100: 226 233 242;
+  --tono-blu-200: 203 214 229;
+  --tono-blu-300: 163 181 205;
+  --tono-blu-400: 110 136 171;
+  --tono-blu-500: 58 94 143;
+  --tono-blu-600: 38 77 124;
+  --tono-blu-700: 27 63 107;
+  --tono-blu-800: 22 52 90;
+  --tono-blu-900: 18 43 74;
+  --tono-blu-950: 11 27 48;
+  --tono-cielo-50: 241 244 248;
+  --tono-cielo-100: 226 233 242;
+  --tono-cielo-200: 203 214 229;
+  --tono-cielo-300: 163 181 205;
+  --tono-cielo-400: 110 136 171;
+  --tono-cielo-500: 110 136 171;
+  --tono-cielo-600: 58 94 143;
+  --tono-cielo-700: 38 77 124;
+  --tono-cielo-800: 27 63 107;
+  --tono-cielo-900: 22 52 90;
+  --tono-cielo-950: 11 27 48;
   --tono-ardesia-50: 245 246 249;
   --tono-ardesia-100: 233 236 241;
   --tono-ardesia-200: 213 218 227;
@@ -46,8 +46,8 @@
 }
 .dark .eic-azienda {
   --primary: var(--brand-navy-tinta, 214 48%) 84%; --primary-foreground: var(--brand-navy-tinta, 213 60%) 16%; --ring: var(--brand-navy-tinta, 214 48%) 70%;
-  --chart-1: var(--brand-navy-tinta, 214 48%) 68%; --chart-4: 217 14% 66%;
-  --blu: hsl(var(--primary)); --sidebar-primary: var(--brand-navy-tinta, 214 48%) 78%; --sidebar-primary-foreground: var(--brand-navy-tinta, 213 60%) 16%;
+  --chart-1: 214 48% 68%; --chart-4: 217 14% 66%;
+  --blu: hsl(var(--primary)); --blu-fisso: hsl(214 48% 84%); --sidebar-primary: var(--brand-navy-tinta, 214 48%) 78%; --sidebar-primary-foreground: var(--brand-navy-tinta, 213 60%) 16%;
   --scelta-fondo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 16%, #19191b); --scelta-bordo: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 42%, #19191b); --scelta-testo: rgb(var(--brand-orange-300, 253 186 116));
   --vetro: rgb(255 255 255 / 0.06); --vetro-bordo: rgb(255 255 255 / 0.12);
 }
@@ -288,7 +288,7 @@ button.numero-ridotto:focus-visible, .numeri-apri:focus-visible { outline: 2px s
 
 /* Tema scuro: una scelta attiva scritta solo per il chiaro (arancione 50 + testo 700) prende i toni
    scuri, e il rosso degli errori come testo diventa leggibile (il fondo dei pulsanti rossi resta). */
-.dark .eic-azienda .bg-orange-50:is(.text-orange-700, .text-orange-800):not([class*="dark:bg-"]) { background-color: var(--scelta-fondo); border-color: var(--scelta-bordo); color: var(--scelta-testo); }
+.dark .eic-azienda .bg-orange-50:is(.text-orange-700, .text-orange-800):not([class*="dark:bg-"]) { background-color: color-mix(in srgb, rgb(var(--marca-arancio-500, 249 115 22)) 16%, #19191b); border-color: color-mix(in srgb, rgb(var(--marca-arancio-500, 249 115 22)) 42%, #19191b); color: rgb(var(--marca-arancio-300, 253 186 116)); }
 .dark .eic-azienda .text-destructive { color: rgb(248 113 113); }
 
 /* Il binario delle barre di avanzamento era del blu secondario, ormai quasi uguale al riempimento:

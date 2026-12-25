@@ -6,7 +6,10 @@ import { PannelloWhatsApp, useWhatsAppPersone } from "@/components/hr/WhatsAppPe
 import { TabellaProfili, useColonneProfili, type DatiTabellaProfili } from "@/components/hr/TabellaProfili";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useCostiOrariPersone } from "@/hooks/useCostiOrariPersone";
-import { oggiRoma, usePersoneSenzaCosto } from "@/hooks/useOperai";
+import { AvatarPersona } from "@/components/hr/AvatarPersona";
+import { useAttesiOggi } from "@/hooks/useAttesiOggi";
+import { statoBreve, type PersonaOggi } from "@/lib/personale/attesiOggi";
+import { oggiRoma, usePersoneSenzaCosto, useSquadre } from "@/hooks/useOperai";
 import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
@@ -16,6 +19,7 @@ import { DatiRichiestiDialog } from "@/components/hr/DatiRichiestiDialog";
 import { mancaDataAssunzione } from "@/lib/personale/hrAnagraficheControllo";
 import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/components/manodopera/AccessoAppOperaio";
 import { lazy, Suspense, useState, useMemo } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
 import { useHrScadenzeCounts } from "@/hooks/useHrDocumenti";
 import type { HrProfilo } from "@/types/hr";
@@ -26,7 +30,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DaiAppDialog } from "@/components/manodopera/DaiAppDialog";
 import { nomePersona } from "@/lib/personale/datiConsulente";
-import { FileUp, Search, Smartphone, Users, KeyRound, MessageCircle } from "lucide-react";
+import { FileUp, Search, Phone, Smartphone, Users, KeyRound, MessageCircle } from "lucide-react";
 import { CercaConFiltri, PannelloFiltri, PilloleFiltro } from "@/components/mobile/FiltriMobile";
 import { HrQueryError } from "@/components/hr/HrQueryError";
 import { HrPager } from "@/components/hr/HrPager";
@@ -48,6 +52,9 @@ const PER_PAGINA = 50;
 const FILTRI = ["tutti", "attivi", "cessati", "senzaAssunzione", "senzaCosto", "incomplete", "contratti", "contrattiSenzaFine", "saldi", "senzaOrario", "senzaSede"] as const;
 type FiltroStato = (typeof FILTRI)[number];
 
+/** Ricerca e filtri, ricordati nella voce di cronologia dell'elenco. */
+interface StatoElenco { paging: { key: string; page: number }; search: string; stato: FiltroStato; accesso: "tutti" | "entra" | "senza"; reparto: string }
+
 const FILTRO = "h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs";
 
 export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniziale }: {
@@ -56,6 +63,10 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   rimuoviProfiloIniziale?: () => void;
 } = {}) {
   const t = useT();
+  const navigate = useNavigate();
+  const luogo = useLocation();
+  // Tornando dalla pagina di una persona l'elenco si ritrova com'era: ricerca, filtri e pagina.
+  const prima = (luogo.state as { elencoPersone?: StatoElenco } | null)?.elencoPersone;
   const { data: profili = [], isLoading, isError, refetch } = useAllHrProfili();
   const { data: scadCounts, isError: errorScadenze, refetch: retryScadenze } = useHrScadenzeCounts();
   const permissions = usePermissions();
@@ -65,12 +76,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const { data: utentiAzienda } = useCompanyStaffUsers(companyId);
   const statiApp = useStatiAppOperai().data;
   const canEdit = !permissions.isLoading && !permissions.solaLettura && (permissions.isAdmin || permissions.canEditPersone);
-  const [paging, setPaging] = useState({ key: "", page: 0 });
-  const [search, setSearch] = useState("");
+  const [paging, setPaging] = useState(prima?.paging ?? { key: "", page: 0 });
+  const [search, setSearch] = useState(prima?.search ?? "");
   const [contrattiOpen, setContrattiOpen] = useState(false);
-  const [filterStato, setFilterStato] = useState<FiltroStato>(() => FILTRI.find((f) => f === filtroIniziale) ?? "attivi");
-  const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">("tutti");
-  const [filterReparto, setFilterReparto] = useState<string>("tutti");
+  const [filterStato, setFilterStato] = useState<FiltroStato>(() => prima?.stato ?? FILTRI.find((f) => f === filtroIniziale) ?? "attivi");
+  const [filterAccesso, setFilterAccesso] = useState<"tutti" | "entra" | "senza">(prima?.accesso ?? "tutti");
+  const [filterReparto, setFilterReparto] = useState<string>(prima?.reparto ?? "tutti");
   const [selectedProfilo, setSelectedProfilo] = useState<HrProfilo | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [suCosto, setSuCosto] = useState(false);
@@ -78,6 +89,15 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const [appOpen, setAppOpen] = useState(false);
   const [waOpen, setWaOpen] = useState(false);
   const [waProfilo, setWaProfilo] = useState<HrProfilo | null>(null);
+
+  const { persone: oggiTutti } = useAttesiOggi();
+  const oggi = useMemo(() => new Map(oggiTutti.map((p) => [p.id, p])), [oggiTutti]);
+  const elencoSquadre = useSquadre(!permissions.isLoading && !!permissions.canViewPersone).data;
+  const squadre = useMemo(() => {
+    const m = new Map<string, { nome: string; colore: string | null }[]>();
+    for (const s of elencoSquadre ?? []) for (const id of new Set([...(s.responsabile ? [s.responsabile.id] : []), ...s.componenti.map((c) => c.id)])) m.set(id, [...(m.get(id) ?? []), { nome: s.nome, colore: s.colore }]);
+    return m;
+  }, [elencoSquadre]);
 
   const vedeCosti = !permissions.isLoading && !!permissions.canViewPersone && !!permissions.canViewCosts;
   const { data: costi } = useCostiOrariPersone();
@@ -133,11 +153,11 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
     if (search) {
       const s = search.toLowerCase();
       list = list.filter((p) =>
-        `${p.nome} ${p.cognome} ${p.email ?? ""} ${p.matricola ?? ""} ${p.mansione ?? ""}`.toLowerCase().includes(s)
+        `${p.nome} ${p.cognome} ${p.email ?? ""} ${p.matricola ?? ""} ${p.mansione ?? ""} ${p.reparto ?? ""} ${squadre.get(p.id)?.map((x) => x.nome).join(" ") ?? ""}`.toLowerCase().includes(s)
       );
     }
     return list;
-  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti, controlli]);
+  }, [profili, search, filterStato, filterReparto, filterAccesso, utentiAzienda, statiApp, mancanti, richiesti, controlli, squadre]);
 
   const gestisceApp = !!permissions.isAdmin && canEdit;
   /** Chi lavora in cantiere e l'app non l'ha mai avuta. Senza operaio collegato il link non si può fare. */
@@ -159,9 +179,13 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const setPage = (value: number) => setPaging({ key: filterKey, page: value });
   const currentPage = Math.min(page, Math.max(0, Math.ceil(filtered.length / PER_PAGINA) - 1));
 
+  const inFine = useMemo(() => new Set(profili.filter((p) => contrattoInScadenza(p, oggiRoma(), preavviso)).map((p) => p.id)), [profili, preavviso]);
   const dati: DatiTabellaProfili = {
     richiesti,
     scadenze: scadCounts,
+    contratti: inFine,
+    squadre,
+    oggi,
     utenti: utentiAzienda,
     app: statiApp,
     costi: vedeCosti ? { perPersona: costi, mancanti, puoScrivere: canEdit } : undefined,
@@ -173,6 +197,12 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
 
   const handleNew = () => { if (!canEdit) return; setSuCosto(false); setSelectedProfilo(null); setSheetOpen(true); };
   const handleEdit = (p: HrProfilo) => { setSuCosto(false); setSelectedProfilo(p); setSheetOpen(true); };
+  /** Il clic su una persona apre la sua pagina; la scheda si apre da lì, o da qui sul costo. */
+  const apriPagina = (p: HrProfilo) => {
+    const elencoPersone: StatoElenco = { paging, search, stato: filterStato, accesso: filterAccesso, reparto: filterReparto };
+    navigate(`${luogo.pathname}${luogo.search}`, { replace: true, state: { elencoPersone } });
+    navigate(`/azienda/personale/persone/${p.id}`, { state: { daElenco: true } });
+  };
   const apriCosto = (p: HrProfilo) => { setSuCosto(true); setSelectedProfilo(p); setSheetOpen(true); };
   const apriWhatsApp = (p: HrProfilo | null) => { setWaProfilo(p); setWaOpen(true); };
 
@@ -186,7 +216,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
 
   return (
     <div className="space-y-3">
-      <ComandiPagina altre={altre} nuovo={{ etichetta: t("Nuovo profilo"), breve: t("Nuovo"), onClick: handleNew, disabled: !canEdit }} />
+      <ComandiPagina altre={altre} nuovo={{ etichetta: t("Nuova persona"), breve: t("Nuova"), onClick: handleNew, disabled: !canEdit }} />
       {errorScadenze && <HrQueryError label={t("Badge scadenze non disponibili")} onRetry={retryScadenze} />}
       {/* Telefono no: il numero di persone sta nel bottone «Mostra» dei filtri. */}
       <div className="max-sm:hidden">
@@ -209,7 +239,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
       <BarraElenco className="max-sm:hidden" label={t("Filtri")} destra={<SceltaColonne colonne={colonne.scelta} compatto />}>
         <div className={RICERCA_ELENCO}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input placeholder={t("Cerca nome, email, matricola...")} className="h-8 pl-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Input placeholder={t("Cerca nome, mansione, squadra…")} aria-label={t("Cerca nome, mansione, squadra…")} className="h-8 pl-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <Select value={filterStato} onValueChange={(v) => setFilterStato(v as typeof filterStato)}>
           <SelectTrigger className={FILTRO} aria-label={t("Stato")}><SelectValue /></SelectTrigger>
@@ -266,11 +296,11 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
         <>
           <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
             {visible.map((p) => (
-              <ProfiloRigaMobile key={p.id} profilo={p} scad={scadCounts?.get(p.id)} onClick={() => handleEdit(p)} utenti={utentiAzienda} app={statiApp?.[p.id]} />
+              <ProfiloRigaMobile key={p.id} profilo={p} scad={scadCounts?.get(p.id)} onClick={() => apriPagina(p)} utenti={utentiAzienda} app={statiApp?.[p.id]} oggi={oggi.get(p.id)} />
             ))}
           </div>
           <div className="max-sm:hidden">
-            <TabellaProfili righe={visible} dati={dati} colonne={colonne} onApri={handleEdit} onCosto={apriCosto} onWhatsApp={apriWhatsApp} />
+            <TabellaProfili righe={visible} dati={dati} colonne={colonne} onApri={apriPagina} onCosto={apriCosto} onWhatsApp={apriWhatsApp} />
           </div>
         </>
       )}
@@ -280,7 +310,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
       <HrProfiloSheet open={sheetOpen || !!profiloDiretto} onOpenChange={open => {
         setSheetOpen(open);
         if (!open) rimuoviProfiloIniziale?.();
-      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} apriSuCosto={sheetOpen && suCosto} />
+      }} profilo={sheetOpen ? selectedProfilo : profiloDiretto ?? null} allProfili={profili} onApriProfilo={handleEdit} onCreata={(id) => navigate(`/azienda/personale/persone/${id}`, { state: { daElenco: true } })} apriSuCosto={sheetOpen && suCosto} oggi={oggi.get((sheetOpen ? selectedProfilo : profiloDiretto)?.id ?? "")} />
       {gestisceWa && <PannelloWhatsApp key={`whatsapp-${companyId}`} azienda={companyId} aperto={waOpen} onAperto={setWaOpen}
         profilo={waProfilo} persona={waProfilo ? whatsapp.data?.perProfilo.get(waProfilo.id) : undefined} profili={profili} apriScheda={handleEdit} />}
 
@@ -332,40 +362,33 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   );
 }
 
-/**
- * Mobile: una riga da ~52px (avatar, nome, mansione e reparto; documenti
- * scaduti o in scadenza a destra), senza badge, email e telefono.
- */
-function ProfiloRigaMobile({ profilo: p, scad, onClick, utenti, app }: { app?: AccessoOperaio; profilo: HrProfilo; scad?: ScadCount; onClick: () => void; utenti: UtenteDiAzienda[] | null | undefined }) {
+/** Telefono: chi è, che cosa fa e se oggi c'è; a destra le scadenze e la chiamata. */
+function ProfiloRigaMobile({ profilo: p, scad, onClick, utenti, app, oggi }: { app?: AccessoOperaio; oggi?: PersonaOggi; profilo: HrProfilo; scad?: ScadCount; onClick: () => void; utenti: UtenteDiAzienda[] | null | undefined }) {
   const t = useT();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`tap-compact flex w-full items-center gap-2.5 px-3 py-2.5 text-left active:bg-muted ${!p.attivo ? "opacity-60" : ""}`}
-    >
-      <div
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white"
-        style={{ backgroundColor: p.colore_avatar || "hsl(var(--primary))" }}
-      >
-        {p.nome?.[0]}{p.cognome?.[0]}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5 truncate text-[13px] font-semibold leading-tight">
-          {p.nome} {p.cognome}
-          {p.lavora_in_cantiere ? <StatoAppOperaio accesso={app} /> : accessoPiattaforma(p, utenti)?.stato === "entra" && (
-            <KeyRound className="h-3 w-3 shrink-0 text-emerald-600" aria-label={t("Entra nel gestionale")} />
-          )}
-        </div>
-        <p className="mt-0.5 truncate text-[11px] leading-tight text-muted-foreground">
-          {[p.mansione, p.reparto, !p.attivo ? "Cessato" : null].filter(Boolean).join(" · ") || (CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto)}
-        </p>
-      </div>
-      {scad && scad.scaduti > 0 ? (
-        <span className="shrink-0 text-[11px] font-medium text-red-600">{scad.scaduti === 1 ? t("1 scaduto") : t("{n} scaduti", { n: scad.scaduti })}</span>
-      ) : scad && scad.inScadenza > 0 ? (
-        <span className="shrink-0 text-[11px] font-medium text-amber-600">{t("{inScadenza} in scadenza", { inScadenza: String(scad.inScadenza ?? "") })}</span>
-      ) : null}
-    </button>
+    <div className={`flex items-center ${!p.attivo ? "opacity-60" : ""}`}>
+      <button type="button" onClick={onClick} className="tap-compact flex min-h-14 min-w-0 flex-1 items-center gap-2.5 py-2 pl-3 text-left active:bg-muted">
+        <AvatarPersona nome={p.nome} cognome={p.cognome} colore={p.colore_avatar} foto={p.foto_url} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold leading-tight">
+            {p.nome} {p.cognome}
+            {p.lavora_in_cantiere ? !scad?.scaduti && !scad?.inScadenza && <StatoAppOperaio accesso={app} /> : accessoPiattaforma(p, utenti)?.stato === "entra" && (
+              <KeyRound className="h-3 w-3 shrink-0 text-emerald-600" aria-label={t("Entra nel gestionale")} />
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-[11px] leading-tight text-muted-foreground">
+            {oggi && <span className={oggi.gruppo === "manca" ? "font-medium text-orange-700 dark:text-orange-300" : "font-medium text-foreground"}>{t(statoBreve(oggi))} · </span>}
+            {[p.mansione, p.reparto, !p.attivo ? t("Cessato") : null].filter(Boolean).join(" · ") || t(CONTRATTO_LABELS[p.tipo_contratto] || p.tipo_contratto)}
+          </span>
+        </span>
+        {scad && scad.scaduti > 0 ? (
+          <span className="shrink-0 text-[11px] font-medium text-red-700 dark:text-red-300">{scad.scaduti === 1 ? t("1 scaduto") : t("{n} scaduti", { n: scad.scaduti })}</span>
+        ) : scad && scad.inScadenza > 0 ? (
+          <span className="shrink-0 text-[11px] font-medium text-orange-700 dark:text-orange-300">{t("{inScadenza} in scadenza", { inScadenza: String(scad.inScadenza) })}</span>
+        ) : null}
+      </button>
+      {p.telefono ? <a href={`tel:${p.telefono.replace(/[^\d+]/g, "")}`} aria-label={t("Chiama {nome}", { nome: nomePersona(p) })} className="flex h-11 w-12 shrink-0 items-center justify-center text-[color:var(--blu)] dark:text-white"><Phone className="h-4 w-4" aria-hidden="true" /></a>
+        : <span className="w-3 shrink-0" />}
+    </div>
   );
 }

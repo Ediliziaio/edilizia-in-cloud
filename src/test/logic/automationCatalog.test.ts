@@ -163,10 +163,10 @@ describe("coerenza catalogo ↔ executor ↔ emettitori", () => {
     // verifica che i componenti catalogo importino solo la loro metà.
     const triggerList = readFileSync(join(ROOT, "src/components/flow-builder/catalog/TriggerCatalogList.tsx"), "utf8");
     const actionList = readFileSync(join(ROOT, "src/components/flow-builder/catalog/ActionCatalogList.tsx"), "utf8");
-    expect(triggerList).toContain("TRIGGERS_BY_CATEGORY");
-    expect(triggerList).not.toContain("ACTIONS_BY_CATEGORY");
-    expect(actionList).toContain("ACTIONS_BY_CATEGORY");
-    expect(actionList).not.toContain("TRIGGERS_BY_CATEGORY");
+    expect(triggerList).toContain("TRIGGER_CATALOG_ITEMS");
+    expect(triggerList).not.toContain("ACTION_CATALOG_ITEMS");
+    expect(actionList).toContain("ACTION_CATALOG_ITEMS");
+    expect(actionList).not.toContain("TRIGGER_CATALOG");
   });
 
   it("nessun elemento del catalogo dichiara due volte la stessa chiave (l'ultima vince e cancella la prima)", () => {

@@ -12,8 +12,8 @@ export interface CategoriaGrafico {
   categorie: string[];
 }
 const COLORI = [
-  "rgb(var(--brand-navy-deep, 23 59 103))",
-  "rgb(var(--brand-accent, 249 115 22))",
+  "rgb(23 59 103)",
+  "rgb(249 115 22)",
   "#0d9488",
   "#6395c3",
   "#d9a441",

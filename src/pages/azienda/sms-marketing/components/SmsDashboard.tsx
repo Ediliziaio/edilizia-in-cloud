@@ -124,7 +124,7 @@ export function SmsDashboard({ onRicarica }: SmsDashboardProps) {
                   <Tooltip formatter={(v: number) => v.toLocaleString(intlCampo())} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Line type="monotone" dataKey="invii" name={tr("Inviati")} stroke="var(--blu)" strokeWidth={2} dot={false} />
-                  <Line type="monotone" dataKey="consegnati" name={tr("Consegnati")} stroke="rgb(var(--brand-accent, 249 115 22))" strokeWidth={2} dot={false} />
+                  <Line type="monotone" dataKey="consegnati" name={tr("Consegnati")} stroke="rgb(249 115 22)" strokeWidth={2} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             ) : (

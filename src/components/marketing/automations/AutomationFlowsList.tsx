@@ -913,8 +913,9 @@ export function AutomationFlowsList({ statusFilter: externalStatus, searchQuery 
     return (
       <div
         key={flow.id}
-        onClick={isMobile ? undefined : () => apri(flow)}
-        className={cn("flex flex-col rounded-xl border bg-card p-3", !isMobile && "cursor-pointer")}
+        // Dal telefono si apre da leggere; i messaggi programmati hanno solo la finestra da computer.
+        onClick={isMobile && programmata(flow) ? undefined : () => apri(flow)}
+        className={cn("flex flex-col rounded-xl border bg-card p-3", !(isMobile && programmata(flow)) && "cursor-pointer")}
       >
         <div className="mb-1.5 flex items-start justify-between gap-3">
           <h3 className="line-clamp-2 min-w-0 text-sm font-semibold">{flow.name}</h3>

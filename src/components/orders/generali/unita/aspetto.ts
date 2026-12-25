@@ -52,7 +52,7 @@ export const stileUnita = (u: Parameters<typeof inAffitto>[0]) => (inAffitto(u) 
 
 /** Stessa tavolozza dei badge e del tabellone, per gli spicchi SVG. */
 export const COLORE_STATO: Record<StatoVendita, string> = {
-  libera: "#10b981", prenotata: "#fbbf24", compromesso: "rgb(var(--brand-accent, 249 115 22))", rogitata: "#f43f5e",
+  libera: "#10b981", prenotata: "#fbbf24", compromesso: "rgb(249 115 22)", rogitata: "#f43f5e",
 };
 
 export const euro = (n: number | null | undefined) => (n === null || n === undefined ? "—" : formattaEuro(n));

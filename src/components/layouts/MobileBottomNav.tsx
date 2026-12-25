@@ -355,7 +355,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
             opacity: indiceAttivo < 0 ? 0 : 1,
           }}
         >
-          <div className="h-8 w-12 rounded-2xl bg-blue-100/90" />
+          <div className="segno-marchio h-8 w-12 rounded-2xl bg-blue-100/90" />
         </div>
         {navSlots.map((slot) => {
           if (slot.type === "app") {
@@ -380,7 +380,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
                 </div>
                 <span className={cn(
                   "text-[10px] leading-none font-medium",
-                  appGridOpen ? "text-blue-600 font-semibold" : "text-muted-foreground"
+                  appGridOpen ? "segno-marchio text-blue-600 font-semibold" : "text-muted-foreground"
                 )}>
                   {t("App")}
                 </span>
@@ -405,7 +405,7 @@ export function MobileBottomNav({ badgePronti = true }: { badgePronti?: boolean 
                     <SilvioVivo altezza={64} benvenuto="occhiolino" className="-ml-0.5" />
                   </span>
                 </div>
-                <span className="text-[10px] leading-none font-semibold text-orange-600">
+                <span className="segno-marchio text-[10px] leading-none font-semibold text-orange-600">
                   Silvio
                 </span>
               </Link>

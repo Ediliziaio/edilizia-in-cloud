@@ -20,7 +20,7 @@ const ICONS: Record<Severity, React.ComponentType<{ className?: string }>> = {
 const VARIANTS: Record<Severity, string> = {
   success: "[&>svg]:text-emerald-600",
   info: "[&>svg]:text-muted-foreground",
-  warning: "[&>svg]:text-amber-600",
+  warning: "[&>svg]:text-orange-600",
   danger: "[&>svg]:text-red-600",
 };
 

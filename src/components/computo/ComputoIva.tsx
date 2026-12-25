@@ -46,7 +46,7 @@ export default function ComputoIva({ value, imponibile, onChange, righePrima = [
       {!conNota && value.ivaModalita !== "da-definire" && <Button type="button" variant="ghost" size="sm" className="h-9 text-xs text-muted-foreground" onClick={() => setNotaAperta(true)}><Plus className="mr-1 h-3.5 w-3.5" aria-hidden="true" />{t("Nota IVA")}</Button>}
     </div>
     {fiscale.righeIva.length > 1 && <p className="text-xs text-muted-foreground">{t("Alcune voci hanno un'aliquota loro: l'IVA è divisa.")} {fiscale.righeIva.map(r => `${r.aliquota}%: ${formatEuro(r.iva)} €`).join(" · ")}</p>}
-    {fiscale.errore && <p role="alert" className="text-sm text-amber-800">{fiscale.errore}</p>}
+    {fiscale.errore && <p role="alert" className="text-sm text-allerta-800">{fiscale.errore}</p>}
     </div>
     {mostraTotali && <dl className="space-y-2 self-end rounded-md bg-slate-50 p-3 text-sm tabular-nums">
       {righePrima.map(([etichetta, valore]) => <div key={etichetta} className="flex justify-between gap-4 text-muted-foreground"><dt>{etichetta}</dt><dd>{valore}</dd></div>)}

@@ -3391,7 +3391,7 @@ function CampaignBuilderTab({
                     className={cn(
                       "flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold",
                       active
-                        ? "bg-orange-500 text-white"
+                        ? "segno-marchio bg-orange-500 text-white"
                         : done
                         ? "bg-emerald-600 text-white"
                         : "bg-slate-100 text-slate-500",

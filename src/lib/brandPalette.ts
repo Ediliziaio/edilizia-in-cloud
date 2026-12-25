@@ -106,7 +106,7 @@ export function garantisciContrasto(colore: string, testo: string, minimo = 4.5)
 /** Tinta molto chiara dello stesso colore: fondo delle voci attive. */
 export function tintaChiara(colore: string): string {
   const [h, s] = rgbToHsl(hexToRgb(colore));
-  return rgbToHex(hslToRgb(h, Math.min(0.55, Math.max(0.2, s)), 0.94));
+  return rgbToHex(hslToRgb(h, s < 0.06 ? 0 : Math.min(0.55, Math.max(0.2, s)), 0.94));
 }
 
 /** Da UN colore (tipicamente quello del logo) all'intera palette. */
@@ -235,15 +235,34 @@ export interface RampaBrand {
   /** I blocchi scuri (riepiloghi, intestazioni): la stessa tinta, molto profonda. */
   navy: string;
   navyDeep: string;
+  /** Il colore di punta usato come scritta o icona su fondo chiaro: si legge sempre (4,5:1). */
+  accentTesto: string;
 }
 
 const triplet = (rgb: Rgb): string => rgb.map((v) => Math.max(0, Math.min(255, Math.round(v)))).join(" ");
 
+/** Il fondo dei riquadri nel tema scuro (hsl(var(--card)) dell'area azienda). */
+export const FONDO_SCURO = "#19191B";
+
+/**
+ * Gli stessi toni per il tema scuro. Un marchio scuro (ardesia, blu notte, nero) sul fondo scuro sparisce: si
+ * schiarisce quanto basta perché il bottone si veda (3:1 col fondo) e la scritta si legga (4,5:1).
+ */
+export function toniScuri(base: string): { base: string; testo: string } {
+  return { base: garantisciContrasto(base, FONDO_SCURO, 3), testo: garantisciContrasto(base, FONDO_SCURO, 4.5) };
+}
+
 export function rampaBrand(base: string): RampaBrand | null {
   if (!hexValido(base)) return null;
   const [h, s, l] = rgbToHsl(hexToRgb(base));
-  const chiaro = (luce: number, sat: number): string => triplet(hslToRgb(h, Math.max(0.2, Math.min(sat, 0.65)), luce));
+  // Un grigio o un nero non hanno tinta: alzare la saturazione li farebbe diventare rosa.
+  const minima = s < 0.06 ? 0 : 0.2;
+  const chiaro = (luce: number, sat: number): string => triplet(hslToRgb(h, Math.max(minima, Math.min(sat, 0.65)), luce));
   const scuro = (f: number): string => triplet(hslToRgb(h, s, l * f));
+  // Dal 600 in su sono scritte su fondo chiaro: se il colore dei bottoni è chiaro (giallo col testo nero) si parte
+  // da un tono che si legge. Con un colore già leggibile sul bianco i toni sono quelli di sempre.
+  const [hT, sT, lT] = rgbToHsl(hexToRgb(garantisciContrasto(base, BIANCO, 4.5)));
+  const scritta = (f: number): string => triplet(hslToRgb(hT, sT, lT * f));
   const profondo = (luce: number): string => triplet(hslToRgb(h, Math.min(s, 0.5), luce));
   const principale = triplet(hexToRgb(base));
   const orange = {
@@ -253,20 +272,21 @@ export function rampaBrand(base: string): RampaBrand | null {
     "300": chiaro(0.75, s),
     "400": chiaro(Math.min(0.62, l + 0.12), s),
     "500": principale,
-    "600": scuro(0.88),
-    "700": scuro(0.76),
-    "800": scuro(0.64),
-    "900": scuro(0.52),
-    "950": scuro(0.38),
+    "600": scritta(0.88),
+    "700": scritta(0.76),
+    "800": scritta(0.64),
+    "900": scritta(0.52),
+    "950": scritta(0.38),
   };
   return {
     orange,
     accent: principale,
-    accentDark: orange["600"],
-    accentDeep: orange["700"],
+    accentDark: scuro(0.88),
+    accentDeep: scuro(0.76),
     accentSoft: orange["400"],
     navy: profondo(0.24),
     navyDeep: profondo(0.2),
+    accentTesto: triplet(hexToRgb(garantisciContrasto(base, tintaChiara(base), 4.5))),
   };
 }
 

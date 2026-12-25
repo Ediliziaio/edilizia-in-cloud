@@ -33,7 +33,7 @@
 .chat-only-workspace .quote-workbench { border-radius: 18px; background: white; box-shadow: 0 5px 28px #172b4d05; }
 .chat-only-workspace .quote-workbench-tabs { height: 51px; min-height: 51px; padding: 6px; background: #f8faff; }
 .chat-only-workspace .quote-workbench-tabs [role=tab] { min-height: 36px; font-size: 12px; border-radius: 11px; }
-.chat-only-workspace .quote-workbench-tabs [role=tab][data-state=active] { background: #1c385f; box-shadow: inset 0 -2px #f97316, 0 2px 4px #1e3a5f10; }
+.chat-only-workspace .quote-workbench-tabs [role=tab][data-state=active] { background: #1c385f; box-shadow: inset 0 -2px rgb(var(--brand-accent, 249 115 22)), 0 2px 4px #1e3a5f10; }
 .chat-only-workspace .chat-workspace-header { padding: 12px 17px; min-height: 66px; flex-shrink: 0; }
 .chat-only-workspace .quote-chat-identity > span { font-size: 13px; letter-spacing: -.015em; }
 .chat-only-workspace .quote-chat-identity > small { font-size: 10px; margin-top: 3px; color: #64748b; }
@@ -66,12 +66,12 @@
 .quote-composer-hint { display: flex; justify-content: space-between; gap: 10px; padding: 7px 4px 0; font-size: 9px; line-height: 1.5; color: #8a98ab; }
 .quote-composer-hint > span:last-child { color: #70839e; white-space: nowrap; }
 .chat-only-workspace .quote-composer-dock .thinking-composer--inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; min-height: 54px; padding: 8px 8px 8px 19px; border: 1px solid #fdba74; border-radius: 28px; box-shadow: 0 2px 5px #172b4d0a; }
-.chat-only-workspace .quote-composer-dock .thinking-composer--inline:focus-within { border-color: #fb923c; box-shadow: 0 0 0 3px #ffedd580, 0 2px 6px #172b4d0a; }
+.chat-only-workspace .quote-composer-dock .thinking-composer--inline:focus-within { border-color: rgb(var(--brand-orange-400, 251 146 60)); box-shadow: 0 0 0 3px #ffedd580, 0 2px 6px #172b4d0a; }
 .chat-only-workspace .thinking-composer--inline.thinking-composer--compact textarea { min-width: 0; align-self: center; padding: 2px 0; line-height: 25px; font-size: 15px; }
 .chat-only-workspace .thinking-composer--inline .thinking-composer-actions { margin-top: 0; gap: 0; }
 .chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools { gap: 3px; }
 .chat-only-workspace .thinking-composer--inline .quote-composer-icon { width: 34px; height: 36px; border-radius: 50%; color: #94a3b8; }
-.chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools > button[data-busy] { width: 36px; height: 36px; border-radius: 50%; background: #f97316; box-shadow: none; }
+.chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools > button[data-busy] { width: 36px; height: 36px; border-radius: 50%; background: rgb(var(--brand-accent, 249 115 22)); box-shadow: none; }
 .chat-only-workspace .thinking-composer--inline .thinking-composer-send-tools > button[data-busy]:disabled { background: #f1f5f9; color: #94a3b8; opacity: 1; }
 .quote-composer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 3px 5px 0; }
 .quote-composer-footer .quote-composer-tool-trigger { display: inline-flex; align-items: center; gap: 5px; padding: 5px 2px; color: #64748b; font-size: 10px; border-radius: 5px; white-space: nowrap; }
@@ -95,7 +95,7 @@
 .quote-source-picker-head > button,.quote-source-selected > button { font-size: 12px; color: #1d4ed8; }
 .quote-source-selected > span { display: flex; flex-direction: column; gap: 3px; }.quote-source-selected small { font-size: 10px; color: #64748b; }.quote-source-selected strong { font-size: 13px; color: #1e3a5f; }
 .quote-source-search { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 10px; color: #64748b; }
-.quote-source-search:focus-within { border-color: #fb923c; box-shadow: 0 0 0 2px #ffedd5; }.quote-source-search input { min-width: 0; width: 100%; outline: none; background: transparent; border: 0; font-size: 13px; }
+.quote-source-search:focus-within { border-color: rgb(var(--brand-orange-400, 251 146 60)); box-shadow: 0 0 0 2px rgb(var(--brand-orange-100, 255 237 213)); }.quote-source-search input { min-width: 0; width: 100%; outline: none; background: transparent; border: 0; font-size: 13px; }
 .quote-source-results { max-height: 224px; overflow-y: auto; list-style: none; padding: 0; margin: 9px 0; scrollbar-width: thin; }
 .quote-source-results li + li { margin-top: 3px; }.quote-source-results button { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 10px; border-radius: 8px; padding: 9px 10px; text-align: left; color: #294767; min-height: 40px; }
 .quote-source-results button > span { display: flex; flex-direction: column; gap: 3px; }.quote-source-results strong { font-size: 12px; font-weight: 550; }.quote-source-results small { font-size: 10px; color: #64748b; }
@@ -239,7 +239,7 @@
 .quote-picker-examples { font-size: 10px; color: #64748b; margin-top: 10px; }.quote-picker-examples summary { cursor: pointer; }.quote-picker-examples > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }.quote-picker-examples button { padding: 7px 9px; border: 1px solid #dbe5f3; border-radius: 15px; color: #294767; }
 @media (max-width: 480px) { .quote-picker-confirm { align-items: stretch; flex-direction: column; }.quote-chat-picker > header { flex-wrap: wrap; }.quote-picker-results { max-height: 220px; } }
 .quote-flow-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; margin-bottom: 20px; background: #eff6ff; border: 1px solid #dbeafe; border-radius: 14px; color: #1e3a8a; font-size: 13px; }
-.quote-flow-bar button { padding: 10px 16px; border-radius: 999px; background: #ea580c; color: white; font-weight: 600; white-space: nowrap; }
+.quote-flow-bar button { padding: 10px 16px; border-radius: 999px; background: rgb(var(--brand-orange-600, 234 88 12)); color: white; font-weight: 600; white-space: nowrap; }
 .quote-flow-bar button:disabled { opacity: .5; cursor: not-allowed; }
 @media (max-width: 640px) { .quote-flow-bar { flex-direction: column; align-items: stretch; } }
 

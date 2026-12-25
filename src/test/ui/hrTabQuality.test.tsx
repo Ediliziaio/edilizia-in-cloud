@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TabDocumenti } from "@/pages/azienda/personale/tabs/TabDocumenti";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
@@ -17,8 +18,8 @@ vi.mock("@/components/hr/HrDocumentiSection",()=>({HrDocumentiSection:({profiloI
 vi.mock("@/components/hr/PushConsentBanner",()=>({PushConsentBanner:():null=>null}));
 vi.mock("@/components/hr/HrProfiloSheet",()=>({HrProfiloSheet:():null=>null}));
 // A fluent mock for the profile selector, without any network or writes.
-vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:state.persone,error:null});return chain;}}}));
-function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{element}</QueryClientProvider>);}
+vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","gte","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:state.persone,error:null});return chain;}}}));
+function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>);}
 beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];state.persone=[];});afterEach(cleanup);
 describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
@@ -64,7 +65,7 @@ describe("qualità schede HR",()=>{
     state.readOnly=true;state.profiles=Array.from({length:53},(_,i)=>({id:String(i),nome:`Persona ${i}`,cognome:"Test",attivo:i!==52,tipo_contratto:"indeterminato"}));
     mount(<TabProfili/>);
     expect(screen.queryByText("Persona 52 Test")).toBeNull();
-    expect(screen.getByRole("button",{name:"Nuovo profilo"}).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button",{name: "Nuova persona"}).hasAttribute("disabled")).toBe(true);
     fireEvent.click(screen.getByRole("button",{name:"Successivi"}));
     expect(screen.getByRole("button",{name:"Apri profilo di Persona 51 Test"})).toBeTruthy();
     expect(screen.queryByRole("button",{name:"Apri profilo di Persona 0 Test"})).toBeNull();

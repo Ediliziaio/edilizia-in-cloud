@@ -2,7 +2,7 @@ import { reviewRows } from './review/review-list';
 import { latestDocuments } from './domain';
 import type { DocumentRequest,GareDocument,Requirement } from './types';
 
-export const tenderTabs=[{id:'panoramica',label:'Panoramica'},{id:'requisiti',label:'Requisiti'},{id:'documenti',label:'Documenti'},{id:'offerta',label:'Offerta'},{id:'attivita',label:'Attività'},{id:'ai',label:'Assistente AI'},{id:'revisioni',label:'Revisione e invio'}] as const;
+export const tenderTabs=[{id:'panoramica',label:'Pratica'},{id:'requisiti',label:'Requisiti'},{id:'documenti',label:'Documenti'},{id:'offerta',label:'Offerta'},{id:'attivita',label:'Attività'},{id:'ai',label:'Assistente AI'},{id:'revisioni',label:'Consegna'}] as const;
 export type TenderTab=typeof tenderTabs[number]['id'];
 export const visibleTenderTabs=(started:boolean)=>tenderTabs.filter(t=>started||['panoramica','documenti'].includes(t.id));
 export function tenderTab(requested:string|null,started:boolean):TenderTab{return visibleTenderTabs(started).find(t=>t.id===requested)?.id||'panoramica';}

@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { installInvalidAuthSessionRecovery } from "./lib/authInvalidSessionRecovery";
 import App from "./App.tsx";
 import "./index.css";
+import "./styles/marchio.css";
 // v8.6.117 — Sentry + WebVitals lazy-loaded DOPO mount per non bloccare FCP.
 import { getCachedTokens } from "./contexts/AuthContext";
 import { initWebVitalsReporter } from "./lib/velocity/webVitalsReporter";

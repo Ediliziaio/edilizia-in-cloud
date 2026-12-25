@@ -26,11 +26,25 @@ import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
 import { DOMANDE } from "@/lib/cruscotto/domande";
 import { PASSI } from "@/lib/onboarding/primiPassi";
 import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
+import { scansioneValida } from "@/lib/preventivi/contrattoFirmato";
+import { erroreEmail, erroreTelefono } from "@/lib/fea/richiediFirmaValidation";
+import { EVENTI_FIRMA } from "@/lib/fea/storiaFirma";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
 it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
   const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("firma elettronica: eventi della cronologia ed errori dei campi sono tradotti in tutte le lingue", () => {
+  const frasi = [
+    ...Object.values(EVENTI_FIRMA).map((e) => e.testo),
+    ...["", "mario@"].map((v) => erroreEmail(v)!), erroreTelefono("12")!, "Scrivi chi deve firmare.",
+    ...[["a.txt", 1], ["a.pdf", 21 * 1024 * 1024], ["a.pdf", 0]].map(([name, size]) => scansioneValida({ name: String(name), size: Number(size) })!),
+  ];
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
@@ -180,7 +194,13 @@ it("render: fasi, sezioni, scelte e zone passate per variabile sono tradotte", (
   };
   raccogli("src/components/render/guscio/GuscioRender.tsx", "nome");
   raccogli("src/pages/azienda/RenderNewV2.tsx", "nome");
-  for (const m of ["bagno/opzioniBagno", "bagno/sezioniBagno", "facciata/opzioniFacciata", "facciata/sezioniFacciata"]) raccogli(`src/components/render-${m}.ts`, "nome|label|hint");
+  raccogli("src/pages/azienda/RenderTechnicalModuleNew.tsx", "nome|label|inizio|consiglio|resta");
+  for (const m of [
+    "bagno/opzioniBagno", "bagno/sezioniBagno", "facciata/opzioniFacciata", "facciata/sezioniFacciata",
+    "pavimento/opzioniPavimento", "pavimento/sezioniPavimento", "persiane/opzioniPersiane", "persiane/sezioniPersiane",
+    "tetto/opzioniTetto", "tetto/sezioniTetto", "pergole/opzioniPergole", "pergole/sezioniPergole",
+    "piscine/opzioniPiscine", "piscine/sezioniPiscine", "stanza/opzioniStanza", "stanza/sezioniStanza",
+  ]) raccogli(`src/components/render-${m}.ts`, "nome|label|hint");
   expect(frasi.size).toBeGreaterThan(100);
   expect([...frasi].filter((f) => Object.values(LINGUE_UFFICIO).some((d) => !(f in d)))).toEqual([]);
 });
@@ -859,6 +879,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/forecast/ForecastCashChart.tsx",
     "src/components/forecast/ForecastWorkspace.tsx",
     "src/components/forecast/ForecastActions.tsx",
+    "src/components/forecast/LiquidityWindows.tsx",
     "src/components/foto-cantiere/FotoAIQualityBadge.tsx",
     "src/components/foto-cantiere/FotoCard.tsx",
     "src/components/foto-cantiere/FotoGrid.tsx",
@@ -961,7 +982,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/PrezziListinoFattura.tsx",
     "src/components/fatture/AbbinaFattureCommesseDialog.tsx",
     "src/components/fea/AnteprimaDocumento.tsx",
+    "src/components/fea/CosaRiceve.tsx",
     "src/components/fea/FEABadge.tsx",
+    "src/components/fea/PaginePdf.tsx",
+    "src/lib/fea/testiFirma.ts",
+    "src/pages/azienda/firma-elettronica/DettaglioFirma.tsx",
     "src/components/fea/FEABannerEsVsFea.tsx",
     "src/components/fea/FirmatariIdentificati.tsx",
     "src/components/fea/IdentificazioneFirmatario.tsx",
@@ -982,7 +1007,14 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fleet/PercorsoOttimizzatoPanel.tsx",
     "src/components/fleet/PercorsoTecnico.tsx",
     "src/components/fleet/TrackingConsent.tsx",
+    "src/components/flow-builder/AutomazioneDalTelefono.tsx",
     "src/components/flow-builder/FlowBuilderConfigPanel.tsx",
+    "src/components/flow-builder/catalog/ElencoCatalogo.tsx",
+    "src/components/flow-builder/config-panels/AltreOpzioni.tsx",
+    "src/components/flow-builder/config-panels/AnteprimaMessaggio.tsx",
+    "src/components/flow-builder/config-panels/CampoConDati.tsx",
+    "src/components/flow-builder/controlliFlusso.ts",
+    "src/components/flow-builder/nodes/SchedaPasso.tsx",
     "src/components/flow-builder/FlowBuilderHeader.tsx",
     "src/components/flow-builder/FlowBuilderPage.tsx",
     "src/components/flow-builder/FlowBuilderSidebar.tsx",
@@ -1095,6 +1127,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/controllo-gestione/ui/NotePanel.tsx",
     "src/components/controllo-gestione/ui/PianoChart.tsx",
     "src/components/controllo-gestione/ui/RatingGauge.tsx",
+    "src/components/controllo-gestione/ui/Risposta.tsx",
     "src/components/controllo-gestione/ui/SPColumns.tsx",
     "src/components/controllo-gestione/ui/TfrEditor.tsx",
     "src/components/controllo-gestione/ui/VersamentiFiscaliCard.tsx",
@@ -1112,6 +1145,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/accountant/NuovaRichiestaStudio.tsx",
     "src/components/accountant/RichiestaStudioDettagli.tsx",
     "src/components/acquisti/AttivitaAcquistoCard.tsx",
+    "src/components/acquisti/ConfrontoPrezzi.tsx",
     "src/components/acquisti/DaOrdinareMateriali.tsx",
     "src/components/acquisti/DocumentoAnteprimaDialog.tsx",
     "src/components/acquisti/OrdineInBreve.tsx",
@@ -1823,6 +1857,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/computo/ImportaVociDialog.tsx",
     "src/components/computo/LavorazioniDallaPianta.tsx",
     "src/components/computo/MenuVoceComputoTelefono.tsx",
+    "src/components/computo/ModificaInBlocco.tsx",
+    "src/components/computo/RigaVoce.tsx",
+    "src/components/computo/SuggerimentiVoce.tsx",
   ],
   "Preventivi — 2": [
     "src/components/computo/ProgettoPlanimetria.tsx",
@@ -1893,6 +1930,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/preventivatore/Cointestatario.tsx",
     "src/components/preventivatore/CopiaConAltroModello.tsx",
     "src/components/preventivatore/CorpoPreventivatore.tsx",
+    "src/components/preventivatore/CosaManca.tsx",
     "src/components/preventivatore/DatiFiscaliCliente.tsx",
     "src/components/preventivatore/EsigenzeCliente.tsx",
     "src/components/preventivatore/GuscioEdile.tsx",
@@ -1904,6 +1942,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/preventivatore/PiedePreventivatore.tsx",
     "src/components/preventivatore/SelettoreFase.tsx",
     "src/components/preventivatore/SelezionaCliente.tsx",
+    "src/components/preventivatore/TabellaCapitoli.tsx",
     "src/components/preventivatore/TotaleBarra.tsx",
     "src/components/preventivi/AiSalesProfileForm.tsx",
     "src/components/preventivi/AiTemplateGenerator.tsx",
@@ -2132,6 +2171,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/contabilita/RateiRiscontiFineAnno.tsx",
     "src/components/contabilita/RegistroCespiti.tsx",
     "src/components/contabilita/RimanenzeFineAnno.tsx",
+    "src/components/contabilita/RiepilogoConti.tsx",
+    "src/components/contabilita/SituazioneConti.tsx",
+    "src/components/contabilita/StampaEsporta.tsx",
+    "src/hooks/useContabilitaGenerale.ts",
+    "src/hooks/useSituazioneContabile.ts",
     "src/components/fatturazione/AbbinaBonificoDialog.tsx",
     "src/components/fatturazione/AllegatiFattura.tsx",
     "src/components/fatturazione/AnteprimaXmlFattura.tsx",
@@ -2261,6 +2305,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/tesoreria/RipartizioneMovimento.tsx",
     "src/components/tesoreria/ScegliVoceCassa.tsx",
     "src/components/tesoreria/TransactionsFeed.tsx",
+    "src/components/tesoreria/TreasuryChecks.tsx",
     "src/components/tesoreria/TreasuryDueSummary.tsx",
     "src/components/tesoreria/TreasuryOverview.tsx",
     "src/components/tesoreria/UsciteSenzaDocumentoCard.tsx",
@@ -2496,6 +2541,9 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/users/UserSessionsTab.tsx",
     "src/pages/azienda/Employees.tsx",
     "src/pages/azienda/personale/PersonalePage.tsx",
+    "src/pages/azienda/personale/PersonaPage.tsx",
+    "src/components/manodopera/RiquadriOperaio.tsx",
+    "src/components/hr/scheda/DocumentiNuovaPersona.tsx",
     "src/pages/azienda/personale/PortalePage.tsx",
     "src/pages/azienda/personale/TimbraturaKiosk.tsx",
     "src/pages/azienda/personale/tabs/CaricaBustePagaDialog.tsx",
@@ -2979,6 +3027,23 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/render-facciata/sezioniFacciata.ts",
     "src/components/render/ZoneFoto.tsx",
     "src/components/render/guscio/EsitoRender.tsx",
+    "src/components/render-pavimento/opzioniPavimento.ts",
+    "src/components/render-pavimento/sezioniPavimento.ts",
+    "src/components/render-pergole/opzioniPergole.ts",
+    "src/components/render-pergole/sezioniPergole.ts",
+    "src/components/render-persiane/opzioniPersiane.ts",
+    "src/components/render-persiane/sezioniPersiane.ts",
+    "src/components/render-piscine/opzioniPiscine.ts",
+    "src/components/render-piscine/sezioniPiscine.ts",
+    "src/components/render-stanza/opzioniStanza.ts",
+    "src/components/render-stanza/sezioniStanza.ts",
+    "src/components/render-tetto/opzioniTetto.ts",
+    "src/components/render-tetto/sezioniTetto.ts",
+    "src/components/render/guscio/PaginaRender.tsx",
+    "src/components/render/guscio/parole.ts",
+    "src/components/render/guscio/useContattoSessione.ts",
+    "src/components/render/guscio/useCreditiRender.ts",
+    "src/components/render/guscio/useFlussoRender.ts",
     "src/components/render/guscio/FotoRender.tsx",
     "src/components/render/guscio/GuscioRender.tsx",
     "src/components/render/MandaRenderMobile.tsx",

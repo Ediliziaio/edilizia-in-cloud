@@ -95,6 +95,7 @@ function TesoreriaAzienda() {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.delete("apertiAl");
+      next.delete("filtri");
       if (value === "overview") next.delete("tab");
       else next.set("tab", value);
       return next;

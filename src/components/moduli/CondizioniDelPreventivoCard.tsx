@@ -222,7 +222,7 @@ export function CondizioniDelPreventivoCard({ progetto, onChange, testoDelModell
           )}
 
           {riscritte && !apertoEditor && (
-            <p className={cn("max-h-24 overflow-hidden rounded bg-amber-50 px-2 py-1.5 text-[11px] text-amber-900")}>
+            <p className={cn("max-h-24 overflow-hidden rounded bg-orange-50 px-2 py-1.5 text-[11px] text-orange-900")}>
               {testoPiano(progetto?.condizioni_testo).slice(0, 320)}
               {testoPiano(progetto?.condizioni_testo).length > 320 ? "…" : ""}
             </p>

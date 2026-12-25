@@ -8,7 +8,7 @@
   --dati-filo: hsl(var(--dati-tinta) 80%);
   --dati-nome: hsl(215 25% 31%);
   --dati-cifra: rgb(var(--brand-navy, 27 63 107));
-  --dati-fare: color-mix(in srgb, rgb(var(--brand-orange-700, 194 65 12)) 90%, #000);
+  --dati-fare: color-mix(in srgb, rgb(194 65 12) 90%, #000);
   --dati-urgente: #b42318;
   --dati-sopra: rgb(255 255 255 / 0.6);
   position: relative; isolation: isolate; container-type: inline-size; min-width: 0; width: 100%; overflow: hidden;
@@ -17,7 +17,7 @@
 }
 .dark .fascia-dati {
   --dati-filo: rgb(255 255 255 / 0.17); --dati-nome: hsl(215 22% 78%); --dati-cifra: hsl(var(--dati-tinta) 90%);
-  --dati-fare: rgb(var(--brand-orange-300, 253 186 116)); --dati-urgente: #fca5a5; --dati-sopra: rgb(255 255 255 / 0.09);
+  --dati-fare: rgb(253 186 116); --dati-urgente: #fca5a5; --dati-sopra: rgb(255 255 255 / 0.09);
   border-color: hsl(var(--dati-tinta) 34%); background: linear-gradient(100deg, hsl(var(--dati-tinta) 24%), hsl(var(--dati-tinta) 15%));
 }
 /* La luce sfocata: blu più pieno a sinistra, un chiarore al centro. Un velo arancio sul blu diventa grigio: provato e tolto. */

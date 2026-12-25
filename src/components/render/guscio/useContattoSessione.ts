@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { TabellaSessione } from "@/lib/render/salvaConfigurazioneSessione";
 
 /** Il cliente si sceglie anche dopo aver caricato la foto, o a render pronto: la sessione già creata lo deve sapere. */
-export function useContattoSessione(tabella: "render_facciata_sessions" | "render_bagno_sessions", sessione: string | null, contatto: string | null, opportunita: string | null) {
+export function useContattoSessione(tabella: TabellaSessione | "render_bagno_sessions", sessione: string | null, contatto: string | null, opportunita: string | null) {
   const salvato = useRef<string | null>(null);
   useEffect(() => {
     const chiave = `${sessione}|${contatto}|${opportunita}`;

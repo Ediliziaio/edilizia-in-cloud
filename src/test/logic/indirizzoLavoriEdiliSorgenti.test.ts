@@ -41,12 +41,12 @@ describe.each(MODULI)("$slug: indirizzo dei lavori nel passo Cliente", ({ slug, 
     expect(cliente).toContain("indirizzo.dalContatto(c.id,");
   });
 
-  it("la lista di controllo del PDF dice «Indirizzo dei lavori» e rimanda al passo Cliente", () => {
+  it("la lista di controllo del PDF dice «Indirizzo dei lavori», facoltativo: non è mai fra le cose che mancano", () => {
     const pdf = leggi(slug, cart, "StepPdf.tsx");
     // L'etichetta può passare dal sistema di traduzione: va bene sia il letterale sia t("…").
     expect(pdf).toMatch(/label: (?:"Indirizzo dei lavori"|t\("Indirizzo dei lavori"\))/);
-    expect(pdf).toContain("Aggiungilo nello step Cliente");
-    expect(pdf).toContain('mancano.push({ etichetta: "indirizzo dei lavori", passo: "cliente" });');
+    expect(pdf).toContain("Facoltativo: se resta vuoto, nel PDF non esce.");
+    expect(pdf).not.toContain('etichetta: "indirizzo dei lavori"');
     expect(pdf).not.toContain("Aggiungilo nello step Immobile");
     expect(pdf).not.toMatch(/etichetta: "indirizzo del cantiere"/);
   });

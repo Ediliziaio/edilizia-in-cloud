@@ -740,7 +740,7 @@ export function BankReconciliationWorkspace({
                 ) : (
                   <>
                     {draft.mode === "withholding" && (
-                      <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                      <p className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm">
                         {tr("Scegli una sola fattura interna. La procedura fiscale verifica lordo, aliquota prevista e commissioni, registra la ritenuta e aggiorna il residuo. Non inserire una ritenuta ordinaria o un abbuono in questo percorso.")}
                       </p>
                     )}
@@ -801,7 +801,7 @@ export function BankReconciliationWorkspace({
                                     </li>
                                   ))}
                                   {c.incongruenze?.map((w) => (
-                                    <li key={w} className="text-amber-800">
+                                    <li key={w} className="text-orange-800">
                                       ⚠ {w}
                                     </li>
                                   ))}
@@ -935,7 +935,7 @@ export function BankReconciliationWorkspace({
         </div>
         <footer className="shrink-0 border-t bg-background px-5 py-4 shadow-[0_-4px_16px_rgba(0,0,0,0.04)]">
           {invalid.length > 0 && (
-            <p role="status" className="mb-3 flex gap-2 text-xs text-amber-800">
+            <p role="status" className="mb-3 flex gap-2 text-xs text-orange-800">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               {tr("{n} movimenti da completare: {problema}", { n: invalid.length, problema: tr(String(invalid[0].problem ?? "")) })}
             </p>
@@ -976,7 +976,7 @@ export function BankReconciliationWorkspace({
           {closeWarning && (
             <div
               role="alert"
-              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm"
+              className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm"
             >
               <span>
                 {tr("Hai operazioni non confermate. Chiudendo verranno scartate.")}

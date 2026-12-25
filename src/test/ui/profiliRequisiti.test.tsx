@@ -98,7 +98,7 @@ describe("Libreria profili aziendali", () => {
     s.readonly = true;
     mostra();
     expect(screen.getByText("Profilo posa")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Nuovo profilo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nuova persona" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Nuova versione" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Archivia versione" }),

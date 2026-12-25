@@ -35,7 +35,7 @@ export function CollegaPersona({ richiesta: r, profili, abilitato }: { richiesta
   // Se chi l'ha mandata ha già una scheda, è proposta lei.
   const [scelta, setScelta] = useState(r.profilo?.id || "");
   return (
-    <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+    <div className="space-y-2 rounded-lg border border-orange-200 bg-orange-50 p-3">
       <p className="text-sm">{t("Questa richiesta non è collegata a una scheda del personale. Scegli di chi è, poi potrai approvarla o rifiutarla.")}</p>
       {abilitato && (
         <div className="flex gap-2">

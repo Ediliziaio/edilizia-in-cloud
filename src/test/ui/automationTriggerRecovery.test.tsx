@@ -1,121 +1,180 @@
-import React from "react";
+/**
+ * L'editor con il suo salvataggio vero: di finto ci sono solo il disegno di React Flow e la rete.
+ * Ciò che si controlla è quello che arriva a `save_automation_graph`, cioè quello che resta.
+ */
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { AutomationNode, AutomationConnection } from "@/types/automationBuilder";
 
-const state = vi.hoisted(() => ({ builder: {} as any, saved: null as any }));
-vi.mock("@/hooks/useAutomationBuilder", () => ({ useAutomationBuilder: () => state.builder }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: () => {
-  const chain: any = { select: () => chain, eq: () => chain, then: (resolve: any) => Promise.resolve({ data: [], count: 0, error: null }).then(resolve) }; return chain;
-} } }));
+const db = vi.hoisted(() => ({ auth: {} as any, nodes: [] as any[], connections: [] as any[], salvati: [] as any[] }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => db.auth }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {
+  from: (table: string) => {
+    const esito = () => ({ count: 0, error: null as null, data: table === "automation_nodes" ? db.nodes : table === "automation_connections" ? db.connections
+      : table === "automation_flows" ? { id: "flow", company_id: "company", status: "draft", name: "QA", version: 1, updated_at: "2026-12-25T10:00:00Z" } : [] });
+    const chain: any = new Proxy({}, { get: (_, m) => m === "then" ? (ok: any, no: any) => Promise.resolve(esito()).then(ok, no)
+      : m === "single" || m === "maybeSingle" ? async () => esito() : () => chain });
+    return chain;
+  },
+  rpc: async (nome: string, dati: any) => {
+    if (nome !== "save_automation_graph") throw new Error(`Chiamata non prevista: ${nome}`);
+    db.salvati.push(structuredClone(dati));
+    db.nodes = dati.p_nodes.map((n: any) => ({ ...n, flow_id: "flow", company_id: "company", created_at: "", updated_at: "" }));
+    db.connections = dati.p_connections.map((c: any) => ({ ...c, flow_id: "flow", company_id: "company", created_at: "" }));
+    return { data: { updated_at: "2026-12-25T10:01:00Z", version: 1 }, error: null as null };
+  },
+} }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
-vi.mock("@/components/flow-builder/FlowBuilderHeader", () => ({ FlowBuilderHeader: (p: any) => <button onClick={p.onSave}>Salva</button> }));
+vi.mock("@/components/flow-builder/FlowBuilderHeader", () => ({ FlowBuilderHeader: (p: any) => <>
+  <button onClick={p.onSave}>Salva</button><button onClick={p.onUndo}>Annulla</button><output data-testid="da-salvare">{String(p.hasUnsavedChanges)}</output></> }));
 vi.mock("@/components/flow-builder/FlowBuilderSidebar", () => ({ FlowBuilderSidebar: (): null => null }));
 vi.mock("@/components/flow-builder/TestFlowDialog", () => ({ TestFlowDialog: (): null => null }));
 vi.mock("@/components/flow-builder/NodeMeasureFix", () => ({ NodeMeasureFix: (): null => null }));
 vi.mock("@/components/flow-builder/FlowAutoLayout", () => ({ FlowAutoLayout: (): null => null }));
 vi.mock("@/components/flow-builder/WorkflowRightPanel", () => ({ WorkflowRightPanel: (p: any) => p.mode === "config"
-  ? <button onClick={() => p.onDelete(p.selectedNode.id)}>Elimina dal pannello</button>
-  : <><button onClick={() => p.onSelectItem({ id: "contatto_creato", label: "Nuovo contatto", kind: "trigger" })}>Scegli trigger</button><button onClick={() => p.onSelectItem({ id: "rimuovi_tag", label: "Rimuovi tag", kind: "action" })}>Scegli azione</button></> }));
-vi.mock("@xyflow/react", async importOriginal => {
+  ? <><button onClick={() => p.onDelete(p.selectedNode.id)}>Elimina dal pannello</button><button onClick={() => p.onAddAfter(p.selectedNode.id)}>Passo dopo</button></>
+  : <button onClick={() => p.onSelectItem(p.catalogContext === "trigger"
+    ? { id: "contatto_creato", label: "Nuovo contatto", kind: "trigger" } : { id: "rimuovi_tag", label: "Rimuovi tag", kind: "action" })}>Scegli dall'elenco</button> }));
+vi.mock("@xyflow/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@xyflow/react")>();
   return { ...actual, Background: (): null => null, Controls: (): null => null, MiniMap: (): null => null, Panel: ({ children }: any) => <div>{children}</div>,
-    ReactFlow: (p: any) => <div>{p.nodes.map((n: any) => <div key={n.id}>
-      <button onClick={e => n.data.isEmpty ? n.data.onOpenCatalog() : p.onNodeClick(e, n)}>{n.data.isEmpty ? "Aggiungi il primo trigger" : n.data.label}</button>
-      {n.type === "trigger" && !n.data.isEmpty && <button aria-label={`Tastiera elimina ${n.id}`} onClick={() => { p.onNodesChange([{ type: "remove", id: n.id }]); p.onNodesDelete([n]); p.onEdgesChange(p.edges.filter((e: any) => e.source === n.id || e.target === n.id).map((e: any) => ({ type: "remove", id: e.id }))); }}>Cancella</button>}
-    </div>)}{p.edges.map((e:any) => <button key={e.id} aria-label={`Inserisci su ${e.source}-${e.target}`} onClick={()=>e.data.onAddStep(e.id)}>+</button>)}<output data-testid="edges">{JSON.stringify(p.edges.map((e: any) => [e.source,e.target,e.label]))}</output>{p.children}</div> };
+    ReactFlow: (p: any) => <div>
+      {p.nodes.map((n: any) => <div key={n.id}>
+        <button onClick={(e) => p.onNodeClick(e, n)}>{n.data.isEmpty ? "Partenza vuota" : n.id}</button>
+        {n.data.onAddTrigger && <button onClick={() => n.data.onAddTrigger()}>{`Altra partenza accanto a ${n.id}`}</button>}
+        <button onClick={() => void p.onBeforeDelete({ nodes: [n], edges: [] })}>{`Canc ${n.id}`}</button>
+        <button onClick={(e) => p.onNodeDragStop(e, n, [n])}>{`Lascia ${n.id}`}</button>
+      </div>)}
+      {p.edges.map((e: any) => <button key={e.id} onClick={() => e.data.onAddStep(e.id)}>{`+ ${e.source}-${e.target}`}</button>)}
+      <output data-testid="archi">{JSON.stringify(p.edges.map((e: any) => [e.source, e.target, e.label ?? null]))}</output>{p.children}
+    </div> };
 });
 import { FlowBuilderPage } from "@/components/flow-builder/FlowBuilderPage";
 
-const node = (id: string, type: "trigger" | "action", item: string): AutomationNode => ({ id, node_type: type, config_json: { item_id: item }, label: id, flow_id: "flow", company_id: "company", position_x: 300, position_y: type === "trigger" ? 80 : 300, created_at: "", updated_at: "" });
-const conn = (source: string, target: string): AutomationConnection => ({ id: `${source}-${target}`, from_node_id: source, to_node_id: target, flow_id: "flow", company_id: "company", label: null, created_at: "" });
-function setup(nodes = [node("trigger", "trigger", "contatto_creato"),node("azione", "action", "aggiungi_tag")], connections = [conn("trigger","azione")]) {
-  const b: any = { dbNodes: nodes, dbConnections: connections, nodes: [...nodes], connections: [...connections], remoteEmpty: !nodes.length,
-    flow: { id: "flow", company_id: "company", status: "draft", name: "QA", updated_at: "" }, isLoading: false, revision: 0, canPersist: true,
-    effectiveCompany: { id: "company" }, user: { id: "user" }, createFlowMutation: {}, updateFlowMutation: { mutate: vi.fn() },
-    updateNode: vi.fn(), updateNodePositions: vi.fn(), undo: vi.fn(), redo: vi.fn(), togglePublish: vi.fn(),
-    addNode: vi.fn((n: any) => b.nodes.push(n)), addConnection: vi.fn((c: any) => b.connections.push(c)),
-    removeNode: vi.fn((id: string) => { b.nodes = b.nodes.filter((n: any) => n.id !== id); b.connections = b.connections.filter((c: any) => c.from_node_id !== id && c.to_node_id !== id); }),
-    removeConnection: vi.fn((id: string) => { b.connections = b.connections.filter((c: any) => c.id !== id); }),
-    saveImmediate: vi.fn(() => { state.saved = structuredClone({ nodes: b.nodes, connections: b.connections }); return Promise.resolve(true); }),
-  };
-  state.builder = b;
+const node = (id: string, tipo: AutomationNode["node_type"], item: string, config: Record<string, unknown> = {}): AutomationNode => ({ id, node_type: tipo, config_json: { item_id: item, ...config }, label: id, flow_id: "flow", company_id: "company", position_x: 300, position_y: tipo === "trigger" ? 80 : 300, created_at: "", updated_at: "" });
+const conn = (da: string, a: string, label: string | null = null): AutomationConnection => ({ id: `${da}-${a}`, from_node_id: da, to_node_id: a, flow_id: "flow", company_id: "company", label, created_at: "" });
+const decisione = () => node("decisione", "condition", "condition_se", { condizioni: [{ campo: "email", operatore: "contiene", valore: "@" }] });
+function flusso(nodes = [node("trigger", "trigger", "contatto_creato"), node("azione", "action", "aggiungi_tag")], connections = [conn("trigger", "azione")]) {
+  db.nodes = nodes; db.connections = connections;
 }
-function app() { return <QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={["/azienda/marketing/automazioni/flow"]}><Routes><Route path="/azienda/marketing/automazioni/:id" element={<FlowBuilderPage/>}/></Routes></MemoryRouter></QueryClientProvider>; }
-function mount() { return render(app()); }
-beforeEach(() => { state.saved = null; setup(); }); afterEach(cleanup);
-describe("builder trigger recovery and persisted entry", () => {
-  it("delete from panel → reinsert → save → reopen keeps the action connected", async () => {
-    let view = mount();
-    fireEvent.click(await screen.findByRole("button", { name: "trigger" }));
-    fireEvent.click(screen.getByRole("button", { name: "Elimina dal pannello" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Aggiungi il primo trigger" }));
-    fireEvent.click(screen.getByRole("button", { name: "Scegli trigger" }));
-    const created = state.builder.addNode.mock.calls[0][0];
-    expect(created.node_type).toBe("trigger");
-    expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:created.id,to_node_id:"azione"}));
-    fireEvent.click(screen.getByRole("button",{name:"Salva"}));
-    expect(state.saved.nodes).toHaveLength(2);
-    expect(state.saved.connections).toHaveLength(1);
-    view.unmount(); setup(state.saved.nodes,state.saved.connections); view = mount();
-    expect(await screen.findByRole("button", {name:"Nuovo contatto"})).toBeInTheDocument();
-    expect(screen.queryByRole("button",{name:"Aggiungi il primo trigger"})).not.toBeInTheDocument();
-    expect(screen.getByTestId("edges").textContent).toContain(JSON.stringify([created.id,"azione",null]));
-  });
-  it("keyboard deletion also restores the entry card", async () => {
-    mount();fireEvent.click(await screen.findByRole("button",{name:"Tastiera elimina trigger"}));
-    expect(await screen.findByRole("button",{name:"Aggiungi il primo trigger"})).toBeInTheDocument();
-    expect(screen.getByTestId("edges").textContent).toContain('"placeholder-trigger","azione"');
-  });
-  it("deleting one parallel trigger leaves the other intact", async () => {
-    setup([node("trigger","trigger","contatto_creato"),node("secondo","trigger","tag_aggiunto"),node("azione","action","aggiungi_tag")],[conn("trigger","azione"),conn("secondo","azione")]);
-    mount(); fireEvent.click(await screen.findByRole("button",{name:"Tastiera elimina trigger"}));
-    await waitFor(() => expect(screen.queryByRole("button",{name:"trigger"})).not.toBeInTheDocument());
-    expect(screen.getByRole("button",{name:"secondo"})).toBeInTheDocument();
-    expect(screen.queryByRole("button",{name:"Aggiungi il primo trigger"})).not.toBeInTheDocument();
-  });
-  it("removing a linear step preserves the incoming decision branch", async () => {
-    const decision = { ...node("decisione","action","condition_se"), node_type:"condition" as const, config_json:{item_id:"condition_se",condizioni:[{campo:"email",operatore:"contiene",valore:"@"}]} };
-    setup([node("trigger","trigger","contatto_creato"),decision,node("azione","action","aggiungi_tag"),node("successivo","action","rimuovi_tag")],[conn("trigger","decisione"),{...conn("decisione","azione"),label:"Sì"},conn("azione","successivo")]);
-    mount();fireEvent.click(await screen.findByRole("button",{name:"azione"}));fireEvent.click(screen.getByRole("button",{name:"Elimina dal pannello"}));
-    expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:"decisione",to_node_id:"successivo",label:"Sì"}));
-    expect(screen.getByTestId("edges").textContent).toContain('"decisione","successivo","Sì"');
-  });
-  it("removing a decision never flattens Yes and No into parallel execution", async () => {
-    const decision = { ...node("decisione","action","condition_se"), node_type:"condition" as const, config_json:{item_id:"condition_se",condizioni:[{campo:"email",operatore:"contiene",valore:"@"}]} };
-    setup([node("trigger","trigger","contatto_creato"),decision,node("yes","action","aggiungi_tag"),node("no","action","rimuovi_tag")],[conn("trigger","decisione"),{...conn("decisione","yes"),label:"Sì"},{...conn("decisione","no"),label:"No"}]);
-    mount();fireEvent.click(await screen.findByRole("button",{name:"decisione"}));fireEvent.click(screen.getByRole("button",{name:"Elimina dal pannello"}));
-    expect(state.builder.addConnection).not.toHaveBeenCalled();
-    expect(state.builder.connections).toEqual([]);
-  });
+const app = (client: QueryClient) => <QueryClientProvider client={client}><MemoryRouter initialEntries={["/azienda/marketing/automazioni/flow"]}><Routes><Route path="/azienda/marketing/automazioni/:id" element={<FlowBuilderPage />} /></Routes></MemoryRouter></QueryClientProvider>;
+const cliente = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const mount = () => render(app(cliente()));
+const premi = async (nome: string) => fireEvent.click(await screen.findByRole("button", { name: nome }));
+const archi = () => JSON.parse(screen.getByTestId("archi").textContent!) as [string, string, string | null][];
+async function salva() {
+  const prima = db.salvati.length;
+  await premi("Salva");
+  await waitFor(() => expect(db.salvati).toHaveLength(prima + 1));
+  const s = db.salvati[prima];
+  return { nodes: s.p_nodes as any[], archi: (s.p_connections as any[]).map((c) => [c.from_node_id, c.to_node_id, c.label]) };
+}
+beforeEach(() => { db.auth = { effectiveCompany: { id: "company" }, user: { id: "user" } }; db.salvati = []; flusso(); });
+afterEach(cleanup);
 
-  it("can add a parallel trigger without losing its persisted entry", async () => {
-    mount();fireEvent.click(await screen.findByRole("button",{name:"+ Partenza"}));fireEvent.click(screen.getByRole("button",{name:"Scegli trigger"}));
-    const created=state.builder.addNode.mock.calls[0][0];
-    expect(created.node_type).toBe("trigger");
-    expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:created.id,to_node_id:"azione",label:null}));
+describe("editor delle automazioni: ciò che resta dopo ogni gesto", () => {
+  it("tolta e rimessa la partenza, dopo salva e riapri il passo è ancora collegato", async () => {
+    const vista = mount();
+    await premi("trigger"); await premi("Elimina dal pannello");
+    await premi("Partenza vuota"); await premi("Scegli dall'elenco");
+    const s = await salva();
+    const nuova = s.nodes.find((n) => n.node_type === "trigger");
+    expect(s.nodes).toHaveLength(2);
+    expect(s.archi).toEqual([[nuova.id, "azione", null]]);
+    vista.unmount(); mount();
+    expect(await screen.findByRole("button", { name: nuova.id })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Partenza vuota" })).not.toBeInTheDocument();
+    expect(archi()).toContainEqual([nuova.id, "azione", null]);
   });
-  it("inserts an action between the trigger and the original action, persisting both edges", async () => {
-    mount();fireEvent.click(await screen.findByRole("button",{name:"Inserisci su trigger-azione"}));fireEvent.click(screen.getByRole("button",{name:"Scegli azione"}));
-    const created=state.builder.addNode.mock.calls[0][0];
-    expect(created.node_type).toBe("action");
-    expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:"trigger",to_node_id:created.id,label:null}));
-    expect(state.builder.addConnection).toHaveBeenCalledWith(expect.objectContaining({from_node_id:created.id,to_node_id:"azione",label:null}));
+  it("Canc sulla partenza fa tornare quella da scegliere", async () => {
+    mount(); await premi("Canc trigger");
+    expect(await screen.findByRole("button", { name: "Partenza vuota" })).toBeInTheDocument();
+    expect(archi()).toContainEqual(["placeholder-trigger", "azione", null]);
   });
-
-  it("waits for restored authentication/company context instead of locking an empty canvas", async () => {
-    state.builder.effectiveCompany=undefined;state.builder.user=undefined;
-    state.builder.dbNodes=[];state.builder.dbConnections=[];state.builder.remoteEmpty=true;
-    const view=mount();
+  it("tolta una di due partenze, l'altra resta", async () => {
+    flusso([node("trigger", "trigger", "contatto_creato"), node("secondo", "trigger", "tag_aggiunto"), node("azione", "action", "aggiungi_tag")], [conn("trigger", "azione"), conn("secondo", "azione")]);
+    mount(); await premi("Canc trigger");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "trigger" })).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Partenza vuota" })).not.toBeInTheDocument();
+    expect((await salva()).archi).toEqual([["secondo", "azione", null]]);
+  });
+  it("tolto un passo in mezzo, quello dopo resta sulla stessa strada", async () => {
+    flusso([node("trigger", "trigger", "contatto_creato"), decisione(), node("azione", "action", "aggiungi_tag"), node("successivo", "action", "rimuovi_tag")],
+      [conn("trigger", "decisione"), conn("decisione", "azione", "Sì"), conn("azione", "successivo")]);
+    mount(); await premi("azione"); await premi("Elimina dal pannello");
+    expect((await salva()).archi).toEqual([["trigger", "decisione", null], ["decisione", "successivo", "Sì"]]);
+  });
+  it("tolta una condizione, le strade Sì e No non diventano mai due azioni che partono insieme", async () => {
+    flusso([node("trigger", "trigger", "contatto_creato"), decisione(), node("si", "action", "aggiungi_tag"), node("no", "action", "rimuovi_tag")],
+      [conn("trigger", "decisione"), conn("decisione", "si", "Sì"), conn("decisione", "no", "No")]);
+    mount(); await premi("decisione"); await premi("Elimina dal pannello");
+    expect((await salva()).archi).toEqual([]);
+  });
+  it("una seconda partenza arriva allo stesso passo della prima", async () => {
+    mount(); await premi("Altra partenza accanto a trigger"); await premi("Scegli dall'elenco");
+    const s = await salva();
+    const nuova = s.nodes.find((n) => n.node_type === "trigger" && n.id !== "trigger");
+    expect(s.archi).toEqual([["trigger", "azione", null], [nuova.id, "azione", null]]);
+  });
+  it("un passo aggiunto fra partenza e azione si collega a tutte e due, e «Annulla» lo toglie", async () => {
+    mount(); await premi("+ trigger-azione"); await premi("Scegli dall'elenco");
+    const s = await salva();
+    const nuovo = s.nodes.find((n) => n.config_json.item_id === "rimuovi_tag");
+    expect(s.archi).toEqual([["trigger", nuovo.id, null], [nuovo.id, "azione", null]]);
+    await premi("Annulla");
+    expect((await salva()).archi).toEqual([["trigger", "azione", null]]);
+  });
+  it("«Passo dopo» si mette fra il passo e il seguente, senza aprire una seconda strada", async () => {
+    flusso([node("trigger", "trigger", "contatto_creato"), node("azione", "action", "aggiungi_tag"), node("fondo", "action", "crea_task")], [conn("trigger", "azione"), conn("azione", "fondo")]);
+    mount(); await premi("azione"); await premi("Passo dopo"); await premi("Scegli dall'elenco");
+    const s = await salva();
+    const nuovo = s.nodes.find((n) => n.config_json.item_id === "rimuovi_tag");
+    expect(s.archi).toEqual([["trigger", "azione", null], ["azione", nuovo.id, null], [nuovo.id, "fondo", null]]);
+  });
+  it("finché l'azienda non è arrivata lo dice, e dopo il flusso si legge intero", async () => {
+    const auth = db.auth; db.auth = {};
+    const client = cliente(); const vista = render(app(client));
     expect(screen.getByText("Seleziona un'azienda")).toBeInTheDocument();
-    setup();view.rerender(app());
-    expect(await screen.findByRole("button",{name:"trigger"})).toBeInTheDocument();
-    expect(screen.getByRole("button",{name:"azione"})).toBeInTheDocument();
-    expect(screen.getByTestId("edges").textContent).toContain('["trigger","azione",null]');
-    expect(screen.queryByRole("button",{name:"Aggiungi il primo trigger"})).not.toBeInTheDocument();
+    db.auth = auth; vista.rerender(app(client));
+    expect(await screen.findByRole("button", { name: "trigger" })).toBeInTheDocument();
+    expect(archi()).toContainEqual(["trigger", "azione", null]);
+    expect(screen.queryByRole("button", { name: "Partenza vuota" })).not.toBeInTheDocument();
+  });
+});
+
+describe("un'automazione esistente aperta e salvata senza modifiche resta identica", () => {
+  const VECCHIO = {
+    // Forme trovate nei flussi già salvati: chiavi inglesi, campi che l'editor non conosce, etichette scritte a mano, uscite senza nome.
+    nodes: [
+      node("p1", "trigger", "contatto_creato", { itemId: "contatto_creato", nodeType: "trigger", trigger_filters: { logic: "AND", conditions: [{ field: "city", operator: "equals", value: "Verona" }] } }),
+      node("p2", "trigger", "tag_aggiunto", { tag: "caldo" }),
+      node("cond", "condition", "condition_se", { condizioni: [{ campo: "email", operatore: "contiene", valore: "@" }], logica: "AND" }),
+      { ...node("mail", "action", "invia_email", { email_subject: "Ciao {{nome}}", email_body: "<p>Vecchio</p>", campo_sconosciuto: { a: [1, null, "x"] } }), label: null, position_x: 12.5, position_y: -40 },
+      node("attesa", "delay", "attendi", { durata: 3, unita: "giorni" }),
+      node("div", "split", "split_ab", { percentuali: "70,30" }),
+      node("a", "action", "aggiungi_tag", { tag: "A" }), node("b", "action", "rimuovi_tag", { tag: "B" }),
+      node("vecchia", "condition", "condition_multi", { condizioni: [] as unknown[] }), node("c", "action", "crea_task", { titolo: "Chiama" }), node("d", "action", "aggiungi_tag", {}),
+      node("nota", "action", "note", { note_text: "Promemoria" }), node("staccato", "action", "crea_task"),
+    ] as AutomationNode[],
+    connections: [
+      conn("p1", "cond"), conn("p2", "cond"), conn("cond", "mail", "Sì"), conn("cond", "attesa", "No"), conn("attesa", "div"),
+      conn("div", "a", "A: 50%"), conn("div", "b", "B: 50%"), conn("mail", "vecchia"), conn("vecchia", "c"), conn("vecchia", "d"),
+    ],
+  };
+  const tenuti = (g: { nodes: any[]; connections: any[] }) => ({
+    nodes: g.nodes.map(({ id, node_type, position_x, position_y, config_json, label }) => ({ id, node_type, position_x, position_y, config_json, label })),
+    connections: g.connections.map(({ id, from_node_id, to_node_id, label }) => ({ id, from_node_id, to_node_id, label })),
   });
 
+  it("anche dopo aver aperto ogni passo e lasciato ogni riquadro dov'era", async () => {
+    const atteso = structuredClone(tenuti(VECCHIO));
+    flusso(structuredClone(VECCHIO.nodes), structuredClone(VECCHIO.connections));
+    mount();
+    for (const n of VECCHIO.nodes) { await premi(n.id); if (Number.isInteger(n.position_x)) await premi(`Lascia ${n.id}`); }
+    expect(screen.getByTestId("da-salvare")).toHaveTextContent("false");
+    await salva();
+    expect({ nodes: db.salvati[0].p_nodes, connections: db.salvati[0].p_connections }).toEqual(atteso);
+  });
 });

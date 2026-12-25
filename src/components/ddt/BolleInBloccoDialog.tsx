@@ -1399,7 +1399,7 @@ function BolleAperte({
                           </details>
                         )}
                         {doppio && (
-                          <label className="flex items-center gap-2 text-xs text-orange-800 dark:text-orange-300">
+                          <label className="flex items-center gap-2 text-xs segno-avviso text-orange-800 dark:text-orange-300">
                             <Checkbox
                               checked={b.caricaComunque}
                               disabled={salvando}

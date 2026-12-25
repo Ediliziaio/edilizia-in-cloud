@@ -557,13 +557,13 @@ export function CassaIndicatori({
                   ) && (
                     <ReferenceLine
                       x={nomeMese(picco.meseCapitaleMassimo)}
-                      stroke="rgb(var(--brand-accent, 249 115 22))"
+                      stroke="rgb(249 115 22)"
                       strokeDasharray="4 4"
                       label={{
                         value: t("Picco"),
                         position: "insideBottomRight",
                         fontSize: 10,
-                        fill: "rgb(var(--brand-accent-dark, 217 94 11))",
+                        fill: "rgb(217 94 11)",
                       }}
                     />
                   )}

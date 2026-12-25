@@ -1,15 +1,9 @@
 /** Le sezioni delle scelte della facciata e il loro riepilogo, con le stesse parole dei pulsanti. */
 import type { ConfigurazioneFacciata } from "@/modules/render-facciata/lib/types";
 import type { RigaRiepilogo, VoceSezione } from "@/components/render/guscio/GuscioRender";
+import { nome, unisci, type T } from "@/components/render/guscio/parole";
 import { CLADDING_OPTIONS, CLADDING_ZONES, FINISH_OPTIONS, INSULATION_ZONES, INTERVENTION_OPTIONS, PAINT_ZONES } from "./opzioniFacciata";
 
-type T = (frase: string, valori?: Record<string, string | number>) => string;
-
-const nome = (opzioni: readonly { value: string; label: string }[], valore: string | undefined, t: T) => {
-  const o = opzioni.find((x) => x.value === valore);
-  return o ? t(o.label) : null;
-};
-const unisci = (...parti: (string | number | null | undefined | false)[]) => parti.filter(Boolean).join(" · ");
 const AZIONI: Record<string, string> = { aggiungi: "Aggiungi", rimuovi: "Rimuovi", sostituisci: "Sostituisci", vernicia: "Vernicia" };
 const ELEMENTI: [keyof ConfigurazioneFacciata["elementi"], string][] = [
   ["cornici_finestre", "Cornici finestre"],

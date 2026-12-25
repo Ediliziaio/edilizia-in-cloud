@@ -1,6 +1,6 @@
 // I capitoli del preventivo in una colonna a sinistra delle voci (25/12/2026), come le fasi in Lavorazioni:
 // con centinaia di voci si sceglie un capitolo e a destra restano solo le sue. La colonna scorre da sé.
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { formatEuro } from "@/lib/computo/computoStrutturato";
@@ -15,12 +15,17 @@ export interface CapitoloInColonna {
   daCompletare: number;
   /** Quante voci rispondono alla ricerca o al filtro in corso; senza filtri non c'è. */
   trovate?: number;
+  /** I sottocapitoli (categorie), mostrati sotto il capitolo scelto. */
+  sotto?: ReadonlyArray<{ nome: string; voci: number; importo: number }>;
 }
 
 /** Sotto questo numero i capitoli si vedono tutti: il campo di ricerca sarebbe solo un comando in più. */
 const CAPITOLI_CON_RICERCA = 8;
 
-export function ColonnaCapitoli({ capitoli, scelto, onScegli }: { capitoli: ReadonlyArray<CapitoloInColonna>; scelto: string | null; onScegli: (nome: string | null) => void }) {
+export function ColonnaCapitoli({ capitoli, scelto, onScegli, sottoScelto = null, onScegliSotto }: {
+  capitoli: ReadonlyArray<CapitoloInColonna>; scelto: string | null; onScegli: (nome: string | null) => void;
+  sottoScelto?: string | null; onScegliSotto?: (nome: string | null) => void;
+}) {
   const t = useT();
   const [cerca, setCerca] = useState("");
   const elenco = useRef<HTMLDivElement>(null);
@@ -46,7 +51,7 @@ export function ColonnaCapitoli({ capitoli, scelto, onScegli }: { capitoli: Read
       {capitoli.length > CAPITOLI_CON_RICERCA && (
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-2 size-4 text-muted-foreground" aria-hidden="true" />
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca un capitolo")} placeholder={t("Cerca un capitolo")} className="h-8 pl-8 text-xs"
+          <Input type="search" value={cerca} onChange={(e) => setCerca(e.target.value)} aria-label={t("Cerca un capitolo")} placeholder={t("Cerca un capitolo")} className="h-8 pl-8 text-xs"
             onKeyDown={(e) => {
               if (e.key === "Escape") setCerca("");
               else if (e.key === "Enter" && cercato && visibili[0]) { e.preventDefault(); onScegli(visibili[0].nome); }
@@ -58,8 +63,8 @@ export function ColonnaCapitoli({ capitoli, scelto, onScegli }: { capitoli: Read
         <span className="shrink-0 text-xs font-normal tabular-nums text-muted-foreground">{inTutti}</span>
       </button>
       <div ref={elenco} className="max-h-[calc(100dvh-20rem)] min-h-40 space-y-0.5 overflow-y-auto overscroll-contain">
-        {visibili.map((c) => (
-          <button key={c.nome} type="button" aria-current={scelto === c.nome ? "page" : undefined} onClick={() => onScegli(c.nome)} title={c.nome} className={riga(scelto === c.nome)}>
+        {visibili.map((c) => <Fragment key={c.nome}>
+          <button type="button" aria-current={scelto === c.nome && !sottoScelto ? "page" : undefined} onClick={() => onScegli(c.nome)} title={c.nome} className={riga(scelto === c.nome && !sottoScelto)}>
             <span aria-hidden="true" className="w-5 shrink-0 text-right text-xs font-normal leading-5 tabular-nums text-muted-foreground">{c.numero}</span>
             <span className="min-w-0 flex-1">
               <span className="block truncate leading-5">{c.nome}</span>
@@ -70,7 +75,16 @@ export function ColonnaCapitoli({ capitoli, scelto, onScegli }: { capitoli: Read
             </span>
             <span className="shrink-0 text-xs font-normal leading-5 tabular-nums text-muted-foreground">{c.trovate ?? c.voci}</span>
           </button>
-        ))}
+          {scelto === c.nome && !!onScegliSotto && c.sotto?.map((s) => (
+            <button key={s.nome} type="button" aria-current={sottoScelto === s.nome ? "page" : undefined} onClick={() => onScegliSotto(sottoScelto === s.nome ? null : s.nome)} title={s.nome} className={cn(riga(sottoScelto === s.nome), "py-1 pl-9 text-xs")}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate leading-5">{s.nome}</span>
+                <span className="block font-normal tabular-nums text-muted-foreground">{formatEuro(s.importo)} €</span>
+              </span>
+              <span className="shrink-0 font-normal leading-5 tabular-nums text-muted-foreground">{s.voci}</span>
+            </button>
+          ))}
+        </Fragment>)}
         {visibili.length === 0 && cercato && <p role="status" className="px-2 py-1 text-xs text-muted-foreground">{t("Nessun capitolo con questo nome.")}</p>}
       </div>
     </nav>

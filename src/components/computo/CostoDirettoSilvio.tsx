@@ -37,7 +37,7 @@ export default function CostoDirettoSilvio({ voce, superata, onSave, onClose }: 
       <p className="pb-2 text-xs text-slate-600">Costo totale <strong className="tabular-nums text-slate-900">{totale === null ? '—' : formatCurrency(totale)}</strong></p>
     </fieldset>
     {valore.trim() && prezzo === null && <p role="alert" className="text-xs text-red-700">Inserisci un costo valido, anche zero.</p>}
-    {superata && <p role="alert" className="text-xs text-amber-800">I dati sono cambiati. Riapri la lavorazione prima di salvare.</p>}
+    {superata && <p role="alert" className="text-xs text-allerta-800">I dati sono cambiati. Riapri la lavorazione prima di salvare.</p>}
     {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
     <div className="flex justify-end gap-2"><Button size="sm" variant="outline" disabled={busy} onClick={onClose}>Annulla</Button><Button size="sm" disabled={busy || superata || prezzo === null} onClick={() => void save()}>{busy ? 'Salvataggio…' : 'Salva costo'}</Button></div>
   </section>;

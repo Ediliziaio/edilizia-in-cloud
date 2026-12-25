@@ -2063,7 +2063,7 @@ function PhaseCard({
       )}
 
       {avvisi.length > 0 && <div className="flex flex-wrap items-center gap-1 px-3 pb-2 sm:px-4" aria-label={tr("Da organizzare: {fase}", { fase: phase.name })}>
-        {avvisi.map(issue => <Button key={issue.section} variant="ghost" size="sm" className="h-auto min-h-8 whitespace-normal px-2 text-xs text-orange-800 hover:bg-orange-50" aria-label={`${etichettaAvviso(issue)}: ${phase.name}`} onClick={() => { setOpen(true); setDettagli(true); setTargetSection({section: issue.section}); }}>{isMobile && issue.section === "people" ? tr("+ Assegna chi la fa") : <><AlertTriangle className="mr-1 h-3 w-3 shrink-0" aria-hidden="true" />{etichettaAvviso(issue)}</>}</Button>)}
+        {avvisi.map(issue => <Button key={issue.section} variant="ghost" size="sm" className="h-auto min-h-8 whitespace-normal px-2 text-xs segno-avviso text-orange-800 hover:bg-orange-50" aria-label={`${etichettaAvviso(issue)}: ${phase.name}`} onClick={() => { setOpen(true); setDettagli(true); setTargetSection({section: issue.section}); }}>{isMobile && issue.section === "people" ? tr("+ Assegna chi la fa") : <><AlertTriangle className="mr-1 h-3 w-3 shrink-0" aria-hidden="true" />{etichettaAvviso(issue)}</>}</Button>)}
       </div>}
 
       {/* Corpo collassabile: esecutori + materiali */}

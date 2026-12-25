@@ -92,7 +92,7 @@ export default function NuovoTemplate() {
                   passoCorrente > s.id
                     ? 'bg-green-500 text-white'
                     : passoCorrente === s.id
-                    ? 'bg-orange-500 text-white'
+                    ? 'segno-marchio bg-orange-500 text-white'
                     : 'bg-slate-200 text-slate-500'
                 }`}
               >
@@ -145,7 +145,7 @@ export default function NuovoTemplate() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
-            {campiDaPosizionare && <p className="text-sm text-amber-700">{tr("Posiziona sul PDF tutti i campi obbligatori prima di continuare.")}</p>}
+            {campiDaPosizionare && <p className="text-sm text-orange-700">{tr("Posiziona sul PDF tutti i campi obbligatori prima di continuare.")}</p>}
           </div>
         )}
 

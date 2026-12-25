@@ -155,7 +155,7 @@ export function FirmatariIdentificati() {
             <TableCell className="whitespace-nowrap">{TIPI[f.documento_tipo] ? tr(TIPI[f.documento_tipo]) : tr("Documento")}</TableCell>
             <TableCell className={scaduto ? "whitespace-nowrap text-red-700" : "whitespace-nowrap"}>{dataIT(f.documento_scadenza)}{scaduto && ` ${tr("· scaduto")}`}</TableCell>
             <TableCell className="whitespace-nowrap">{f.modalita === "azienda" ? tr("Caricato dall'azienda") : tr("Caricato dal firmatario")}</TableCell>
-            <TableCell>{scaduto ? <Badge className="bg-red-100 text-red-700">{tr("Documento scaduto")}</Badge> : f.dichiarazione_accettata_at ? <span className="whitespace-nowrap text-emerald-700">{tr("Accettate il {dichiarazione_accettata_at}", { dichiarazione_accettata_at: String(dataIT(f.dichiarazione_accettata_at) ?? "") })}</span> : <span className="whitespace-nowrap text-amber-700">{tr("Da accettare alla prima firma")}</span>}</TableCell>
+            <TableCell>{scaduto ? <Badge className="bg-red-100 text-red-700">{tr("Documento scaduto")}</Badge> : f.dichiarazione_accettata_at ? <span className="whitespace-nowrap text-emerald-700">{tr("Accettate il {dichiarazione_accettata_at}", { dichiarazione_accettata_at: String(dataIT(f.dichiarazione_accettata_at) ?? "") })}</span> : <span className="whitespace-nowrap text-orange-700">{tr("Da accettare alla prima firma")}</span>}</TableCell>
             <TableCell><div className="flex justify-end gap-1">                <Button size="sm" variant="ghost" className="gap-1" disabled={azione.isPending} onClick={() => azione.mutate({ tipo: "vedi", id: f.id })}>
                   <Eye className="h-3.5 w-3.5" />{tr("Foto")}
                 </Button>

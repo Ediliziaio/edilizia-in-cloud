@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { Link, Outlet, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
@@ -40,8 +40,6 @@ import {
   Library,
   HardHat,
   Percent,
-  ChevronDown,
-  PanelLeftClose,
   type LucideIcon,
 } from "lucide-react";
 // L'aspetto comune con l'area azienda: colori, schede, tabelle, menu, versione scura.
@@ -49,11 +47,11 @@ import "@/styles/area-azienda.css";
 import "@/styles/telefono-azienda.css";
 import "@/styles/cornice-azienda.css";
 import "@/styles/area-azienda-scuro.css";
+import { GruppoMenu, RiquadroProfilo } from "@/components/layouts/MenuArea";
 import { LARGHEZZA_MENU, VOCE_MENU, VOCE_MENU_ATTIVA, VOCE_MENU_COMPATTA, VOCE_MENU_CONTEGGIO } from "@/components/layouts/stileMenu";
 import { BarreTabelle } from "@/components/common/BarreTabelle";
 import { nomeRuolo } from "@/lib/admin/userDirectory";
 import { cn } from "@/lib/utils";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ErrorBoundary } from "@/components/error/ErrorBoundary";
 import { useSidebarSections } from "@/hooks/useSidebarSections";
 import ediliziaLogo from "@/assets/edilizia-in-cloud-logo.webp";
@@ -284,76 +282,14 @@ function VoceMenu({ to, icona: Icona, titolo, descrizione, end, badge, titoloBad
   );
 }
 
-/** Un gruppo che si apre: icona, nome e freccia, col fondo tinto quando è aperto. Lo stesso disegno dell'area azienda. */
-function GruppoMenu({ nome, icona: Icona, badge, aperto, accesa, onToggle, children }: {
-  nome: string;
-  icona: LucideIcon;
-  badge?: number;
-  aperto: boolean;
-  /** Dentro c'è la pagina aperta. */
-  accesa: boolean;
-  onToggle: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <SidebarGroup className={cn("mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200", aperto ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40")}>
-      <button type="button" onClick={onToggle} aria-expanded={aperto} data-accesa={aperto || accesa ? "" : undefined} data-qui={accesa && !aperto ? "" : undefined}
-        className="menu-area-titolo group flex w-full items-center justify-between rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-        <span className="flex min-w-0 items-center gap-3">
-          <Icona className="h-4 w-4 shrink-0" />
-          <span className="truncate">{nome}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1.5">
-          {!!badge && badge > 0 && <span className={cn("inline-flex items-center bg-orange-500 text-white", VOCE_MENU_CONTEGGIO)}>{badge > 99 ? "99+" : badge}</span>}
-          <ChevronDown className={cn("h-4 w-4 shrink-0 opacity-60 transition-transform duration-200 group-hover:opacity-100", aperto && "rotate-180")} />
-        </span>
-      </button>
-      {aperto && <SidebarGroupContent><SidebarMenu>{children}</SidebarMenu></SidebarGroupContent>}
-    </SidebarGroup>
-  );
-}
-
-/** In fondo al menu: chi sei, le impostazioni e l'uscita, nello stesso riquadro dell'area azienda. */
-function RiquadroProfilo({ impostazioni }: { impostazioni?: boolean }) {
+/** In fondo al menu: chi sei, le impostazioni e l'uscita. */
+function ProfiloAdmin({ impostazioni }: { impostazioni?: boolean }) {
   const t = useT();
   const { signOut, profile, role } = useAuth();
-  const { toggleSidebar, isMobile: aPannello } = useSidebar();
-  const nome = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Superadmin";
-  const bottone = "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground";
-  return (
-    <div className="mt-auto border-t border-sidebar-border px-1.5 py-3">
-      <div className="menu-profilo rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-[5px] py-2">
-        <div className="mb-2 flex items-center gap-3 px-1">
-          <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
-            <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
-            <AvatarFallback className="bg-sidebar-primary/10 text-xs font-semibold text-sidebar-primary">
-              {profile?.first_name?.[0]}{profile?.last_name?.[0]}
-            </AvatarFallback>
-          </Avatar>
-          <div className="menu-sfuma min-w-0 flex-1">
-            <p dir="auto" className="truncate text-sm font-medium">{nome}</p>
-            <p className="truncate text-xs text-muted-foreground">{role ? nomeRuolo(role) : ""}</p>
-          </div>
-          {aPannello && (
-            <button type="button" onClick={toggleSidebar} aria-label={t("Chiudi menu")} title={t("Chiudi menu")}
-              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
-              <PanelLeftClose className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-        <div className="flex flex-col gap-0.5">
-          {impostazioni && (
-            <Button asChild variant="ghost" size="sm" className={bottone}>
-              <Link to="/admin/impostazioni"><Settings className="h-4 w-4" /><span className="menu-sfuma">{t("Impostazioni")}</span></Link>
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" className={bottone} onClick={() => signOut()}>
-            <LogOut className="h-4 w-4" /><span className="menu-sfuma">{t("Esci")}</span>
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
+  return <RiquadroProfilo
+    nome={[profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Superadmin"} ruolo={role ? nomeRuolo(role) : ""}
+    iniziali={`${profile?.first_name?.[0] ?? ""}${profile?.last_name?.[0] ?? ""}`} foto={profile?.avatar_url}
+    azioni={[...(impostazioni ? [{ nome: t("Impostazioni"), icona: Settings, a: "/admin/impostazioni" }] : []), { nome: t("Esci"), icona: LogOut, onClick: () => void signOut() }]} />;
 }
 
 /** Da tablet il menu sta sopra la pagina: scelta una voce si richiude. */
@@ -445,7 +381,7 @@ function AdminSettingsSidebar() {
             ))
           )}
         </div>
-        <RiquadroProfilo />
+        <ProfiloAdmin />
       </SidebarContent>
     </Sidebar>
   );
@@ -570,7 +506,7 @@ function AdminMainSidebar() {
           </>
         )}
 
-        <RiquadroProfilo impostazioni />
+        <ProfiloAdmin impostazioni />
       </SidebarContent>
     </Sidebar>
   );

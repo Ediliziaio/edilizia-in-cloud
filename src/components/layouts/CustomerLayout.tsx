@@ -1,3 +1,4 @@
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { Eye, LogOut, PenTool } from "lucide-react";
@@ -129,10 +130,11 @@ export function CustomerLayout() {
       <div className="flex min-h-screen w-full bg-muted/30">
         {/* Sidebar */}
         <Sidebar collapsible="icon" className="border-r">
-          <div className="flex h-14 items-center border-b px-4">
+          <div className="flex h-14 items-center border-b px-4 group-data-[collapsible=icon]:px-2">
             <Link to="/cliente" className="flex items-center gap-2 overflow-hidden">
               {company?.logo_url ? (
-                <img src={company.logo_url} alt={company.name} className="h-7 max-h-7 object-contain" />
+                <LogoAzienda url={company.logo_url} nome={company.name} conSimbolo
+                  icona={effectiveBrand.isWhiteLabel ? effectiveBrand.faviconUrl : null} className="h-8 max-w-[180px]" />
               ) : effectiveBrand.platformName ? (
                 <span className="font-semibold text-sm truncate">{effectiveBrand.platformName}</span>
               ) : (

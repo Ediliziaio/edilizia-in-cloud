@@ -328,7 +328,7 @@ export function SceltaPosaLocale({
           </p>
         )}
         {prima && criterio !== obiettivo && (
-          <p className="text-amber-800">
+          <p className="text-orange-800">
             {t(
               "Dati incompleti per il criterio richiesto. Confronto basato su",
             )}{" "}
@@ -448,7 +448,7 @@ export function SceltaPosaLocale({
                 </p>
               </div>
               {p.moduliFalda < richiesti && (
-                <p className="mt-2 text-xs text-amber-800">
+                <p className="mt-2 text-xs text-orange-800">
                   {t(
                     "Questa proposta inserisce {moduliFalda} dei {richiesti} moduli desiderati.",
                     {
@@ -463,7 +463,7 @@ export function SceltaPosaLocale({
         })}
       </div>
       {!righe.length ? (
-        <p role="status" className="mt-4 text-sm text-amber-800">
+        <p role="status" className="mt-4 text-sm text-orange-800">
           {t(
             "Nessuna posa disponibile con questi dati. Scegli da 1 a 500 moduli e verifica falda, misure e ingombri. Per file inclinate usa la funzione Capannone.",
           )}

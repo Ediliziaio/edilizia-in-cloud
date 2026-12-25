@@ -10,12 +10,16 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
-  FileText, Loader2, Send, AlertTriangle,
+  BellRing, Download, Eye, FileText, Loader2, Send, AlertTriangle,
   Search, CheckCircle2, Clock, XCircle,
   FileStack, FileSignature, Target, RefreshCw, IdCard,
 } from 'lucide-react';
 
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { DettaglioFirma } from "./DettaglioFirma";
+import { giorniDa, primaChiDeveFirmare } from "@/lib/fea/storiaFirma";
+import { giorniAllaScadenza } from "@/lib/fea/paginaFirma";
+import { daQuanto, quantoMancaTradotto } from "@/lib/fea/testiFirma";
 import { ArchivioFirmeTable, MenuColonneFirme, useColonneFirme } from "./ArchivioFirmeTable";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from '@/components/ui/button';
@@ -79,6 +83,7 @@ export interface SignatureRequestRow {
   contratto_subappalto_id?: string | null;
   sal_id?: string | null;
   sent_at?: string | null;
+  refused_at?: string | null;
   source_kind: "fea" | "quote";
 }
 
@@ -123,8 +128,8 @@ interface SessioneLite {
 }
 
 const STATUS_CFG: Record<string, { label: string; icon: React.ElementType; className: string }> = {
-  pending: { label: "In attesa firma", icon: Clock, className: "bg-yellow-100 text-yellow-800 border-yellow-200" },
-  otp_verified: { label: "OTP verificato", icon: Target, className: "bg-blue-100 text-blue-700 border-blue-200" },
+  pending: { label: "In attesa firma", icon: Clock, className: "bg-orange-100 text-orange-800 border-orange-200" },
+  otp_verified: { label: "Codice confermato", icon: Target, className: "bg-blue-100 text-blue-700 border-blue-200" },
   signed: { label: "Firmato", icon: CheckCircle2, className: "bg-green-100 text-green-700 border-green-200" },
   refused: { label: "Rifiutato", icon: XCircle, className: "bg-red-100 text-red-700 border-red-200" },
   expired: { label: "Scaduto", icon: Clock, className: "bg-slate-100 text-slate-600 border-slate-200" },
@@ -185,7 +190,7 @@ function ArchivioAzienda() {
   const { user } = useAuth();
   const permessi = usePermissions();
   const gestisceModelli = !permessi.isLoading && (permessi.isAdmin || permessi.canEditSettingsCustomization);
-  const colonneFirme = useColonneFirme(`firma-colonne-v1:${user?.id}:${companyId}`);
+  const colonneFirme = useColonneFirme(`firma-colonne-v2:${user?.id}:${companyId}`);
   const { sessioni, isLoading: sessioniLoading, isError: erroreModuli, refetch: ricaricaModuli } = useDocumentoSessioni();
   const isMarketingContext = location.pathname.startsWith("/azienda/marketing/");
 
@@ -219,7 +224,7 @@ function ArchivioAzienda() {
       const offset = pageParam * SIGNATURE_ARCHIVE_PAGE_SIZE;
       let q = supabase
         .from("signature_requests" as never)
-        .select("id, token, signer_name, signer_email, status, tipo_documento, tipo_firmatario, order_id, quote_id, sessione_id, created_at, expires_at, signed_at, otp_tentativi, gruppo_firma_id, ordine_firmatario, firmatari_richiesti, contratto_subappalto_id, sal_id")
+        .select("id, token, signer_name, signer_email, status, tipo_documento, tipo_firmatario, order_id, quote_id, sessione_id, created_at, expires_at, signed_at, refused_at, otp_tentativi, gruppo_firma_id, ordine_firmatario, firmatari_richiesti, contratto_subappalto_id, sal_id")
         .eq("company_id", companyId!)
         .order("created_at", { ascending: false })
         .order("id", { ascending: false }).range(offset, offset + SIGNATURE_ARCHIVE_PAGE_SIZE);
@@ -410,6 +415,7 @@ function ArchivioAzienda() {
             sent_at: quote.sent_at,
             expires_at: quote.expires_at,
             signed_at: quote.signed_at,
+            refused_at: quote.refused_at,
             otp_tentativi: null as null,
             documento_label: `${quote.quote_number ?? "Preventivo"}${quote.title ? ` · ${quote.title}` : ""}`,
             documento_subtitle: quote.client_name,
@@ -441,30 +447,13 @@ function ArchivioAzienda() {
   const parziale = archivio?.pages.some(p => p.incompleto) || richiesteTotali.data?.pages.some(p => p.incompleto) || richiesteTotali.isError;
   const filtrato = !!search.trim() || statusFilter !== "tutti" || tipoDocFilter !== "tutti";
   const dettaglio = requests.find(r => r.id === dettaglioId);
-  const storico = useQuery({
-    queryKey: ["firma-storico", companyId, dettaglioId],
-    enabled: !!companyId && dettaglio?.source_kind === "fea",
-    queryFn: async () => {
-      const { data, error } = await supabase.from("fea_audit_log").select("id, evento, created_at")
-        .eq("company_id", companyId!).eq("request_id", dettaglioId!).order("created_at");
-      if (error) throw error;
-      return data;
-    },
-  });
-  const gruppo = useQuery({
-    queryKey: ["firma-gruppo", companyId, user?.id, dettaglio?.gruppo_firma_id],
-    enabled: !!companyId && !!dettaglio?.gruppo_firma_id,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("signature_requests")
-        .select("id, signer_name, ordine_firmatario, status, expires_at")
-        .eq("company_id", companyId!).eq("gruppo_firma_id", dettaglio!.gruppo_firma_id!).order("ordine_firmatario");
-      if (error) throw error;
-      return data;
-    },
-  });
+  const moduloDaRimandare = dettaglio?.sessione_id ? sessioni.find(s => s.id === dettaglio.sessione_id && s.stato !== "firmato") : undefined;
   const filteredRequests = useMemo(
-    () => filterSignatureRequests(requests, search),
-    [requests, search],
+    () => {
+      const trovate = filterSignatureRequests(requests, search);
+      return statusFilter === "tutti" ? primaChiDeveFirmare(trovate, r => corrispondeStato(r, "aperte")) : trovate;
+    },
+    [requests, search, statusFilter],
   );
   const showRequestsLoader = shouldShowFirmaRequestsLoader({
     hasCompanyId: Boolean(companyId),
@@ -539,13 +528,12 @@ function ArchivioAzienda() {
     refetchOnWindowFocus: false,
     retry: 0,
     queryFn: async () => {
-      const { data, error } = await supabase.from("marketing_contacts").select("first_name,last_name,email")
+      const { data, error } = await supabase.from("marketing_contacts").select("first_name,last_name,email,phone")
         .eq("company_id", companyId!).eq("id", selezionato!.contact_id!).maybeSingle();
       if (error) throw error;
       return data;
     },
   });
-  const ultimoInvio = storico.data?.filter(e => e.evento === "link_inviato").at(-1)?.created_at ?? dettaglio?.sent_at;
 
   const handleSelectTemplate = (template: DocumentoTemplate) => {
     navigate(`/azienda/firma-elettronica/nuovo-template?templateId=${template.id}`);
@@ -680,7 +668,7 @@ function ArchivioAzienda() {
                 <SelectItem value="aperte">{t("Da firmare")}</SelectItem>
                 <SelectItem value="scadenza">{t("In scadenza entro 7 giorni")}</SelectItem>
                 <SelectItem value="pending">{t("In attesa firma")}</SelectItem>
-                <SelectItem value="otp_verified">{t("OTP verificato")}</SelectItem>
+                <SelectItem value="otp_verified">{t("Codice confermato")}</SelectItem>
                 <SelectItem value="signed">{t("Firmato")}</SelectItem>
                 <SelectItem value="refused">{t("Rifiutato")}</SelectItem>
                 <SelectItem value="expired">{t("Scaduto")}</SelectItem>
@@ -762,14 +750,22 @@ function ArchivioAzienda() {
               openDetail={setDettaglioId}
               status={r => STATUS_CFG[statoArchivio(r)] ?? STATUS_CFG.pending}
               documentType={r => TIPO_DOC_LABEL[r.tipo_documento] ?? r.tipo_documento}
+              attesa={r => {
+                const stato = statoArchivio(r);
+                if (corrispondeStato(r, "aperte")) {
+                  const giorni = giorniAllaScadenza(r.expires_at);
+                  return { stato: daQuanto(t, giorniDa(r.sent_at ?? r.created_at)), scadenza: quantoMancaTradotto(t, giorni), urgente: giorni !== null && giorni <= 3 };
+                }
+                const chiusa = stato === "signed" ? r.signed_at : stato === "refused" ? r.refused_at : null;
+                return { stato: chiusa ? t("il {giorno}", { giorno: formatFirmaDate(chiusa) }) : "", scadenza: "", urgente: false };
+              }}
               actions={r => {
                 const stato = statoArchivio(r);
-                return (stato === "signed" && r.source_kind === "fea"
-                        ? <Button size="sm" variant="outline" disabled={pdfFirmatoInCorso === r.id} onClick={() => void scaricaPdfFirmato(r.id)}>{t("Scarica PDF")}</Button>
-                        : <Button size="sm" variant="outline" onClick={() => setDettaglioId(r.id)}>
-                            {corrispondeStato(r, "aperte") && r.signer_email && r.firma_url ? t("Sollecita") : stato === "expired" && (r.sessione_id || r.documento_url) ? t("Prepara nuova richiesta") : t("Dettagli")}
-                          </Button>
-                );
+                if (stato === "signed" && r.source_kind === "fea") return <Button size="sm" variant="outline" className="h-8 gap-1.5" disabled={pdfFirmatoInCorso === r.id} onClick={() => void scaricaPdfFirmato(r.id)}>
+                  {pdfFirmatoInCorso === r.id ? <Loader2 className="size-3.5 animate-spin" /> : <Download className="size-3.5" />}{t("Scarica PDF")}</Button>;
+                const sollecita = corrispondeStato(r, "aperte") && !!r.firma_url;
+                return <Button size="sm" variant="outline" className="h-8 gap-1.5" onClick={() => setDettaglioId(r.id)}>
+                  {sollecita ? <><BellRing className="size-3.5" />{t("Sollecita")}</> : <><Eye className="size-3.5" />{t("Vedi")}</>}</Button>;
               }}
             />
           )}
@@ -807,7 +803,7 @@ function ArchivioAzienda() {
                 return <TableRow key={s.id}>
                   <TableCell className="max-w-[320px] truncate font-medium" title={s.nome}>{s.nome}</TableCell>
                   <TableCell className="max-w-[220px] truncate">{s.template?.nome || "—"}</TableCell>
-                  <TableCell className={pdfMissing ? "text-amber-700" : "text-emerald-700"}>{pdfMissing ? t("Da generare") : t("Disponibile")}</TableCell>
+                  <TableCell className={pdfMissing ? "text-orange-700 dark:text-orange-300" : "text-emerald-700"}>{pdfMissing ? t("Da generare") : t("Disponibile")}</TableCell>
                   <TableCell><FEABadge stato={s.stato === 'firmato' ? 'signed' : s.stato === 'in_firma' ? 'pending' : null} /></TableCell>
                   <TableCell className="whitespace-nowrap">{formatFirmaDate(s.created_at)}</TableCell>
                   <TableCell className="text-right">{canRequestSign && <Button size="sm" variant="outline" className="h-8 gap-1.5" aria-label={t("Richiedi firma")} onClick={() => setRichiediFirmaOpen({open:true,documento_id:s.id,titolo:s.nome,pdfMissing})}><Send className="h-3.5 w-3.5" />{t("Richiedi firma")}</Button>}</TableCell>
@@ -843,7 +839,7 @@ function ArchivioAzienda() {
             { value: "aperte", label: t("Da firmare") },
             { value: "scadenza", label: t("In scadenza") },
             { value: "pending", label: t("In attesa firma") },
-            { value: "otp_verified", label: t("OTP verificato") },
+            { value: "otp_verified", label: t("Codice confermato") },
             { value: "cancelled", label: t("Annullate") },
             { value: "signed", label: t("Firmati") },
             { value: "refused", label: t("Rifiutati") },
@@ -876,44 +872,12 @@ function ArchivioAzienda() {
               <Button key={s.id} className="h-auto min-w-0 justify-start whitespace-normal text-left" variant="outline" onClick={() => { setScegliDocumento(false); setRichiediFirmaOpen({open:true, documento_id:s.id, titolo:s.nome, pdfMissing:false}); }}>{s.nome}</Button>)}
         </DialogContent>
       </Dialog>
-      <Dialog open={!!dettaglio} onOpenChange={open => { if (!open) setDettaglioId(null); }}>
-        {dettaglio && <DialogContent className="max-h-[80dvh] min-w-0 overflow-y-auto [overflow-wrap:anywhere]">
-          <DialogTitle>{dettaglio.documento_label || t("Richiesta di firma")}</DialogTitle>
-          <DialogDescription>{t(dettaglio.metodo_firma)} · {t(STATUS_CFG[statoArchivio(dettaglio)]?.label ?? "")}</DialogDescription>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-            <dt>{t("Firmatario")}</dt><dd>{dettaglio.signer_name || "—"}</dd>
-            <dt>{t("Email")}</dt><dd className="break-all">{dettaglio.signer_email || "—"}</dd>
-            <dt>{t("Creata il")}</dt><dd>{formatFirmaDate(dettaglio.created_at)}</dd>
-            {ultimoInvio && <><dt>{t("Ultimo invio registrato")}</dt><dd>{formatFirmaDate(ultimoInvio, "dd MMM yyyy HH:mm")}</dd></>}
-            <dt>{t("Scadenza")}</dt><dd>{formatFirmaDate(dettaglio.expires_at, "dd MMM yyyy HH:mm")}</dd>
-            {dettaglio.signed_at && <><dt>{t("Firmata il")}</dt><dd>{formatFirmaDate(dettaglio.signed_at)}</dd></>}
-          </dl>
-          {dettaglio.gruppo_firma_id && <section className="rounded-lg border p-3 text-sm">
-            <h3 className="font-semibold">{t("Firmatari")} · {gruppo.data ? gruppo.data.filter(r => r.status === "signed").length : "—"}/{dettaglio.firmatari_richiesti}</h3>
-            {gruppo.isError ? <Button variant="ghost" onClick={() => void gruppo.refetch()}>{t("Riprova")}</Button> :
-              gruppo.data?.map(r => <div key={r.id} className="mt-2 flex justify-between gap-2">
-                <span>{r.ordine_firmatario}. {r.signer_name}</span>
-                <span>{t(STATUS_CFG[["pending","otp_verified"].includes(r.status) && isFirmaExpired(r.expires_at, r.status) ? "expired" : r.status]?.label ?? r.status)}</span>
-              </div>)}
-          </section>}
-          {dettaglio.source_kind === "fea" && <div className="text-sm"><h3 className="font-semibold">{t("Cronologia")}</h3>
-            {storico.isLoading ? t("Caricamento…") : storico.isError ? t("Cronologia non disponibile.") : !storico.data?.length ? t("Nessun evento registrato.") : storico.data.map(e =>
-              <p key={e.id}>{formatFirmaDate(e.created_at, "dd MMM yyyy HH:mm")} · {e.evento.replaceAll("_", " ")}</p>)}
-          </div>}
-          <div className="flex flex-wrap gap-2">
-            {statoArchivio(dettaglio) === "signed" && dettaglio.source_kind === "fea" &&
-              <Button disabled={pdfFirmatoInCorso === dettaglio.id} onClick={() => void scaricaPdfFirmato(dettaglio.id)}>{t("Scarica PDF")}</Button>}
-            {corrispondeStato(dettaglio, "aperte") && dettaglio.firma_url && <>
-              {dettaglio.signer_email && <Button asChild><a href={`mailto:${encodeURIComponent(dettaglio.signer_email)}?subject=${encodeURIComponent("Promemoria firma · " + dettaglio.documento_label)}&body=${encodeURIComponent("Buongiorno, ricordiamo che il documento " + dettaglio.documento_label + " è in attesa della sua firma. Può utilizzare il link ricevuto con l’invito.")}`}>{t("Prepara email di sollecito")}</a></Button>}
-              <Button variant="outline" onClick={() => void copyLink(dettaglio.firma_url!)}>{t("Copia link firma")}</Button>
-              <Button variant="outline" asChild><a href={dettaglio.firma_url} target="_blank" rel="noreferrer">{t("Apri link firma")}</a></Button>
-            </>}
-            {statoArchivio(dettaglio) === "expired" && dettaglio.sessione_id && sessioni.some(s => s.id === dettaglio.sessione_id && s.stato !== "firmato") &&
-              <Button onClick={() => { const s = sessioni.find(s => s.id === dettaglio.sessione_id)!; setDettaglioId(null); setRichiediFirmaOpen({open:true, documento_id:s.id,titolo:s.nome,pdfMissing:!s.pdf_url}); }}>{t("Prepara nuova richiesta")}</Button>}
-            {dettaglio.documento_url && <Button variant="outline" onClick={() => navigate(dettaglio.documento_url!)}>{statoArchivio(dettaglio) === "expired" ? t("Prepara nuova richiesta dal documento") : t("Apri documento")}</Button>}
-          </div>
-        </DialogContent>}
-      </Dialog>
+      {dettaglio && companyId && <DettaglioFirma key={dettaglio.id} companyId={companyId} riga={dettaglio} stato={statoArchivio(dettaglio)}
+        etichetta={s => STATUS_CFG[s] ?? STATUS_CFG.pending}
+        scaricoInCorso={pdfFirmatoInCorso === dettaglio.id} onScarica={() => void scaricaPdfFirmato(dettaglio.id)}
+        onCopiaLink={() => void copyLink(dettaglio.firma_url!)} onApriDocumento={navigate}
+        onNuovaRichiesta={moduloDaRimandare ? () => { setDettaglioId(null); setRichiediFirmaOpen({ open: true, documento_id: moduloDaRimandare.id, titolo: moduloDaRimandare.nome, pdfMissing: !moduloDaRimandare.pdf_url }); } : undefined}
+        onChiudi={() => setDettaglioId(null)} />}
       {richiediFirmaOpen.open && contatto.isLoading && <Dialog open onOpenChange={() => setRichiediFirmaOpen(prev => ({ ...prev, open: false }))}>
         <DialogContent><DialogTitle>{t("Firmatario")}</DialogTitle><DialogDescription>{t("Caricamento…")}</DialogDescription></DialogContent>
       </Dialog>}
@@ -922,6 +886,7 @@ function ArchivioAzienda() {
         open={richiediFirmaOpen.open && !contatto.isLoading}
         default_nome={[contatto.data?.first_name, contatto.data?.last_name].filter(Boolean).join(" ")}
         default_email={contatto.data?.email ?? ""}
+        default_telefono={contatto.data?.phone ?? ""}
         anteprima={selezionato?.pdf_url?.startsWith(import.meta.env.VITE_SUPABASE_URL + "/storage/v1/object/") ? selezionato.pdf_url : undefined}
         onOpenChange={(o) => setRichiediFirmaOpen((prev) => ({ ...prev, open: o }))}
         tipo_documento="sessione"

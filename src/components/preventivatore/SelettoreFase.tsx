@@ -5,7 +5,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /** Accesso diretto alle fasi anche quando la striscia scorre su telefono e tablet. */
 export function SelettoreFase({ passi, corrente, onSelect }: {
-  passi: Array<{ key: string; label: string; breve?: string; bloccato?: boolean; completato?: boolean; avviso?: boolean }>;
+  passi: Array<{ key: string; label: string; breve?: string; bloccato?: boolean; completato?: boolean; avviso?: boolean; motivo?: string }>;
   corrente: string;
   onSelect: (key: string) => void;
 }) {
@@ -30,7 +30,10 @@ export function SelettoreFase({ passi, corrente, onSelect }: {
           onSelect={() => onSelect(passo.key)}
           className={cn("min-h-11 gap-2", passo.key === corrente && "bg-orange-50 font-semibold text-orange-800")}>
           <span className="w-5 shrink-0 text-center text-xs tabular-nums">{i + 1}</span>
-          <span className="min-w-0 flex-1 whitespace-normal">{passo.label}</span>
+          <span className="min-w-0 flex-1 whitespace-normal">
+            {passo.label}
+            {passo.avviso && passo.motivo && <span className="block text-xs font-normal text-muted-foreground">{passo.motivo}</span>}
+          </span>
           {passo.bloccato ? <Lock className="h-4 w-4" aria-label={t("Bloccato")} />
             : passo.avviso ? <span className="h-2 w-2 shrink-0 rounded-full bg-red-500" role="img" aria-label={t("Da completare")} />
             : passo.completato && <Check className="h-4 w-4 text-emerald-700" aria-label={t("Completato")} />}

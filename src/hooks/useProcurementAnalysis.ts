@@ -51,6 +51,8 @@ interface RawPurchaseItem {
   discount_percent: number | string | null;
   line_total: number | string | null;
   purchase_orders: {
+    id: string;
+    oda_number: string | null;
     supplier_id: string | null;
     issue_date: string | null;
     suppliers: { name: string | null } | null;
@@ -193,7 +195,7 @@ export function useProcurementAnalysis(periodo: Periodo, filtri: FiltriAnalisi =
         db
           .from("purchase_order_items")
           .select(
-            "id, description, sku, article_template_id, unit_of_measure, quantity, unit_price, discount_percent, line_total, purchase_orders!inner(supplier_id, issue_date, status, suppliers(name))",
+            "id, description, sku, article_template_id, unit_of_measure, quantity, unit_price, discount_percent, line_total, purchase_orders!inner(id, oda_number, supplier_id, issue_date, status, suppliers(name))",
           )
           .eq("company_id", companyId!)
           .gte("purchase_orders.issue_date", inizio)
@@ -213,6 +215,8 @@ export function useProcurementAnalysis(periodo: Periodo, filtri: FiltriAnalisi =
         supplier_id: r.purchase_orders?.supplier_id ?? null,
         supplier_name: r.purchase_orders?.suppliers?.name ?? null,
         issue_date: r.purchase_orders?.issue_date ?? null,
+        purchase_order_id: r.purchase_orders?.id ?? null,
+        oda_number: r.purchase_orders?.oda_number ?? null,
       }));
       const benchmarks = computePriceBenchmarks(lines, { oggi });
       return { benchmarks, totalSaving: totalPotentialSaving(benchmarks), analyzedLines: lines.length };

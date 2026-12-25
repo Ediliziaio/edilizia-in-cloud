@@ -587,12 +587,14 @@ export function usePersoneSenzaCosto() {
   return { ...query, data: canRead ? query.data : undefined };
 }
 
-export function useSalvaCostoPersona(profiloId: string) {
+/** `persona`: per chi crea la scheda e il costo nello stesso momento, quando l'id nasce dopo l'hook. */
+export function useSalvaCostoPersona(profiloAperto = "") {
   const qc = useQueryClient();
   const companyId = useEffectiveCompanyId();
   const permissions = usePermissions();
   return useMutation({
-    mutationFn: async (draft: HrCostSaveDraft) => {
+    mutationFn: async ({ persona, ...draft }: HrCostSaveDraft & { persona?: string }) => {
+      const profiloId = persona ?? profiloAperto;
       if (!companyId || permissions.isLoading || !permissions.canViewPersone || !permissions.canViewCosts
         || !permissions.canEditPersone || permissions.solaLettura) throw new Error("Non puoi modificare il costo di questa persona.");
       const dati = normalizeHrCostSave(draft);

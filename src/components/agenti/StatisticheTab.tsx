@@ -155,7 +155,7 @@ export function StatisticheTab({periodo,cambiaPeriodo,apriCrediti}:{periodo?:num
                   <Tooltip contentStyle={{backgroundColor:"hsl(var(--card))",borderRadius:8}}/>
                   <Legend/>
                   <Bar dataKey="telefonate" name={t("Chiamate")} fill="var(--blu)" maxBarSize={28} radius={[3,3,0,0]}/>
-                  <Bar dataKey="sessioni" name={t("Chat")} fill="rgb(var(--brand-orange-600, 234 88 12))" maxBarSize={28} radius={[3,3,0,0]}/>
+                  <Bar dataKey="sessioni" name={t("Chat")} fill="rgb(234 88 12)" maxBarSize={28} radius={[3,3,0,0]}/>
                 </BarChart>
               </ResponsiveContainer>
               <p className="my-3 text-sm">{t("Giorno più attivo")} <b>{picco.giorno}</b> · {picco.telefonate} {t("chiamate")} · {picco.sessioni} {t("chat")}</p>

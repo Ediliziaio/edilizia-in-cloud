@@ -18,6 +18,8 @@ interface BuilderState {
 }
 
 const MAX_HISTORY = 50;
+/** Entro questo tempo le modifiche allo stesso campo sono un gesto solo: «Annulla» toglie la parola, non la lettera. */
+const STESSO_GESTO_MS = 1500;
 const PUBLISHABLE_NODE_TYPES = new Set(["action", "condition", "delay", "goal", "split"]);
 
 type AutomationConfig = Record<string, unknown>;
@@ -33,7 +35,6 @@ function isPersistableNode(node: AutomationNode): boolean {
 export function useAutomationBuilder(flowId: string | undefined) {
   const { effectiveCompany, user } = useAuth();
   const queryClient = useQueryClient();
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveAllRef = useRef<() => Promise<boolean>>(async () => false);
   const savedRevisionRef = useRef<string | null>(null);
@@ -50,12 +51,9 @@ export function useAutomationBuilder(flowId: string | undefined) {
   const historyRef = useRef<BuilderState[]>([]);
   const historyIndexRef = useRef(-1);
   const historySeededRef = useRef(false);
+  const ultimoGestoRef = useRef<{ nome: string; quando: number } | null>(null);
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
-  // Contatore incrementato SOLO da undo/redo: il builder lo osserva per
-  // ricostruire il canvas ReactFlow dal mirror. Le modifiche normali partono
-  // già dal canvas, quindi non devono far scattare la ricostruzione.
-  const [revision, setRevision] = useState(0);
 
   const updateUndoRedoState = useCallback(() => {
     setCanUndo(historyIndexRef.current > 0);
@@ -91,7 +89,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
   });
 
   // Load nodes — Bug 2 fix: add company_id filter
-  const { data: dbNodes, isLoading: nodesLoading } = useQuery({
+  const { data: dbNodes, isLoading: nodesLoading, error: nodesError, refetch: rileggiPassi } = useQuery({
     queryKey: queryKeys.automations.nodes(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return [];
@@ -110,7 +108,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
   });
 
   // Load connections — Bug 2 fix: add company_id filter
-  const { data: dbConnections, isLoading: connectionsLoading } = useQuery({
+  const { data: dbConnections, isLoading: connectionsLoading, error: connectionsError, refetch: rileggiCollegamenti } = useQuery({
     queryKey: queryKeys.automations.connections(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return [];
@@ -127,17 +125,20 @@ export function useAutomationBuilder(flowId: string | undefined) {
     gcTime: 15 * 60 * 1000,
   });
 
-  const [nodes, setNodes] = useState<AutomationNode[]>([]);
-  const [connections, setConnections] = useState<AutomationConnection[]>([]);
+  // Il flusso da salvare è uno solo: `grafoRef` è la copia di adesso, lo stato serve a ridisegnare.
+  const [grafo, setGrafo] = useState<BuilderState>({ nodes: [], connections: [] });
+  const grafoRef = useRef(grafo);
+  const { nodes, connections } = grafo;
+  /** I passi salvati sono arrivati: prima di allora «vuoto» vuol dire «non ancora letto». */
+  const [letto, setLetto] = useState<string | null>(null);
+  const mostra = useCallback((g: BuilderState) => { grafoRef.current = g; setGrafo(g); setLetto(flowId ?? null); }, [flowId]);
   useEffect(() => { if (flow && savedRevisionRef.current == null) savedRevisionRef.current = flow.updated_at; }, [flow]);
 
   // Sync from DB
   useEffect(() => {
-    if (dbNodes && !dirtyRef.current) setNodes(dbNodes);
-  }, [dbNodes]);
-  useEffect(() => {
-    if (dbConnections && !dirtyRef.current) setConnections(dbConnections);
-  }, [dbConnections]);
+    if (!dbNodes || !dbConnections || !flowId || !companyId) return;
+    if (!dirtyRef.current) mostra({ nodes: dbNodes, connections: dbConnections });
+  }, [dbNodes, dbConnections, flowId, companyId, mostra]);
 
   // History: reset al cambio flusso e seed del baseline caricato dal DB.
   // Senza il seed la prima entry di history è la PRIMA MODIFICA (indice 0,
@@ -147,6 +148,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
     historyRef.current = [];
     historyIndexRef.current = -1;
     historySeededRef.current = false;
+    ultimoGestoRef.current = null;
     updateUndoRedoState();
   }, [flowId, updateUndoRedoState]);
   useEffect(() => {
@@ -158,56 +160,45 @@ export function useAutomationBuilder(flowId: string | undefined) {
     updateUndoRedoState();
   }, [dbNodes, dbConnections, updateUndoRedoState]);
 
-  // Push to history (no state deps — uses refs)
-  const pushHistory = useCallback((newNodes: AutomationNode[], newConns: AutomationConnection[]) => {
-    const truncated = historyRef.current.slice(0, historyIndexRef.current + 1);
-    const next = [...truncated, { nodes: newNodes, connections: newConns }];
-    if (next.length > MAX_HISTORY) next.shift();
-    historyRef.current = next;
-    historyIndexRef.current = Math.min(historyIndexRef.current + 1, MAX_HISTORY - 1);
-    updateUndoRedoState();
-  }, [updateUndoRedoState]);
-
-  // Undo / Redo — bump di `revision` per far ricostruire il canvas ReactFlow
-  // dal mirror: senza, Ctrl+Z cambiava solo lo stato salvato (non lo schermo)
-  // e il prossimo "Salva" persisteva un grafo diverso da quello visibile.
-  const undo = useCallback(() => {
-    if (historyIndexRef.current <= 0) return;
-    historyIndexRef.current--;
-    const prev = historyRef.current[historyIndexRef.current];
-    setNodes(prev.nodes);
-    setConnections(prev.connections);
-    setRevision(r => r + 1);
-    dirtyRevisionRef.current++;
-    dirtyRef.current = true;
-    setHasUnsavedChanges(true);
-    updateUndoRedoState();
-  }, [updateUndoRedoState]);
-
-  const redo = useCallback(() => {
-    if (historyIndexRef.current >= historyRef.current.length - 1) return;
-    historyIndexRef.current++;
-    const next = historyRef.current[historyIndexRef.current];
-    setNodes(next.nodes);
-    setConnections(next.connections);
-    setRevision(r => r + 1);
-    dirtyRevisionRef.current++;
-    dirtyRef.current = true;
-    setHasUnsavedChanges(true);
-    updateUndoRedoState();
-  }, [updateUndoRedoState]);
-
-  // Mark as dirty (no auto-save — manual only)
-  const markDirty = useCallback(() => {
+  const segnaDaSalvare = useCallback(() => {
     dirtyRevisionRef.current++;
     dirtyRef.current = true;
     setHasUnsavedChanges(true);
   }, []);
 
+  /**
+   * L'unico modo di cambiare il flusso: un gesto, una voce di cronologia. `gesto` riconosce chi sta ancora scrivendo
+   * nello stesso campo dello stesso passo.
+   */
+  const applica = useCallback((g: BuilderState, gesto?: string) => {
+    const ora = Date.now();
+    const ultimo = ultimoGestoRef.current;
+    const continua = !!gesto && ultimo?.nome === gesto && ora - ultimo.quando < STESSO_GESTO_MS && historyIndexRef.current > 0;
+    ultimoGestoRef.current = gesto ? { nome: gesto, quando: ora } : null;
+    const passate = historyRef.current.slice(0, historyIndexRef.current + (continua ? 0 : 1));
+    historyRef.current = [...passate, g].slice(-MAX_HISTORY);
+    historyIndexRef.current = historyRef.current.length - 1;
+    mostra(g);
+    segnaDaSalvare();
+    updateUndoRedoState();
+  }, [mostra, segnaDaSalvare, updateUndoRedoState]);
+
+  const vaiA = useCallback((indice: number) => {
+    const g = historyRef.current[indice];
+    if (!g) return;
+    historyIndexRef.current = indice;
+    ultimoGestoRef.current = null;
+    mostra(g);
+    segnaDaSalvare();
+    updateUndoRedoState();
+  }, [mostra, segnaDaSalvare, updateUndoRedoState]);
+  const undo = useCallback(() => vaiA(historyIndexRef.current - 1), [vaiA]);
+  const redo = useCallback(() => vaiA(historyIndexRef.current + 1), [vaiA]);
+
   // Immediate save (bypasses debounce)
   const saveImmediate = useCallback(() => {
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
-    saveAllRef.current();
+    return saveAllRef.current();
   }, []);
 
   // Create flow - with input validation
@@ -294,6 +285,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       toast.error("Impossibile salvare", { description: "Nessuna azienda attiva." });
       return false;
     }
+    const { nodes, connections } = grafoRef.current;
     if (nodes.length === 0) {
       toast("Bozza vuota", { description: "Scegli almeno da cosa parte il flusso." });
     }
@@ -320,6 +312,9 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.setQueryData(queryKeys.automations.flow(flowId), (current: any) => current ? { ...current, updated_at: saved.updated_at, version: saved.version } : current);
       queryClient.invalidateQueries({ queryKey: ["flow-versions", flowId] });
 
+      // Le due letture tornano una per volta: senza questo, per un attimo i passi nuovi starebbero coi collegamenti vecchi.
+      queryClient.setQueryData(queryKeys.automations.nodes(flowId), persistableNodes);
+      queryClient.setQueryData(queryKeys.automations.connections(flowId), persistableConnections);
       const changedDuringSave = dirtyRevisionRef.current !== savingRevision;
       dirtyRef.current = changedDuringSave;
       setHasUnsavedChanges(changedDuringSave);
@@ -338,96 +333,12 @@ export function useAutomationBuilder(flowId: string | undefined) {
       saveInFlightRef.current = false;
       setIsSaving(false);
     }
-  }, [flowId, effectiveCompany, flow, nodes, connections, dbNodes, dbConnections, queryClient]);
+  }, [flowId, effectiveCompany, flow, queryClient]);
 
   // Keep saveAllRef in sync
   useEffect(() => {
     saveAllRef.current = saveAll;
   }, [saveAll]);
-
-  // Add node (uses functional updates to avoid deps on nodes/connections)
-  const addNode = useCallback((node: AutomationNode) => {
-    setNodes(prev => {
-      const next = [...prev, node];
-      setConnections(currentConns => {
-        pushHistory(next, currentConns);
-        return currentConns;
-      });
-      return next;
-    });
-    markDirty();
-  }, [pushHistory, markDirty]);
-
-  // Update node
-  const updateNode = useCallback((id: string, updates: Partial<AutomationNode>) => {
-    setNodes(prev => {
-      const next = prev.map(n => n.id === id ? { ...n, ...updates } : n);
-      setConnections(currentConns => {
-        pushHistory(next, currentConns);
-        return currentConns;
-      });
-      return next;
-    });
-    markDirty();
-  }, [pushHistory, markDirty]);
-
-  // Bulk position update (auto-layout): un solo history push + dirty, così
-  // "Riordina" si annulla con un solo Ctrl+Z e si salva come un drag normale.
-  const updateNodePositions = useCallback((positions: Record<string, { x: number; y: number }>) => {
-    setNodes(prev => {
-      const next = prev.map(n => {
-        const p = positions[n.id];
-        return p ? { ...n, position_x: Math.round(p.x), position_y: Math.round(p.y) } : n;
-      });
-      setConnections(currentConns => {
-        pushHistory(next, currentConns);
-        return currentConns;
-      });
-      return next;
-    });
-    markDirty();
-  }, [pushHistory, markDirty]);
-
-  // Remove node
-  const removeNode = useCallback((id: string) => {
-    setNodes(prev => {
-      const next = prev.filter(n => n.id !== id);
-      setConnections(currentConns => {
-        const newConns = currentConns.filter(c => c.from_node_id !== id && c.to_node_id !== id);
-        pushHistory(next, newConns);
-        return newConns;
-      });
-      return next;
-    });
-    setSelectedNodeId(prev => prev === id ? null : prev);
-    markDirty();
-  }, [pushHistory, markDirty]);
-
-  // Add connection
-  const addConnection = useCallback((conn: AutomationConnection) => {
-    setConnections(prev => {
-      const next = [...prev, conn];
-      setNodes(currentNodes => {
-        pushHistory(currentNodes, next);
-        return currentNodes;
-      });
-      return next;
-    });
-    markDirty();
-  }, [pushHistory, markDirty]);
-
-  // Remove connection
-  const removeConnection = useCallback((id: string) => {
-    setConnections(prev => {
-      const next = prev.filter(c => c.id !== id);
-      setNodes(currentNodes => {
-        pushHistory(currentNodes, next);
-        return currentNodes;
-      });
-      return next;
-    });
-    markDirty();
-  }, [pushHistory, markDirty]);
 
   // Update flow name/description - with input validation
   const updateFlowMutation = useMutation({
@@ -537,8 +448,8 @@ export function useAutomationBuilder(flowId: string | undefined) {
     dirtyRevisionRef.current++;
     savedRevisionRef.current = snapshot.updated_at;
     setHasUnsavedChanges(false);
-    setNodes(snapshot.nodes);
-    setConnections(snapshot.connections);
+    mostra({ nodes: snapshot.nodes, connections: snapshot.connections });
+    ultimoGestoRef.current = null;
     historyRef.current = [{ nodes: snapshot.nodes, connections: snapshot.connections }];
     historyIndexRef.current = 0;
     historySeededRef.current = true;
@@ -546,9 +457,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
     queryClient.setQueryData(queryKeys.automations.nodes(flowId), snapshot.nodes);
     queryClient.setQueryData(queryKeys.automations.connections(flowId), snapshot.connections);
     queryClient.setQueryData(queryKeys.automations.flow(flowId), (current: AutomationFlow | undefined) => current ? { ...current, updated_at: snapshot.updated_at, version: snapshot.version } : current);
-    setRevision(r => r + 1);
-  }, [flowId, queryClient, updateUndoRedoState]);
-  const selectedNode = nodes.find(n => n.id === selectedNodeId) || null;
+  }, [flowId, queryClient, updateUndoRedoState, mostra]);
 
   // `remoteEmpty` è calcolato sui DATI GREZZI della query (dbNodes/dbConnections),
   // non sullo state `nodes` che viene sincronizzato un render dopo. Serve al builder
@@ -560,13 +469,11 @@ export function useAutomationBuilder(flowId: string | undefined) {
 
   return {
     flow, nodes, connections, isLoading, remoteEmpty, isSaving, hasUnsavedChanges, canPersist,
-    // Dati GREZZI della query (non lo state sincronizzato un render dopo): il builder
-    // li usa per il PRIMO paint del canvas, così nodi ED edge appaiono insieme.
-    dbNodes: dbNodes ?? [], dbConnections: dbConnections ?? [],
-    selectedNodeId, selectedNode, setSelectedNodeId,
-    addNode, updateNode, updateNodePositions, removeNode,
-    addConnection, removeConnection,
-    undo, redo, canUndo, canRedo, revision,
+    letto: !!flowId && letto === flowId,
+    /** La lettura dei passi non è riuscita: non è un flusso vuoto. */
+    erroreLettura: nodesError ?? connectionsError ?? null,
+    rileggi: () => Promise.all([rileggiPassi(), rileggiCollegamenti()]),
+    applica, undo, redo, canUndo, canRedo,
     saveAll, saveImmediate, createFlowMutation, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
     effectiveCompany, user,
   };

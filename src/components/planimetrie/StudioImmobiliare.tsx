@@ -473,7 +473,7 @@ export function StudioImmobiliare({ documento, companyId, planimetriaId, version
                   {puoCorreggerePrezzi && <CorreggiPrezzoLavorazione companyId={companyId} riga={r} />}
                   {percorso && <Link to={percorso} className="text-xs font-medium text-primary underline-offset-2 hover:underline">{t("Vedi sulla pianta")}</Link>}</div>
                 <p className="whitespace-nowrap text-right text-xs tabular-nums">
-                  {r.quantita === null ? (puoComputo && onVarianteSalvata ? <button type="button" className="text-orange-800 underline dark:text-orange-200" onClick={() => setVoceAttiva(r)}>{t("Da completare · {unita}", { unita: r.unita })}</button> : <span className="text-orange-800 dark:text-orange-200">{t("Da completare · {unita}", { unita: r.unita })}</span>) : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
+                  {r.quantita === null ? (puoComputo && onVarianteSalvata ? <button type="button" className="segno-avviso text-orange-800 underline dark:text-orange-200" onClick={() => setVoceAttiva(r)}>{t("Da completare · {unita}", { unita: r.unita })}</button> : <span className="text-orange-800 dark:text-orange-200">{t("Da completare · {unita}", { unita: r.unita })}</span>) : <>{r.stimata && "≈ "}{num(r.quantita)} {r.unita}</>}
                 </p>
               </li>;})}
                 </ul>

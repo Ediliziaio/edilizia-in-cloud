@@ -254,7 +254,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'compleanno_contatto',
     label: 'Compleanno contatto',
-    description: 'Scatta il giorno del compleanno del contatto (o N giorni prima). Controllo giornaliero.',
+    description: 'Scatta il giorno del compleanno del contatto (o qualche giorno prima). Controllo giornaliero.',
     icon: 'Cake',
     categoria: 'crm',
     dbTable: 'marketing_contacts',
@@ -282,7 +282,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
     ],
     configSchema: [
       { id: 'date_field', label: 'Campo data', type: 'select', required: true, options: [{ value: 'created_at', label: 'Data creazione contatto' }, { value: 'date_of_birth', label: 'Data di nascita' }], helpText: 'Per il compleanno ogni anno usa «Compleanno contatto».' },
-      { id: 'days_offset', label: 'Giorni prima o dopo', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = N giorni dopo la data; negativo = prima' },
+      { id: 'days_offset', label: 'Giorni prima o dopo', type: 'number', required: false, defaultValue: 0, helpText: 'Positivo = giorni dopo la data; negativo = prima' },
     ],
   },
 
@@ -819,7 +819,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
   {
     id: 'preventivo_senza_risposta',
     label: 'Preventivo inviato senza risposta',
-    description: 'Scatta quando un preventivo inviato resta senza risposta da N giorni: né accettato né rifiutato',
+    description: 'Scatta quando un preventivo inviato resta senza risposta per i giorni che scegli: né accettato né rifiutato',
     icon: 'Clock',
     categoria: 'preventivi',
     dbEvent: 'SCHEDULED',
@@ -833,7 +833,7 @@ export const TRIGGER_CATALOG: TriggerDefinition[] = [
       { id: 'preventivo.visualizzato', label: 'Il cliente lo ha aperto', type: 'boolean' },
     ],
     configSchema: [
-      { id: 'giorni_senza_risposta', label: 'Giorni dall\'invio senza risposta', type: 'number', required: true, defaultValue: 5, min: 1, max: 60, helpText: 'Scatta una volta sola per preventivo, quando dall\'invio sono passati almeno N giorni senza accettazione né rifiuto' },
+      { id: 'giorni_senza_risposta', label: 'Giorni dall\'invio senza risposta', type: 'number', required: true, defaultValue: 5, min: 1, max: 60, helpText: 'Scatta una volta sola per preventivo, quando dall\'invio sono passati almeno questi giorni senza accettazione né rifiuto' },
       { id: 'includi_arretrato', label: 'Considera anche le situazioni già aperte', type: 'boolean', required: false, helpText: 'Spento: dopo l\'accensione contano solo le situazioni nuove. Acceso: alla prima esecuzione parte anche per tutto ciò che era già in ritardo.' },
     ],
   },
@@ -1903,14 +1903,14 @@ export const ACTION_CATALOG: ActionDefinition[] = [
   {
     id: 'invia_email',
     label: 'Invia email',
-    description: "Invia un'email a un indirizzo specifico o variabile",
+    description: "Scrive un'email alla persona, o a un indirizzo che scegli tu",
     icon: 'Mail',
     categoria: 'comunicazione',
     configSchema: [
       { id: 'destinatario', label: 'A (indirizzo email)', type: 'text', required: true, supportsVariables: true, placeholder: '{{contatto.email}}' },
       { id: 'cc', label: 'CC (opzionale)', type: 'text', required: false, supportsVariables: true },
       { id: 'oggetto', label: 'Oggetto', type: 'text', required: true, supportsVariables: true, placeholder: 'Es: Conferma appuntamento - {{appuntamento.appointment_date}}' },
-      { id: 'corpo', label: 'Corpo email (HTML supportato)', type: 'textarea', required: true, supportsVariables: true, placeholder: "Gentile {{contatto.first_name}},\n\nLa tua richiesta è stata ricevuta..." },
+      { id: 'corpo', label: 'Corpo email', type: 'textarea', required: true, supportsVariables: true, placeholder: "Gentile {{contatto.first_name}},\n\nLa tua richiesta è stata ricevuta..." },
       // Modello salvato (Email Marketing → Modelli): se c'è, oggetto e corpo
       // vengono letti dal modello a OGNI invio — cambiare il modello cambia
       // tutte le email che lo usano. Prima qui c'era un campo `template` con
@@ -2303,7 +2303,7 @@ export const ACTION_CATALOG: ActionDefinition[] = [
         { value: 'tag_added', label: 'Tag aggiunto' },
       ]},
       { id: 'sessione_locale', label: 'Numero per l’attesa Locale (opzionale)', type: 'company_whatsapp_locale_session_select', required: false, helpText: 'Per l’attesa Locale: scegli lo stesso numero dell’invio; se subito dopo un invio Locale viene ripreso da quel passo.' },
-      { id: 'timeout_days', label: 'Tempo massimo (giorni)', type: 'number', required: false, defaultValue: 7, helpText: 'Se l\'evento non arriva entro N giorni, il flusso prosegue comunque (o si chiude se non ci sono nodi successivi)' },
+      { id: 'timeout_days', label: 'Tempo massimo (giorni)', type: 'number', required: false, defaultValue: 7, helpText: 'Se l\'evento non arriva entro questi giorni, il flusso prosegue comunque (o si chiude se non ci sono nodi successivi)' },
     ],
   },
   {
@@ -2719,6 +2719,8 @@ export function campiObbligatoriMancanti(
     .filter((f) => f.required)
     .filter((f) => !(daModello && (f.id === "oggetto" || f.id === "corpo")))
     .filter((f) => !(daModelloWhatsApp && f.id === "messaggio"))
+    // Vuoto vuol dire «a chi ha fatto partire l'automazione»: lo dice il pannello e lo fa il motore.
+    .filter((f) => !(itemId === "invia_email" && f.id === "destinatario"))
     .filter((f) => !(itemId === "invia_whatsapp_locale_azienda" && !vuotoCampo((data?.allegato_locale as any)?.id) && f.id === "messaggio"))
     .filter((f) => vuotoCampo(data?.[f.id]));
 }
@@ -2749,12 +2751,12 @@ function vuotoCampo(v: unknown): boolean {
 
 export const NODE_KIND_STYLES: Record<FlowNodeKind, { bg: string; border: string; accent: string; label: string }> = {
   trigger: { bg: "bg-emerald-50 dark:bg-emerald-950/40", border: "border-emerald-400", accent: "text-emerald-600", label: "Partenza" },
-  action: { bg: "bg-indigo-50 dark:bg-indigo-950/40", border: "border-indigo-400", accent: "text-indigo-600", label: "Azione" },
-  condition: { bg: "bg-amber-50 dark:bg-amber-950/40", border: "border-amber-400", accent: "text-amber-600", label: "Condizione" },
+  action: { bg: "bg-blue-50 dark:bg-blue-950/40", border: "border-blue-400", accent: "text-blue-600", label: "Azione" },
+  condition: { bg: "bg-orange-50 dark:bg-orange-950/40", border: "border-orange-300", accent: "text-orange-600", label: "Condizione" },
   delay: { bg: "bg-sky-50 dark:bg-sky-950/40", border: "border-sky-400", accent: "text-sky-600", label: "Attesa" },
   goal: { bg: "bg-green-50 dark:bg-green-950/40", border: "border-green-500", accent: "text-green-600", label: "Obiettivo" },
   split: { bg: "bg-teal-50 dark:bg-teal-950/40", border: "border-teal-400", accent: "text-teal-600", label: "Divisione" },
-  note: { bg: "bg-yellow-50 dark:bg-yellow-950/40", border: "border-yellow-300", accent: "text-yellow-700", label: "Nota" },
+  note: { bg: "bg-muted/60", border: "border-border", accent: "text-muted-foreground", label: "Nota" },
   end: { bg: "bg-muted", border: "border-border", accent: "text-muted-foreground", label: "Fine" },
 };
 

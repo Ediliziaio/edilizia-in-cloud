@@ -2,10 +2,10 @@ import { CompanyWhatsappQueueAttachment } from "./config-panels/CompanyWhatsappQ
 import { companyWaInvoke, type CompanyWaStatus } from "@/hooks/useCompanyWhatsappLocale";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import {InboundWebhookPicker} from './config-panels/InboundWebhookPicker';
-import { useMemo, useState, useEffect, useRef } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { seedConfigDefaults, getCatalogItem, campiObbligatoriMancanti, NODE_KIND_STYLES, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
+import { getCatalogItem, campiObbligatoriMancanti, NODE_KIND_STYLES, type ConfigFieldSchema } from "@/lib/flow-node-catalog";
 import {
   NOTIFICATION_TEMPLATES,
   templatePerTrigger,
@@ -17,23 +17,12 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { AlertTriangle, X, Trash2, Filter, Save, CheckCircle, RotateCcw, ChevronsUpDown } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle, ChevronsUpDown, Copy, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { EvidenzaObbligatoria, campoVuoto as campoVuotoTag } from "./config-panels/EvidenzaObbligatoria";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { VariablePicker } from "./config-panels/VariablePicker";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import type { Node } from "@xyflow/react";
 
 import { DelayConfigPanel } from "./config-panels/DelayConfigPanel";
@@ -49,19 +38,32 @@ import { TriggerConditionBuilder } from "@/components/marketing/automations/Trig
 import { TagSelector } from "@/components/marketing/TagSelector";
 import type { TriggerFilters } from "@/types/automationBuilder";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { AltreOpzioni } from "./config-panels/AltreOpzioni";
+import { AnteprimaMessaggio } from "./config-panels/AnteprimaMessaggio";
+import { CampoConDati } from "./config-panels/CampoConDati";
+import { nomeScelto, nomeVoce } from "./catalog/nomiPassi";
+import { TRIGGER_CATEGORY_MAP } from "./categoriePartenze";
+import { eCampoContatto, partenzaPortaContatto, SEGNAPOSTO_CONTATTO } from "./contattoDellaPartenza";
+import type { WorkflowError } from "./panels/WorkflowErrorsPanel";
+
+/** Lo stesso posto per scegliere un passo e per compilarlo; sullo schermo stretto prende tutta la larghezza. */
+export const PANNELLO = "flex h-full w-[380px] shrink-0 flex-col border-l bg-background max-md:absolute max-md:inset-0 max-md:z-40 max-md:w-full max-md:border-l-0";
 
 interface FlowBuilderConfigPanelProps {
-  selectedNode: Node | null;
+  selectedNode: Node;
   onUpdateData: (nodeId: string, data: Record<string, any>) => void;
   onDelete: (nodeId: string) => void;
+  onDuplicate?: (nodeId: string) => void;
+  onMoveUp?: (nodeId: string) => void;
+  onMoveDown?: (nodeId: string) => void;
+  onAddAfter?: (nodeId: string) => void;
   onClose: () => void;
-  onSave?: () => void;
+  problemi: WorkflowError[];
   companyId?: string;
   flowId?: string;
   triggerItemId?: string;
 }
 
-// Item IDs that get specialized panels
 // Passi di sola regia: non «falliscono» come un invio, quindi niente scelta
 // «vai avanti lo stesso».
 const PASSI_SENZA_CONTINUA = new Set([
@@ -76,441 +78,177 @@ const SPECIALIZED_PANELS = new Set([
   "aggiungi_tag", "rimuovi_tag", "aggiorna_campo",
 ]);
 
-// Triggers where the enrolled entity IS a contact (or has a directly linked contact)
-const CONTACT_TRIGGER_CATEGORIES = new Set([
-  "contact", "opportunity", "appointment", "order", "invoice", "quote", "ticket", "task",
-]);
-
-// Map flow-node-catalog itemId → TriggerConditionBuilder category
-const TRIGGER_CATEGORY_MAP: Record<string, string> = {
-  // CRM / Contatti
-  contatto_creato: "contact",
-  contatto_aggiornato: "contact",
-  contatto_assegnato: "contact",
-  tag_aggiunto: "contact",
-  tag_rimosso: "contact",
-  campo_custom_aggiornato: "contact",
-  webhook_in: "contact",
-  compleanno_contatto: "contact",
-  data_personalizzata: "contact",
-  form_compilato: "contact",
-  // Opportunità
-  opportunita_creata: "opportunity",
-  opportunita_stage_cambiato: "opportunity",
-  opportunita_vinta: "opportunity",
-  opportunita_persa: "opportunity",
-  opportunita_stale: "opportunity",
-  // Appuntamenti
-  appuntamento_creato: "appointment",
-  appuntamento_confermato: "appointment",
-  appuntamento_completato: "appointment",
-  appuntamento_no_show: "appointment",
-  appuntamento_annullato: "appointment",
-  appuntamento_imminente: "appointment",
-  // Comunicazione
-  email_aperta: "communication",
-  email_cliccata: "communication",
-  whatsapp_ricevuto: "communication",
-  whatsapp_meta_ricevuto: "communication",
-  whatsapp_locale_azienda_ricevuto: "communication",
-  email_ricevuta: "communication",
-  // Il lead Facebook iscrive un CONTATTO (meta-process-leads → entity_type
-  // 'contact'): categoria "contact" così i filtri offrono i campi contatto e
-  // le azioni sanno che il contatto arriva dal trigger (badge verde, niente
-  // campo "ID Contatto" da compilare a mano).
-  campagna_facebook_lead: "contact",
-  // Ordini
-  ordine_creato: "order",
-  ordine_stato_cambiato: "order",
-  commessa_data_installazione: "order",
-  ordine_in_ritardo: "order",
-  // Fatturazione
-  fattura_creata: "invoice",
-  fattura_scaduta: "invoice",
-  pagamento_ricevuto: "invoice",
-  costo_registrato: "invoice",
-  // Preventivi
-  preventivo_creato: "quote",
-  preventivo_accettato: "quote",
-  preventivo_rifiutato: "quote",
-  preventivo_in_scadenza: "quote",
-  // Ticket
-  ticket_creato: "ticket",
-  ticket_stato_cambiato: "ticket",
-  ticket_senza_risposta: "ticket",
-  // Task
-  task_creato: "task",
-  task_completato: "task",
-  task_scaduto: "task",
-  // Cantiere
-  cantiere_creato: "construction",
-  cantiere_fase_completata: "construction",
-  cantiere_in_ritardo: "construction",
-  // Magazzino
-  scorta_minima: "warehouse",
-  prodotto_esaurito: "warehouse",
-  carico_magazzino: "warehouse_movement",
-  // HR
-  dipendente_creato: "employee",
-  contratto_in_scadenza: "employee",
-  ferie_richiesta: "leave_request",
-  // Schedulati
-  cron_giornaliero: "system",
-  situazione_che_dura: "system",
-  commessa_margine_sotto_soglia: "order",
-  commessa_margine_in_calo: "order",
-  commessa_budget_soglia: "order",
-  commessa_costi_avanti_ai_lavori: "order",
-  sal_non_fatturato: "order",
-  costi_non_attribuiti: "system",
-  incasso_scaduto: "system",
-  controllo_acquisti_eccezione: "order",
-  controllo_acquisti_risolto: "order",
-  cron_settimanale: "system",
-  cron_mensile: "system",
-  manuale: "system",
-  // Sistema
-  webhook_ricevuto: "system",
-  scheduler_cron: "system",
-  modulo_inviato: "system",
-  // AI
-  conversazione_ai_terminata: "contact",
-  // Iscritto sul CONTATTO (elevenlabs-webhook): un filtro sull'appuntamento non avrebbe un record.
-  appuntamento_prenotato_da_ai: "contact",
-  chiamata_registrata: "contact",
-  task_riaperto: "task",
+/** Campi facoltativi che però decidono cosa fa il passo: restano in vista. */
+const IN_VISTA: Record<string, string[]> = {
+  notifica_interna: ["destinatari_utenti", "oggetto"],
+  invia_notifica_inapp: ["testo"],
+  invia_whatsapp: ["modello_whatsapp"],
+  assegna_agente: ["agente_id", "agenti_ids"],
+  crea_appuntamento: ["modo", "calendario_id", "giorni_da_oggi", "orario", "assegnato_a"],
+  esegui_agente_ai: ["prompt", "ai_channel"],
+  opportunita_creata: ["pipeline_id"],
+  opportunita_stale: ["stale_days"],
+  cantiere_lavori_conclusi: ["giorni_dopo"],
+  goal: ["valore"],
 };
+const compilato = (v: unknown) => !(v == null || v === "" || v === false || (Array.isArray(v) && !v.length));
 
 export function FlowBuilderConfigPanel({
-  selectedNode,
-  onUpdateData,
-  onDelete,
-  onClose,
-  onSave,
-  companyId,
-  flowId,
-  triggerItemId,
+  selectedNode, onUpdateData, onDelete, onDuplicate, onMoveUp, onMoveDown, onAddAfter, onClose, problemi, companyId, flowId, triggerItemId,
 }: FlowBuilderConfigPanelProps) {
   const t = useT();
-  const catalog = useMemo(
-    () => (selectedNode ? getCatalogItem(selectedNode.data?.itemId as string) : null),
-    [selectedNode?.id, selectedNode?.data?.itemId]
+  const nodeData = selectedNode.data as Record<string, any>;
+  const itemId = nodeData.itemId as string;
+  const catalog = getCatalogItem(itemId) ?? null;
+  // Aprire un passo non lo cambia: si scrive solo quando si tocca un campo.
+  const handlePatch = (patch: Record<string, any>) => onUpdateData(selectedNode.id, { ...nodeData, ...patch });
+  const handleChange = (fieldId: string, value: any) => handlePatch({ [fieldId]: value });
+
+  const nota = selectedNode.type === "note";
+  const isTrigger = nodeData.nodeType === "trigger" || catalog?.kind === "trigger";
+  const isSpecialized = SPECIALIZED_PANELS.has(itemId);
+  const triggerCategory = ["campo_custom_aggiornato", "webhook_in"].includes(itemId) ? String(nodeData.object_type ?? "contact") : TRIGGER_CATEGORY_MAP[itemId] || null;
+  const triggerEntityCategory = triggerItemId ? TRIGGER_CATEGORY_MAP[triggerItemId] : undefined;
+  const triggerProvidesContact = partenzaPortaContatto(triggerItemId);
+  const filters: TriggerFilters = nodeData.trigger_filters || { logic: "AND", conditions: [] };
+
+  const mancanti = new Set(campiObbligatoriMancanti(itemId, nodeData).map((f) => f.id));
+  const campi = isSpecialized || nota ? [] : (catalog?.configSchema ?? []).filter((f) => !(itemId === "webhook_in" && f.id === "webhook_endpoint_id") && f.id !== "label");
+  const facoltativi = campi.filter((f) => !f.required && !IN_VISTA[itemId]?.includes(f.id));
+  // Uno o due campi facoltativi non fanno una sezione: restano dove sono.
+  const daParte = facoltativi.length > 2 ? facoltativi : [];
+  const inVista = campi.filter((f) => !daParte.includes(f));
+  const puoContinuare = selectedNode.type === "action" && !!itemId && !PASSI_SENZA_CONTINUA.has(itemId);
+  const nomeDelPasso = nomeScelto(itemId, nodeData.label);
+
+  const campo = (field: ConfigFieldSchema) => {
+    const proposto = field.options?.find((o) => o.value === field.defaultValue)?.label;
+    return (
+      <EvidenzaObbligatoria key={field.id} mostra={mancanti.has(field.id)}>
+        <ConfigField
+          field={field}
+          value={nodeData[field.id]}
+          onChange={(v) => handleChange(field.id, v)}
+          onPatch={handlePatch}
+          nodeConfig={nodeData}
+          triggerProvidesContact={triggerProvidesContact}
+          companyId={companyId}
+          triggerItemId={triggerItemId}
+          flowId={flowId}
+          nodoCorrenteId={selectedNode.id}
+        />
+        {/* Il valore proposto si vede nel campo ma non è scritto: lo scrive chi lo accetta. */}
+        {mancanti.has(field.id) && compilato(field.defaultValue) && (
+          <button type="button" className="mt-1 text-xs text-primary underline underline-offset-2" onClick={() => handleChange(field.id, field.defaultValue)}>
+            {t("Usa «{valore}»", { valore: proposto ? t(proposto) : String(field.defaultValue) })}
+          </button>
+        )}
+      </EvidenzaObbligatoria>
+    );
+  };
+
+  const generali = (
+    <>
+          {!nota && (
+            <div className="space-y-1.5">
+              <Label htmlFor="nome-passo" className="text-xs font-medium">{t("Nome del passo")}</Label>
+              <Input id="nome-passo" value={nomeDelPasso ?? ""} onChange={(e) => handleChange("label", e.target.value)} placeholder={t(nomeVoce(itemId))} className="h-9 text-sm" />
+            </div>
+          )}
+          {/* Il motore legge continua_se_fallisce da sempre: su attese, salti e chiusure non ha senso. */}
+          {puoContinuare && (
+            <div className="flex items-start justify-between gap-3">
+              <div className="space-y-0.5">
+                <Label htmlFor="continua" className="text-xs font-medium">{t("Se non riesce, vai avanti lo stesso")}</Label>
+                <p className="text-xs text-muted-foreground">{t("Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.")}</p>
+              </div>
+              <Switch id="continua" checked={nodeData.continua_se_fallisce === true} onCheckedChange={(v) => handleChange("continua_se_fallisce", v === true)} />
+            </div>
+          )}
+    </>
   );
 
-  // Track unsaved changes
-  const [isDirty, setIsDirty] = useState(false);
-  const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
-
-  // Snapshot dei dati del nodo all'apertura (ri-catturato al cambio nodo):
-  // handleChange applica SUBITO ogni modifica al mirror, quindi "Chiudi senza
-  // salvare" deve poter ripristinare i valori pre-modifica — senza snapshot
-  // scartava il dialog ma teneva le modifiche.
-  const initialDataRef = useRef<Record<string, any> | null>(null);
-  const snapshotNodeIdRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedNode) {
-      initialDataRef.current = null;
-      snapshotNodeIdRef.current = null;
-      return;
-    }
-    if (selectedNode.id !== snapshotNodeIdRef.current) {
-      snapshotNodeIdRef.current = selectedNode.id;
-      initialDataRef.current = { ...(selectedNode.data as Record<string, any>) };
-      setIsDirty(false);
-      setShowUnsavedDialog(false);
-      // Nodi nati PRIMA della semina dei default (o da template): ciò che il
-      // pannello mostra come default va scritto nel nodo, altrimenti la
-      // pubblicazione lo dichiara "obbligatorio non compilato" e il motore
-      // non lo riceve (il caso Priorità del crea_task).
-      const dati = selectedNode.data as Record<string, any>;
-      const defaults = seedConfigDefaults(String(dati?.itemId ?? ""));
-      const mancanti: Record<string, any> = {};
-      for (const [k, v] of Object.entries(defaults)) {
-        if (dati?.[k] == null || dati[k] === "") mancanti[k] = v;
-      }
-      if (Object.keys(mancanti).length > 0) {
-        onUpdateData(selectedNode.id, { ...dati, ...mancanti });
-      }
-    }
-  }, [selectedNode, onUpdateData]);
-
-  if (!selectedNode) return null;
-
-  const schema = catalog?.configSchema ?? [];
-  const nodeData = selectedNode.data as Record<string, any>;
-  // Validazione LIVE per-campo: stessa regola della checklist di pubblicazione,
-  // ma mostrata QUI mentre compili — scoprire i buchi solo al "Pubblica"
-  // significa riaprire ogni nodo a caccia del campo dimenticato.
-  const itemId = nodeData.itemId as string;
-  const campiMancanti = campiObbligatoriMancanti(itemId, nodeData);
-  const nodeType = nodeData.nodeType as string;
-
-  const handleChange = (fieldId: string, value: any) => {
-    setIsDirty(true);
-    onUpdateData(selectedNode.id, { ...nodeData, [fieldId]: value });
-  };
-
-  // Patch multi-campo in un colpo solo (es. cambio pipeline → azzera la fase):
-  // due handleChange consecutivi si perderebbero il primo aggiornamento.
-  const handlePatch = (patch: Record<string, any>) => {
-    setIsDirty(true);
-    onUpdateData(selectedNode.id, { ...nodeData, ...patch });
-  };
-
-  const handleCloseAttempt = () => {
-    if (isDirty) {
-      setShowUnsavedDialog(true);
-    } else {
-      onClose();
-    }
-  };
-
-  const handleSaveAndClose = () => {
-    onSave?.();
-    setIsDirty(false);
-    setShowUnsavedDialog(false);
-    onClose();
-  };
-
-  const handleDiscardAndClose = () => {
-    // Ripristina i valori pre-modifica nel mirror/canvas: le modifiche sono
-    // già state applicate in tempo reale da handleChange/handleFiltersChange.
-    if (isDirty && initialDataRef.current) {
-      onUpdateData(selectedNode.id, initialDataRef.current);
-    }
-    setIsDirty(false);
-    setShowUnsavedDialog(false);
-    onClose();
-  };
-
-  const isSpecialized = SPECIALIZED_PANELS.has(itemId);
-
-  // Determine trigger category for filter builder
-  const triggerCategory = ["campo_custom_aggiornato","webhook_in"].includes(itemId) ? String(nodeData.object_type??"contact") : TRIGGER_CATEGORY_MAP[itemId] || null;
-  const isTrigger = nodeType === "trigger" || catalog?.kind === "trigger";
-
-  // Compute trigger entity type from the flow's trigger item
-  const triggerEntityCategory = triggerItemId ? (TRIGGER_CATEGORY_MAP[triggerItemId] ?? null) : null;
-  const triggerProvidesContact = !!(triggerEntityCategory && CONTACT_TRIGGER_CATEGORIES.has(triggerEntityCategory));
-
-  // Filters state
-  const filters: TriggerFilters = nodeData.trigger_filters || { logic: "AND", conditions: [] };
-  const handleFiltersChange = (newFilters: TriggerFilters) => {
-    // Anche i filtri sono modifiche applicate subito: senza isDirty il
-    // pannello si chiudeva senza chiedere e senza possibilità di ripristino.
-    setIsDirty(true);
-    onUpdateData(selectedNode.id, { ...nodeData, trigger_filters: newFilters });
-  };
+  // Quello che il campo dice già sotto di sé non si ripete in cima.
+  const inCima = problemi.filter((p) => !p.mancante);
+  const comandi = [
+    { nome: t("Sposta prima"), icona: ArrowUp, fai: onMoveUp, mostra: !isTrigger && !nota },
+    { nome: t("Sposta dopo"), icona: ArrowDown, fai: onMoveDown, mostra: !isTrigger && !nota },
+    { nome: t("Duplica passo"), icona: Copy, fai: onDuplicate, mostra: true },
+  ];
 
   return (
-    <div className="flex h-full w-[380px] flex-col border-l bg-background">
-      {/* Header */}
+    <aside id="pannello-passo" aria-label={t("Passo scelto")} className={PANNELLO}>
       <div className="flex items-start justify-between gap-2 border-b px-4 py-3">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-            {catalog ? t(NODE_KIND_STYLES[catalog.kind]?.label ?? "Passo") : t("Passo")}
-          </p>
-          <p className="text-sm font-medium mt-0.5">{catalog?.label ?? nodeData.label}</p>
-          {catalog?.description && <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{catalog.description}</p>}
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">{t(NODE_KIND_STYLES[catalog?.kind ?? "action"]?.label ?? "Passo")}</p>
+          <h2 className="break-words text-sm font-semibold">{nomeDelPasso ?? t(nomeVoce(itemId))}</h2>
+          {catalog?.description && <p className="mt-0.5 text-xs text-muted-foreground">{t(catalog.description)}</p>}
         </div>
-        <Button variant="ghost" size="icon" onClick={handleCloseAttempt} className="h-7 w-7">
-          <X className="h-4 w-4" />
-        </Button>
+        <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8 shrink-0" aria-label={t("Chiudi pannello")}><X className="h-4 w-4" /></Button>
       </div>
 
-      <ScrollArea className="flex-1">
-        <div className="space-y-3.5 p-4">
-          {/* Label field always */}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {inCima.length > 0 && (
+          <ul className="space-y-1 text-xs text-orange-700 dark:text-orange-300">
+            {inCima.map((p) => <li key={p.messaggio} className="flex gap-1.5"><AlertTriangle aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" /><span className="min-w-0 break-words">{p.messaggio}</span></li>)}
+          </ul>
+        )}
+
+        {nota && (
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium">{t("Nome del passo")}</Label>
-            <Input
-              value={(nodeData.label as string) || ""}
-              onChange={(e) => handleChange("label", e.target.value)}
-              placeholder={catalog?.label ?? t("Etichetta")}
-              className="h-9 text-sm"
-            />
+            <Label htmlFor="testo-nota" className="text-xs font-medium">{t("Testo nota")}</Label>
+            <Textarea id="testo-nota" value={(nodeData.note_text as string) || ""} onChange={(e) => handleChange("note_text", e.target.value)} placeholder={t("Scrivi una nota...")} className="min-h-[120px] text-sm" />
           </div>
+        )}
 
-          {/* Note text for note nodes */}
-          {selectedNode.type === "note" && (
-            <div className="space-y-2">
-              <Label className="text-xs font-medium">{t("Testo nota")}</Label>
-              <Textarea
-                value={(nodeData.note_text as string) || ""}
-                onChange={(e) => handleChange("note_text", e.target.value)}
-                placeholder={t("Scrivi una nota...")}
-                className="text-sm min-h-[80px]"
-              />
-            </div>
-          )}
+        {itemId === "attendi" && <DelayConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} />}
+        {(itemId === "condition_se" || itemId === "condition_multi") && (
+          <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory} triggerItemId={triggerItemId} />
+        )}
+        {(itemId === "crea_task" || itemId === "aggiorna_task") && <TaskConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerItemId={triggerItemId} />}
+        {itemId === "invia_email" && <EmailConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} triggerItemId={triggerItemId} companyId={companyId} altro={generali} altroCompilato={!!nomeDelPasso || nodeData.continua_se_fallisce === true} />}
+        {itemId === "aggiorna_campo" && <UpdateFieldConfigPanel config={nodeData} onPatch={handlePatch} companyId={companyId} />}
+        {(itemId === "aggiungi_tag" || itemId === "rimuovi_tag") && <TagActionPanel config={nodeData} onChange={handleChange} actionType={itemId === "aggiungi_tag" ? "aggiungi" : "rimuovi"} />}
 
-          {/* Specialized panels */}
-          {itemId === "attendi" && (
-            <DelayConfigPanel config={nodeData} onChange={handleChange} onPatch={handlePatch} />
-          )}
-          {(itemId === "condition_se" || itemId === "condition_multi") && (
-            <ConditionConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} triggerCategory={triggerEntityCategory ?? undefined} triggerItemId={triggerItemId} />
-          )}
-          {(itemId === "crea_task" || itemId === "aggiorna_task") && (
-            <TaskConfigPanel config={nodeData} onChange={handleChange} companyId={companyId} />
-          )}
-          {itemId === "invia_email" && (
-            <EmailConfigPanel
-              config={nodeData}
-              onChange={handleChange}
-              onPatch={handlePatch}
-              triggerItemId={triggerItemId}
-              companyId={companyId}
-            />
-          )}
-          {itemId === "aggiorna_campo" && <UpdateFieldConfigPanel config={nodeData} onPatch={handlePatch} companyId={companyId} />}
-          {(itemId === "aggiungi_tag" || itemId === "rimuovi_tag") && (
-            <TagActionPanel
-              config={nodeData}
-              onChange={handleChange}
-              triggerProvidesContact={triggerProvidesContact}
-              actionType={itemId === "aggiungi_tag" ? "aggiungi" : "rimuovi"}
-            />
-          )}
+        {inVista.map((field) => (
+          <Fragment key={field.id}>
+            {campo(field)}
+            {field.id === "messaggio" && (
+              <TemplateMessaggioPicker interna={itemId === "notifica_interna"} config={nodeData} onPatch={handlePatch} triggerItemId={triggerItemId} haOggetto={campi.some((f) => f.id === "oggetto")} />
+            )}
+          </Fragment>
+        ))}
 
-          {/* Template pronti per i nodi che spediscono un messaggio.
-              Un riquadro vuoto è il motivo per cui un nodo "Notifica interna"
-              è finito in produzione senza testo: qui si parte da un modello. */}
-          {!isSpecialized && schema.some((f) => f.id === "messaggio") && (
-            <TemplateMessaggioPicker
-              interna={itemId === "notifica_interna"}
-              config={nodeData}
-              onPatch={handlePatch}
-              triggerItemId={triggerItemId}
-              haOggetto={schema.some((f) => f.id === "oggetto")}
-            />
-          )}
+        {itemId === "invia_email_admin_azienda" && <EmailPreviewActions oggetto={nodeData.oggetto} corpo={nodeData.corpo} mittenteNome={nodeData.mittente_nome} />}
+        {itemId === "webhook_in" && <InboundWebhookPicker companyId={companyId} flowId={flowId} value={nodeData.webhook_endpoint_id ?? ""} onChange={(id, type) => handlePatch({ webhook_endpoint_id: id, object_type: type })} />}
+        {itemId === "campo_custom_aggiornato" && <CustomChangedPicker companyId={companyId} objectType={String(nodeData.object_type ?? "contact")} value={nodeData.custom_field_id ?? ""} onChange={(v) => handleChange("custom_field_id", v)} />}
 
-          {/* Generic fields from configSchema (only if NOT specialized) */}
-          {!isSpecialized && schema.filter(field=>!(itemId==="webhook_in"&&field.id==="webhook_endpoint_id")).map((field) => {
-            const mancante = campiMancanti.some((f) => f.id === field.id);
-            return (
-              <div key={field.id} className={mancante ? "rounded-lg bg-destructive/5 ring-1 ring-destructive/40 p-2 -mx-2" : undefined}>
-                <ConfigField
-                  field={field}
-                  value={nodeData[field.id]}
-                  onChange={(v) => handleChange(field.id, v)}
-                  onPatch={handlePatch}
-                  nodeConfig={nodeData}
-                  triggerProvidesContact={triggerProvidesContact}
-                  companyId={companyId}
-                  triggerItemId={triggerItemId}
-                  flowId={flowId}
-                  nodoCorrenteId={selectedNode.id}
-                />
-                {mancante && <p className="mt-1 text-[11px] font-medium text-destructive">{t("Campo obbligatorio: da compilare prima di pubblicare.")}</p>}
-              </div>
-            );
-          })}
+        {isTrigger && triggerCategory && (
+          <section className="space-y-2 border-t pt-4">
+            <h3 className="text-sm font-medium">{t("Solo in certi casi")}</h3>
+            <TriggerConditionBuilder triggerCategory={triggerCategory} filters={filters} onChange={(f) => handleChange("trigger_filters", f)} companyId={companyId} />
+          </section>
+        )}
 
-          {/* Anteprima + invio di prova per il nodo email super-admin */}
-          {itemId === "invia_email_admin_azienda" && (
-            <EmailPreviewActions
-              oggetto={nodeData.oggetto}
-              corpo={nodeData.corpo}
-              mittenteNome={nodeData.mittente_nome}
-            />
-          )}
+        {itemId !== "invia_email" && !nota && <AltreOpzioni compilate={!!nomeDelPasso || nodeData.continua_se_fallisce === true || daParte.some((f) => compilato(nodeData[f.id]) && nodeData[f.id] !== f.defaultValue)}>
+          {daParte.map(campo)}
+          {generali}
+        </AltreOpzioni>}
+      </div>
 
-          {/* Dynamic Filters section for triggers */}
-          {itemId==="webhook_in"&&<InboundWebhookPicker companyId={companyId} flowId={flowId} value={nodeData.webhook_endpoint_id??""} onChange={(id,type)=>handlePatch({webhook_endpoint_id:id,object_type:type})}/> }
-          {itemId==="campo_custom_aggiornato"&&<CustomChangedPicker companyId={companyId} objectType={String(nodeData.object_type??"contact")} value={nodeData.custom_field_id??""} onChange={v=>handleChange("custom_field_id",v)} />}
-          {isTrigger && triggerCategory && (
-            <div className="space-y-3 pt-2">
-              <div className="flex items-center gap-2 border-t pt-4">
-                <Filter className="h-3.5 w-3.5 text-primary" />
-                <Label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {t("Filtri")}
-                </Label>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {t("Aggiungi condizioni per decidere quando l'automazione parte.")}
-              </p>
-              <TriggerConditionBuilder
-                triggerCategory={triggerCategory}
-                filters={filters}
-                onChange={handleFiltersChange}
-                companyId={companyId}
-              />
-            </div>
-          )}
-
-          {/* «Continua se questo passo non riesce»: il motore lo legge da sempre
-              (config_json.continua_se_fallisce, process-automation), ma nell'editor
-              non c'era modo di sceglierlo. Solo per i passi che fanno qualcosa:
-              su attese, salti e chiusure non ha senso. */}
-          {selectedNode.type === "action" && !PASSI_SENZA_CONTINUA.has(itemId) && (
-            <div className="flex items-start justify-between gap-3 rounded-lg border px-3 py-2.5">
-              <div className="space-y-0.5">
-                <Label className="text-xs font-medium">{t("Se non riesce, vai avanti lo stesso")}</Label>
-                <p className="text-[11px] text-muted-foreground">
-                  {t("Di norma un passo che non riesce ferma l'automazione per quella persona. Con questa scelta l'errore resta scritto nel registro e i passi successivi partono comunque.")}
-                </p>
-              </div>
-              <Switch
-                checked={nodeData.continua_se_fallisce === true}
-                onCheckedChange={(v) => handleChange("continua_se_fallisce", v === true)}
-              />
-            </div>
-          )}
-
-          {campiMancanti.length > 0 && (
-            <div className="flex items-start gap-1.5 rounded-lg border border-destructive/40 bg-destructive/5 px-2.5 py-2 text-[11px] text-destructive">
-              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-              <span>{t("Da completare: {campi}.", { campi: campiMancanti.map((f) => f.label).join(", ") })}</span>
-            </div>
-          )}
-
-          {/* Compact action buttons on one row */}
-          <div className="flex gap-2 mt-2">
-            <Button
-              variant="default"
-              size="sm"
-              className="flex-1"
-              onClick={handleSaveAndClose}
-            >
-              <Save className="mr-1 h-3.5 w-3.5" />
-              {t("Salva")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1 text-destructive hover:text-destructive"
-              onClick={() => onDelete(selectedNode.id)}
-            >
-              <Trash2 className="mr-1 h-3.5 w-3.5" />
-              {t("Elimina")}
-            </Button>
-          </div>
-        </div>
-      </ScrollArea>
-
-      {/* Unsaved changes confirmation dialog */}
-      <AlertDialog open={showUnsavedDialog} onOpenChange={setShowUnsavedDialog}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("Modifiche non salvate")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("Hai modifiche non salvate. Vuoi salvarle prima di chiudere?")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => setShowUnsavedDialog(false)}>{t("Annulla")}</AlertDialogCancel>
-            <Button variant="outline" size="sm" onClick={handleDiscardAndClose}>
-              {t("Chiudi senza salvare")}
-            </Button>
-            <AlertDialogAction onClick={handleSaveAndClose}>
-              {t("Salva e chiudi")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </div>
+      {/* Le modifiche valgono subito nel disegno: «Fatto» chiude, a salvare pensa il bottone in alto. */}
+      <div className="flex items-center gap-1 border-t px-3 py-2">
+        {comandi.filter((c) => c.mostra).map(({ nome, icona: Icona, fai }) => (
+          <Button key={nome} variant="ghost" size="icon" className="h-9 w-9" aria-label={nome} title={nome} disabled={!fai} onClick={() => fai?.(selectedNode.id)}><Icona className="h-4 w-4" /></Button>
+        ))}
+        <Button variant="ghost" size="icon" className="h-9 w-9 text-destructive hover:text-destructive" aria-label={t("Elimina passo")} title={t("Elimina passo")} onClick={() => onDelete(selectedNode.id)}><Trash2 className="h-4 w-4" /></Button>
+        <div className="flex-1" />
+        {!nota && !["condition", "split"].includes(String(selectedNode.type)) && onAddAfter && (
+          <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={() => onAddAfter(selectedNode.id)}><Plus className="h-4 w-4" />{t("Passo dopo")}</Button>
+        )}
+        <Button variant="outline" size="sm" className="h-9 text-xs" onClick={onClose}>{t("Fatto")}</Button>
+      </div>
+    </aside>
   );
 }
 
@@ -557,60 +295,39 @@ function TemplateMessaggioPicker({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-dashed bg-muted/40 p-3">
-      {interna && triggerItemId === "fattura_scaduta" && <div className="grid gap-1">
-        <p className="text-xs">Per ricevere solo avvisi nel gestionale, scegli la campanella e verifica gli utenti del team.</p>
-        <button type="button" className="text-left text-sm text-primary underline" aria-pressed={config.tipo==="app"}
-          onClick={()=>onPatch({tipo:"app"})}>{config.tipo==="app" ? "Campanella attiva" : "Usa solo la campanella"}</button>
-      </div>}
-      <Label className="text-xs font-medium">{tr("Parti da un modello")}</Label>
+    <div className="mt-2 space-y-2">
+      {interna && triggerItemId === "fattura_scaduta" && config.tipo !== "app" && (
+        <button type="button" className="text-left text-xs text-primary underline underline-offset-2" onClick={() => onPatch({ tipo: "app" })}>{tr("Usa solo la campanella")}</button>
+      )}
       <Select value="" onValueChange={applica}>
-        <SelectTrigger className="h-9">
-          <SelectValue placeholder={tr("Scegli un modello…")} />
+        <SelectTrigger className="h-9 text-sm" aria-label={tr("Parti da un testo pronto")}>
+          <SelectValue placeholder={config.messaggio ? tr("Sostituisci con un testo pronto…") : tr("Parti da un testo pronto…")} />
         </SelectTrigger>
         <SelectContent>
-          {templates.map((t) => (
-            <SelectItem key={t.id} value={t.id}>
-              <span className="flex flex-col items-start">
-                <span className="flex items-center gap-1.5">
-                  {t.label}
-                  {suggeriti.has(t.id) && (
-                    <span className="rounded bg-primary/10 px-1 text-[10px] font-medium text-primary">
-                      {tr("consigliato")}
-                    </span>
-                  )}
-                </span>
-                <span className="text-[11px] text-muted-foreground">{t.descrizione}</span>
-              </span>
-            </SelectItem>
+          {[...templates].sort((a, b) => Number(suggeriti.has(b.id)) - Number(suggeriti.has(a.id))).map((t) => (
+            <SelectItem key={t.id} value={t.id}>{t.label}{suggeriti.has(t.id) ? ` · ${tr("consigliato")}` : ""}</SelectItem>
           ))}
         </SelectContent>
       </Select>
-      <p className="text-[11px] text-muted-foreground">
-        {haOggetto ? tr("Sovrascrive oggetto e messaggio. Poi personalizzalo come vuoi.") : tr("Sovrascrive il messaggio. Poi personalizzalo come vuoi.")}
-      </p>
       {buchi.length > 0 && (
-        <p className="text-[11px] font-medium text-orange-600">
-          {tr(buchi.length === 1 ? "Attenzione: {campi} non esiste e verrà sostituita con uno spazio vuoto nel messaggio inviato." : "Attenzione: {campi} non esistono e verranno sostituite con uno spazio vuoto nel messaggio inviato.", { campi: buchi.map((b) => `{{contatto.${b}}}`).join(", ") })}
+        <p className="text-xs text-orange-700 dark:text-orange-300">
+          {tr("Questi dati non esistono e nel messaggio resterebbero vuoti: {campi}.", { campi: buchi.join(", ") })}
         </p>
       )}
+      <AnteprimaMessaggio testo={config.messaggio} />
     </div>
   );
 }
 
 // ── Specialized panel for Aggiungi / Rimuovi tag ──
 
-const AUTO_CONTACT_VAR = "{{contact.id}}";
-
 function TagActionPanel({
   config,
   onChange,
-  triggerProvidesContact,
   actionType,
 }: {
   config: Record<string, any>;
   onChange: (field: string, value: any) => void;
-  triggerProvidesContact: boolean;
   actionType: "aggiungi" | "rimuovi";
 }) {
   const tr = useT();
@@ -622,18 +339,6 @@ function TagActionPanel({
 
   return (
     <div className="space-y-4">
-      {/* Il motore applica SEMPRE i tag al contatto iscritto al flusso
-          (entityId dell'enrollment): un campo "ID Contatto" qui era solo
-          rumore che confondeva — l'executor lo ignorava comunque. */}
-      <div className="flex items-center gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-500/10 px-3 py-2.5">
-        <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
-        <p className="text-xs text-green-700 dark:text-green-400">
-          {triggerProvidesContact
-            ? tr("Agisce sul contatto che attiva il flusso.")
-            : tr("Agisce sul contatto che ha fatto partire il flusso.")}
-        </p>
-      </div>
-
       {/* Tags */}
       <div className="space-y-2">
         <EvidenzaObbligatoria mostra={campoVuotoTag(tags)}>
@@ -646,16 +351,13 @@ function TagActionPanel({
           onTagsChange={(t) => onChange("tags", t)}
         />
         </EvidenzaObbligatoria>
-        <p className="text-[10px] text-muted-foreground">
-          {tr("Seleziona tag esistenti o creane di nuovi direttamente qui.")}
+        <p className="text-xs text-muted-foreground">
+          {tr("Vale per la persona che ha fatto partire l'automazione.")}
         </p>
       </div>
     </div>
   );
 }
-
-// Fields that should auto-fill with the contact from the trigger
-const AUTO_FILL_CONTACT_FIELDS = new Set(["contact_id", "entity_id", "cliente_id"]);
 
 // ── Dynamic config field (for non-specialized types) ──
 
@@ -684,18 +386,10 @@ function ConfigField({
 }) {
   const tr = useT();
   const [overrideAutoFill, setOverrideAutoFill] = useState(false);
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-  // Auto-fill contact_id / entity_id / cliente_id from trigger
-  const isAutoFillField = AUTO_FILL_CONTACT_FIELDS.has(field.id);
-  useEffect(() => {
-    if (isAutoFillField && triggerProvidesContact && !value) {
-      onChange(AUTO_CONTACT_VAR);
-    }
-  }, [triggerProvidesContact, isAutoFillField]);
-
-  const showAutoContact = isAutoFillField && triggerProvidesContact && !overrideAutoFill && value === AUTO_CONTACT_VAR;
+  const isAutoFillField = eCampoContatto(field.id);
+  const nomeDelCampo = isAutoFillField ? tr("Per chi") : tr(field.label);
+  const aiuto = field.helpText && !isAutoFillField ? tr(field.helpText) : null;
+  const showAutoContact = isAutoFillField && triggerProvidesContact && !overrideAutoFill && value === SEGNAPOSTO_CONTATTO;
 
   const { data: companyUsers = [] } = useCompanyStaffUsers(
     field.type === "user_select" || field.type === "user_multi_select" ? companyId : undefined,
@@ -916,65 +610,37 @@ function ConfigField({
     staleTime: 5 * 60 * 1000,
   });
 
-  // Helper: insert variable into text/textarea
-  const insertVariable = (variable: string) => {
-    const el = inputRef.current ?? textareaRef.current;
-    if (el) {
-      const start = el.selectionStart ?? (value?.length ?? 0);
-      const end = el.selectionEnd ?? start;
-      const current = String(value ?? "");
-      onChange(current.slice(0, start) + variable + current.slice(end));
-    } else {
-      onChange((String(value ?? "")) + variable);
-    }
-  };
+  const dati = (inserisci: (tag: string) => void) => <VariablePicker onInsert={inserisci} triggerItemId={triggerItemId} companyId={companyId} />;
+  const etichetta = (
+    <Label className="text-xs font-medium">
+      {nomeDelCampo}{field.required && <span className="ml-0.5 text-muted-foreground" title={tr("Serve per accendere")}>*</span>}
+    </Label>
+  );
 
-  // Auto-fill badge for contact ID fields
   if (showAutoContact) {
     return (
-      <div className="space-y-2">
-        <Label className="text-xs font-medium">
-          {field.label}
-          {field.required && <span className="ml-0.5 text-destructive">*</span>}
-        </Label>
-        <div className="flex items-center gap-2 rounded-lg border border-green-200 dark:border-green-900 bg-green-500/10 px-3 py-2.5">
-          <CheckCircle className="h-4 w-4 text-green-500 shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-medium text-green-700 dark:text-green-400">{tr("La persona che ha fatto partire l'automazione")}</p>
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[11px] px-2 text-muted-foreground hover:text-foreground"
-            onClick={() => setOverrideAutoFill(true)}
-          >
-            {tr("Cambia")}
-          </Button>
-        </div>
-        {field.helpText && <p className="text-[11px] text-muted-foreground">{field.helpText}</p>}
+      <div className="space-y-1">
+        {etichetta}
+        <p className="text-sm">
+          {tr("La persona che ha fatto partire l'automazione")}{" "}
+          <button type="button" className="text-xs text-primary underline underline-offset-2" onClick={() => setOverrideAutoFill(true)}>{tr("Cambia")}</button>
+        </p>
       </div>
     );
   }
 
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs font-medium">
-        {field.label}
-        {field.required && <span className="ml-0.5 text-destructive">*</span>}
-      </Label>
+      {etichetta}
 
-      {field.type === "text" && (
-        <div className="flex gap-1">
-          <Input
-            ref={inputRef}
-            value={value ?? field.defaultValue ?? ""}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={field.placeholder}
-            className="h-9 text-sm flex-1"
-          />
-          {field.supportsVariables && <VariablePicker onInsert={insertVariable} triggerItemId={triggerItemId} companyId={companyId} />}
-        </div>
-      )}
+      {(field.type === "text" || field.type === "textarea") && (field.supportsVariables ? (
+        <CampoConDati value={String(value ?? field.defaultValue ?? "")} onChange={onChange} etichetta={nomeDelCampo} segnaposto={field.placeholder && !field.placeholder.includes("{{") ? tr(field.placeholder) : undefined}
+          righe={field.type === "textarea" ? 4 : 1} dati={dati} />
+      ) : field.type === "text" ? (
+        <Input aria-label={nomeDelCampo} value={value ?? field.defaultValue ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} className="h-9 text-sm" />
+      ) : (
+        <Textarea aria-label={nomeDelCampo} value={value ?? field.defaultValue ?? ""} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} className="min-h-[60px] text-sm" />
+      ))}
 
       {field.type === "richhtml" && (
         <EmailBodyEditor
@@ -986,28 +652,12 @@ function ConfigField({
         />
       )}
 
-      {field.type === "textarea" && (
-        <div className="space-y-1">
-          <Textarea
-            ref={textareaRef}
-            value={value ?? field.defaultValue ?? ""}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={field.placeholder}
-            className="text-sm min-h-[60px]"
-          />
-          {field.supportsVariables && (
-            <div className="flex justify-end">
-              <VariablePicker onInsert={insertVariable} triggerItemId={triggerItemId} companyId={companyId} />
-            </div>
-          )}
-        </div>
-      )}
-
       {field.type === "number" && (
         <Input
           type="number"
+          aria-label={nomeDelCampo}
           value={value ?? field.defaultValue ?? ""}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onChange={(e) => onChange(e.target.value === "" ? "" : Number(e.target.value))}
           min={field.min}
           max={field.max}
           placeholder={field.placeholder}
@@ -1026,16 +676,16 @@ function ConfigField({
             value={selectVal}
             onValueChange={(v) => onChange(v === NONE_SENTINEL ? "" : v)}
           >
-            <SelectTrigger className="h-9 text-sm">
-              <SelectValue placeholder={emptyOpt?.label ?? tr("Seleziona...")} />
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
+              <SelectValue placeholder={tr(emptyOpt?.label ?? "Seleziona...")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={NONE_SENTINEL}>
-                {emptyOpt?.label ?? tr("Nessuno")}
+                {tr(emptyOpt?.label ?? "Nessuno")}
               </SelectItem>
               {validOpts.map((opt) => (
                 <SelectItem key={opt.value} value={opt.value}>
-                  {opt.label}
+                  {tr(opt.label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1045,7 +695,7 @@ function ConfigField({
 
       {field.type === "flow_select" && (
         <Select value={value ?? ""} onValueChange={onChange}>
-          <SelectTrigger className="h-9 text-sm">
+          <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
             <SelectValue placeholder={tr("Scegli l'automazione...")} />
           </SelectTrigger>
           <SelectContent>
@@ -1062,7 +712,7 @@ function ConfigField({
 
       {field.type === "flow_node_select" && (
         <Select value={value || (field.sameFlow ? "" : "__inizio__")} onValueChange={(v) => onChange(v === "__inizio__" ? null : v)} disabled={!flussoDeiPassi}>
-          <SelectTrigger className="h-9 text-sm">
+          <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
             <SelectValue placeholder={field.sameFlow ? tr("Scegli il passo") : tr("Dall'inizio")} />
           </SelectTrigger>
           <SelectContent>
@@ -1082,7 +732,7 @@ function ConfigField({
       {field.type === "user_select" && (
         companyUsers.length > 0 ? (
           <Select value={value ?? ""} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Seleziona utente...")} />
             </SelectTrigger>
             <SelectContent>
@@ -1105,7 +755,7 @@ function ConfigField({
       {field.type === "onboarding_template_select" && (
         <div className="space-y-1">
           <Select value={value || "standard"} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli un percorso reale")} /></SelectTrigger>
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}><SelectValue placeholder={tr("Scegli un percorso reale")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="standard">{tr("Percorso predefinito")}</SelectItem>
               {value && value !== "standard" && !onboardingTemplates.some(t => t.id === value) && <SelectItem value={value}>{tr("Percorso salvato non disponibile")}</SelectItem>}
@@ -1118,7 +768,7 @@ function ConfigField({
       {field.type === "platform_user_select" && (
         <div className="space-y-1">
           <Select value={value || "__none__"} onValueChange={v => onChange(v === "__none__" ? null : v)}>
-            <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Team piattaforma")} /></SelectTrigger>
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}><SelectValue placeholder={tr("Team piattaforma")} /></SelectTrigger>
             <SelectContent>
               <SelectItem value="__none__">{tr("Nessuna assegnazione")}</SelectItem>
               {value && !platformUsers.some(u => u.id === value) && <SelectItem value={value}>{tr("Utente salvato non disponibile")}</SelectItem>}
@@ -1164,7 +814,7 @@ function ConfigField({
       {field.type === "entity_select" && ["agent_id", "ai_agent_id"].includes(field.id) && (
         <div className="space-y-1">
           <Select value={value || undefined} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli un agente dell’azienda")} /></SelectTrigger>
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}><SelectValue placeholder={tr("Scegli un agente dell’azienda")} /></SelectTrigger>
             <SelectContent>
               {value && !automationAgents.some(a => a.id === value) && <SelectItem value={value}>{tr("Agente salvato non disponibile")}</SelectItem>}
               {automationAgents.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
@@ -1189,7 +839,7 @@ function ConfigField({
             value={value || "__all__"}
             onValueChange={(v) => onChange(v === "__all__" ? null : v)}
           >
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Tutte le pagine")} />
             </SelectTrigger>
             <SelectContent>
@@ -1289,7 +939,7 @@ function ConfigField({
 
       {field.type === "company_whatsapp_locale_session_select" && (
         <Select value={value || "__none__"} onValueChange={(v)=>{onChange(v==="__none__"?null:v);onPatch?.({sessione_locale:v==="__none__"?null:v,allegato_locale:null});}}>
-          <SelectTrigger className="h-9 text-sm"><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
+          <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}><SelectValue placeholder={tr("Scegli il numero aziendale")}/></SelectTrigger>
           <SelectContent>
             <SelectItem value="__none__">{tr(field.required ? "Scegli il numero aziendale" : "Tutti i numeri aziendali")}</SelectItem>
             {(sessioniWhatsappAzienda?.enabled?sessioniWhatsappAzienda.sessions:[]).map((session)=><SelectItem key={session.id} value={session.id}>{session.phone?`+${session.phone}`:tr("Numero da collegare")}{session.state!=="connected"?` · ${tr("scollegato")}`:""}</SelectItem>)}
@@ -1302,7 +952,7 @@ function ConfigField({
           value={value || "__auto__"}
           onValueChange={(v) => onChange(v === "__auto__" ? null : v)}
         >
-          <SelectTrigger className="h-9 text-sm">
+          <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
             <SelectValue placeholder={tr("Scelta automatica")} />
           </SelectTrigger>
           <SelectContent>
@@ -1325,7 +975,7 @@ function ConfigField({
             value={value || "__tutti__"}
             onValueChange={(v) => onChange(v === "__tutti__" ? null : v)}
           >
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Tutti i calendari")} />
             </SelectTrigger>
             <SelectContent>
@@ -1362,7 +1012,7 @@ function ConfigField({
               <PopoverTrigger asChild>
                 <Button type="button" variant="outline" className="h-9 w-full justify-between text-sm font-normal">
                   {ids.length > 0
-                    ? `${ids.length} calendari${ids.length === 1 ? "o" : ""} selezionat${ids.length === 1 ? "o" : "i"}`
+                    ? tr(ids.length === 1 ? "{n} calendario selezionato" : "{n} calendari selezionati", { n: ids.length })
                     : tr("Tutti i calendari")}
                   <ChevronsUpDown className="h-3.5 w-3.5 shrink-0 opacity-50" />
                 </Button>
@@ -1412,7 +1062,7 @@ function ConfigField({
               else onChange(v);
             }}
           >
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Seleziona pipeline...")} />
             </SelectTrigger>
             <SelectContent>
@@ -1435,7 +1085,7 @@ function ConfigField({
           </p>
         ) : (
           <Select value={value || ""} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Seleziona fase...")} />
             </SelectTrigger>
             <SelectContent>
@@ -1454,7 +1104,7 @@ function ConfigField({
           </p>
         ) : (
           <Select value={value || ""} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-sm">
+            <SelectTrigger className="h-9 text-sm" aria-label={nomeDelCampo}>
               <SelectValue placeholder={tr("Seleziona fase...")} />
             </SelectTrigger>
             <SelectContent>
@@ -1472,7 +1122,7 @@ function ConfigField({
       )}
 
       {field.type === "boolean" && (
-        <Switch checked={!!value} onCheckedChange={onChange} />
+        <div><Switch aria-label={nomeDelCampo} checked={!!value} onCheckedChange={onChange} /></div>
       )}
 
       {(field.type === "tags" || field.type === "tag_input") && (
@@ -1494,6 +1144,7 @@ function ConfigField({
       {field.type === "date" && (
         <Input
           type="date"
+          aria-label={nomeDelCampo}
           value={value ?? field.defaultValue ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 text-sm"
@@ -1503,6 +1154,7 @@ function ConfigField({
       {field.type === "time" && (
         <Input
           type="time"
+          aria-label={nomeDelCampo}
           value={value ?? field.defaultValue ?? ""}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 text-sm"
@@ -1514,16 +1166,14 @@ function ConfigField({
         <button
           type="button"
           className="flex items-center gap-1 text-[11px] text-primary hover:underline"
-          onClick={() => { onChange(AUTO_CONTACT_VAR); setOverrideAutoFill(false); }}
+          onClick={() => { onChange(SEGNAPOSTO_CONTATTO); setOverrideAutoFill(false); }}
         >
           <RotateCcw className="h-3 w-3" />
-          {tr("Usa il contatto che ha fatto partire il flusso")}
+          {tr("Usa la persona che ha fatto partire l'automazione")}
         </button>
       )}
 
-      {field.helpText && (
-        <p className="text-[11px] text-muted-foreground">{field.helpText}</p>
-      )}
+      {aiuto && <p className="text-xs text-muted-foreground">{aiuto}</p>}
     </div>
   );
 }

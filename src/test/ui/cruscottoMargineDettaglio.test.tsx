@@ -44,9 +44,9 @@ describe("Dettaglio «Margine» del cruscotto", () => {
         <DrilldownDrawer type="margin" onClose={() => {}} dateFrom={new Date("2026-01-01")} dateTo={new Date("2026-12-31")} />
       </QueryClientProvider>,
     );
-    expect(await screen.findByText("25.8%")).toBeTruthy();
+    expect(await screen.findByText("25,8%")).toBeTruthy();
     expect(leggi.rpc).toHaveBeenCalledWith("economia_commesse", { p_ids: ["o1", "o2"] });
-    expect(screen.queryByText("22.0%")).toBeNull();
+    expect(screen.queryByText("22,0%")).toBeNull();
   });
 
   it("una commessa senza costi non mostra un margine del 100%", async () => {
@@ -57,6 +57,6 @@ describe("Dettaglio «Margine» del cruscotto", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("Costi da registrare")).toBeTruthy();
-    expect(screen.queryByText("100.0%")).toBeNull();
+    expect(screen.queryByText("100,0%")).toBeNull();
   });
 });
