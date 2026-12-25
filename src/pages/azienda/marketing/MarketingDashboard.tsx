@@ -37,7 +37,7 @@ import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { canaliInFila, daFareMarketing, fasiInFila, indirizzoLead, passiDelPercorso, righeCommerciali, urlMaiContattati, urlPreventiviInAttesa, type PassoPercorso, type RigaDaFare } from "@/lib/cruscotto/marketing";
-import { intervalloInParole, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { intervalloInParole, urlReportistica, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 import { TINTA_DI, type Tinta } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { quotaPresenti } from "@/lib/kpi/presenze";
@@ -149,7 +149,10 @@ function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { 
   const nonLetto = { valore: "—", nota: t("dato non disponibile") };
   const sulPrima = (ora: number, era: number | null | undefined) => ({
     pct: variazionePercentuale(ora, era), nota: t("Rispetto al periodo precedente: {importo}", { importo: fmt(safeNumber(era)) }),
+    prima: era == null ? undefined : fmt(era),
   });
+  // La Reportistica non ha gli stessi filtri: ci si arriva solo quando i due conti riguardano le stesse persone.
+  const urlVendite = apre.report && senzaFiltri && !effectiveAssignedIds ? urlReportistica("crm-vendite", periodo) : undefined;
   const urlLead = (fonte: readonly string[]) => (apre.lead ? indirizzoLead({ da: periodo.da, a: periodo.a, persone, fonti: fonte }) : undefined);
   const urlAperte = `/azienda/marketing/opportunita?status=open${persone.length === 1 ? `&assigned_to=${persone[0]}` : ""}${filters.pipelineId ? `&pipeline=${filters.pipelineId}` : ""}`;
 
@@ -205,7 +208,7 @@ function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { 
           ),
           contratti: (
             <NumeroChiave
-              icona={FileSignature} tinta={TINTA_DI.contratti} nome={t("Contratti firmati")} attesa={isLoading}
+              icona={FileSignature} tinta={TINTA_DI.contratti} nome={t("Contratti firmati")} attesa={isLoading} to={urlVendite}
               {...(!kpi ? nonLetto : {
                 valore: fmt(contratti),
                 nota: [nomePeriodo, safeNumber(kpi.revenue) > 0 ? t("{importo} IVA esclusa", { importo: formatEuroRiquadro(safeNumber(kpi.revenue)) }) : ""].filter(Boolean).join(" · "),
@@ -224,12 +227,13 @@ function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { 
           ),
           "valore-contratti": (
             <NumeroChiave
-              icona={Coins} tinta={TINTA_DI.contratti} nome={t("Valore dei contratti")} attesa={isLoading}
+              icona={Coins} tinta={TINTA_DI.contratti} nome={t("Valore dei contratti")} attesa={isLoading} to={urlVendite}
               {...(!kpi ? nonLetto : {
                 valore: formatEuroRiquadro(safeNumber(kpi.revenue)), nota: `${nomePeriodo} · ${t("IVA esclusa")}`,
                 variazione: {
                   pct: variazionePercentuale(safeNumber(kpi.revenue), prima?.revenue),
                   nota: t("Rispetto al periodo precedente: {importo}", { importo: formatEuroRiquadro(safeNumber(prima?.revenue)) }),
+                  prima: prima ? formatEuroRiquadro(safeNumber(prima.revenue)) : undefined,
                 },
               })}
             />
@@ -301,7 +305,7 @@ function CruscottoMarketing({ companyId, incorporata, children }: PropsArea & { 
             </Pannello>
           ),
           canali: (isLoading || stats) && (
-            <Pannello icona={Radio} tinta={TINTA_DI.lead} titolo={t("Da dove arrivano i lead")} nota={nomePeriodo} azione={apre.report && <ApriPagina to="/azienda/marketing/reportistica">{t("Reportistica")}</ApriPagina>}>
+            <Pannello icona={Radio} tinta={TINTA_DI.lead} titolo={t("Da dove arrivano i lead")} nota={nomePeriodo} azione={apre.report && <ApriPagina to={urlReportistica("crm-vendite", periodo)}>{t("Reportistica")}</ApriPagina>}>
               {isLoading ? <Attesa righe={4} /> : canali.length === 0 ? <Vuoto>{t("Nessun lead arrivato nel periodo.")}</Vuoto> : (
                 <FontiLead righe={canali} url={(fonte) => urlLead([fonte])} />
               )}

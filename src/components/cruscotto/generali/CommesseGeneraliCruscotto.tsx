@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { Building2, FileSignature } from "lucide-react";
-import { Pannello } from "@/components/dashboard/PezziCruscotti";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Attesa, DatoNonLetto, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
 import { formatCurrencyCompact } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
@@ -18,11 +17,11 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
  */
 export function CommesseGeneraliCruscotto() {
   const t = useT();
-  const { data, isLoading, error, attiva } = useCruscottoGenerali();
+  const { data, isLoading, error, attiva, refetch } = useCruscottoGenerali();
   if (!attiva) return null;
-  if (isLoading) return <Skeleton className="h-40 w-full rounded-xl" />;
-  if (error) {
-    return <p role="alert" className="p-3 text-sm text-destructive">{t("Commesse generali non disponibili. Riprova tra poco.")}</p>;
+  if (isLoading) return <Pannello icona={FileSignature} titolo={t("Commesse generali")}><Attesa righe={3} /></Pannello>;
+  if (error && !data) {
+    return <Pannello icona={FileSignature} titolo={t("Commesse generali")}><DatoNonLetto testo={t("Le commesse generali non sono state lette.")} onRiprova={() => void refetch()} /></Pannello>;
   }
   if (!data || (data.appalti.length === 0 && data.operazioni.length === 0)) return null;
   return (
@@ -112,7 +111,7 @@ function Elenco<T extends RigaBase>({ righe, colonne, valori, sotto, margini, to
   const t = useT();
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      <table className="w-full whitespace-nowrap text-sm">
         <thead>
           <tr className="border-b text-left text-xs text-muted-foreground">
             <th className="py-1.5 pr-2 font-semibold">{t("Commessa generale")}</th>
@@ -124,8 +123,8 @@ function Elenco<T extends RigaBase>({ righe, colonne, valori, sotto, margini, to
           {righe.map((r) => (
             <tr key={r.id} className="hover:bg-muted/50">
               <td className="py-2 pr-2">
-                <Link to={`/azienda/ordini/${r.id}`} className="block min-w-0 rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  <span className="font-semibold text-foreground">{r.codice ? `${r.codice} · ` : ""}{r.nome}</span>
+                <Link to={`/azienda/ordini/${r.id}`} className="block min-w-0 max-w-[26rem] rounded hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <span className="block truncate font-semibold text-foreground" title={r.nome}>{r.codice ? `${r.codice} · ` : ""}{r.nome}</span>
                   {sotto(r) && <span className="block truncate text-xs text-muted-foreground">{sotto(r)}</span>}
                 </Link>
               </td>

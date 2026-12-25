@@ -23,6 +23,7 @@ import en from "@/lib/campo/lingua/dizionari/en?dizionario";
 import es from "@/lib/campo/lingua/dizionari/es?dizionario";
 import { frasiCronologia } from "@/lib/attivita/cronologia";
 import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
+import { DOMANDE } from "@/lib/cruscotto/domande";
 import { PASSI } from "@/lib/onboarding/primiPassi";
 import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 
@@ -32,6 +33,12 @@ it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in
   const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("le domande di «Aggiungi» nei cruscotti sono tradotte in tutte le lingue", () => {
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of Object.values(DOMANDE)) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
 });
 
@@ -3247,6 +3254,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/dashboard/Blocchi.tsx",
     "src/components/dashboard/BloccoMetrica.tsx",
     "src/components/dashboard/CorniceCruscotti.tsx",
+    "src/components/dashboard/ElencoDashboard.tsx",
     "src/components/dashboard/FiltroMenu.tsx",
     "src/components/dashboard/Modifica.tsx",
     "src/components/dashboard/NuovaDashboard.tsx",

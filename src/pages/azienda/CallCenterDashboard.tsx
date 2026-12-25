@@ -30,7 +30,7 @@ import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { accessoNegato } from "@/hooks/useMarketingDashboard";
 import { usePermissions } from "@/hooks/usePermissions";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
-import { intervalloInParole, periodoPrima, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
+import { intervalloInParole, periodoPrima, urlReportistica, usePeriodoCruscotti } from "@/lib/cruscotto/periodoCruscotti";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { indicatori } from "@/lib/reporting/callCenterNumeri";
@@ -108,7 +108,10 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
   const i = n && indicatori(n);
   const nonLetto = { valore: "—", nota: t("dato non disponibile") };
   const nota = (...parti: Array<string | null | false>) => [nomePeriodo, ...parti].filter(Boolean).join(" · ");
-  const sulPrima = (ora: number, era: number | undefined) => ({ pct: variazionePercentuale(ora, era), nota: t("Rispetto al periodo precedente: {importo}", { importo: fmt(era ?? 0) }) });
+  const sulPrima = (ora: number, era: number | undefined) => ({ pct: variazionePercentuale(ora, era), nota: t("Rispetto al periodo precedente: {importo}", { importo: fmt(era ?? 0) }), prima: era === undefined ? undefined : fmt(era) });
+  // La Reportistica conta tutto il team: con un operatore scelto porterebbe a numeri diversi.
+  const urlChiamate = p.isAdmin && !operatore ? urlReportistica("calls", periodo) : undefined;
+  const erano = prima.data && indicatori(prima.data).presenza;
   const conEsito = n ? n.svolti_presentati + n.svolti_assenti : 0;
   const senzaEsito = n ? n.svolti_totale - conEsito : 0;
   const raggiunti = n ? quota(n.contatti_raggiunti, n.contatti_chiamati) : null;
@@ -159,7 +162,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
         numeri: {
           chiamate: (
             <NumeroChiave
-              icona={PhoneOutgoing} tinta={TINTA_DI.chiamate} nome={t("Chiamate")} attesa={numeri.isLoading}
+              icona={PhoneOutgoing} tinta={TINTA_DI.chiamate} nome={t("Chiamate")} attesa={numeri.isLoading} to={urlChiamate}
               {...(!n || !i ? nonLetto : {
                 valore: fmt(n.chiamate),
                 nota: nota(n.chiamate === 0 ? t("nessuna registrata") : n.giorni_attivi > 1 && t("{n} al giorno", { n: (i.chiamateAlGiorno ?? 0).toLocaleString(intlCampo()) })),
@@ -169,7 +172,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
           ),
           raggiunti: (
             <NumeroChiave
-              icona={PhoneCall} tinta={TINTA_DI.contatti} nome={t("Contatti raggiunti")} attesa={numeri.isLoading}
+              icona={PhoneCall} tinta={TINTA_DI.contatti} nome={t("Contatti raggiunti")} attesa={numeri.isLoading} to={urlChiamate}
               {...(!n ? nonLetto : {
                 valore: fmt(n.contatti_raggiunti),
                 nota: nota(raggiunti !== null ? t("{n}% dei {totale} chiamati", { n: raggiunti, totale: fmt(n.contatti_chiamati) }) : n.contatti_chiamati > 0 && t("su {n} chiamati", { n: fmt(n.contatti_chiamati) })),
@@ -179,7 +182,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
           ),
           appuntamenti: (
             <NumeroChiave
-              icona={CalendarPlus} tinta={TINTA_DI.appuntamenti} nome={t("Appuntamenti fissati")} attesa={numeri.isLoading}
+              icona={CalendarPlus} tinta={TINTA_DI.appuntamenti} nome={t("Appuntamenti fissati")} attesa={numeri.isLoading} to={p.isAdmin || p.canViewMarketingAppointments ? "/azienda/marketing/calendario" : undefined}
               {...(!n ? nonLetto : {
                 valore: fmt(n.appuntamenti_fissati),
                 nota: nota(fissati !== null && t("{n}% dei raggiunti", { n: fissati })),
@@ -191,7 +194,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
             <NumeroChiave
               icona={CalendarCheck} tinta={TINTA_DI.presenti} nome={t("Clienti presenti")} attesa={numeri.isLoading}
               {...(!n || !i ? nonLetto : i.presenza !== null ? {
-                valore: `${Math.round(i.presenza)}%`, nota: nota(t("{n} su {totale} con un esito", { n: fmt(n.svolti_presentati), totale: fmt(conEsito) })),
+                valore: `${Math.round(i.presenza)}%`, nota: nota(t("{n} su {totale} con un esito", { n: fmt(n.svolti_presentati), totale: fmt(conEsito) }), erano != null && t("prima {valore}", { valore: `${Math.round(erano)}%` })),
               } : {
                 // Se per quasi nessuno è scritto com'è andata, la percentuale non si dice: si dice quanti mancano.
                 valore: "—", nota: nota(senzaEsito > 0 ? t(senzaEsito === 1 ? "{n} appuntamento senza esito" : "{n} appuntamenti senza esito", { n: fmt(senzaEsito) }) : t("nessun appuntamento svolto")),
@@ -215,10 +218,11 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
           ),
           "prima-chiamata": (
             <NumeroChiave
-              icona={Timer} tinta={TINTA_DI.chiamate} nome={t("Prima chiamata")} attesa={numeri.isLoading}
+              icona={Timer} tinta={TINTA_DI.chiamate} nome={t("Prima chiamata")} attesa={numeri.isLoading} to={urlChiamate}
               {...(!n ? nonLetto : n.mediana_minuti === null
                 ? { valore: "—", nota: nota(t("nessun lead chiamato")) }
-                : { valore: minuti(n.mediana_minuti), nota: nota(t("metà dei lead, entro questo tempo")) })}
+                : { valore: minuti(n.mediana_minuti), nota: nota(t("metà dei lead, entro questo tempo")),
+                  variazione: prima.data?.mediana_minuti == null ? undefined : { pct: variazionePercentuale(n.mediana_minuti, prima.data.mediana_minuti), piuEMeglio: false, nota: t("Rispetto al periodo precedente: {importo}", { importo: minuti(prima.data.mediana_minuti) }) } })}
             />
           ),
         },
@@ -269,7 +273,7 @@ function CruscottoCallCenter({ companyId, incorporata, children }: PropsArea & {
             </Pannello>
           ),
           operatori: conTabella && (
-            <Pannello icona={Headphones} tinta={TINTA_DI.squadra} titolo={t("Gli operatori")} nota={nomePeriodo} azione={(p.isAdmin || p.canViewMarketingReports || p.canViewSalesOs) && <ApriPagina to="/azienda/marketing/reportistica?tab=calls">{t("Reportistica")}</ApriPagina>}>
+            <Pannello icona={Headphones} tinta={TINTA_DI.squadra} titolo={t("Gli operatori")} nota={nomePeriodo} azione={(p.isAdmin || p.canViewMarketingReports || p.canViewSalesOs) && <ApriPagina to={urlReportistica("calls", periodo)}>{t("Reportistica")}</ApriPagina>}>
               <TabellaPersone chi={t("Operatore")} righe={righe} colonne={colonne} attesa={aTesta.some((q) => q.isLoading)} vuoto={t("Nessuna chiamata registrata nel periodo.")} onScegli={incorporata ? undefined : setOperatore} />
             </Pannello>
           ),

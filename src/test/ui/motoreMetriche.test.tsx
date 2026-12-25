@@ -25,12 +25,12 @@ const w = (id: string, type: DashboardWidget["type"], config: DashboardWidget["c
 const numero = (id: string, metric: string, altro = {}): Blocco => ({ tipo: "numeri", id: `g-${id}`, titolo: "", voci: [{ id, widget: w(id, "kpi_card", { metric, ...altro }) }] });
 const grafico = (id: string, metric: string, breakdown: "month" | "source"): Blocco => ({ tipo: "widget", id, widget: w(id, "chart_bar", { metric, breakdown }) });
 
-function monta(blocchi: Blocco[], inPiu?: DashboardWidget[]) {
+function monta(blocchi: Blocco[], inMostra?: Blocco[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   let periodo: ReturnType<typeof usePeriodoCruscotti>;
   function Prova() {
     periodo = usePeriodoCruscotti();
-    return <AreeInUso blocchi={blocchi} inPiu={inPiu}>{(a) => <output>{JSON.stringify(Object.fromEntries(Object.entries(a.metriche).map(([id, r]) => [id, [r.status, r.value ?? null, r.meta?.previous_value ?? null]])))}</output>}</AreeInUso>;
+    return <AreeInUso blocchi={blocchi} inMostra={inMostra}>{(a) => <output>{JSON.stringify(Object.fromEntries(Object.entries(a.metriche).map(([id, r]) => [id, [r.status, r.value ?? null, r.meta?.previous_value ?? null]])))}</output>}</AreeInUso>;
   }
   render(<QueryClientProvider client={client}><Prova /></QueryClientProvider>);
   return { scegli: (da: Date, a: Date) => act(() => periodo.scegliGiorni(da, a)) };
@@ -67,7 +67,7 @@ describe("metriche di una dashboard", () => {
   });
 
   it("le misure in prova nella finestra si leggono anche se non sono ancora nella dashboard", async () => {
-    monta([], [w("prova", "kpi_card", { metric: "stock_low" })]);
+    monta([], [numero("prova", "stock_low")]);
     await waitFor(() => expect(letto().prova).toEqual(["ok", 10, null]));
   });
 

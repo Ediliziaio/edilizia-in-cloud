@@ -20,7 +20,7 @@ type Salvata = { nome: string; ambito: string; blocchi: Blocco[] };
 const salva = vi.fn<(x: Salvata) => Promise<void>>(async () => undefined);
 const chiudi = vi.fn();
 function apri(props: Partial<Parameters<typeof Modifica>[0]> = {}) {
-  render(<MemoryRouter><Modifica nome="Marketing" blocchi={blocchiStandard("marketing")} ambito="personal" tinta="cielo" proprie={{ marketing }} salva={salva} chiudi={chiudi} {...props} /></MemoryRouter>);
+  render(<MemoryRouter><Modifica nome="Marketing" blocchi={blocchiStandard("marketing")} ambito="personal" proprie={{ marketing }} salva={salva} chiudi={chiudi} {...props} /></MemoryRouter>);
 }
 /** Quelli coi comandi: dentro, un riquadro che sta arrivando ha già il suo nome. */
 const riquadri = () => screen.getAllByRole("region").filter((r) => r.querySelector(":scope > div > button")).map((r) => r.getAttribute("aria-label"));
@@ -53,17 +53,46 @@ describe("modificare una dashboard", () => {
 
   it("da «Aggiungi» si mette e si toglie, solo dalle aree che si possono vedere", async () => {
     apri({ blocchi: [] });
-    const popup = within(screen.getByRole("dialog", { name: "Aggiungi alla dashboard" }));
-    expect(popup.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Marketing", "Altri numeri e grafici"]);
-    const lead = popup.getByRole("button", { name: "Lead nuovi" });
-    fireEvent.click(lead);
-    fireEvent.click(popup.getByRole("button", { name: "Contratti per fonte" }));
-    fireEvent.click(popup.getByRole("button", { name: "Da dove arrivano i lead" }));
-    expect(lead).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(popup.getByRole("button", { name: "Da dove arrivano i lead" }));
+    const popup = within(screen.getByRole("dialog", { name: "Cosa vuoi sapere?" }));
+    expect(popup.getAllByRole("region").map((r) => r.getAttribute("aria-label"))).toEqual(["Marketing", "Altri numeri e grafici", "Anteprima"]);
+    fireEvent.click(popup.getByRole("button", { name: "Aggiungi «Lead nuovi»" }));
+    fireEvent.click(popup.getByRole("button", { name: "Aggiungi «Contratti per fonte»" }));
+    fireEvent.click(popup.getByRole("button", { name: "Aggiungi «Da dove arrivano i lead»" }));
+    expect(popup.getByRole("button", { name: "Togli «Lead nuovi»" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(popup.getByRole("button", { name: "Togli «Da dove arrivano i lead»" }));
     fireEvent.click(popup.getByRole("button", { name: "Fatto" }));
     const { blocchi } = await salvato();
     expect(blocchi.map((b) => (b.tipo === "numeri" ? b.voci.map((v) => v.id) : b.id))).toEqual([[chiaveNumero("marketing", "lead")], "misura-contratti-fonte"]);
+  });
+
+  it("scelta una domanda se ne vede la risposta vera, prima di metterla; cercando restano solo quelle con le parole", () => {
+    apri({ blocchi: [] });
+    const popup = within(screen.getByRole("dialog", { name: "Cosa vuoi sapere?" }));
+    fireEvent.click(popup.getByRole("button", { name: /Quanti lead sono arrivati\?/ }));
+    expect(within(popup.getByRole("region", { name: "Anteprima" })).getByText("33 lead")).toBeInTheDocument();
+    fireEvent.click(popup.getByRole("button", { name: "Fatto" }));
+    // Guardare non è aggiungere.
+    expect(screen.queryByText("33 lead")).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Aggiungi" })[0]);
+    const dinuovo = within(screen.getByRole("dialog", { name: "Cosa vuoi sapere?" }));
+    fireEvent.change(dinuovo.getByRole("searchbox"), { target: { value: "firmato" } });
+    expect(dinuovo.getByText("Quanti contratti abbiamo firmato?")).toBeInTheDocument();
+    expect(dinuovo.queryByText("Quanti lead sono arrivati?")).toBeNull();
+  });
+
+  it("ogni mossa si annulla e si ripete; tornati al punto di partenza non c'è niente da salvare", () => {
+    apri();
+    const prima = riquadri();
+    premi(prima[1]!, "Togli");
+    expect(riquadri()).toHaveLength(prima.length - 1);
+    expect(screen.getByText("Modifiche da salvare")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Annulla l'ultima mossa" }));
+    expect(riquadri()).toEqual(prima);
+    expect(screen.getByRole("button", { name: "Salva" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Ripeti la mossa" }));
+    expect(riquadri()).toHaveLength(prima.length - 1);
+    fireEvent.keyDown(document.body, { key: "z", metaKey: true });
+    expect(riquadri()).toEqual(prima);
   });
 
   it("per tutta l'azienda la salva solo chi amministra", async () => {
@@ -81,13 +110,13 @@ describe("modificare una dashboard", () => {
     // La domanda del browser non si vede ovunque (nel riquadro dell'app risponde «no» da sola).
     const delBrowser = vi.spyOn(window, "confirm").mockReturnValue(false);
     apri();
-    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esci" }));
     expect(chiudi).toHaveBeenCalledTimes(1);
     premi(riquadri()[1]!, "Togli");
-    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esci" }));
     fireEvent.click(screen.getByRole("button", { name: "Continua a modificare" }));
     expect(chiudi).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Annulla" }));
+    fireEvent.click(screen.getByRole("button", { name: "Esci" }));
     fireEvent.click(screen.getByRole("button", { name: "Esci senza salvare" }));
     expect(chiudi).toHaveBeenCalledTimes(2);
     expect(delBrowser).not.toHaveBeenCalled();

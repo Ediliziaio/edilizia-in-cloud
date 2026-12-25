@@ -6,12 +6,11 @@ import { Blocchi } from "@/components/dashboard/Blocchi";
 import { Modifica } from "@/components/dashboard/Modifica";
 import { FiltriCruscotto } from "@/components/dashboard/PostoFiltri";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useBlocchiSalvati, useSalvaScheda } from "@/hooks/useBlocchiSalvati";
+import { useBlocchiSalvati, useSalvaScheda, type AmbitoScheda } from "@/hooks/useBlocchiSalvati";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import type { IdScheda } from "@/lib/cruscotto/pannelli";
 import { SCHEDE } from "@/lib/cruscotto/schede";
-import { TINTA_SCHEDA } from "@/lib/cruscotto/tinte";
 
 function ModificaScheda({ scheda, area, chiudi }: { scheda: IdScheda; area: AreaPronta; chiudi: () => void }) {
   const t = useT();
@@ -21,9 +20,9 @@ function ModificaScheda({ scheda, area, chiudi }: { scheda: IdScheda; area: Area
   return (
     <Modifica
       nome={t(SCHEDE.find((s) => s.id === scheda)!.label)} blocchi={blocchi} ambito={isAdmin && riga?.azienda && !riga.personale ? "company" : "personal"}
-      tinta={TINTA_SCHEDA[scheda]} proprie={{ [scheda]: area }}
-      salva={({ blocchi: nuovi, ambito }) => salva.mutateAsync({ blocchi: nuovi, ambito })}
-      ripristina={riga?.personale || (isAdmin && riga?.azienda) ? (ambito) => ripristina.mutateAsync(ambito) : undefined}
+      proprie={{ [scheda]: area }}
+      salva={({ blocchi: nuovi, ambito }) => salva.mutateAsync({ blocchi: nuovi, ambito: ambito as AmbitoScheda })}
+      ripristina={riga?.personale || (isAdmin && riga?.azienda) ? (ambito) => ripristina.mutateAsync(ambito as AmbitoScheda) : undefined}
       chiudi={chiudi}
     />
   );
@@ -43,7 +42,7 @@ export function PaginaCruscotto({ scheda, area }: { scheda: IdScheda; area: Area
       {presente(area.filtri) && <FiltriCruscotto>{area.filtri}</FiltriCruscotto>}
       {area.sopra}
       <AreeInUso blocchi={blocchi} proprie={{ [scheda]: area }}>
-        {(aree) => <Blocchi blocchi={blocchi} aree={aree} tinta={TINTA_SCHEDA[scheda]} />}
+        {(aree) => <Blocchi blocchi={blocchi} aree={aree} />}
       </AreeInUso>
     </div>
   );

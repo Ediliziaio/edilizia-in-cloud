@@ -122,3 +122,6 @@ export function getSmartCruscottoPath(
   return EXECUTIVE_DASHBOARD_PATH;
 }
 
+/** La dashboard creata che chi guarda ha scelto di aprire per prima: solo una sua, mai quella di un collega. */
+export const dashboardPredefinita = <T extends { is_default?: boolean; is_owner?: boolean }>(elenco: readonly T[] | undefined): T | undefined =>
+  elenco?.find((d) => d.is_default && d.is_owner);
