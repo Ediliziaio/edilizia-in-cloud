@@ -8,7 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { useCatalogoVociRapportino } from "@/hooks/useCatalogoVociRapportino";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarRange, Camera, FileUp, Loader2, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
+import { CalendarRange, Camera, FileUp, Loader2, Minus, NotebookPen, Plus, Sparkles, Trash2, Truck, Users, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -147,10 +147,12 @@ function FinestraRapportiniUfficio({ orderId, aperta, onApertaChange, tipo, gior
   const t = useT();
   return (
     <Dialog open={aperta} onOpenChange={onApertaChange}>
-      <DialogContent className="max-h-[94dvh] overflow-y-auto p-4 sm:max-w-5xl sm:p-6">
-        <DialogHeader>
-          <DialogTitle>{t("Rapportini dall'ufficio")}</DialogTitle>
-          <DialogDescription>{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
+      {/* Un clic fuori non chiude: si perderebbe tutto quello che si è scritto. Restano la X e «Annulla». */}
+      <DialogContent onInteractOutside={(e) => e.preventDefault()}
+        className="flex max-h-[96dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(1240px,96vw)] md:h-[92dvh] md:max-h-[900px]">
+        <DialogHeader className="space-y-0.5 border-b px-4 py-3 pr-14 text-left sm:px-6 sm:pr-14">
+          <DialogTitle className="text-lg font-bold text-[color:var(--blu)] dark:text-white">{t("Rapportini dall'ufficio")}</DialogTitle>
+          <DialogDescription className="text-xs max-sm:sr-only sm:truncate">{t("Come quelli del cantiere, anche più giorni insieme. Entrano da approvare: all'approvazione le ore di ognuno diventano costo.")}</DialogDescription>
         </DialogHeader>
         {aperta && <Finestra orderId={orderId} tipoIniziale={tipo} giornoIniziale={giornoIniziale} nascondiScelta={nascondiScelta}
           onFatto={() => onApertaChange(false)} />}
@@ -236,9 +238,9 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const commessa = useQuery({
     queryKey: ["rapportini-ufficio-commessa", orderId],
     queryFn: async () => {
-      const { data, error } = await dbx.from("orders").select("description").eq("id", orderId).maybeSingle();
+      const { data, error } = await dbx.from("orders").select("order_code, description").eq("id", orderId).maybeSingle();
       if (error) throw error;
-      return (data ?? null) as { description: string | null } | null;
+      return (data ?? null) as { order_code?: string | null; description: string | null } | null;
     },
   });
   const catalogoVoci = useCatalogoVociRapportino(companyId, canViewCosts);
@@ -265,6 +267,17 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   const nomiFasi = useMemo(() => new Map(phases.map((p) => [p.id, p.name])), [phases]);
   const giorniDaSalvare = useMemo(() => giorni.map((g) => applicaParti(g, parti)), [giorni, parti]);
   const errori = erroriGiorni(giorniDaSalvare, oggi, campiModulo, nomiFasi, { config: configMateriali, articoli: articoli.data ?? [] });
+  // Con più giorni se ne guarda uno alla volta: le linguette in alto dicono quale, e dove manca qualcosa.
+  const [scelto, setScelto] = useState<string | null>(null);
+  const attivo = giorni.find((g) => g.chiave === scelto)?.chiave ?? giorni[0]?.chiave;
+  const conErrori = useMemo(() => new Set(giorniDaSalvare.filter((g) => erroriGiorni([g], oggi, campiModulo, nomiFasi, { config: configMateriali, articoli: articoli.data ?? [] }).length > 0).map((g) => g.chiave)),
+    [giorniDaSalvare, oggi, campiModulo, nomiFasi, configMateriali, articoli.data]);
+  const oreDi = (g: GiornoUfficio) => Object.values(g.presenze ?? {}).reduce((t, v) => t + (Number(v.replace(",", ".")) || 0), 0)
+    + (g.ore_aggregate ?? []).reduce((t, x) => t + (Number(x.persone) * Number(x.ore.replace(",", ".")) || 0), 0);
+  const oreInTutto = giorni.reduce((t, g) => t + oreDi(g), 0);
+  const lavorazioniInTutto = giorni.reduce((t, g) => t + new Set([...Object.keys(g.sottofasi), ...Object.keys(g.sottofasiAvanzate ?? {})]).size, 0);
+  const nomeGiorno = (data: string) => /^\d{4}-\d{2}-\d{2}$/.test(data)
+    ? new Date(`${data}T12:00:00`).toLocaleDateString(intlCampo(), { weekday: "short", day: "numeric", month: "short" }) : tr("Giorno");
   const cambia = (chiave: string, patch: Partial<GiornoUfficio>) => setGiorni((gs) => gs.map((g) => (g.chiave === chiave ? { ...g, ...patch } : g)));
 
   async function caricaDocumentiOrigine(files: File[]) {
@@ -331,6 +344,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
     if (!daPeriodo.length) return;
     setGiorni((gs) => (soloVuoto ? daPeriodo : [...gs, ...daPeriodo]).slice(0, 31));
     setPeriodo(null);
+    setScelto(daPeriodo[0].chiave);
   };
 
   // Leggi da documenti: foto e PDF al modello come file, Excel e testo come testo.
@@ -373,6 +387,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         avvisi.push(tr("Allega il documento originale a ogni rapporto con ore senza nominativi."));
       }
       if (nuovi.length) setGiorni((gs) => (soloVuoto ? nuovi : [...gs, ...nuovi]).slice(0, 31));
+      if (nuovi.length) setScelto(nuovi[0].chiave);
       setLettura({ stato: "letto", n: nuovi.length, avvisi });
     } catch (e) {
       setLettura(null);
@@ -408,22 +423,33 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
     onError: (e) => toast.error(messaggioErrore(e, tr("Rapportini non salvati. Riprova."))),
   });
 
+  const TITOLO = "text-[13px] font-bold text-[color:var(--blu)] dark:text-white";
+  const aggiungiGiorno = () => {
+    const chiave = `g${Date.now()}`;
+    setGiorni((gs) => [...gs, conViaggio(giornoVuoto(oggi, chiave, gs[gs.length - 1]))]);
+    setScelto(chiave);
+  };
+
   return (
-    <div className="space-y-4">
-      {!nascondiScelta && <TipoRapportino tipo={tipo} onChange={setTipoScelto} trasporti={canViewCosts} />}
+    <div className="flex min-h-0 flex-1 flex-col max-md:overflow-y-auto">
+      <div className="shrink-0 space-y-2 border-b px-4 py-2.5 sm:px-6">
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" variant="outline" size="sm" className="h-8" aria-expanded={!!periodo}
+      {!nascondiScelta && <TipoRapportino tipo={tipo} onChange={setTipoScelto} trasporti={canViewCosts} />}
+        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 max-sm:h-11" aria-expanded={!!periodo}
           onClick={() => setPeriodo(periodo ? null : { dal: giorni[giorni.length - 1].data, al: oggi, feriali: true })}>
-          <CalendarRange className="mr-1.5 h-4 w-4" />{tr("Più giorni insieme")}
+          <CalendarRange className="h-4 w-4" />{tr("Più giorni insieme")}
         </Button>
-        <label className={cn("inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-sm hover:bg-slate-50", lettura?.stato === "legge" && "pointer-events-none opacity-60")}>
+        <label title={tr("Foto di rapportini di carta, fogli presenze, PDF, Excel: fino a 5 file.")}
+          className={cn("inline-flex h-8 cursor-pointer items-center rounded-md border px-3 text-sm font-medium hover:bg-slate-50 dark:hover:bg-white/10 max-sm:h-11", lettura?.stato === "legge" && "pointer-events-none opacity-60")}>
           {lettura?.stato === "legge" ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Sparkles className="mr-1.5 h-4 w-4 text-orange-800 dark:text-orange-300" />}
           {lettura?.stato === "legge" ? tr("Leggo i documenti…") : tr("Leggi da documenti")}
           <input type="file" multiple className="sr-only" aria-label={tr("Documenti da leggere")}
             accept="image/*,application/pdf,.pdf,.xlsx,.xlsm,.csv,.txt"
             onChange={(e) => { void leggiDocumenti(e.target.files); e.target.value = ""; }} />
         </label>
-        <span className="text-xs text-muted-foreground">{tr("Foto di rapportini di carta, fogli presenze, PDF, Excel: fino a 5 file.")}</span>
+        <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 max-sm:h-11" disabled={giorni.length >= 31} onClick={aggiungiGiorno}>
+          <Plus className="h-4 w-4" />{tr("Aggiungi un altro giorno")}
+        </Button>
       </div>
       {periodo && (
         <div className="flex flex-wrap items-end gap-2 rounded-lg border border-blue-200 bg-blue-50/50 p-3">
@@ -451,6 +477,19 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
           {lettura.avvisi.length > 0 && <ul className="list-disc pl-5 text-xs">{lettura.avvisi.map((a, i) => <li key={i}>{a}</li>)}</ul>}
         </div>
       )}
+      {giorni.length > 1 && (
+        <div role="group" aria-label={tr("Giorni")} className="flex gap-1.5 overflow-x-auto pb-1">
+          {giorni.map((g) => (
+            <button key={g.chiave} type="button" aria-pressed={g.chiave === attivo} onClick={() => setScelto(g.chiave)}
+              className={cn("flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium max-sm:h-11",
+                g.chiave === attivo ? "border-orange-200 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "bg-background text-muted-foreground hover:text-foreground")}>
+              {nomeGiorno(g.data)}
+              {conErrori.has(g.chiave) && <span role="img" aria-label={tr("Da completare")} className="h-1.5 w-1.5 rounded-full bg-orange-500" />}
+            </button>
+          ))}
+        </div>
+      )}
+      </div>
       {giorni.map((g, i) => {
         const presenze = g.presenze ?? {};
         // Con le fasi scelte, si propone chi lavora su quelle; senza, chi è sulla commessa (31/10/2026).
@@ -458,30 +497,135 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
         const proposti = persone.filter((p) => p.employee_id && (sulleFasi.size ? sulleFasi.has(p.employee_id) : assegnati.has(p.employee_id)) && !(p.chiave in presenze));
         const oreTotali = Object.values(presenze).reduce((t, v) => t + (Number(v.replace(",", ".")) || 0), 0);
         return (
-          <section key={g.chiave} aria-label={tr("Rapportino {n}", { n: i + 1 })} className="space-y-3 rounded-lg border p-3">
-            <div className="flex flex-wrap items-end gap-2">
+          <section key={g.chiave} aria-label={tr("Rapportino {n}", { n: i + 1 })}
+            className={cn("max-md:shrink-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-[310px_minmax(0,1fr)]", g.chiave !== attivo && "hidden md:hidden")}>
+            <aside className="min-w-0 space-y-5 border-b bg-muted/30 p-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-5">
+            <div className="space-y-2">
+              <div className="flex min-h-7 items-center justify-between gap-2"><h3 className={cn(TITOLO, "min-w-0 truncate")} title={commessa.data?.description ?? undefined}>
+                {[commessa.data?.order_code, commessa.data?.description].filter(Boolean).join(" · ") || tr("Quando")}</h3>
+              {giorni.length > 1 && (
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 text-rose-600" aria-label={tr("Togli il rapportino {n}", { n: i + 1 })} onClick={() => setGiorni((gs) => gs.filter((x) => x.chiave !== g.chiave))}>
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}</div>
+              <div className="grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-2">
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Giorno")}
-                <Input type="date" max={oggi} value={g.data} onChange={(e) => cambia(g.chiave, { data: e.target.value })} className="h-9 w-40" aria-label={tr("Giorno del rapportino {n}", { n: i + 1 })} />
-              </label>
-              <label className="grid min-w-[11rem] flex-1 gap-1 text-xs text-muted-foreground">{tr("A nome di")}
-                <OfficeSelect value={g.autore} onValueChange={(v) => cambia(g.chiave, { autore: v })} label={tr("A nome di, rapportino {n}", { n: i + 1 })}
-                  className="h-9 text-foreground"
-                  options={[{ value: "", label: tr("Ufficio (chi scrive)") }, ...autori.map((a) => ({ value: a.user_id, label: `${nomeAccesso(a)}${a.is_capocantiere ? ` · ${tr("capocantiere")}` : ""}` }))]} />
+                <Input type="date" max={oggi} value={g.data} onChange={(e) => cambia(g.chiave, { data: e.target.value })} className="h-9 w-full text-foreground" aria-label={tr("Giorno del rapportino {n}", { n: i + 1 })} />
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Meteo")}
                 <OfficeSelect value={g.meteo ?? ""} onValueChange={(v) => cambia(g.chiave, { meteo: v })} label={tr("Meteo, rapportino {n}", { n: i + 1 })}
                   className="h-9 text-foreground"
                   options={[{ value: "", label: "—" }, ...METEO.map((m) => ({ value: m.value, label: tr(m.label) }))]} />
               </label>
-              {giorni.length > 1 && (
-                <Button variant="ghost" size="icon" className="h-9 w-9 text-rose-600" aria-label={tr("Togli il rapportino {n}", { n: i + 1 })} onClick={() => setGiorni((gs) => gs.filter((x) => x.chiave !== g.chiave))}>
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              )}
+              </div>
+              <label className="grid gap-1 text-xs text-muted-foreground">{tr("A nome di")}
+                <OfficeSelect value={g.autore} onValueChange={(v) => cambia(g.chiave, { autore: v })} label={tr("A nome di, rapportino {n}", { n: i + 1 })}
+                  className="h-9 text-foreground"
+                  options={[{ value: "", label: tr("Ufficio (chi scrive)") }, ...autori.map((a) => ({ value: a.user_id, label: `${nomeAccesso(a)}${a.is_capocantiere ? ` · ${tr("capocantiere")}` : ""}` }))]} />
+              </label>
             </div>
 
-            <label className="grid gap-1 text-xs text-muted-foreground">{tr("Cosa si è fatto")}
-              <Textarea rows={2} maxLength={4000} value={g.descrizione} onChange={(e) => cambia(g.chiave, { descrizione: e.target.value })}
+            <Blocco forte titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
+              <RigheConValore
+                etichetta={tr("persona")}
+                voci={[
+                  ...persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") })),
+                  // Chi è stato scritto a mano in questo giorno: la riga lo mostra come gli altri.
+                  ...Object.entries(g.persone_a_mano ?? {}).map(([chiave, nome]) => ({ id: chiave, nome, gruppo: tr("Scritti a mano") })),
+                ]}
+                valori={presenze}
+                segnaposto={tr("ore")}
+                passo={0.5}
+                valoreNuovo="8"
+                onCambia={(v) => cambia(g.chiave, {
+                  presenze: v,
+                  // Chi è stato tolto dalle presenze non resta fra i nomi scritti a mano.
+                  persone_a_mano: Object.fromEntries(Object.entries(g.persone_a_mano ?? {}).filter(([k]) => k in v)),
+                })}
+                // Il nome di chi è stato scritto a mano si corregge dalla riga stessa.
+                nomeModificabile={(id) => id in (g.persone_a_mano ?? {})}
+                onNome={(id, nome) => cambia(g.chiave, { persone_a_mano: { ...(g.persone_a_mano ?? {}), [id]: nome } })}
+                extra={<>
+                  {proposti.length > 0 && (
+                    <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-[13px] max-sm:h-11" onClick={() => cambia(g.chiave, {
+                      presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
+                    })}>
+                      <Users className="h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
+                    </Button>
+                  )}
+                  {/* Chi non è a registro (29/11/2026): interinale, operaio di una ditta, chi passa
+                      per un giorno. Ore sì, costo no: non c'è un'anagrafica da cui prenderlo. */}
+                  <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-[13px] max-sm:h-11" onClick={() => {
+                    const chiave = `n:${crypto.randomUUID()}`;
+                    cambia(g.chiave, {
+                      presenze: { ...presenze, [chiave]: "8" },
+                      persone_a_mano: { ...(g.persone_a_mano ?? {}), [chiave]: "" },
+                    });
+                  }}>
+                    <Plus className="h-3.5 w-3.5" />{tr("Scrivi un nome")}
+                  </Button>
+                </>}
+              />
+              <div className="space-y-2">
+                {(g.ore_aggregate ?? []).map(gruppo => (
+                  <div key={gruppo.id} className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
+                    <label className="grid gap-1">{tr("Numero persone senza nominativo")}
+                      <Input type="number" min={1} max={60} value={gruppo.persone} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, persone: e.target.value } : item),
+                      })} />
+                    </label>
+                    <label className="grid gap-1">{tr("Ore per persona")}
+                      <Input inputMode="decimal" value={gruppo.ore} onChange={e => cambia(g.chiave, {
+                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, ore: e.target.value } : item),
+                      })} />
+                    </label>
+                    <span className="pb-2">{tr("{ore} h da attribuire", { ore: (Number(gruppo.persone) * Number(gruppo.ore.replace(",", ".")) || 0).toLocaleString(intlCampo()) })}</span>
+                    <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { ore_aggregate: g.ore_aggregate?.filter(item => item.id !== gruppo.id) })}>{tr("Rimuovi gruppo")}</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="ghost" size="sm" className="-ml-2 h-8 gap-1.5 px-2 text-[13px] text-muted-foreground max-sm:h-11" onClick={() => cambia(g.chiave, {
+                  ore_aggregate: [...(g.ore_aggregate ?? []), { id: crypto.randomUUID(), persone: "", ore: "" }],
+                })}>{tr("Aggiungi ore senza nominativi")}</Button>
+                {!!g.ore_aggregate?.length && <div>
+                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-sm">
+                    <FileUp className="h-4 w-4" />{caricando === g.chiave ? tr("Carico…") : tr("Allega documento originale")}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.csv,.txt" multiple className="sr-only"
+                      disabled={caricando === g.chiave} onChange={e => { void allegaOriginali(g,e.target.files); e.target.value = ""; }} />
+                  </label>
+                  {(g.documenti_origine ?? []).map((documento, indice) => (
+                    <div className="flex items-center gap-2 text-sm" key={documento}>
+                      {tr("Documento originale {n}", { n: indice + 1 })}
+                      <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { documenti_origine: g.documenti_origine?.filter(item => item !== documento) })}>{tr("Rimuovi")}</Button>
+                    </div>
+                  ))}
+                </div>}
+              </div>
+              {Object.keys(g.persone_a_mano ?? {}).length > 0 && (
+                <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
+              )}
+            </Blocco>
+
+            {parti.mezzi && <div className="space-y-2">
+              <h3 className={TITOLO}>{tr("Mezzi")}</h3>
+              <ArrivoRapportino compatto valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
+              mezzi={tuttiMezzi.filter(mezzoStradale)} suggeriti={tuttiMezzi.filter(m =>
+                Object.hasOwn(g.mezzi ?? {}, m.id) || (g.data === oggi && idQui.has(m.id))).map(m => m.id)}
+              caricamento={mezziQuery.isLoading} errore={mezziQuery.isError}
+              riprova={() => void mezziQuery.refetch()} />
+              <Blocco titolo={tr("Mezzi e attrezzi usati")}>
+              <RigheConValore etichetta={tr("mezzo")} voci={mezzi.map((m) => ({ id: m.id, nome: m.nome, gruppo: m.qui ? tr("Su questo cantiere") : tr("Altri del parco") }))}
+                valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })}
+                extra={mezzi.filter((m) => m.qui && !(m.id in (g.mezzi ?? {}))).slice(0, 4).map((m) => (
+                  <Button key={m.id} type="button" variant="outline" size="sm" className="h-8 min-w-0 max-w-full gap-1.5 px-2.5 text-[13px] max-sm:h-11" onClick={() => cambia(g.chiave, { mezzi: { ...(g.mezzi ?? {}), [m.id]: "" } })}>
+                    <Plus className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{m.nome}</span>
+                  </Button>
+                ))} />
+              </Blocco></div>}
+            </aside>
+
+            <div className="min-w-0 space-y-5 p-4 md:overflow-y-auto md:p-5">
+            <label className="grid gap-1.5 text-xs text-muted-foreground"><span className={TITOLO}>{tr("Cosa si è fatto")} <span aria-hidden className="text-orange-600">*</span></span>
+              <Textarea rows={2} className="min-h-[64px] text-foreground" maxLength={4000} value={g.descrizione} onChange={(e) => cambia(g.chiave, { descrizione: e.target.value })}
                 placeholder={tr("Es. smontaggio manto lato nord, posa guaina")} aria-label={tr("Cosa si è fatto, rapportino {n}", { n: i + 1 })} />
             </label>
 
@@ -507,7 +651,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
               const lavorate = Object.entries(g.sottofasi).filter(([, s]) => s === "lavorata").map(([sid]) => sid);
               const tutteLeFasi = phases.map((p) => ({ id: p.id, nome: p.name, percentuale: p.percentuale ?? 0, sottofasi: sottofasiDi.get(p.id) ?? [] }));
               return (
-                <Blocco titolo={tr("Fasi lavorate")}>
+                <Blocco forte titolo={tr("Fasi lavorate")}>
                   {erroreFasi || quantitaSottofasi.isError ? (
                     <div role="alert" className="text-sm text-destructive">
                       {tr("Impossibile leggere le lavorazioni del computo.")}
@@ -520,7 +664,8 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                   <TabellaFasiLavorate
                     fasi={tutteLeFasi}
                     selezionate={g.fasi}
-                    onSeleziona={(id, si) => cambia(g.chiave, { fasi: si ? [...g.fasi, id] : g.fasi.filter((x) => x !== id) })}
+                    onSeleziona={(id, si) => setGiorni((gs) => gs.map((x) => x.chiave !== g.chiave ? x
+                      : { ...x, fasi: si ? [...new Set([...x.fasi, id])] : x.fasi.filter((y) => y !== id) }))}
                     spunte={spunte} onSpunta={(sid, si) => cambiaStato(sid, si ? "finita" : undefined)}
                     lavorate={lavorate} onLavorata={(sid, si) => cambiaStato(sid, si ? "lavorata" : undefined)}
                     quantitaDi={quantitaSottofasi.data} avanzate={g.sottofasiAvanzate ?? {}}
@@ -532,98 +677,22 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
               );
             })()}
 
-            <Blocco titolo={tr("Chi ha lavorato")} destra={oreTotali > 0 ? tr("{n} ore", { n: oreTotali.toLocaleString(intlCampo()) }) : undefined}>
-              <RigheConValore
-                etichetta={tr("persona")}
-                voci={[
-                  ...persone.map((p) => ({ id: p.chiave, nome: p.nome, gruppo: p.subappaltatore_id ? tr("Ditte") : p.employee_id && assegnati.has(p.employee_id) ? tr("Su questa commessa") : tr("Altri dipendenti") })),
-                  // Chi è stato scritto a mano in questo giorno: la riga lo mostra come gli altri.
-                  ...Object.entries(g.persone_a_mano ?? {}).map(([chiave, nome]) => ({ id: chiave, nome, gruppo: tr("Scritti a mano") })),
-                ]}
-                valori={presenze}
-                segnaposto={tr("ore")}
-                valoreNuovo="8"
-                onCambia={(v) => cambia(g.chiave, {
-                  presenze: v,
-                  // Chi è stato tolto dalle presenze non resta fra i nomi scritti a mano.
-                  persone_a_mano: Object.fromEntries(Object.entries(g.persone_a_mano ?? {}).filter(([k]) => k in v)),
-                })}
-                // Il nome di chi è stato scritto a mano si corregge dalla riga stessa.
-                nomeModificabile={(id) => id in (g.persone_a_mano ?? {})}
-                onNome={(id, nome) => cambia(g.chiave, { persone_a_mano: { ...(g.persone_a_mano ?? {}), [id]: nome } })}
-                extra={<>
-                  {proposti.length > 0 && (
-                    <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => cambia(g.chiave, {
-                      presenze: { ...presenze, ...Object.fromEntries(proposti.map((p) => [p.chiave, "8"])) },
-                    })}>
-                      <Users className="mr-1 h-3.5 w-3.5" />{sulleFasi.size ? tr("Chi lavora sulle fasi scelte") : tr("Tutti quelli della commessa")} ({proposti.length})
-                    </Button>
-                  )}
-                  {/* Chi non è a registro (29/11/2026): interinale, operaio di una ditta, chi passa
-                      per un giorno. Ore sì, costo no: non c'è un'anagrafica da cui prenderlo. */}
-                  <Button type="button" variant="outline" size="sm" className="h-8" onClick={() => {
-                    const chiave = `n:${crypto.randomUUID()}`;
-                    cambia(g.chiave, {
-                      presenze: { ...presenze, [chiave]: "8" },
-                      persone_a_mano: { ...(g.persone_a_mano ?? {}), [chiave]: "" },
-                    });
-                  }}>
-                    <Plus className="mr-1 h-3.5 w-3.5" />{tr("Scrivi un nome")}
-                  </Button>
-                </>}
-              />
-              <div className="space-y-2 pt-2">
-                {(g.ore_aggregate ?? []).map(gruppo => (
-                  <div key={gruppo.id} className="flex flex-wrap items-end gap-2 rounded-md border p-2 text-sm">
-                    <label className="grid gap-1">{tr("Numero persone senza nominativo")}
-                      <Input type="number" min={1} max={60} value={gruppo.persone} onChange={e => cambia(g.chiave, {
-                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, persone: e.target.value } : item),
-                      })} />
-                    </label>
-                    <label className="grid gap-1">{tr("Ore per persona")}
-                      <Input inputMode="decimal" value={gruppo.ore} onChange={e => cambia(g.chiave, {
-                        ore_aggregate: g.ore_aggregate?.map(item => item.id === gruppo.id ? { ...item, ore: e.target.value } : item),
-                      })} />
-                    </label>
-                    <span className="pb-2">{tr("{ore} h da attribuire", { ore: (Number(gruppo.persone) * Number(gruppo.ore.replace(",", ".")) || 0).toLocaleString(intlCampo()) })}</span>
-                    <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { ore_aggregate: g.ore_aggregate?.filter(item => item.id !== gruppo.id) })}>{tr("Rimuovi gruppo")}</Button>
+            {campiModulo.some((c) => c.livello !== "riga_materiale") && <Blocco forte titolo={tr("Altre informazioni")}>
+              <div className="space-y-3">
+                <CampiModulo campi={campiModulo.filter((c) => c.livello === "rapportino" || (c.livello === "fase" && (!parti.fasi || g.fasi.length === 0)))} valori={g.campi ?? {}} mostraErrori={tentato}
+                  onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
+                {campiModulo.some((c) => c.livello === "fase") && parti.fasi && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
+                  <div key={f.id} className="space-y-1.5 rounded-md border p-2">
+                    <p className="text-xs font-medium">{f.nome}</p>
+                    <CampiModulo campi={campiModulo.filter((c) => c.livello === "fase")} phaseId={f.id} valori={g.campi ?? {}} mostraErrori={tentato}
+                      onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
                   </div>
                 ))}
-                <Button type="button" variant="outline" size="sm" onClick={() => cambia(g.chiave, {
-                  ore_aggregate: [...(g.ore_aggregate ?? []), { id: crypto.randomUUID(), persone: "", ore: "" }],
-                })}>{tr("Aggiungi ore senza nominativi")}</Button>
-                {!!g.ore_aggregate?.length && <div>
-                  <label className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-sm">
-                    <FileUp className="h-4 w-4" />{caricando === g.chiave ? tr("Carico…") : tr("Allega documento originale")}
-                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xlsm,.csv,.txt" multiple className="sr-only"
-                      disabled={caricando === g.chiave} onChange={e => { void allegaOriginali(g,e.target.files); e.target.value = ""; }} />
-                  </label>
-                  {(g.documenti_origine ?? []).map((documento, indice) => (
-                    <div className="flex items-center gap-2 text-sm" key={documento}>
-                      {tr("Documento originale {n}", { n: indice + 1 })}
-                      <Button type="button" variant="ghost" size="sm" onClick={() => cambia(g.chiave, { documenti_origine: g.documenti_origine?.filter(item => item !== documento) })}>{tr("Rimuovi")}</Button>
-                    </div>
-                  ))}
-                </div>}
               </div>
-              {Object.keys(g.persone_a_mano ?? {}).length > 0 && (
-                <p className="mt-1 text-[11px] text-muted-foreground">{tr("Di chi è scritto a mano si contano le ore, non il costo: non è in anagrafica.")}</p>
-              )}
-            </Blocco>
-
-            {parti.mezzi && <ArrivoRapportino compatto valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
-              mezzi={tuttiMezzi.filter(mezzoStradale)} suggeriti={tuttiMezzi.filter(m =>
-                Object.hasOwn(g.mezzi ?? {}, m.id) || (g.data === oggi && idQui.has(m.id))).map(m => m.id)}
-              caricamento={mezziQuery.isLoading} errore={mezziQuery.isError}
-              riprova={() => void mezziQuery.refetch()} />}
-
-            {parti.mezzi && <Blocco titolo={tr("Mezzi e attrezzi usati")}>
-              <RigheConValore etichetta={tr("mezzo")} voci={mezzi.map((m) => ({ id: m.id, nome: m.nome, gruppo: m.qui ? tr("Su questo cantiere") : tr("Altri del parco") }))}
-                valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })} />
             </Blocco>}
 
             {parti.materiali && (ammetteLiberi || (materialiDalComputo && (articoli.data?.length ?? 0) > 0)) && (
-              <Blocco titolo={tr("Materiali usati")}>
+              <Blocco forte titolo={tr("Materiali usati")}>
                 <RigheConValore etichetta={tr("materiale")} voci={[
                   ...(materialiDalComputo ? articoli.data ?? [] : []).map(a => ({ id: a.id, nome: a.nome, coda: a.unita ?? undefined })),
                   ...Object.entries(g.materiali_liberi ?? {}).map(([id, m]) => ({ id, nome: m.nome })),
@@ -636,11 +705,11 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
                     materiali_fase: Object.fromEntries(Object.entries(g.materiali_fase ?? {}).filter(([k]) => k in v)) })} />
                 {ammetteLiberi && <>
                   <div className="mt-2 flex gap-2">
-                    <Input placeholder={tr("Listino o nuovo materiale")} aria-label={tr("Listino o nuovo materiale")}
+                    <Input className="h-9 min-w-0 max-sm:h-11" placeholder={tr("Listino o nuovo materiale")} aria-label={tr("Listino o nuovo materiale")}
                       list={"listino-" + g.chiave} value={testiMateriali[g.chiave] ?? ""}
                       onChange={e => setTestiMateriali({ ...testiMateriali, [g.chiave]: e.target.value })} />
                     <datalist id={"listino-" + g.chiave}>{listino.map(p => <option key={p.id} value={etichettaProdottoCampo(p)} />)}</datalist>
-                    <Button type="button" variant="outline" disabled={!testiMateriali[g.chiave]?.trim()} onClick={() => {
+                    <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 max-sm:h-11" disabled={!testiMateriali[g.chiave]?.trim()} onClick={() => {
                       const id = "libero_" + crypto.randomUUID();
                       cambia(g.chiave, {
                         materiali: { ...g.materiali, [id]: "1" },
@@ -692,25 +761,11 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
             )}
 
             {canViewCosts && (
-              <Blocco titolo={tr("Voci e costi")}>
+              <Blocco forte titolo={tr("Voci e costi")}>
                 <VociRapportinoUfficio companyId={companyId} orderId={orderId} giorno={g.data} voci={g.voci ?? []} onCambia={(voci) => setGiorni((p) => p.map((x) => (x.chiave === g.chiave ? { ...x, voci } : x)))} />
               </Blocco>
             )}
-            {campiModulo.some((c) => c.livello !== "riga_materiale") && <Blocco titolo={tr("Altre informazioni")}>
-              <div className="space-y-3">
-                <CampiModulo campi={campiModulo.filter((c) => c.livello === "rapportino" || (c.livello === "fase" && (!parti.fasi || g.fasi.length === 0)))} valori={g.campi ?? {}} mostraErrori={tentato}
-                  onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
-                {campiModulo.some((c) => c.livello === "fase") && parti.fasi && fasiDelGiorno(applicaParti(g, parti), nomiFasi).map((f) => (
-                  <div key={f.id} className="space-y-1.5 rounded-md border p-2">
-                    <p className="text-xs font-medium">{f.nome}</p>
-                    <CampiModulo campi={campiModulo.filter((c) => c.livello === "fase")} phaseId={f.id} valori={g.campi ?? {}} mostraErrori={tentato}
-                      onChange={(k, v) => cambia(g.chiave, { campi: { ...(g.campi ?? {}), [k]: v } })} />
-                  </div>
-                ))}
-              </div>
-            </Blocco>}
-
-            {parti.foto && <Blocco titolo={tr("Foto")}>
+            {parti.foto && <Blocco forte titolo={tr("Foto")}>
               <div className="flex flex-wrap items-center gap-2">
                 {(g.foto ?? []).map((u) => (
                   <div key={u} className="relative h-16 w-16 overflow-hidden rounded-md border">
@@ -729,19 +784,25 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
             </Blocco>}
 
             <label className="grid gap-1 text-xs text-muted-foreground">{tr("Note (facoltative)")}
-              <Input value={g.note} maxLength={4000} onChange={(e) => cambia(g.chiave, { note: e.target.value })} aria-label={tr("Note, rapportino {n}", { n: i + 1 })} />
+              <Input className="text-foreground" value={g.note} maxLength={4000} onChange={(e) => cambia(g.chiave, { note: e.target.value })} aria-label={tr("Note, rapportino {n}", { n: i + 1 })} />
             </label>
+            </div>
           </section>
         );
       })}
-      <Button variant="outline" size="sm" disabled={giorni.length >= 31}
-        onClick={() => setGiorni((gs) => [...gs, conViaggio(giornoVuoto(oggi, `g${Date.now()}`, gs[gs.length - 1]))])}>
-        <Plus className="mr-1 h-4 w-4" />{tr("Aggiungi un altro giorno")}
-      </Button>
-      {tentato && errori.length > 0 && <ul role="alert" className="list-disc pl-5 text-xs text-rose-700">{errori.map((e) => <li key={e}>{e}</li>)}</ul>}
-      <DialogFooter className="sticky -bottom-4 z-10 border-t bg-background py-3 sm:-bottom-6">
+      {tentato && errori.length > 0 && <ul role="alert" className="max-h-24 shrink-0 list-disc overflow-y-auto border-t bg-background py-2 pl-10 pr-4 text-xs text-rose-700 dark:text-rose-400 max-md:sticky max-md:bottom-[4.25rem]">{errori.map((e) => <li key={e}>{e}</li>)}</ul>}
+      <DialogFooter className="shrink-0 items-center gap-2 border-t bg-background px-4 py-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-sm:flex-row max-sm:justify-end sm:px-6">
+        <p className="mr-auto min-w-0 truncate text-[13px] text-muted-foreground max-sm:hidden">
+          <span className="font-semibold text-foreground">{`${tr("Totale")}: ${tr("{n} ore", { n: oreInTutto.toLocaleString(intlCampo()) })}`}{lavorazioniInTutto > 0 ? ` · ${lavorazioniInTutto === 1 ? tr("1 lavorazione compilata") : tr("{n} lavorazioni compilate", { n: lavorazioniInTutto })}` : ""}</span>
+          {!tentato && errori.length > 0 && <span className="ml-3 font-medium text-orange-700 dark:text-orange-300">{errori[0]}</span>}
+        </p>
         <Button variant="ghost" disabled={salva.isPending} onClick={onFatto}>{tr("Annulla")}</Button>
-        <Button disabled={salva.isPending || !!caricando} onClick={() => { setTentato(true); if (!errori.length) salva.mutate(); }}>
+        <Button disabled={salva.isPending || !!caricando} onClick={() => {
+          setTentato(true);
+          if (!errori.length) { salva.mutate(); return; }
+          // Si porta davanti il primo giorno in cui manca qualcosa.
+          if (!conErrori.has(attivo ?? "")) setScelto(giorni.find((g) => conErrori.has(g.chiave))?.chiave ?? attivo ?? null);
+        }}>
           {salva.isPending ? tr("Salvo…") : giorni.length === 1 ? tr("Salva il rapportino") : tr("Salva {n} rapportini", { n: giorni.length })}
         </Button>
       </DialogFooter>
@@ -750,7 +811,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
 }
 
 /** Un elenco di righe «nome + valore»: si aggiunge da una tendina, si scrive il valore, si toglie. */
-function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra, nomeModificabile, onNome }: {
+function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCambia, extra, passo, nomeModificabile, onNome }: {
   etichetta: string;
   voci: Array<{ id: string; nome: string; gruppo?: string; coda?: string }>;
   valori: Record<string, string>;
@@ -758,6 +819,8 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
   valoreNuovo: string;
   onCambia: (v: Record<string, string>) => void;
   extra?: ReactNode;
+  /** Con un passo compaiono − e +: le ore si correggono senza scrivere. */
+  passo?: number;
   /** Le righe scritte a mano (29/11/2026): il nome si corregge qui, non si sceglie da una tendina. */
   nomeModificabile?: (id: string) => boolean;
   onNome?: (id: string, nome: string) => void;
@@ -765,20 +828,27 @@ function RigheConValore({ etichetta, voci, valori, segnaposto, valoreNuovo, onCa
   const t = useT();
   const libere = voci.filter((v) => !(v.id in valori));
   const gruppi = [...new Set(libere.map((v) => v.gruppo ?? ""))];
+  const sposta = (id: string, v: string, di: number) => {
+    const n = Math.max(0, Math.min(24, (Number(v.replace(",", ".")) || 0) + di));
+    onCambia({ ...valori, [id]: String(n).replace(".", ",") });
+  };
+  const PASSO = "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border bg-background text-muted-foreground hover:text-foreground max-sm:h-11 max-sm:w-11";
   return (
     <div className="space-y-1.5">
       {Object.keys(valori).length > 0 && (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-lg border bg-background">
           {Object.entries(valori).map(([id, v]) => {
             const voce = voci.find((x) => x.id === id);
             return (
-              <li key={id} className="flex items-center gap-2 px-2 py-0.5">
+              <li key={id} className="flex min-h-8 items-center gap-1.5 px-2 py-0.5">
                 {nomeModificabile?.(id) && onNome
                   ? <Input aria-label={t("Nome di chi ha lavorato")} placeholder={t("Nome e cognome")} className="h-7 min-w-0 flex-1 text-sm"
                       value={voce?.nome ?? ""} onChange={(e) => onNome(id, e.target.value)} />
-                  : <span className="min-w-0 flex-1 truncate text-sm">{voce?.nome ?? "—"}</span>}
+                  : <span className="min-w-0 flex-1 truncate text-[13px] font-medium" title={voce?.nome}>{voce?.nome ?? "—"}</span>}
+                {passo && <button type="button" className={PASSO} aria-label={t("{nome}: meno ore", { nome: voce?.nome ?? etichetta })} onClick={() => sposta(id, v, -passo)}><Minus className="h-3.5 w-3.5" /></button>}
                 <Input value={v} inputMode="decimal" placeholder={segnaposto} aria-label={`${voce?.nome ?? etichetta}: ${segnaposto}`}
-                  onChange={(e) => onCambia({ ...valori, [id]: e.target.value })} className="h-7 w-20 text-right" />
+                  onChange={(e) => onCambia({ ...valori, [id]: e.target.value })} className={cn("h-7 text-[13px] tabular-nums max-sm:h-11", passo ? "w-11 px-1 text-center font-semibold" : "w-20 px-2 text-right")} />
+                {passo && <button type="button" className={PASSO} aria-label={t("{nome}: più ore", { nome: voce?.nome ?? etichetta })} onClick={() => sposta(id, v, passo)}><Plus className="h-3.5 w-3.5" /></button>}
                 {voce?.coda && <span className="w-8 text-xs text-muted-foreground">{voce.coda}</span>}
                 <button type="button" aria-label={t("Togli {nome}", { nome: voce?.nome ?? etichetta })} className="text-muted-foreground hover:text-rose-600"
                   onClick={() => { const n = { ...valori }; delete n[id]; onCambia(n); }}><X className="h-4 w-4" /></button>

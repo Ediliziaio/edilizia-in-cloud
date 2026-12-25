@@ -172,3 +172,51 @@ describe("Rapportini dall'ufficio", () => {
     expect(args.p_rapportini[0].campi_extra).toEqual([expect.objectContaining({ chiave: "pz", valore: 5, phase_id: "f1", fase_nome: "Impianti" })]);
   });
 });
+
+describe("La tabella delle lavorazioni (25/12/2026)", () => {
+  const apri = async () => {
+    stato.rpc.mockClear();
+    render(<QueryClientProvider client={new QueryClient()}><RapportiniUfficio orderId="o1" /></QueryClientProvider>);
+    fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
+    return screen.findByRole("button", { name: "Impianti" });
+  };
+
+  it("scrivendo su una lavorazione la sua fase risulta lavorata da sé, e svuotandola si rispegne", async () => {
+    const fase = await apri();
+    expect(fase).toHaveAttribute("aria-pressed", "false");
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
+    expect(fase).toHaveAttribute("aria-pressed", "true");
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "" } });
+    expect(fase).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("la fase accesa a mano resta accesa, e spegnendola si toglie quello che si era scritto", async () => {
+    const fase = await apri();
+    fireEvent.click(fase);
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "" } });
+    expect(fase).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Tracce: finita" }));
+    fireEvent.click(fase);
+    expect(fase).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Tracce: finita" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("si cerca per nome e la riga compilata resta anche se si svuota", async () => {
+    await apri();
+    fireEvent.change(screen.getByLabelText("Cerca una lavorazione"), { target: { value: "cav" } });
+    expect(screen.queryByText("Tracce")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "30" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Compilate/ }));
+    expect(screen.queryByText("Tracce")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Cavi: percentuale raggiunta oggi"), { target: { value: "" } });
+    expect(screen.getByLabelText("Cavi: percentuale raggiunta oggi")).toBeInTheDocument();
+  });
+
+  it("le ore si correggono con − e +, a mezz'ora", async () => {
+    await apri();
+    fireEvent.click(screen.getByRole("button", { name: /Tutti quelli della commessa/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Mario Rossi: più ore" }));
+    expect(screen.getByLabelText("Mario Rossi: ore")).toHaveValue("8,5");
+  });
+});
