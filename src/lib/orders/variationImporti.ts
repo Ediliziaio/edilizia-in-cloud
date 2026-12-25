@@ -70,6 +70,8 @@ const paroleVicine = (testo: string): string[] => testo.split(IMPORTI_E_TRATTI).
 /** Le stesse parole in un altro ordine: ha spostato le frasi, e gli importi che non vede non le seguono. */
 function frasiSpostate(salvato: string, inviato: string): boolean {
   const prima = paroleVicine(salvato), ora = paroleVicine(inviato);
+  // Con un importo solo non c'è niente da scambiare (un importo divide il testo in due pezzi).
+  if (prima.length < 3) return false;
   const unaVolta = (parola: string, elenco: string[]) => elenco.includes(parola) && elenco.indexOf(parola) === elenco.lastIndexOf(parola);
   const posti = prima.filter(parola => parola && unaVolta(parola, prima) && unaVolta(parola, ora)).map(parola => ora.indexOf(parola));
   return posti.some((posto, i) => i > 0 && posto < posti[i - 1]);
