@@ -28,6 +28,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Silvio senza cerchio: un filo bianco lo stacca dalle righe che ha dietro e dal tema scuro. */
+.silvio-stacco { filter: drop-shadow(0 0 1px #fff) drop-shadow(0 0 1px #fff) drop-shadow(0 2px 3px rgb(15 35 75 / 0.25)); }
+
 @layer utilities {
   .scrollbar-none {
     scrollbar-width: none;
@@ -950,6 +953,7 @@ html .react-flow .react-flow__edges svg {
 @media (max-width: 767px) {
   body.chat-mobile-conv-open [data-app-header] { display: none !important; }
   body.chat-mobile-conv-open nav[aria-label="Navigazione principale"] { display: none !important; }
+  body.chat-mobile-conv-open [data-campo-nav] { display: none !important; }
   body.chat-mobile-conv-open #main-content { padding: 0 0 env(safe-area-inset-bottom) 0 !important; }
   body.chat-mobile-conv-open [data-chat-hub] { margin: 0 !important; }
   body.chat-mobile-conv-open [data-chat-hub-tabs] { display: none !important; }

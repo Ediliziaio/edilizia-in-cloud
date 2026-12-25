@@ -1,29 +1,18 @@
-import { haPaginaPrima } from "@/lib/ui/indietro";
 import { ConfrontoCampioni } from "@/components/render/ConfrontoCampioni";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { QualitaRender } from "@/components/render/QualitaRender";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  ArrowLeft,
-  ArrowRight,
-  Camera,
+  AppWindow,
   CheckCircle2,
-  Download,
-  FileText,
   History,
-  ImagePlus,
   Loader2,
   RefreshCw,
-  ScanSearch,
-  Sparkles,
-  Upload,
-  Wand2,
   X,
-  Zap,
 } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -33,7 +22,11 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { Label } from "@/components/ui/label";
+import { AzioniRisultato, ConfrontoRender, ErroreRender } from "@/components/render/guscio/EsitoRender";
+import { FotoRender, InizioRender } from "@/components/render/guscio/FotoRender";
+import { GuscioRender, PiedeScelte, RiepilogoScelte, SezioniScelte, type FaseRender, type RigaRiepilogo, type VoceSezione } from "@/components/render/guscio/GuscioRender";
+import { useCreditiRender } from "@/components/render/guscio/useCreditiRender";
 import { Textarea } from "@/components/ui/textarea";
 import {
   DropdownMenu,
@@ -41,10 +34,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { BeforeAfterSlider } from "@/components/render/BeforeAfterSlider";
-import { downloadRenderImage } from "@/lib/render/downloadRenderImage";
 import { RenderCrmLinker } from "@/components/render/RenderCrmLinker";
-import { RenderCreditGate } from "@/components/render/RenderCreditGate";
 import { RenderResultRefinementPanel } from "@/components/render/RenderResultRefinementPanel";
 import {
   WIZARD_CERNIERE_OPTIONS,
@@ -87,13 +77,15 @@ import {
   normalizeWindowSceneAnalysis,
 } from "@/modules/render/lib/windowSceneAnalysis";
 import type { WindowPhotoMeta, WindowRenderConfig, WindowSceneAnalysis } from "@/modules/render/lib/types";
+import {
+  esitoSessioneRender,
+  improntaScelte,
+  type PrimaDellaCorrezione,
+  type RigaSessioneRender,
+} from "@/modules/render/lib/correzioneRender";
 import { preloadImage } from "@/lib/render/preloadImage";
-import { compressRenderPhoto } from "@/lib/render/compressRenderPhoto";
 import { RenderProcessingCard } from "@/components/render/RenderProcessingCard";
-import { MandaRenderMobile } from "@/components/render/MandaRenderMobile";
 
-import { TestataScheda } from "@/components/orders/TestataScheda";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore, testoGrezzoErrore } from "@/lib/messaggioErrore";
 // v8.6.23 — Polling come SAFETY NET dietro al canale Realtime.
@@ -103,7 +95,6 @@ import { messaggioErrore, testoGrezzoErrore } from "@/lib/messaggioErrore";
 // per ridurre carico DB: ~30s costanti. MAX 300s di safety net.
 const POLL_INTERVAL_MS = 30_000;
 const MAX_POLL_SEC = 300;
-const STEP_LABELS = ["Foto", "Analisi", "Aperture", "Infisso", "Finiture", "Accessori", "Render"];
 
 const INITIAL_STATE: WizardState = {
   tipo: "",
@@ -123,28 +114,6 @@ const INITIAL_STATE: WizardState = {
   nodo: "simmetrico",
 };
 
-function readImageDimensions(file: File): Promise<WindowPhotoMeta> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      const width = img.naturalWidth;
-      const height = img.naturalHeight;
-      resolve({
-        width,
-        height,
-        orientation: width === height ? "square" : width > height ? "landscape" : "portrait",
-      });
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Impossibile leggere le dimensioni della foto."));
-    };
-    img.src = url;
-  });
-}
-
 type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 // F3 (audit 16/07) — Snapshot minimale per riprendere il wizard dopo F5.
@@ -163,6 +132,8 @@ interface ResumeSnapshot {
   photoMeta: WindowPhotoMeta | null;
   contactId: string | null;
   opportunityId: string | null;
+  /** Le scelte non sono più quelle del render già fatto. */
+  scelteCambiate?: boolean;
 }
 
 export default function RenderNewV2() {
@@ -208,6 +179,8 @@ export default function RenderNewV2() {
   const [resultUrl, setResultUrl] = useState<string | null>(null);
   const [originalSignedUrl, setOriginalSignedUrl] = useState<string | null>(null);
   const [generateError, setGenerateError] = useState<string | null>(null);
+  // Le scelte con cui è stato fatto il render mostrato (null = non ancora fatto).
+  const [scelteDelRender, setScelteDelRender] = useState<string | null>(null);
 
   const [contactId, setContactId] = useState<string | null>(null);
   const [opportunityId, setOpportunityId] = useState<string | null>(null);
@@ -220,7 +193,6 @@ export default function RenderNewV2() {
   // pre-selezionava le scelte del render precedente.
   const [resumable, setResumable] = useState<ResumeSnapshot | null>(null);
 
-  const fileRef = useRef<HTMLInputElement>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const elapsedRef = useRef(0);
@@ -228,6 +200,9 @@ export default function RenderNewV2() {
   // Guard SINCRONO anti doppio-submit (vedi startRender): `generating` è stato
   // React asincrono, startingRef chiude la finestra di race tra due click.
   const startingRef = useRef(false);
+  // Durante una correzione: com'era la sessione prima. Il render precedente
+  // resta nella riga, e senza questo confronto verrebbe preso per il nuovo.
+  const primaDellaCorrezioneRef = useRef<PrimaDellaCorrezione | null>(null);
   // v8.6.23 — Realtime channel: notifica istantanea su UPDATE render_sessions
   // invece di polling 3-15s. Il channel è opaco al type checker quindi
   // usiamo Awaited<ReturnType<...>> non disponibile facilmente → ref unknown.
@@ -303,65 +278,27 @@ export default function RenderNewV2() {
     }
   }, [sceneAnalysis, selectedOpeningIds, state, notes, photoMeta]);
 
-  const handleFileChange = useCallback((file: File | null) => {
-    // v8.6.33 — Revoke EAGERLY del objectURL precedente per evitare memory
-    // leak (foto >5MB pesano). Il cleanup dell'useEffect su unmount/cambio
-    // è asincrono e arriva DOPO setPhotoPreview(new) → vecchio URL trattenuto
-    // in memoria fino al successivo render. Revoke esplicito sincrono qui.
-    setPhotoPreview((prevPreview) => {
-      if (prevPreview) {
-        try {
-          URL.revokeObjectURL(prevPreview);
-        } catch {
-          // ignore: già revocato o non un objectURL
-        }
-      }
-      return null; // sarà sovrascritto subito sotto se file non è null
-    });
+  const scelteCambiate = useMemo(
+    () => scelteDelRender !== null && scelteDelRender !== improntaScelte(state, selectedOpeningIds, sceneAnalysis),
+    [scelteDelRender, state, selectedOpeningIds, sceneAnalysis],
+  );
 
-    if (!file) {
-      setPhoto(null);
-      setPhotoMeta(null);
-      setPhotoPath(null);
-      setSessionId(null);
-      setSceneAnalysis(null);
-      setSelectedOpeningIds([]);
-      setAnalysisError(null);
-      setResultUrl(null);
-      setGenerateError(null);
-      return;
-    }
-
-    if (file.size > 20 * 1024 * 1024) {
-      toast.error(t("File troppo grande (max 20 MB). Comprimi l'immagine e riprova."));
-      return;
-    }
-
-    setPhotoMeta(null);
+  /** Foto nuova (già letta e alleggerita da `FotoRender`): sessione, lettura e risultato di prima non valgono più. */
+  const nuovaFoto = (file: File, meta: WindowPhotoMeta) => {
+    setPhoto(file);
+    setPhotoPreview(URL.createObjectURL(file));
+    setPhotoMeta(meta);
     setPhotoPath(null);
+    setOriginalSignedUrl(null);
     setSessionId(null);
     setSceneAnalysis(null);
     setSelectedOpeningIds([]);
     setAnalysisError(null);
     setResultUrl(null);
+    setScelteDelRender(null);
     setGenerateError(null);
-
-    // F3 (audit 16/07) — Compressione client PRIMA dell'upload: lato lungo
-    // 1600px + JPEG q0.85 (12MB → ~500KB, upload 10-20× più veloce su 4G di
-    // cantiere). Gli HEIC di iPhone che il browser non sa decodificare
-    // vengono bloccati QUI con un messaggio chiaro, invece di far fallire
-    // l'intera catena AI a valle.
-    void compressRenderPhoto(file)
-      .then(({ file: ready, meta }) => {
-        setPhoto(ready);
-        setPhotoPreview(URL.createObjectURL(ready));
-        setPhotoMeta(meta);
-      })
-      .catch((err) => {
-        setPhoto(null);
-        toast.error(messaggioErrore(err));
-      });
-  }, [t]);
+    setResumable(null);
+  };
 
   const startWindowAnalysis = useCallback(async (path: string, sid: string) => {
     setAnalysisLoading(true);
@@ -550,22 +487,18 @@ export default function RenderNewV2() {
   // Ritorna true se ha raggiunto stato terminale (caller deve fermarsi).
   const handleSessionRow = useCallback(async (
     sid: string,
-    sess: {
-      status?: string | null;
-      result_urls?: string[] | null;
-      error_message?: string | null;
-      processing_started_at?: string | null;
-      meta?: unknown;
-    } | null,
+    sess: RigaSessioneRender | null,
   ): Promise<boolean> => {
     // F3 (audit 16/07) — Stage reale dal server (meta.stage) → ProcessingCard.
     const stage = sess?.meta && typeof sess.meta === "object" && "stage" in sess.meta ? sess.meta.stage : null;
     if (typeof stage === "string" && stage) setServerStage(stage);
 
-    if (sess?.status === "completed" && sess.result_urls?.length) {
+    const esito = esitoSessioneRender(sess, primaDellaCorrezioneRef.current, Date.now());
+
+    if (esito.stato === "pronto") {
       stopPolling();
-      await preloadImage(sess.result_urls[0]);
-      setResultUrl(sess.result_urls[0]);
+      await preloadImage(esito.url);
+      setResultUrl(esito.url);
       setGenerating(false);
       // v8.6.33 — usa companyIdRef per evitare stale closure se l'utente
       // cambia azienda mid-render. Il callback Realtime invalida la
@@ -587,21 +520,17 @@ export default function RenderNewV2() {
     }
 
     // Dead session detection (immutato da v8.6.20).
-    if (sess?.status === "processing" && sess.processing_started_at) {
-      const startedAt = new Date(sess.processing_started_at).getTime();
-      const ageSec = (Date.now() - startedAt) / 1000;
-      if (ageSec > 170) {
-        stopPolling();
-        setGenerating(false);
-        setGenerateError(
-          t("Render interrotto sul server dopo {secondi}s (timeout 150s edge function Supabase). Riprova: di solito al secondo tentativo va a buon fine.", { secondi: Math.round(ageSec) }),
-        );
-        return true;
-      }
+    if (esito.stato === "interrotto") {
+      stopPolling();
+      setGenerating(false);
+      setGenerateError(
+        t("Render interrotto sul server dopo {secondi}s (timeout 150s edge function Supabase). Riprova: di solito al secondo tentativo va a buon fine.", { secondi: esito.secondi }),
+      );
+      return true;
     }
 
-    if (sess?.status === "failed") {
-      const errorMessage = sess.error_message || t("Render fallito");
+    if (esito.stato === "fallito") {
+      const errorMessage = esito.errore || t("Render fallito");
       stopPolling();
       setGenerating(false);
       setGenerateError(errorMessage);
@@ -649,14 +578,7 @@ export default function RenderNewV2() {
           filter: `id=eq.${sid}`,
         },
         (payload) => {
-          const sess = payload.new as {
-            status?: string | null;
-            result_urls?: string[] | null;
-            error_message?: string | null;
-            processing_started_at?: string | null;
-            meta?: { stage?: string } | null;
-          };
-          void handleSessionRow(sid, sess);
+          void handleSessionRow(sid, payload.new as RigaSessioneRender);
         },
       )
       .subscribe();
@@ -677,7 +599,7 @@ export default function RenderNewV2() {
 
       const { data: sess, error: pollError } = await supabase
         .from("render_sessions")
-        .select("status, result_urls, error_message, processing_started_at, meta")
+        .select("status, result_urls, error_message, processing_started_at, processing_completed_at, meta")
         .eq("id", sid)
         .single();
 
@@ -702,7 +624,8 @@ export default function RenderNewV2() {
 
   // F4 (audit 16/07) — opts.refine: correzione MIRATA del risultato precedente
   // (image-to-image sul render, non rigenerazione da zero). La prima entro
-  // 10 minuti è inclusa — la logica free vive nell'edge.
+  // 10 minuti è inclusa — la logica free vive nell'edge, che la riconosce dal
+  // render ancora presente nella sessione: qui si salva solo la configurazione.
   const startRender = useCallback(async (opts?: { refine?: boolean }) => {
     // v8.6.34 — Guard SINCRONO anti doppio-submit. `generating` è stato React
     // (async): due click ravvicinati nello stesso frame lo leggono entrambi
@@ -711,6 +634,7 @@ export default function RenderNewV2() {
     // la finestra a monte; si resetta nel finally.
     if (!sessionId || !companyId || generating || startingRef.current) return;
     startingRef.current = true;
+    const correzione = opts?.refine === true && !!resultUrl;
 
     try {
     let config: WindowRenderConfig;
@@ -733,27 +657,36 @@ export default function RenderNewV2() {
 
     setGenerating(true);
     setGenerateError(null);
-    setResultUrl(null);
+    if (!correzione) setResultUrl(null);
     setServerStage(null);
     elapsedRef.current = 0;
     setElapsedSec(0);
 
-    const { error: updateError } = await supabase
-      .from("render_sessions")
-      .update({
-        config: jsonPayload(config),
-        status: "pending",
-        result_urls: null,
-        error_message: null,
-      })
-      .eq("id", sessionId);
+    const salvata = correzione
+      ? await supabase
+          .from("render_sessions")
+          .update({ config: jsonPayload(config) })
+          .eq("id", sessionId)
+          .select("processing_started_at, processing_completed_at")
+          .single()
+      : await supabase
+          .from("render_sessions")
+          .update({
+            config: jsonPayload(config),
+            status: "pending",
+            result_urls: null,
+            error_message: null,
+          })
+          .eq("id", sessionId);
 
-    if (updateError) {
+    if (salvata.error) {
       setGenerating(false);
       setGenerateError(t("Salvataggio configurazione fallito. Riprova tra qualche secondo."));
-      toast.error(t("Salvataggio configurazione render fallito: {message}", { message: String(updateError.message ?? "") }));
+      toast.error(t("Salvataggio configurazione render fallito: {message}", { message: String(salvata.error.message ?? "") }));
       return;
     }
+    primaDellaCorrezioneRef.current = correzione ? salvata.data : null;
+    if (!correzione) setScelteDelRender(improntaScelte(state, selectedOpeningIds, sceneAnalysis));
 
     // v8.6.33 — Defensive: se per qualche ragione tickRef è ancora vivo
     // (es. un retry più rapido del cleanup), fermarlo prima di creare il nuovo.
@@ -775,7 +708,7 @@ export default function RenderNewV2() {
           config,
           target_width: photoMeta?.width,
           target_height: photoMeta?.height,
-          refine: opts?.refine === true,
+          refine: correzione,
         },
         headers,
       });
@@ -849,7 +782,7 @@ export default function RenderNewV2() {
     } finally {
       startingRef.current = false;
     }
-  }, [companyId, generating, notes, photoMeta, queryClient, sceneAnalysis, selectedOpeningIds, sessionId, startPolling, stopPolling, state, t]);
+  }, [companyId, generating, notes, photoMeta, queryClient, resultUrl, sceneAnalysis, selectedOpeningIds, sessionId, startPolling, stopPolling, state, t]);
 
   useEffect(() => {
     if (!photoPath || originalSignedUrl) return;
@@ -879,12 +812,13 @@ export default function RenderNewV2() {
         photoMeta,
         contactId,
         opportunityId,
+        scelteCambiate,
       };
       sessionStorage.setItem(RESUME_KEY, JSON.stringify(snap));
     } catch {
       // storage non disponibile (Safari private) → nessuna persistenza
     }
-  }, [sessionId, photoPath, step, state, notes, selectedOpeningIds, photoMeta, contactId, opportunityId]);
+  }, [sessionId, photoPath, step, state, notes, selectedOpeningIds, photoMeta, contactId, opportunityId, scelteCambiate]);
 
   useEffect(() => {
     try {
@@ -918,16 +852,19 @@ export default function RenderNewV2() {
     // Analisi + stato reale della sessione dal DB (fonte di verità).
     const { data: row } = await supabase
       .from("render_sessions")
-      .select("status, foto_analisi, result_urls, processing_started_at")
+      .select("status, foto_analisi, result_urls, processing_started_at, processing_completed_at")
       .eq("id", snap.sessionId)
       .maybeSingle();
 
+    let analisi: WindowSceneAnalysis | null = null;
+    let aperture = snap.selectedOpeningIds ?? [];
     if (row?.foto_analisi) {
       try {
-        const normalized = normalizeWindowSceneAnalysis(row.foto_analisi, snap.photoMeta ?? null);
-        setSceneAnalysis(normalized);
-        if (!snap.selectedOpeningIds?.length) {
-          setSelectedOpeningIds(normalized.openings.map((o) => o.id));
+        analisi = normalizeWindowSceneAnalysis(row.foto_analisi, snap.photoMeta ?? null);
+        setSceneAnalysis(analisi);
+        if (!aperture.length) {
+          aperture = analisi.openings.map((o) => o.id);
+          setSelectedOpeningIds(aperture);
         }
       } catch {
         // analisi non ricostruibile → lo step 2 permette il retry
@@ -935,6 +872,14 @@ export default function RenderNewV2() {
     }
 
     setStep(((snap.step ?? 2) as Step));
+
+    // Un risultato nella riga c'è anche mentre si corregge o dopo una correzione
+    // non riuscita: è il render di prima, e si continua a vedere.
+    const giaFatto = Array.isArray(row?.result_urls) ? row.result_urls[0] ?? null : null;
+    if (giaFatto) {
+      setResultUrl(giaFatto);
+      setScelteDelRender(snap.scelteCambiate ? "" : improntaScelte(snap.state ?? INITIAL_STATE, aperture, analisi));
+    }
 
     // Render ancora in corso al momento del refresh → riaggancia il tracking
     // (il render prosegue lato server anche a pagina chiusa).
@@ -951,10 +896,12 @@ export default function RenderNewV2() {
         elapsedRef.current += 1;
         setElapsedSec(elapsedRef.current);
       }, 1000);
+      primaDellaCorrezioneRef.current = giaFatto
+        ? { processing_started_at: null, processing_completed_at: row.processing_completed_at }
+        : null;
       startPolling(snap.sessionId);
-    } else if (row?.status === "completed" && Array.isArray(row.result_urls) && row.result_urls.length) {
+    } else if (giaFatto) {
       setStep(7);
-      setResultUrl(row.result_urls[0] as string);
     }
     toast.success(t("Sessione ripresa da dove l'avevi lasciata."));
   }, [resumable, startPolling, t]);
@@ -978,46 +925,24 @@ export default function RenderNewV2() {
       .eq("id", sessionId);
   }, [contactId, opportunityId, sessionId]);
 
-  // F3 (audit 16/07) — Gate crediti a INIZIO wizard: prima l'utente con saldo
-  // zero compilava tutti i 7 step (pagando anche l'analisi foto) e scopriva
-  // il blocco solo al submit finale. Ora il blocco scatta allo step 1.
-  const { data: renderBalance } = useQuery({
-    queryKey: ["render-credits-balance", companyId],
-    enabled: !!companyId,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from("render_credits")
-        .select("balance")
-        .eq("company_id", companyId!)
-        .maybeSingle();
-      return (data?.balance as number | undefined) ?? 0;
-    },
-    staleTime: 30_000,
-  });
-
-  const goNext = useCallback(async () => {
-    if (step === 1) {
-      if ((renderBalance ?? 0) <= 0) {
-        toast.error(t("Crediti render esauriti. Ricarica il pacchetto per continuare."), {
-          action: {
-            label: t("Ricarica"),
-            onClick: () => navigate("/azienda/impostazioni/abbonamento?tab=portafoglio"),
-          },
-        });
-        return;
-      }
-      const created = await uploadAndCreateSession();
-      if (!created) return;
-      setStep(2);
-      void startWindowAnalysis(created.path, created.sid);
+  // A crediti finiti ci si ferma prima della foto: compilare tutto e scoprirlo in fondo è peggio.
+  const { esauriti } = useCreditiRender();
+  const vaiAlleScelte = async () => {
+    if (sessionId) { setStep(2); return; }
+    if (esauriti) {
+      toast.error(t("Crediti render esauriti. Ricarica il pacchetto per continuare."), {
+        action: {
+          label: t("Ricarica"),
+          onClick: () => navigate("/azienda/impostazioni/abbonamento?tab=portafoglio"),
+        },
+      });
       return;
     }
-    if (step < 7) setStep((current) => (current + 1) as Step);
-  }, [navigate, renderBalance, startWindowAnalysis, step, uploadAndCreateSession, t]);
-
-  const goBack = useCallback(() => {
-    if (step > 1) setStep((current) => (current - 1) as Step);
-  }, [step]);
+    const created = await uploadAndCreateSession();
+    if (!created) return;
+    setStep(2);
+    void startWindowAnalysis(created.path, created.sid);
+  };
 
   const reset = useCallback(() => {
     stopPolling();
@@ -1046,6 +971,7 @@ export default function RenderNewV2() {
     setAnalysisLoading(false);
     setAnalysisError(null);
     setResultUrl(null);
+    setScelteDelRender(null);
     setOriginalSignedUrl(null);
     setGenerateError(null);
     setGenerating(false);
@@ -1054,264 +980,213 @@ export default function RenderNewV2() {
     setOpportunityId(null);
   }, [stopPolling]);
 
-  // v8.6.33 — Loading state download per evitare silenzio su mobile + rete lenta.
-  const [downloading, setDownloading] = useState(false);
-  const downloadResult = useCallback(async () => {
-    if (!resultUrl || downloading) return;
-    setDownloading(true);
-    try {
-      await downloadRenderImage(resultUrl, `render_infissi_${Date.now()}.png`);
-    } catch {
-      toast.error(t("Download fallito. Tieni premuto sull'immagine per salvarla."));
-    } finally {
-      setDownloading(false);
-    }
-  }, [resultUrl, downloading, t]);
+  // Al passo 7 c'è il riepilogo finché non si genera, poi il render. Con un render già fatto il riepilogo si riapre a richiesta.
+  const [riepilogo, setRiepilogo] = useState(false);
+  const fase: FaseRender = step === 1 ? "foto" : step === 7 && (generating || (!riepilogo && (resultUrl || generateError))) ? "render" : "scelte";
+  const vaiSezione = (id: string) => {
+    setStep(Number(id) as Step);
+    setRiepilogo(id === "7");
+    // Chi torna alle scelte dopo una correzione non riuscita ritrova il render, non il vecchio errore.
+    if (resultUrl) setGenerateError(null);
+  };
+  const vaiFase = (f: FaseRender) => {
+    if (f === "foto") setStep(1);
+    else if (f === "render") { setStep(7); setRiepilogo(false); }
+    else vaiSezione(step === 7 ? "7" : "2");
+  };
+  // Con un render già fatto si corregge quello; se però sono cambiate le scelte la
+  // correzione (che segue solo la nota) le ignorerebbe: si genera un render nuovo.
+  const genera = (refine: boolean) => { setStep(7); setRiepilogo(false); void startRender({ refine }); };
+  const rigenera = () => genera(!!resultUrl && !scelteCambiate);
 
-  const canGoNextFromStep = useCallback((current: Step) => {
-    switch (current) {
-      case 1:
-        return Boolean(photo);
-      case 2:
-        return !analysisLoading && Boolean(sceneAnalysis);
-      case 3:
-        return selectedOpeningIds.length > 0;
-      case 4:
-        return Boolean(state.tipo && state.profilo);
-      case 5:
-        return Boolean(state.coloreInfisso);
-      case 6:
-        return true;
-      default:
-        return false;
-    }
-  }, [analysisLoading, photo, sceneAnalysis, selectedOpeningIds.length, state.coloreInfisso, state.profilo, state.tipo]);
+  const originale = photoPreview ?? originalSignedUrl;
+  const sezioni: VoceSezione[] = [
+    { id: "2", nome: "Lettura" },
+    { id: "3", nome: "Aperture", bloccata: !sceneAnalysis, modificata: selectedOpeningIds.length > 0 },
+    { id: "4", nome: "Infisso", modificata: !!(state.tipo && state.profilo) },
+    { id: "5", nome: "Finiture", modificata: !!state.coloreInfisso },
+    { id: "6", nome: "Accessori", modificata: state.cass || state.tapp !== "no" },
+    { id: "7", nome: "Riepilogo" },
+  ];
+  const prossima = sezioni.slice(sezioni.findIndex((v) => v.id === String(step)) + 1).find((v) => !v.bloccata);
+  const motivo = analysisLoading ? t("Aspetta che finisca la lettura della foto.")
+    : !sceneAnalysis ? t("Manca la lettura della foto: riprovala nella prima sezione.")
+      : !selectedOpeningIds.length ? t("Scegli almeno un'apertura da cambiare.")
+        : !state.tipo || !state.profilo ? t("Scegli tipologia e profilo del nuovo infisso.")
+          : !state.coloreInfisso ? t("Scegli il colore del telaio.")
+            : !renderPreview ? t("Completa le scelte prima di generare.") : null;
+  const contatto = { contactId, opportunityId, onContactChange: setContactId, onOpportunityChange: setOpportunityId };
+  const raggiungibili: FaseRender[] = generating ? [] : ["foto", ...(sessionId ? ["scelte" as const] : []), ...(resultUrl || generateError ? ["render" as const] : [])];
 
-  const progressValue = ((step - 1) / (STEP_LABELS.length - 1)) * 100;
-
-  // Cambiando passo si riparte dall'alto: prima il passo nuovo compariva con la
-  // pagina ancora scorsa in fondo (sul telefono si vedeva la fine del passo, o il vuoto).
-  const radiceRef = useRef<HTMLDivElement>(null);
-  const primoPassoRef = useRef(true);
-  useEffect(() => {
-    if (primoPassoRef.current) {
-      primoPassoRef.current = false;
-      return;
-    }
-    radiceRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [step]);
-
-  const telefono = useIsMobile();
   return (
-    <div ref={radiceRef} className={cn("mx-auto pb-8 scroll-mt-3", isEmbed ? "max-w-5xl" : "max-w-5xl")}>
-      {/* HEADER:
-          - modalita' standalone: header completo con titolo + descrizione
-            promozionale + step counter + progress bar
-          - modalita' EMBED (Dialog): header compatto SOLO progress +
-            step labels (l'header del Dialog gia' fornisce titolo).
-            Niente descrizione promozionale che ruba spazio verticale
-            prezioso dentro il modale. */}
-      {isEmbed ? (
-        <div className="mb-4 rounded-b-2xl bg-gradient-to-br from-slate-800 to-slate-700 px-5 py-3 text-white">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold text-white/80">
-              {t("Step {step} / {n}", { step: String(step ?? ""), n: STEP_LABELS.length })} · {t(STEP_LABELS[step - 1] ?? "")}
-            </span>
-            <Badge variant="secondary" className="gap-1 bg-white/15 text-white hover:bg-white/20 text-[10px] py-0">
-              <Zap className="h-2.5 w-2.5" /> {t("Render AI")}
-            </Badge>
-          </div>
-          <Progress value={progressValue} className="h-1 bg-white/20" />
-        </div>
-      ) : telefono ? (
-        <div className="mb-3 space-y-2">
-          <TestataScheda titolo={t("Render Infissi")} indietro={{ etichetta: t("Indietro"), onClick: () => haPaginaPrima() ? navigate(-1) : navigate("/azienda/render", { replace: true }) }} sotto={<span>{t(STEP_LABELS[step - 1])} · {step}/{STEP_LABELS.length}</span>} />
-          <Progress value={progressValue} className="h-1 bg-slate-200" />
+    <GuscioRender
+      titolo={t("Render Infissi")}
+      icona={AppWindow}
+      fase={fase}
+      raggiungibili={raggiungibili}
+      onFase={vaiFase}
+      galleria="/azienda/render/infissi/gallery"
+      compatto={isEmbed}
+      foto={fase === "render" && resultUrl ? (
+        <div className="space-y-2">
+          <ConfrontoRender prima={originalSignedUrl ?? photoPreview} dopo={resultUrl} />
+          {generating && <p className="text-sm text-muted-foreground">{t("Il render di prima resta qui finché non arriva quello corretto.")}</p>}
         </div>
       ) : (
-        <div className="mb-6 rounded-b-2xl bg-gradient-to-br from-slate-800 to-slate-700 px-5 py-5 text-white max-md:mb-3 max-md:rounded-none max-md:bg-none max-md:bg-transparent max-md:p-0 max-md:text-foreground">
-          <div className="flex items-center justify-between max-md:hidden">
-            <button
-              onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-xs opacity-70 transition hover:opacity-100"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              {t("Indietro")}
-            </button>
-            <Badge variant="secondary" className="gap-1 bg-white/15 text-white hover:bg-white/20">
-              <Zap className="h-3 w-3" />
-              {t("Render AI — Infissi")}
-            </Badge>
-          </div>
-
-          <div className="mt-3 flex flex-col gap-2 md:flex-row md:items-end md:justify-between max-md:mt-0 max-md:flex-row max-md:items-center max-md:justify-between">
-            <div>
-              {/* Mobile: titolo compatto. Desktop: kicker + claim + descrizione estesa. */}
-              <div className="text-xl font-bold md:hidden max-md:text-lg">{t("Render Infissi")}</div>
-              <div className="hidden md:block">
-                <div className="text-[11px] font-semibold uppercase tracking-widest opacity-70">
-                  {t("Sostituzione serramenti fotorealistica")}
-                </div>
-                <div className="text-2xl font-bold">
-                  {t("Stessa casa, stessa foto, nuovi infissi")}
-                </div>
-                <div className="mt-1 max-w-2xl text-sm text-white/70">
-                  {t("Guidiamo l'AI a sostituire solo le aperture selezionate, mantenendo ambiente, prospettiva, arredi, luce e formato della foto esattamente coerenti con l'originale.")}
-                </div>
-              </div>
-            </div>
-            <div className="rounded-xl bg-white/10 px-3 py-2 text-xs text-white/80 max-md:shrink-0 max-md:rounded-full max-md:bg-muted max-md:px-2.5 max-md:py-1 max-md:text-[11px] max-md:font-medium max-md:text-muted-foreground">
-              <span className="max-md:hidden">{t("Step {step} / {n}", { step: String(step ?? ""), n: STEP_LABELS.length })}</span>
-              <span className="md:hidden">
-                {t(STEP_LABELS[step - 1])} · {step}/{STEP_LABELS.length}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-4 max-md:mt-2">
-            <Progress value={progressValue} className="h-1.5 bg-white/20 max-md:h-1 max-md:bg-slate-200" />
-            <div className="mt-2 grid grid-cols-7 gap-2 max-md:hidden">
-              {STEP_LABELS.map((label, index) => (
-                <div key={label} className="text-center">
-                  <div
-                    className={cn(
-                      "mx-auto mb-1 h-2 w-2 rounded-full transition-colors",
-                      step >= index + 1 ? "bg-orange-400" : "bg-white/30",
-                    )}
-                  />
-                  <div className={cn("text-[10px] font-semibold", step >= index + 1 ? "text-white" : "text-white/40")}>
-                    {t(label)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <FotoRender
+          anteprima={originale}
+          meta={photoMeta}
+          titolo={t("Foto degli infissi")}
+          suggerimento={t("Frontale, con tutta la finestra e un po' di parete intorno")}
+          onFoto={nuovaFoto}
+          disabled={uploading || fase !== "foto"}
+        />
+      )}
+    >
+      {fase === "foto" && (
+        <>
+          {resumable && !photo && (
+            <RipresaRender
+              photoPath={resumable.photoPath}
+              onRiprendi={() => void resumeSession()}
+              onRicomincia={discardResume}
+            />
+          )}
+          <InizioRender
+            titolo={t("Stessa casa, stessa foto, nuovi infissi")}
+            consigli={[
+              t("Frontale, con tutta la finestra e un po' di parete intorno"),
+              t("Di giorno, con le tende aperte"),
+              t("Muri, arredi e luce restano quelli della foto"),
+            ]}
+            pronto={!!originale}
+            inCorso={uploading}
+            onAvanti={() => void vaiAlleScelte()}
+          />
+        </>
       )}
 
-      <div className="space-y-4 px-4 max-md:space-y-3 max-md:px-0">
-        <RenderCreditGate>{null}</RenderCreditGate>
-        {step === STEP_LABELS.length - 1 && <QualitaRender value={state.qualita_render} onChange={(qualita_render) => setState((old) => ({ ...old, qualita_render }))} disabled={generating} />}
-
-        {step === 1 && resumable && !photo && (
-          <RipresaRender
-            passo={resumable.step}
-            photoPath={resumable.photoPath}
-            onRiprendi={() => void resumeSession()}
-            onRicomincia={discardResume}
+      {fase === "scelte" && (
+        <>
+          <SezioniScelte voci={sezioni} scelta={String(step)} onCambia={vaiSezione} />
+          {step === 2 && (
+            <StepAnalysis
+              analysis={sceneAnalysis}
+              loading={analysisLoading}
+              error={analysisError}
+              onRetry={() => {
+                if (photoPath && sessionId) void startWindowAnalysis(photoPath, sessionId);
+              }}
+              transomChoice={state.traverso}
+              onTransomChange={(v) => setState((current) => ({ ...current, traverso: v }))}
+              onCassonettoStyleChange={overrideOpeningCassonettoStyle}
+            />
+          )}
+          {step === 3 && sceneAnalysis && (
+            <StepTargeting analysis={sceneAnalysis} selectedOpeningIds={selectedOpeningIds} onChange={setSelectedOpeningIds} />
+          )}
+          {step === 4 && <StepInfisso state={state} setState={setState} />}
+          {step === 5 && <StepFiniture state={state} setState={setState} />}
+          {step === 6 && (
+            <StepAccessori state={state} setState={setState} sceneAnalysis={sceneAnalysis} selectedOpeningIds={selectedOpeningIds} />
+          )}
+          {step === 7 && (
+            <>
+              <QualitaRender value={state.qualita_render} onChange={(qualita_render) => setState((old) => ({ ...old, qualita_render }))} />
+              <RiepilogoScelte righe={riepilogoInfissi(state, sceneAnalysis, selectedOpeningIds, t)} onVai={vaiSezione} />
+              <div className="space-y-1.5">
+                <Label htmlFor="note-render">{t("Note per il render")}</Label>
+                <Textarea
+                  id="note-render"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder={t("Es. tende e radiatore identici, profilo minimal…")}
+                  className="min-h-[88px]"
+                />
+              </div>
+              <RenderCrmLinker {...contatto} />
+            </>
+          )}
+          <PiedeScelte
+            onIndietro={() => (step === 2 ? setStep(1) : vaiSezione(sezioni.slice(0, step - 2).filter((v) => !v.bloccata).at(-1)?.id ?? "2"))}
+            avanti={prossima && { nome: prossima.nome, onClick: () => vaiSezione(prossima.id) }}
+            onGenera={() => genera(false)}
+            inCorso={generating}
+            motivo={motivo}
           />
-        )}
+        </>
+      )}
 
-        {step === 1 && (
-          <StepPhoto
-            preview={photoPreview}
-            meta={photoMeta}
-            onFile={handleFileChange}
-            onNext={goNext}
-            uploading={uploading}
-            fileRef={fileRef}
-          />
-        )}
-
-        {step === 2 && (
-          <StepAnalysis
-            analysis={sceneAnalysis}
-            loading={analysisLoading}
-            error={analysisError}
-            onBack={goBack}
-            onNext={goNext}
-            nextDisabled={!canGoNextFromStep(2)}
-            onRetry={() => {
-              if (photoPath && sessionId) {
-                void startWindowAnalysis(photoPath, sessionId);
-              }
-            }}
-            transomChoice={state.traverso}
-            onTransomChange={(v) => setState((current) => ({ ...current, traverso: v }))}
-            onCassonettoStyleChange={overrideOpeningCassonettoStyle}
-          />
-        )}
-
-        {step === 3 && sceneAnalysis && (
-          <StepTargeting
-            analysis={sceneAnalysis}
-            selectedOpeningIds={selectedOpeningIds}
-            onChange={setSelectedOpeningIds}
-            onBack={goBack}
-            onNext={goNext}
-          />
-        )}
-
-        {step === 4 && (
-          <StepInfisso
-            state={state}
-            setState={setState}
-            onBack={goBack}
-            onNext={goNext}
-            nextDisabled={!canGoNextFromStep(4)}
-          />
-        )}
-
-        {step === 5 && (
-          <StepFiniture
-            state={state}
-            setState={setState}
-            onBack={goBack}
-            onNext={goNext}
-            nextDisabled={!canGoNextFromStep(5)}
-          />
-        )}
-
-        {step === 6 && (
-          <StepAccessori
-            state={state}
-            setState={setState}
-            notes={notes}
-            onNotesChange={setNotes}
-            sceneAnalysis={sceneAnalysis}
-            selectedOpeningIds={selectedOpeningIds}
-            onBack={goBack}
-            onNext={goNext}
-          />
-        )}
-
-        {step === 7 && (
-          <StepRender
-            traverso={state.traverso}
-            preview={renderPreview}
-            originalSignedUrl={originalSignedUrl}
-            localPreview={photoPreview}
-            resultUrl={resultUrl}
-            generating={generating}
-            elapsedSec={elapsedSec}
-            serverStage={serverStage}
-            error={generateError}
-            contactId={contactId}
-            opportunityId={opportunityId}
-            notes={notes}
-            onContactChange={setContactId}
-            onOpportunityChange={setOpportunityId}
-            onNotesChange={setNotes}
-            onGenerate={startRender}
-            onRetry={startRender}
-            onReset={reset}
-            onBack={goBack}
-            onDownload={downloadResult}
-            downloading={downloading}
-            onCreateQuote={() => {
-              const qs = new URLSearchParams();
-              if (contactId) qs.set("contact_id", contactId);
-              // Ponte render→preventivo: il preventivo nasce già col render
-              // allegato (pagina "Anteprima render AI" nel PDF finale).
-              if (resultUrl) qs.set("render_url", resultUrl);
-              if (sessionId) qs.set("render_session_id", sessionId);
-              navigate(`/azienda/marketing/preventivi/nuovo${qs.toString() ? `?${qs}` : ""}`);
-            }}
-          />
-        )}
-      </div>
-    </div>
+      {fase === "render" && (
+        <>
+          {generating && (
+            <RenderProcessingCard
+              elapsedSec={elapsedSec}
+              serverStage={serverStage}
+              accent="orange"
+              subjectLabel={t("L'AI sostituisce gli infissi mantenendo l'ambiente originale")}
+              tips={[
+                t("L'AI individua le aperture target e preserva intatti gli elementi non selezionati."),
+                t("Più la foto è frontale e ben illuminata, più il render risulterà fedele."),
+                t("Una volta pronto, potrai confrontare prima/dopo e collegare il render al CRM."),
+              ]}
+            />
+          )}
+          {generateError && !generating && (
+            <ErroreRender
+              titolo={resultUrl ? t("Correzione non riuscita: il render di prima è rimasto") : undefined}
+              messaggio={generateError}
+              onRiprova={rigenera}
+              onScelte={() => vaiSezione("7")}
+            />
+          )}
+          {resultUrl && !generating && (
+            <AzioniRisultato
+              prima={originalSignedUrl ?? photoPreview}
+              dopo={resultUrl}
+              nome="render-infissi"
+              titolo={t("Render Infissi")}
+              contatto={contatto}
+              sessioneInfissi={sessionId}
+              dopoErrore={!!generateError}
+              onNuovo={reset}
+            >
+              {/* La nota corregge il render appena fatto, non riparte da zero: la prima correzione entro 10 minuti è inclusa. */}
+              <RenderResultRefinementPanel
+                compatto
+                config={renderPreview}
+                noteValue={notes}
+                onNoteChange={setNotes}
+                onEditChoices={() => vaiSezione("7")}
+                onRegenerate={rigenera}
+                regenerateLabel={scelteCambiate ? t("Genera variante") : t("Correggi questo render")}
+                regenerateNote={scelteCambiate
+                  ? t("Hai cambiato le scelte: si genera un render nuovo e si usa un credito.")
+                  : t("La prima correzione entro 10 minuti è inclusa.")}
+              />
+            </AzioniRisultato>
+          )}
+        </>
+      )}
+    </GuscioRender>
   );
+}
+
+/** Il riepilogo con le stesse parole dei pulsanti: prima erano regole del prompt, in inglese. */
+function riepilogoInfissi(s: WizardState, analisi: WindowSceneAnalysis | null, aperture: string[], t: (frase: string) => string): RigaRiepilogo[] {
+  const nome = (opzioni: readonly { id: string; label: string }[], id: string) => { const o = opzioni.find((x) => x.id === id); return o ? t(o.label) : null; };
+  const unisci = (...parti: (string | null | undefined | false)[]) => parti.filter(Boolean).join(" · ") || null;
+  const scelte = analisi?.openings.filter((o) => aperture.includes(o.id)) ?? [];
+  const dueAnte = s.tipo === "F2A" || s.tipo === "PF2A";
+  return [
+    { sezione: "3", nome: t("Aperture"), valore: unisci(scelte.map((o) => o.label).join(", ")) },
+    { sezione: "4", nome: t("Infisso"), valore: unisci(nome(WIZARD_TIPI, s.tipo), nome(WIZARD_PROFILI, s.profilo), dueAnte && s.nodo !== "simmetrico" && nome(WIZARD_NODO_OPTIONS, s.nodo ?? "")) ?? t("Da scegliere") },
+    { sezione: "5", nome: t("Colore"), valore: getColorById(s.coloreInfisso)?.nome ?? t("Da scegliere") },
+    { sezione: "5", nome: t("Maniglia"), valore: unisci(nome(WIZARD_HANDLE_TYPES, s.tipoManiglia), WIZARD_HW_COLORS.find((h) => h.id === s.coloreHw)?.nome) },
+    { sezione: "6", nome: t("Cassonetto"), valore: s.cass ? nome(WIZARD_CASS_MATERIALI, s.cassMat) : null },
+    { sezione: "6", nome: t("Tapparella"), valore: s.tapp === "no" ? null : nome(WIZARD_TAPP_OPTIONS, s.tapp) },
+    { sezione: "6", nome: t("Cerniere"), valore: nome(WIZARD_CERNIERE_OPTIONS, s.cerniere ?? "") },
+  ];
 }
 
 /**
@@ -1319,23 +1194,12 @@ export default function RenderNewV2() {
  * elenco — miniatura della foto, passo, «Riprendi» e una X per ricominciare
  * (toglie solo il promemoria: la sessione resta nella galleria).
  */
-function RipresaRender({
-  passo,
-  photoPath,
-  onRiprendi,
-  onRicomincia,
-}: {
-  passo: number;
-  photoPath: string;
-  onRiprendi: () => void;
-  onRicomincia: () => void;
-}) {
+function RipresaRender({ photoPath, onRiprendi, onRicomincia }: { photoPath: string; onRiprendi: () => void; onRicomincia: () => void }) {
   const t = useT();
-  const isMobile = useIsMobile();
   const [miniatura, setMiniatura] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isMobile || !photoPath) return;
+    if (!photoPath) return;
     let attivo = true;
     void supabase.storage
       .from("render-originals")
@@ -1346,189 +1210,21 @@ function RipresaRender({
     return () => {
       attivo = false;
     };
-  }, [isMobile, photoPath]);
+  }, [photoPath]);
 
   return (
-    <Card className="border-orange-300 bg-orange-50 max-md:border-slate-200 max-md:bg-card">
-      <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between max-md:flex-row max-md:items-center max-md:gap-2.5 max-md:p-2">
-        {isMobile && (
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-orange-100 text-orange-600">
-            {miniatura ? (
-              <img src={miniatura} alt="" className="h-full w-full object-cover" />
-            ) : (
-              <History className="h-5 w-5" />
-            )}
-          </div>
-        )}
-        <div className="text-sm max-md:min-w-0 max-md:flex-1">
-          <div className="font-semibold max-md:truncate max-md:text-[13px]">
-            <span className="max-md:hidden">{t("Hai un render lasciato a metà")}</span>
-            <span className="md:hidden">{t("Render a metà")}</span>
-          </div>
-          <div className="text-muted-foreground max-md:text-[11px]">
-            <span className="max-md:hidden">{t("Foto e scelte sono salvate (step {passo} di 7). Vuoi riprendere da dove eri?", { passo: String(passo ?? "") })}</span>
-            <span className="md:hidden">{t("Passo {passo} di 7", { passo: String(passo ?? "") })}</span>
-          </div>
-        </div>
-        <div className="flex shrink-0 gap-2 max-md:items-center max-md:gap-0.5">
-          <Button
-            size="sm"
-            // Telefono: scuro come gli «Avanti» del wizard; l'arancio resta alla foto e al render.
-            className="max-md:h-9 max-md:bg-slate-800 max-md:px-3.5 max-md:text-[13px] max-md:hover:bg-slate-700"
-            onClick={onRiprendi}
-          >
-            {t("Riprendi")}
-          </Button>
-          <Button
-            size="sm"
-            variant={isMobile ? "ghost" : "outline"}
-            className="max-md:h-9 max-md:w-9 max-md:px-0 max-md:text-muted-foreground"
-            onClick={onRicomincia}
-            aria-label={t("Ricomincia da capo")}
-          >
-            <X className="hidden h-4 w-4 max-md:block" />
-            <span className="max-md:hidden">{t("Ricomincia")}</span>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-function StepPhoto({
-  preview,
-  meta,
-  onFile,
-  onNext,
-  uploading,
-  fileRef,
-}: {
-  preview: string | null;
-  meta: WindowPhotoMeta | null;
-  onFile: (file: File | null) => void;
-  onNext: () => void;
-  uploading: boolean;
-  fileRef: React.RefObject<HTMLInputElement>;
-}) {
-  const t = useT();
-  const isMobile = useIsMobile();
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1.15fr_0.85fr] max-md:gap-3">
-      <Card className={cn("overflow-hidden", !preview && "max-md:border-0 max-md:bg-transparent max-md:shadow-none")}>
-        <CardContent className="p-0">
-          {preview ? (
-            <div className="relative">
-              <img loading="lazy" src={preview} alt={t("Anteprima foto")} className="block max-h-[520px] w-full object-contain bg-slate-100" />
-              {/* Telefono: una pastiglia leggera sulla foto invece del bottone pieno. */}
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                className="absolute right-3 top-3 max-md:right-2 max-md:top-2 max-md:h-8 max-md:gap-1.5 max-md:rounded-full max-md:bg-black/55 max-md:px-3 max-md:text-[13px] max-md:text-white max-md:backdrop-blur-sm max-md:hover:bg-black/65"
-                onClick={() => onFile(null)}
-              >
-                <Camera className="hidden h-3.5 w-3.5 max-md:block" />
-                {t("Cambia foto")}
-              </Button>
-              {meta && (
-                <div className="absolute bottom-3 left-3 rounded-lg bg-black/70 px-3 py-1.5 text-xs text-white max-md:hidden">
-                  {meta.width}×{meta.height} · {ORIENTAMENTO_IT[meta.orientation] ? t(ORIENTAMENTO_IT[meta.orientation]) : meta.orientation}
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              // Telefono: tutta l'area è il pulsante (niente bottone finto dentro),
-              // alta quasi quanto la foto che la sostituirà, fino a sopra la
-              // barra in basso. Il tratteggio va forzato: una regola globale
-              // (index.css) rimette border-style: solid su ogni <button>.
-              className="flex min-h-[360px] w-full flex-col items-center justify-center gap-4 border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-12 transition hover:border-orange-400 hover:bg-orange-50 max-md:h-[clamp(300px,calc(100dvh-20rem),460px)] max-md:min-h-0 max-md:gap-3 max-md:rounded-2xl max-md:!border-dashed max-md:border-orange-300 max-md:bg-orange-50/60 max-md:px-4 max-md:py-8 max-md:active:bg-orange-100/70"
-            >
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-orange-500/15 text-orange-500 max-md:h-14 max-md:w-14 max-md:bg-white max-md:shadow-sm">
-                <Camera className="h-7 w-7 max-md:h-6 max-md:w-6" />
-              </div>
-              <div className="space-y-1 text-center">
-                <div className="text-lg font-bold max-md:text-sm max-md:font-semibold">
-                  <span className="max-md:hidden">{t("Carica la foto reale dell'ambiente")}</span>
-                  <span className="md:hidden">{t("Scatta o scegli una foto")}</span>
-                </div>
-                {/* Telefono: niente spiegazione né limiti del file (se serve lo dice l'avviso). */}
-                <div className="text-sm text-muted-foreground max-md:hidden">
-                  {t("L'obiettivo è sostituire solo gli infissi visibili mantenendo identico tutto il resto.")}
-                </div>
-                <div className="text-[11px] text-muted-foreground md:hidden">{t("Frontale, ben illuminata, con tutta la finestra")}</div>
-                {/* v8.6.33 — Hint preventivo formato/dimensione: evita di scoprire i limiti DOPO la selezione del file. */}
-                <div className="pt-2 text-xs text-muted-foreground max-md:hidden">
-                  {t("JPG o PNG · max 20 MB · idealmente sotto i 5 MB per analisi più veloce")}
-                </div>
-              </div>
-              <div className="rounded-lg bg-orange-500 px-5 py-2 text-sm font-semibold text-white max-md:hidden">
-                <Upload className="mr-2 inline h-4 w-4" />
-                {t("Sfoglia file")}
-              </div>
-            </button>
-          )}
-
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            // Niente capture="environment": sul telefono costringeva alla fotocamera
-            // (su Android non si poteva scegliere una foto già fatta); senza, il
-            // telefono chiede «Scatta foto» o «Galleria».
-            className="hidden"
-            onChange={(event) => onFile(event.target.files?.[0] ?? null)}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Telefono: dei consigli resta solo il pulsante «Analizza ambiente»,
-          e solo quando la foto c'è (prima era un bottone grigio spento). */}
-      {(!isMobile || preview) && (
-      <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-        <CardContent className="space-y-4 p-5 max-md:p-0">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 1")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Foto sorgente")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Più la foto è chiara e leggibile, più il render finale sembrerà una sostituzione reale e non una reinterpretazione AI.")}
-              </p>
-            </div>
-          )}
-
-          {!isMobile && (
-            <div className="space-y-2 text-sm text-muted-foreground">
-              <div>{t("1. Inquadra bene le aperture da modificare.")}</div>
-              <div>{t("2. Evita tagli eccessivi dei bordi del vano finestra.")}</div>
-              <div>{t("3. Mantieni visibili elementi di contorno utili: tende, davanzale, radiatore, cassonetto.")}</div>
-              <div>{t("4. Se la foto è verticale, il render resterà verticale.")}</div>
-            </div>
-          )}
-
-          <Button
-            size="lg"
-            className="w-full gap-2 bg-slate-800 hover:bg-slate-700"
-            disabled={!preview || uploading}
-            onClick={onNext}
-          >
-            {uploading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t("Upload e preparazione…")}
-              </>
-            ) : (
-              <>
-                {t("Analizza ambiente")}
-                <ArrowRight className="h-4 w-4" />
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-      )}
+    <div className="flex items-center gap-2.5 rounded-xl border border-orange-200 bg-orange-50 p-2 dark:border-orange-500/40 dark:bg-orange-500/10">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-orange-100 text-orange-600 dark:bg-orange-500/20">
+        {miniatura ? <img src={miniatura} alt="" className="h-full w-full object-cover" /> : <History className="h-5 w-5" />}
+      </div>
+      <div className="min-w-0 flex-1 text-sm">
+        <div className="truncate font-semibold">{t("Hai un render lasciato a metà")}</div>
+        <div className="truncate text-xs text-muted-foreground">{t("Foto e scelte sono salvate.")}</div>
+      </div>
+      <Button size="sm" variant="outline" onClick={onRiprendi}>{t("Riprendi")}</Button>
+      <Button size="icon" variant="ghost" className="h-9 w-9 shrink-0 text-muted-foreground" onClick={onRicomincia} aria-label={t("Ricomincia da capo")}>
+        <X className="h-4 w-4" />
+      </Button>
     </div>
   );
 }
@@ -1537,9 +1233,6 @@ function StepAnalysis({
   analysis,
   loading,
   error,
-  onBack,
-  onNext,
-  nextDisabled,
   onRetry,
   transomChoice,
   onTransomChange,
@@ -1548,9 +1241,6 @@ function StepAnalysis({
   analysis: WindowSceneAnalysis | null;
   loading: boolean;
   error: string | null;
-  onBack: () => void;
-  onNext: () => void;
-  nextDisabled: boolean;
   onRetry?: () => void;
   // v8.6.17 — Decisione traverso inline (se rilevato in foto)
   transomChoice?: WizardTraverso;
@@ -1561,43 +1251,7 @@ function StepAnalysis({
   const t = useT();
   const openings = analysis?.openings ?? [];
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="p-5 max-md:p-3">
-          {/* Telefono: titolo e badge li dice già la testata; «Rianalizza» sta accanto ai numeri. */}
-          <div className="flex items-start justify-between gap-4 max-md:hidden">
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600 max-md:hidden">{t("Step 2")}</div>
-              <h2 className="mt-1 text-xl font-bold max-md:hidden">{t("Analisi ambiente esistente")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground max-md:hidden">
-                {t("Leggiamo la scena per capire aperture visibili, accessori esistenti e punti da preservare.")}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {/* v8.6.11 — Pulsante "Rianalizza" sempre disponibile.
-                  Utile se la classificazione AI e' sbagliata (es. detecta
-                  "scorrevole 2 ante" su una portafinestra battente 3 ante).
-                  Re-invoca l'edge function analyze-window-photo che
-                  sovrascrive foto_analisi nel DB. */}
-              {analysis && !loading && onRetry && (
-                <Button
-                  onClick={onRetry}
-                  variant="outline"
-                  size="sm"
-                  aria-label={t("Rianalizza")}
-                  className="gap-1 text-xs max-md:h-9 max-md:w-9 max-md:px-0"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  <span className="max-md:hidden">{t("Rianalizza")}</span>
-                </Button>
-              )}
-              <Badge className="gap-1 bg-slate-900 text-white hover:bg-slate-900 max-md:hidden">
-                <ScanSearch className="h-3.5 w-3.5" />
-                {t("Scene analysis")}
-              </Badge>
-            </div>
-          </div>
-
+    <div className="space-y-5 max-md:space-y-3">
           {loading ? (
             <div className="mt-6 rounded-2xl border border-dashed bg-slate-50 p-8 text-center">
               <Loader2 className="mx-auto h-8 w-8 animate-spin text-orange-500" />
@@ -1609,12 +1263,12 @@ function StepAnalysis({
           ) : analysis ? (
             <div className="mt-5 space-y-4 max-md:mt-0 max-md:space-y-3">
               {error && (
-                <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Analisi AI parziale: abbiamo attivato una fallback analysis per non bloccarti. Dettaglio: {error}", { error: String(error ?? "") })}</div>
+                <div className="rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">{t("Analisi AI parziale: abbiamo attivato una fallback analysis per non bloccarti. Dettaglio: {error}", { error: String(error ?? "") })}</div>
               )}
 
               {/* Telefono: aperture, ambiente e vista su una riga; la luce (testo libero
                   dell'AI) e la lettura della scena restano al computer. */}
-              <div className={cn("grid gap-3 md:grid-cols-4 max-md:gap-2", onRetry ? "max-md:grid-cols-[1fr_1fr_1fr_auto]" : "max-md:grid-cols-3")}>
+              <div className={cn("grid gap-3 grid-cols-2 xl:grid-cols-4 max-md:gap-2", onRetry ? "max-md:grid-cols-[1fr_1fr_1fr_auto]" : "max-md:grid-cols-3")}>
                 <MetricCard label={t("Aperture visibili")} labelBreve={t("Aperture")} value={String(analysis.estimatedOpeningsVisible)} />
                 <MetricCard
                   label={t("Ambiente percepito")}
@@ -1648,7 +1302,7 @@ function StepAnalysis({
                 </div>
               </div>
 
-              <div className="grid gap-3 lg:grid-cols-2 max-md:gap-2">
+              <div className="grid gap-3 xl:grid-cols-2 max-md:gap-2">
                 {openings.map((opening) => (
                   <Card key={opening.id} className="border-slate-200">
                     <CardContent className="space-y-3 p-4 max-md:space-y-2 max-md:p-3">
@@ -1800,20 +1454,13 @@ function StepAnalysis({
                     {t("Riprova analisi")}
                   </Button>
                 )}
-                <Button onClick={onBack} variant="outline">
-                  {t("Cambia foto")}
-                </Button>
               </div>
             </div>
           ) : (
             <div className="mt-6 rounded-2xl border border-dashed bg-slate-50 p-8 text-center text-sm text-muted-foreground">
-              {t("In attesa di una foto da analizzare. Torna al primo step per caricarla.")}
+              {t("In attesa di una foto da analizzare. Torna alla foto per caricarla.")}
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      <NavButtons onBack={onBack} onNext={onNext} nextDisabled={nextDisabled} nextLabel={t("Scegli aperture target")} />
     </div>
   );
 }
@@ -1822,17 +1469,12 @@ function StepTargeting({
   analysis,
   selectedOpeningIds,
   onChange,
-  onBack,
-  onNext,
 }: {
   analysis: WindowSceneAnalysis;
   selectedOpeningIds: string[];
   onChange: (ids: string[]) => void;
-  onBack: () => void;
-  onNext: () => void;
 }) {
   const t = useT();
-  const isMobile = useIsMobile();
   const allIds = analysis.openings.map((opening) => opening.id);
   const allSelected = selectedOpeningIds.length === allIds.length;
 
@@ -1852,25 +1494,13 @@ function StepTargeting({
   };
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-5 p-5 max-md:space-y-3 max-md:p-3">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 3")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Quali aperture vuoi modificare?")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Se nella foto ci sono più infissi, decidiamo con precisione quali sostituire e quali lasciare identici.")}
-              </p>
-            </div>
-          )}
-
+    <div className="space-y-5 max-md:space-y-3">
           {/* Telefono: le due scelte affiancate, con le etichette corte. */}
           <div className="flex flex-wrap gap-2 max-md:flex-nowrap">
             <Button
               type="button"
-              variant={allSelected ? "default" : "outline"}
-              className={cn(allSelected && "bg-slate-800 hover:bg-slate-700", "max-md:flex-1 max-md:px-2 max-md:text-[13px]")}
+              variant={allSelected ? "scelta" : "outline"}
+              className={"max-md:flex-1 max-md:px-2 max-md:text-[13px]"}
               onClick={() => onChange(allIds)}
             >
               <span className="max-md:hidden">{t("Applica a tutte le aperture visibili")}</span>
@@ -1882,7 +1512,7 @@ function StepTargeting({
             </Button>
           </div>
 
-          <div className="grid gap-3 lg:grid-cols-2 max-md:gap-2">
+          <div className="grid gap-3 xl:grid-cols-2 max-md:gap-2">
             {analysis.openings.map((opening) => {
               const checked = selectedOpeningIds.includes(opening.id);
               return (
@@ -1927,10 +1557,6 @@ function StepTargeting({
               );
             })}
           </div>
-        </CardContent>
-      </Card>
-
-      <NavButtons onBack={onBack} onNext={onNext} nextDisabled={selectedOpeningIds.length === 0} nextLabel={t("Configura il nuovo infisso")} />
     </div>
   );
 }
@@ -1938,35 +1564,16 @@ function StepTargeting({
 function StepInfisso({
   state,
   setState,
-  onBack,
-  onNext,
-  nextDisabled,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
-  onBack: () => void;
-  onNext: () => void;
-  nextDisabled: boolean;
 }) {
   const t = useT();
-  const isMobile = useIsMobile();
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-5 p-5 max-md:space-y-3 max-md:p-3">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 4")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Nuovo infisso")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Definiamo tipologia, materiale e famiglia di profilo del serramento da installare.")}
-              </p>
-            </div>
-          )}
-
+    <div className="space-y-5 max-md:space-y-3">
           <div>
             <SectionTitle primo>{t("Tipologia apertura")}</SectionTitle>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 max-md:grid-cols-2 max-md:gap-2">
+            <div className="grid gap-3 grid-cols-2 max-md:grid-cols-2 max-md:gap-2">
               {WIZARD_TIPI.map((option) => (
                 <ChoiceCard
                   key={option.id}
@@ -1992,7 +1599,7 @@ function StepInfisso({
                 onChange={profilo => setState(current => ({ ...current, profilo: profilo as WizardProfilo }))}
               />
             </div>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 max-md:grid-cols-2 max-md:gap-2">
+            <div className="grid gap-3 grid-cols-2 xl:grid-cols-3 max-md:gap-2">
               {WIZARD_PROFILI.map((option) => (
                 <ChoiceCard
                   key={option.id}
@@ -2032,10 +1639,6 @@ function StepInfisso({
               </div>
             </div>
           )}
-        </CardContent>
-      </Card>
-
-      <NavButtons onBack={onBack} onNext={onNext} nextDisabled={nextDisabled} nextLabel={t("Definisci finiture")} />
     </div>
   );
 }
@@ -2043,18 +1646,11 @@ function StepInfisso({
 function StepFiniture({
   state,
   setState,
-  onBack,
-  onNext,
-  nextDisabled,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
-  onBack: () => void;
-  onNext: () => void;
-  nextDisabled: boolean;
 }) {
   const t = useT();
-  const isMobile = useIsMobile();
   const [tab, setTab] = useState<"ral" | "legno">("ral");
   // v8.3 — colorList rimosso: la griglia colori ora usa getRalsByFamily / WIZARD_LEGNO direttamente.
   const handleOptions = useMemo(
@@ -2074,19 +1670,7 @@ function StepFiniture({
   }, [handleOptions, setState, state.tipoManiglia]);
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-5 p-5 max-md:space-y-3 max-md:p-3">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 5")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Finiture e ferramenta")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Colore telaio, effetto legno e finitura maniglie devono essere coerenti con il posizionamento premium del render.")}
-              </p>
-            </div>
-          )}
-
+    <div className="space-y-5 max-md:space-y-3">
           <div>
             <SectionTitle primo>{t("Finitura telaio")}</SectionTitle>
             <div className="mb-3 flex overflow-hidden rounded-lg border">
@@ -2124,7 +1708,7 @@ function StepFiniture({
                         {t(RAL_FAMILY_LABELS[family as RalFamily])}
                       </div>
                       {/* Telefono: quattro campioni per riga (erano due quadrati da 160px: 5.461px di pagina). */}
-                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 max-sm:grid-cols-4 max-sm:gap-1.5">
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5 max-sm:grid-cols-4 max-sm:gap-1.5">
                         {colors.map((c) => (
                           <ColorSwatch
                             key={c.id}
@@ -2139,7 +1723,7 @@ function StepFiniture({
                 })}
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 max-sm:grid-cols-4 max-sm:gap-1.5">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-5 max-sm:grid-cols-4 max-sm:gap-1.5">
                 {WIZARD_LEGNO.map((c) => (
                   <ColorSwatch
                     key={c.id}
@@ -2159,11 +1743,11 @@ function StepFiniture({
                 potrebbe non essere appropriata per un battente puro. */}
             {state.tipoManiglia === "dk_vasistas" && state.tipo !== "" &&
               !["F1A", "F2A"].includes(state.tipo) && (
-              <div className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2 text-xs text-amber-900">
+              <div className="mb-3 rounded-xl border border-orange-300 bg-orange-50 px-4 py-2 text-xs text-orange-900">
                 {t("⚠️ La maniglia")} <strong>DK Vasistas</strong> {t("è cilindrica e tipica delle finestre")} <em>anta-ribalta</em> {t("(Dreh-Kipp). Verifica che il serramento target sia anta-ribalta; per battente puro o portafinestra usa una maniglia standard.")}
               </div>
             )}
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 max-md:gap-2">
+            <div className="grid gap-3 xl:grid-cols-2 max-md:gap-2">
               {handleOptions.map((handleType) => {
                 // v8.3 — foto reale della maniglia se disponibile, altrimenti SVG fallback.
                 const opt = handleType as typeof handleType & { referenceImage?: string | null };
@@ -2205,7 +1789,7 @@ function StepFiniture({
                       <div className="text-sm font-semibold max-md:text-[13px]">{t(handleType.label)}</div>
                       <div className="mt-1 text-xs text-muted-foreground max-md:mt-0.5 max-md:line-clamp-1 max-md:text-[11px]">{t(handleType.desc)}</div>
                       {!previewUrl && (
-                        <div className="mt-1 text-[10px] italic text-amber-600 max-md:hidden">{t("Anteprima generica")}</div>
+                        <div className="mt-1 text-[10px] italic text-orange-600 max-md:hidden">{t("Anteprima generica")}</div>
                       )}
                     </div>
                   </button>
@@ -2217,7 +1801,7 @@ function StepFiniture({
           <div>
             <SectionTitle>{t("Finitura maniglie e cerniere")}</SectionTitle>
             {/* Telefono: tre per riga, colore e nome (la frase uguale su ogni scheda resta al computer). */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 max-sm:grid-cols-3 max-sm:gap-2">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 max-sm:grid-cols-3 max-sm:gap-2">
               {WIZARD_HW_COLORS.map((hardware) => (
                 <button
                   key={hardware.id}
@@ -2237,10 +1821,6 @@ function StepFiniture({
               ))}
             </div>
           </div>
-        </CardContent>
-      </Card>
-
-      <NavButtons onBack={onBack} onNext={onNext} nextDisabled={nextDisabled} nextLabel={t("Accessori e regole")} />
     </div>
   );
 }
@@ -2248,24 +1828,15 @@ function StepFiniture({
 function StepAccessori({
   state,
   setState,
-  notes,
-  onNotesChange,
   sceneAnalysis,
   selectedOpeningIds,
-  onBack,
-  onNext,
 }: {
   state: WizardState;
   setState: React.Dispatch<React.SetStateAction<WizardState>>;
-  notes: string;
-  onNotesChange: (value: string) => void;
   sceneAnalysis: WindowSceneAnalysis | null;
   selectedOpeningIds: string[];
-  onBack: () => void;
-  onNext: () => void;
 }) {
   const t = useT();
-  const isMobile = useIsMobile();
   const targetOpenings = sceneAnalysis?.openings.filter((opening) => selectedOpeningIds.includes(opening.id)) ?? [];
   const hasVisibleManualBelt = targetOpenings.some((opening) => opening.hasBelt || opening.hasBeltBox);
   const hasNoVisibleCurtain = targetOpenings.some((opening) =>
@@ -2278,19 +1849,7 @@ function StepAccessori({
   const infissoColor = getColorById(state.coloreInfisso);
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardContent className="space-y-5 p-5 max-md:space-y-3 max-md:p-3">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 6")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Oscuranti, accessori e dettagli")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Qui definiamo cassonetti, tapparelle e note libere che influenzeranno le regole di sostituzione.")}
-              </p>
-            </div>
-          )}
-
+    <div className="space-y-5 max-md:space-y-3">
           <div className="space-y-3">
             <SectionTitle primo>{t("Cassonetto")}</SectionTitle>
             <button
@@ -2306,13 +1865,13 @@ function StepAccessori({
               <div>
                 <div className="font-semibold max-md:text-[13px]">{t("Sostituisci il cassonetto")}</div>
                 <div className="mt-1 text-sm text-muted-foreground max-md:hidden">
-                  {t("Il prompt tratterà il cassonetto come elemento separato dal serramento.")}
+                  {t("Cambia anche il cassonetto sopra l'infisso.")}
                 </div>
               </div>
             </button>
 
             {state.cass && (
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 max-md:grid-cols-2 max-md:gap-2">
+              <div className="grid gap-3 grid-cols-2 max-md:grid-cols-2 max-md:gap-2">
                 {WIZARD_CASS_MATERIALI.map((option) => (
                   <ChoiceCard
                     key={option.id}
@@ -2487,7 +2046,7 @@ function StepAccessori({
           {isDoorWindow && (
             <div className="space-y-3">
               <SectionTitle>{t("Traverso portafinestra")}</SectionTitle>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4 max-md:grid-cols-2 max-md:gap-2">
+              <div className="grid gap-3 grid-cols-2 max-md:grid-cols-2 max-md:gap-2">
                 {WIZARD_TRAVERSO_OPTIONS.map((option) => (
                   <ChoiceCard
                     key={option.id}
@@ -2507,356 +2066,10 @@ function StepAccessori({
           )}
 
           {hasCompositionChange && (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <div className="rounded-2xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-900">
               {t("Hai scelto una composizione diversa dalla foto: il render cambierà solo ante e vetri del serramento, mantenendo foro murario, soglia, pareti e contesto invariati.")}
             </div>
           )}
-
-          <div className="space-y-3">
-            <SectionTitle>{t("Note operative per l'AI")}</SectionTitle>
-            <Textarea
-              value={notes}
-              onChange={(event) => onNotesChange(event.target.value)}
-              placeholder={isMobile
-                ? t("Es. tende e radiatore identici, profilo minimal…")
-                : t("Esempio: mantieni tende e radiatore identici, resa molto fotorealistica, profilo minimal ma senza cambiare il vano esistente.")}
-              // Telefono: segnaposto corto, a 13px come il resto del testo.
-              className="min-h-[120px] max-md:min-h-[88px] max-md:placeholder:text-[13px]"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <NavButtons onBack={onBack} onNext={onNext} nextDisabled={false} nextLabel={t("Riepilogo e genera")} nextIcon={<Wand2 className="h-4 w-4" />} nextAccent />
-    </div>
-  );
-}
-
-function StepRender({
-  traverso,
-  preview,
-  originalSignedUrl,
-  localPreview,
-  resultUrl,
-  generating,
-  elapsedSec,
-  serverStage,
-  error,
-  contactId,
-  opportunityId,
-  notes,
-  onContactChange,
-  onOpportunityChange,
-  onNotesChange,
-  onGenerate,
-  onRetry,
-  onReset,
-  onBack,
-  onDownload,
-  onCreateQuote,
-  downloading,
-}: {
-  traverso: WizardState["traverso"];
-  preview: WindowRenderConfig | null;
-  originalSignedUrl: string | null;
-  localPreview: string | null;
-  resultUrl: string | null;
-  generating: boolean;
-  elapsedSec: number;
-  serverStage: string | null;
-  error: string | null;
-  contactId: string | null;
-  opportunityId: string | null;
-  notes: string;
-  onContactChange: (id: string | null) => void;
-  onOpportunityChange: (id: string | null) => void;
-  onNotesChange: (value: string) => void;
-  onGenerate: (opts?: { refine?: boolean }) => void;
-  onRetry: () => void;
-  onReset: () => void;
-  onBack: () => void;
-  onDownload: () => void;
-  onCreateQuote: () => void;
-  downloading?: boolean;
-}) {
-  const t = useT();
-  const isMobile = useIsMobile();
-  // Telefono: con il render in corso o pronto il riepilogo lascia la schermata
-  // al risultato (prima bisognava scorrerlo per arrivare all'immagine).
-  const mostraRiepilogo = !(isMobile && (generating || resultUrl));
-  const collegaCrm = (
-    <Card>
-      <CardContent className="p-2">
-        <RenderCrmLinker
-          contactId={contactId}
-          opportunityId={opportunityId}
-          onContactChange={onContactChange}
-          onOpportunityChange={onOpportunityChange}
-        />
-      </CardContent>
-    </Card>
-  );
-  const creaPreventivo = (
-    <Button
-      onClick={onCreateQuote}
-      disabled={!contactId}
-      size="lg"
-      className="w-full gap-2 bg-emerald-600 hover:bg-emerald-700"
-    >
-      <FileText className="h-4 w-4" />
-      {contactId ? t("Crea preventivo da questo render") : t("Collega un contatto per creare il preventivo")}
-    </Button>
-  );
-
-  return (
-    <div className="space-y-4 max-md:space-y-3">
-      {mostraRiepilogo && (
-      <Card>
-        <CardContent className="space-y-5 p-5 max-md:space-y-3 max-md:p-3">
-          {!isMobile && (
-            <div>
-              <div className="text-xs font-semibold uppercase tracking-[0.16em] text-orange-600">{t("Step 7")}</div>
-              <h2 className="mt-1 text-xl font-bold">{t("Riepilogo finale e generazione")}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {t("Controlliamo target, specifiche e regole di sostituzione prima di lanciare il render.")}
-              </p>
-            </div>
-          )}
-
-          {/* Telefono: un riepilogo in italiano (apertura, tipo, materiale, colore).
-              Le regole del prompt e gli elementi da preservare — testo tecnico,
-              in inglese — restano al computer. */}
-          {preview ? (
-            <div className="grid gap-4 xl:grid-cols-[1.1fr_0.9fr] max-md:gap-0">
-              <Card className="border-slate-200 max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-                <CardContent className="space-y-4 p-4 max-md:space-y-2 max-md:p-0">
-                  <div className="text-sm font-semibold max-md:hidden">{t("Scope render")}</div>
-                  <div className="flex flex-wrap gap-2 max-md:hidden">
-                    {preview.target_selection.targetLabels.map((label) => (
-                      <Badge key={label} className="bg-slate-800 text-white hover:bg-slate-800">{t("Apertura {label}", { label: String(label ?? "") })}</Badge>
-                    ))}
-                    {preview.target_selection.preservedOpeningIds.map((label) => (
-                      <Badge key={label} variant="outline">{t("Apertura {label} invariata", { label: String(label ?? "") })}</Badge>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="text-sm font-semibold max-md:text-[13px]">
-                      <span className="max-md:hidden">{t("Specifiche tecniche")}</span>
-                      <span className="md:hidden">{t("Riepilogo")}</span>
-                    </div>
-                    {preview.technical_specification.map((spec) => (
-                      <div key={spec.openingId} className="rounded-xl border bg-slate-50 p-3 text-sm max-md:rounded-lg max-md:px-3 max-md:py-2.5">
-                        <div className="font-semibold max-md:text-[13px]">{t("Apertura {openingLabel} · {desiredOpeningType}", { openingLabel: String(spec.openingLabel ?? ""), desiredOpeningType: spec.desiredOpeningType.replace(/_/g, " ") })}</div>
-                        <div className="mt-1 text-muted-foreground max-md:mt-0.5 max-md:text-[11px]">
-                          {/* Materiale e profilo spesso coincidono («pvc · pvc»): una volta sola, col nome del catalogo. */}
-                          {[...new Set([spec.material, spec.profileId])]
-                            .map((id) => { const etichetta = WIZARD_PROFILI.find((profilo) => profilo.id === id)?.label; return etichetta ? t(etichetta) : id; })
-                            .join(" · ")} · {spec.finish.mode === "legno"
-                            ? t("{name} effetto legno", { name: String(spec.finish.name ?? "") })
-                            : isMobile
-                              // Telefono: basta il nome; il codice è quello del catalogo, non un RAL.
-                              ? spec.finish.name
-                              : `${spec.finish.name}${spec.finish.ral ? ` (RAL ${spec.finish.ral})` : ""}`}
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-2 max-md:hidden">
-                          <MiniBadge text={t("maniglia {tipo}", { tipo: spec.handleStyle.replace(/_/g, " ") })} />
-                          <MiniBadge text={`hardware ${spec.handleFinish}`} />
-                          {spec.hingeMode === "hidden" && <MiniBadge text={t("cerniere a scomparsa")} />}
-                          {spec.hingeMode === "visible" && <MiniBadge text={t("{n} cerniere per anta", { n: spec.hingesPerSash })} />}
-                          {spec.hingeMode === "visible" && <MiniBadge text={t("cerniere uniformi come maniglia")} />}
-                          {spec.compositionChange && <MiniBadge text={t("composizione aggiornata")} intent="warning" />}
-                          {spec.transomRule && <MiniBadge text={t("traverso {tipo}", { tipo: (() => { const etichetta = WIZARD_TRAVERSO_OPTIONS.find((option) => option.id === traverso)?.label; return etichetta ? t(etichetta) : traverso; })() })} />}
-                          {spec.cassonetto.replace && <MiniBadge text={t("cassonetto {colore}", { colore: spec.cassonetto.colorLabel ?? "" }).trim()} />}
-                          {spec.cassonetto.replace && <MiniBadge text={t("ingombro cassonetto come esistente")} />}
-                          {spec.shutter.replace && <MiniBadge text={spec.shutter.isMotorized ? t("tapparella motorizzata") : t("tapparella nuova")} />}
-                          {spec.shutter.electricButton?.install && <MiniBadge text={t("pulsante elettrico coerente")} />}
-                          {spec.shutter.replace && spec.shutter.visibilityState === "fully_raised_hidden" && <MiniBadge text={t("tapparella aperta nascosta nel cassonetto")} />}
-                          {spec.manualControlCleanupRule && <MiniBadge text={t("rimozione totale comando manuale")} intent="warning" />}
-                          {spec.reducedNode && <MiniBadge text={t("profilo ridotto")} />}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="border-slate-200 max-md:hidden">
-                <CardContent className="space-y-4 p-4">
-                  <div className="text-sm font-semibold">{t("Regole di sostituzione")}</div>
-                  <div className="space-y-2 text-sm text-muted-foreground">
-                    {preview.replacement_manifest.removals.length > 0 ? (
-                      preview.replacement_manifest.removals.map((rule) => (
-                        <div key={`${rule.code}-${rule.openingIds.join("-")}`} className="rounded-xl border bg-slate-50 p-3">
-                          <div className="font-medium text-foreground">{rule.summary}</div>
-                          {rule.repairInstruction && <div className="mt-1">{rule.repairInstruction}</div>}
-                        </div>
-                      ))
-                    ) : (
-                      <div className="rounded-xl border bg-slate-50 p-3">
-                        {t("Nessuna rimozione critica oltre alla sostituzione del serramento.")}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="text-sm font-semibold">{t("Elementi da preservare")}</div>
-                  <div className="flex flex-wrap gap-2">
-                    {preview.replacement_manifest.keepExactly.slice(0, 12).map((item) => (
-                      <Badge key={item} variant="outline">{item}</Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-              {t("Completa i passaggi precedenti per costruire un payload render completo.")}
-            </div>
-          )}
-
-          {!resultUrl && !generating && !error && (
-            // Telefono: indietro a icona a sinistra, «Genera render AI» che prende il resto.
-            <div className="flex flex-col gap-3 sm:flex-row max-md:flex-row-reverse max-md:gap-2">
-              <Button size="lg" className="flex-1 gap-2 bg-orange-500 hover:bg-orange-600 max-md:min-w-0" onClick={() => onGenerate()} disabled={!preview}>
-                <Sparkles className="h-4 w-4" />
-                {t("Genera render AI")}
-              </Button>
-              <Button size="lg" variant="outline" onClick={onBack} aria-label={t("Torna ai dettagli")} className="max-md:w-11 max-md:shrink-0 max-md:px-0">
-                <ArrowLeft className="hidden h-4 w-4 max-md:block" />
-                <span className="max-md:hidden">{t("Torna ai dettagli")}</span>
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      )}
-
-      {error ? (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="space-y-3 p-5 max-md:p-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-destructive">
-              <RefreshCw className="h-4 w-4" />
-              {t("Render non riuscito")}
-            </div>
-            <div className="text-sm text-muted-foreground">{error}</div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={onRetry} className="gap-2">
-                <RefreshCw className="h-4 w-4" />
-                {t("Riprova")}
-              </Button>
-              <Button variant="outline" onClick={onBack}>
-                {t("Rivedi configurazione")}
-              </Button>
-              {/* v8.6.33 — Recovery CTA: copia errore per supporto */}
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  try {
-                    void navigator.clipboard.writeText(error);
-                    toast.success(t("Dettagli errore copiati. Inviali al supporto se il problema persiste."));
-                  } catch {
-                    toast.error(t("Impossibile copiare. Annota manualmente il messaggio sopra."));
-                  }
-                }}
-              >
-                {t("Copia dettagli")}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      ) : generating ? (
-        <RenderProcessingCard
-          photoPreview={originalSignedUrl ?? localPreview ?? undefined}
-          elapsedSec={elapsedSec}
-          serverStage={serverStage}
-          accent="orange"
-          subjectLabel={t("L'AI sostituisce gli infissi mantenendo l'ambiente originale")}
-          tips={[
-            t("L'AI individua le aperture target e preserva intatti gli elementi non selezionati."),
-            t("Più la foto è frontale e ben illuminata, più il render risulterà fedele."),
-            t("Una volta pronto, potrai confrontare prima/dopo e collegare il render al CRM."),
-          ]}
-        />
-      ) : resultUrl ? (
-        <>
-          <Card className="border-emerald-500/30 bg-emerald-50 max-md:hidden">
-            <CardContent className="flex items-center gap-3 p-4 text-emerald-900">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-              <div>
-                <div className="font-semibold">{t("Render completato")}</div>
-                <div className="text-sm text-emerald-800">
-                  {t("Il risultato è pronto per confronto, download e collegamento CRM.")}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          {(originalSignedUrl || localPreview) && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between max-md:hidden">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-                  {t("Prima / Dopo")}
-                </div>
-                <Badge className="bg-orange-500 text-white hover:bg-orange-600">{t("RENDER AI")}</Badge>
-              </div>
-              <BeforeAfterSlider
-                beforeUrl={originalSignedUrl ?? localPreview ?? ""}
-                afterUrl={resultUrl}
-                className="border"
-              />
-            </div>
-          )}
-
-          {!isMobile && collegaCrm}
-
-          {/* Telefono: «Manda al cliente» (WhatsApp, Mail…) al posto dello «Scarica»; nuovo render a icona. */}
-          <div className="grid gap-2 sm:grid-cols-2 max-md:flex max-md:flex-row-reverse">
-            {isMobile && <MandaRenderMobile resultUrl={resultUrl} nomeFile="render-infissi" className="max-md:min-w-0 max-md:flex-1" />}
-            {/* v8.6.33 — Loading state download per feedback su mobile/rete lenta */}
-            {!isMobile && (
-              <Button onClick={onDownload} className="gap-2" disabled={downloading}>
-                {downloading ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    {t("Scaricamento…")}
-                  </>
-                ) : (
-                  <>
-                    <Download className="h-4 w-4" />
-                    {t("Scarica render")}
-                  </>
-                )}
-              </Button>
-            )}
-            <Button variant="outline" onClick={onReset} className="gap-2 max-md:w-11 max-md:shrink-0 max-md:px-0" aria-label={t("Nuovo render")}>
-              {isMobile ? <ImagePlus className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
-              <span className="max-md:hidden">{t("Nuovo render")}</span>
-            </Button>
-          </div>
-
-          {/* Telefono: sotto l'immagine prima «Manda al cliente», poi il contatto
-              e il preventivo che ne ha bisogno. */}
-          {isMobile && collegaCrm}
-          {isMobile && creaPreventivo}
-
-          {/* F4 (audit 16/07) — Refinement MIRATO: la nota corregge il render
-              appena generato (image-to-image sul risultato), non riparte da
-              zero. La prima correzione entro 10 minuti è inclusa. */}
-          <RenderResultRefinementPanel
-            config={preview}
-            noteValue={notes}
-            onNoteChange={onNotesChange}
-            onEditChoices={onBack}
-            onRegenerate={() => onGenerate({ refine: true })}
-            disabled={generating}
-            regenerateLabel={isMobile ? t("Correggi il render") : t("Correggi questo render (1ª correzione entro 10 min inclusa)")}
-            regenerateNote={isMobile ? t("La prima correzione entro 10 minuti è inclusa.") : undefined}
-          />
-
-          {!isMobile && creaPreventivo}
-        </>
-      ) : null}
     </div>
   );
 }
@@ -2912,14 +2125,6 @@ const VISTA_IT: Record<string, string> = {
   mixed: "mista",
   unknown: "non chiara",
 };
-// Anche l'orientamento della foto arrivava in inglese («landscape»).
-const ORIENTAMENTO_IT: Record<string, string> = {
-  portrait: "verticale",
-  landscape: "orizzontale",
-  square: "quadrata",
-  unknown: "non chiaro",
-};
-
 // v8.3 — Card colore con foto reference reale.
 // Fallback al gradient CSS se la foto non c'è o non carica (no UI rotta).
 function ColorSwatch({
@@ -2947,7 +2152,7 @@ function ColorSwatch({
       type="button"
       onClick={onClick}
       className={cn(
-        "group relative overflow-hidden rounded-2xl border-2 transition-all text-left max-sm:min-w-0 max-sm:rounded-lg",
+        "group relative flex flex-col justify-start overflow-hidden rounded-2xl border-2 transition-all text-left max-sm:min-w-0 max-sm:rounded-lg",
         selected
           ? "border-orange-500 ring-2 ring-orange-200"
           : "border-slate-300 bg-white shadow-sm hover:border-orange-400 hover:shadow",
@@ -3108,13 +2313,12 @@ function HandlePreview({ kind, finish }: { kind: string; finish: string }) {
 function SectionTitle({ children, primo = false }: { children: React.ReactNode; primo?: boolean }) {
   // Separatore sopra ogni sezione: le scelte di un blocco non si confondono
   // con quelle del blocco precedente.
-  // Telefono: 13px come il resto del testo; la prima sezione del passo non ha
-  // sopra il titolo del passo, quindi niente riga in cima alla scheda.
+  // La prima non ha niente sopra da cui separarsi. Telefono: 13px come il resto del testo.
   return (
     <div
       className={cn(
-        "border-t border-slate-200 pt-4 text-sm font-semibold max-md:pt-3 max-md:text-[13px]",
-        primo && "max-md:border-t-0 max-md:pt-0",
+        "flex-1 border-t pb-2 pt-4 text-sm font-semibold max-md:pb-1.5 max-md:pt-3 max-md:text-[13px]",
+        primo && "border-t-0 pt-0 max-md:pt-0",
       )}
     >
       {children}
@@ -3159,7 +2363,7 @@ function ChoiceCard({
       aria-pressed={selected}
       className={cn(
         // Telefono: due per riga, solo il nome (la descrizione resta al computer).
-        "relative rounded-2xl border p-4 pr-10 text-left transition max-md:min-w-0 max-md:rounded-xl max-md:px-2.5 max-md:py-2.5 max-md:pr-7",
+        "relative flex flex-col justify-start rounded-2xl border p-4 pr-10 text-left transition max-md:min-w-0 max-md:rounded-xl max-md:px-2.5 max-md:py-2.5 max-md:pr-7",
         disabled
           ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400 opacity-70"
           : selected
@@ -3200,49 +2404,12 @@ function MiniBadge({
     <span
       className={cn(
         "rounded-full px-2.5 py-1 text-[11px] font-semibold",
-        intent === "warning" && "bg-amber-100 text-amber-700",
+        intent === "warning" && "bg-orange-100 text-orange-700",
         intent === "info" && "bg-blue-100 text-blue-700",
         intent === "neutral" && "bg-slate-100 text-slate-700",
       )}
     >
       {text}
     </span>
-  );
-}
-
-function NavButtons({
-  onBack,
-  onNext,
-  nextDisabled,
-  nextLabel,
-  nextIcon,
-  nextAccent = false,
-}: {
-  onBack: () => void;
-  onNext: () => void;
-  nextDisabled: boolean;
-  nextLabel?: string;
-  nextIcon?: React.ReactNode;
-  nextAccent?: boolean;
-}) {
-  const t = useT();
-  // Telefono: una riga in fondo al passo — indietro a icona, avanti che prende
-  // il resto (prima erano due pulsanti a tutta larghezza impilati, con
-  // «Indietro» sopra). Niente barra fissa: copriva le scelte.
-  return (
-    <div className="flex flex-col gap-2 sm:flex-row max-md:flex-row">
-      <Button variant="outline" onClick={onBack} className="gap-1 max-md:w-11 max-md:shrink-0 max-md:px-0" aria-label={t("Indietro")}>
-        <ArrowLeft className="h-4 w-4" />
-        <span className="max-md:hidden">{t("Indietro")}</span>
-      </Button>
-      <Button
-        onClick={onNext}
-        disabled={nextDisabled}
-        className={cn("flex-1 gap-2 max-md:min-w-0", nextAccent ? "bg-orange-500 hover:bg-orange-600" : "bg-slate-800 hover:bg-slate-700")}
-      >
-        {nextLabel ?? t("Avanti")}
-        {nextIcon ?? <ArrowRight className="h-4 w-4" />}
-      </Button>
-    </div>
   );
 }

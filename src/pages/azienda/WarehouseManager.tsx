@@ -4,7 +4,6 @@ import { toast } from "sonner";
 import {
   Warehouse as WarehouseIcon,
   Plus,
-  Pencil,
   PowerOff,
   Star,
   ArrowLeft,
@@ -12,13 +11,13 @@ import {
   Truck,
   Building2,
   MapPin,
+  MoreHorizontal,
   Car,
   HardHat,
   Users,
   ShieldAlert,
 } from "lucide-react";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +39,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi } from "@/lib/indirizzi/ricercaIndirizzi";
@@ -81,12 +87,21 @@ const TYPE_LABELS: Record<string, string> = {
   vehicle: "Veicolo",
 };
 
-const TYPE_COLORS: Record<string, string> = {
-  main: "bg-blue-100 text-blue-800",
-  secondary: "bg-purple-100 text-purple-800",
-  site: "bg-amber-100 text-amber-800",
-  vehicle: "bg-green-100 text-green-800",
-};
+/** La testata delle altre pagine, con davanti la freccia per tornare al magazzino. */
+function Testata({ nuovo }: { nuovo?: () => void }) {
+  const t = useT();
+  const navigate = useNavigate();
+  return (
+    <div className="flex items-center gap-1">
+      <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0 max-md:hidden" onClick={() => navigate(-1)} aria-label={t("Indietro")}>
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      <div className="min-w-0 flex-1">
+        <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} nuovo={nuovo && { etichetta: t("Nuovo magazzino"), onClick: nuovo }} />
+      </div>
+    </div>
+  );
+}
 
 const emptyForm = (): WarehouseInsert => ({
   name: "",
@@ -106,7 +121,6 @@ const emptyForm = (): WarehouseInsert => ({
 
 export default function WarehouseManager() {
   const t = useT();
-  const telefono = useIsMobile();
   const navigate = useNavigate();
   // Amministratore dell'azienda su cui si lavora (anche via accesso
   // multi-azienda) o super admin, come decide usePermissions: il ruolo grezzo
@@ -180,19 +194,7 @@ export default function WarehouseManager() {
   if (isRoleLoading) {
     return (
       <div className="space-y-6">
-        {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} />}
-        <div className="flex items-center gap-4 max-md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold flex items-center gap-2">
-              <WarehouseIcon className="h-6 w-6" aria-hidden="true" />
-              {t("Gestione Magazzini")}
-            </h1>
-            <p className="text-muted-foreground">{t("Verifica permessi in corso…")}</p>
-          </div>
-        </div>
+        <Testata />
         <Card>
           <CardContent className="py-10 text-center text-muted-foreground" role="status" aria-live="polite">
             {t("Caricamento permessi…")}
@@ -205,16 +207,7 @@ export default function WarehouseManager() {
   if (!isAdmin) {
     return (
       <div className="space-y-6">
-        {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} />}
-        <div className="flex items-center gap-4 max-md:hidden">
-          <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Torna indietro")}>
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          </Button>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <WarehouseIcon className="h-6 w-6" aria-hidden="true" />
-            {t("Gestione Magazzini")}
-          </h1>
-        </div>
+        <Testata />
         <Card className="max-w-xl mx-auto">
           <CardContent
             className="py-10 flex flex-col items-center gap-4 text-center"
@@ -222,7 +215,7 @@ export default function WarehouseManager() {
             aria-live="polite"
           >
             <ShieldAlert
-              className="h-12 w-12 text-amber-500"
+              className="h-12 w-12 text-orange-500"
               aria-hidden="true"
             />
             <div>
@@ -324,25 +317,7 @@ export default function WarehouseManager() {
   return (
     <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      {telefono && <TestataScheda titolo={t("Gestione Magazzini")} icona={WarehouseIcon} nuovo={{ etichetta: t("Nuovo magazzino"), onClick: openCreate }} />}
-      <div className="flex items-center gap-2 sm:gap-4 max-md:hidden">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label={t("Indietro")}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div className="flex-1 min-w-0">
-          <h1 className="text-lg sm:text-2xl font-bold flex items-center gap-2">
-            <WarehouseIcon className="h-5 w-5 sm:h-6 sm:w-6" />
-            <span className="truncate">{t("Gestione Magazzini")}</span>
-          </h1>
-          <p className="hidden sm:block text-muted-foreground">
-            {t("Crea e gestisci i magazzini fisici della tua azienda")}
-          </p>
-        </div>
-        <Button onClick={openCreate} className="shrink-0" aria-label={t("Nuovo magazzino")}>
-          <Plus className="h-4 w-4 sm:mr-2" />
-          <span className="hidden sm:inline">{t("Nuovo Magazzino")}</span>
-        </Button>
-      </div>
+      <Testata nuovo={openCreate} />
 
       {/* Grid */}
       {warehousesError ? (
@@ -385,13 +360,41 @@ export default function WarehouseManager() {
                     </span>
                     <CardTitle className="text-base truncate">{w.name}</CardTitle>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="-my-1 flex h-8 shrink-0 items-center gap-1">
                     {w.is_default && (
-                      <Star className="h-4 w-4 text-amber-500 fill-amber-500" />
+                      <Star className="h-4 w-4 fill-orange-500 text-orange-500" aria-label={t("Predefinito")} />
                     )}
-                    <Badge className={TYPE_COLORS[w.type] + " text-xs"}>
+                    <Badge variant="outline" className="text-xs font-medium">
                       {t(TYPE_LABELS[w.type])}
                     </Badge>
+                    {!w.is_default && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="icon" className="-mr-2 h-8 w-8" aria-label={t("Azioni {name}", { name: w.name })}>
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          {w.is_active && (
+                            <>
+                              <DropdownMenuItem onSelect={() => setDefaultWarehouse(w.id)}>
+                                <Star className="mr-2 h-4 w-4" />
+                                {t("Imposta come predefinito")}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => setDeactivateTarget(w)}>
+                                <PowerOff className="mr-2 h-4 w-4" />
+                                {t("Disattiva senza eliminare lo storico")}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                            </>
+                          )}
+                          <DropdownMenuItem className="text-destructive focus:text-destructive" onSelect={() => setDeleteTarget(w)}>
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            {t("Elimina definitivamente il magazzino")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    )}
                   </div>
                 </div>
               </CardHeader>
@@ -417,7 +420,7 @@ export default function WarehouseManager() {
                           {primary.employee_id ? (
                             <HardHat className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
                           ) : (
-                            <Building2 className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <Building2 className="h-3.5 w-3.5 shrink-0 text-orange-600 dark:text-orange-400" />
                           )}
                           <span className="truncate">
                             <span className="font-medium text-foreground">
@@ -456,64 +459,28 @@ export default function WarehouseManager() {
                 )}
 
                 {/* Actions */}
-                <div className="flex items-center gap-2 pt-2 border-t flex-wrap max-sm:gap-1.5">
-                  <Button variant="outline" size="sm" className="max-sm:px-2.5 max-sm:[&_svg]:hidden" onClick={() => openEdit(w)}>
-                    <Pencil className="h-3.5 w-3.5 mr-1" />
+                <div className="flex items-center flex-wrap gap-1.5 border-t pt-2">
+                  <Button variant="outline" size="sm" className="flex-1 px-2" onClick={() => openEdit(w)}>
                     {t("Modifica")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
+                    className="flex-1 px-2"
                     onClick={() => setZoneTarget(w)}
                     title={t("Carica planimetria e gestisci zone operative")}
                   >
-                    <MapPin className="h-3.5 w-3.5 mr-1" />
                     {t("Planimetria")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
-                    className="max-sm:px-2.5 max-sm:[&_svg]:hidden"
+                    className="flex-1 px-2"
                     onClick={() => setAssignTarget(w)}
                     title={t("Gestisci magazzinieri assegnati a questo magazzino")}
                   >
-                    <Users className="h-3.5 w-3.5 mr-1" />
                     {t("Magazzinieri")}
                   </Button>
-                  {!w.is_default && w.is_active && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDefaultWarehouse(w.id)}
-                      title={t("Imposta come predefinito")}
-                    >
-                      <Star className="h-3.5 w-3.5 mr-1" />
-                      {t("Default")}
-                    </Button>
-                  )}
-                  {w.is_active && !w.is_default && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive"
-                      onClick={() => setDeactivateTarget(w)}
-                      title={t("Disattiva senza eliminare lo storico")}
-                    >
-                      <PowerOff className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                  {!w.is_default && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="text-destructive hover:text-destructive ml-auto"
-                      onClick={() => setDeleteTarget(w)}
-                      title={t("Elimina definitivamente il magazzino")}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
                 </div>
               </CardContent>
             </Card>

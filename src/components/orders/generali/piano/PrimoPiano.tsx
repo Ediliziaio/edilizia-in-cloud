@@ -23,8 +23,9 @@ export function PrimoPiano({ riepilogo, puoModificare, mese, onCreato, onImporta
   const crea = useNuovaVersionePiano(g.id);
   // Le date e il prezzo d'acquisto scritti alla nascita della commessa mettono le voci sui mesi giusti.
   const vedeImporti = riepilogo.permessi.importi;
+  const { data_rogito: rogito, prezzo } = g.dati?.immobile ?? {};
   const voci = vociDiPartenzaDalleDate(g.modello, vedeImporti ? g.valore : null, {
-    inizio: g.inizio, rogito: g.dati?.immobile?.data_rogito, prezzo: vedeImporti ? g.dati?.immobile?.prezzo : null,
+    inizio: g.inizio, rogito: typeof rogito === "string" ? rogito : null, prezzo: vedeImporti && typeof prezzo === "number" ? prezzo : null,
   }, mese);
 
   const parti = (conVoci: boolean, incolla = false) =>

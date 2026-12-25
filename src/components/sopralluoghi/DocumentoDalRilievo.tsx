@@ -30,6 +30,7 @@ import {
   itemsPreventivoDalRilievo, righeDalRilievo, vociComputoDalRilievo, type RigaScelta,
 } from "@/lib/surveys/righeDalRilievo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 type Modo = "preventivo" | "computo";
 const ENERGIA = new Set(["fotovoltaico", "climatizzazione"]);
@@ -40,6 +41,7 @@ const numeroDa = (s: string) => {
 };
 
 export function DocumentoDalRilievo({ detail, disabled }: { detail: SurveyDetail; disabled?: boolean }) {
+  const t = useT();
   const { canEditPreventivi, solaLettura } = usePermissions();
   const [modo, setModo] = useState<Modo | null>(null);
   const navigate = useNavigate();
@@ -47,35 +49,40 @@ export function DocumentoDalRilievo({ detail, disabled }: { detail: SurveyDetail
   // Per fotovoltaico e clima il preventivo passa dal wizard, che legge il rilievo meglio.
   const preventivoGenerico = !ENERGIA.has(detail.template.category);
   const preventivoCollegato = detail.survey.estimate_id;
+  const principale = !preventivoCollegato && ["reviewed", "signed"].includes(detail.survey.status);
   return (
     <>
       {preventivoCollegato && (
         <Button variant="ghost" className="min-h-10 gap-2 rounded-xl" onClick={() => navigate(`/azienda/marketing/preventivi/${preventivoCollegato}`)}>
-          <FileText className="h-4 w-4" />Apri preventivo
+          <FileText className="h-4 w-4" />{t("Apri preventivo")}
         </Button>
       )}
       {preventivoGenerico && (detail.template.category === "ristrutturazione"
-        ? <PreventivoRistrutturazione detail={detail} disabled={disabled} altrimenti={() => setModo("preventivo")} />
-        : <PulsantePreventivo disabled={disabled} onClick={() => setModo("preventivo")} />)}
+        ? <PreventivoRistrutturazione detail={detail} disabled={disabled} principale={principale} altrimenti={() => setModo("preventivo")} />
+        : <PulsantePreventivo disabled={disabled} principale={principale} onClick={() => setModo("preventivo")} />)}
       <Button variant="outline" className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={() => setModo("computo")}>
-        <Calculator className="h-4 w-4" />Crea computo
+        <Calculator className="h-4 w-4" />{t("Crea computo")}
       </Button>
       {modo && <DocumentoDalRilievoDialog detail={detail} modo={modo} onClose={() => setModo(null)} />}
     </>
   );
 }
 
-const PulsantePreventivo = ({ disabled, onClick }: { disabled?: boolean; onClick: () => void }) => (
-  <Button variant="outline" className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={onClick}>
-    <FileText className="h-4 w-4" />Crea preventivo
-  </Button>
-);
+/** Il passo ovvio dopo la visita: pieno quando il rilievo è consegnato e un preventivo non c'è ancora. */
+function PulsantePreventivo({ disabled, principale, onClick }: { disabled?: boolean; principale: boolean; onClick: () => void }) {
+  const t = useT();
+  return (
+    <Button variant={principale ? "default" : "outline"} className="min-h-10 gap-2 rounded-xl" disabled={disabled} onClick={onClick}>
+      <FileText className="h-4 w-4" />{t("Crea preventivo")}
+    </Button>
+  );
+}
 
 /** Ristrutturazione: il preventivatore legge misure, lavorazioni e foto. Se l'azienda non ce l'ha, resta il preventivo a righe. */
-function PreventivoRistrutturazione({ detail, disabled, altrimenti }: { detail: SurveyDetail; disabled?: boolean; altrimenti: () => void }) {
+function PreventivoRistrutturazione({ detail, disabled, principale, altrimenti }: { detail: SurveyDetail; disabled?: boolean; principale: boolean; altrimenti: () => void }) {
   const navigate = useNavigate();
   const { isFeatureEnabled, isLoading } = useFeatureFlags();
-  return <PulsantePreventivo disabled={disabled || isLoading}
+  return <PulsantePreventivo disabled={disabled || isLoading} principale={principale}
     onClick={() => (isFeatureEnabled("modulo_ristrutturazione_attivo") ? navigate(percorsoNuovaRistrutturazione(detail.survey)) : altrimenti())} />;
 }
 
@@ -186,7 +193,7 @@ function DocumentoDalRilievoDialog({ detail, modo, onClose }: { detail: SurveyDe
                         onChange={(e) => cambia(i, { quantita: numeroDa(e.target.value), daVerificare: false })} />
                       <span className="w-6 text-xs text-muted-foreground">{r.unita}</span>
                     </div>
-                    {r.daVerificare && <p className="mt-0.5 text-[11px] text-amber-700">Misura non trovata</p>}
+                    {r.daVerificare && <p className="mt-0.5 text-[11px] text-orange-700">Misura non trovata</p>}
                   </div>
                   {modo === "preventivo" && (
                     <Input className="h-9 w-28 tabular-nums sm:w-auto" inputMode="decimal" aria-label={`Prezzo riga ${i + 1}`} placeholder="Prezzo €"
@@ -198,7 +205,7 @@ function DocumentoDalRilievoDialog({ detail, modo, onClose }: { detail: SurveyDe
           </ul>
         </div>
         {daVerificare > 0 && (
-          <p role="status" className="text-xs text-amber-800">
+          <p role="status" className="text-xs text-orange-800">
             {daVerificare === 1 ? "Una riga ha" : `${daVerificare} righe hanno`} la quantità a 1 perché nel rilievo manca la misura: controllala.
           </p>
         )}

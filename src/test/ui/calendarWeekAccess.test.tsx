@@ -33,7 +33,7 @@ vi.mock("@/hooks/usePermissions", () => ({
 }));
 vi.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: state.invalidate }),
-  useQuery: () => ({ data: undefined }),
+  useQuery: () => ({ data: undefined as unknown }),
 }));
 vi.mock("@/components/calendar/EditOrderDatesDialog", () => ({
   EditOrderDatesDialog: (): null => null,

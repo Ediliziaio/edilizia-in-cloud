@@ -162,7 +162,8 @@ export function SurveyPdfTools({
         {!compact && (
           <Button
             type="button"
-            className="min-h-10 rounded-xl gap-2 bg-blue-700 text-white hover:bg-blue-800"
+            variant="outline"
+            className="min-h-10 rounded-xl gap-2"
             disabled={disabled || busy}
             onClick={() => void download()}
           >

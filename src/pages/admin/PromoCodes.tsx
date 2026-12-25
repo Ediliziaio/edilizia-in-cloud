@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,6 +36,8 @@ interface PromoCode {
   valid_from: string;
   valid_until: string | null;
   is_active: boolean;
+  /** Il coupon su Stripe: senza, il codice non sconta niente. */
+  stripe_coupon_id: string | null;
   created_at: string;
 }
 
@@ -55,6 +58,12 @@ const emptyForm: PromoCodeForm = {
   max_uses: '',
   valid_until: '',
 };
+
+/** Ogni modifica passa dal server, che la fa anche su Stripe: è Stripe a togliere lo sconto. */
+async function codiciPromo(corpo: Record<string, unknown>) {
+  const { error } = await supabase.functions.invoke('admin-codici-promo', { body: corpo });
+  if (error) throw new Error(await edgeErrorMessage(error, 'Operazione non riuscita. Riprova.'));
+}
 
 export default function PromoCodes() {
   const { permissions } = useSuperAdminPermissions();
@@ -80,45 +89,59 @@ export default function PromoCodes() {
 
   const createMutation = useMutation({
     mutationFn: async () => {
-      const { error } = await supabase.from('promo_codes' as never).insert({
-        code: form.code.toUpperCase().trim(),
-        description: form.description || null,
+      await codiciPromo({
+        azione: 'crea',
+        code: form.code,
+        description: form.description,
         discount_type: form.discount_type,
         discount_value: Number(form.discount_value),
         max_uses: form.max_uses ? Number(form.max_uses) : null,
-        valid_until: form.valid_until || null,
-      } as never);
-      if (error) throw error;
+        // «Fino al» comprende tutto quel giorno.
+        valid_until: form.valid_until ? new Date(`${form.valid_until}T23:59:59`).toISOString() : null,
+      });
     },
     onSuccess: () => {
       toast.success('Codice promo creato');
-      void qc.invalidateQueries({ queryKey: ['promo-codes'] });
       setOpen(false);
       setForm(emptyForm);
     },
     onError: (e: Error) => toast.error(e.message),
+    // Anche dopo un errore: se Stripe ha rifiutato, il codice è in elenco, spento.
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['promo-codes'] }),
   });
 
   const toggleMutation = useMutation({
-    mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
-      const { error } = await supabase
-        .from('promo_codes' as never)
-        .update({ is_active } as never)
-        .eq('id' as never, id as never);
-      if (error) throw error;
-    },
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['promo-codes'] }),
+    mutationFn: ({ id, accendi }: { id: string; accendi: boolean }) => codiciPromo({ azione: accendi ? 'accendi' : 'spegni', id }),
+    onSuccess: (_, { accendi }) => { toast.success(accendi ? 'Codice acceso' : 'Codice spento'); },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['promo-codes'] }),
   });
 
-  // Utilizzabili = attivi, non scaduti, non esauriti. Il resto sta sotto.
+  // Quante volte sono stati usati lo sa Stripe: si rilegge all'apertura della pagina.
+  const conteggio = useQuery({
+    queryKey: ['promo-codes-utilizzi'],
+    queryFn: async () => {
+      await codiciPromo({ azione: 'conta' });
+      void qc.invalidateQueries({ queryKey: ['promo-codes'] });
+      return true;
+    },
+    enabled: permissions.billing_write && codes.some((c) => c.stripe_coupon_id),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+
+  // Utilizzabili = accesi (anche su Stripe), non scaduti, non esauriti. Il resto sta sotto.
+  const acceso = (c: PromoCode) => c.is_active && !!c.stripe_coupon_id;
+  const maiSuStripe = codes.filter((c) => c.is_active && !c.stripe_coupon_id).length;
   const [adesso] = useState(() => Date.now());
   const usabile = (c: PromoCode) =>
-    c.is_active &&
+    acceso(c) &&
     (!c.valid_until || new Date(c.valid_until).getTime() >= adesso) &&
     (!c.max_uses || c.uses_count < c.max_uses);
   const gruppi = { usabili: codes.filter(usabile), chiusi: codes.filter((c) => !usabile(c)) };
   const inScadenza = gruppi.usabili.filter((c) => c.valid_until && new Date(c.valid_until).getTime() - adesso < 14 * 86_400_000).length;
+
+  const daSpegnere = !!daCambiare && acceso(daCambiare);
 
   if (!permissions.billing_write) return <AccessDenied />;
 
@@ -132,7 +155,7 @@ export default function PromoCodes() {
     </Button>
   );
   const interruttore = (c: PromoCode) => (
-    <Switch aria-label={`${c.is_active ? 'Spegni' : 'Accendi'} ${c.code}`} checked={c.is_active} disabled={toggleMutation.isPending} onCheckedChange={() => setDaCambiare(c)} />
+    <Switch aria-label={`${acceso(c) ? 'Spegni' : 'Accendi'} ${c.code}`} checked={acceso(c)} disabled={toggleMutation.isPending} onCheckedChange={() => setDaCambiare(c)} />
   );
   const sezioni = ([['Utilizzabili', gruppi.usabili], ['Spenti, scaduti o esauriti', gruppi.chiusi]] as const).filter(([, lista]) => lista.length > 0);
 
@@ -146,7 +169,12 @@ export default function PromoCodes() {
         { nome: 'In scadenza', valore: inScadenza, dettaglio: 'entro 14 giorni', tono: inScadenza ? 'attenzione' : undefined },
       ]} />
 
-      <Avviso>Questi codici non vengono ancora scontati al pagamento: oggi funzionano solo i codici creati direttamente su Stripe. Prima di darne uno a un cliente, crealo anche lì.</Avviso>
+      {maiSuStripe > 0 && (
+        <Avviso>{maiSuStripe === 1 ? 'Un codice non è mai arrivato su Stripe e non sconta: accendilo' : `${maiSuStripe} codici non sono mai arrivati su Stripe e non scontano: accendili`} dall'elenco per farlo valere.</Avviso>
+      )}
+      {conteggio.isError && (
+        <Avviso azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void conteggio.refetch()}>Riprova</Button>}>Gli utilizzi non sono aggiornati: Stripe non ha risposto.</Avviso>
+      )}
 
       <Card className="overflow-hidden"><CardContent className="p-0">
         {isLoading ? (
@@ -154,7 +182,7 @@ export default function PromoCodes() {
         ) : isError ? (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-destructive">I codici non sono stati letti.<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button></div>
         ) : codes.length === 0 ? (
-          <StatoVuoto icona={Ticket} titolo="Nessun codice promo" testo="Un codice dà uno sconto in percentuale o in euro sull'abbonamento. Puoi limitarne gli utilizzi e la scadenza."
+          <StatoVuoto icona={Ticket} titolo="Nessun codice promo" testo="Un codice dà uno sconto in percentuale o in euro sul primo pagamento dell'abbonamento. Puoi limitarne gli utilizzi e la scadenza."
             azione={<Button variant="outline" size="sm" onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Crea il primo codice</Button>} />
         ) : (
           <>
@@ -184,7 +212,7 @@ export default function PromoCodes() {
                 <TableRow className="whitespace-nowrap">
                   <TableHead>Codice</TableHead>
                   <TableHead>Descrizione</TableHead>
-                  <TableHead className="text-right">Sconto</TableHead>
+                  <TableHead className="text-right" title="Sul primo pagamento">Sconto</TableHead>
                   <TableHead className="text-right">Utilizzi</TableHead>
                   <TableHead className="text-right">Massimo</TableHead>
                   <TableHead>Per chi</TableHead>
@@ -220,7 +248,7 @@ export default function PromoCodes() {
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>Nuovo codice promo</DialogTitle>
-            <DialogDescription>Per chi si abbona da adesso in poi: chi paga già non cambia. Crealo uguale anche su Stripe, che è quello che applica lo sconto.</DialogDescription>
+            <DialogDescription>Vale sul primo pagamento di chi si abbona: un mese, o tutto l'anno per chi paga all'anno. Il cliente lo scrive nella pagina di pagamento. Chi paga già non cambia.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
@@ -266,14 +294,14 @@ export default function PromoCodes() {
       <AlertDialog open={!!daCambiare} onOpenChange={(o) => { if (!o) setDaCambiare(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{daCambiare?.is_active ? 'Spegnere' : 'Accendere'} {daCambiare?.code}?</AlertDialogTitle>
+            <AlertDialogTitle>{daSpegnere ? 'Spegnere' : 'Accendere'} {daCambiare?.code}?</AlertDialogTitle>
             <AlertDialogDescription>
-              {daCambiare?.is_active ? 'Chi l\'ha già usato non perde lo sconto. Se il codice c\'è anche su Stripe, spegnilo anche lì: lo sconto lo applica Stripe.' : 'Riguarda solo chi si abbona da adesso: chi paga già non cambia. Funziona se il codice è attivo anche su Stripe.'}
+              {daSpegnere ? 'Da adesso nessuno può più usarlo. Chi l\'ha già usato non perde lo sconto.' : 'Da adesso chi si abbona può scriverlo nella pagina di pagamento e ha lo sconto sul primo pagamento. Chi paga già non cambia.'}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Annulla</AlertDialogCancel>
-            <AlertDialogAction onClick={() => { if (daCambiare) toggleMutation.mutate({ id: daCambiare.id, is_active: !daCambiare.is_active }); setDaCambiare(null); }}>{daCambiare?.is_active ? 'Spegni' : 'Accendi'}</AlertDialogAction>
+            <AlertDialogAction onClick={() => { if (daCambiare) toggleMutation.mutate({ id: daCambiare.id, accendi: !daSpegnere }); setDaCambiare(null); }}>{daSpegnere ? 'Spegni' : 'Accendi'}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

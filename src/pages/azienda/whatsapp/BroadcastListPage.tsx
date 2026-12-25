@@ -22,23 +22,7 @@ import { AlertTriangle, RefreshCw, Search } from "lucide-react";
 import { useWABroadcasts } from "@/hooks/whatsapp/useWABroadcasts";
 import { useWhatsAppBase } from "./useWhatsAppBase";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-
-function statusColor(status: string | null): string {
-  switch ((status ?? "").toLowerCase()) {
-    case "scheduled":
-      return "bg-blue-100 text-blue-800";
-    case "sending":
-      return "bg-amber-100 text-amber-800";
-    case "completed":
-      return "bg-green-100 text-green-800";
-    case "cancelled":
-      return "bg-red-100 text-red-800";
-    case "failed":
-      return "bg-red-100 text-red-800";
-    default:
-      return "bg-muted text-muted-foreground";
-  }
-}
+import { invioFermo, nomeModello, statoInvio } from "@/lib/whatsapp/modelli";
 
 /** nelHub: dentro la scheda «Broadcast» dell'hub WhatsApp (che c'è solo da 768). */
 export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean }) {
@@ -55,16 +39,16 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
     const q = search.trim().toLowerCase();
     if (!q) return broadcasts ?? [];
     return (broadcasts ?? []).filter((b) =>
-      [b.nome, b.template_name, b.status].some((value) => (value ?? "").toLowerCase().includes(q)),
+      [b.nome, b.template_name, nomeModello(b.template_name), t(statoInvio(b.status).nome)].some((value) => (value ?? "").toLowerCase().includes(q)),
     );
-  }, [broadcasts, search]);
+  }, [broadcasts, search, t]);
 
   const navigate = useNavigate();
   const bottoneNuova = (
-    <Button asChild aria-label={t("Nuova campagna broadcast")}>
+    <Button asChild aria-label={t("Nuovo invio")}>
       <Link to={`${waBase}/broadcast/nuovo`}>
         <Plus className="mr-2 h-4 w-4" />
-        {t("Nuova campagna")}
+        {t("Nuovo invio")}
       </Link>
     </Button>
   );
@@ -74,13 +58,10 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
     <div className="space-y-6 max-md:space-y-3">
       {/* Nell'hub titolo, frase («template Meta APPROVED») e il secondo titolo
           «Campagne» ripetevano la scheda: resta una riga con ricerca, stato e
-          «Nuova campagna». */}
-      {!nelHub && (telefono ? <TestataScheda titolo={t("Broadcast WhatsApp")} icona={Megaphone} nuovo={{ etichetta: t("Nuova campagna"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }} /> : <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          «Nuovo invio». */}
+      {!nelHub && (telefono ? <TestataScheda titolo={t("Invii di massa")} icona={Megaphone} nuovo={{ etichetta: t("Nuovo invio"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }} /> : <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">{t("Broadcast WhatsApp")}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t("Campagne inviate o schedulate. Richiede template Meta APPROVED + numero con scopo marketing.")}
-            </p>
+            <h1 className="text-2xl font-semibold">{t("Invii di massa")}</h1>
           </div>
           {bottoneNuova}
         </div>
@@ -88,11 +69,11 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
 
       <Card>
         <CardHeader className="gap-3 md:flex-row md:items-center md:justify-between">
-          {!nelHub && <CardTitle>{t("Campagne")}</CardTitle>}
+          {!nelHub && <CardTitle>{t("Invii di massa")}</CardTitle>}
           <div className={`flex flex-col gap-2 sm:flex-row ${nelHub ? "sm:flex-1 sm:items-center" : ""}`}>
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" placeholder={t("Cerca campagna...")} />
+              <Input value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" placeholder={t("Cerca un invio…")} />
             </div>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
               <SelectTrigger className="w-full sm:w-44">
@@ -100,29 +81,29 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("Tutti gli stati")}</SelectItem>
-                <SelectItem value="scheduled">{t("Schedulate")}</SelectItem>
+                <SelectItem value="scheduled">{t("Programmate")}</SelectItem>
                 <SelectItem value="sending">{t("In invio")}</SelectItem>
                 <SelectItem value="completed">{t("Completate")}</SelectItem>
-                <SelectItem value="failed">{t("Fallite")}</SelectItem>
+                <SelectItem value="failed">{t("Non riuscite")}</SelectItem>
                 <SelectItem value="cancelled">{t("Annullate")}</SelectItem>
               </SelectContent>
             </Select>
-            {nelHub && <NuovoInTestata dati={{ etichetta: t("Nuova campagna"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }}><div className="sm:ml-auto">{bottoneNuova}</div></NuovoInTestata>}
+            {nelHub && <NuovoInTestata dati={{ etichetta: t("Nuovo invio"), onClick: () => navigate(`${waBase}/broadcast/nuovo`) }}><div className="sm:ml-auto">{bottoneNuova}</div></NuovoInTestata>}
           </div>
         </CardHeader>
         <CardContent>
           {isLoading && (
             <div className="flex items-center justify-center py-12" aria-live="polite">
               <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-              <span className="sr-only">{t("Caricamento campagne")}</span>
+              <span className="sr-only">{t("Caricamento invii")}</span>
             </div>
           )}
           {!isLoading && isError && (
             <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-6 text-center">
               <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-destructive" />
-              <p className="font-medium">{t("Campagne non caricate")}</p>
+              <p className="font-medium">{t("Invii non caricati")}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {(error as Error)?.message || t("Errore nel caricamento dei broadcast WhatsApp.")}
+                {(error as Error)?.message || t("Riprova tra poco.")}
               </p>
               <Button className="mt-4" variant="outline" onClick={() => refetch()} disabled={isFetching}>
                 <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
@@ -132,7 +113,7 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
           )}
           {!isLoading && !isError && (broadcasts?.length ?? 0) === 0 && (
             <div className="text-center py-12 text-sm text-muted-foreground">
-              {t("Nessuna campagna. Crea la prima con \"Nuova campagna\".")}
+              {t("Nessun invio. Crea il primo con «Nuovo invio».")}
             </div>
           )}
           {!isLoading && !isError && broadcasts && broadcasts.length > 0 && (
@@ -141,44 +122,44 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("Nome")}</TableHead>
-                    <TableHead>{t("Template")}</TableHead>
-                    <TableHead>{t("Schedulata")}</TableHead>
-                    <TableHead>{t("Destinatari")}</TableHead>
+                    <TableHead>{t("Modello")}</TableHead>
+                    <TableHead>{t("Quando")}</TableHead>
+                    <TableHead>{t("Inviati su totale")}</TableHead>
                     <TableHead>{t("Stato")}</TableHead>
                     <TableHead className="text-right">{t("Dettaglio")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredBroadcasts.map((b) => (
-                    <TableRow key={b.id}>
+                    <TableRow key={b.id} className="cursor-pointer whitespace-nowrap" onClick={() => navigate(`${waBase}/broadcast/${b.id}`)}>
                       <TableCell className="font-medium">{b.nome ?? "—"}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">
-                        {b.template_name ?? "—"}
+                        {nomeModello(b.template_name)}
                       </TableCell>
                       <TableCell className="text-sm">
                         {b.scheduled_at
-                          ? new Date(b.scheduled_at).toLocaleString(intlCampo())
+                          ? new Date(b.scheduled_at).toLocaleString(intlCampo(), { dateStyle: "short", timeStyle: "short" })
                           : "—"}
                       </TableCell>
                       <TableCell>
                         {(b.sent_count ?? 0)} / {(b.total_contacts ?? 0)}
                         {(b.failed_count ?? 0) > 0 && (
-                          <span className="text-red-600 text-xs ml-2">{t("· {n} falliti", { n: b.failed_count ?? 0 })}</span>
+                          <span className="text-red-600 text-xs ml-2">{t("· {n} non riusciti", { n: b.failed_count ?? 0 })}</span>
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge className={statusColor(b.status)}>
-                          {b.status ?? "—"}
-                        </Badge>
+                        {invioFermo(b)
+                          ? <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 dark:bg-orange-500/20 dark:text-orange-200">{t("Non ancora partito")}</Badge>
+                          : <Badge className={statoInvio(b.status).tono}>{t(statoInvio(b.status).nome)}</Badge>}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button
                           asChild
                           variant="ghost"
                           size="sm"
-                          aria-label={t("Dettaglio campagna {nome}", { nome: b.nome ?? "" })}
+                          aria-label={t("Dettaglio invio {nome}", { nome: b.nome ?? "" })}
                         >
-                          <Link to={`${waBase}/broadcast/${b.id}`}>
+                          <Link to={`${waBase}/broadcast/${b.id}`} onClick={(e) => e.stopPropagation()}>
                             <Eye className="h-4 w-4" />
                           </Link>
                         </Button>
@@ -189,7 +170,7 @@ export default function BroadcastListPage({ nelHub = false }: { nelHub?: boolean
               </Table>
               {filteredBroadcasts.length === 0 && (
                 <div className="py-8 text-center text-sm text-muted-foreground">
-                  {t("Nessuna campagna corrisponde ai filtri.")}
+                  {t("Nessun invio corrisponde ai filtri.")}
                 </div>
               )}
             </div>

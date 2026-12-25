@@ -1,8 +1,7 @@
 -- I preferiti del menu, uguali su tutti i dispositivi della stessa persona (25/12/2026).
 --
--- NON applicata: aspetta il sì alla pubblicazione. Va applicata PRIMA del codice o insieme: finché la tabella non c'è
--- l'app tiene i preferiti sul dispositivo e non dà errori; quando arriva, li carica da sola al primo avvio.
--- Applicazione: apply_migration, riallineare la versione, poi spostare il file in supabase/migrations.
+-- Applicata insieme alla pubblicazione del menu coi preferiti: finché la tabella non c'è l'app tiene i preferiti sul
+-- dispositivo e non dà errori; quando arriva, li carica da sola al primo avvio.
 --
 -- Solo indirizzi interni («/azienda/ordini», «/azienda/ordini/<id>»), mai nomi. «Aperti di recente» resta sul
 -- dispositivo: cambia a ogni pagina, e sarebbe una scrittura per ogni clic.

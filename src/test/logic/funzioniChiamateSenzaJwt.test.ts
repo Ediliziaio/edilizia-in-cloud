@@ -28,6 +28,7 @@ const config = readFileSync(join(ROOT, "supabase/config.toml"), "utf8");
 const aperte = new Set(funzioniSenzaJwt(config));
 
 const DAL_CRON_COL_SOLO_SEGRETO = [
+  "process-scheduled-broadcasts",
   "ai-conversations-sweeper", "ai-proactive-proposals-daily", "ai-voice-outbound-leads",
   "appuntamenti-notifiche", "appuntamenti-promemoria", "auto-genera-giornale-cantiere",
   "automation-bulk-scheduler-runner", "bank-auto-reconcile", "beatrice-cfo-daily",

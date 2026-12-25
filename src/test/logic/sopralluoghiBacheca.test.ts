@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contaPerFase, cosaFareOra, fasePratica, filtraBacheca, oraFine, ordinaBacheca, prossimaAzione, quando,
+  contaPerFase, cosaFareOra, cosaManca, gruppoAgenda, linkNavigatore, luogo, quandoIn, fasePratica, filtraBacheca, oraFine, ordinaBacheca, prossimaAzione, quando,
   type SopralluogoBacheca,
 } from "@/lib/sopralluoghi/bacheca";
 
@@ -86,10 +86,10 @@ describe("filtri, conteggi e ordine", () => {
     expect(codici(filtraBacheca(righe, { soloSenzaPreventivo: true }, adesso))).toBe("E");
     expect(codici(filtraBacheca(righe, {}, adesso))).toBe("ABCDE"); // l'annullato non c'è
   });
-  it("conta per fase e ordina: in ritardo e oggi prima, poi per data, poi senza data", () => {
+  it("conta per fase e ordina: oggi, prossimi, date passate, senza data, visite fatte", () => {
     const c = contaPerFase(righe);
     expect(c).toMatchObject({ da_pianificare: 1, pianificato: 3, firmato: 1, preventivo: 0 });
-    expect(ordinaBacheca(righe.filter((r) => r.status !== "cancelled"), adesso).map((r) => r.code).join("")).toBe("CABDE");
+    expect(ordinaBacheca(righe.filter((r) => r.status !== "cancelled"), adesso).map((r) => r.code).join("")).toBe("ABCDE");
   });
   it("ora di fine dell'appuntamento", () => {
     expect(oraFine("10:00", 60)).toBe("11:00");
@@ -101,4 +101,40 @@ describe("filtri, conteggi e ordine", () => {
 it("l'intervallo filtra la data del sopralluogo, senza includere le bozze senza data", () => {
   const righe=[s({id:"a",scheduled_at:giorno(0)}),s({id:"b",scheduled_at:giorno(1)}),s({id:"c",scheduled_at:null})];
   expect(filtraBacheca(righe,{periodo:"personalizzato",da:"2026-10-01",a:"2026-10-01"},adesso).map(r=>r.id)).toEqual(["a"]);
+});
+
+describe("agenda: dove devo andare e cosa manca", () => {
+  const t = (x: string, v?: Readonly<Record<string, string | number>>) => x.replace(/\{(\w+)\}/g, (_, k) => String(v?.[k] ?? ""));
+  it("il rilievo tecnico nato dalla commessa resta da fare finché la visita non è fatta", () => {
+    const dallaCommessa = s({ order_id: "o1", tipo: "tecnico", scheduled_at: giorno(0, 15) });
+    expect(fasePratica(dallaCommessa)).toBe("pianificato");
+    expect(cosaFareOra([dallaCommessa], adesso).oggi).toHaveLength(1);
+    expect(fasePratica(s({ order_id: "o1", tipo: "tecnico", status: "in_progress" }))).toBe("in_corso");
+    expect(fasePratica(s({ order_id: "o1", tipo: "tecnico", status: "completed" }))).toBe("preventivo");
+    expect(fasePratica(s({ order_id: "o1", tipo: "commerciale" }))).toBe("preventivo");
+  });
+  it("gruppi: un rilievo iniziato con la data passata è da chiudere, non sparisce", () => {
+    expect(gruppoAgenda(s({ scheduled_at: giorno(0, 8) }), adesso)).toBe("oggi");
+    expect(gruppoAgenda(s({ scheduled_at: giorno(3) }), adesso)).toBe("prossimi");
+    expect(gruppoAgenda(s({ status: "in_progress", scheduled_at: giorno(-3) }), adesso)).toBe("da_recuperare");
+    expect(gruppoAgenda(s(), adesso)).toBe("senza_data");
+    expect(gruppoAgenda(s({ status: "completed", scheduled_at: giorno(0) }), adesso)).toBe("fatti");
+  });
+  it("cosa manca", () => {
+    expect(cosaManca(s(), t)).toBe("Manca: data, tecnico, cliente");
+    expect(cosaManca(s({ scheduled_at: giorno(1), technician_id: "t1", cliente_nome: "Anna" }), t)).toBeNull();
+    expect(cosaManca(s({ status: "in_progress", elementi: { totale: 4, daCompletare: 2 } }), t)).toBe("2 elementi su 4 da completare");
+    expect(cosaManca(s({ status: "in_progress", elementi: { totale: 0, daCompletare: 0 } }), t)).toBe("Nessun elemento rilevato");
+    expect(cosaManca(s({ status: "completed" }), t)).toBe("Manca la firma del cliente");
+    expect(cosaManca(s({ status: "converted" }), t)).toBeNull();
+  });
+  it("indirizzo col civico, navigatore e data nella lingua", () => {
+    const x = s({ address: "Via Roma", address_number: "12/A", city: "Lodi", zip: "26900", province: "LO" });
+    expect(luogo(x)).toBe("Via Roma 12/A, Lodi");
+    expect(linkNavigatore(x)).toBe(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("Via Roma 12/A, 26900 Lodi, LO")}`);
+    expect(linkNavigatore(s({ address: null }))).toBeNull();
+    expect(quandoIn(t, "it-IT", giorno(0, 15), adesso)).toEqual({ testo: "Oggi 15:00", tono: "oggi" });
+    expect(quandoIn(t, "it-IT", giorno(-3), adesso).testo).toBe("In ritardo di 3 giorni");
+    expect(quandoIn(t, "it-IT", giorno(3, 11), adesso).testo).toBe("dom 4 ott 11:00");
+  });
 });

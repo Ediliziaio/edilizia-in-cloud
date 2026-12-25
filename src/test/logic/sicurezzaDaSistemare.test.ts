@@ -4,12 +4,12 @@ import { vociDaSistemare } from "@/lib/sicurezza/daSistemare";
 const t = (f: string, v?: Record<string, string | number>) => Object.entries(v ?? {}).reduce((s, [k, x]) => s.replace(`{${k}}`, String(x)), f);
 const commessa = { id: "o1", order_code: "ORD-1", description: "Tetto", work_start_date: "2026-12-01", assigned_to: "u1" };
 const base = {
-  oggi: "2026-12-25", eventi: [], scadenze: [], attestati: [], figure: [], pos: [], senzaPos: [],
+  oggi: "2026-12-25", eventi: [] as object[], scadenze: [] as object[], attestati: [] as object[], figure: [] as object[], pos: [] as object[], senzaPos: [] as object[],
   commesse: new Map([["o1", commessa]]), nomi: new Map([["u1", "Giulia Fontana"]]), t,
 };
-const evento = { id: "e1", order_id: "o1", tipo: "infortunio", stato: "nuova", descrizione: "Taglio", luogo: null, gestita_da: null, accaduto_il: "2026-12-24T08:00:00Z" };
+const evento = { id: "e1", order_id: "o1", tipo: "infortunio", stato: "nuova", descrizione: "Taglio", luogo: null as string | null, gestita_da: null as string | null, accaduto_il: "2026-12-24T08:00:00Z" };
 const attestato = { id: "h1", hr_profilo_id: "p", persona: "Ion Popa", mansione: "Muratore", attivo: true, categoria: "corso_sicurezza", titolo: "Lavori in quota", data_scadenza: "2026-12-01", stato: "scaduto" };
-const scadenza = { origine: "adempimento", riferimento_id: "a1", tipo: null, titolo: "Verifica estintori", subappaltatore: null, order_id: null, data_scadenza: "2027-01-03", giorni_mancanti: 9, stato: "in_scadenza" };
+const scadenza = { origine: "adempimento", riferimento_id: "a1", tipo: null as string | null, titolo: "Verifica estintori", subappaltatore: null as string | null, order_id: null as string | null, data_scadenza: "2027-01-03", giorni_mancanti: 9, stato: "in_scadenza" };
 const voci = (x: object) => vociDaSistemare({ ...base, ...x } as never);
 
 describe("Sicurezza · Da sistemare", () => {

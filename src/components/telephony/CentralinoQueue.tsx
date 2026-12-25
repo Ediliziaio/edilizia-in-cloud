@@ -272,7 +272,7 @@ export function CentralinoQueue() {
 function Avviso({ testo, riprova }: { testo: string; riprova: () => void }) {
   const t = useT();
   return (
-    <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+    <p role="alert" className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-950 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-100">
       {testo}<Button size="sm" variant="outline" onClick={riprova}>{t("Riprova")}</Button>
     </p>
   );

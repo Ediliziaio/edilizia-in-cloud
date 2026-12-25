@@ -382,13 +382,13 @@ export function EnergySurveyVisual({
         </p>
       )}
       {checks.length > 0 && (
-        <details className="rounded-xl bg-amber-50 p-3">
-          <summary className="cursor-pointer text-xs font-medium text-amber-950">
+        <details className="rounded-xl bg-orange-50 p-3">
+          <summary className="cursor-pointer text-xs font-medium text-orange-950">
             {t("{n} verifiche aperte · nessuna approvazione automatica", {
               n: checks.length,
             })}
           </summary>
-          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-amber-950">
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-orange-950">
             {checks.map((c) => (
               <li key={c}>{t(c)}</li>
             ))}

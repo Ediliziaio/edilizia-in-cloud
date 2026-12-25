@@ -49,28 +49,28 @@ import {
 import type { EstimateLineMapping } from "@/types/surveys";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const CATEGORIES: { value: SurveyCategory; label: string; emoji: string }[] = [
-  { value: "infissi",          label: "Infissi",          emoji: "🪟" },
-  { value: "bagno",            label: "Bagno",            emoji: "🛁" },
-  { value: "fotovoltaico",     label: "Fotovoltaico",     emoji: "☀️" },
-  { value: "ristrutturazione", label: "Ristrutturazione", emoji: "🏗️" },
-  { value: "cucina",           label: "Cucina",           emoji: "🍳" },
-  { value: "cappotto",         label: "Cappotto",         emoji: "🏠" },
-  { value: "tetto",            label: "Tetto",            emoji: "🏘️" },
-  { value: "impianti",         label: "Impianti",         emoji: "⚡" },
-  { value: "pavimentazioni",   label: "Pavimentazioni",   emoji: "🪜" },
-  { value: "porte_interne",    label: "Porte interne",    emoji: "🚪" },
-  { value: "climatizzazione",  label: "Climatizzazione",  emoji: "❄️" },
-  { value: "pergole",          label: "Pergole e tende",  emoji: "⛱️" },
-  { value: "piscine",          label: "Piscine",          emoji: "🏊" },
-  { value: "custom",           label: "Altro",            emoji: "📋" },
+const CATEGORIES: { value: SurveyCategory; label: string }[] = [
+  { value: "infissi",          label: "Infissi" },
+  { value: "bagno",            label: "Bagno" },
+  { value: "fotovoltaico",     label: "Fotovoltaico" },
+  { value: "ristrutturazione", label: "Ristrutturazione" },
+  { value: "cucina",           label: "Cucina" },
+  { value: "cappotto",         label: "Cappotto" },
+  { value: "tetto",            label: "Tetto" },
+  { value: "impianti",         label: "Impianti" },
+  { value: "pavimentazioni",   label: "Pavimentazioni" },
+  { value: "porte_interne",    label: "Porte interne" },
+  { value: "climatizzazione",  label: "Climatizzazione" },
+  { value: "pergole",          label: "Pergole e tende" },
+  { value: "piscine",          label: "Piscine" },
+  { value: "custom",           label: "Altro" },
 ];
 
 const FIELD_TYPES: { value: FieldType; label: string }[] = [
   { value: "text",             label: "Testo" },
   { value: "textarea",         label: "Testo lungo" },
   { value: "number",           label: "Numero" },
-  { value: "dimension",        label: "Dimensione (con unità)" },
+  { value: "dimension",        label: "Misura (con unità)" },
   { value: "select",           label: "Scelta singola" },
   { value: "multiselect",      label: "Scelta multipla" },
   { value: "boolean",          label: "Sì/No" },
@@ -225,7 +225,7 @@ export function SurveyTemplateEditor({
                       <SelectContent>
                         {CATEGORIES.map((c) => (
                           <SelectItem key={c.value} value={c.value}>
-                            {c.emoji} {t(c.label)}
+                            {t(c.label)}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -517,7 +517,7 @@ function FieldsEditor({
               </Select>
             </div>
             <div className="col-span-5 md:col-span-2">
-              <Label className="text-xs">{tr("Larghezza")}</Label>
+              <Label className="text-xs">{tr("Spazio sulla riga")}</Label>
               <Select
                 value={String(f.width ?? 12)}
                 onValueChange={(v) => updateField(idx, { width: Number(v) as 3 | 4 | 6 | 8 | 12 })}

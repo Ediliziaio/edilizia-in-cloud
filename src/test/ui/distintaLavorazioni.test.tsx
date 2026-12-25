@@ -60,7 +60,7 @@ describe("Tabella delle lavorazioni", () => {
 
     it("un computo lungo si apre sulla prima fase da finire anche se le sottofasi arrivano dopo", () => {
       const tante = Array.from({ length: 40 }, (_, i) => ({ ...sottofase, id: `t${i}`, name: `Voce ${i}` }));
-      const props = { sottofasiDi: new Map(), voci: [] };
+      const props = { sottofasiDi: new Map(), voci: [] as never[] };
       const { rerender } = mostra(props);
       expect(fase(/Tutte le fasi/)).toHaveAttribute("aria-pressed", "true");
       rerender(tabella({ ...props, sottofasiDi: new Map([["f1", tante]]) }));
@@ -71,7 +71,7 @@ describe("Tabella delle lavorazioni", () => {
     });
 
     it("con tante fasi si cercano per nome e Invio apre la prima trovata", () => {
-      mostra({ fasi: Array.from({ length: 100 }, (_, i) => ({ id: `x${i}`, name: `Lavorazione ${i}`, percentuale: 0, status: "da_iniziare", end_date: i === 42 ? "2026-01-01" : null })), sottofasiDi: new Map(), voci: [] });
+      mostra({ fasi: Array.from({ length: 100 }, (_, i) => ({ id: `x${i}`, name: `Lavorazione ${i}`, percentuale: 0, status: "da_iniziare", end_date: i === 42 ? "2026-01-01" : null })), sottofasiDi: new Map(), voci: [] as never[] });
       const campo = within(colonna()).getByLabelText("Cerca una fase");
       fireEvent.change(campo, { target: { value: "lavorazione 42" } });
       expect(within(colonna()).getAllByRole("button")).toHaveLength(2);

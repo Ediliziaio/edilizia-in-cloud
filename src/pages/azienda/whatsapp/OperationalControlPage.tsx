@@ -375,7 +375,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
       </FasciaNumeri>
 
       {data?.failures?.length ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+        <div className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           <div className="flex items-start gap-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <div>
@@ -697,7 +697,7 @@ function SetupItem({ ok, title, text }: { ok: boolean; title: string; text: stri
         {ok ? (
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
         ) : (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
         )}
         <div>
           <p className="text-sm font-semibold">{title}</p>

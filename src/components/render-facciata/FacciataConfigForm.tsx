@@ -31,7 +31,6 @@ import type {
   MaterialeDavanzale,
   MaterialeGronde,
   MaterialeZoccolatura,
-  TipoInterventoFacciata,
 } from "@/modules/render-facciata/lib/types";
 import { GUTTER_NATURAL_METALS } from "../../../shared/render-facciata/promptFragments.ts";
 // Le stesse foto che il motore allega al render (la miniatura è a colori anche per quelle di forma).
@@ -41,101 +40,31 @@ import {
   FACADE_GUTTER_PHOTOS,
   PLASTER_FINISH_PHOTOS,
 } from "../../../shared/render-references/facadeReferences.ts";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-
-const INTERVENTION_OPTIONS: { value: TipoInterventoFacciata; label: string; desc: string }[] = [
-  { value: "tinteggiatura", label: "Solo tinteggiatura", desc: "Cambiamo colore e finitura superficiale senza inventare nuovi rilievi." },
-  { value: "cappotto", label: "Cappotto termico", desc: "Aggiorniamo spessore facciata, imbotti, davanzali e raccordi." },
-  { value: "rivestimento", label: "Rivestimento", desc: "Introduciamo materiali di facciata su zone mirate con transizioni pulite." },
-  { value: "misto", label: "Intervento misto", desc: "Coordiniamo più strati: intonaco, rivestimento e dettagli." },
-  { value: "rifacimento_totale", label: "Rifacimento totale", desc: "Intervento architettonico completo ma fedele all’edificio esistente." },
-];
-
-const FINISH_OPTIONS: Array<{ value: ConfigurazioneFacciata["intonaco"]["finitura"]; label: string; desc: string }> = [
-  { value: "liscio", label: "Liscio", desc: "Piano e pulito" },
-  { value: "graffiato_fine", label: "Graffiato fine", desc: "Texture sottile" },
-  { value: "graffiato_medio", label: "Graffiato medio", desc: "Texture più leggibile" },
-  { value: "rasato", label: "Rasato", desc: "Extra smooth contemporaneo" },
-  { value: "bucciato", label: "Bucciato", desc: "Pelle d’arancia uniforme" },
-  { value: "strutturato_grosso", label: "Strutturato grosso", desc: "Granulometria marcata" },
-  { value: "rustico", label: "Rustico", desc: "Materico tradizionale" },
-  { value: "veneziana", label: "Veneziana", desc: "Lucidata e profonda" },
-  { value: "bugnato", label: "Bugnato", desc: "Rilievo geometrico" },
-];
-
-const PAINT_ZONES = [
-  { value: "tutta", label: "Tutta la facciata" },
-  { value: "piano_terra", label: "Solo piano terra" },
-  { value: "piani_superiori", label: "Solo piani superiori" },
-  { value: "zoccolatura", label: "Solo zoccolatura" },
-  { value: "fasce_orizzontali", label: "Fasce orizzontali" },
-] satisfies Array<{ value: ConfigurazioneFacciata["intonaco"]["zona"]; label: string }>;
-
-const CLADDING_OPTIONS: Array<{ value: ConfigurazioneFacciata["rivestimento"]["tipo"]; label: string; desc: string }> = [
-  { value: "pietra_serena", label: "Pietra Serena", desc: "Grey stone classico" },
-  { value: "travertino", label: "Travertino", desc: "Caldo, nobile" },
-  { value: "arenaria_beige", label: "Arenaria beige", desc: "Beige naturale" },
-  { value: "luserna", label: "Luserna", desc: "Gneiss materico" },
-  { value: "marmo_bianco", label: "Marmo bianco", desc: "Pietra chiara premium" },
-  { value: "porfido", label: "Porfido", desc: "Texture vulcanica" },
-  { value: "splitface_grigio", label: "Splitface grigio", desc: "Rilievo forte" },
-  { value: "pietra_rustica", label: "Pietra rustica", desc: "Taglio irregolare" },
-  { value: "cotto_rosso", label: "Cotto rosso", desc: "Caldo mediterraneo" },
-  { value: "clinker_rosso", label: "Clinker rosso", desc: "Masonry precisa" },
-  { value: "clinker_grigio", label: "Clinker grigio", desc: "Look contemporaneo" },
-  { value: "clinker_beige", label: "Clinker beige", desc: "Neutro elegante" },
-  { value: "cotto_mattone", label: "Cotto mattone", desc: "Mattone caldo" },
-  { value: "laterizio_bianco", label: "Laterizio bianco", desc: "Chiaro architettonico" },
-];
-
-const CLADDING_ZONES = [
-  { value: "tutta", label: "Tutta la facciata" },
-  { value: "piano_terra", label: "Solo piano terra" },
-  { value: "piani_superiori", label: "Solo piani superiori" },
-  { value: "zoccolatura", label: "Solo zoccolatura" },
-  { value: "cantonali", label: "Cantonali" },
-  { value: "marcapiano", label: "Fasce marcapiano" },
-] satisfies Array<{ value: ConfigurazioneFacciata["rivestimento"]["zona"]; label: string }>;
-
-const CLADDING_PATTERNS = [
-  { value: "corsi_regolari", label: "Corsi regolari" },
-  { value: "corsi_sfalsati", label: "Corsi sfalsati" },
-  { value: "listelli_orizzontali", label: "Listelli orizzontali" },
-  { value: "opus_incertum", label: "Opus incertum" },
-] satisfies Array<{ value: NonNullable<ConfigurazioneFacciata["rivestimento"]["posa"]>; label: string }>;
-
-// Stesse chiavi di GUTTER_MATERIAL_DESCRIPTIONS (prompt) e delle foto di gronde del tetto.
-const GUTTER_MATERIALS: Array<{ value: MaterialeGronde; label: string }> = [
-  { value: "alluminio", label: "Alluminio preverniciato" },
-  { value: "rame", label: "Rame" },
-  { value: "zinco_titanio", label: "Zinco-titanio" },
-  { value: "acciaio_zincato", label: "Acciaio zincato" },
-  { value: "pvc", label: "PVC" },
-];
-
-const SILL_MATERIALS: Array<{ value: MaterialeDavanzale; label: string }> = [
-  { value: "pietra", label: "Pietra" },
-  { value: "marmo", label: "Marmo" },
-  { value: "alluminio", label: "Alluminio" },
-];
-
-const BASE_COURSE_MATERIALS: Array<{ value: MaterialeZoccolatura; label: string }> = [
-  { value: "intonaco", label: "Intonaco" },
-  { value: "pietra", label: "Lastre di pietra" },
-  { value: "ceramica", label: "Gres / ceramica" },
-];
-
-const INSULATION_ZONES = [
-  { value: "tutta", label: "Tutta la facciata" },
-  { value: "piano_terra", label: "Solo piano terra" },
-  { value: "piani_superiori", label: "Solo piani superiori" },
-] satisfies Array<{ value: NonNullable<ConfigurazioneFacciata["cappotto"]["zona"]>; label: string }>;
+import {
+  INTERVENTION_OPTIONS,
+  FINISH_OPTIONS,
+  PAINT_ZONES,
+  CLADDING_OPTIONS,
+  CLADDING_ZONES,
+  CLADDING_PATTERNS,
+  GUTTER_MATERIALS,
+  SILL_MATERIALS,
+  BASE_COURSE_MATERIALS,
+  INSULATION_ZONES,
+} from "./opzioniFacciata";
 
 interface FacciataConfigFormProps {
   config: ConfigurazioneFacciata;
   analysis?: AnalisiFacciata | null;
   onChange: (config: ConfigurazioneFacciata) => void;
+  /** Una sezione sola (`SEZIONI_FACCIATA`), senza riquadri. Senza, il modulo intero come prima. */
+  sezione?: string;
 }
+
+/** Una sezione aperta da sola non è un riquadro: il contenuto parte dal bordo. */
+const SENZA_CORNICE = "border-0 bg-transparent shadow-none [&>div]:px-0 [&>div:first-child]:pt-0 [&>div:last-child]:pb-0";
 
 function cardClass(active: boolean) {
   return active
@@ -143,18 +72,21 @@ function cardClass(active: boolean) {
     : "border-slate-300 bg-white shadow-sm hover:border-orange-400 hover:shadow";
 }
 
-export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfigFormProps) {
+export function FacciataConfigForm({ config, analysis, onChange, sezione }: FacciataConfigFormProps) {
   const t = useT();
   const update = (partial: Partial<ConfigurazioneFacciata>) => onChange({ ...config, ...partial });
   const setElemento = <K extends keyof ConfigurazioneFacciata["elementi"]>(key: K, value: ConfigurazioneFacciata["elementi"][K]) =>
     update({ elementi: { ...config.elementi, [key]: value } });
   const isMobile = useIsMobile();
+  const mostra = (id: string) => !sezione || sezione === id;
+  const cornice = sezione ? SENZA_CORNICE : undefined;
+  const spento = sezione && <p className="text-sm text-muted-foreground">{t("Resta com'è nella foto. Accendi l'interruttore per cambiarlo.")}</p>;
 
   return (
     <div className="space-y-4 max-md:space-y-3">
-      <QualitaRender value={config.qualita_render} onChange={(qualita_render) => onChange({ ...config, qualita_render })} />
+      {mostra("riepilogo") && <QualitaRender value={config.qualita_render} onChange={(qualita_render) => onChange({ ...config, qualita_render })} />}
       {/* Telefono: la lettura dell'edificio è già al passo «Analisi». */}
-      {analysis && !isMobile && (
+      {analysis && !isMobile && !sezione && (
         <Card className="border-orange-200 bg-orange-50/40">
           <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
             <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
@@ -188,7 +120,8 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
         </Card>
       )}
 
-      <Card>
+      {mostra("tipo") && (
+      <Card className={cornice}>
         <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
           <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
             <Building2 className="h-4 w-4 text-orange-600" />
@@ -211,8 +144,10 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </div>
         </CardContent>
       </Card>
+      )}
 
-      <Card>
+      {mostra("intonaco") && (
+      <Card className={cornice}>
         <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
           <div className="flex items-center justify-between gap-3">
             <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
@@ -225,6 +160,7 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
             />
           </div>
         </CardHeader>
+        {!config.intonaco.attivo && spento}
         {config.intonaco.attivo && (
           <CardContent className="space-y-4 max-md:space-y-3 max-md:p-3 max-md:pt-0">
             <div className="grid gap-3 md:grid-cols-[180px,1fr,140px] max-md:gap-2">
@@ -310,8 +246,10 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </CardContent>
         )}
       </Card>
+      )}
 
-      <Card>
+      {mostra("rivestimento") && (
+      <Card className={cornice}>
         <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
           <div className="flex items-center justify-between gap-3">
             <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
@@ -324,6 +262,7 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
             />
           </div>
         </CardHeader>
+        {!config.rivestimento.attivo && spento}
         {config.rivestimento.attivo && (
           <CardContent className="space-y-4 max-md:space-y-3 max-md:p-3 max-md:pt-0">
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3 max-sm:grid-cols-2 max-sm:gap-1.5">
@@ -408,8 +347,10 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </CardContent>
         )}
       </Card>
+      )}
 
-      <Card>
+      {mostra("cappotto") && (
+      <Card className={cornice}>
         <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
           <div className="flex items-center justify-between gap-3">
             <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
@@ -422,6 +363,7 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
             />
           </div>
         </CardHeader>
+        {!config.cappotto.attivo && spento}
         {config.cappotto.attivo && (
           <CardContent className="space-y-4 max-md:space-y-3 max-md:p-3 max-md:pt-0">
             <div className="grid gap-3 md:grid-cols-4 max-md:grid-cols-2 max-md:gap-2">
@@ -495,18 +437,20 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </CardContent>
         )}
       </Card>
+      )}
 
       {/* Telefono: cornici, davanzali, gronde e ringhiere hanno già «mantieni»:
           stanno in una riga chiusa. */}
-      <Card className="max-md:border-0 max-md:bg-transparent max-md:shadow-none">
-        <CardHeader className="pb-3 max-md:hidden">
+      {mostra("elementi") && (
+      <Card className={cn("max-md:border-0 max-md:bg-transparent max-md:shadow-none", cornice)}>
+        <CardHeader className={cn("pb-3", !sezione && "max-md:hidden")}>
           <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
             <Columns2 className="h-4 w-4 text-orange-600" />
             {t("Elementi architettonici e dettagli")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4 max-md:p-0">
-          <DettagliTelefono titolo={t("Elementi architettonici e dettagli")}>
+          <DettagliTelefono titolo={t("Elementi architettonici e dettagli")} aperto={!!sezione}>
           <div className="grid gap-3 lg:grid-cols-2">
             <div className="rounded-xl border p-4 space-y-3 max-md:p-3">
               <p className="text-sm font-semibold max-md:text-[13px]">{t("Cornici e marcapiani")}</p>
@@ -787,8 +731,10 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </DettagliTelefono>
         </CardContent>
       </Card>
+      )}
 
-      <Card>
+      {mostra("riepilogo") && (
+      <Card className={cornice}>
         <CardHeader className="pb-3 max-md:p-3 max-md:pb-2">
           <CardTitle className="text-sm flex items-center gap-2 max-md:text-[13px]">
             <Ruler className="h-4 w-4 text-orange-600" />
@@ -806,7 +752,7 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
             className="max-md:min-h-[88px] max-md:placeholder:text-[13px]"
           />
           {/* Telefono: la spiegazione del prompt resta al computer. */}
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-emerald-900 max-md:hidden">
+          <div className={cn("rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 text-sm text-emerald-900 max-md:hidden", sezione && "hidden")}>
             <div className="flex items-center gap-2 font-medium">
               <ShieldCheck className="h-4 w-4" />
               {t("Cosa proteggerà il prompt")}
@@ -817,6 +763,7 @@ export function FacciataConfigForm({ config, analysis, onChange }: FacciataConfi
           </div>
         </CardContent>
       </Card>
+      )}
     </div>
   );
 }

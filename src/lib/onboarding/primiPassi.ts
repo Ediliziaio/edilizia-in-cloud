@@ -35,7 +35,7 @@ export interface PassoModello { id: string; title: string; auto_check_key: strin
 export interface StatoGuida {
   passi: (PassoGuida & { fatto: boolean })[];
   fatti: number;
-  prossimo: PassoGuida | null;
+  prossimo: (PassoGuida & { fatto: boolean }) | null;
   altri: { id: string; titolo: string; to: string }[];
 }
 

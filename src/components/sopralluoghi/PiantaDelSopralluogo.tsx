@@ -385,7 +385,7 @@ export default function PiantaDelSopralluogo({ detail, area, canEdit, ufficio }:
       {errore && <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-900">{errore}</p>}
 
       {proposta && canEdit && proposta.conflitti.length > 0 && (
-        <ul aria-label={t("Campi scritti a mano diversi dalla pianta")} className="space-y-1.5 rounded-lg border border-amber-200 bg-amber-50/60 p-2.5 text-xs">
+        <ul aria-label={t("Campi scritti a mano diversi dalla pianta")} className="space-y-1.5 rounded-lg border border-orange-200 bg-orange-50/60 p-2.5 text-xs">
           {proposta.conflitti.map((c) => (
             <li key={c.elemento ? chiaveElemento(c.elemento, c.key) : c.key} className="flex flex-wrap items-center justify-between gap-2">
               <span><strong>{c.label}</strong>: {c.proposto === null ? valoreCampo(c.attuale) : <>{t("scritto a mano")} {valoreCampo(c.attuale)}</>} · {t("dalla pianta")} {c.proposto === null ? t("Assente") : valoreCampo(c.proposto)}</span>

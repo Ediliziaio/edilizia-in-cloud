@@ -958,42 +958,6 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
 
     const appUrl = Deno.env.get("SITE_URL") ?? "https://app.ediliziaincloud.com";
 
-    // Validate promo code if provided
-    let stripeCouponId: string | null = null;
-    let promoToConsume: { id: unknown; used: number } | null = null;
-    if (promo_code) {
-      const { data: promoRow, error: promoError } = await supabaseAdmin
-        .from("promo_codes" as never)
-        .select("id, stripe_coupon_id, discount_type, discount_value, max_uses, uses_count, valid_from, valid_until, is_active")
-        .eq("code", (promo_code as string).toUpperCase().trim())
-        .eq("is_active", true)
-        .maybeSingle() as { data: Record<string, unknown> | null; error: { message: string } | null };
-
-      // Senza poter leggere il codice non si apre il pagamento: il cliente pagherebbe il prezzo pieno senza saperlo.
-      if (promoError) {
-        console.error("[checkout] codice promozionale non leggibile:", promoError.message);
-        return new Response(JSON.stringify({ error: "Codice promozionale non verificabile in questo momento. Riprova." }), {
-          status: 503, headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
-        });
-      }
-
-      if (promoRow) {
-        const now = new Date();
-        const expired = (promoRow.valid_until ? new Date(promoRow.valid_until as string) < now : false)
-          || (promoRow.valid_from ? new Date(promoRow.valid_from as string) > now : false);
-        const exhausted = promoRow.max_uses != null && (promoRow.uses_count as number) >= (promoRow.max_uses as number);
-        if (!expired && !exhausted) {
-          stripeCouponId = (promoRow.stripe_coupon_id as string | null) ?? null;
-          // Consuma l'uso SOLO dopo che la sessione Stripe è creata (sotto): così
-          // un errore di creazione sessione non "brucia" il codice senza sconto.
-          promoToConsume = { id: promoRow.id, used: (promoRow.uses_count as number | null) ?? 0 };
-          console.log(`[checkout] Promo code ${promo_code} valid (coupon: ${stripeCouponId})`);
-        } else {
-          console.warn(`[checkout] Promo code ${promo_code} invalid: expired=${expired} exhausted=${exhausted}`);
-        }
-      }
-    }
-
     // Chi paga è il cliente: dopo il pagamento torna alla sua pagina Abbonamento
     // (il link generato dall'admin riportava a /admin/aziende/…, che al cliente non si apre).
     const paginaDiRitorno = typeof body.return_to === "string" && /^\/(?!\/)[\w/-]*$/.test(body.return_to)
@@ -1052,15 +1016,9 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         checkoutParams["subscription_data[trial_end]"] = String(Math.floor(fineProva / 1000));
       }
     }
-    if (stripeCouponId) {
-      checkoutParams["discounts[0][coupon]"] = stripeCouponId;
-    } else {
-      // Allow customers to enter promo codes themselves at checkout
-      checkoutParams["allow_promotion_codes"] = "true";
-    }
-    if (promo_code && !stripeCouponId) {
-      checkoutParams["metadata[promo_code_attempted]"] = promo_code;
-    }
+    // Il codice promo lo scrive il cliente nella pagina di Stripe, che controlla scadenza e utilizzi:
+    // i codici del superadmin ci arrivano con admin-codici-promo.
+    checkoutParams["allow_promotion_codes"] = "true";
 
     if (fromFree) {
       checkoutParams["metadata[type]"]="free_upgrade";
@@ -1085,15 +1043,6 @@ Deno.serve(conMetriche("create-checkout-session", async (req) => {
         status: 400,
         headers: { ...getCorsHeaders(req), "Content-Type": "application/json" },
       });
-    }
-
-    // Sessione creata con successo: ora è sicuro consumare l'uso del codice promo.
-    if (promoToConsume) {
-      const { error: usoError } = await supabaseAdmin
-        .from("promo_codes" as never)
-        .update({ uses_count: promoToConsume.used + 1 } as never)
-        .eq("id", promoToConsume.id);
-      if (usoError) console.error("[checkout] uso del codice promozionale non contato:", usoError.message);
     }
 
     return new Response(

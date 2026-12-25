@@ -149,7 +149,7 @@ export default function NotificheConfigPage() {
       <div className="p-6 md:p-0">
         <Card className="p-6">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <AlertTriangle className="h-5 w-5 text-orange-600 flex-shrink-0 mt-0.5" />
             <div>
               <h3 className="font-semibold">{tr("Nessun numero disponibile per notifiche")}</h3>
               <p className="text-sm text-muted-foreground mt-1">
@@ -249,7 +249,7 @@ export default function NotificheConfigPage() {
                         placeholder={DEFAULT_TEMPLATES[kind]}
                       />
                       {t.template_name && approvedTemplates.length > 0 && !approvedNames.has(t.template_name) && (
-                        <p className="flex items-center gap-1 text-[11px] text-amber-600 dark:text-amber-400">
+                        <p className="flex items-center gap-1 text-[11px] text-orange-600 dark:text-orange-400">
                           <AlertTriangle className="h-3 w-3 shrink-0" />
                           {tr("Template non trovato tra quelli APPROVATI su Meta: gli invii falliranno finché non usi un template approvato (tab Template).")}
                         </p>

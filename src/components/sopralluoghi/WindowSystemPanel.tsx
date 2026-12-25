@@ -57,7 +57,7 @@ export function WindowSystemPanel({ data }: { data: WindowSystem }) {
           <p
             key={n}
             role="status"
-            className="rounded-lg bg-amber-50 p-2 text-xs text-amber-900"
+            className="rounded-lg bg-orange-50 p-2 text-xs text-orange-900"
           >
             {t(n)}
           </p>

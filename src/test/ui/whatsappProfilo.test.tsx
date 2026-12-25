@@ -99,7 +99,7 @@ describe("Profilo WhatsApp del numero", () => {
     stato.admin = false;
     monta();
     expect(screen.queryByRole("button", { name: /Profilo WhatsApp/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Aggiorna token/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ricollega/ })).toBeTruthy();
   });
 
   it("apre il profilo letto da WhatsApp, per il numero giusto", async () => {

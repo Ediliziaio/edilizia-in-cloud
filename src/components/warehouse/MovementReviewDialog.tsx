@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { MovementBalance } from "@/hooks/warehouse/useMovementBalances";
-import { formattaQuantitaMovimento as fmt } from "@/lib/magazzino/quantitaMovimento";
+import { SaldiPrimaDopo } from "./SaldiPrimaDopo";
 import type { BatchScanEntry } from "./BatchBarcodeScanner";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -57,20 +57,19 @@ export function MovementReviewDialog({ open, operation, warehouse, counterpart, 
             const total = totals.get(balance.id) ?? 0;
             const nextQuantity = balance.quantity + (incoming ? total : -total);
             const nextReserved = balance.reserved - (incoming ? 0 : Math.min(total, ownReservations?.get(entry.stockItemId ?? "") ?? 0, balance.reserved));
-            return <dl className="grid grid-cols-3 gap-2 rounded-lg bg-slate-50 p-2 text-xs" aria-label={t("Saldi previsti {itemName}", { itemName: String(entry.itemName ?? "") })}>
-              {[["Giacenza", balance.quantity, nextQuantity], ["Impegnato", balance.reserved, nextReserved], ["Disponibile", balance.quantity - balance.reserved, nextQuantity - nextReserved]].map(([label, before, after]) => <div key={label}><dt className="text-muted-foreground">{t(String(label))}</dt><dd className="mt-1 break-words font-medium tabular-nums">{fmt(Number(before))} → {fmt(Number(after))}</dd></div>)}
-            </dl>;
+            return <SaldiPrimaDopo etichetta={t("Saldi previsti {itemName}", { itemName: String(entry.itemName ?? "") })} unita={entry.unitOfMeasure}
+              prima={{ giacenza: balance.quantity, impegnato: balance.reserved }} dopo={{ giacenza: nextQuantity, impegnato: nextReserved }} />;
           })()}
-          {entry.ambiguous && <p className="text-xs font-medium text-orange-800">{t("Associazione da verificare")}</p>}
+          {entry.ambiguous && <p className="text-xs font-medium text-orange-800 dark:text-orange-300">{t("Associazione da verificare")}</p>}
           {entry.trackingMode === "serialized" && <p className="break-words text-xs text-muted-foreground">{t("Seriali ({n}): {elenco}", { n: entry.serialNumbers.length, elenco: entry.serialNumbers.join(", ") || t("Da inserire") })}</p>}
         </li>)}
       </ul>
       {additionalSummary}
       {balancesLoading && <p role="status" className="text-xs text-muted-foreground">{t("Aggiornamento delle quantità…")}</p>}
-      {balancesUnavailable && <p className="text-xs text-orange-800">{t("Anteprima dei saldi non disponibile. Le quantità verranno comunque verificate alla conferma.")}</p>}
+      {balancesUnavailable && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Anteprima dei saldi non disponibile. Le quantità verranno comunque verificate alla conferma.")}</p>}
       {balances && balances.length > 0 && <p className="text-xs text-muted-foreground">{t("Saldi previsti, con quantità nell’unità indicata per ciascun articolo. Eventuali movimenti contemporanei vengono ricontrollati alla conferma.")}</p>}
       <p className="text-xs text-muted-foreground">{incoming ? t("La conferma aumenta la giacenza. Le foto vengono inviate separatamente; il file della bolla viene archiviato solo nelle commesse collegate. Non viene creato un altro ordine fornitore.") : t("La conferma scarica la merce. La bolla rimane un passaggio separato, proposto dopo la registrazione.")}</p>
-      {ambiguous && <label className="flex items-center gap-2 rounded-lg border border-orange-200 p-3 text-sm"><Checkbox checked={verified} onCheckedChange={(value) => setVerified(value === true)} />{t("Ho verificato le associazioni segnalate")}</label>}
+      {ambiguous && <label className="flex items-center gap-2 rounded-lg border border-orange-200 p-3 dark:border-orange-500/40 text-sm"><Checkbox checked={verified} onCheckedChange={(value) => setVerified(value === true)} />{t("Ho verificato le associazioni segnalate")}</label>}
       {(blocked || error) && <Alert variant="destructive"><AlertDescription>{blocked || error}</AlertDescription></Alert>}
       <DialogFooter><Button variant="outline" className="h-9" onClick={onBack} disabled={pending || !!onRecover}><ArrowLeft className="h-4 w-4" />{t("Modifica dati")}</Button>{onRecover && <Button variant="outline" onClick={onRecover} disabled={pending}>{t("Verifica esito della richiesta")}</Button>}<Button className={cn(BOTTONE_NUOVO, "h-9 text-sm")} onClick={onConfirm} disabled={pending || !!blocked || entries.length === 0 || (ambiguous && !verified)}>{pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <PackageCheck className="h-4 w-4" />}{incoming ? t("Conferma carico") : t("Conferma prelievo")}</Button></DialogFooter>
     </DialogContent>
