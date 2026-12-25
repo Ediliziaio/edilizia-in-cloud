@@ -44,6 +44,9 @@ import { Plus, Search, Trash2, Package, Loader2, AlertTriangle, Clock, ListPlus,
 import { differenceInDays, parseISO, format } from "date-fns";
 import { StockUnitsDrilldownSheet } from "@/components/warehouse/StockUnitsDrilldownSheet";
 import { AssignSerialsToLottoDialog } from "@/components/warehouse/AssignSerialsToLottoDialog";
+import { SceltaArticolo } from "./SceltaArticolo";
+import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
+import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
@@ -109,18 +112,20 @@ const emptyForm: LottoForm = {
 };
 
 function ScadenzaBadge({ data }: { data: string | null }) {
+  const t = useT();
   if (!data) return <span className="text-muted-foreground text-xs">—</span>;
   const days = differenceInDays(parseISO(data), new Date());
   let variant: "default" | "secondary" | "destructive" | "outline" = "default";
-  let label = format(parseISO(data), "dd/MM/yyyy");
+  const label = format(parseISO(data), "dd/MM/yyyy");
+  let nota = "";
   if (days < 0) {
     variant = "destructive";
-    label = `Scaduto (${Math.abs(days)}gg fa)`;
+    nota = t(days === -1 ? "scaduto da {n} giorno" : "scaduto da {n} giorni", { n: Math.abs(days) });
   } else if (days <= 30) {
     variant = "outline";
-    label = `${label} (${days}gg)`;
+    nota = days === 0 ? t("scade oggi") : t(days === 1 ? "fra {n} giorno" : "fra {n} giorni", { n: days });
   }
-  return <Badge variant={variant} className="text-[10px]">{label}</Badge>;
+  return <span className="whitespace-nowrap tabular-nums">{label}{nota && <Badge variant={variant} className={cn("ml-1.5 text-[11px] font-medium", variant === "outline" && "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300")}>{nota}</Badge>}</span>;
 }
 
 interface WarehouseLottiTabProps {
@@ -172,7 +177,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
   });
 
   // ── Cataloghi per i selettori ───────────────────────────────────────────
-  const { data: stockItems = [] } = useQuery({
+  const { data: stockItems = [], isLoading: articoliInLettura, isError: articoliNonLetti } = useQuery({
     queryKey: ["lotti-stock-items", companyId],
     enabled: !!companyId,
     staleTime: 5 * 60_000,
@@ -220,6 +225,7 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
   });
 
   // ── Selected stock item info (per auto-popolamento) ─────────────────────
+  const articoliDaScegliere = useMemo(() => stockItems.map((s) => ({ ...s, nota: s.tracking_mode === "serialized" ? t("Con matricola") : undefined })), [stockItems, t]);
   const selectedStockItem = useMemo(
     () => stockItems.find((s) => s.id === form.stock_item_id),
     [stockItems, form.stock_item_id],
@@ -451,9 +457,9 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
           </CardContent>
         </Card>
       ) : (
-        <Card>
+        <Card className="overflow-hidden">
           <div className="overflow-auto">
-            <Table>
+            <Table className="[&_td]:py-1.5">
               <TableHeader className="[&_th]:h-9 [&_th]:text-xs">
                 <TableRow>
                   <TableHead>{t("N° Lotto")}</TableHead>
@@ -481,10 +487,10 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
                         <span>{lotto.codice_lotto}</span>
                       </div>
                     </TableCell>
-                    <TableCell>{lotto.articolo || "—"}</TableCell>
+                    <TableCell className="max-w-[20rem] truncate" title={lotto.articolo || undefined}>{lotto.articolo || "—"}</TableCell>
                     <TableCell className="text-muted-foreground text-sm">{lotto.fornitore || "—"}</TableCell>
                     <TableCell className="text-right font-medium">
-                      {lotto.quantita} {lotto.unita_misura || t("pz")}
+                      {formattaQuantitaMovimento(Number(lotto.quantita))} {lotto.unita_misura || t("pz")}
                     </TableCell>
                     <TableCell>
                       <ScadenzaBadge data={lotto.data_scadenza} />
@@ -578,42 +584,11 @@ export default function WarehouseLottiTab({ readOnly = false, comandi, sottoVist
               </Label>
               {stockItems.length > 0 ? (
                 <>
-                  <Select
-                    value={form.stock_item_id || "__free__"}
-                    onValueChange={(v) => {
-                      if (v === "__free__") {
-                        setField("stock_item_id")("");
-                      } else {
-                        setField("stock_item_id")(v);
-                        const it = stockItems.find((s) => s.id === v);
-                        if (it) {
-                          setField("articolo")(it.name);
-                        }
-                      }
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("Scegli dal catalogo...")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__free__">{t("— Inserimento libero (testo) —")}</SelectItem>
-                      {stockItems.map((it) => (
-                        <SelectItem key={it.id} value={it.id}>
-                          <div className="flex items-center gap-2">
-                            <span>{it.name}</span>
-                            {it.internal_code && (
-                              <span className="text-[10px] font-mono text-muted-foreground">
-                                {it.internal_code}
-                              </span>
-                            )}
-                            {it.tracking_mode === "serialized" && (
-                              <Badge variant="outline" className="text-[9px]">SER</Badge>
-                            )}
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center gap-2">
+                    <SceltaArticolo className="min-w-0 flex-1" lettura={articoliInLettura ? "in corso" : articoliNonLetti ? "fallita" : "pronta"} etichetta={t("Articolo")} articoli={articoliDaScegliere} valore={form.stock_item_id}
+                      onScegli={(v) => { setField("stock_item_id")(v); const it = stockItems.find((s) => s.id === v); if (it) setField("articolo")(it.name); }} />
+                    {form.stock_item_id && <Button type="button" variant="ghost" size="sm" onClick={() => setField("stock_item_id")("")}>{t("Scrivi a mano")}</Button>}
+                  </div>
                   {!form.stock_item_id && (
                     <Input
                       value={form.articolo}
