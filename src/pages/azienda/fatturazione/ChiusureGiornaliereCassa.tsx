@@ -85,7 +85,7 @@ function DettaglioGiorno({ companyId, gruppo, puoAbbinare }: { companyId: string
           {!p.valori && <p className="text-sm text-muted-foreground">{tr("La proposta contabile richiede totali coerenti e pagamenti in contanti o con carta. Controlla dati, resi, annulli e fatture collegate.")}</p>}
           <div className="flex flex-wrap gap-2">
             {p.scrittura_id && <Button size="sm" variant="outline" asChild>
-              <Link to={`/azienda/contabilita-generale?anno=${gruppo.giorno.slice(0, 4)}`}>{tr("Scrittura registrata")}</Link>
+              <Link to={`/azienda/contabilita-generale?vista=scritture&anno=${gruppo.giorno.slice(0, 4)}`}>{tr("Scrittura registrata")}</Link>
             </Button>}
             {!p.scrittura_id && p.puo_registrare && p.valori &&
               <Button size="sm" variant="outline" onClick={() => setScrittura(p.valori)}>{tr("Proponi scrittura Dare/Avere")}</Button>}

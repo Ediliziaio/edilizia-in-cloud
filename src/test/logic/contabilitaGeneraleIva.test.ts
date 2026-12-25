@@ -109,7 +109,7 @@ describe("Contabilità generale: l'IVA con gli stessi strumenti di Fatture → F
   const registro = readFileSync("src/pages/azienda/fatturazione/RegistroIVA.tsx", "utf8");
 
   it("la vista IVA mostra i registri, la liquidazione con LIPE e F24 e il giroconto", () => {
-    expect(pagina).toContain('["iva", "IVA"]');
+    expect(pagina).toContain('{ id: "iva", nome: "IVA"');
     expect(pagina).toMatch(/<RegistroIVA embedded onApriLiquidazione=/);
     expect(pagina).toMatch(/<LiquidazioneIvaEF24 chiaveVista="iva_vista"/);
     expect(pagina).toMatch(/<LiquidazioneIva companyId=/);

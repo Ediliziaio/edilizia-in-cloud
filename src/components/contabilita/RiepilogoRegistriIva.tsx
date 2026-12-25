@@ -152,7 +152,7 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
             </p>
           )}
           {daChiedere.length > 0 && (
-            <p className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">
+            <p className="rounded-md bg-orange-50 px-2 py-1 text-xs text-orange-900">
               {t("Fatture in attesa dell’aliquota di integrazione:")}{" "}
               {daChiedere
                 .map((d) => `n. ${d.numero ?? "—"} del ${d.data ?? "—"} (${formatCurrency(d.imponibile ?? 0)})`)
@@ -199,7 +199,7 @@ export function RiepilogoRegistriIva({ company, anno, periodo }: { company: stri
             </p>
           )}
           {r.avvisi?.map((a) => (
-            <p key={a} className="rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-900">{a}</p>
+            <p key={a} className="rounded-md bg-orange-50 px-2 py-1 text-xs text-orange-900">{a}</p>
           ))}
         </div>
       )}
