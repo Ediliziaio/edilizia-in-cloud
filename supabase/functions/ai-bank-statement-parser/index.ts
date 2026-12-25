@@ -29,6 +29,7 @@ import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { base64ToBytes } from "../_shared/base64.ts";
 import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
+import { testoPerControllo, valoriAssenti } from "../_shared/controlliSenzaAi.ts";
 import { movimentiLetti, quadraturaEstratto } from "../_shared/controlliEstrattoConto.ts";
 
 const PAGINE_BLOCCO = 3;
@@ -160,13 +161,17 @@ Deno.serve(async (req: Request) => {
     const { movimenti: transactions, scartate } = movimentiLetti(grezze.length ? grezze : righeLette(esito, "movimenti"));
     // Coi soli movimenti di metà documento i saldi non possono tornare: si dice cosa manca, non che i conti sono sbagliati.
     const completa = !esito.pagineMancanti.length && !esito.parziale;
+    const quadratura = completa ? quadraturaEstratto(esito.blocchi.map((b) => b.dati), transactions) : null;
+    // Se i saldi tornano gli importi sono giusti; altrimenti si cercano nel testo del PDF.
+    const testo = isPdf && file_base64 && transactions.length && !quadratura?.quadra ? await testoPerControllo(base64ToBytes(file_base64)) : null;
+    const assenti = testo ? valoriAssenti(transactions.map((m) => ({ riga: m.description, valore: m.amount })), testo) : null;
     const confidenze = esito.blocchi.map((b) => b.dati.confidenza_estrazione);
 
     return jsonResponse({
       transactions,
       confidenza_estrazione: ["bassa", "media", "alta"].find((c) => confidenze.includes(c)) ?? null,
-      lettura: riepilogoLettura(esito, scartate),
-      quadratura: completa ? quadraturaEstratto(esito.blocchi.map((b) => b.dati), transactions) : null,
+      lettura: { ...riepilogoLettura(esito, scartate), controlli: { importi_da_verificare: assenti ?? [] } },
+      quadratura,
       ai_meta: {
         model: esito.risposte[0]?.modelUsed ?? null,
         tokens: sommaToken(esito.risposte).totale,

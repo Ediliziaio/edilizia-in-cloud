@@ -697,6 +697,17 @@ describe("Elenco DDT operativo", () => {
     expect(screen.getByRole("link", { name: "DDT-gia" })).toBeInTheDocument();
   });
 
+  it("avvisa delle bolle lette da oltre una settimana e ci porta togliendo i filtri; quelle di oggi non contano", () => {
+    const bolla = (id: string, created_at: string) => ({ company_id: "co", created_by: "u", order_id: null as string | null, source: "whatsapp", status: "review",
+      files: [{ name: `${id}.pdf`, mime: "application/pdf", path: `co/u/${id}` }], result: null as null, id, created_at, updated_at: created_at });
+    state.jobs = [bolla("vecchia", "2026-01-10T12:00:00Z"), bolla("di-oggi", new Date().toISOString())] as unknown as DocumentoPersistente[];
+    open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_fornitore=s1");
+    expect(screen.getByText(/non ancora confermate: 1\./)).toBeInTheDocument();
+    expect(screen.queryByText("vecchia.pdf")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Controlla e conferma" }));
+    expect(screen.getByText("vecchia.pdf")).toBeInTheDocument();
+    expect(screen.queryByText(/non ancora confermate/)).not.toBeInTheDocument();
+  });
   it("riepiloga l’invio WhatsApp, mostra i duplicati e apre solo i documenti del gruppo", async () => {
     const invio = "10000000-0000-4000-8000-000000000001";
     const altroId = "20000000-0000-4000-8000-000000000001";

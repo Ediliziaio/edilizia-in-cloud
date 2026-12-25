@@ -118,12 +118,13 @@ Deno.serve(async (req) => {
 
     await requireCompanyAccess(supabaseAdmin, userId, rs.company_id, corsH);
 
-    const { data: items } = await supabaseAdmin
+    const { data: itemsLetti } = await supabaseAdmin
       .from("supplier_rfq_items")
       .select("id, descrizione, quantita, unita_misura, posizione")
       .eq("rfq_id", rs.rfq_id)
       .order("posizione");
-    if (!items || items.length === 0) {
+    const items = (itemsLetti ?? []) as Array<{ id: string; descrizione: string | null; quantita: number | null; unita_misura: string | null }>;
+    if (items.length === 0) {
       return errorResponse("La richiesta non ha voci: aggiungile prima di leggere il preventivo", 400, corsH);
     }
 
@@ -152,12 +153,13 @@ Deno.serve(async (req) => {
       if (!rs.email_inbox_id) {
         return errorResponse("Nessuna email agganciata a questo fornitore", 400, corsH);
       }
-      const { data: allegati } = await supabaseAdmin
+      const { data: allegatiLetti } = await supabaseAdmin
         .from("email_attachments")
         .select("filename, mime_type, storage_path, size_bytes")
         .eq("inbox_id", rs.email_inbox_id);
       // Meglio un PDF di una foto: e' il preventivo vero, non la firma in calce.
-      const buono = (allegati ?? [])
+      const allegati = (allegatiLetti ?? []) as Array<{ filename: string | null; mime_type: string | null; storage_path: string; size_bytes: number | null }>;
+      const buono = allegati
         .filter((a) => /pdf|image/.test(a.mime_type ?? ""))
         .sort((a, b) => (a.mime_type === "application/pdf" ? -1 : 1) - (b.mime_type === "application/pdf" ? -1 : 1))[0];
       if (!buono) {

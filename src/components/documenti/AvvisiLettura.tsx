@@ -9,7 +9,17 @@ export interface RiepilogoLettura {
   pagine_parziali?: number[];
   parziale?: boolean;
   righe_scartate?: number;
+  /** Trovati dal server senza AI, vedi `_shared/controlliSenzaAi.ts`. */
+  controlli?: {
+    importi_da_verificare?: Array<{ riga: string; valore: number }>;
+    codici_prezzi_diversi?: string[];
+    righe_senza_prezzo?: number;
+    codici_fiscali_errati?: string[];
+  };
 }
+
+/** I primi otto; gli altri si contano, non spariscono. */
+const inBreve = (voci: string[]) => voci.length > 8 ? `${voci.slice(0, 8).join("; ")} (+${voci.length - 8})` : voci.join("; ");
 export interface QuadraturaLettura {
   quadra: boolean;
   differenza: number;
@@ -38,6 +48,11 @@ export function AvvisiLettura({ lettura, quadratura, fasce }: {
     const m = quadratura.segno_da_controllare;
     if (m) avvisi.push(t("Controlla se è un'entrata o un'uscita: {data}, {descrizione}.", { data: m.date.split("-").reverse().join("/"), descrizione: m.description }));
   }
+  const c = lettura?.controlli;
+  if (c?.importi_da_verificare?.length) avvisi.push(t("Importi che non risultano scritti nel PDF, da controllare: {elenco}.", { elenco: inBreve(c.importi_da_verificare.map((v) => `${v.riga} ${formatCurrency(v.valore)}`)) }));
+  if (c?.codici_prezzi_diversi?.length) avvisi.push(t("Stesso codice con prezzi diversi: {elenco}.", { elenco: inBreve(c.codici_prezzi_diversi) }));
+  if (c?.righe_senza_prezzo) avvisi.push(t("Righe senza prezzo: {n}.", { n: c.righe_senza_prezzo }));
+  if (c?.codici_fiscali_errati?.length) avvisi.push(t("Partita IVA o codice fiscale da ricontrollare: {elenco}.", { elenco: inBreve(c.codici_fiscali_errati) }));
   if (avvisi.length) {
     return (
       <div role="alert" className="flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">

@@ -80921,5 +80921,10 @@ const dizionario: Dizionario = {
   "I movimenti letti tornano con i saldi dell'estratto.": "The transactions read match the statement balances.",
   "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "You can read the same file again. If the previous reading had finished, you may use AI credit twice.",
   "Ripeti comunque la lettura": "Read again anyway",
+  "Importi che non risultano scritti nel PDF, da controllare: {elenco}.": "Amounts not found in the PDF text, please check: {elenco}.",
+  "Stesso codice con prezzi diversi: {elenco}.": "Same code with different prices: {elenco}.",
+  "Righe senza prezzo: {n}.": "Rows without a price: {n}.",
+  "Partita IVA o codice fiscale da ricontrollare: {elenco}.": "VAT number or tax code to double-check: {elenco}.",
+  "Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.": "Delivery notes read over a week ago and not yet confirmed: {n}. Their goods are not recorded.",
 };
 export default dizionario;

@@ -81184,5 +81184,10 @@ const dizionario: Dizionario = {
   "I movimenti letti tornano con i saldi dell'estratto.": "Lëvizjet e lexuara përputhen me gjendjet e ekstraktit.",
   "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Mund ta përsërisësh leximin e të njëjtit skedar. Nëse i mëparshmi kishte përfunduar, mund të harxhosh kredit AI dy herë.",
   "Ripeti comunque la lettura": "Përsërite leximin gjithsesi",
+  "Importi che non risultano scritti nel PDF, da controllare: {elenco}.": "Shuma që nuk gjenden në PDF, për t'u kontrolluar: {elenco}.",
+  "Stesso codice con prezzi diversi: {elenco}.": "I njëjti kod me çmime të ndryshme: {elenco}.",
+  "Righe senza prezzo: {n}.": "Rreshta pa çmim: {n}.",
+  "Partita IVA o codice fiscale da ricontrollare: {elenco}.": "Numri i TVSH-së ose kodi fiskal për t'u rikontrolluar: {elenco}.",
+  "Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.": "Fletëdorëzime të lexuara prej më shumë se një jave dhe ende të pakonfirmuara: {n}. Malli i tyre nuk është regjistruar.",
 };
 export default dizionario;

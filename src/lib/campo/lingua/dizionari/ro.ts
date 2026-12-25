@@ -81204,5 +81204,10 @@ const dizionario: Dizionario = {
   "I movimenti letti tornano con i saldi dell'estratto.": "Tranzacțiile citite corespund cu soldurile extrasului.",
   "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Poți repeta citirea aceluiași fișier. Dacă precedenta se încheiase, este posibil să consumi credit AI de două ori.",
   "Ripeti comunque la lettura": "Repetă oricum citirea",
+  "Importi che non risultano scritti nel PDF, da controllare: {elenco}.": "Sume care nu apar în PDF, de verificat: {elenco}.",
+  "Stesso codice con prezzi diversi: {elenco}.": "Același cod cu prețuri diferite: {elenco}.",
+  "Righe senza prezzo: {n}.": "Rânduri fără preț: {n}.",
+  "Partita IVA o codice fiscale da ricontrollare: {elenco}.": "Cod TVA sau cod fiscal de reverificat: {elenco}.",
+  "Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.": "Avize citite de peste o săptămână și neconfirmate încă: {n}. Marfa lor nu este înregistrată.",
 };
 export default dizionario;

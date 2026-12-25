@@ -15,3 +15,11 @@ it("tace quando è tutto letto, conferma quando i saldi tornano", () => {
   rerender(<AvvisiLettura quadratura={{ quadra: true, differenza: 0 }} />);
   expect(screen.getByRole("status")).toHaveTextContent("tornano con i saldi");
 });
+
+it("mostra i controlli senza AI, e conta gli importi oltre l'ottavo invece di nasconderli", () => {
+  render(<AvvisiLettura lettura={{ controlli: {
+    importi_da_verificare: Array.from({ length: 10 }, (_, i) => ({ riga: `Art${i}`, valore: i + 1 })),
+    codici_prezzi_diversi: ["A12"], righe_senza_prezzo: 3, codici_fiscali_errati: ["Mario Rossi"] } }} />);
+  const avviso = screen.getByRole("alert");
+  for (const testo of ["Art0", "(+2)", "prezzi diversi: A12", "senza prezzo: 3", "Mario Rossi"]) expect(avviso).toHaveTextContent(testo);
+});

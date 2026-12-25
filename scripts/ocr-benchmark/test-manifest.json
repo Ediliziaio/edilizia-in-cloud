@@ -6,6 +6,7 @@
   "src/test/logic/computoOcrPagina.test.ts",
   "src/test/logic/controlliDocumento.test.ts",
   "src/test/logic/controlliOrdineAcquisto.test.ts",
+  "src/test/logic/controlliSenzaAi.test.ts",
   "src/test/logic/controlloDocumentoLettura.test.ts",
   "src/test/logic/ddtAcquistiRls.test.ts",
   "src/test/logic/ddtAnalyzerVerificato.test.ts",

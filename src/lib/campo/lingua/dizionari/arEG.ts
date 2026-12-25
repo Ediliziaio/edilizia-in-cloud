@@ -80921,5 +80921,10 @@ const dizionario: Dizionario = {
   "I movimenti letti tornano con i saldi dell'estratto.": "الحركات المقروءة مطابقة لأرصدة الكشف.",
   "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "ممكن تعيد قراية نفس الملف. لو القراية اللي فاتت كانت خلصت، ممكن تستهلك رصيد الذكاء الاصطناعي مرتين.",
   "Ripeti comunque la lettura": "عيد القراية برضه",
+  "Importi che non risultano scritti nel PDF, da controllare: {elenco}.": "مبالغ مش مكتوبة في ملف PDF، راجعها: {elenco}.",
+  "Stesso codice con prezzi diversi: {elenco}.": "نفس الكود بأسعار مختلفة: {elenco}.",
+  "Righe senza prezzo: {n}.": "سطور من غير سعر: {n}.",
+  "Partita IVA o codice fiscale da ricontrollare: {elenco}.": "رقم ضريبي أو كود ضريبي محتاج مراجعة: {elenco}.",
+  "Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.": "أذون تسليم اتقرت من أكتر من أسبوع ولسه ما اتأكدتش: {n}. بضاعتها مش مسجلة.",
 };
 export default dizionario;

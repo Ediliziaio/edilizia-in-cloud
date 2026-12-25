@@ -416,6 +416,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const [confermaBloccoOpen, setConfermaBloccoOpen] = useState(false);
   const movement = usePipelineTransition({ kind: "ddt", enabled: canCreate });
   const ingresso = useDocumentiInIngresso(canCreate, undefined, invioSelezionato);
+  const [unaSettimanaFa] = useState(() => Date.now() - 7 * 86_400_000);
 
   const [sort, setSort] = useState<{
     key: DDTSortKey;
@@ -629,6 +630,8 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
   const daConfermare = baseFiltered.filter((d) => conMerceDaConfermare(d.id)).length;
   const nonTornano = baseFiltered.filter((d) => bolleNonTornano.has(d.id)).length;
   const mai_fatturate = baseFiltered.filter((d) => nonFatturate.data?.has(d.id)).length;
+  // Lette e mai confermate: finché restano qui la merce non risulta arrivata. Si contano senza filtri.
+  const ferme = ingresso.documenti.filter(j => j.status === "review" && Date.parse(j.created_at) < unaSettimanaFa).length;
   const pendingDaVerificare = pendingBase.filter(j => ["review", "da_leggere", "error"].includes(j.status));
   // I filtri sulle bolle registrate (merce da confermare, controlli con la fattura) non
   // riguardano i documenti ancora da leggere: con quei filtri l'elenco li nasconde.
@@ -980,6 +983,12 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
         })}
       </OperationalSummary>
 
+      {ferme > 0 && tab !== "da_registrare" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          <span>{t("Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.", { n: ferme })}</span>
+          <Button variant="outline" size="sm" onClick={() => update({ commessa: null, fornitore: null, periodo: null, da: null, a: null, cerca: null, focus: null, invio: null, stato: "da_registrare", ambito: "all" })}>{t("Controlla e conferma")}</Button>
+        </div>
+      )}
       {ricercaDocumento.errors.length > 0 && <p role="status" className="text-xs text-orange-800">{ricercaDocumento.errors.map(e => t(e)).join(" ")}</p>}
       <BarraElenco label={t("Filtri DDT")}
         destra={<>

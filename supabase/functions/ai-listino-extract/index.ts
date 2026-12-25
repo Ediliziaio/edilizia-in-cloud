@@ -31,6 +31,8 @@ import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { percorsoStorageSicuro } from "../_shared/storageAmmesso.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
+import { type ControlliRighe, testoPerControllo, valoriAssenti, type ValoreLetto } from "../_shared/controlliSenzaAi.ts";
+import { num } from "../_shared/controlliDocumento.ts";
 import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
 
@@ -94,6 +96,25 @@ REGOLE:
 - Estrai TUTTE le righe con un articolo, senza riassumere né saltarne.
 - Rispondi SOLO con JSON valido. Nessun testo aggiuntivo.`;
 
+/** Prezzi che nel PDF non ci sono, codici con due prezzi, articoli senza prezzo: si vedono senza AI. */
+async function controllaListino(rows: Array<Record<string, unknown>>, bytes: Uint8Array): Promise<ControlliRighe> {
+  const nome = (r: Record<string, unknown>) => String(r.code || r.name || r.nome || "?").slice(0, 60);
+  const prezziDi = (r: Record<string, unknown>) =>
+    [r.base_price, r.list_price, r.cost, r.costo_orario, r.prezzo_orario].map(num).filter((n): n is number => n !== null && n !== 0);
+  const valori: ValoreLetto[] = rows.flatMap((r) => [...new Set(prezziDi(r))].map((valore) => ({ riga: nome(r), valore })));
+  const testo = valori.length ? await testoPerControllo(bytes) : null;
+  const perCodice = new Map<string, Set<number | null>>();
+  for (const r of rows) {
+    const codice = String(r.code ?? "").trim();
+    if (codice) perCodice.set(codice, (perCodice.get(codice) ?? new Set()).add(num(r.base_price)));
+  }
+  return {
+    importi_da_verificare: (testo && valoriAssenti(valori, testo)) || [],
+    codici_prezzi_diversi: [...perCodice].filter(([, prezzi]) => prezzi.size > 1).map(([codice]) => codice),
+    righe_senza_prezzo: rows.filter((r) => !prezziDi(r).length).length,
+  };
+}
+
 async function leggiListino(
   bytes: Uint8Array,
   objectType: string,
@@ -136,11 +157,12 @@ async function leggiListino(
   const conRighe = esito.blocchi.filter((b) => Array.isArray(b.dati.rows) && b.dati.rows.length);
   const confidenze = conRighe.map((b) => Number(b.dati.confidence)).filter((n) => n > 0);
   const token = sommaToken(esito.risposte);
+  const rows = righeLette(esito, "rows");
   return {
-    rows: righeLette(esito, "rows"),
+    rows,
     confidence: confidenze.length ? confidenze.reduce((s, n) => s + n, 0) / confidenze.length : 0,
     detected_supplier: esito.blocchi.map((b) => b.dati.detected_supplier).find((v): v is string => typeof v === "string" && !!v.trim()) ?? null,
-    lettura: riepilogoLettura(esito),
+    lettura: { ...riepilogoLettura(esito), controlli: await controllaListino(rows, bytes) },
     tokensIn: token.prompt,
     tokensOut: token.risposta,
   };

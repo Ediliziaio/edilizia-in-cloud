@@ -28,6 +28,7 @@ import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
 import { conRegoleDocumento } from "../_shared/documentoNonFidato.ts";
 import { erroreAiPerUtente } from "../_shared/erroriAi.ts";
 import { bytesToBase64 } from "../_shared/base64.ts";
+import { codiceFiscaleErrato } from "../_shared/controlliSenzaAi.ts";
 import { sha256Hex } from "../_shared/improntaDocumento.ts";
 import { leggiAPagine, notaPagine, preparaPdfAPagine, riepilogoLettura, righeLette, sommaToken } from "../_shared/letturaAPagine.ts";
 
@@ -97,7 +98,7 @@ ALTRE REGOLE:
 - Partita IVA = 11 cifre, Codice Fiscale = 16 caratteri alfanumerici; se ambiguo metti in fiscal_code il primo che matcha.
 - Normalizza il telefono: rimuovi punti consecutivi, mantieni spazi e prefisso "+39 " se italiano.
 - Se il documento non contiene nessun cliente o non è leggibile → rows: [], confidence: 0.
-- Massimo 300 righe per chiamata (se più lungo, prendi le prime 300 e alza un warning).
+- Estrai TUTTE le righe delle pagine ricevute, senza saltarne.
 - Ogni riga deve avere almeno 1 tra: email, phone, fiscal_code (altrimenti scarta la riga).
 - Se una riga ha un nome che è CHIARAMENTE un numero di telefono, ricomponi: mettilo in phone e ricostruisci il nome dai dati vicini (righe adiacenti, colonne precedenti). Se non è possibile, lascia first_name="" e metti comunque il numero in phone.`;
 
@@ -145,11 +146,14 @@ async function leggiAnagrafiche(
     }),
   });
   const token = sommaToken(esito.risposte);
+  const rows = righeLette(esito, "rows");
+  const errati = rows.filter((r) => codiceFiscaleErrato(r.fiscal_code))
+    .map((r) => [r.first_name, r.last_name].filter(Boolean).join(" ") || String(r.fiscal_code));
   return {
-    rows: righeLette(esito, "rows"),
+    rows,
     detected_context: esito.blocchi.map((b) => b.dati.detected_context).find((v): v is string => typeof v === "string" && !!v.trim()) ?? null,
     warnings: [...new Set(esito.blocchi.flatMap((b) => Array.isArray(b.dati.warnings) ? b.dati.warnings : []).filter((w): w is string => typeof w === "string"))],
-    lettura: riepilogoLettura(esito),
+    lettura: { ...riepilogoLettura(esito), controlli: { codici_fiscali_errati: errati } },
     tokensIn: token.prompt,
     tokensOut: token.risposta,
   };

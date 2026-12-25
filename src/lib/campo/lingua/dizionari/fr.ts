@@ -80921,5 +80921,10 @@ const dizionario: Dizionario = {
   "I movimenti letti tornano con i saldi dell'estratto.": "Les mouvements lus correspondent aux soldes du relevé.",
   "Puoi ripetere la lettura dello stesso file. Se la precedente era arrivata in fondo, potresti consumare credito AI due volte.": "Vous pouvez relire le même fichier. Si la lecture précédente était terminée, du crédit IA peut être consommé deux fois.",
   "Ripeti comunque la lettura": "Relire quand même",
+  "Importi che non risultano scritti nel PDF, da controllare: {elenco}.": "Montants introuvables dans le PDF, à vérifier : {elenco}.",
+  "Stesso codice con prezzi diversi: {elenco}.": "Même code avec des prix différents : {elenco}.",
+  "Righe senza prezzo: {n}.": "Lignes sans prix : {n}.",
+  "Partita IVA o codice fiscale da ricontrollare: {elenco}.": "Numéro de TVA ou code fiscal à revérifier : {elenco}.",
+  "Bolle lette da più di una settimana e non ancora confermate: {n}. La loro merce non è registrata.": "Bons de livraison lus depuis plus d’une semaine et pas encore confirmés : {n}. Leur marchandise n’est pas enregistrée.",
 };
 export default dizionario;
