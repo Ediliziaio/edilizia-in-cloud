@@ -17,7 +17,7 @@ const nomePersona = (p: { first_name?: string | null; last_name?: string | null 
 export async function listaSopralluoghiBacheca(companyId: string, signal?: AbortSignal): Promise<SopralluogoBacheca[]> {
   let query = db
     .from("surveys")
-    .select("id, code, status, tipo, scheduled_at, address, city, contact_id, client_id, technician_id, estimate_id, order_id, appointment_id, created_at, updated_at")
+    .select("id, code, status, tipo, scheduled_at, address, address_number, city, zip, province, contact_id, client_id, technician_id, estimate_id, order_id, appointment_id, created_at, updated_at")
     .eq("company_id", companyId)
     .is("deleted_at", null)
     .order("created_at", { ascending: false })
@@ -42,10 +42,13 @@ export async function listaSopralluoghiBacheca(companyId: string, signal?: Abort
     const request = db.from(table).select(fields).in("id", ids);
     return signal ? request.abortSignal(signal) : request;
   };
-  const [cRes, pRes, aRes] = await Promise.all([
+  // Quanti elementi mancano serve solo dove il rilievo è cominciato: gli altri non pesano sulla lettura.
+  const iniziati = righe.filter((r) => r.status === "in_progress").map((r) => r.id).slice(0, 150);
+  const [cRes, pRes, aRes, eRes] = await Promise.all([
     read("marketing_contacts", "id, first_name, last_name, phone, company_name", contatti),
     read("profiles", "id, first_name, last_name, phone", persone),
     read("appointments", "id, status", appuntamenti),
+    read("surveys", "id, survey_elements(is_complete)", iniziati),
   ]);
   signal?.throwIfAborted();
   type Persona = { id: string; first_name: string | null; last_name: string | null; phone?: string | null; company_name?: string | null };
@@ -53,9 +56,11 @@ export async function listaSopralluoghiBacheca(companyId: string, signal?: Abort
   const c = mappa<Persona>(cRes);
   const p = mappa<Persona>(pRes);
   const a = mappa<{ id: string; status: string | null }>(aRes);
+  const e = mappa<{ id: string; survey_elements: Array<{ is_complete: boolean | null }> | null }>(eRes);
 
   return righe.map((r) => {
     const contatto = r.contact_id ? c.get(r.contact_id) : undefined;
+    const elementi = e.get(r.id)?.survey_elements;
     const cliente = r.client_id ? p.get(r.client_id) : undefined;
     return {
       ...r,
@@ -63,6 +68,7 @@ export async function listaSopralluoghiBacheca(companyId: string, signal?: Abort
       cliente_telefono: contatto?.phone ?? cliente?.phone ?? null,
       tecnico_nome: r.technician_id ? nomePersona(p.get(r.technician_id)) : null,
       appuntamento_stato: r.appointment_id ? a.get(r.appointment_id)?.status ?? null : null,
+      elementi: elementi ? { totale: elementi.length, daCompletare: elementi.filter((x) => !x.is_complete).length } : null,
     };
   });
 }

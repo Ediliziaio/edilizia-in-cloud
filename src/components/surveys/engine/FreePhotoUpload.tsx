@@ -98,7 +98,7 @@ export function FreePhotoUpload({
 
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
         <ImageIcon className="h-3 w-3" />
         {titolo}{photos.length > 0 ? ` · ${photos.length}` : ""}
       </p>
@@ -151,8 +151,8 @@ export function FreePhotoUpload({
         </Button>
       </div>
 
-      {daRiprovare.length > 0 && <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-3">
-        <p role="alert" className="text-xs text-amber-900">{t("Le foto rimaste sono ancora da inviare; puoi riprovare.")}</p>
+      {daRiprovare.length > 0 && <div className="space-y-2 rounded-lg border border-orange-300 bg-orange-50 p-3">
+        <p role="alert" className="text-xs text-orange-900">{t("Le foto rimaste sono ancora da inviare; puoi riprovare.")}</p>
         <p className="break-words text-xs">{daRiprovare.map(f => f.name).join(", ")}</p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="min-h-11" disabled={uploading} onClick={() => void handleFiles(daRiprovare)}>{t("Riprova caricamento foto")}</Button>

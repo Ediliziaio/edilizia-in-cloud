@@ -92,6 +92,8 @@ import { surveyPdfBrand } from "@/lib/surveys/pdfBrand";
 import { SurveyDuplicateDialog } from "./SurveyCopyTools";
 import { duplicateSurveyElement } from "@/lib/surveys/duplicateElement";
 import { useSurveyAccess } from "@/contexts/SurveyAccessContext";
+import { StatoMisure } from "./StatoMisure";
+import { misureImprobabili } from "@/lib/surveys/misureImprobabili";
 import { SurveyOfficeReview } from "./SurveyOfficeReview";
 import { SurveyFieldHandoff } from "./SurveyFieldHandoff";
 import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
@@ -103,12 +105,12 @@ function Fields({ fields }: { fields: ReportField[] }) {
     <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       {fields.map((f) => (
         <div key={f.key} className="min-w-0">
-          <dt className="text-xs text-slate-500">
+          <dt className="text-xs text-muted-foreground">
             {f.label}
             {f.required && <span className="sr-only"> {t("(obbligatorio)")}</span>}
           </dt>
           <dd
-            className={`mt-1 whitespace-pre-wrap break-words text-sm ${f.missing ? "text-slate-400" : "font-medium text-slate-900"}`}
+            className={`mt-1 whitespace-pre-wrap break-words text-sm ${f.missing ? "text-muted-foreground" : "font-medium text-foreground"}`}
           >
             {f.value}
           </dd>
@@ -123,8 +125,8 @@ function Sections({ sections }: { sections: ReportSection[] }) {
       {sections
         .filter((s) => s.fields.length)
         .map((s) => (
-          <section key={s.key} className="rounded-xl border bg-white p-4">
-            <h4 className="mb-4 text-sm font-semibold text-blue-950">
+          <section key={s.key} className="rounded-xl border bg-card p-4">
+            <h4 className="mb-4 text-sm font-semibold text-foreground">
               {s.label}
             </h4>
             <Fields fields={s.fields} />
@@ -146,7 +148,7 @@ function AudioNote({
   return (
     <>
       {transcription && (
-        <p dir="auto" className="mt-3 whitespace-pre-wrap text-sm text-slate-600">
+        <p dir="auto" className="mt-3 whitespace-pre-wrap text-sm text-muted-foreground">
           {t("Nota vocale: {testo}", { testo: transcription })}
         </p>
       )}
@@ -214,6 +216,9 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
     const small = useSottoLarghezza(640);
     const telefono = useIsMobile();
     const [metadataOpen, setMetadataOpen] = useState(false);
+    /** «Tutto in una pagina»: ogni elemento con i suoi dati e le sue foto, uno sotto l'altro. */
+    const [tuttoAperto, setTuttoAperto] = useState(false);
+    const revisione = useRef<HTMLDivElement>(null);
     const routeTo = useNavigate();
     const tr = useT();
     function navigate(action: () => void) {
@@ -245,7 +250,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       );
     if (query.isPending)
       return (
-        <p role="status" className="p-6 text-sm text-slate-600">
+        <p role="status" className="p-6 text-sm text-muted-foreground">
           {tr("Carico il sopralluogo…")}
         </p>
       );
@@ -253,7 +258,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       return (
         <div
           role="alert"
-          className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-6"
+          className="space-y-3 rounded-2xl border border-orange-200 bg-orange-50 p-6"
         >
           <h2 className="font-semibold">{tr("Sopralluogo non disponibile")}</h2>
           <p className="text-sm">
@@ -337,7 +342,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
           type="button"
           onClick={() => choose({ kind: "overview" })}
           aria-current={selection.kind === "overview" ? "page" : undefined}
-          className={`mb-3 flex min-h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${selection.kind === "overview" ? "bg-blue-50 text-blue-800" : "text-slate-600 hover:bg-slate-100"}`}
+          className={`mb-3 flex min-h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm font-semibold ${selection.kind === "overview" ? "bg-orange-50 text-primary dark:bg-orange-500/15" : "text-muted-foreground hover:bg-muted"}`}
         >
           <span>{tr("Riepilogo")}</span>
           <span className="text-xs">{all.length}</span>
@@ -352,7 +357,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   : choose({ kind: "area", id: a.id })
               }
               aria-current={area?.id === a.id ? "page" : undefined}
-              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:bg-slate-100"
+              className="flex min-h-10 w-full items-center justify-between gap-2 rounded-lg px-3 text-left text-xs font-semibold text-muted-foreground hover:bg-muted"
             >
               <span dir="auto">{a.name}</span>
               <span>{a.elements.length}</span>
@@ -364,9 +369,9 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 aria-label={tr("Vai a {nome}", { nome: e.title })}
                 aria-current={selected?.id === e.id ? "page" : undefined}
                 onClick={() => choose({ kind: "element", id: e.id })}
-                className={`flex min-h-10 w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${selected?.id === e.id ? "bg-blue-50 font-medium text-blue-800" : "text-slate-600 hover:bg-slate-100"}`}
+                className={`flex min-h-10 w-full items-start gap-2 rounded-lg px-3 py-2 text-left text-sm transition-colors ${selected?.id === e.id ? "bg-orange-50 font-medium text-primary dark:bg-orange-500/15" : "text-muted-foreground hover:bg-muted"}`}
               >
-                <span className="mt-0.5 shrink-0 text-[10px] text-slate-400">
+                <span className="mt-0.5 shrink-0 text-[10px] text-muted-foreground">
                   {ordinal(e)}
                 </span>
                 <span className="min-w-0 break-words">{e.title}</span>
@@ -384,43 +389,64 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
     );
     function row(e: SurveyReportElement) {
       const q = surveyElementQuality(detail, e);
+      const foto = q.media.filter((m) => ["photo", "annotated_photo", "sketch"].includes(m.type));
+      const strane = misureImprobabili(detail.template.schema.element_types.find((x) => x.key === e.element_type), e.values);
       return (
+        <div key={e.id} className="border-b last:border-0">
         <button
           type="button"
-          key={e.id}
           onClick={() => choose({ kind: "element", id: e.id })}
           aria-label={tr("Apri {nome}", { nome: e.title })}
-          className="group flex w-full items-center gap-3 border-b px-4 py-4 text-left transition-colors last:border-0 hover:bg-blue-50/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500"
+          className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
         >
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-slate-100 text-xs font-semibold text-slate-500">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-xs font-semibold text-muted-foreground">
             {ordinal(e)}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold text-slate-900">
+            <span dir="auto" className="block text-sm font-semibold text-foreground">
               {e.title}
+              <span className="ms-2 font-normal text-muted-foreground">{tr("Qtà {n}", { n: e.quantity ?? "—" })}</span>
             </span>
-            <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+            <span className="mt-0.5 block text-sm leading-relaxed text-muted-foreground">
               {surveyElementSummary(e)}
             </span>
+            {q.missingFields.length > 0 && (
+              <span className="mt-0.5 block text-xs font-medium text-orange-800 dark:text-orange-300">
+                {tr("Manca: {cosa}", { cosa: q.missingFields.slice(0, 4).map((f) => f.label).join(", ") + (q.missingFields.length > 4 ? ` +${q.missingFields.length - 4}` : "") })}
+              </span>
+            )}
+            {strane.map((m) => (
+              <span key={m.key} className="mt-0.5 block text-xs font-medium text-orange-800 dark:text-orange-300">{tr(m.label)}: {tr(m.frase, m.dati)}</span>
+            ))}
           </span>
-          <span className="hidden shrink-0 text-xs text-slate-500 sm:block">
-            {tr("Qtà {n}", { n: e.quantity ?? "—" })}
-          </span>
+          {!tuttoAperto && (
+            <span className="hidden shrink-0 items-center gap-1 text-xs text-muted-foreground md:flex">
+              <Camera className="h-3.5 w-3.5" />
+              {foto.length}
+            </span>
+          )}
           <span
-            className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-medium ${q.missing ? "bg-orange-50 text-orange-800" : "bg-slate-100 text-slate-600"}`}
+            className={`shrink-0 rounded-full px-2 py-1 text-[11px] font-medium max-sm:hidden ${q.missing ? "bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200" : "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-200"}`}
           >
             {q.missing ? tr("{n} da completare", { n: q.missing }) : tr("Dati compilati")}
           </span>
-          <span className="hidden items-center gap-1 text-xs text-slate-400 md:flex">
-            <Camera className="h-3.5 w-3.5" />
-            {
-              q.media.filter((m) =>
-                ["photo", "annotated_photo", "sketch"].includes(m.type),
-              ).length
-            }
-          </span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
         </button>
+        {tuttoAperto && (
+          <div className="space-y-3 px-4 pb-4 sm:ps-16">
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
+              {e.sections.filter((x) => x.key !== "rv_summary").flatMap((x) => x.fields).filter((f) => !f.missing).map((f) => (
+                <div key={f.key} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{f.label}</dt>
+                  <dd className="break-words font-medium">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
+            {e.notes && <p dir="auto" className="whitespace-pre-wrap text-sm text-muted-foreground">{e.notes}</p>}
+            {foto.length > 0 && <SurveyMediaGallery media={foto} />}
+          </div>
+        )}
+        </div>
       );
     }
     // Da telefono, nella pagina dell'ufficio: la testata di tutte le pagine e i comandi nel «⋯».
@@ -451,8 +477,8 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               {!access.field && !survey.deleted_at && <NuovaAttivitaCollegata kind="surveys" id={survey.id} className="min-h-10 rounded-xl max-sm:w-10" />}
               {!daPagina && !access.field && !solaLettura && onEdit && !eSuCarta(survey) && (
                 <Button
-                  variant="outline"
-                  className="min-h-10 rounded-xl gap-2"
+                  variant={["draft", "in_progress"].includes(survey.status) ? "default" : "outline"}
+                  className="min-h-10 rounded-xl gap-2 sm:order-first"
                   onClick={() => navigate(onEdit)}
                 >
                   <Pencil className="h-4 w-4" />
@@ -491,10 +517,10 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
           { id: "rilievo", label: tr("Rilievo") }, { id: "allegati", label: `${tr("Foto")} (${report.media.length})` }, { id: "note", label: tr("Note e firma") },
         ]} /></div></Tabs>}
       <div
-        className={`flex min-h-0 flex-col overflow-clip bg-slate-50/60 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"} ${daPagina ? "!h-[calc(100dvh-16.5rem)]" : ""}`}
+        className={`flex min-h-0 flex-col overflow-clip bg-muted/20 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"} ${daPagina ? "!h-[calc(100dvh-16.5rem)]" : ""}`}
       >
         <header
-          className={`shrink-0 border-b bg-white px-3 py-3 sm:px-5 sm:py-4 ${embedded ? "pr-12 sm:pr-14" : ""}`}
+          className={`shrink-0 border-b bg-card px-3 py-3 sm:px-5 sm:py-4 ${embedded ? "pr-12 sm:pr-14" : ""}`}
         >
           {!embedded && !daPagina && (
             <Link
@@ -503,16 +529,16 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 e.preventDefault();
                 navigate(() => routeTo(access.field ? "/campo/sopralluoghi" : "/azienda/sopralluoghi"));
               }}
-              className="mb-2 inline-flex items-center gap-1 text-xs text-slate-500"
+              className="mb-2 inline-flex items-center gap-1 text-xs text-muted-foreground"
             >
               <ArrowLeft className="h-3 w-3" />
               {tr("Tutti i sopralluoghi")}
             </Link>
           )}
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="w-full min-w-0 flex-none sm:w-auto sm:flex-1">
+          <div className="space-y-3">
+            <div className="w-full min-w-0">
               <div className="mb-1 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-medium text-blue-700">
+                <span className="text-sm font-medium tabular-nums text-muted-foreground">
                   {survey.code}
                 </span>
                 <TipoSopralluogoBadge tipo={survey.tipo} />
@@ -524,7 +550,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   {survey.status === "completed" ? tr("Da revisionare") : SURVEY_STATUS[survey.status] ? tr(SURVEY_STATUS[survey.status]) : survey.status}
                 </Badge>
               </div>
-              {daPagina ? null : <Heading dir="auto" className="text-lg font-semibold tracking-tight text-slate-900 sm:text-xl">
+              {daPagina ? null : <Heading dir="auto" className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                 {detail.template.name}
               </Heading>}
             </div>
@@ -538,11 +564,11 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
           >
             <summary
               hidden={!small}
-              className="mt-2 cursor-pointer py-1 text-xs text-slate-500"
+              className="mt-2 cursor-pointer py-1 text-xs text-muted-foreground"
             >
               {tr("Indirizzo e appuntamento")}
             </summary>
-            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
               <span dir="auto" className="inline-flex items-center gap-1.5">
                 <MapPin className="h-3.5 w-3.5 text-orange-500" />
                 {surveyAddress(survey)}
@@ -564,7 +590,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 </button>
               ) : (
                 <>
-                  <span dir="auto" className="font-medium text-slate-700">
+                  <span dir="auto" className="font-medium text-foreground">
                     {references.data?.reference ||
                       tr("Nessun cliente o contatto collegato")}
                   </span>
@@ -577,7 +603,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               )}
               {survey.order_id && !expectedOrderId && !access.field && (
                 <Link
-                  className="inline-flex items-center gap-1 text-blue-700"
+                  className="inline-flex items-center gap-1 text-primary"
                   to={`/azienda/ordini/${survey.order_id}?tab=cantiere&vista_cantiere=sopralluoghi`}
                   onClick={(e) => {
                     e.preventDefault();
@@ -602,11 +628,11 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
         >
           <div
             data-testid="survey-fixed-navigation"
-            className={cn("flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-white px-3 py-2 sm:px-5", daPagina && "py-0")}
+            className={cn("flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card px-3 py-2 sm:px-5", daPagina && "py-0")}
           >
             {!daPagina && <TabsList
               aria-label={tr("Contenuti sopralluogo")}
-              className="h-auto flex-wrap justify-start gap-1 rounded-xl bg-slate-100 p-1"
+              className="h-auto flex-wrap justify-start gap-1 rounded-xl bg-muted p-1"
             >
               <TabsTrigger value="rilievo" className="min-h-9 rounded-lg">
                 {small ? tr("Rilievo") : tr("Dati e rilievi")}
@@ -632,12 +658,14 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   ? tr("Controllo dati · {n} verifiche", { n: issues.length })
                   : undefined
               }
-              className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs ${issues.length ? "text-orange-800 hover:bg-orange-50" : "text-slate-500 hover:bg-slate-50"}`}
+              className={`inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs ${issues.length ? "text-orange-800 hover:bg-orange-50" : "text-muted-foreground hover:bg-muted/50"}`}
             >
               <ShieldCheck className="h-3.5 w-3.5" />
               {(!small || daPagina) &&
                 (issues.length
-                  ? tr("{campi} campi · {foto} foto richieste mancanti", { campi: report.missingFields, foto: report.missingPhotos })
+                  ? report.missingPhotos
+                    ? tr("{campi} campi · {foto} foto richieste mancanti", { campi: report.missingFields, foto: report.missingPhotos })
+                    : tr("{n} campi da completare", { n: report.missingFields })
                   : tr("Controllo dati"))}
               <ChevronRight
                 className={`${small ? "hidden" : ""} h-3 w-3 transition-transform motion-reduce:transition-none ${showChecks ? "rotate-90" : ""}`}
@@ -646,7 +674,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
           </div>
           <div className="flex min-h-0 flex-1">
             {tab === "rilievo" && (
-              <aside className="hidden w-56 shrink-0 overflow-y-auto border-r bg-white/60 lg:block">
+              <aside className="hidden w-56 shrink-0 overflow-y-auto border-r bg-card/60 lg:block">
                 {index}
               </aside>
             )}
@@ -656,7 +684,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5"
             >
               {showChecks && (
-                <section className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950">
+                <section className="mb-4 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-950 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-100">
                   <h3 className="font-semibold">
                     {tr("Stato dei dati, distinto dallo stato «{stato}»", { stato: SURVEY_STATUS[survey.status] ? tr(SURVEY_STATUS[survey.status]) : "" })}
                   </h3>
@@ -679,7 +707,9 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 </section>
               )}
               <TabsContent value="rilievo" className="mt-0 space-y-4">
-                <SurveyOfficeReview detail={detail}/>
+                {access.field && <SurveyOfficeReview detail={detail}/>}
+                {!selected && !area && !eSuCarta(survey) && <StatoMisure detail={detail} incaricati={access.field ? undefined : references.data?.assignees}
+                  onRevisione={!access.field && !solaLettura && survey.status === "completed" ? () => revisione.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined} />}
                 {/* Su carta (lotto 8): le foto e i PDF del foglio sono il rilievo. */}
                 {eSuCarta(survey) && <RilievoSuCarta detail={detail} canEdit={!solaLettura && !survey.client_signature_at && (!access.field || ["draft", "in_progress"].includes(survey.status))} />}
                 {eSuCarta(survey) && <Suspense fallback={null}><PiantaDelSopralluogo detail={detail} canEdit={puoLeggereSchizzo} ufficio={!access.field} /></Suspense>}
@@ -691,7 +721,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                     canEdit={!solaLettura}
                   />
                 )}
-                {(!access.field || selected || area) && <details className="rounded-xl border bg-white lg:hidden">
+                {(!access.field || selected || area) && <details className="rounded-xl border bg-card lg:hidden">
                   <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
                     {tr("Vai a un ambiente o elemento")}
                   </summary>
@@ -703,22 +733,22 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                       <button
                         type="button"
                         onClick={() => choose({ kind: "overview" })}
-                        className="inline-flex min-h-9 items-center gap-1 text-sm text-slate-500 hover:text-blue-700"
+                        className="inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-primary"
                       >
                         <ArrowLeft className="h-4 w-4" />
                         {tr("Tutti gli elementi")}
                       </button>
-                      <span dir="auto" className="text-xs text-slate-500">
+                      <span dir="auto" className="text-xs text-muted-foreground">
                         {report.areas.find((a) => a.id === selected.area_id)
                           ?.name || tr("Senza area riconosciuta")}
                       </span>
                     </div>
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <h3 dir="auto" className="text-lg font-semibold text-slate-900">
+                        <h3 dir="auto" className="text-lg font-semibold text-foreground">
                           {selected.title}
                         </h3>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-sm text-muted-foreground">
                           {surveyElementSummary(selected)} · {tr("Quantità {n}", { n: selected.quantity ?? "" })}
                         </p>
                       </div>
@@ -824,7 +854,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                             )}
                           />
                           {selected.notes && (
-                            <p dir="auto" className="whitespace-pre-wrap rounded-xl border bg-white p-4 text-sm text-slate-600">
+                            <p dir="auto" className="whitespace-pre-wrap rounded-xl border bg-card p-4 text-sm text-muted-foreground">
                               {selected.notes}
                             </p>
                           )}
@@ -835,7 +865,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                           />
                         </div>
                         <section className="space-y-3">
-                          <h4 className="text-sm font-semibold text-slate-700">
+                          <h4 className="text-sm font-semibold text-foreground">
                             {tr("Foto e allegati dell’elemento")}
                           </h4>
                           <SurveyMediaGallery
@@ -860,7 +890,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                     )}
                     {(survey.client_signature_at ||
                       survey.status === "signed") && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {tr("Rilievo sottoscritto: consultazione disponibile, modifica rapida disattivata per preservare l’originale.")}
                       </p>
                     )}
@@ -869,10 +899,10 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                   <>
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h3 dir="auto" className="text-base font-semibold text-slate-900">
+                        <h3 dir="auto" className="text-base font-semibold text-foreground">
                           {area?.name || tr("Il rilievo in sintesi")}
                         </h3>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                           {area
                             ? tr(area.elements.length === 1 ? "{n} elemento" : "{n} elementi", { n: area.elements.length })
                             : `${tr(report.areas.length === 1 ? "{n} ambiente" : "{n} ambienti", { n: report.areas.length })} · ${tr(all.length === 1 ? "{n} elemento" : "{n} elementi", { n: all.length })} · ${tr("{n} allegati", { n: report.media.length })}`}{" "}
@@ -892,10 +922,10 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                       )}
                     </div>
                     {area ? (
-                      <section className="rounded-xl border bg-white p-4">
+                      <section className="rounded-xl border bg-card p-4">
                         <Fields fields={area.fields} />
                         {area.notes && (
-                          <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                          <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm text-muted-foreground">
                             {area.notes}
                           </p>
                         )}
@@ -922,8 +952,8 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                         )}
                       </section>
                     ) : (
-                      <details className="rounded-xl border bg-white">
-                        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-slate-600">
+                      <details className="rounded-xl border bg-card">
+                        <summary className="cursor-pointer px-4 py-3 text-sm font-medium text-muted-foreground">
                           {tr("Immobile, colori e accesso · dettagli generali")}
                         </summary>
                         <div className="grid gap-3 border-t p-3 md:grid-cols-2">
@@ -931,19 +961,27 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                         </div>
                       </details>
                     )}
-                    <div className="relative">
-                      <Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" />
+                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative min-w-0 flex-1 basis-56">
+                      <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                       <Input
                         type="search"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                         aria-label={tr("Cerca nel sopralluogo")}
                         placeholder={tr("Cerca ambiente, elemento o materiale…")}
-                        className="h-10 rounded-xl bg-white pl-9"
+                        className="h-10 rounded-xl bg-card pl-9"
                       />
                     </div>
+                    {all.length > 0 && (
+                      <Button type="button" variant="outline" className="min-h-10 rounded-xl gap-2" aria-pressed={tuttoAperto} onClick={() => setTuttoAperto((v) => !v)}>
+                        <ClipboardList className="h-4 w-4" />
+                        {tuttoAperto ? tr("Mostra solo la sintesi") : tr("Tutto in una pagina")}
+                      </Button>
+                    )}
+                    </div>
                     {!all.length && (
-                      <p className="rounded-xl border border-dashed p-5 text-sm text-slate-500">
+                      <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
                         {tr("Nessun elemento registrato.")}
                         {!report.areas.length && ` ${tr("Nessuna area registrata.")}`}
                       </p>
@@ -953,13 +991,13 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                       .map((a) => (
                         <section
                           key={a.id}
-                          className="overflow-hidden rounded-xl border bg-white"
+                          className="overflow-hidden rounded-xl border bg-card"
                         >
-                          <div className="flex items-center justify-between border-b bg-slate-50/70 px-4 py-2.5">
-                            <h4 dir="auto" className="text-sm font-semibold text-slate-700">
+                          <div className="flex items-center justify-between border-b bg-muted/40 px-4 py-2.5">
+                            <h4 dir="auto" className="text-sm font-semibold text-foreground">
                               {a.name}
                             </h4>
-                            <span className="text-xs text-slate-400">
+                            <span className="text-xs text-muted-foreground">
                               {tr(a.elements.length === 1
                                 ? "{n} elemento"
                                 : "{n} elementi", { n: a.elements.length })}
@@ -969,17 +1007,18 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                         </section>
                       ))}
                     {!!needle && !filtered.some((a) => a.elements.length) && (
-                      <p className="p-4 text-sm text-slate-500">
+                      <p className="p-4 text-sm text-muted-foreground">
                         {tr("Nessun elemento corrisponde alla ricerca.")}{" "}
                         <button
-                          className="text-blue-700 underline"
+                          className="text-primary underline"
                           onClick={() => setSearch("")}
                         >
                           {tr("Azzera ricerca")}
                         </button>
                       </p>
                     )}
-                    <p className="text-[11px] text-slate-400">
+                    {!access.field && !area && <div ref={revisione}><SurveyOfficeReview detail={detail}/></div>}
+                    <p className="text-[11px] text-muted-foreground">
                       {tr("Aggiornato {data} · i dati mancanti restano evidenziati, non vengono stimati.", { data: dateSurvey(surveyLastUpdated(detail), true) })}
                     </p>
                   </>
@@ -993,11 +1032,11 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 />
               </TabsContent>
               <TabsContent value="note" className="mt-0 space-y-4">
-                <section className="rounded-xl border bg-white p-5">
-                  <h3 className="mb-3 font-semibold text-blue-950">
+                <section className="rounded-xl border bg-card p-5">
+                  <h3 className="mb-3 font-semibold text-foreground">
                     {tr("Note generali")}
                   </h3>
-                  <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-slate-700">
+                  <p dir="auto" className="whitespace-pre-wrap break-words text-sm text-foreground">
                     {survey.notes || tr("Nessuna nota registrata.")}
                   </p>
                   <AudioNote
@@ -1006,8 +1045,8 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                     label={tr("Audio generale")}
                   />
                 </section>
-                <section className="rounded-xl border bg-white p-5">
-                  <h3 className="mb-3 font-semibold text-blue-950">
+                <section className="rounded-xl border bg-card p-5">
+                  <h3 className="mb-3 font-semibold text-foreground">
                     {survey.client_signature_at ? tr("Firma registrata") : tr("Firma cliente")}
                   </h3>
                   {survey.client_signature_at ? (
@@ -1021,15 +1060,15 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                         <img
                           src={surveyMediaUrl(survey.client_signature_url)!}
                           alt={tr("Firma registrata del cliente")}
-                          className="mt-3 max-h-24 max-w-full border bg-white p-2"
+                          className="mt-3 max-h-24 max-w-full border bg-card p-2"
                         />
                       )}
-                      <p className="mt-2 text-xs text-slate-500">
+                      <p className="mt-2 text-xs text-muted-foreground">
                         {tr("La consultazione non modifica né ricrea la firma.")}
                       </p>
                     </>
                   ) : (
-                    <p className="text-sm text-slate-500">
+                    <p className="text-sm text-muted-foreground">
                       {tr("Nessuna firma registrata.")}
                     </p>
                   )}
@@ -1100,7 +1139,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 {tr("Puoi continuare, conservare la bozza su questo browser o scartarla. I dati già salvati non cambiano.")}
               </AlertDialogDescription>
               {keepFailed && (
-                <p role="alert" className="text-sm text-amber-900">
+                <p role="alert" className="text-sm text-orange-900">
                   {tr("La bozza non può essere conservata completamente. Torna alla scheda: controlla le foto ancora da caricare e gli avvisi sul salvataggio locale.")}
                 </p>
               )}

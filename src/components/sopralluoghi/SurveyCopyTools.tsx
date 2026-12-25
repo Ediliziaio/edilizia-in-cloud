@@ -25,6 +25,7 @@ import {
   type SurveyCopyMode,
   type SurveyDuplicateRequest,
 } from "@/lib/surveys/copyElement";
+import { orderedSurveyElements } from "@/lib/surveys/elementWorkflow";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function SurveyCommonCopy({
@@ -47,6 +48,12 @@ export function SurveyCommonCopy({
     (e) => e.id !== element.id && e.element_type === type.key,
   );
   if (!candidates.length) return null;
+  // Il più vicino già rilevato: chi è sul posto fa le finestre una dietro l'altra, quasi sempre uguali di materiale.
+  const ordinati = orderedSurveyElements(detail);
+  const qui = ordinati.findIndex((e) => e.id === element.id);
+  const quanti = (e: SurveyElementRow) =>
+    Object.keys(copySurveyValues(type, e.values ?? {}, "common")).filter((k) => k !== "rv_order_checked").length;
+  const precedente = ordinati.slice(0, Math.max(qui, 0)).reverse().find((e) => e.element_type === type.key && quanti(e) > 0);
   const source = candidates.find((e) => e.id === sourceId);
   const count = source
     ? Object.keys(
@@ -58,8 +65,15 @@ export function SurveyCommonCopy({
       ).filter((k) => k !== "rv_order_checked").length
     : 0;
   return (
-    <details className="rounded-xl border border-blue-100 bg-blue-50/50 p-3">
-      <summary className="cursor-pointer text-sm font-medium text-blue-950">
+    <div className="space-y-2">
+    {precedente && !element.is_complete && (
+      <Button type="button" variant="outline" className="min-h-11 w-full justify-start gap-2 rounded-xl sm:w-auto" disabled={disabled} onClick={() => onApply(precedente, false)}>
+        <Copy className="h-4 w-4 shrink-0" />
+        <span dir="auto" className="truncate">{t("Come il precedente: {nome}", { nome: precedente.element_label || t(type.label) })}</span>
+      </Button>
+    )}
+    <details className="rounded-xl border bg-muted/30 p-3">
+      <summary className="cursor-pointer text-sm font-medium">
         {t("Copia dati comuni da un altro elemento")}
       </summary>
       <div className="mt-3 space-y-3">
@@ -100,6 +114,7 @@ export function SurveyCommonCopy({
         </p>
         <Button
           type="button"
+          variant="outline"
           className="min-h-11 rounded-xl"
           disabled={disabled || !source || !count}
           onClick={() => source && onApply(source, product)}
@@ -109,6 +124,7 @@ export function SurveyCommonCopy({
         </Button>
       </div>
     </details>
+    </div>
   );
 }
 

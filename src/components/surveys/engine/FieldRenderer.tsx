@@ -29,6 +29,8 @@ export interface FieldRendererProps {
   allValues: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
   showErrors?: boolean;
+  /** Avviso già tradotto sul valore scritto (misura improbabile): si legge sotto il campo e non blocca niente. */
+  avviso?: string;
 }
 
 const WIDTH_TO_CLASS: Record<number, string> = {
@@ -39,7 +41,7 @@ const WIDTH_TO_CLASS: Record<number, string> = {
   12: "col-span-12",
 };
 
-export function FieldRenderer({ field, value, allValues, onChange, showErrors }: FieldRendererProps) {
+export function FieldRenderer({ field, value, allValues, onChange, showErrors, avviso }: FieldRendererProps) {
   const t = useT();
   const visible = useMemo(() => isVisible(field.show_if, allValues), [field.show_if, allValues]);
   if (!visible) return null;
@@ -65,9 +67,10 @@ export function FieldRenderer({ field, value, allValues, onChange, showErrors }:
         </Label>
       )}
       <FieldInput field={field} value={value} allValues={allValues} onChange={onChange} hasError={hasError} />
-      {field.help && (
+      {field.help && field.type !== "boolean" && (
         <p className="text-[11px] text-muted-foreground">{t(field.help)}</p>
       )}
+      {avviso && <p role="alert" className="text-xs font-medium text-orange-800 dark:text-orange-300">{avviso}</p>}
       {hasError && (
         <p className="text-[11px] text-rose-600">{t("Campo obbligatorio")}</p>
       )}
@@ -162,7 +165,7 @@ function FieldInput({
                 htmlFor={`${field.key}-${o.value}`}
                 className={cn(
                   "flex min-h-12 min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-colors motion-reduce:transition-none focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:ring-offset-2",
-                  value === o.value ? "border-blue-500 bg-blue-50/70 text-blue-950" : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50",
+                  value === o.value ? "border-blue-500 bg-blue-50/70 text-blue-950 dark:bg-blue-500/15 dark:text-blue-100" : "border-border bg-card text-foreground hover:border-slate-300 hover:bg-muted/50",
                   hasError && "border-rose-500",
                 )}
               >
@@ -211,7 +214,7 @@ function FieldInput({
                 key={o.value}
                 className={cn(
                   "flex items-center gap-2 border rounded-md px-2.5 py-1.5 cursor-pointer text-xs",
-                  checked && "border-orange-500 bg-orange-50",
+                  checked && "border-orange-500 bg-orange-50 dark:bg-orange-500/15",
                 )}
               >
                 <Checkbox

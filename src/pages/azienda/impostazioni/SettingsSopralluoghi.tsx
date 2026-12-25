@@ -49,24 +49,9 @@ import { userErrorMessage } from "@/lib/userErrorMessage";
 import { SezioneImpostazione } from "@/components/impostazioni/SezioneImpostazione";
 import { AvvisoSolaLetturaImpostazioni } from "@/components/impostazioni/AvvisoSolaLetturaImpostazioni";
 import { cn } from "@/lib/utils";
+import { IconaModello } from "@/lib/surveys/iconaModello";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const CATEGORY_ICON: Record<string, string> = {
-  infissi: "🪟",
-  bagno: "🛁",
-  fotovoltaico: "☀️",
-  ristrutturazione: "🏗️",
-  cucina: "🍳",
-  cappotto: "🏠",
-  tetto: "🏘️",
-  impianti: "⚡",
-  pavimentazioni: "🪜",
-  porte_interne: "🚪",
-  climatizzazione: "❄️",
-  pergole: "⛱️",
-  piscine: "🏊",
-  custom: "📋",
-};
 
 const CHIAVE = "survey-templates-with-settings";
 const MSG_SOLA_LETTURA = "Non puoi modificare i modelli: serve «Personalizzazione» in modifica.";
@@ -339,12 +324,12 @@ function TemplateRow({
 
   return (
     <div data-modello={template.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 sm:flex-nowrap">
-      <span className={cn("shrink-0 text-xl", !acceso && "opacity-50 grayscale")} aria-hidden="true">{CATEGORY_ICON[template.category] ?? "📋"}</span>
+      <IconaModello categoria={template.category} className={cn("h-5 w-5 shrink-0", acceso ? "text-primary" : "text-muted-foreground opacity-50")} />
       <div className="min-w-0 flex-1">
         <p className={cn("text-sm font-medium", !acceso && "text-muted-foreground")}>{template.name}</p>
-        <p className="text-xs text-muted-foreground">
-          {template.description && <span className="hidden sm:inline">{template.description} · </span>}
-          {t("{campi} campi · {foto} foto", { campi, foto })}
+        <p className="flex min-w-0 text-xs text-muted-foreground">
+          <span className="shrink-0">{t("{campi} campi · {foto} foto", { campi, foto })}</span>
+          {template.description && <span title={template.description} className="hidden min-w-0 truncate sm:block">&nbsp;· {template.description}</span>}
         </p>
       </div>
       <div className="order-last flex w-full items-center justify-end gap-1 sm:order-none sm:w-auto sm:shrink-0">
@@ -508,20 +493,20 @@ function NewTemplateDialog({
                   <SelectTrigger id="nuovo-modello-categoria"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {[
-                      ["custom", "📋 Altro"],
-                      ["infissi", "🪟 Infissi"],
-                      ["bagno", "🛁 Bagno"],
-                      ["fotovoltaico", "☀️ Fotovoltaico"],
-                      ["ristrutturazione", "🏗️ Ristrutturazione"],
-                      ["cucina", "🍳 Cucina"],
-                      ["cappotto", "🏠 Cappotto"],
-                      ["tetto", "🏘️ Tetto"],
-                      ["impianti", "⚡ Impianti"],
-                      ["pavimentazioni", "🪜 Pavimentazioni"],
-                      ["porte_interne", "🚪 Porte interne"],
-                      ["climatizzazione", "❄️ Climatizzazione"],
-                      ["pergole", "⛱️ Pergole e tende"],
-                      ["piscine", "🏊 Piscine"],
+                      ["custom", "Altro"],
+                      ["infissi", "Infissi"],
+                      ["bagno", "Bagno"],
+                      ["fotovoltaico", "Fotovoltaico"],
+                      ["ristrutturazione", "Ristrutturazione"],
+                      ["cucina", "Cucina"],
+                      ["cappotto", "Cappotto"],
+                      ["tetto", "Tetto"],
+                      ["impianti", "Impianti"],
+                      ["pavimentazioni", "Pavimentazioni"],
+                      ["porte_interne", "Porte interne"],
+                      ["climatizzazione", "Climatizzazione"],
+                      ["pergole", "Pergole e tende"],
+                      ["piscine", "Piscine"],
                     ].map(([v, l]) => (
                       <SelectItem key={v} value={v}>{tr(l)}</SelectItem>
                     ))}

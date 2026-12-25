@@ -13530,5 +13530,11 @@ const dizionario: Dizionario = {
   "Vedi solo le più recenti: scrivi per trovare le altre.": "Solo ves los más recientes: escribí para encontrar los demás.",
   "Puoi tenere al massimo {n} preferiti": "Podés tener como máximo {n} favoritos",
   "Tocca le app da tenere in cima": "Tocá las apps que querés tener arriba",
+  "Quale scheda compili?": "¿Qué ficha completás?",
+  "Vostro": "Suyo",
+  "Portami da {nome}": "Llevame a {nome}",
+  "Scegli a cosa servono le misure e la scheda da compilare sul posto.": "Elegí para qué sirven las medidas y la ficha que se completa en el lugar.",
+  "Sei senza linea. Le misure che scrivi restano su questo dispositivo: salvale quando la linea torna. Le foto invece non sono protette, tienile anche nella galleria.": "Estás sin conexión. Las medidas que escribís quedan en este dispositivo: guardalas cuando vuelva la conexión. Las fotos no están protegidas, conservalas también en la galería.",
+  "{valore} {unita} sono {metri} metri: controlla la misura.": "{valore} {unita} son {metri} metros: revisá la medida.",
 };
 export default dizionario;
