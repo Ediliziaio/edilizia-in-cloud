@@ -3,14 +3,16 @@ import { useParams } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import type { FEASessionePubblica, FEAClausolaVessatoria } from '@/types/fea';
-import { CheckCircle2, Loader2, Shield, FileText, AlertCircle, Clock } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock, Download, FileText, Link2Off, Loader2, RefreshCw, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { AnteprimaDocumento, apriDocumento } from '@/components/fea/AnteprimaDocumento';
 import { IdentificazioneFirmatario } from '@/components/fea/IdentificazioneFirmatario';
+import { ContattiAzienda, CorniceFirma, EsitoFirma, useAziendaFirma, type AziendaFirma } from '@/components/fea/CorniceFirma';
 import { corpoErroreEdge } from '@/lib/fea/erroreEdge';
-import { ETICHETTA_PASSO, passiFirma, type PassoFirma } from '@/lib/fea/passiFirma';
+import { esitoLink, giorniAllaScadenza, messaggioCodice, quantoManca } from '@/lib/fea/paginaFirma';
+import { ETICHETTA_PASSO, passiFirma } from '@/lib/fea/passiFirma';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 
@@ -30,9 +32,10 @@ const RECESSO_FALLBACK =
 // fallback italiano generico passato dal chiamante.
 async function messaggioErroreEdge(error: unknown, fallback: string): Promise<string> {
   try {
-    const ctx = (error as { context?: { json?: () => Promise<unknown> } })?.context;
+    const ctx = (error as { context?: { json?: () => Promise<unknown>; clone?: () => { json: () => Promise<unknown> } } })?.context;
     if (ctx?.json) {
-      const data = (await ctx.json()) as { error?: string } | null;
+      // Una copia: chi chiama può rileggere il corpo (i tentativi rimasti).
+      const data = (await (ctx.clone ? ctx.clone() : { json: () => ctx.json!() }).json()) as { error?: string } | null;
       if (data?.error) return data.error;
     }
   } catch {
@@ -66,42 +69,19 @@ function secondiCodice(scadenza: number): number {
   return Math.max(0, Math.ceil((scadenza - Date.now()) / 1000));
 }
 
-/**
- * Cornice della pagina di firma. Sta FUORI dal componente: definita dentro,
- * a ogni render era un componente nuovo e React rimontava tutta la pagina.
- * Col timer dell'OTP che aggiorna ogni secondo, i sei campi perdevano il
- * fuoco ogni secondo (e l'autofocus riportava alla prima cifra); su iPhone la
- * tastiera si chiudeva a ogni cifra; il motivo del rifiuto perdeva il fuoco a
- * ogni lettera.
- */
-function Wrapper({ children, largo = false }: { children: React.ReactNode; largo?: boolean }) {
-  return (
-    <div className="min-h-screen bg-gray-50 flex items-start justify-center p-3 pt-4 sm:p-4 sm:pt-8">
-      <div className={`w-full ${largo ? 'max-w-3xl' : 'max-w-md'} bg-white rounded-2xl shadow-lg overflow-hidden`}>
-        <div className="bg-gradient-to-r from-slate-800 to-slate-700 p-4 sm:p-6">
-          <div className="flex items-center gap-3">
-            <Shield className="h-7 w-7 text-orange-400" />
-            <div>
-              <p className="text-white font-bold text-lg leading-none">Firma Elettronica</p>
-              <p className="text-slate-400 text-xs mt-0.5">Edilizia in Cloud</p>
-            </div>
-          </div>
-        </div>
-        <div className="p-4 sm:p-6">{children}</div>
-      </div>
-    </div>
-  );
-}
+const BOTTONE_PRINCIPALE = 'h-14 w-full text-base font-bold bg-orange-700 text-white hover:bg-orange-800 disabled:bg-slate-200 disabled:text-slate-700 disabled:opacity-100';
 
 export default function FirmaDocumento() {
   const { token } = useParams<{ token: string }>();
   const [step, setStep] = useState<Step>('loading');
   const [sessione, setSessione] = useState<FEASessionePubblica | null>(null);
+  const aziendaDaLink = useAziendaFirma(token);
   const [erroreMsg, setErroreMsg] = useState('');
   const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
   const [otpTimer, setOtpTimer] = useState(600);
   const otpScadenza = useRef(0);
-  const [otpTentativi, setOtpTentativi] = useState(0);
+  // Tentativi che restano sul codice in corso, come li conta il server; null finché non se ne sbaglia uno.
+  const [tentativiRimasti, setTentativiRimasti] = useState<number | null>(null);
   const [otpError, setOtpError] = useState('');
   // L'unico consenso: documento, clausole 1341, recesso e privacy, prima che parta il codice.
   const [accettato, setAccettato] = useState(false);
@@ -161,7 +141,7 @@ export default function FirmaDocumento() {
       const { data, error } = await supabase.functions.invoke('fea-documento-pubblico', {
         body: { token },
       });
-      if (error) throw new Error(await messaggioErroreEdge(error, 'Link non valido'));
+      if (error) throw new Error(await messaggioErroreEdge(error, 'Controlla la connessione e riprova tra qualche istante.'));
       if (!data) throw new Error('Link non valido');
       if (data.error) throw new Error(data.error);
       // Documento già firmato: solo schermata di conferma, niente flusso di firma
@@ -194,13 +174,18 @@ export default function FirmaDocumento() {
     } finally { setRecuperoPdfInCorso(false); }
   };
 
-  const copiaFirmata = <div className="space-y-2">
-    {pdfFirmatoUrl ? <Button asChild className="min-h-11 gap-2">
-      <a href={pdfFirmatoUrl} target="_blank" rel="noopener noreferrer"><FileText className="size-4" />Scarica copia firmata</a>
-    </Button> : <Button variant="outline" className="min-h-11" disabled={recuperoPdfInCorso} onClick={() => void recuperaCopiaFirmata()}>
-      {recuperoPdfInCorso ? 'Recupero copia…' : 'Recupera copia firmata'}
+  const copiaFirmata = <div className="w-full space-y-2">
+    {pdfFirmatoUrl ? <Button asChild className="h-14 w-full gap-2 bg-slate-900 text-base font-bold text-white hover:bg-slate-800">
+      <a href={pdfFirmatoUrl} target="_blank" rel="noopener noreferrer"><Download className="size-5" />Scarica copia firmata</a>
+    </Button> : <Button variant="outline" className="h-14 w-full border-slate-300 bg-white text-base" disabled={recuperoPdfInCorso} onClick={() => void recuperaCopiaFirmata()}>
+      {recuperoPdfInCorso ? <><Loader2 className="mr-2 size-4 animate-spin" />Preparo la copia firmata…</> : 'Recupera copia firmata'}
     </Button>}
   </div>;
+
+  /** Cursore sulla prima cifra, se chi firma non sta già scrivendo: riportarlo indietro faceva perdere una cifra. */
+  const puntaPrimaCifra = () => setTimeout(() => {
+    if (!inputRefs.current.includes(document.activeElement as HTMLInputElement)) inputRefs.current[0]?.focus();
+  }, 100);
 
   const inviaOtp = async () => {
     setInvioOtpInCorso(true);
@@ -216,10 +201,10 @@ export default function FirmaDocumento() {
       const scadenzaServer = Date.parse(data.otp_valido_fino ?? "");
       otpScadenza.current = Number.isFinite(scadenzaServer) ? Math.min(scadenzaServer, limiteLocale) : limiteLocale;
       setOtpTimer(secondiCodice(otpScadenza.current));
-      setOtpTentativi(0);
+      setTentativiRimasti(null);
       setOtpDigits(['', '', '', '', '', '']);
       setStep('otp');
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      puntaPrimaCifra();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Codice non inviato. Riprova.');
     } finally {
@@ -240,7 +225,8 @@ export default function FirmaDocumento() {
     const newDigits = [...otpDigits];
     newDigits[index] = value.slice(-1);
     setOtpDigits(newDigits);
-    if (value && index < 5) setTimeout(() => inputRefs.current[index + 1]?.focus(), 0);
+    // Subito, non al giro dopo: su un telefono lento la cifra seguente finiva ancora nella casella di prima.
+    if (value && index < 5) inputRefs.current[index + 1]?.focus();
     if (newDigits.every(d => d !== '') && newDigits.join('').length === 6) {
       verificaOtp(newDigits.join(''));
     }
@@ -258,7 +244,7 @@ export default function FirmaDocumento() {
       setOtpDigits(['', '', '', '', '', '']);
       setOtpError('');
       setStep('otp');
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      puntaPrimaCifra();
       return;
     }
     await inviaOtp();
@@ -288,7 +274,12 @@ export default function FirmaDocumento() {
       const { data, error } = await supabase.functions.invoke('fea-verifica-otp', {
         body: { token, otp: otpValue },
       });
-      if (error) throw new Error(await messaggioErroreEdge(error, 'Codice non corretto'));
+      if (error) {
+        const messaggio = await messaggioErroreEdge(error, 'Non riesco a verificare il codice. Controlla la connessione e riprova.');
+        const { tentativi_rimanenti: rimasti } = (await corpoErroreEdge(error)) as { tentativi_rimanenti?: number };
+        setTentativiRimasti(typeof rimasti === 'number' ? rimasti : null);
+        throw new Error(messaggioCodice(messaggio, rimasti));
+      }
       if (data?.error) throw new Error(data.error);
       if (data?.success !== true || typeof data?.sessione_firma !== 'string') throw new Error('Verifica del codice non confermata. Riprova.');
       setSessioneFirma(data.sessione_firma);
@@ -303,9 +294,9 @@ export default function FirmaDocumento() {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Codice non corretto';
       setOtpError(msg);
-      setOtpTentativi(prev => prev + 1);
       setOtpDigits(['', '', '', '', '', '']);
-      setTimeout(() => inputRefs.current[0]?.focus(), 100);
+      (document.activeElement as HTMLElement | null)?.blur?.();
+      puntaPrimaCifra();
     } finally {
       setVerificaOtpInCorso(false);
     }
@@ -388,312 +379,277 @@ export default function FirmaDocumento() {
     return () => clearInterval(id);
   }, [sessioneScadenza]);
 
-  /** «Passo 2 di 4» con i nomi dei passaggi, e dopo il codice il tempo che resta per firmare. */
-  const avanzamento = (passo: PassoFirma) => {
-    const passi = passiFirma(sessione);
-    if (passi.length < 2) return null;
-    const i = Math.max(0, passi.indexOf(passo));
-    const dopoCodice = passo !== 'codice' && !!sessioneScadenza;
-    return (
-      <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-          <span className="font-semibold text-slate-700">Passo {i + 1} di {passi.length}</span>
-          {i < passi.length - 1 && <span className="text-right">Poi: {passi.slice(i + 1).map((p) => ETICHETTA_PASSO[p]).join(' → ')}</span>}
-        </div>
-        <div className="flex gap-1" aria-hidden="true">
-          {passi.map((p, k) => <div key={p} className={`h-1.5 flex-1 rounded-full ${k <= i ? 'bg-orange-500' : 'bg-slate-200'}`} />)}
-        </div>
-        {dopoCodice && secondiSessione > 0 && (
-          <p role="status" className={`text-xs ${secondiSessione < 300 ? 'font-medium text-amber-700' : 'text-slate-500'}`}>
-            Tempo per completare la firma: {formatTimer(secondiSessione)}{secondiSessione < 300 ? ' — completa prima che scada' : ''}
-          </p>
-        )}
-        {dopoCodice && secondiSessione === 0 && (
-          <div role="alert" className="flex flex-col gap-2 rounded-lg bg-red-50 p-3 text-sm text-red-700">
-            <span>Il tempo per firmare è scaduto. Le scelte fatte restano: chiedi un nuovo codice e continua da qui.</span>
-            <Button variant="outline" size="sm" className="self-start border-red-200 text-red-700" disabled={invioOtpInCorso} onClick={sessioneScaduta}>
-              {invioOtpInCorso ? 'Invio...' : 'Ricevi un nuovo codice'}
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  };
-
   const formatTimer = (sec: number) => {
     const m = Math.floor(sec / 60).toString().padStart(2, '0');
     const s = (sec % 60).toString().padStart(2, '0');
     return `${m}:${s}`;
   };
 
+  /** Dopo il codice si hanno 15 minuti: chi deve ancora identificarsi li vede scorrere. */
+  const tempoPerFirmare = sessioneScadenza && (secondiSessione > 0 ? (
+    <p role="status" className={`text-sm ${secondiSessione < 300 ? 'font-semibold text-orange-800' : 'text-slate-600'}`}>
+      Tempo per completare la firma: {formatTimer(secondiSessione)}{secondiSessione < 300 ? ' — completa prima che scada' : ''}
+    </p>
+  ) : (
+    <div role="alert" className="flex flex-col gap-3 rounded-lg bg-red-50 p-3 text-base text-red-800">
+      <span>Il tempo per firmare è scaduto. Le scelte fatte restano: chiedi un nuovo codice e continua da qui.</span>
+      <Button variant="outline" className="h-12 self-start border-red-300 bg-white text-red-800" disabled={invioOtpInCorso} onClick={sessioneScaduta}>
+        {invioOtpInCorso ? 'Invio…' : 'Ricevi un nuovo codice'}
+      </Button>
+    </div>
+  ));
+
   // ── RENDER ──────────────────────────────────────────────────────────────
+  const azienda: AziendaFirma = {
+    nome: sessione?.azienda_nome ?? aziendaDaLink?.nome, logo: aziendaDaLink?.logo, colore: aziendaDaLink?.colore,
+    telefono: sessione?.azienda_telefono ?? aziendaDaLink?.telefono, email: sessione?.azienda_email ?? aziendaDaLink?.email,
+  };
+  const passiCodice = passiFirma(sessione).map((p) => ETICHETTA_PASSO[p]);
+  const passi = ['Leggi', ...passiCodice, 'Fatto'];
+  const daFirmare = altriFirmatari.filter((f) => !f.firmato).map((f) => f.nome).join(' e ');
+
   const dialogoRifiuto = (
-    <>
-      {rifiutoDialogAperto && (
-        <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="rifiuto-titolo"
-        >
-          <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6 space-y-4">
-            <div>
-              <h3 id="rifiuto-titolo" className="text-lg font-bold text-slate-800">Rifiuta il documento</h3>
-              <p className="text-slate-500 text-sm mt-1">
-                Stai per rifiutare la firma di questo documento. L&apos;azione è definitiva.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="rifiuto-motivo" className="text-sm font-medium text-slate-700">
-                Motivo (opzionale)
-              </label>
-              <textarea
-                id="rifiuto-motivo"
-                value={rifiutoMotivo}
-                onChange={e => setRifiutoMotivo(e.target.value)}
-                rows={3}
-                maxLength={500}
-                placeholder="Es. i dati non sono corretti, importo errato..."
-                className="mt-1 w-full rounded-xl border-2 border-slate-200 p-3 text-sm outline-none focus:border-red-400 resize-none"
-              />
-            </div>
-            <div className="flex flex-col-reverse sm:flex-row gap-2">
-              <Button
-                variant="outline"
-                className="w-full sm:flex-1"
-                disabled={rifiutoInCorso}
-                onClick={() => setRifiutoDialogAperto(false)}
-              >
-                Annulla
-              </Button>
-              <Button
-                className="w-full sm:flex-1 bg-red-600 hover:bg-red-700 text-white font-bold"
-                disabled={rifiutoInCorso}
-                onClick={confermaRifiuto}
-              >
-                {rifiutoInCorso ? (
-                  <><Loader2 className="h-4 w-4 animate-spin mr-2" />Rifiuto in corso...</>
-                ) : (
-                  'Conferma rifiuto'
-                )}
-              </Button>
-            </div>
-          </div>
+    <Dialog open={rifiutoDialogAperto} onOpenChange={(aperto) => { if (!rifiutoInCorso) setRifiutoDialogAperto(aperto); }}>
+      <DialogContent className="max-w-md bg-white text-slate-900">
+        <DialogTitle className="text-xl">Vuoi rifiutare il documento?</DialogTitle>
+        <DialogDescription className="text-base text-slate-700">
+          {azienda.nome || "L'azienda"} riceve subito il rifiuto e questo link non funzionerà più.
+          {azienda.telefono ? <> Se c&apos;è solo qualcosa da correggere, prima chiama il {azienda.telefono}.</> : null}
+        </DialogDescription>
+        <div>
+          <label htmlFor="rifiuto-motivo" className="text-base font-medium">Motivo (facoltativo)</label>
+          <textarea
+            id="rifiuto-motivo"
+            value={rifiutoMotivo}
+            onChange={e => setRifiutoMotivo(e.target.value)}
+            rows={3}
+            maxLength={500}
+            placeholder="Es. l'importo non è quello concordato"
+            className="mt-1 w-full resize-none rounded-lg border border-slate-400 bg-white p-3 text-base outline-none placeholder:text-slate-500 focus:border-blue-700 focus:ring-2 focus:ring-blue-200"
+          />
         </div>
-      )}
-    </>
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
+          <Button variant="destructive" className="h-12 bg-red-700 text-base font-bold text-white hover:bg-red-800 sm:flex-1" disabled={rifiutoInCorso} onClick={confermaRifiuto}>
+            {rifiutoInCorso ? <><Loader2 className="mr-2 size-4 animate-spin" />Invio il rifiuto…</> : 'Conferma rifiuto'}
+          </Button>
+          <Button variant="outline" className="h-12 border-slate-300 bg-white text-base sm:flex-1" disabled={rifiutoInCorso} onClick={() => setRifiutoDialogAperto(false)}>
+            Torna al documento
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 
   if (step === 'loading') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-3 py-8">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
-        <p className="text-slate-600 text-sm">Caricamento documento...</p>
+    <CorniceFirma azienda={azienda}>
+      <div className="flex flex-col items-center gap-3 py-8" role="status">
+        <Loader2 className="size-8 animate-spin text-orange-700" />
+        <p className="text-base text-slate-700">Apro il documento…</p>
       </div>
-    </Wrapper>
+    </CorniceFirma>
   );
 
-  if (step === 'errore') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <AlertCircle className="h-12 w-12 text-red-500" />
-        <h2 className="text-xl font-bold text-slate-800">Link non valido</h2>
-        <p className="text-slate-500 text-sm">{erroreMsg || 'Questo link non è valido o è scaduto.'}</p>
-        <p className="text-slate-400 text-xs">Contatta l&apos;azienda per ricevere un nuovo link.</p>
-      </div>
-    </Wrapper>
-  );
+  if (step === 'errore') {
+    const esito = esitoLink(erroreMsg);
+    return (
+      <CorniceFirma azienda={azienda}>
+        <EsitoFirma tono={esito.tipo === 'scaduto' ? 'attenzione' : esito.tipo === 'rifiutato' ? 'neutro' : 'errore'} icona={esito.tipo === 'scaduto' ? Clock : esito.tipo === 'altro' ? AlertCircle : Link2Off} titolo={esito.titolo}>
+          <p className="max-w-sm">{esito.testo}</p>
+          {esito.riprova
+            ? <Button className={BOTTONE_PRINCIPALE} onClick={() => { setStep('loading'); void caricaSessione(); }}><RefreshCw className="mr-2 size-5" />Riprova</Button>
+            : <ContattiAzienda azienda={azienda} titolo={azienda.nome ? `Contatta ${azienda.nome}` : undefined} />}
+        </EsitoFirma>
+      </CorniceFirma>
+    );
+  }
 
-  if (step === 'riepilogo' && sessione) return (
-    <Wrapper largo>
-      <div className="space-y-6">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800">Documento da firmare</h2>
-        </div>
-        {/* Da /stima (?avvia=1) il documento è appena stato letto: si resta sul consenso, senza riproporlo. */}
-        {sessione.pdf_url && new URLSearchParams(window.location.search).get('avvia') !== '1' && <AnteprimaDocumento url={sessione.pdf_url} />}
-        <div className="bg-slate-50 rounded-xl p-4 space-y-3">
-          <div className="flex items-start gap-3">
-            <FileText className="h-5 w-5 text-orange-500 shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="text-xs text-slate-500">Documento</p>
-              <p className="font-semibold text-slate-800">{sessione.documento_titolo}</p>
-              {sessione.titolo && <p className="text-sm text-slate-600 break-words">{sessione.titolo}</p>}
-              {sessione.importo_totale != null && (
-                <p className="text-lg font-bold text-slate-900 mt-1 tabular-nums">
-                  {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(sessione.importo_totale)}
-                  <span className="text-xs font-normal text-slate-500"> IVA inclusa</span>
-                </p>
-              )}
-            </div>
+  if (step === 'riepilogo' && sessione) {
+    const clausole = clausoleDaApprovare(sessione);
+    const b2c = sessione.tipo_firmatario === 'b2c';
+    const giorni = giorniAllaScadenza(sessione.expires_at);
+    const manca = quantoManca(giorni);
+    // Da /stima (?avvia=1) il documento è appena stato letto: si resta sul consenso, senza riproporlo.
+    const mostraDocumento = !!sessione.pdf_url && new URLSearchParams(window.location.search).get('avvia') !== '1';
+    return (
+      <CorniceFirma azienda={azienda} passi={passi} passo={0} largo>
+        <div className="space-y-6">
+          <div className="space-y-1">
+            {sessione.signer_name && <p className="text-base text-slate-700">Ciao {sessione.signer_name},</p>}
+            <h1 className="text-2xl font-bold leading-tight">{sessione.azienda_nome} ti chiede di firmare questo documento</h1>
           </div>
-          <div className="flex items-start gap-3">
-            <Shield className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs text-slate-500">Azienda richiedente</p>
-              <p className="font-medium text-slate-700">{sessione.azienda_nome}</p>
-            </div>
-          </div>
-          <div className="flex items-start gap-3">
-            <Clock className="h-5 w-5 text-slate-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs text-slate-500">Link valido fino al</p>
-              <p className="font-medium text-slate-700">
-                {format(new Date(sessione.expires_at), 'dd MMMM yyyy', { locale: it })}
+
+          <div className="border-y border-slate-200 py-4">
+            <p className="text-lg font-bold">{sessione.documento_titolo}</p>
+            {sessione.titolo && <p className="break-words text-base text-slate-700">{sessione.titolo}</p>}
+            {sessione.importo_totale != null && (
+              <p className="mt-2 text-3xl font-bold tabular-nums">
+                {new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR', useGrouping: 'always' } as Intl.NumberFormatOptions).format(sessione.importo_totale)}
+                <span className="ml-1.5 whitespace-nowrap text-base font-normal text-slate-700">IVA inclusa</span>
               </p>
-            </div>
+            )}
+            <p className={`mt-2 flex items-start gap-2 text-base ${giorni !== null && giorni <= 2 ? 'font-semibold text-orange-800' : 'text-slate-700'}`}>
+              <Clock className="mt-1 size-4 shrink-0" aria-hidden="true" />
+              <span>Puoi firmare fino al {format(new Date(sessione.expires_at), 'd MMMM yyyy', { locale: it })}{manca ? ` (${manca})` : ''}</span>
+            </p>
           </div>
-          {sessione.tipo_firmatario === 'b2c' ? (
-            <Badge className="bg-blue-100 text-blue-700 border-blue-200">Contratto B2C — tutele consumatore</Badge>
+
+          {sessione.pdf_url ? (
+            <section className="space-y-2" aria-label="Documento">
+              {mostraDocumento && <h2 className="text-lg font-bold">1. Leggi il documento</h2>}
+              {mostraDocumento && <AnteprimaDocumento url={sessione.pdf_url} conLettore />}
+              <a
+                href={sessione.pdf_url} onClick={(e) => apriDocumento(e, sessione.pdf_url)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex min-h-11 items-center justify-center gap-2 text-base font-medium text-blue-800 underline underline-offset-4"
+              >
+                <FileText className="size-4" aria-hidden="true" />Apri il documento in un&apos;altra scheda
+              </a>
+            </section>
           ) : (
-            <Badge className="bg-slate-100 text-slate-700 border-slate-200">Contratto B2B</Badge>
+            <p className="flex items-start gap-2 rounded-lg bg-orange-50 p-3 text-base text-orange-900">
+              <AlertCircle className="mt-1 size-4 shrink-0" aria-hidden="true" />
+              Il documento non si può aprire da qui. Se non l&apos;hai già letto, chiedilo all&apos;azienda prima di firmare: la copia firmata ti arriva via email.
+            </p>
           )}
-          {!sessione.pdf_url && (
-            <div className="flex items-start gap-2 p-2 rounded bg-yellow-50 border border-yellow-200 text-xs text-yellow-800">
-              <svg className="h-4 w-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
-              <span>
-                Il PDF del documento non è ancora disponibile per il download. Puoi comunque procedere con la firma;
-                riceverai una copia firmata via email.
-              </span>
-            </div>
-          )}
-          {sessione.pdf_url && (
-            <a
-              href={sessione.pdf_url} onClick={(e) => apriDocumento(e, sessione.pdf_url)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex min-h-11 items-center justify-center gap-2 px-2 rounded border border-slate-200 text-sm font-medium text-blue-700 hover:bg-blue-50"
-            >
-              Apri il documento a schermo intero
-            </a>
-          )}
-        </div>
-        {(() => {
-          const clausole = clausoleDaApprovare(sessione);
-          const b2c = sessione.tipo_firmatario === 'b2c';
-          return (
-            <div className="space-y-3 rounded-xl border-2 border-orange-200 bg-orange-50/40 p-3 sm:p-4">
+
+          <section className="space-y-3">
+            <h2 className="text-lg font-bold">{mostraDocumento ? '2. Accetta' : 'Accetta'}</h2>
+            <div className={`space-y-3 rounded-xl border-2 p-4 ${accettato ? 'border-emerald-700 bg-emerald-50' : 'border-orange-700 bg-white'}`}>
               <div className="flex items-start gap-3">
-                <Checkbox id="accetto" className="mt-0.5" checked={accettato} onCheckedChange={v => setAccettato(!!v)} />
-                <label htmlFor="accetto" className="cursor-pointer text-sm text-slate-800">
+                <Checkbox id="accetto" className="mt-0.5 size-6 shrink-0 border-2 border-slate-600 bg-white data-[state=checked]:border-emerald-700 data-[state=checked]:bg-emerald-700 data-[state=checked]:text-white" checked={accettato} onCheckedChange={v => setAccettato(!!v)} />
+                <label htmlFor="accetto" className="cursor-pointer text-base text-slate-900">
                   <strong>Ho letto il documento e lo accetto in ogni sua parte.</strong>
                   {clausole.length > 0 && <> Approvo specificamente, ai sensi degli artt. 1341 e 1342 c.c.: {clausole.map(titoloClausola).join('; ')}.</>}
                   {b2c && <> Ho letto il diritto di recesso di 14 giorni.</>}
                   {sessione.informativa_privacy && <> Ho letto l&apos;informativa privacy.</>}
                 </label>
               </div>
-              {clausole.length > 0 && (
-                <details className="text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium text-slate-700">Leggi il testo delle clausole</summary>
-                  <div className="mt-2 max-h-56 space-y-2 overflow-y-auto">{clausole.map((c) => <p key={c.id}>{c.testo}</p>)}</div>
-                </details>
-              )}
-              {b2c && (
-                <details className="text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium text-slate-700">Leggi il diritto di recesso</summary>
-                  <p className="mt-2">{sessione.b2c_testo_recesso ?? RECESSO_FALLBACK}</p>
-                </details>
-              )}
-              {sessione.informativa_privacy && (
-                <details className="text-xs text-slate-600">
-                  <summary className="cursor-pointer font-medium text-slate-700">Leggi l&apos;informativa privacy</summary>
-                  <p className="mt-2 whitespace-pre-line">{sessione.informativa_privacy}</p>
-                </details>
-              )}
+              {(clausole.length > 0 || b2c || sessione.informativa_privacy) && <div className="divide-y divide-slate-200 border-t border-slate-200 text-base text-slate-800 [&_summary]:cursor-pointer [&_summary]:py-3 [&_summary]:font-medium [&_summary]:text-blue-800">
+                {clausole.length > 0 && (
+                  <details>
+                    <summary>Leggi il testo delle clausole</summary>
+                    <div className="space-y-2 pb-3">{clausole.map((c) => <p key={c.id}>{c.testo}</p>)}</div>
+                  </details>
+                )}
+                {b2c && (
+                  <details>
+                    <summary>Leggi il diritto di recesso</summary>
+                    <p className="pb-3">{sessione.b2c_testo_recesso ?? RECESSO_FALLBACK}</p>
+                  </details>
+                )}
+                {sessione.informativa_privacy && (
+                  <details>
+                    <summary>Leggi l&apos;informativa privacy</summary>
+                    <p className="whitespace-pre-line pb-3">{sessione.informativa_privacy}</p>
+                  </details>
+                )}
+              </div>}
             </div>
-          );
-        })()}
-        <Button
-          className="w-full h-12 text-base bg-orange-500 hover:bg-orange-600 text-white font-bold"
-          onClick={continuaVersoOtp}
-          disabled={invioOtpInCorso || !accettato}
-        >
-          {invioOtpInCorso ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Invio in corso...</> : 'Accetto e ricevo il codice'}
-        </Button>
-        <p className="text-slate-500 text-xs text-center">
-          Il codice a 6 cifre arriva via email{sessione.signer_email_mascherata ? ` a ${sessione.signer_email_mascherata}` : ''}{sessione.signer_telefono_mascherato ? ` e via SMS al ${sessione.signer_telefono_mascherato}` : ''}. {sessione.identificazione_richiesta
-            ? 'Essendo il primo documento con questa azienda, ti chiederemo anche una foto del tuo documento d\'identità.'
-            : 'Quando lo inserisci, il documento è firmato.'}
-        </p>
-        <p className="text-slate-400 text-xs text-center">
-          La tua firma elettronica ha valore legale ai sensi del CAD e del Regolamento eIDAS
-        </p>
-        <Button
-          variant="ghost"
-          className="min-h-11 w-full text-red-700 hover:bg-red-50 hover:text-red-700"
-          disabled={invioOtpInCorso}
-          onClick={() => { setRifiutoMotivo(''); setRifiutoDialogAperto(true); }}
-        >
-          Rifiuta il documento
-        </Button>
-      </div>
-      {dialogoRifiuto}
-    </Wrapper>
-  );
+            <Button className={BOTTONE_PRINCIPALE} onClick={continuaVersoOtp} disabled={invioOtpInCorso || !accettato}>
+              {invioOtpInCorso ? <><Loader2 className="mr-2 size-5 animate-spin" />Invio il codice…</> : 'Accetto e ricevo il codice'}
+            </Button>
+            <p className="text-center text-base text-slate-700">
+              {!accettato && <strong className="block text-slate-900">Per continuare metti la spunta qui sopra.</strong>}
+              Il codice a 6 cifre arriva via email{sessione.signer_email_mascherata ? <> a <span className="[overflow-wrap:anywhere]">{sessione.signer_email_mascherata}</span></> : ''}{sessione.signer_telefono_mascherato ? ` e via SMS al ${sessione.signer_telefono_mascherato}` : ''}. {sessione.identificazione_richiesta
+                ? 'Essendo il primo documento con questa azienda, ti chiederemo anche una foto del tuo documento d\'identità.'
+                : 'Quando lo inserisci, il documento è firmato.'}
+            </p>
+          </section>
 
-  if (step === 'otp' && sessione) return (
-    <Wrapper>
-      <div className="space-y-6">
-        {avanzamento('codice')}
-        <div>
-          <h2 className="text-xl font-bold text-slate-800">Inserisci il codice</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Codice a 6 cifre inviato {sessione.signer_email_mascherata ? <>a <strong className="break-all font-medium text-slate-700">{sessione.signer_email_mascherata}</strong></> : 'via email'}
-            {sessione.signer_telefono_mascherato ? <> e via SMS al <strong className="font-medium text-slate-700">{sessione.signer_telefono_mascherato}</strong></> : null}.
-          </p>
-        </div>
-        <div className="mx-auto grid w-full max-w-[22rem] grid-cols-6 gap-1.5 sm:gap-2">
-          {otpDigits.map((digit, i) => (
-            <input
-              key={i}
-              ref={el => { inputRefs.current[i] = el; }}
-              type="text"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              autoComplete={i === 0 ? 'one-time-code' : 'off'}
-              maxLength={i === 0 ? 6 : 1}
-              aria-label={`Cifra ${i + 1} di 6`}
-              value={digit}
-              onChange={e => handleOtpInput(i, e.target.value)}
-              onKeyDown={e => handleOtpKeyDown(i, e)}
-              onPaste={handleOtpPaste}
-              className="h-12 w-full min-w-0 sm:h-14 text-center text-2xl font-bold border-2 rounded-xl focus:border-orange-500 outline-none transition-colors"
-              autoFocus={i === 0}
-            />
-          ))}
-        </div>
-        {otpError && (
-          <div role="alert" className="flex items-center gap-2 text-red-600 bg-red-50 rounded-lg p-3 text-sm">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{otpError}</span>
+          <ContattiAzienda azienda={azienda} />
+          <div className="text-center">
+            <Button
+              variant="ghost"
+              className="min-h-11 text-base text-red-800 hover:bg-red-50 hover:text-red-800"
+              disabled={invioOtpInCorso}
+              onClick={() => { setRifiutoMotivo(''); setRifiutoDialogAperto(true); }}
+            >
+              Rifiuta il documento
+            </Button>
+            <p className="mt-2 text-sm text-slate-600">
+              La tua firma elettronica ha valore legale ai sensi del CAD e del Regolamento eIDAS
+            </p>
           </div>
-        )}
-        <div className="flex items-center justify-between gap-2 text-sm">
-          <span className={`font-mono ${otpTimer < 60 ? 'text-red-600' : 'text-slate-500'}`}>
-            {otpTimer > 0 ? `Codice valido: ${formatTimer(otpTimer)}` : 'Codice scaduto'}
-          </span>
-          <Button type="button" variant="ghost" className="min-h-11 px-2 text-orange-700"
-            onClick={inviaOtp} disabled={invioOtpInCorso || verificaOtpInCorso || otpTimer > 540}>
-            {invioOtpInCorso ? 'Invio…' : 'Reinvia codice'}
-          </Button>
         </div>
-        <Button
-          className="w-full h-12 text-base bg-orange-500 hover:bg-orange-600 text-white font-bold"
-          onClick={() => verificaOtp()}
-          disabled={verificaOtpInCorso || invioOtpInCorso || otpTimer === 0 || otpDigits.some(d => !d)}
-        >
-          {verificaOtpInCorso ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Verifica...</> : 'Verifica codice'}
-        </Button>
-        {otpTentativi > 0 && (
-          <p className="text-slate-400 text-xs text-center">Tentativi errati: {otpTentativi}/5</p>
-        )}
-      </div>
-    </Wrapper>
-  );
+        {dialogoRifiuto}
+      </CorniceFirma>
+    );
+  }
+
+  if (step === 'otp' && sessione) {
+    // Il server non manda un altro codice nel primo minuto: si dice quanto manca, invece di un bottone spento e muto.
+    const attesa = Math.max(0, otpTimer - 540);
+    const codiceFinito = otpTimer === 0 || tentativiRimasti === 0;
+    return (
+      <CorniceFirma azienda={azienda} passi={passi} passo={1}>
+        <div className="space-y-5">
+          <div>
+            <h1 className="text-2xl font-bold">Inserisci il codice</h1>
+            <p className="mt-1 text-base text-slate-700">
+              Abbiamo mandato 6 cifre {sessione.signer_email_mascherata ? <>a <strong className="[overflow-wrap:anywhere] text-slate-900">{sessione.signer_email_mascherata}</strong></> : 'alla tua email'}
+              {sessione.signer_telefono_mascherato ? <> e via SMS al <strong className="whitespace-nowrap text-slate-900">{sessione.signer_telefono_mascherato}</strong></> : null}.
+              {!sessione.identificazione_richiesta && !sessione.dichiarazione_richiesta && ' Con il codice giusto il documento è firmato.'}
+            </p>
+          </div>
+          <div role="group" aria-label="Codice di 6 cifre" className="mx-auto grid w-full max-w-[24rem] grid-cols-6 gap-1.5 sm:gap-2">
+            {otpDigits.map((digit, i) => (
+              <input
+                key={i}
+                ref={el => { inputRefs.current[i] = el; }}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete={i === 0 ? 'one-time-code' : 'off'}
+                maxLength={i === 0 ? 6 : 1}
+                aria-label={`Cifra ${i + 1} di 6`}
+                aria-invalid={!!otpError}
+                value={digit}
+                disabled={codiceFinito || verificaOtpInCorso}
+                onChange={e => handleOtpInput(i, e.target.value)}
+                onKeyDown={e => handleOtpKeyDown(i, e)}
+                onPaste={handleOtpPaste}
+                className={`h-14 w-full min-w-0 rounded-xl border-2 bg-white text-center text-2xl font-bold outline-none focus:border-blue-700 focus:ring-2 focus:ring-blue-200 disabled:bg-slate-100 sm:h-16 ${otpError ? 'border-red-600' : 'border-slate-400'}`}
+                autoFocus={i === 0}
+              />
+            ))}
+          </div>
+          {otpError && (
+            <div role="alert" className="flex items-start gap-2 rounded-lg bg-red-50 p-3 text-base text-red-800">
+              <AlertCircle className="mt-1 size-4 shrink-0" aria-hidden="true" />
+              <span>{otpError}</span>
+            </div>
+          )}
+          {codiceFinito ? (
+            <Button type="button" className={BOTTONE_PRINCIPALE} onClick={inviaOtp} disabled={invioOtpInCorso || attesa > 0}>
+              {invioOtpInCorso ? <><Loader2 className="mr-2 size-5 animate-spin" />Invio il codice…</> : attesa > 0 ? `Nuovo codice tra ${attesa} secondi` : 'Ricevi un nuovo codice'}
+            </Button>
+          ) : (
+            <Button className={BOTTONE_PRINCIPALE} onClick={() => verificaOtp()} disabled={verificaOtpInCorso || invioOtpInCorso || otpDigits.some(d => !d)}>
+              {verificaOtpInCorso ? <><Loader2 className="mr-2 size-5 animate-spin" />Controllo il codice…</> : 'Firma il documento'}
+            </Button>
+          )}
+          <div className="space-y-1 border-t border-slate-200 pt-4 text-base text-slate-700">
+            <p className={`tabular-nums ${otpTimer < 60 ? 'font-semibold text-red-800' : ''}`}>
+              {otpTimer > 0 ? `Codice valido: ${formatTimer(otpTimer)}` : 'Il codice è scaduto: richiedine uno nuovo.'}
+            </p>
+            {!codiceFinito && <>
+              <p>Non è arrivato? Può servire un minuto. Guarda anche nella posta indesiderata.</p>
+              <Button type="button" variant="link" className="h-11 px-0 text-base text-blue-800 tabular-nums disabled:text-slate-700 disabled:opacity-100"
+                onClick={inviaOtp} disabled={invioOtpInCorso || verificaOtpInCorso || attesa > 0}>
+                {invioOtpInCorso ? 'Invio…' : attesa > 0 ? `Puoi chiederne un altro tra ${attesa} secondi` : 'Invia un nuovo codice'}
+              </Button>
+            </>}
+          </div>
+          {(tentativiRimasti !== null || otpTimer < 540) && <ContattiAzienda azienda={azienda} titolo={`Problemi con il codice? Contatta ${sessione.azienda_nome}`} />}
+        </div>
+      </CorniceFirma>
+    );
+  }
 
   if (step === 'identificazione' && sessione?.dichiarazione_fea && sessioneFirma) return (
-    <Wrapper largo>
-      <div className="mb-4">{avanzamento('identificazione')}</div>
+    <CorniceFirma azienda={azienda} passi={passi} passo={2} largo>
+      <div className="mb-4">{tempoPerFirmare}</div>
       <IdentificazioneFirmatario
         token={token!}
         sessioneFirma={sessioneFirma}
@@ -707,112 +663,78 @@ export default function FirmaDocumento() {
         }}
         onSessioneScaduta={sessioneScaduta}
       />
-    </Wrapper>
+    </CorniceFirma>
   );
 
   if (step === 'firmando') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-3 py-8" role="status">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
-        <p className="text-slate-600 text-sm">Firma in corso...</p>
+    <CorniceFirma azienda={azienda} passi={passi} passo={passi.length - 2}>
+      <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
+        <Loader2 className="size-8 animate-spin text-orange-700" />
+        <p className="text-base text-slate-700">Registro la firma… Non chiudere la pagina.</p>
       </div>
-    </Wrapper>
+    </CorniceFirma>
   );
 
   // Il codice era giusto ma la registrazione non è riuscita: si riprova, senza rifare nulla.
   if (step === 'firma' && sessione) return (
-    <Wrapper>
-      <div className="space-y-5">
-        <div>
-          <h2 className="text-xl font-bold text-slate-800">Firma non registrata</h2>
-          <p className="text-slate-500 text-sm mt-1">Il codice è giusto, ma la firma non si è registrata. Riprova: non serve rifare nulla.</p>
-        </div>
-        {avanzamento('codice')}
-        <Button className="w-full h-14 text-base bg-orange-500 hover:bg-orange-600 text-white font-bold" disabled={firmaInCorso} onClick={() => void completaFirma()}>
-          Riprova a firmare
-        </Button>
-      </div>
-    </Wrapper>
+    <CorniceFirma azienda={azienda} passi={passi} passo={passi.length - 2}>
+      <EsitoFirma tono="attenzione" icona={AlertCircle} titolo="Firma non registrata">
+        <p>Il codice è giusto, ma la firma non si è registrata. Riprova: non serve rifare nulla.</p>
+        {tempoPerFirmare}
+        <Button className={BOTTONE_PRINCIPALE} disabled={firmaInCorso} onClick={() => void completaFirma()}>Riprova a firmare</Button>
+        <ContattiAzienda azienda={azienda} />
+      </EsitoFirma>
+    </CorniceFirma>
   );
 
   if (step === 'rifiutato') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center">
-          <AlertCircle className="h-10 w-10 text-red-600" />
-        </div>
-        <h2 className="text-2xl font-bold text-slate-800">Documento rifiutato</h2>
-        <p className="text-slate-600 text-sm max-w-xs">
-          Hai rifiutato la firma di questo documento. L&apos;azienda che ti ha inviato il link è stata informata.
-        </p>
-        <p className="text-slate-500 text-sm max-w-xs">
-          Non è richiesta nessuna ulteriore azione. Per assistenza contatta l&apos;azienda.
-        </p>
-      </div>
-    </Wrapper>
+    <CorniceFirma azienda={azienda}>
+      <EsitoFirma tono="neutro" icona={XCircle} titolo="Documento rifiutato">
+        <p className="max-w-sm">Abbiamo avvisato {azienda.nome || "l'azienda"}. Non devi fare altro: puoi chiudere questa pagina.</p>
+        <ContattiAzienda azienda={azienda} titolo={azienda.nome ? `Vuoi parlarne? Contatta ${azienda.nome}` : undefined} />
+      </EsitoFirma>
+    </CorniceFirma>
   );
 
   if (step === 'gia_firmato') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
-          <CheckCircle2 className="h-10 w-10 text-green-600" />
-        </div>
-        <h2 className="text-2xl font-bold text-slate-800">Documento già firmato</h2>
-        {copiaFirmata}
-        <p className="text-slate-600 text-sm">
+    <CorniceFirma azienda={azienda}>
+      <EsitoFirma tono="ok" icona={CheckCircle2} titolo="Documento già firmato">
+        <p>
           {firmaTimestamp
-            ? `Documento già firmato il ${format(new Date(firmaTimestamp), "dd/MM/yyyy 'alle' HH:mm", { locale: it })}.`
-            : 'Questo documento risulta già firmato.'}
+            ? `La firma è stata registrata il ${format(new Date(firmaTimestamp), "d MMMM yyyy 'alle' HH:mm", { locale: it })}.`
+            : 'La firma è già stata registrata.'}{' '}
+          Non devi fare altro.
         </p>
-        {altriFirmatari.some((f) => !f.firmato) && (
-          <p className="text-amber-700 text-sm max-w-xs">
-            In attesa della firma di {altriFirmatari.filter((f) => !f.firmato).map((f) => f.nome).join(' e ')}.
-          </p>
-        )}
-      </div>
-    </Wrapper>
+        {copiaFirmata}
+        {daFirmare && <p className="max-w-sm font-medium text-orange-800">In attesa della firma di {daFirmare}.</p>}
+        <ContattiAzienda azienda={azienda} />
+      </EsitoFirma>
+    </CorniceFirma>
   );
 
   if (step === 'successo') return (
-    <Wrapper>
-      <div className="flex flex-col items-center gap-4 py-6 text-center">
-        <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center">
-          <CheckCircle2 className="h-10 w-10 text-green-600" />
-        </div>
-        <h2 className="text-2xl font-bold text-slate-800">Documento firmato!</h2>
+    <CorniceFirma azienda={azienda} passi={passi} passo={passi.length}>
+      <EsitoFirma tono="ok" icona={CheckCircle2} titolo="Documento firmato!">
+        <p>
+          {sessione?.documento_titolo && <strong className="block text-slate-900">{sessione.documento_titolo}</strong>}
+          {firmaTimestamp && <>Firmato il {format(new Date(firmaTimestamp), "d MMMM yyyy 'alle' HH:mm", { locale: it })}. </>}
+          {azienda.nome || "L'azienda"} ha ricevuto la tua firma.
+        </p>
         {copiaFirmata}
-        {firmaTimestamp && (
-          <p className="text-slate-600 text-sm">
-            Firmato il {format(new Date(firmaTimestamp), "dd/MM/yyyy 'alle' HH:mm", { locale: it })}
-          </p>
-        )}
-        {sessione?.tipo_firmatario === 'b2c' && <p className="max-w-xs text-sm text-slate-500">Riceverai una copia via email.</p>}
+        {sessione?.tipo_firmatario === 'b2c' && <p className="max-w-sm">Riceverai una copia via email.</p>}
         {manca && altriFirmatari.length > 0 && (
-          <p className="text-amber-700 text-sm max-w-xs">
-            Manca ancora la firma di {altriFirmatari.filter((f) => !f.firmato).map((f) => f.nome).join(' e ') || 'del cointestatario'}: quando firma, riceverai il documento con tutte e due le firme.
+          <p className="max-w-sm font-medium text-orange-800">
+            Manca ancora la firma di {daFirmare || 'del cointestatario'}: quando firma, riceverai il documento con tutte e due le firme.
           </p>
         )}
         {sessione?.pdf_url && (
-          <Button asChild variant="ghost" className="min-h-11 gap-2">
-            <a href={sessione.pdf_url} onClick={(e) => apriDocumento(e, sessione.pdf_url)} target="_blank" rel="noopener noreferrer">
-              <FileText className="size-4" />Apri documento originale
-            </a>
-          </Button>
+          <a href={sessione.pdf_url} onClick={(e) => apriDocumento(e, sessione.pdf_url)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-2 text-base font-medium text-blue-800 underline underline-offset-4">
+            <FileText className="size-4" aria-hidden="true" />Apri documento originale
+          </a>
         )}
-        {(sessione?.azienda_telefono || sessione?.azienda_email) && (
-          <div className="w-full mt-2 pt-4 border-t border-slate-100 text-sm text-slate-600 space-y-1">
-            <p className="text-xs text-slate-500">Per qualsiasi domanda, {sessione?.azienda_nome}:</p>
-            {sessione?.azienda_telefono && (
-              <a href={`tel:${sessione.azienda_telefono.replace(/\s+/g, '')}`} className="block font-medium text-blue-700 underline">{sessione.azienda_telefono}</a>
-            )}
-            {sessione?.azienda_email && (
-              <a href={`mailto:${sessione.azienda_email}`} className="block font-medium text-blue-700 underline break-all">{sessione.azienda_email}</a>
-            )}
-          </div>
-        )}
-      </div>
-    </Wrapper>
+        <ContattiAzienda azienda={azienda} />
+      </EsitoFirma>
+    </CorniceFirma>
   );
 
   return null;

@@ -92,3 +92,18 @@ export function validateFirmaSignerFields(
     },
   };
 }
+
+/** Per dirlo sotto al campo prima dell'invio: null se va bene. Il vuoto lo decide chi chiama. */
+export function erroreEmail(email: string): string | null {
+  const v = email.trim();
+  if (!v) return "Scrivi l'email: è lì che arriva il link.";
+  return EMAIL_RE.test(v) ? null : "Questa email non è completa: controllala.";
+}
+
+/** Il cellulare è facoltativo, ma se c'è deve poter ricevere un SMS. */
+export function erroreTelefono(telefono: string): string | null {
+  const v = telefono.trim();
+  if (!v) return null;
+  const cifre = v.replace(/\D/g, "").length;
+  return /^[+(\d][\d\s./()-]*$/.test(v) && cifre >= 9 && cifre <= 15 ? null : "Questo numero non è valido: controllalo o lascialo vuoto.";
+}

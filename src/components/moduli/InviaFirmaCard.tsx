@@ -43,6 +43,8 @@ import {
   firmatariDelPreventivo,
   type ModuleQuoteInput, type ModuleQuoteRow,
 } from "@/lib/moduli/quoteBridge";
+import { CosaRiceve, ErroreCampo } from "@/components/fea/CosaRiceve";
+import { erroreEmail, erroreTelefono } from "@/lib/fea/richiediFirmaValidation";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface PropsInvio {
@@ -96,6 +98,7 @@ export function InviaFirmaCard(props: PropsInvio) {
   const noteInvio = verificaInvio(props,email);
   const [telefono, setTelefono] = useState(props.clientPhone ?? "");
   const [messaggio, setMessaggio] = useState("");
+  const [mostraErrori, setMostraErrori] = useState(false);
   // Privato o azienda: un'impresa non ha il recesso di 14 giorni, e la pagina di firma non glielo deve chiedere.
   const [chiFirma, setChiFirma] = useState<"privato" | "azienda">("privato");
   const [ragioneSociale, setRagioneSociale] = useState("");
@@ -134,8 +137,7 @@ export function InviaFirmaCard(props: PropsInvio) {
     if (demo) return;
     if (!user?.id) { toast.error(t("Utente non autenticato")); return; }
     if (esito) { toast.error(FRASI_OFFERTA_MODULO[esito]); return; }
-    if (!email.trim() || !email.includes("@")) { toast.error(t("Inserisci l'email del cliente")); return; }
-    if (co && (!coEmail.trim() || !coEmail.includes("@"))) { toast.error(t("Inserisci l'email di {nome}: firma anche il cointestatario", { nome: String(co.nome ?? "") })); return; }
+    if (erroreEmail(email) || erroreTelefono(telefono) || (co && (erroreEmail(coEmail) || erroreTelefono(coTelefono)))) { setMostraErrori(true); return; }
     if (co && coEmail.trim().toLowerCase() === email.trim().toLowerCase()) { toast.error(t("Il cointestatario deve avere un'email diversa da quella del cliente")); return; }
     if (props.total <= 0) { toast.error(t("Il preventivo non ha un totale: completa il computo")); return; }
     if (chiFirma === "azienda" && !partitaIvaValida(partitaIva)) { toast.error(t("La partita IVA ha 11 cifre: correggila o lasciala vuota")); return; }
@@ -209,6 +211,8 @@ export function InviaFirmaCard(props: PropsInvio) {
     if (co?.telefono && !coTelefono.trim()) setCoTelefono(co.telefono);
     setDialogOpen(true);
   };
+
+  const errore = (testo: string | null) => (mostraErrori && testo ? t(testo) : null);
 
   const linkFirma = async () => {
     if (!quote) return null;
@@ -289,7 +293,9 @@ export function InviaFirmaCard(props: PropsInvio) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="cliente@esempio.it"
+              aria-describedby={`${campi}-email-errore`}
             />
+            <ErroreCampo id={`${campi}-email-errore`}>{errore(erroreEmail(email))}</ErroreCampo>
           </div>
           <div className="space-y-2">
             <Label className="text-xs">{t("Chi firma")}</Label>
@@ -319,34 +325,38 @@ export function InviaFirmaCard(props: PropsInvio) {
               <p className="text-xs font-medium">{t("Firma anche {nome} (cointestatario)", { nome: String(co.nome ?? "") })}</p>
               <div>
                 <Label htmlFor={`${campi}-co-email`}>{t("Email del cointestatario")}</Label>
-                <Input id={`${campi}-co-email`} type="email" className="mt-1 min-h-11" value={coEmail} onChange={(e) => setCoEmail(e.target.value)} placeholder="cointestatario@esempio.it" />
+                <Input id={`${campi}-co-email`} type="email" className="mt-1 min-h-11" value={coEmail} onChange={(e) => setCoEmail(e.target.value)} placeholder="cointestatario@esempio.it" aria-describedby={`${campi}-co-email-errore`} />
+                <ErroreCampo id={`${campi}-co-email-errore`}>{errore(erroreEmail(coEmail))}</ErroreCampo>
               </div>
               <div>
                 <Label htmlFor={`${campi}-co-telefono`}>{t("Cellulare del cointestatario (opzionale)")}</Label>
-                <Input id={`${campi}-co-telefono`} type="tel" inputMode="tel" className="mt-1 min-h-11" value={coTelefono} onChange={(e) => setCoTelefono(e.target.value)} placeholder="333 123 4567" />
+                <Input id={`${campi}-co-telefono`} type="tel" inputMode="tel" className="mt-1 min-h-11" value={coTelefono} onChange={(e) => setCoTelefono(e.target.value)} placeholder="333 123 4567" aria-describedby={`${campi}-co-telefono-errore`} />
+                <ErroreCampo id={`${campi}-co-telefono-errore`}>{errore(erroreTelefono(coTelefono))}</ErroreCampo>
               </div>
               <p className="text-[11px] text-muted-foreground">{t("Ognuno riceve il suo link: il preventivo è accettato quando firmano tutti e due.")}</p>
             </div>
           )}
+            <div>
+              <Label htmlFor={`${campi}-telefono`}>{t("Cellulare (opzionale)")}</Label>
+              <Input id={`${campi}-telefono`} type="tel" inputMode="tel" autoComplete="tel" className="mt-1 min-h-11"
+                value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="333 123 4567" aria-describedby={`${campi}-telefono-errore`} />
+              <ErroreCampo id={`${campi}-telefono-errore`}>{errore(erroreTelefono(telefono))}</ErroreCampo>
+              <p className="mt-1 text-xs text-muted-foreground">{t("Il codice può arrivare anche via SMS se l'azienda ha credito.")}</p>
+            </div>
           <details className="rounded-lg border px-3">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("Opzioni di invio")}{telefono.trim() ? ` ${t("· SMS")}` : ""}</summary>
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">{t("Opzioni di invio")}</summary>
             <div className="space-y-3 pb-3">
-              <div>
-                <Label htmlFor={`${campi}-telefono`}>{t("Cellulare (opzionale)")}</Label>
-                <Input id={`${campi}-telefono`} type="tel" inputMode="tel" autoComplete="tel" className="mt-1 min-h-11"
-                  value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="333 123 4567" />
-                <p className="mt-1 text-xs text-muted-foreground">{t("Il codice può arrivare anche via SMS se l'azienda ha credito.")}</p>
-              </div>
               <div>
                 <Label htmlFor={`${campi}-messaggio`}>{t("Messaggio (opzionale)")}</Label>
                 <Input id={`${campi}-messaggio`} className="mt-1 min-h-11" value={messaggio} onChange={(e) => setMessaggio(e.target.value)} />
               </div>
             </div>
           </details>
+          <CosaRiceve telefono={telefono} />
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={() => setDialogOpen(false)} disabled={working} className="max-sm:hidden">{t("Annulla")}</Button>
-          <Button onClick={() => void handleInvia()} disabled={working} className="min-h-11 bg-emerald-600 hover:bg-emerald-700">
+          <Button onClick={() => void handleInvia()} disabled={working} className="min-h-11">
             {working ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Send className="h-4 w-4 mr-1.5" />}
             {t("Invia ora")}
           </Button>
@@ -437,11 +447,11 @@ export function InviaFirmaCard(props: PropsInvio) {
   return (
     <>
     {props.moduleKey === "computo" && isMobile && faseCommerciale}
-    <Card className="border-emerald-200 bg-emerald-50/40">
+    <Card>
       <CardHeader className="pb-2">
         <CardTitle className="text-sm flex items-center justify-between gap-2">
           <span className="flex items-center gap-1.5">
-            <Send className="h-4 w-4 text-emerald-600" />
+            <Send className="h-4 w-4 text-orange-600" />
             {t("Invia e fai firmare online")}
           </span>
           {stato && (
@@ -499,7 +509,7 @@ export function InviaFirmaCard(props: PropsInvio) {
         <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
-            className="h-8 bg-emerald-600 hover:bg-emerald-700"
+            className="h-8"
             disabled={loading || working || props.disabled || senzaPermesso || permessi.isLoading || !!esito}
             onClick={apriInvio}
           >

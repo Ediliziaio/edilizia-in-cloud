@@ -25,11 +25,25 @@ import { frasiCronologia } from "@/lib/attivita/cronologia";
 import { ETICHETTE_EVENTI_WEBHOOK, WEBHOOK_EVENTS } from "@/types/webhooks";
 import { PASSI } from "@/lib/onboarding/primiPassi";
 import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
+import { scansioneValida } from "@/lib/preventivi/contrattoFirmato";
+import { erroreEmail, erroreTelefono } from "@/lib/fea/richiediFirmaValidation";
+import { EVENTI_FIRMA } from "@/lib/fea/storiaFirma";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
 it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
   const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("firma elettronica: eventi della cronologia ed errori dei campi sono tradotti in tutte le lingue", () => {
+  const frasi = [
+    ...Object.values(EVENTI_FIRMA).map((e) => e.testo),
+    ...["", "mario@"].map((v) => erroreEmail(v)!), erroreTelefono("12")!, "Scrivi chi deve firmare.",
+    ...[["a.txt", 1], ["a.pdf", 21 * 1024 * 1024], ["a.pdf", 0]].map(([name, size]) => scansioneValida({ name: String(name), size: Number(size) })!),
+  ];
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
@@ -960,7 +974,11 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/fatturazione/PrezziListinoFattura.tsx",
     "src/components/fatture/AbbinaFattureCommesseDialog.tsx",
     "src/components/fea/AnteprimaDocumento.tsx",
+    "src/components/fea/CosaRiceve.tsx",
     "src/components/fea/FEABadge.tsx",
+    "src/components/fea/PaginePdf.tsx",
+    "src/lib/fea/testiFirma.ts",
+    "src/pages/azienda/firma-elettronica/DettaglioFirma.tsx",
     "src/components/fea/FEABannerEsVsFea.tsx",
     "src/components/fea/FirmatariIdentificati.tsx",
     "src/components/fea/IdentificazioneFirmatario.tsx",

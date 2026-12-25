@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { FileSignature, Clock, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
+import { FileSignature, Clock, CheckCircle2, AlertCircle, ArrowRight, Download } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -67,7 +67,7 @@ function statusBadge(r: SignatureRequest) {
     );
   }
   return (
-    <Badge variant="outline" className="gap-1 text-amber-700 border-amber-300 bg-amber-50">
+    <Badge variant="outline" className="gap-1 text-orange-700 border-orange-300 bg-orange-50">
       <Clock className="h-3 w-3" /> Da firmare
     </Badge>
   );
@@ -142,12 +142,12 @@ export default function CustomerFirma() {
       {daFirmare.length > 0 && (
         <div className="space-y-3">
           <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Clock className="h-5 w-5 text-amber-500" />
+            <Clock className="h-5 w-5 text-orange-500" />
             Da firmare ({daFirmare.length})
           </h2>
           <div className="grid gap-4 md:grid-cols-2">
             {daFirmare.map((r) => (
-              <Card key={r.id} className="border-amber-200">
+              <Card key={r.id} className="border-orange-200">
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-base">{titoloRichiesta(r)}</CardTitle>
@@ -203,6 +203,10 @@ export default function CustomerFirma() {
                       Firmato il {format(new Date(r.signed_at), "d MMMM yyyy 'alle' HH:mm", { locale: it })}
                     </p>
                   )}
+                  {/* La pagina di firma, a documento firmato, offre la copia da scaricare. */}
+                  <Button asChild variant="outline" className="mt-3 min-h-11 w-full gap-2">
+                    <a href={`/firma-fea/${r.token}`}><Download className="h-4 w-4" />Apri la copia firmata</a>
+                  </Button>
                 </CardContent>
               </Card>
             ))}

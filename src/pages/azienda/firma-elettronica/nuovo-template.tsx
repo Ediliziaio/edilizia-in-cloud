@@ -145,7 +145,7 @@ export default function NuovoTemplate() {
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </div>
-            {campiDaPosizionare && <p className="text-sm text-amber-700">{tr("Posiziona sul PDF tutti i campi obbligatori prima di continuare.")}</p>}
+            {campiDaPosizionare && <p className="text-sm text-orange-700">{tr("Posiziona sul PDF tutti i campi obbligatori prima di continuare.")}</p>}
           </div>
         )}
 
