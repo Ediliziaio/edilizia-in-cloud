@@ -43,7 +43,7 @@ export function OrdersSummaryCard({ id, title, value, note, icon: Icon, loading,
   // Nella casella stretta l'anno cade: è già nel titolo del pannello, e senza il nome sta su una riga.
   const [, nome, anno] = /^(.*\S)\s+(\d{4})$/.exec(title) ?? [null, title, null];
   const quota = !loading && ring && Number.isFinite(ring.value) ? Math.min(100, Math.max(0, ring.value)) : null;
-  const tono = ring?.color === "arancio" ? "text-orange-500" : "text-[color:var(--blu)]";
+  const tono = ring?.color === "arancio" ? "text-orange-500" : "text-[color:var(--blu-fisso,var(--blu))]";
   // Ogni pezzo ha la sua zona (icona, titolo, cerchio, cifra, nota, dettagli): la casella misura il proprio spazio e
   // `cornice-azienda.css` le ridispone. Larga: icona grande e cerchio. Media: icona accanto al titolo e cerchio piccolo.
   // Stretta: al posto del cerchio una barra sotto la cifra, che così non viene mai coperta. Sul telefono riquadro compatto.

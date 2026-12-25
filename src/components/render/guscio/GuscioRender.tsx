@@ -48,7 +48,7 @@ function Fasi({ fase, raggiungibili, onFase }: { fase: FaseRender; raggiungibili
           >
             <span className={cn(
               "flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold",
-              f.id === fase ? "bg-orange-600 text-white" : "bg-muted text-muted-foreground",
+              f.id === fase ? "segno-marchio bg-orange-600 text-white" : "bg-muted text-muted-foreground",
             )}>
               {i < qui ? <Check className="h-2.5 w-2.5" /> : i + 1}
             </span>

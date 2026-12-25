@@ -1419,7 +1419,7 @@ export function StepEconomia({ progettoId, detail, form, onChange, onVaiAlPasso 
                         : "border border-slate-300 bg-white text-slate-700 hover:border-orange-300 hover:bg-orange-50/40",
                     )}
                   >
-                    <span className={attivo ? "text-orange-600" : "text-slate-400"}>{o.icon}</span>
+                    <span className={attivo ? "segno-marchio text-orange-600" : "text-slate-400"}>{o.icon}</span>
                     {o.label}
                   </button>
                 );

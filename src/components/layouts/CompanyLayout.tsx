@@ -94,6 +94,7 @@ import { AnnouncementBanner } from "@/components/company/AnnouncementBanner";
 
 import { SilvioBellPopover } from "@/components/silvio/SilvioBellPopover";
 import { MobileChatTeamButton } from "@/components/layouts/MobileChatTeamButton";
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
 import { MobileBrandSwitcher } from "@/components/layouts/MobileBrandSwitcher";
 // MP-AIE-03: badge realtime con conteggio proposte azione AI pending
 import { ActionProposalsBadge } from "@/components/ai/ActionProposals/ActionProposalsBadge";
@@ -187,10 +188,12 @@ function AssistenteAzienda({ mostraPulsante }: { mostraPulsante: boolean }) {
 
 const CompanyBrandHeader = memo(function CompanyBrandHeader({
   logoUrl,
+  icona,
   platformName,
   homeTo = COMPANY_APP_HOME,
 }: {
   logoUrl?: string | null;
+  icona?: string | null;
   platformName?: string | null;
   homeTo?: string;
 }) {
@@ -201,16 +204,11 @@ const CompanyBrandHeader = memo(function CompanyBrandHeader({
       className="flex h-10 w-full min-w-0 items-center justify-start rounded-lg px-1 text-sidebar-foreground transition-colors hover:bg-sidebar-accent/60"
       aria-label={platformName ?? "EdiliziaInCloud"}
     >
-      <img
-        src={logoUrl ?? ediliziaLogo}
-        alt={logoUrl ? (platformName ?? t("Logo piattaforma")) : "EdiliziaInCloud"}
-        className={cn(
-          // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile.
-          "h-9 max-w-[180px] object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1",
-          // Da stretto: del nostro resta il simbolo, quello dell'azienda si rimpicciolisce (menu-a-scomparsa.css).
-          logoUrl ? "menu-logo-azienda" : "menu-logo",
-        )}
-      />
+      {logoUrl
+        ? <LogoAzienda url={logoUrl} nome={platformName ?? t("Logo piattaforma")} icona={icona} conSimbolo className="h-9 max-w-[180px]" />
+        // Tema scuro: il logo ha scritte blu, su una targhetta chiara resta leggibile. Da stretto resta il simbolo.
+        : <img src={ediliziaLogo} alt="EdiliziaInCloud"
+            className="menu-logo h-9 max-w-[180px] object-contain dark:rounded-md dark:bg-white dark:px-1.5 dark:py-1" />}
     </Link>
   );
 });
@@ -969,7 +967,8 @@ const CompanySidebar = memo(function CompanySidebar({ badgePronti }: { badgePron
       <div className="relative space-y-2 overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40 px-3 py-3">
         <CompanyBrandHeader
           logoUrl={branding?.logo_url}
-          platformName={effectiveBrand.platformName}
+          icona={effectiveBrand.isWhiteLabel ? effectiveBrand.faviconUrl : null}
+          platformName={effectiveBrand.platformName ?? effectiveCompany?.name}
           homeTo={isCommercialistaMode ? withCommercialistaSearch("/azienda/controllo-gestione") : COMPANY_APP_HOME}
         />
         <SidebarSpillo className="absolute right-2 top-[0.625rem]" />

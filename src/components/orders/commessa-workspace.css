@@ -306,8 +306,8 @@
   :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) :is([role="combobox"], select):is(.h-8, .h-9, .h-10) { height: 2rem; min-height: 2rem; padding-block: 0; border-radius: .375rem; font-size: .75rem; box-shadow: none; }
   :is(.commessa-workspace [role="tabpanel"], .finestra-lavoro) input:is([type="date"], [type="month"]):is(.h-8, .h-9, .h-10) { height: 2rem; min-height: 2rem; font-size: .8125rem; }
 }
-.scelta-modi [role="tab"][data-state="active"] { border: 1px solid rgb(254 215 170); background: rgb(255 247 237); color: rgb(194 65 12); font-weight: 600; box-shadow: none; }
-.dark .scelta-modi [role="tab"][data-state="active"] { border-color: rgb(249 115 22 / .4); background: rgb(249 115 22 / .15); color: rgb(253 186 116); }
+.scelta-modi [role="tab"][data-state="active"] { border: 1px solid rgb(var(--brand-orange-200, 254 215 170)); background: rgb(var(--brand-orange-50, 255 247 237)); color: rgb(var(--brand-orange-700, 194 65 12)); font-weight: 600; box-shadow: none; }
+.dark .scelta-modi [role="tab"][data-state="active"] { border-color: rgb(var(--brand-accent, 249 115 22) / .4); background: rgb(var(--brand-accent, 249 115 22) / .15); color: rgb(var(--brand-orange-300, 253 186 116)); }
 
 /* «Organizza il lavoro» (24/12/2026): un pezzo per volta, tutti della stessa forma. Le schede sono basse 32 px perché
    sopra c'è già il nome della lavorazione; i campi hanno la misura dei pulsanti accanto. */

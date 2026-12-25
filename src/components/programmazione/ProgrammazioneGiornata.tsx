@@ -906,7 +906,7 @@ export default function ProgrammazioneGiornata() {
               onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />
             {usciteMancanti.length > 0 && <Popover>
               <PopoverTrigger asChild>
-                <button type="button" aria-label={testoUscite} title={testoUscite} className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-orange-50 px-2.5 text-xs font-semibold text-orange-800 ring-1 ring-inset ring-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/40">{tr("Da aggiungere")} <span className="tabular-nums">{usciteMancanti.length}</span></button>
+                <button type="button" aria-label={testoUscite} title={testoUscite} className="inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg segno-avviso bg-orange-50 px-2.5 text-xs font-semibold text-orange-800 ring-1 ring-inset ring-orange-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/40">{tr("Da aggiungere")} <span className="tabular-nums">{usciteMancanti.length}</span></button>
               </PopoverTrigger>
               <PopoverContent align="start" collisionPadding={8} className="w-80 max-w-[calc(100vw-1rem)] space-y-2 p-3 text-sm">
                 <p>{testoUscite}. Le assegnazioni già preparate restano conservate.</p>

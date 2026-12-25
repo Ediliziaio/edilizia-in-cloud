@@ -40,7 +40,7 @@ export function AndamentoAI({dati,giorni,costi=false,apri}:{dati:Dati;giorni:num
             <XAxis dataKey="giorno" tick={{fontSize:11}} minTickGap={20} axisLine={false} tickLine={false}/>
             <YAxis tick={{fontSize:10}} allowDecimals={costi} axisLine={false} tickLine={false}/>
             <Tooltip formatter={v=>valore(Number(v))} contentStyle={{backgroundColor:"hsl(var(--card))",borderRadius:10}}/>
-            <Bar dataKey={misura} name={t(costi?"Spesa":"Operazioni")} fill={costi?"rgb(var(--brand-orange-600, 234 88 12))":"var(--blu)"} radius={[4,4,0,0]} maxBarSize={38}/>
+            <Bar dataKey={misura} name={t(costi?"Spesa":"Operazioni")} fill={costi?"rgb(234 88 12)":"var(--blu)"} radius={[4,4,0,0]} maxBarSize={38}/>
           </BarChart>
         </ResponsiveContainer> : <p className="py-3">{t("Nessuna operazione AI registrata nel periodo.")}</p>}
       </div>

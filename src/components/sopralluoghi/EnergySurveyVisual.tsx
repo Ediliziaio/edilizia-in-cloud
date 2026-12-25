@@ -383,7 +383,7 @@ export function EnergySurveyVisual({
       )}
       {checks.length > 0 && (
         <details className="rounded-xl bg-orange-50 p-3">
-          <summary className="cursor-pointer text-xs font-medium text-orange-950">
+          <summary className="cursor-pointer text-xs font-medium segno-avviso text-orange-950">
             {t("{n} verifiche aperte · nessuna approvazione automatica", {
               n: checks.length,
             })}

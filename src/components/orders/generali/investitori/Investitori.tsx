@@ -241,7 +241,7 @@ export function Investitori({ riepilogo, puoModificare }: PropsScheda) {
         <Icona className="size-4" aria-hidden="true" /> {t(nome)}
       </Button>)}
       {daConfermare > 0 && <Button size="sm" variant="outline" asChild
-        className="ml-auto h-8 gap-1.5 border-orange-200 bg-orange-50 text-orange-900 hover:bg-orange-100 hover:text-orange-950 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
+        className="ml-auto h-8 gap-1.5 segno-avviso border-orange-200 bg-orange-50 text-orange-900 hover:bg-orange-100 hover:text-orange-950 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-200">
         <Link to={{ search: registroDaConfermare.toString() }} onClick={() => setChiaveRegistro(n => n + 1)}>
           <ClipboardList className="size-4" aria-hidden="true" /> {t("Da confermare")} <span className="tabular-nums">{daConfermare}</span>
         </Link>

@@ -20,7 +20,7 @@ export function DaSistemare({ n, etichetta, intro, children }: {
   if (n <= 0) return null;
   return (
     <Popover>
-      <PopoverTrigger className="voce-avviso flex items-center gap-2 rounded-lg px-1 py-0.5 text-sm transition-colors hover:bg-orange-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <PopoverTrigger className="voce-avviso flex items-center gap-2 rounded-lg px-1 py-0.5 text-sm transition-colors segno-avviso hover:bg-orange-50/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="text-muted-foreground">{etichetta ?? t("Da sistemare")}{" "}</span>
         <span className="text-lg font-semibold leading-tight tabular-nums tracking-tight text-orange-700 dark:text-orange-300">{n}</span>
         <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />

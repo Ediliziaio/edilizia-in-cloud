@@ -135,7 +135,7 @@ export function UnifiedFiltersSheet({
             <SlidersHorizontal className="h-4 w-4 text-orange-600" />
             {tr("Filtri preventivi")}
             {activeCount > 0 && (
-              <Badge className="bg-orange-500 hover:bg-orange-500 text-[10px]">{tr("{activeCount} attivi", { activeCount: String(activeCount ?? "") })}</Badge>
+              <Badge className="segno-marchio bg-orange-500 hover:bg-orange-500 text-[10px]">{tr("{activeCount} attivi", { activeCount: String(activeCount ?? "") })}</Badge>
             )}
           </SheetTitle>
           <SheetDescription>

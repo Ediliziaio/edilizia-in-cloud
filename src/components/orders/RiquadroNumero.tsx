@@ -12,7 +12,7 @@ import { seguiLuce } from "@/lib/luceVetro";
 import "@/components/ui/fish-agent-pipeline.css";
 
 /** Il colore di ciò che manca e va fatto: arancione scuro, leggibile anche nel tema scuro. */
-export const DA_FARE = "text-[color:var(--scelta-testo,#c2410c)]";
+export const DA_FARE = "segno-avviso text-orange-700 dark:text-orange-300";
 
 /** Un dato che manca. `daFare` = chi guarda può metterlo, e il clic porta lì; altrimenti è solo scritto in grigio. */
 export interface Vuoto { testo: string; daFare?: boolean }
@@ -22,12 +22,13 @@ const Ridotto = createContext(false);
 export const usePannelloRidotto = () => useContext(Ridotto);
 
 export type ColoreCerchio = "blu" | "verde" | "ambra" | "rosso" | "arancione";
+/** Fissi: distinguono costi, incassi e margini, quindi non seguono il colore dell'azienda. */
 const COLORE: Record<ColoreCerchio, string> = {
-  blu: "text-[color:var(--blu)]",
+  blu: "text-[color:var(--blu-fisso,var(--blu))]",
   verde: "text-emerald-600 dark:text-emerald-400",
   ambra: "text-amber-600 dark:text-amber-400",
   rosso: "text-red-600 dark:text-red-400",
-  arancione: "text-[color:rgb(var(--brand-accent,249_115_22))]",
+  arancione: "text-orange-500",
 };
 
 export interface DatiCerchio {

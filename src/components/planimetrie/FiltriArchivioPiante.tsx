@@ -232,7 +232,7 @@ export function FiltriArchivioPiante({
           <SlidersHorizontal />
           <span className="hidden sm:inline">{t("Filtri")}</span>
           {activeCount > 0 && (
-            <Badge className="ml-1 h-5 bg-orange-500 px-1.5 text-[10px] hover:bg-orange-500">
+            <Badge className="ml-1 h-5 segno-marchio bg-orange-500 px-1.5 text-[10px] hover:bg-orange-500">
               {activeCount}
             </Badge>
           )}
@@ -297,7 +297,7 @@ export function FiltriArchivioPiante({
               <SlidersHorizontal className="h-4 w-4 text-orange-600" />
               {t("Filtri planimetrie")}
               {activeCount > 0 && (
-                <Badge className="bg-orange-500 text-[10px] hover:bg-orange-500">{t("{n} attivi", { n: activeCount })}</Badge>
+                <Badge className="segno-marchio bg-orange-500 text-[10px] hover:bg-orange-500">{t("{n} attivi", { n: activeCount })}</Badge>
               )}
             </SheetTitle>
             <SheetDescription>

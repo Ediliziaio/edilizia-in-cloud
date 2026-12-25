@@ -365,7 +365,7 @@ function RigaNumeri({
           type="button"
           onClick={onShowSottoSoglia}
           title={tr("Filtra le voci con margine sotto la soglia minima del {soglia}%", { soglia: String(soglia ?? "") })}
-          className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-400 dark:hover:bg-orange-950/70"
+          className="inline-flex items-center gap-1 rounded-full segno-avviso bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-700 transition-colors hover:bg-orange-200 dark:bg-orange-950/40 dark:text-orange-400 dark:hover:bg-orange-950/70"
         >
           <AlertTriangle className="h-3 w-3" aria-hidden />
           {kpi.sottoSoglia} {tr("sotto soglia (")}{soglia}%)
@@ -381,8 +381,8 @@ function RigaNumeri({
           {kpi.daAggiornare} {kpi.daAggiornare === 1 ? tr("prezzo da ricalcolare") : tr("prezzi da ricalcolare")} {tr("dal costo")}
         </button>
       )}
-      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
-      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
+      {isAdmin && kpi.senzaCosto > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-costo")} className="rounded-full border segno-avviso border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza costo", { n: String(kpi.senzaCosto ?? "") })}</button>}
+      {kpi.senzaPrezzo > 0 && <button type="button" onClick={() => onDaCompletare?.("senza-prezzo")} className="rounded-full border segno-avviso border-orange-200 bg-orange-50 px-2 py-0.5 text-xs text-orange-800 hover:bg-orange-100 dark:bg-orange-950 dark:text-orange-200">{tr("{n} senza prezzo", { n: String(kpi.senzaPrezzo ?? "") })}</button>}
       {/* Le basi da completare: un bottone come gli altri (prima una frase con un pulsante dentro, che andava a capo). */}
       {kpi.basi > 0 && (
         <>

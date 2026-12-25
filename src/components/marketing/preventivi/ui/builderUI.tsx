@@ -585,7 +585,7 @@ export function QuoteHubTabs({
                 <span
                   className={cn(
                     "flex h-4 w-4 shrink-0 items-center justify-center",
-                    isActive ? "text-orange-500" : "text-slate-400",
+                    isActive ? "segno-marchio text-orange-500" : "text-slate-400",
                   )}
                 >
                   {t.icon}
