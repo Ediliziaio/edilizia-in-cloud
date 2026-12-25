@@ -340,7 +340,7 @@ async function buildParserInvocation(
         if (!financeStoragePath.startsWith(`${params.companyId}/`)) return null;
         return {
           functionName: params.parserName,
-          body: { storage_path: financeStoragePath, hint: params.hint ? { note: params.hint } : undefined },
+          body: { storage_path: financeStoragePath, hint: params.hint ? { note: params.hint } : undefined, tempo_ms: params.tempoMs },
         };
       }
 

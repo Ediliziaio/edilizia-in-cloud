@@ -48,6 +48,8 @@ interface Hint {
 interface ExtractPayload {
   storage_path: string;
   hint?: Hint;
+  /** Tempo rimasto a chi chiama da un'altra funzione: può solo accorciare. */
+  tempo_ms?: number;
 }
 
 // Prezzi GPT-4o (Apr 2026) — stessi valori di ai-listino-extract
@@ -122,6 +124,7 @@ async function callOpenAIChunk(
   companyId?: string | null,
   userId?: string | null,
   sourceKey?: string,
+  timeoutMs = 100_000,
 ): Promise<{
   rows: unknown[];
   detected: { finanziaria: string | null; prodotto: string | null; condizione: string | null; tan_base: number | null } | null;
@@ -165,7 +168,7 @@ async function callOpenAIChunk(
       },
     ],
     // Il tetto non si paga: si pagano i token scritti. Con 6000 una fascia fitta si interrompeva.
-    params: { temperature: 0.1, max_tokens: 12000, timeoutMs: 100_000 },
+    params: { temperature: 0.1, max_tokens: 12000, timeoutMs },
     responseFormat: { type: "json_object" },
     companyId: companyId ?? null,
     userId: userId ?? null,
@@ -201,6 +204,7 @@ async function callOpenAI(
   companyId?: string | null,
   userId?: string | null,
   sourceKey?: string,
+  timeoutMs = 100_000,
 ): Promise<{
   rows: Array<Record<string, unknown>>;
   detected: { finanziaria: string | null; prodotto: string | null; condizione: string | null; tan_base: number | null } | null;
@@ -214,7 +218,7 @@ async function callOpenAI(
   let errore: unknown = null;
   const results = await Promise.all(
     CHUNK_RANGES.map((range) =>
-      callOpenAIChunk(pdfBase64, filename, range, hint, supabaseAdmin, companyId, userId, sourceKey).then((result) => ({
+      callOpenAIChunk(pdfBase64, filename, range, hint, supabaseAdmin, companyId, userId, sourceKey, timeoutMs).then((result) => ({
         ...result,
         failed: false,
       })).catch((err) => {
@@ -389,6 +393,7 @@ Deno.serve(async (req: Request) => {
       companyId,
       userId,
       await sha256Hex(new TextEncoder().encode(pdfBase64)),
+      Math.min(100_000, Math.max(30_000, (Number(payload.tempo_ms) || 130_000) - 10_000)),
     );
     const costCents = estimateCostCents(tokensIn, tokensOut);
 

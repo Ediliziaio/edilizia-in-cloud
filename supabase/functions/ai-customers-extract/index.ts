@@ -127,7 +127,7 @@ async function leggiAnagrafiche(
       supabase: supabaseAdmin,
       taskKey: "customers_extract",
       // Il tempo vale per ogni modello: con una riserva si supererebbero i 150 secondi e si perderebbe tutto.
-      disableModelFallback: true,
+      modelloUnico: true,
       messages: [
         { role: "system", content: conRegoleDocumento(SYSTEM_PROMPT) },
         {

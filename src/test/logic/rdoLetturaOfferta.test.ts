@@ -41,6 +41,7 @@ it("manda la foto col suo tipo vero e legge i numeri italiani", async () => {
   expect(r.status).toBe(200);
   expect(r.body).toMatchObject({ totale_documento: 1234.5, righe: [{ rfq_item_id: "voce-1", prezzo_unitario: 12.5, aliquota_iva: 22, confidenza: 90, nota: null }] });
   const chiamata = stato.router.mock.calls[0][0];
+  expect(chiamata).toMatchObject({ modelloUnico: true, disableModelFallback: false });
   expect(chiamata.messages[1].content[1].image_url.url).toMatch(/^data:image\/png;base64,/);
   expect(chiamata).toMatchObject({ taskKey: "rdo_estrai_offerta", companyId: "co", userId: "u" });
 });

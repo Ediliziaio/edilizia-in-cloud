@@ -267,9 +267,11 @@ export async function preparaPdfAPagine(bytes: Uint8Array, pagineBlocco: number)
     };
     // Prova subito il taglio: meglio scoprirlo qui che a metà lettura.
     const primo = pagine > pagineBlocco ? await estrai(1, Math.min(pagineBlocco, pagine)) : null;
+    // La copertina può essere leggera e il resto no: conta anche il peso medio di un blocco.
+    const peso = Math.max(primo?.length ?? 0, bytes.length * 4 / 3 / Math.ceil(pagine / pagineBlocco), 1);
     return {
       pagine,
-      insieme: Math.max(1, Math.floor(MEMORIA_BLOCCHI / (primo?.length ?? 1))),
+      insieme: Math.max(1, Math.floor(MEMORIA_BLOCCHI / peso)),
       parte: async (dal, al) => dal === null || al === null ? tutto()
         : primo && dal === 1 && al === Math.min(pagineBlocco, pagine) ? primo : await estrai(dal, al),
     };

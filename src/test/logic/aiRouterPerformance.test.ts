@@ -2,15 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AiTurnControl } from "../../../supabase/functions/_shared/aiTurnControl";
 vi.mock("../../../supabase/functions/_shared/requirePaymentMethod.ts", () => ({ checkPaymentMethod: vi.fn(async () => ({ allowed: true })) }));
 vi.mock("../../../supabase/functions/_shared/allarmeAI.ts", () => ({ segnalaErroreAI: vi.fn() }));
+import { erroreAiPerUtente } from "../../../supabase/functions/_shared/erroriAi";
 import { aiRouterComplete } from "../../../supabase/functions/_shared/aiRouter";
 
-function db(primary = "openai/gpt-5", fallbacks: string[] = []) {
+function db(primary = "openai/gpt-5", fallbacks: string[] = [], budget: Record<string, unknown> | null = null) {
   const insert = vi.fn(async () => ({ error: null }));
   const rpc = vi.fn(async (name: string, _args?: Record<string, unknown>) => {
     if (name === "get_ai_router_config") return { data: { primary_model: primary, fallback_models: fallbacks, default_params: {}, tier_key: "test" } };
     if (name === "precheck_ai_credit") return { data: { ok: true } };
     if (name === "charge_ai_call") return { data: { success: true, ledger_id: "ledger", cost_billed_eur: 0.02 } };
-    return { data: null };
+    return { data: name === "check_company_budget_v2" ? budget : null };
   });
   return { rpc, from: vi.fn(() => ({ insert })), insert };
 }
@@ -59,6 +60,21 @@ describe("router performance controls (fake provider, no paid calls)", () => {
     const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => answer()); vi.stubGlobal("fetch", fetcher);
     await aiRouterComplete({ supabase: db(model), taskKey: "test", params: { temperature: 0.2, top_p: 0.8, reasoning: { effort: "low" } }, messages: [{ role: "user", content: "test" }], preferLowLatency: true });
     const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string); expect(body.temperature).toBeUndefined(); expect(body.top_p).toBeUndefined(); expect(body.reasoning.effort).toBe("low"); expect(body.provider.require_parameters).toBe(true);
+  });
+  it("modello unico: una chiamata sola, e a budget quasi finito usa quello economico invece di fermarsi", async () => {
+    const quasiFinito = { effective_cap_status: "soft_cap", on_soft_cap: "downgrade_models" };
+    const prova = async (budget: typeof quasiFinito | null, extra = {}) => {
+      const fetcher = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response("no", { status: 400 })); vi.stubGlobal("fetch", fetcher);
+      const errore = await aiRouterComplete({ supabase: db("openai/gpt-4o", ["openai/gpt-4o-mini", "x/y"], budget), taskKey: "test", companyId: "company", userId: "user",
+        messages: [{ role: "user", content: "test" }], ...extra }).catch((e: unknown) => e);
+      return { modelli: fetcher.mock.calls.map(([, i]) => JSON.parse(i!.body as string).model), errore };
+    };
+    expect((await prova(null, { modelloUnico: true })).modelli).toEqual(["openai/gpt-4o"]);
+    expect((await prova(quasiFinito, { modelloUnico: true })).modelli).toEqual(["openai/gpt-4o-mini"]);
+    expect((await prova(quasiFinito, { modelloUnico: true, forceModel: "anthropic/claude-haiku-5.5" })).modelli).toEqual(["anthropic/claude-haiku-5.5"]);
+    const fermo = await prova(quasiFinito, { disableModelFallback: true });
+    expect(fermo.modelli).toEqual([]);
+    expect(erroreAiPerUtente(fermo.errore)).toMatchObject({ status: 402, body: { code: "insufficient_credits", motivo: "budget_piano" } });
   });
   it("cannot reset the attempt limit through a retry or fallback", async () => {
     vi.useFakeTimers();

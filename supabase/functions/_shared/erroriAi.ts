@@ -82,6 +82,9 @@ export function erroreAiPerUtente(err: unknown): ErroreAiPerUtente | null {
   if (nome === "AiRouterError" && /^Budget AI\b/i.test(messaggio)) {
     return { status: 402, body: { error: messaggio, code: "insufficient_credits", motivo: "budget_piano" } };
   }
+  if (nome === "AiRouterError" && /limite di budget: il modello non viene sostituito/i.test(messaggio)) {
+    return { status: 402, body: { error: "Budget AI del piano quasi esaurito: ricarica il credito o passa a un piano superiore per continuare.", code: "insufficient_credits", motivo: "budget_piano" } };
+  }
   // Carta mancante o abbonamento sospeso/scaduto (requirePaymentMethod.ts): stesso
   // codice, così si apre la finestra della carta; il testo resta quello vero
   // (11/11/2026: l'abbonamento sospeso finiva in un 500 «riprova» o «problema del file»).

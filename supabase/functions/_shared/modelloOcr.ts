@@ -19,7 +19,8 @@ export function aiOcrComplete(options: AiRouterCompleteOptions): Promise<AiRoute
   return aiRouterComplete({
     ...options,
     forceModel: MODELLO_OCR,
-    disableModelFallback: true,
+    // Con `modelloUnico` resta Haiku, e un budget quasi finito non ferma la lettura.
+    disableModelFallback: !options.modelloUnico,
     ...(options.idempotencyKey ? { idempotencyKey: chiaveModelloOcr(options.idempotencyKey) } : {}),
     ...(options.cacheKey ? { cacheKey: chiaveModelloOcr(options.cacheKey) } : {}),
   });

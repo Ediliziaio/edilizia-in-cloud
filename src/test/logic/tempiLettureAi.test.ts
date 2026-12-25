@@ -16,6 +16,6 @@ describe("chi chiede risposte lunghe all'AI dichiara quanto aspettare", () => {
   });
 
   it("le anagrafiche non sommano il tempo di un modello di riserva", () => {
-    expect(leggi("ai-customers-extract/index.ts")).toContain("disableModelFallback: true");
+    expect(leggi("ai-customers-extract/index.ts")).toContain("modelloUnico: true");
   });
 });
