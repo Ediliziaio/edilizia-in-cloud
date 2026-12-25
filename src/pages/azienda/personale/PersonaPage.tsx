@@ -136,7 +136,7 @@ function Pagina({ p, tutti }: { p: HrProfilo; tutti: HrProfilo[] }) {
   const wa = numeroWhatsAppOperativo(numero);
   const insieme = compilabiliInsieme(mancanti);
   // Dall'elenco si scorre quello che c'era, con i suoi filtri; aprendo il link diretto, tutti in ordine di cognome.
-  const fila = useMemo(() => filaElenco?.includes(p.id) ? filaElenco.flatMap((x) => tutti.find((y) => y.id === x) ?? []) : tutti.filter((x) => x.attivo || x.id === p.id).sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it")), [tutti, p.id, filaElenco]);
+  const fila = useMemo(() => filaElenco?.includes(p.id) ? filaElenco.flatMap((x) => tutti.filter((y) => y.id === x)) : tutti.filter((x) => x.attivo || x.id === p.id).sort((a, b) => `${a.cognome} ${a.nome}`.localeCompare(`${b.cognome} ${b.nome}`, "it")), [tutti, p.id, filaElenco]);
   const posto = fila.findIndex((x) => x.id === p.id);
   const vaiA = (altro: HrProfilo) => navigate(paginaDi(altro.id), { replace: true, state: { daElenco, fila: filaElenco } });
   const indietro = () => (daElenco ? navigate(-1) : navigate(ELENCO));

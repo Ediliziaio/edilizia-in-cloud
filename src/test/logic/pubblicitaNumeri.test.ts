@@ -7,7 +7,7 @@ import { spiegaErroreFacebook } from "@/lib/ads/erroriFacebook";
 const g = (n: number) => format(addDays(new Date(), n), "yyyy-MM-dd");
 const periodo = { da: g(-29), a: g(0) };
 const c = (id: string, extra: Partial<CampagnaDaContare> = {}): CampagnaDaContare => ({ id, nome: `Campagna ${id}`, piattaforma: "meta", codice: `fb-${id}`, inCorso: true, pubblicata: true, pubblicataIl: "2026-01-01T00:00:00Z", ...extra });
-const spesa = (campagna: string, giorni: number[], cent = 1000): RigaSpesa[] => giorni.map((d) => ({ piattaforma: "meta", campagna, nome: null, giorno: g(d), cent }));
+const spesa = (campagna: string, giorni: number[], cent = 1000): RigaSpesa[] => giorni.map((d): RigaSpesa => ({ piattaforma: "meta", campagna, nome: null, giorno: g(d), cent }));
 const contatto = (id: string, codice: string, giorno = -1): ContattoInserzione => ({ id, created_at: `${g(giorno)}T10:00:00`, attr_campaign: codice });
 
 describe("i numeri della Pubblicità", () => {

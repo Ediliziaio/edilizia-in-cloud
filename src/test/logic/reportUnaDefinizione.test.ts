@@ -39,7 +39,7 @@ describe("una sola definizione", () => {
 });
 
 describe("cosa fare adesso", () => {
-  const base = { azioniScadute: 0, staleCount: 0, criticalStalledCount: 0, topLeadName: null, topLeadScore: 0, hasUsefulLeadScore: null, weightedForecast: 100, activeQuotesValue: 0, activeQuotesCount: 0 };
+  const base = { azioniScadute: 0, staleCount: 0, criticalStalledCount: 0, topLeadName: null as string | null, topLeadScore: 0, hasUsefulLeadScore: null as boolean | null, weightedForecast: 100, activeQuotesValue: 0, activeQuotesCount: 0 };
   it("le azioni scadute vengono prima di tutto", () => {
     const azioni = buildSalesOSCommandActions({ ...base, azioniScadute: 15, staleCount: 2 });
     expect(azioni.map((x) => x.key)).toEqual(["azioni-scadute", "stalled"]);

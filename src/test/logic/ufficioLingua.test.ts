@@ -46,7 +46,7 @@ it("Social e Pubblicità: motivi, errori, scelte e cose che mancano passati per 
   const daFile = (file: string, regola: RegExp) => [...readFileSync(file, "utf8").matchAll(regola)].map((m) => m[1]);
   const frasi = [
     ...FRASI_ERRORI_FACEBOOK, ...FRASI_NON_USCITO, ...LAVORI, ...OFFERTE,
-    ...DOMANDE_PUBBLICITA.flatMap((d) => cosaManca(d, { ...RISPOSTE_VUOTE, budget: 0, costoContatto: 0 }, 2) ?? []), "Scegli la pagina Facebook.",
+    ...DOMANDE_PUBBLICITA.flatMap((d): string | string[] => cosaManca(d, { ...RISPOSTE_VUOTE, budget: 0, costoContatto: 0 }, 2) ?? []), "Scegli la pagina Facebook.",
     ...daFile("src/lib/social/statoPubblicazione.ts", /lungo: "([^"]+)"/g),
     ...daFile("src/components/ads/CampagneHome.tsx", /nome: "([^"]+)", tono/g),
     ...daFile("src/components/ads/GuidaPubblici.tsx", /(?:nome|quando|come): "([^"]+)"/g),
