@@ -39,7 +39,8 @@ describe("PFN & Debiti", () => {
   it("mostra da quali conti vengono liquidità e scoperti, con il disponibile del Previsionale", () => {
     apri();
     expect(screen.getByText("Conto 2025")).toBeInTheDocument();
-    expect(screen.getByText(/-383\.415,23/)).toBeInTheDocument();
+    // Due volte: nella tabella dei conti e accanto alla liquidità, dove si spiega la differenza.
+    expect(screen.getAllByText(/-383\.415,23/)).toHaveLength(2);
   });
 
   it("«Nuovo finanziamento» dopo una modifica parte vuoto e non sovrascrive il mutuo aperto prima", async () => {

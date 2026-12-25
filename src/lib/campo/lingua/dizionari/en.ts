@@ -82259,7 +82259,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Debts within 12 months",
   "Debiti oltre 12 mesi": "Debts beyond 12 months",
   "Soldi tuoi (mezzi propri)": "Your own money (equity)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Month-by-month costs are not available: they must first be assigned to an item.",
   "Scarica tutto il {anno}": "Download all of {anno}",
   "In quali mesi guadagno?": "In which months do I make money?",
   "Anni a confronto": "Years compared",
@@ -82295,5 +82294,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento}% after overheads",
   "Va male": "Going badly",
   "Dato mancante": "Missing data",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Click an item to see the invoices and costs behind it.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "No transactions recorded for this item in {anno}.",
+  "Stima: vedi perché": "Estimate: see why",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Estimate: covering the {anno} costs takes {importo} of invoicing.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} of costs have no item yet and count as fixed here: once you assign them, the target and the day may change.",
+  "Fissi o variabili: non si sa ancora": "Fixed or variable: not known yet",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Estimate: {importo} of costs have no item and count as fixed.",
+  "Come va la cassa fino a fine anno?": "How is cash looking until year end?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Book balance. “Cash” shows the available balance",
+  "saldo contabile: subito disponibili {importo}": "book balance: {importo} available right away",
 };
 export default dizionario;

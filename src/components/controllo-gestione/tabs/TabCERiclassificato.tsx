@@ -1,7 +1,7 @@
 import { Dato } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState, type ReactNode } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   useCEriclassificato,
   useBEP,
@@ -33,6 +33,7 @@ import {
   FileSearch,
 } from "lucide-react";
 import { DettaglioVoceMeseSheet } from "@/components/controllo-gestione/ui/DettaglioVoceMeseSheet";
+import { CODICE_NON_CLASSIFICATI, nonClassificati } from "@/lib/controlloGestione/serieMensile";
 import { isDrillDownEnabled } from "@/hooks/controlloGestione/useDettaglioVoceMese";
 import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
 import { Printer } from "lucide-react";
@@ -98,6 +99,9 @@ function calcDeltaPct(curr: number, prev: number): number | null {
   return ((curr - prev) / Math.abs(prev)) * 100;
 }
 
+/** In testa elenca le spese senza una voce, dalla più costosa. */
+const CLASSIFICAZIONE = "/azienda/controllo-gestione/configurazione";
+
 /** Spiegazioni brevi dei margini per chi non fa il commercialista. */
 const SPIEGAZIONI_MARGINI: Record<string, string> = {
   A: "Ricavi delle vendite più la variazione dei lavori in corso: quanto ha prodotto l'azienda nel periodo.",
@@ -109,6 +113,7 @@ const SPIEGAZIONI_MARGINI: Record<string, string> = {
 
 export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificatoProps) {
   const tr = useT();
+  const naviga = useNavigate();
   const [searchParams] = useSearchParams();
   const vista = parseVista(searchParams.get("ceView"));
   const [consuntivoDrill, setConsuntivoDrill] = useState<{
@@ -255,7 +260,9 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
       "15": spiegazioneImposte(ce.data.voci, imposte.data?.aliquote),
     };
     const annoInCorso = anno === new Date().getFullYear() && meseA === 12;
-    const canDrillConsuntivo = meseDa === meseA;
+    // Il dettaglio si apre sul mese scelto o sull'anno intero; per un periodo a cavallo c'è «Mese per mese».
+    const annoIntero = meseDa === 1 && meseA === 12;
+    const canDrillConsuntivo = meseDa === meseA || annoIntero;
 
     return (
       <div className="space-y-4">
@@ -352,7 +359,7 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
               spiegazione={tr("Il giorno in cui i ricavi dell'anno coprono tutti i costi fissi: da lì in avanti ogni vendita porta utile.")}
               value={bep.isLoading ? "…" : bep.data?.bep_data ? formatDate(bep.data.bep_data) : bep.data ? tr("Non raggiunto") : "—"}
               sub={<Link className="underline underline-offset-2" to={`/azienda/controllo-gestione/ce?anno=${anno}&ceView=bep`}>
-                {bep.data?.gia_raggiunto ? tr("Già raggiunto") : bep.data?.giorni_residui != null ? tr("Mancano {n} giorni", { n: bep.data.giorni_residui }) : tr("Vedi il pareggio")}
+                {costiNonClassificati > 0 && bep.data ? tr("Stima: vedi perché") : bep.data?.gia_raggiunto ? tr("Già raggiunto") : bep.data?.giorni_residui != null ? tr("Mancano {n} giorni", { n: bep.data.giorni_residui }) : tr("Vedi il pareggio")}
               </Link>}
             />
             {costiNonClassificati > 0 && (
@@ -369,20 +376,19 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
           <Card className="lg:col-span-2">
             <CardHeader>
               <CardTitle>{tr("Dai ricavi all'utile, voce per voce")}</CardTitle>
-              {!canDrillConsuntivo && (
-                <p className="text-xs text-muted-foreground">{tr("Per vedere le fatture e i costi dietro un numero apri «Mese per mese».")}</p>
-              )}
+              <p className="text-xs text-muted-foreground">{canDrillConsuntivo ? tr("Clicca una voce per vedere le fatture e i costi che la compongono.") : tr("Per vedere le fatture e i costi dietro un numero apri «Mese per mese».")}</p>
             </CardHeader>
             <CardContent>
               <CETable
                 voci={ce.data.voci}
                 spiegazioni={spiegazioni}
                 isVoceClickable={(voce) =>
-                  canDrillConsuntivo && isDrillDownEnabled(voce.codice) && voce.valore !== 0
+                  voce.valore !== 0 && (voce.codice === CODICE_NON_CLASSIFICATI || (canDrillConsuntivo && isDrillDownEnabled(voce.codice)))
                 }
                 onVoceClick={(voce) => {
+                  if (voce.codice === CODICE_NON_CLASSIFICATI) return naviga(CLASSIFICAZIONE);
                   setConsuntivoDrill({
-                    mese: meseDa,
+                    mese: annoIntero ? null : meseDa,
                     codice: voce.codice,
                     label: voce.label,
                   });
@@ -488,30 +494,40 @@ function PareggioView({ anno }: { anno: number }) {
   const d = q.data;
   const soglia = d?.bep_fatturato_minimo ?? null;
   const manca = d && soglia != null ? soglia - d.ricavi_consuntivi : null;
+  // La stessa lettura del grafico qui sotto: nessuna in più. Il pareggio del database conta fra i fissi anche
+  // i costi senza una voce: qui si separano, perché nessuno sa ancora se crescono coi lavori oppure no.
+  const mensile = useCEMensileDettaglio(anno);
+  const daClassificare = nonClassificati(mensile.data?.mesi ?? []);
+  const stima = daClassificare > 0;
+  const calcolabile = soglia != null && soglia !== 0;
   return (
     <div className="space-y-4">
       {q.isLoading ? <Skeleton className="h-24 w-full rounded-xl" /> : q.isError ? <ErrorBlock onRetry={() => void q.refetch()} /> : d && (
         <>
           <Risposta
-            tono={soglia == null || soglia === 0 ? "manca" : d.gia_raggiunto ? "bene" : "attenzione"}
-            frase={soglia == null || soglia === 0 ? t("Non si può calcolare: mancano ricavi o costi dell'anno.")
+            tono={!calcolabile ? "manca" : d.gia_raggiunto && !stima ? "bene" : "attenzione"}
+            frase={!calcolabile ? t("Non si può calcolare: mancano ricavi o costi dell'anno.")
+              : stima ? t("Stima: per coprire i costi del {anno} servono {importo} di fatturato.", { anno, importo: formatCurrency(soglia) })
               : d.gia_raggiunto ? t("Per coprire i costi del {anno} servivano {importo}: li hai già fatturati.", { anno, importo: formatCurrency(soglia) })
               : t("Per coprire i costi del {anno} devi fatturare {importo}.", { anno, importo: formatCurrency(soglia) })}
-            perche={!d.gia_raggiunto && manca != null && manca > 0 ? t("Te ne mancano {importo}.", { importo: formatCurrency(manca) }) : undefined}
+            to={stima ? CLASSIFICAZIONE : undefined} cta={t("Assegnali a una voce")}
+            perche={stima ? t("{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.", { importo: formatCurrency(daClassificare) })
+              : !d.gia_raggiunto && manca != null && manca > 0 ? t("Te ne mancano {importo}.", { importo: formatCurrency(manca) }) : undefined}
           />
           <StrisciaNumeri>
             <KPIBox label={t("Fatturato per andare in pari")} value={soglia == null ? "—" : formatCurrency(soglia)} />
             <KPIBox label={t("Ricavi")} value={formatCurrency(d.ricavi_consuntivi)} sub={t("Fatturato {anno}, IVA esclusa", { anno })} />
-            <KPIBox label={t("Costi fissi")} value={formatCurrency(d.costi_fissi)} sub={t("Li paghi anche se non lavori")} />
+            <KPIBox label={t("Costi fissi")} value={mensile.isLoading ? "…" : formatCurrency(Math.max(d.costi_fissi - daClassificare, 0))} sub={t("Li paghi anche se non lavori")} />
             <KPIBox label={t("Costi variabili")} value={formatCurrency(d.costi_variabili)} sub={t("Crescono con i lavori")} />
+            {stima && <KPIBox label={t("Costi da classificare")} value={formatCurrency(daClassificare)} sub={t("Fissi o variabili: non si sa ancora")} />}
             <KPIBox label={t("Punto di pareggio")} value={d.bep_data ? formatDate(d.bep_data) : t("Non raggiunto")}
-              sub={d.gia_raggiunto ? undefined : d.giorni_residui != null ? t("Mancano {n} giorni", { n: d.giorni_residui }) : undefined} />
+              sub={stima && d.bep_data ? t("Stima") : d.gia_raggiunto ? undefined : d.giorni_residui != null ? t("Mancano {n} giorni", { n: d.giorni_residui }) : undefined} />
           </StrisciaNumeri>
         </>
       )}
       <Card>
         <CardHeader><CardTitle>{t("Ricavi e costi progressivi: quando si va in utile")}</CardTitle></CardHeader>
-        <CardContent><BEPChart anno={anno} /></CardContent>
+        <CardContent><BEPChart anno={anno} soglia={soglia} /></CardContent>
       </Card>
     </div>
   );
@@ -695,6 +711,7 @@ export function buildQualityChecks({
 function CEMensileView({ anno }: { anno: number }) {
   const t = useT();
   const q = useCEMensileDettaglio(anno);
+  const naviga = useNavigate();
   const [drill, setDrill] = useState<{
     mese: number;
     codice: string;
@@ -805,7 +822,7 @@ function CEMensileView({ anno }: { anno: number }) {
                       </td>
                       {valoriMese.map((val, i) => {
                         const mese = i + 1;
-                        const isClickable = drillEnabled && val !== 0;
+                        const isClickable = (drillEnabled || v.codice === CODICE_NON_CLASSIFICATI) && val !== 0;
                         return (
                           <td
                             key={i}
@@ -822,7 +839,7 @@ function CEMensileView({ anno }: { anno: number }) {
                                 className="block w-full px-2 py-1.5 text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                                 aria-label={t("Apri il dettaglio di {codice} · {valore} {anno}", { codice: String(etichettaVoce(v.codice, v.label) ?? ""), valore: String(MESI_LABELS[i] ?? ""), anno: String(anno ?? "") })}
                                 title={t("Apri il dettaglio di {codice} · {valore}", { codice: String(etichettaVoce(v.codice, v.label) ?? ""), valore: String(MESI_LABELS[i] ?? "") })}
-                                onClick={() => setDrill({ mese, codice: v.codice, label: etichettaVoce(v.codice, v.label) })}
+                                onClick={() => v.codice === CODICE_NON_CLASSIFICATI ? naviga(CLASSIFICAZIONE) : setDrill({ mese, codice: v.codice, label: etichettaVoce(v.codice, v.label) })}
                               >
                                 {formatCurrencyCompact(val)}
                               </button>

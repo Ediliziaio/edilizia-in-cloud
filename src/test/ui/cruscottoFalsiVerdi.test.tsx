@@ -48,7 +48,7 @@ describe("Punto di pareggio", () => {
       breakEvenRevenue: 0, breakEvenAnnual: 0, breakEvenMonthOfYear: 13, currentMonthlyRevenue: 50_000, breakEvenDelta: 0,
     };
     const { container } = render(<MemoryRouter><PuntoDiPareggio /></MemoryRouter>);
-    expect(screen.getByRole("alert")).toHaveTextContent("Il margine delle commesse non è positivo (-8.0%)");
+    expect(screen.getByRole("alert")).toHaveTextContent("Il margine delle commesse non è positivo (-8,0%)");
     expect(screen.queryByText(/sopra il punto di pareggio/)).not.toBeInTheDocument();
     expect(container.querySelector('[data-stato-pareggio="margine_non_positivo"]')).not.toBeNull();
     expect(container.innerHTML).not.toMatch(/emerald/);

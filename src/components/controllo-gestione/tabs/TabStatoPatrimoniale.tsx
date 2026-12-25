@@ -239,7 +239,7 @@ function SPSingleAnnoView({ anno }: { anno: number }) {
       />
       <FasciaNumeri>
         <Dato nome={t("Quello che hai")} valore={formatCurrency(attivo.totale)} nota={t("Totale attivo")} />
-        <Dato nome={t("Soldi in cassa e in banca")} valore={formatCurrency(attivo.liquidita_immediate)} />
+        <Dato nome={t("Soldi in cassa e in banca")} valore={formatCurrency(attivo.liquidita_immediate)} nota={t("Saldo contabile. In «Cassa» c'è il disponibile")} />
         <Dato nome={t("Da incassare dai clienti")} valore={formatCurrency(attivo.crediti_clienti)} />
         <Dato nome={t("Debiti entro 12 mesi")} valore={formatCurrency(passivo.pas_corrente)} />
         <Dato nome={t("Debiti oltre 12 mesi")} valore={formatCurrency(passivo.pas_consolidato)} />

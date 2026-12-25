@@ -1,4 +1,5 @@
 import { TITOLO_CONTRATTO_MENO_COSTI } from "@/lib/orders/baseMargine";
+import { formatNumero } from "@/lib/controlloGestione/formatCG";
 import { useCostiVociCollegati } from "@/hooks/useCostiVociCollegati";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -225,7 +226,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                     marginePerc >= 10 ? "bg-orange-100 text-orange-800" :
                     "bg-red-100 text-red-800"
                   )}>
-                    {marginePerc.toFixed(1)}%
+                    {formatNumero(marginePerc)}%
                   </Badge>
                 </>
               ) : (
@@ -241,10 +242,10 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
             <div className="space-y-1">
               <p className="text-sm font-semibold">{t("Dopo struttura stimata")}</p>
               <p className={cn("font-bold", structureImpact.adjustedMargin < 0 ? "text-red-700" : "text-slate-900")}>
-                {affidabile && structureImpact.source !== "none" ? `${formatCurrency(structureImpact.adjustedMargin)} (${structureImpact.adjustedMarginPct.toFixed(1)}%)` : "—"}
+                {affidabile && structureImpact.source !== "none" ? `${formatCurrency(structureImpact.adjustedMargin)} (${formatNumero(structureImpact.adjustedMarginPct)}%)` : "—"}
               </p>
             </div>
-            <p className="text-xs text-muted-foreground" title={structureImpact.source === "automatic" ? t("Ripartizione automatica su {months} mesi", { months: structureImpact.months?.toFixed(1) }) : t("Percentuale della vista corrente")}>{structureImpact.source === "none" ? t("Quota struttura non disponibile") : t("Struttura: {structureAmount}", { structureAmount: formatCurrency(structureImpact.structureAmount) })}{targetMarginPct !== undefined && t(" · target {targetMarginPct}%", { targetMarginPct: String(targetMarginPct ?? "") })}</p>
+            <p className="text-xs text-muted-foreground" title={structureImpact.source === "automatic" ? t("Ripartizione automatica su {months} mesi", { months: formatNumero(structureImpact.months) }) : t("Percentuale della vista corrente")}>{structureImpact.source === "none" ? t("Quota struttura non disponibile") : t("Struttura: {structureAmount}", { structureAmount: formatCurrency(structureImpact.structureAmount) })}{targetMarginPct !== undefined && t(" · target {targetMarginPct}%", { targetMarginPct: String(targetMarginPct ?? "") })}</p>
           </section>}
 
           </div>
@@ -403,7 +404,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                 <div className="flex items-start gap-2 p-3 rounded-lg bg-orange-50 border border-orange-200 text-sm">
                   <Euro className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-medium text-orange-800">{t("Margine sotto soglia ({marginePerc}%)", { marginePerc: marginePerc.toFixed(1) })}</p>
+                    <p className="font-medium text-orange-800">{t("Margine sotto soglia ({marginePerc}%)", { marginePerc: formatNumero(marginePerc) })}</p>
                     <p className="text-xs text-orange-700">{t("Il margine è inferiore al 10%. Verifica i costi delle voci principali.")}</p>
                   </div>
                 </div>

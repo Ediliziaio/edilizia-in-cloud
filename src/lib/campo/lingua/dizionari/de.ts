@@ -82259,7 +82259,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Schulden bis 12 Monate",
   "Debiti oltre 12 mesi": "Schulden über 12 Monate",
   "Soldi tuoi (mezzi propri)": "Dein Geld (Eigenkapital)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Die Kosten Monat für Monat sind nicht verfügbar: Sie müssen erst einem Posten zugeordnet werden.",
   "Scarica tutto il {anno}": "Alles aus {anno} herunterladen",
   "In quali mesi guadagno?": "In welchen Monaten verdiene ich?",
   "Anni a confronto": "Jahre im Vergleich",
@@ -82295,5 +82294,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento} % nach Gemeinkosten",
   "Va male": "Läuft schlecht",
   "Dato mancante": "Fehlende Angabe",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Klicke auf einen Posten, um die Rechnungen und Kosten dahinter zu sehen.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "Keine Bewegungen für diesen Posten im Jahr {anno}.",
+  "Stima: vedi perché": "Schätzung: Warum?",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Schätzung: Um die Kosten {anno} zu decken, braucht es {importo} Umsatz.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} Kosten haben noch keinen Posten und zählen hier als fix: Sobald sie zugeordnet sind, können sich Schwelle und Tag ändern.",
+  "Fissi o variabili: non si sa ancora": "Fix oder variabel: noch offen",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Schätzung: {importo} Kosten sind ohne Posten und zählen als fix.",
+  "Come va la cassa fino a fine anno?": "Wie läuft die Kasse bis Jahresende?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Buchsaldo. Unter „Kasse“ steht der verfügbare Betrag",
+  "saldo contabile: subito disponibili {importo}": "Buchsaldo: sofort verfügbar {importo}",
 };
 export default dizionario;

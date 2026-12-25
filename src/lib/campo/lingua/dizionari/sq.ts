@@ -82521,7 +82521,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Borxhe brenda 12 muajve",
   "Debiti oltre 12 mesi": "Borxhe mbi 12 muaj",
   "Soldi tuoi (mezzi propri)": "Paratë e tua (kapitali i vet)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Kostot muaj për muaj nuk janë të disponueshme: më parë duhen caktuar te një zë.",
   "Scarica tutto il {anno}": "Shkarko gjithë {anno}",
   "In quali mesi guadagno?": "Në cilët muaj fitoj?",
   "Anni a confronto": "Vitet në krahasim",
@@ -82557,5 +82556,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento}% pas strukturës",
   "Va male": "Shkon keq",
   "Dato mancante": "E dhënë që mungon",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Kliko një zë për të parë faturat dhe kostot që e përbëjnë.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "Asnjë lëvizje e regjistruar për këtë zë në {anno}.",
+  "Stima: vedi perché": "Vlerësim: shiko pse",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Vlerësim: për të mbuluar kostot e {anno} duhen {importo} faturim.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} kosto nuk kanë ende një zë dhe këtu llogariten si fikse: kur t'i caktosh, pragu dhe dita mund të ndryshojnë.",
+  "Fissi o variabili: non si sa ancora": "Fikse apo të ndryshueshme: nuk dihet ende",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Vlerësim: {importo} kosto janë pa zë dhe llogariten si fikse.",
+  "Come va la cassa fino a fine anno?": "Si shkon arka deri në fund të vitit?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Gjendja kontabël. Te «Arka» është shuma e disponueshme",
+  "saldo contabile: subito disponibili {importo}": "gjendja kontabël: menjëherë të disponueshme {importo}",
 };
 export default dizionario;

@@ -2,65 +2,35 @@ import {
   ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid,
 } from "recharts";
 import { useId, useMemo } from "react";
-import { Link } from "react-router-dom";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import {
   COLORI_GRAFICO, TESTO_ASSE, TooltipScheda, defsGrafico, testoLegenda, euroAsse, idSvg,
 } from "@/components/charts/grafici/comune";
-import { useCEMensile, useCEMensileDettaglio } from "@/hooks/controlloGestione/useCEriclassificato";
+import { useCEMensileDettaglio } from "@/hooks/controlloGestione/useCEriclassificato";
 import { ChartSkeleton } from "@/components/controllo-gestione/skeletons/ChartSkeleton";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
+import { serieRicaviCosti } from "@/lib/controlloGestione/serieMensile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 interface BEPChartProps {
   anno: number;
+  /** Fatturato di pareggio, se si può calcolare: la linea orizzontale. */
+  soglia?: number | null;
 }
 
 const MESI_BREVI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
-const COSTO_CODES = ["03", "04", "05", "06", "07", "08", "09", "10", "11", "14", "15"];
 
-export function BEPChart({ anno }: BEPChartProps) {
+export function BEPChart({ anno, soglia = null }: BEPChartProps) {
   const t = useT();
   const id = idSvg(useId());
   const fermo = usePreferisceMenoMovimento();
-  const primary = useCEMensile(anno);
-  const fallback = useCEMensileDettaglio(anno);
+  const q = useCEMensileDettaglio(anno);
+  const data = useMemo(() => serieRicaviCosti(q.data?.mesi ?? []), [q.data]);
 
-  const fallbackData = useMemo(() => {
-    if (!fallback.data?.mesi?.length) return [];
-    let ricaviCum = 0;
-    let costiCum = 0;
-    return fallback.data.mesi.map((mese) => {
-      const getValue = (codice: string) =>
-        mese.voci.find((voce) => voce.codice === codice)?.valore ?? 0;
-      ricaviCum += getValue("01");
-      costiCum += COSTO_CODES.reduce((acc, codice) => acc + getValue(codice), 0);
-      return {
-        mese: mese.mese,
-        ricavi_cum: ricaviCum,
-        costi_totali_cum: costiCum,
-        bep_cum: null as null,
-      };
-    });
-  }, [fallback.data]);
-
-  const data = primary.data?.length ? primary.data : fallbackData;
-  const isLoading = primary.isLoading && fallback.isLoading;
-  const isError = primary.isError && fallback.isError;
-
-  if (isLoading) return <ChartSkeleton />;
-  if (isError) {
-    return (
-      <ErrorBlock
-        onRetry={() => {
-          void primary.refetch();
-          void fallback.refetch();
-        }}
-      />
-    );
-  }
-  if (!data || data.length === 0) {
+  if (q.isLoading) return <ChartSkeleton />;
+  if (q.isError) return <ErrorBlock onRetry={() => void q.refetch()} />;
+  if (data.every((r) => !r.ricavi && !r.costi)) {
     return (
       <EmptyState
         title={t("Nessun dato mensile")}
@@ -71,18 +41,12 @@ export function BEPChart({ anno }: BEPChartProps) {
 
   const chartData = data.map((r) => ({
     mese: MESI_BREVI[r.mese - 1] ?? String(r.mese),
-    ricavi_cum: r.ricavi_cum,
-    costi_totali_cum: r.costi_totali_cum,
-    bep_cum: r.bep_cum,
+    ricavi_cum: r.ricaviCum,
+    costi_totali_cum: r.costiCum,
+    bep_cum: soglia,
   }));
 
-  // Una linea piatta sullo zero direbbe «nessun costo»: se i costi non sono divisi per mese non si disegna, e lo si scrive.
-  const senzaCosti = chartData.every((r) => !r.costi_totali_cum);
-
   return (
-    <>
-    {senzaCosti && <p className="mb-2 text-xs text-muted-foreground">{t("I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.")}{" "}
-      <Link to="/azienda/controllo-gestione/configurazione" className="font-medium text-primary underline underline-offset-2">{t("Assegnali a una voce")}</Link></p>}
     <div className="h-[360px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={chartData} margin={{ top: 16, right: 12, bottom: 4, left: 0 }} barCategoryGap="22%">
@@ -104,7 +68,7 @@ export function BEPChart({ anno }: BEPChartProps) {
             isAnimationActive={!fermo}
             animationDuration={800}
           />
-          {!senzaCosti && <Line
+          <Line
             type="monotone"
             dataKey="costi_totali_cum"
             name={t("Costi cumulati")}
@@ -116,7 +80,7 @@ export function BEPChart({ anno }: BEPChartProps) {
             isAnimationActive={!fermo}
             animationDuration={900}
             animationBegin={200}
-          />}
+          />
           <Line
             type="monotone"
             dataKey="bep_cum"
@@ -132,6 +96,5 @@ export function BEPChart({ anno }: BEPChartProps) {
         </ComposedChart>
       </ResponsiveContainer>
     </div>
-    </>
   );
 }

@@ -82259,7 +82259,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Dettes à moins de 12 mois",
   "Debiti oltre 12 mesi": "Dettes à plus de 12 mois",
   "Soldi tuoi (mezzi propri)": "Ton argent (fonds propres)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Les coûts mois par mois ne sont pas disponibles : il faut d'abord les affecter à un poste.",
   "Scarica tutto il {anno}": "Télécharger tout {anno}",
   "In quali mesi guadagno?": "Quels mois est-ce que je gagne ?",
   "Anni a confronto": "Années comparées",
@@ -82295,5 +82294,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento} % après structure",
   "Va male": "Va mal",
   "Dato mancante": "Donnée manquante",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Clique sur un poste pour voir les factures et les coûts qui le composent.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "Aucun mouvement enregistré pour ce poste en {anno}.",
+  "Stima: vedi perché": "Estimation : voir pourquoi",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Estimation : pour couvrir les coûts de {anno}, il faut {importo} de facturation.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} de coûts n'ont pas encore de poste et comptent ici comme fixes : une fois affectés, le seuil et le jour peuvent changer.",
+  "Fissi o variabili: non si sa ancora": "Fixes ou variables : pas encore connu",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Estimation : {importo} de coûts sont sans poste et comptent comme fixes.",
+  "Come va la cassa fino a fine anno?": "Comment va la trésorerie jusqu'à la fin de l'année ?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Solde comptable. « Trésorerie » montre le disponible",
+  "saldo contabile: subito disponibili {importo}": "solde comptable : {importo} disponibles tout de suite",
 };
 export default dizionario;

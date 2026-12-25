@@ -104,7 +104,8 @@ function PFNSection({ anno }: { anno: number }) {
               : <>{t("Mutui {mutui_mlt}", { mutui_mlt: formatCurrency(componenti.mutui_mlt) })}</>}
               {componenti.banche_negative > 0 && <>{t(", conti in rosso {banche_negative}", { banche_negative: formatCurrency(componenti.banche_negative) })}</>}</>} />
           <Dato nome={t("Liquidità")} valore={formatCurrency(liquidita)} nota={<>{t("Conti in attivo {importo}", { importo: formatCurrency(componenti.banche_positive) })}
-              {componenti.cassa !== 0 && ` ${t("+ cassa {cassa}", { cassa: formatCurrency(componenti.cassa) })}`}</>} />
+              {componenti.cassa !== 0 && ` ${t("+ cassa {cassa}", { cassa: formatCurrency(componenti.cassa) })}`}
+              {anno === annoCorrente && disponibileTotale != null && Math.abs(disponibileTotale - saldoContabile) >= 1 && ` · ${t("saldo contabile: subito disponibili {importo}", { importo: formatCurrency(disponibileTotale) })}`}</>} />
           <Dato nome={t("Copertura dei debiti")} valore={indebitamento > 0 ? percIt((liquidita / indebitamento) * 100) : "—"} nota={<>{t("Liquidità ÷ debiti finanziari.")}</>} />
         </StrisciaNumeri>
 

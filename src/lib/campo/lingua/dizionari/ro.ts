@@ -82541,7 +82541,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Datorii sub 12 luni",
   "Debiti oltre 12 mesi": "Datorii peste 12 luni",
   "Soldi tuoi (mezzi propri)": "Banii tăi (capitaluri proprii)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Costurile lună de lună nu sunt disponibile: mai întâi trebuie atribuite unui rând.",
   "Scarica tutto il {anno}": "Descarcă tot {anno}",
   "In quali mesi guadagno?": "În ce luni câștig?",
   "Anni a confronto": "Ani comparați",
@@ -82577,5 +82576,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento}% după structură",
   "Va male": "Merge prost",
   "Dato mancante": "Dată lipsă",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Apasă pe un rând ca să vezi facturile și costurile care îl compun.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "Nicio mișcare înregistrată pentru acest rând în {anno}.",
+  "Stima: vedi perché": "Estimare: vezi de ce",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Estimare: ca să acoperi costurile din {anno} e nevoie de {importo} facturați.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} de costuri nu au încă un rând și aici contează ca fixe: când le atribui, pragul și ziua se pot schimba.",
+  "Fissi o variabili: non si sa ancora": "Fixe sau variabile: nu se știe încă",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Estimare: {importo} de costuri sunt fără rând și contează ca fixe.",
+  "Come va la cassa fino a fine anno?": "Cum stă casa până la sfârșitul anului?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Sold contabil. În „Casa” este disponibilul",
+  "saldo contabile: subito disponibili {importo}": "sold contabil: disponibili imediat {importo}",
 };
 export default dizionario;

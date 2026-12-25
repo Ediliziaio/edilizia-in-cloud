@@ -13,9 +13,10 @@ import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
-import { useCEriclassificato, useBEP, useCEMensile } from "@/hooks/controlloGestione/useCEriclassificato";
+import { useCEriclassificato, useBEP, useCEMensileDettaglio } from "@/hooks/controlloGestione/useCEriclassificato";
 import { useStatoPatrimoniale, useRating } from "@/hooks/controlloGestione/useStatoPatrimoniale";
 import { useCashFlow } from "@/hooks/controlloGestione/useCashFlow";
+import { serieRicaviCosti, CODICE_NON_CLASSIFICATI } from "@/lib/controlloGestione/serieMensile";
 import { usePFN } from "@/hooks/controlloGestione/usePFN";
 import { useIndiciAvanzati } from "@/hooks/controlloGestione/useIndiciAvanzati";
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
@@ -88,8 +89,10 @@ interface CfoAnswer {
   links: Array<{ label: string; href: string }>;
 }
 
+/** La prima dipende dai conti: chiedere «perché va sotto zero» quando non ci va spaventa per niente. */
+const DOMANDA_CASSA_SOTTO = "Perché la cassa va sotto zero?";
+const DOMANDA_CASSA = "Come va la cassa fino a fine anno?";
 const CFO_QUICK_PROMPTS = [
-  "Perché la cassa va sotto zero?",
   "Come miglioro il rating bancario?",
   "Dove sto perdendo margine?",
   "Fammi una sintesi per la direzione",
@@ -142,8 +145,9 @@ export function TabDashboard({ anno }: Props) {
   const servonoMesiInteri = confronta && meseConfronto > 1 && quotaMese < 1;
   const cePrec = useCEriclassificato(anno - 1, 1, meseConfronto, confronta);
   const cePrecMesiInteri = useCEriclassificato(anno - 1, 1, Math.max(1, meseConfronto - 1), servonoMesiInteri);
-  const mensile = useCEMensile(anno, dettagli && !isMobile && graficiAperti);
-  const [cfoQuestion, setCfoQuestion] = useState<string>(CFO_QUICK_PROMPTS[0]);
+  const mensile = useCEMensileDettaglio(anno, dettagli && !isMobile && graficiAperti);
+  const righeMensili = useMemo(() => serieRicaviCosti(mensile.data?.mesi ?? []).map((r) => ({ mese: r.mese, ricavi: r.ricavi, costi_var: 0, costi_fissi: r.costi })), [mensile.data]);
+  const [cfoQuestion, setCfoQuestion] = useState<string>("");
   const [cfoAnswer, setCfoAnswer] = useState<CfoAnswer | null>(null);
 
   const isPreparingDashboard =
@@ -160,6 +164,7 @@ export function TabDashboard({ anno }: Props) {
   const findCe = (codice: string) =>
     ce.data?.voci.find((v) => v.codice === codice)?.valore ?? 0;
   const ricavi = findCe("01");
+  const daClassificare = findCe(CODICE_NON_CLASSIFICATI);
   // Denominatore margini = PIL (Valore della Produzione, voce "A") come nel tab
   // CE: con rimanenze/LIC a zero coincide coi ricavi, ma appena si popolano i
   // due tab divergerebbero. Fallback ai ricavi se il PIL non c'è ancora.
@@ -198,17 +203,19 @@ export function TabDashboard({ anno }: Props) {
         titolo: t("Fatturato per andare in pari"),
         fatto: b.ricavi_consuntivi,
         meta: b.bep_fatturato_minimo,
-        nota: b.gia_raggiunto
+        nota: daClassificare > 0
+          ? t("Stima: {importo} di costi sono senza una voce e contano come fissi.", { importo: formatEuroRiquadro(daClassificare) })
+          : b.gia_raggiunto
           ? b.bep_data ? t("Pareggio raggiunto il {data}: da qui in poi i ricavi lasciano margine.", { data: formatDate(b.bep_data) }) : t("Pareggio raggiunto: da qui in poi i ricavi lasciano margine.")
           : b.bep_data
             ? t("Pareggio previsto il {bep_data}.", { bep_data: formatDate(b.bep_data) })
             : t("Con il passo di oggi il pareggio non arriva entro l'anno."),
-        href: "/azienda/controllo-gestione/ce",
+        href: `/azienda/controllo-gestione/ce?anno=${anno}&ceView=bep`,
         cta: t("Dettaglio"),
       };
     }
     return null;
-  }, [bdg.data, bep.data, anno, ricavi, t]);
+  }, [bdg.data, bep.data, anno, ricavi, daClassificare, t]);
 
   // Mini chart andamento ricavi mensile YTD
   const chartData = useMemo(() => {
@@ -671,7 +678,7 @@ export function TabDashboard({ anno }: Props) {
         ) : mensile.isError ? (
           <ErrorBlock title={t("Dati mensili non disponibili.")} onRetry={() => void mensile.refetch()} />
         ) : (
-          <GraficoRicaviCosti righe={mensile.data ?? []} />
+          <GraficoRicaviCosti righe={righeMensili} />
         )}
       </CardContent>
     </Card>
@@ -751,6 +758,7 @@ export function TabDashboard({ anno }: Props) {
           // avvisi, con il loro link: qui non si ripetono (l'assistente li riceve lo stesso).
           // La quadratura è già nell'avviso «Dati da riconciliare», quando c'è.
           actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id) && !(a.id === "quadratura-bilancio" && rt.data && rt.data.attendibile !== true))}
+          cassaSotto={!!cf.data && (cf.data.meta.saldo_apertura < 0 || cf.data.mesi.some((m) => m.sotto_zero))}
           cfoQuestion={cfoQuestion}
           cfoAnswer={cfoAnswer}
           onQuestionChange={setCfoQuestion}
@@ -1091,6 +1099,7 @@ function DashboardActionCenter({
   parte = "tutto",
   pronto,
   actions,
+  cassaSotto,
   cfoQuestion,
   cfoAnswer,
   onQuestionChange,
@@ -1100,6 +1109,7 @@ function DashboardActionCenter({
   parte?: "tutto" | "regia" | "assistente";
   actions: RecommendedAction[];
   pronto: boolean;
+  cassaSotto: boolean;
   cfoQuestion: string;
   cfoAnswer: CfoAnswer | null;
   onQuestionChange: (value: string) => void;
@@ -1163,7 +1173,7 @@ function DashboardActionCenter({
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap gap-2">
-            {CFO_QUICK_PROMPTS.map((prompt) => (
+            {[cassaSotto ? DOMANDA_CASSA_SOTTO : DOMANDA_CASSA, ...CFO_QUICK_PROMPTS].map((prompt) => (
               <Button
                 key={prompt}
                 type="button"

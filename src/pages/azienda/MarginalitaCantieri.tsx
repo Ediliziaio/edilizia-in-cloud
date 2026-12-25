@@ -3,7 +3,7 @@ import { maturatoMenoCosti } from "@/lib/orders/baseMargine";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
 import { TestataScheda, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useQuery } from "@tanstack/react-query";
@@ -68,6 +68,7 @@ import {
   notaAvanzamento,
   type FasciaMargine,
 } from "@/lib/marginalita/fasceMargine";
+import { formatNumero, formatPct } from "@/lib/controlloGestione/formatCG";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { italiano, type Traduttore } from "@/lib/campo/lingua/traduttore";
 
@@ -267,7 +268,6 @@ function MargineColorClass(perc: number): string {
 
 
 function MargineBadge({ perc }: { perc: number }) {
-  const isPositive = perc >= 0;
   return (
     <Badge
       className={cn(
@@ -277,7 +277,7 @@ function MargineBadge({ perc }: { perc: number }) {
         perc < 10 && "bg-red-100 text-red-800 border-red-200 border",
       )}
     >
-      {isPositive ? "+" : ""}{perc.toFixed(1)}%
+      {formatPct(perc, 1, true)}
     </Badge>
   );
 }
@@ -309,19 +309,28 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
   const isMobile = useIsMobile();
   const [refreshing, setRefreshing] = useState(false);
   const [showCostColumns, setShowCostColumns] = useState(false);
-  const [search, setSearch] = useState("");
   // Anno e stato stanno nell'indirizzo: aprendo una commessa e tornando indietro si ritrovano.
   const [parametri, setParametri] = useSearchParams();
   const annoFilter = parametri.get("margine_anno") ?? "tutti";
   const healthFilter = STATI_MARGINE.find((x) => x === parametri.get("margine_stato")) ?? "tutti";
-  const filtra = (nuovi: { anno?: string; stato?: string }) => setParametri((prima) => {
+  const filtra = (nuovi: { anno?: string; stato?: string; cerca?: string }) => setParametri((prima) => {
     const q = new URLSearchParams(prima);
-    for (const [k, v] of [["margine_anno", nuovi.anno], ["margine_stato", nuovi.stato]] as const) {
+    for (const [k, v] of [["margine_anno", nuovi.anno], ["margine_stato", nuovi.stato], ["margine_cerca", nuovi.cerca]] as const) {
       if (v === undefined) continue;
-      if (v === "tutti") q.delete(k); else q.set(k, v);
+      if (!v || v === "tutti") q.delete(k); else q.set(k, v);
     }
     return q;
   }, { replace: true });
+  // La ricerca si scrive subito e arriva nell'indirizzo appena ci si ferma.
+  const cercata = parametri.get("margine_cerca") ?? "";
+  const [search, setSearch] = useState(cercata);
+  useEffect(() => {
+    if (search.trim() === cercata) return;
+    const attesa = window.setTimeout(() => filtra({ cerca: search.trim() }), 300);
+    return () => window.clearTimeout(attesa);
+    // `filtra` cambia a ogni disegno: conta solo il testo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, cercata]);
   const [overheadPctOverride, setOverheadPct] = useState<number | null>(null);
   const [targetMarginPctOverride, setTargetMarginPct] = useState<number | null>(null);
   const [drillRow, setDrillRow] = useState<MarginalitaRow | null>(null);
@@ -608,8 +617,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       return {
         label: tr("Sotto target"),
         detail: conStruttura
-          ? tr("Mancano {importo} per arrivare al target dopo struttura {percento}%.", { importo: formatCurrency(recoveryAmount), percento: targetMarginPct.toFixed(1) })
-          : tr("Mancano {importo} per arrivare al target {percento}%.", { importo: formatCurrency(recoveryAmount), percento: targetMarginPct.toFixed(1) }),
+          ? tr("Mancano {importo} per arrivare al target dopo struttura {percento}%.", { importo: formatCurrency(recoveryAmount), percento: formatNumero(targetMarginPct) })
+          : tr("Mancano {importo} per arrivare al target {percento}%.", { importo: formatCurrency(recoveryAmount), percento: formatNumero(targetMarginPct) }),
         tone: "amber" as const,
         recoveryAmount,
       };
@@ -618,8 +627,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       return {
         label: tr("Da monitorare"),
         detail: conStruttura
-          ? tr("Margine dopo struttura {percento}%: controlla costi e varianti per mantenere il margine.", { percento: margineNetto.toFixed(1) })
-          : tr("Margine {percento}%: controlla costi e varianti per mantenere il margine.", { percento: margineNetto.toFixed(1) }),
+          ? tr("Margine dopo struttura {percento}%: controlla costi e varianti per mantenere il margine.", { percento: formatNumero(margineNetto) })
+          : tr("Margine {percento}%: controlla costi e varianti per mantenere il margine.", { percento: formatNumero(margineNetto) }),
         tone: "amber" as const,
         recoveryAmount,
       };
@@ -891,8 +900,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
     const insight = filtered.length === 0
       ? t("Nessuna commessa nella vista corrente. Modifica i filtri per visualizzare i risultati.")
       : riskRows.length > 0
-      ? `${t(riskRows.length === 1 ? "{n} commessa richiede attenzione." : "{n} commesse richiedono attenzione.", { n: riskRows.length })} ${kpi.reliableCount > 0 ? t("Gap economico calcolabile rispetto al target dopo struttura {percento}%: {importo}.", { percento: targetMarginPct.toFixed(1), importo: formatCurrency(kpi.targetRecovery) }) : t("Gap non calcolabile con dati incompleti.")}${kpi.incompleteCount > 0 ? ` ${t("{n} senza costi completi.", { n: kpi.incompleteCount })}` : ""}`
-      : t("Le commesse filtrate sono sopra il target dopo struttura {percento}%.", { percento: targetMarginPct.toFixed(1) });
+      ? `${t(riskRows.length === 1 ? "{n} commessa richiede attenzione." : "{n} commesse richiedono attenzione.", { n: riskRows.length })} ${kpi.reliableCount > 0 ? t("Gap economico calcolabile rispetto al target dopo struttura {percento}%: {importo}.", { percento: formatNumero(targetMarginPct), importo: formatCurrency(kpi.targetRecovery) }) : t("Gap non calcolabile con dati incompleti.")}${kpi.incompleteCount > 0 ? ` ${t("{n} senza costi completi.", { n: kpi.incompleteCount })}` : ""}`
+      : t("Le commesse filtrate sono sopra il target dopo struttura {percento}%.", { percento: formatNumero(targetMarginPct) });
 
     return { riskRows: riskRows.slice(0, 5), insight };
   }, [filtered, targetMarginPct, kpi.incompleteCount, kpi.reliableCount, kpi.targetRecovery, getAdjustedMargin, getMarginDecision, t]);
@@ -1204,7 +1213,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
             <div className="sm:col-span-2">
               <p className="text-xs font-semibold uppercase text-muted-foreground">{t("Metodo")}</p>
               <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t("La struttura viene ripartita automaticamente nel tempo.")} {overheadPct === null ? t("Se mancano date o dati la quota non viene calcolata: puoi impostare una percentuale aziendale.") : t("Se mancano date o dati viene applicata la percentuale del {percento}%.", { percento: overheadPct.toFixed(1) })} {t("Mezzi e struttura sono letture gestionali e non modificano il consuntivo contabile.")}
+                {t("La struttura viene ripartita automaticamente nel tempo.")} {overheadPct === null ? t("Se mancano date o dati la quota non viene calcolata: puoi impostare una percentuale aziendale.") : t("Se mancano date o dati viene applicata la percentuale del {percento}%.", { percento: formatNumero(overheadPct) })} {t("Mezzi e struttura sono letture gestionali e non modificano il consuntivo contabile.")}
               </p>
             </div>
           </div>
@@ -1240,7 +1249,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
       {isMobile && <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
         <p role="status">{t(filtered.length === 1 ? "{n} commessa visualizzata su {totale} caricate" : "{n} commesse visualizzate su {totale} caricate", { n: filtered.length, totale: rows.length })}</p>
         <div className="flex flex-wrap items-center gap-2">
-          {(search || annoFilter !== "tutti" || healthFilter !== "tutti") && <Button variant="ghost" size="sm" onClick={() => {setSearch(""); filtra({ anno: "tutti", stato: "tutti" });}}>{t("Azzera filtri")}</Button>}
+          {(search || annoFilter !== "tutti" || healthFilter !== "tutti") && <Button variant="ghost" size="sm" onClick={() => {setSearch(""); filtra({ anno: "tutti", stato: "tutti", cerca: "" });}}>{t("Azzera filtri")}</Button>}
           {(overheadPctOverride !== null || targetMarginPctOverride !== null) && <>
             <span>{t("Simulazione locale: le impostazioni aziendali sono invariate.")}</span>
             <Button variant="outline" size="sm" onClick={() => {setOverheadPct(null); setTargetMarginPct(null);}}>{t("Ripristina valori aziendali")}</Button>
@@ -1261,7 +1270,7 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
           {/* Conteggio e azzera nella testata della tabella (25/11/2026): era una riga a sé sopra la tabella. */}
           {!isMobile && <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-xs text-muted-foreground">
             <p role="status">{t(filtered.length === 1 ? "{n} commessa visualizzata su {totale} caricate" : "{n} commesse visualizzate su {totale} caricate", { n: filtered.length, totale: rows.length })}</p>
-            {(search || annoFilter !== "tutti" || healthFilter !== "tutti") && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => {setSearch(""); filtra({ anno: "tutti", stato: "tutti" });}}>{t("Azzera filtri")}</Button>}
+            {(search || annoFilter !== "tutti" || healthFilter !== "tutti") && <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => {setSearch(""); filtra({ anno: "tutti", stato: "tutti", cerca: "" });}}>{t("Azzera filtri")}</Button>}
             {(overheadPctOverride !== null || targetMarginPctOverride !== null) && <>
               <span>{t("Simulazione locale: le impostazioni aziendali sono invariate.")}</span>
               <Button variant="outline" size="sm" className="h-7 px-2 text-xs" onClick={() => {setOverheadPct(null); setTargetMarginPct(null);}}>{t("Ripristina valori aziendali")}</Button>
@@ -1420,8 +1429,8 @@ function MarginalitaAzienda({ companyId }: { companyId: string | null }) {
                         ) : (
                           <>
                             <span title={adjusted.source === "automatic"
-                              ? t("{mesi} mesi × quota mensile automatica", { mesi: adjusted.months?.toFixed(1) ?? "—" })
-                              : t("Percentuale aziendale del {percento}% sul ricavo", { percento: adjusted.structurePct.toFixed(1) })}>
+                              ? t("{mesi} mesi × quota mensile automatica", { mesi: formatNumero(adjusted.months) })
+                              : t("Percentuale aziendale del {percento}% sul ricavo", { percento: formatNumero(adjusted.structurePct) })}>
                               {formatCurrency(overheadAllocato)}
                             </span>
                             <span className="ml-1.5 text-[10px] text-muted-foreground">

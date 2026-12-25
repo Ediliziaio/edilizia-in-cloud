@@ -82259,7 +82259,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "ديون خلال 12 شهرًا",
   "Debiti oltre 12 mesi": "ديون بعد 12 شهرًا",
   "Soldi tuoi (mezzi propri)": "مالك الخاص (حقوق الملكية)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "التكاليف شهرًا بشهر غير متاحة: يجب أولًا إسنادها إلى بند.",
   "Scarica tutto il {anno}": "تنزيل كل {anno}",
   "In quali mesi guadagno?": "في أي الأشهر أربح؟",
   "Anni a confronto": "مقارنة السنوات",
@@ -82295,5 +82294,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento}% بعد التكاليف العامة",
   "Va male": "يسير بشكل سيئ",
   "Dato mancante": "بيان ناقص",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "اضغط على بند لترى الفواتير والتكاليف التي يتكون منها.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "لا توجد حركات مسجلة لهذا البند في {anno}.",
+  "Stima: vedi perché": "تقدير: انظر السبب",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "تقدير: لتغطية تكاليف {anno} يلزم فوترة {importo}.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} من التكاليف بلا بند بعد وتُحتسب هنا كثابتة: عند إسنادها قد يتغير الحد واليوم.",
+  "Fissi o variabili: non si sa ancora": "ثابتة أم متغيرة: غير معروف بعد",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "تقدير: {importo} من التكاليف بلا بند وتُحتسب كثابتة.",
+  "Come va la cassa fino a fine anno?": "كيف حال الصندوق حتى نهاية السنة؟",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "الرصيد الدفتري. المتاح موجود في «الصندوق»",
+  "saldo contabile: subito disponibili {importo}": "الرصيد الدفتري: المتاح فورًا {importo}",
 };
 export default dizionario;

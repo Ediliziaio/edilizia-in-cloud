@@ -82259,7 +82259,6 @@ const dizionario: Dizionario = {
   "Debiti entro 12 mesi": "Deudas a menos de 12 meses",
   "Debiti oltre 12 mesi": "Deudas a más de 12 meses",
   "Soldi tuoi (mezzi propri)": "Tu dinero (fondos propios)",
-  "I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.": "Los costes mes a mes no están disponibles: primero hay que asignarlos a una partida.",
   "Scarica tutto il {anno}": "Descargar todo {anno}",
   "In quali mesi guadagno?": "¿En qué meses gano?",
   "Anni a confronto": "Comparar años",
@@ -82295,5 +82294,15 @@ const dizionario: Dizionario = {
   "{percento}% dopo struttura": "{percento}% después de estructura",
   "Va male": "Va mal",
   "Dato mancante": "Dato que falta",
+  "Clicca una voce per vedere le fatture e i costi che la compongono.": "Haz clic en una partida para ver las facturas y los costes que la componen.",
+  "Nessun movimento registrato per questa voce nel {anno}.": "No hay movimientos registrados para esta partida en {anno}.",
+  "Stima: vedi perché": "Estimación: ver por qué",
+  "Stima: per coprire i costi del {anno} servono {importo} di fatturato.": "Estimación: para cubrir los costes de {anno} hacen falta {importo} de facturación.",
+  "{importo} di costi non hanno ancora una voce e qui contano come fissi: quando li assegni, soglia e giorno possono cambiare.": "{importo} de costes aún no tienen partida y aquí cuentan como fijos: al asignarlos, el umbral y el día pueden cambiar.",
+  "Fissi o variabili: non si sa ancora": "Fijos o variables: aún no se sabe",
+  "Stima: {importo} di costi sono senza una voce e contano come fissi.": "Estimación: {importo} de costes están sin partida y cuentan como fijos.",
+  "Come va la cassa fino a fine anno?": "¿Cómo va la caja hasta fin de año?",
+  "Saldo contabile. In «Cassa» c'è il disponibile": "Saldo contable. En «Caja» está el disponible",
+  "saldo contabile: subito disponibili {importo}": "saldo contable: disponibles ya {importo}",
 };
 export default dizionario;
