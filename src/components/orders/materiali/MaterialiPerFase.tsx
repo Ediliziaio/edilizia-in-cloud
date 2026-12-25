@@ -42,6 +42,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator,
   DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
 import { computoLetto, useComputiCommessa } from "@/hooks/useComputoCommessa";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -66,6 +67,10 @@ import { corrispondeRicercaArticolo, gruppiNavigazioneArticoli, type VistaArtico
 import { usePianoAcquistiComputo } from "@/hooks/usePianoAcquistiComputo";
 import { verificaDelMateriale } from "@/lib/distinta/verificaAcquisto";
 import { ModificaMultiplaArticoli } from "./ModificaMultiplaArticoli";
+import { SegnaArrivo } from "./SegnaArrivo";
+import { arrivoInRitardo, ordiniInArrivo } from "@/lib/distinta/ordiniInArrivo";
+import { oggiRoma } from "@/lib/opportunitaAgenda";
+import { refreshMaterialQueries } from "@/lib/orders/refreshMaterialQueries";
 import { VerificaDatiMateriale } from "./VerificaDatiMateriale";
 import { RevisioneMateriali } from "./RevisioneMateriali";
 import {
@@ -85,6 +90,7 @@ import { bilancioPosa, consumiPerArticolo, prelieviPerArticolo, type ConsumoArti
 import { useConsumiMateriali, type SaldoCantiere } from "@/hooks/useConsumiMateriali";
 import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
+import "../fasi-griglia.css";
 
 const UscitaCommessaDialog = lazy(() => import("@/components/warehouse/UscitaCommessaDialog"));
 
@@ -92,6 +98,7 @@ const GeneraMaterialiDialog = lazy(() => import("./GeneraMaterialiDialog"));
 const PlanimetrieDialog = lazy(() => import("./PlanimetrieDialog"));
 const FabbisognoMateriali = lazy(() => import("@/pages/azienda/FabbisognoMateriali"));
 const RientroMagazzinoDialog = lazy(() => import("./RientroMagazzinoDialog"));
+const OdaArrivoMerceSheet = lazy(() => import("@/components/warehouse/OdaArrivoMerceSheet").then((m) => ({ default: m.OdaArrivoMerceSheet })));
 
 /** Quello che serve per aggiungere e modificare gli articoli (dettaglio commessa). */
 export interface EditorArticoli {
@@ -106,21 +113,11 @@ export interface EditorArticoli {
 
 
 
-/** Sei tacche, piene fino al passo della riga: dove sta il materiale si legge senza leggere. */
-function ScalaMini({ stato }: { stato: StatoMateriale }) {
-  const i = SCALA_STATI.indexOf(stato);
-  return (
-    <span className="flex w-full max-w-[7.5rem] gap-0.5" aria-hidden>
-      {SCALA_STATI.map((s, k) => <span key={s} className={cn("h-1 flex-1 rounded-full", k <= i ? COLORE_BARRA[stato] : "bg-muted")} />)}
-    </span>
-  );
-}
-
 /** La fase in una barra: quanti materiali per stato, in proporzione. */
 function BarraFase({ conteggio }: { conteggio: ConteggioStati }) {
   if (!conteggio.totale) return null;
   return (
-    <span className="flex h-1.5 w-20 overflow-hidden rounded-full bg-muted" aria-hidden>
+    <span className="flex h-1.5 w-20 shrink-0 overflow-hidden max-sm:order-2 rounded-full bg-muted" aria-hidden>
       {SCALA_STATI.filter((s) => conteggio[s] > 0).map((s) => (
         <span key={s} className={COLORE_BARRA[s]} style={{ width: `${(conteggio[s] / conteggio.totale) * 100}%` }} />
       ))}
@@ -242,15 +239,15 @@ function Importo({ m, proposto }: { m: MaterialeFase; proposto: PrezzoProposto |
   );
 }
 
-function OrdineArrivo({ m, info, oda }: { m: MaterialeFase; info: InfoStatoMateriale; oda: { file_name: string; file_url: string } | null }) {
+function OrdineArrivo({ m, info, oda, inRitardo }: { m: MaterialeFase; info: InfoStatoMateriale; oda: { file_name: string; file_url: string } | null; inRitardo: boolean }) {
   const t = useT();
   const [primo, ...altri] = info.ordini;
   const arrivo = primo?.arrivo ?? m.delivery_date ?? null;
-  if (!primo && !arrivo && !oda) return <span className="text-xs text-muted-foreground max-lg:hidden">—</span>;
+  if (!primo && !arrivo && !oda) return <span className="text-xs text-muted-foreground max-sm:hidden">—</span>;
   return (
-    <div className="flex min-w-0 flex-col leading-tight">
+    <div className="flex min-w-0 items-center gap-x-1.5 leading-tight">
       {primo && (
-        <span className="truncate text-xs font-medium tabular-nums">
+        <span className="truncate text-xs font-medium tabular-nums" title={primo.data ? t("del {data}", { data: dataBreve(primo.data) }) : undefined}>
           {primo.numero}
           {altri.length > 0 && (
             <Suggerimento testo={info.ordini.map((o) => `${o.numero}${o.stato ? ` · ${ODA_STATUS_LABELS[o.stato] ? t(ODA_STATUS_LABELS[o.stato]) : o.stato}` : ""}`).join("\n")}>
@@ -260,8 +257,8 @@ function OrdineArrivo({ m, info, oda }: { m: MaterialeFase; info: InfoStatoMater
         </span>
       )}
       <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-muted-foreground tabular-nums">
-        {primo?.data && <span>{t("del {data}", { data: dataBreve(primo.data) })}</span>}
-        {arrivo && <span>{t("arrivo {data}", { data: dataBreve(arrivo) })}</span>}
+        {/* La data dell'ordine sta al passaggio sul numero: in riga conta quando arriva (25/12/2026). */}
+        {arrivo && <span className={inRitardo ? "font-medium text-red-700 dark:text-red-400" : undefined}>{t("arrivo {data}", { data: dataBreve(arrivo) })}{inRitardo ? ` · ${t("in ritardo")}` : ""}</span>}
         {oda && (
           <button type="button" onClick={() => openAttachmentInTab(oda.file_url)} aria-label={t("Scarica l'ODA allegato: {nome}", { nome: oda.file_name })}
             className="inline-flex items-center gap-0.5 rounded border px-1 text-[11px] text-foreground hover:bg-muted">
@@ -382,8 +379,8 @@ function GruppoPosizioni({ voce, canViewCosts, riga, colonne }: {
   const [aperto, setAperto] = useState(false);
   return (
     <>
-      <tr className="block lg:table-row">
-        <td colSpan={colonne} className="block p-0 lg:table-cell">
+      <tr className="block sm:table-row">
+        <td colSpan={colonne} className="block p-0 sm:table-cell">
           <button type="button" aria-expanded={aperto} onClick={() => setAperto((a) => !a)}
             className="flex w-full items-center gap-2 border-t px-3 py-2 text-left hover:bg-muted/30">
             <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", aperto && "rotate-90")} aria-hidden />
@@ -402,8 +399,13 @@ function GruppoPosizioni({ voce, canViewCosts, riga, colonne }: {
 const ColonneMateriali = createContext<ReturnType<typeof useTabellaAScelta<MaterialeFase>> | null>(null);
 
 function RigaMateriale({
-  m, selezionato, onSeleziona, modificabile, tecnico, nomeFornitore, onQuantita, canViewCosts, proposto, azioni, oda, onCambiaStato, etichettaFase, posa, verifica, titolo,
+  m, selezionato, onSeleziona, modificabile, tecnico, nomeFornitore, onQuantita, canViewCosts, proposto, azioni, oda, onCambiaStato, etichettaFase, posa, verifica, titolo, arrivo, inRitardo = false, inSelezione = false,
 }: {
+  /** «Arrivato?»: apre l'arrivo dell'ordine, accanto allo stato. */
+  arrivo?: ReactNode;
+  inRitardo?: boolean;
+  /** Sul telefono le caselle compaiono solo mentre si sta scegliendo. */
+  inSelezione?: boolean;
   /** Al posto del nome: dentro un gruppo su misura contano riferimento e misure. */
   titolo?: string;
   /** Con questo la pillola dello stato si clicca e propone i passi scegliibili. */
@@ -460,13 +462,17 @@ function RigaMateriale({
     oltre ? t("Ordinati {ordinati} su {previsti} previsti", { ordinati: numero(m.ordinata), previsti: numero(m.quantity) }) : null,
   ].filter(Boolean).join("\n");
   const fornitore = materiale && (nomeFornitore
-            ? <span className="max-w-[12rem] truncate text-foreground/80">{nomeFornitore}</span>
+            ? <span className="truncate text-foreground/80 sm:max-w-[12rem]">{nomeFornitore}</span>
             : info.stato === "da_ordinare" ? <span>{t("Fornitore da scegliere")}</span> : null);
   const dettagli = <>
           {m.specifiche && <span className="min-w-0 truncate !shrink">{m.specifiche}</span>}
           {descrizione && (
             <Suggerimento testo={descrizione} lato="bottom"><span tabIndex={0} className="min-w-0 truncate !shrink">{descrizione}</span></Suggerimento>
           )}
+          {materiale && m.ordinabile && m.quantitaResidua != null && m.quantitaResidua < m.quantity && (
+            <span className="font-medium text-foreground/80">{t("Da ordinare {quantita} {unita}", { quantita: numero(m.quantitaResidua), unita: qta.unita })}</span>
+          )}
+          {calcolata != null && <span>{t("calcolata {n}", { n: numero(calcolata) })}</span>}
           <Provenienza m={m} />
           {m.stock_item_id && <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><Warehouse className="h-3 w-3" aria-hidden />{t("Da giacenza")}</span>}
           {m.posizioni && m.posizioni.length > 0 && (
@@ -484,22 +490,23 @@ function RigaMateriale({
   </>;
 
   return (
-    // Sul telefono la riga è un blocco che va a capo (nome e ⋯ in alto, poi quantità, ordine, stato,
-    // importo); da lg in su è una riga di tabella con le colonne dell'intestazione.
-    <tr className="relative flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2 pl-11 pr-3 hover:bg-muted/40 max-md:pl-3 max-lg:[&>td]:order-4 lg:table-row lg:p-0 lg:[&>td]:px-2 lg:[&>td]:py-1.5 lg:[&>td]:align-middle">
+    // Sul telefono la riga sta in tre linee: nome e ⋯, poi quantità, stato e importo, poi chi e quale ordine
+    // (il ::before va a capo); da 640 px in su è una riga di tabella, alta sempre uguale.
+    <tr className={cn("relative flex flex-wrap items-center gap-x-2 gap-y-1 border-t py-2 pr-3 hover:bg-muted/40 sm:table-row sm:p-0 sm:[&>td]:h-10 sm:[&>td]:px-1.5 sm:[&>td]:py-1 sm:[&>td]:align-middle",
+      "max-sm:before:order-4 max-sm:before:basis-full max-sm:before:content-[''] max-sm:[&>td]:order-3", inSelezione ? "pl-11" : "pl-3")}>
       {(() => {
         const celle: Record<string, ReactNode> = {
           selezione: (
-      <td className="max-lg:absolute max-lg:left-3 max-lg:top-2.5 lg:!pl-3">
-        <Checkbox className="max-md:hidden" checked={selezionato} onCheckedChange={(v) => onSeleziona(!!v)} aria-label={t("Seleziona {nome}", { nome: m.name })} />
+      <td className={cn("max-sm:absolute max-sm:left-3 max-sm:top-2.5 sm:!pl-3", !inSelezione && "max-sm:hidden")}>
+        <Checkbox className="block" checked={selezionato} onCheckedChange={(v) => onSeleziona(!!v)} aria-label={t("Seleziona {nome}", { nome: m.name })} />
       </td>
           ),
           materiale: (
-      <td className="min-w-0 flex-1 max-lg:!order-2 max-lg:basis-[calc(100%-3.75rem)]">
+      <td className="min-w-0 flex-1 max-sm:!order-1 max-sm:basis-[calc(100%-3.75rem)]">
         {etichettaFase}
         {/* Il nome, poi quello che ne sa il cantiere. Fornitore e dettagli hanno la loro colonna (24/12/2026);
             sul telefono la riga va a capo e stanno sotto il nome, su una riga sola. */}
-        <p className="line-clamp-2 break-words text-sm font-medium text-foreground lg:!inline-block lg:align-middle" title={titolo ?? m.name}>
+        <p className="line-clamp-2 break-words text-sm font-medium text-foreground sm:!inline-block sm:!max-w-[15.5rem] sm:align-middle" title={titolo ?? m.name}>
           {titolo ?? m.name}
           {!materiale && <span className="ml-2 rounded bg-muted px-1.5 text-[11px] font-normal text-muted-foreground">{ETICHETTA_NATURA[m.natura_riga ?? ""] ? t(ETICHETTA_NATURA[m.natura_riga ?? ""]) : m.natura_riga}</span>}
         </p>
@@ -507,49 +514,45 @@ function RigaMateriale({
       </td>
           ),
           fornitore: (
-      <td className="text-xs text-muted-foreground max-lg:max-w-[35%] max-lg:truncate">{fornitore || <span className="max-lg:hidden">—</span>}</td>
+      <td className={cn("text-xs text-muted-foreground max-sm:!order-5 max-sm:min-w-0 max-sm:flex-1 max-sm:basis-24 max-sm:truncate", !fornitore && "max-sm:hidden")}>{fornitore || "—"}</td>
           ),
           dettagli: (
-      <td className="max-lg:min-w-0 max-lg:flex-1 max-lg:basis-[60%]">
+      <td className="max-sm:!order-5 max-sm:min-w-0 max-sm:max-w-full max-sm:empty:hidden">
         <div className="flex max-w-[26rem] items-center gap-x-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground [&>*]:shrink-0">{dettagli}</div>
       </td>
           ),
           quantita: (
-      <td className="whitespace-nowrap text-sm tabular-nums lg:text-right">
+      <td className="whitespace-nowrap text-sm tabular-nums sm:text-right">
         {modificabile ? (
           <label className="inline-flex items-center gap-1">
             <span className="sr-only">{t("Quantità di {nome}", { nome: m.name })}</span>
             <Input
               // «decimal»: sul telefono la tastiera ha la virgola, per scrivere 12,4 kg.
               inputMode="decimal"
-              className="h-8 w-[4.5rem] rounded-md border-transparent bg-muted/30 px-2 text-right tabular-nums hover:border-input focus:border-primary focus:bg-background"
+              className="h-8 w-[4.5rem] sm:h-7 rounded-md border-transparent bg-muted/30 px-2 text-right tabular-nums hover:border-input focus:border-primary focus:bg-background"
               value={bozza ?? String(Number(m.quantity)).replace(".", ",")}
               onChange={(e) => setBozza(e.target.value)}
               onBlur={salva}
               onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
               title={tecnico ? t("Correzione del tecnico") : undefined}
             />
-            <span className="max-w-[3.25rem] truncate text-xs text-muted-foreground lg:w-9 lg:text-left">{qta.unita}</span>
+            <span className="max-w-[3.25rem] truncate text-xs text-muted-foreground sm:w-9 sm:text-left">{qta.unita}</span>
           </label>
         ) : qta.numero ? (
           // Stesse misure del campo: le cifre stanno in colonna, che la riga si possa scrivere o no.
-          <span className="inline-flex items-center gap-1"><span className="lg:w-[4.5rem] lg:px-2 lg:text-right">{qta.numero}</span><span className="truncate text-xs text-muted-foreground lg:w-9 lg:text-left">{qta.unita}</span></span>
+          <span className="inline-flex items-center gap-1"><span className="sm:w-[4.5rem] sm:px-2 sm:text-right">{qta.numero}</span><span className="truncate text-xs text-muted-foreground sm:w-9 sm:text-left">{qta.unita}</span></span>
         ) : <span className="text-xs text-muted-foreground">{qta.unita}</span>}
-        {calcolata != null && <span className="block text-[11px] text-muted-foreground">{t("calcolata {n}", { n: numero(calcolata) })}</span>}
-        {materiale && m.ordinabile && m.quantitaResidua != null && m.quantitaResidua < m.quantity && (
-          <span className="block text-[11px] text-muted-foreground">{t("Da ordinare {quantita} {unita}", { quantita: numero(m.quantitaResidua), unita: qta.unita })}</span>
-        )}
       </td>
           ),
           ordine: (
-      <td className="min-w-0">{materiale ? <OrdineArrivo m={m} info={info} oda={oda} /> : null}</td>
+      <td className={cn("min-w-0 max-sm:!order-5", !(info.ordini.length || m.delivery_date || oda) && "max-sm:hidden")}>{materiale ? <OrdineArrivo m={m} info={info} oda={oda} inRitardo={inRitardo} /> : null}</td>
           ),
           stato: (
       <td>
         {materiale ? (
-          <div className="flex flex-col items-start gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
             <PillolaStato info={info} m={m} spiegazione={tooltipStato} onCambia={onCambiaStato} />
-            {info.stato !== "da_ordinare" && <ScalaMini stato={info.stato} />}
+            {arrivo}
             {info.dettaglio && <span className="text-[11px] text-muted-foreground">{info.dettaglio}</span>}
             {verifica}
           </div>
@@ -559,10 +562,10 @@ function RigaMateriale({
       </td>
           ),
           ...(canViewCosts ? { importo: (
-        <td className="text-right text-sm max-lg:ml-auto">{materiale ? <Importo m={m} proposto={proposto} /> : null}</td>
+        <td className="text-right text-sm max-sm:ml-auto">{materiale ? <Importo m={m} proposto={proposto} /> : null}</td>
           ) } : {}),
           azioni: (
-      <td className="shrink-0 max-lg:!order-3 lg:!pr-2 lg:text-right">{azioni}</td>
+      <td className="shrink-0 max-sm:!order-2 sm:!pr-2 sm:text-right">{azioni}</td>
           ),
         };
         return colonneScelte ? colonneScelte.celle(celle) : Object.entries(celle).map(([k, c]) => <Fragment key={k}>{c}</Fragment>);
@@ -593,11 +596,13 @@ interface SezioneProps {
   cambiaStatoDi: (m: MaterialeFase) => ((status: string) => void) | undefined;
   posaDi: (m: MaterialeFase) => ReactNode;
   verificaDi: (m: MaterialeFase) => ReactNode;
+  arrivoDi: (m: MaterialeFase) => ReactNode;
+  inRitardo: (m: MaterialeFase) => boolean;
 }
 
 function SezioneFase({
   fase, righe, colonne, permessi, canViewCosts, selezione, setSelezione, nomeFornitore, onAzione, onOrdina, onQuantita, aperta, onApri, proposte,
-  onAggiungi, azioniRiga, allegatoOdaDi, cambiaStatoDi, posaDi, verificaDi, strumenti,
+  onAggiungi, azioniRiga, allegatoOdaDi, cambiaStatoDi, posaDi, verificaDi, arrivoDi, inRitardo, strumenti,
 }: SezioneProps) {
   const t = useT();
   const stato = fase.validazione?.stato ?? null;
@@ -648,6 +653,9 @@ function SezioneFase({
       etichettaFase={etichettaFase}
       posa={eMateriale(m) ? posaDi(m) : null}
       verifica={verificaDi(m)}
+      arrivo={arrivoDi(m)}
+      inRitardo={inRitardo(m)}
+      inSelezione={selezione.size > 0}
     />
   );
 
@@ -656,7 +664,7 @@ function SezioneFase({
   const compatta = righe.length === 1 && fase.materiali.length === 1 && !pillola && !principale && secondarie.length === 0;
   if (compatta) {
     return (
-      <tbody aria-label={t("Fase {nome}", { nome: fase.nome })} className="block border-t first:border-t-0 lg:table-row-group">
+      <tbody aria-label={t("Fase {nome}", { nome: fase.nome })} className="block border-t first:border-t-0 sm:table-row-group">
         {riga(righe[0], (
           <span className="flex items-center gap-1 text-xs text-muted-foreground">
             <span className="truncate">{fase.nome}</span>
@@ -674,12 +682,12 @@ function SezioneFase({
   }
 
   return (
-    <tbody aria-label={t("Fase {nome}", { nome: fase.nome })} className="block border-t first:border-t-0 lg:table-row-group">
-      <tr className="block bg-muted/50 lg:table-row">
-        <th scope="colgroup" colSpan={colonne} className="block px-3 py-1.5 text-left font-normal lg:table-cell">
+    <tbody aria-label={t("Fase {nome}", { nome: fase.nome })} className="block border-t first:border-t-0 sm:table-row-group">
+      <tr className="block bg-muted sm:table-row">
+        <th scope="colgroup" colSpan={colonne} className="materiali-testa-fase block px-3 py-1.5 text-left font-normal sm:table-cell">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <Checkbox
-              className="max-md:hidden"
+              className={cn(!selezione.size && "max-sm:hidden")}
               checked={tutti}
               onCheckedChange={(v) => {
                 const s = new Set(selezione);
@@ -690,23 +698,23 @@ function SezioneFase({
               disabled={!ids.length}
             />
             <button type="button" onClick={onApri} aria-expanded={aperta} aria-label={aperta ? t("Chiudi la fase {fase}", { fase: fase.nome }) : t("Apri la fase {fase}", { fase: fase.nome })}
-              className="flex min-w-0 items-center gap-1.5 rounded text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="flex min-w-0 items-center gap-1.5 rounded text-left max-sm:flex-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {aperta ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
               <span className="truncate text-sm font-semibold text-foreground">{fase.nome}</span>
             </button>
             <BarraFase conteggio={conteggio} />
-            <span className="text-xs text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums max-sm:order-2">
               {t(conteggio.totale === 1 ? "{n} materiale" : "{n} materiali", { n: conteggio.totale })}{altre > 0 ? " · " + t(altre === 1 ? "{n} altra riga" : "{n} altre righe", { n: altre }) : ""}
               {riassunto ? ` · ${riassunto}` : null}
             </span>
             {canViewCosts && stima.totale > 0 && (
-              <span className="text-xs font-medium tabular-nums text-foreground">{stima.proposto > 0 ? t("stima {importo}", { importo: formatCurrency(stima.totale) }) : formatCurrency(stima.totale)}</span>
+              <span className="text-xs font-medium tabular-nums text-foreground max-sm:order-2">{stima.proposto > 0 ? t("stima {importo}", { importo: formatCurrency(stima.totale) }) : formatCurrency(stima.totale)}</span>
             )}
             {pillola && (
-              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", COLORE_PILLOLA[pillola])}>{t(ETICHETTA_PILLOLA[pillola])}</span>
+              <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium max-sm:order-2", COLORE_PILLOLA[pillola])}>{t(ETICHETTA_PILLOLA[pillola])}</span>
             )}
             {/* Resta in vista anche quando la tabella si trascina di lato. */}
-            <div className="ml-auto flex items-center gap-1 lg:sticky lg:right-3">
+            <div className="ml-auto flex items-center gap-1 sm:sticky sm:right-3 sm:bg-muted sm:pl-2">
               {strumenti}
               {principale && (
                 <Button size="sm" className="tap-compact h-8 px-2.5 text-xs sm:h-7" variant={principale === "valida" ? "default" : "outline"} onClick={() => esegui(principale)}>
@@ -751,8 +759,8 @@ function SezioneFase({
         <GruppoPosizioni key={voce.gruppoId} voce={voce} canViewCosts={canViewCosts} colonne={colonne}
           riga={(m) => riga(m, undefined, [m.riferimento, misureLeggibili(m.misure_da_ordinare ?? m.misure_preventivo)].filter(Boolean).join(" · ") || m.name)} />
       )) : (
-        <tr className="block border-t lg:table-row">
-          <td colSpan={colonne} className="block px-3 py-2 text-sm text-muted-foreground lg:table-cell">
+        <tr className="block border-t sm:table-row">
+          <td colSpan={colonne} className="block px-3 py-2 text-sm text-muted-foreground sm:table-cell">
             {fase.materiali.length ? t("Nessuna riga con questo filtro.") : t("Nessuna riga in questa fase.")}
           </td>
         </tr>
@@ -772,6 +780,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   ricercaIniziale?: string;
 }) {
   const t = useT();
+  const qc = useQueryClient();
   const perm = usePermissions();
   const [uscitaMerce, setUscitaMerce] = useState(false);
   const permessi: PermessiMateriali = {
@@ -791,7 +800,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   /** Aperta/chiusa scelta a mano; le altre seguono la regola (chiuse se tutto è arrivato). */
   const [aperte, setAperte] = useState<Map<string, boolean>>(() => new Map(faseIniziale ? [[faseIniziale, true]] : []));
   const [mostraVuote, setMostraVuote] = useState(false);
-  const [filtroStato, setFiltroStato] = useState<StatoMateriale | null>(null);
+  const [filtroStato, setFiltroStato] = useState<StatoMateriale | "in_ritardo" | null>(null);
   const [soloDaCompletare, setSoloDaCompletare] = useState(false);
   const [dettaglioUnita, setDettaglioUnita] = useState(false);
   const [rimando, setRimando] = useState<{ phaseId: string; nome: string } | null>(null);
@@ -819,6 +828,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const [richiesta, setRichiesta] = useState<RichiestaArticolo | null>(null);
   const [allegatiDi, setAllegatiDi] = useState<MaterialeFase | null>(null);
   const [daTogliere, setDaTogliere] = useState<MaterialeFase | null>(null);
+  /** L'ordine di cui si sta segnando l'arrivo. */
+  const [arrivoOda, setArrivoOda] = useState<string | null>(null);
   const [rientroDi, setRientroDi] = useState<{ id: string; nome: string; unita: string; avanzano: number; posati: number; quantita: number; rientrati: number; daGiacenza: boolean } | null>(null);
 
   const nomeFornitore = (id: string | null) => (id ? suppliers.find((s: { id: string }) => s.id === id)?.name ?? t("Fornitore") : null);
@@ -870,18 +881,24 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   );
   const prelieviDi = useMemo(() => prelieviPerArticolo(consumi.data?.prelievi, tuttiMateriali), [consumi.data, tuttiMateriali]);
   const puoScrivere = !!editor && permessi.canEditOrders;
+  // Chi registra un arrivo dalla pagina dell'ordine lo registra anche da qui: stessi permessi, stessa finestra.
+  const puoSegnareArrivo = !perm.solaLettura && !!(perm.isAdmin || perm.canEditOrders || perm.canEditWarehouse || perm.canManagePurchasing);
+  const attesi = useMemo(() => (puoSegnareArrivo ? ordiniInArrivo(datiMateriali?.copertura) : []), [puoSegnareArrivo, datiMateriali?.copertura]);
+  const oggi = oggiRoma();
+  const inRitardo = (m: MaterialeFase) => eMateriale(m) && arrivoInRitardo(infoStato(m), m.delivery_date, oggi);
   const nuovo = (phaseId: string | null) => setRichiesta({ tipo: "nuovo", phaseId, nonce: Date.now() });
   const inEditor = (m: MaterialeFase) => !!editor?.items.some((i) => i.id === m.id);
   const ordineStato = (m: MaterialeFase) => (eMateriale(m) ? SCALA_STATI.indexOf(infoStato(m).stato) : null);
   const tab = useTabellaAScelta<MaterialeFase>("commessa_materiali", [
     { chiave: "selezione", titolo: t("Selezione"), prima: true, nascosta: true, classe: "w-9 py-1.5 pl-3" },
     { chiave: "materiale", titolo: t("Materiale"), prima: true, valore: (m) => m.name },
+    { chiave: "quantita", titolo: t("Q.tà"), destra: true, classe: "w-28", valore: (m) => Number(m.quantity) },
+    // A che punto è sta accanto al nome e alla quantità: è la prima cosa che si cerca (25/12/2026).
+    { chiave: "stato", titolo: t("Stato"), classe: "w-36", valore: ordineStato },
+    { chiave: "ordine", titolo: t("Ordine / arrivo"), valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
     { chiave: "fornitore", titolo: t("Fornitore"), valore: (m) => (eMateriale(m) ? nomeFornitore(m.fornitore_id ?? m.supplier_id) : null) },
     { chiave: "dettagli", titolo: t("Dettagli") },
-    { chiave: "quantita", titolo: t("Q.tà"), destra: true, classe: "w-32", valore: (m) => Number(m.quantity) },
-    { chiave: "ordine", titolo: t("Ordine / arrivo"), classe: "w-36 2xl:w-40", valore: (m) => (eMateriale(m) ? infoStato(m).ordini[0]?.numero ?? null : null) },
-    { chiave: "stato", titolo: t("Stato"), classe: "w-36 2xl:w-40", valore: ordineStato },
-    ...(canViewCosts ? [{ chiave: "importo", titolo: t("Importo"), destra: true, classe: "w-32",
+    ...(canViewCosts ? [{ chiave: "importo", titolo: t("Importo"), destra: true, classe: "w-28",
       valore: (m: MaterialeFase) => { const p = prezzoAttuale(m) ?? proposte.get(m.id); return p ? p.prezzo * Number(m.quantity) : null; } }] : []),
     { chiave: "azioni", titolo: t("Azioni"), ultima: true, nascosta: true, classe: "w-10 py-1.5 pr-2" },
   ]);
@@ -898,6 +915,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
     const item = puoScrivere ? editor?.items.find((i) => i.id === m.id) : undefined;
     if (!item || !eMateriale(m)) return undefined;
     return (status: string) => editor!.onItemUpdate({ ...item, status: status as OrderItemStatus });
+  };
+
+  const arrivoDi = (m: MaterialeFase) => {
+    if (!eMateriale(m)) return null;
+    return <SegnaArrivo ordini={attesi.filter((o) => o.articoli.includes(m.id))} onApri={setArrivoOda} nomeFornitore={nomeFornitore} oggi={oggi} articolo={m.name} />;
   };
 
   const nomeFase = (id: string | null) => (id ? fasi.find((f) => f.id === id)?.nome ?? t("Fase tolta") : t("Senza fase"));
@@ -978,7 +1000,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const proposteDaScrivere = tuttiMateriali.filter((m) => !prezzoAttuale(m) && proposte.has(m.id));
   const allegatiItem = allegatiDi ? editor?.items.find((i) => i.id === allegatiDi.id) : undefined;
   const rangoStato = (m: MaterialeFase) => (eMateriale(m) ? SCALA_STATI.indexOf(infoStato(m).stato) : SCALA_STATI.length);
-  const filtraStato = (righe: MaterialeFase[]) => (filtroStato ? righe.filter((m) => eMateriale(m) && infoStato(m).stato === filtroStato) : righe);
+  const filtraStato = (righe: MaterialeFase[]) => (filtroStato === "in_ritardo" ? righe.filter(inRitardo) : filtroStato ? righe.filter((m) => eMateriale(m) && infoStato(m).stato === filtroStato) : righe);
+  const quantiInRitardo = tuttiMateriali.filter(inRitardo).length;
   const filtriAttivi = filtro !== "tutti" || !!filtroStato || soloDaCompletare || gruppo !== "_tutti" || !!cercaArticoli.trim();
   const filtrato = filtriAttivi || vista !== "fasi";
   const azzeraFiltri = () => { setFiltro("tutti"); setFiltroStato(null); setSoloDaCompletare(false); setGruppo("_tutti"); setCercaArticoli(""); setSelezione(new Set()); };
@@ -1022,12 +1045,14 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
   const navigazione = <NavigazioneArticoli inRiga={navigazioneInRiga} vista={vista} onVista={cambiaVista} gruppi={gruppiNavigazione} scelto={gruppo} onGruppo={scegliGruppo}
     totale={vista === "fasi" ? tutteRighe.length : tuttiMateriali.length} aggiornamento={vista === "magazzino" && disponibilitaNavigazione.isFetching} errore={vista === "magazzino" && disponibilitaNavigazione.isError} />;
   const filtriStato = tuttiMateriali.length > 0 && (
-    <FiltriSezione etichetta={t("Filtra per stato")} className="max-md:hidden" scelto={filtroStato ?? "tutti"}
+    <FiltriSezione etichetta={t("Filtra per stato")} className="materiali-stati" scelto={filtroStato ?? "tutti"}
       onScegli={(v) => { setFiltroStato(v === "tutti" || v === filtroStato ? null : v); setSelezione(new Set()); }}
       voci={[
         { valore: "tutti", nome: t("Tutti"), n: conteggio.totale },
         ...SCALA_STATI.filter((st) => conteggio[st] > 0).map((st) => ({ valore: st, nome: t(ETICHETTA_STATO_MATERIALE[st]), n: conteggio[st],
           icona: <span className={cn("h-2 w-2 rounded-full", COLORE_BARRA[st])} aria-hidden="true" /> })),
+        ...(quantiInRitardo > 0 || filtroStato === "in_ritardo" ? [{ valore: "in_ritardo" as const, nome: t("In ritardo"), n: quantiInRitardo, daFare: true,
+          icona: <span className="h-2 w-2 rounded-full bg-red-600" aria-hidden="true" /> }] : []),
       ]} />
   );
 
@@ -1104,10 +1129,11 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 onClick={() => { setSoloDaCompletare(v => !v); setFiltroStato(null); setFiltro("tutti"); setSelezione(new Set()); }}>
                 {t("Solo da completare ({n})", { n: daCompletareNelGruppo })}
               </Button>}
-              {puoComprare && daOrdinareVisibili.length > 0 && <Button type="button" size="sm" variant="outline" onClick={() => {
+              {puoComprare && daOrdinareVisibili.length > 0 && <Button type="button" size="sm" variant="outline" className="max-sm:px-2 max-sm:text-xs" onClick={() => {
                 setSelezione(new Set(daOrdinareVisibili.map(m => m.id)));
                 apriTutteLeViste(true);
-              }}>{t("Seleziona da ordinare ({n})", { n: daOrdinareVisibili.length })}</Button>}
+              }}><ShoppingCart className="h-3.5 w-3.5" aria-hidden />{t("Seleziona da ordinare ({n})", { n: daOrdinareVisibili.length })}</Button>}
+              <SegnaArrivo ordini={attesi} onApri={setArrivoOda} nomeFornitore={nomeFornitore} oggi={oggi} conteggio className="max-sm:px-2 max-sm:text-xs" />
               {filtriAttivi && <Button type="button" size="sm" variant="ghost" onClick={azzeraFiltri}>{t("Azzera filtri")}</Button>}
               {tutteRighe.length > 0 && <div className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs empty:hidden max-md:hidden">
                 {vuote > 0 && (
@@ -1169,8 +1195,35 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
           </div>
         )}
 
+        {permessi.canValidateBom && (
+          <RevisioneTecnico
+            revisione={revisioneTecnico(fasi.map((f) => ({ ...f, materiali: f.materiali.filter(eMateriale) })))}
+            inCorso={azioni.validaFasi.isPending}
+            onValida={(daValidare) => azioni.validaFasi.mutate(daValidare)}
+            onApriFase={(phaseId) => {
+              const f = fasi.find((x) => x.id === phaseId);
+              if (!f) return;
+              setFiltro("tutti");
+              setFiltroStato(null);
+              setVista("fasi"); setGruppo(phaseId); setCercaArticoli(""); setSelezione(new Set());
+              setAperte(new Map(aperte).set(phaseId, true));
+              requestAnimationFrame(() => document.querySelector(`tbody[aria-label="${CSS.escape(t("Fase {nome}", { nome: f.nome }))}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+            }}
+          />
+        )}
+
+        {invitoGenera && fasi.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm" role="note">
+            <Sparkles className="h-4 w-4 shrink-0 text-orange-800 dark:text-orange-300" aria-hidden />
+            <span className="min-w-0 flex-1 max-sm:hidden">{t("Il computo «{nome}» è letto, ma i suoi materiali non sono ancora nella commessa.", { nome: nomeComputo ?? "" })}</span>
+            {/* Telefono: una riga, e il bottone non pieno: l'azione principale della pagina è «Aggiungi articolo». */}
+            <span className="min-w-0 flex-1 sm:hidden">{t("Materiali del computo da portare qui")}</span>
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setGenera(true)}>{t("Genera i materiali")}</Button>
+          </div>
+        )}
+
         {scelti.length > 0 && (
-          <div id="selezione-articoli" className="sticky top-14 z-10 flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50/95 px-2.5 py-1.5 text-[13px] shadow-sm backdrop-blur dark:border-orange-800 dark:bg-orange-950/95 [&_button]:text-xs">
+          <div id="selezione-articoli" className="materiali-selezione flex flex-wrap items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50/95 px-2.5 py-1.5 text-[13px] shadow-sm backdrop-blur dark:border-orange-800 dark:bg-orange-950/95 [&_button]:text-xs">
             <strong className="mr-1 tabular-nums">{t(scelti.length === 1 ? "{n} selezionato" : "{n} selezionati", { n: scelti.length })}</strong>
             {sceltiDaCompletare.length > 0 && <span className="text-xs text-orange-800 dark:text-orange-300">{t("{n} con dati da completare", { n: sceltiDaCompletare.length })}</span>}
             {sceltiDaValidare.length > 0 && <span className="text-xs text-orange-800 dark:text-orange-300">{t("{n} con fase da validare", { n: sceltiDaValidare.length })}</span>}
@@ -1215,34 +1268,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                 </Button>
               </>
             )}
+            <SegnaArrivo ordini={attesi.filter((o) => o.articoli.some((id) => selezione.has(id)))} onApri={setArrivoOda} nomeFornitore={nomeFornitore} oggi={oggi} className="h-8" />
             <Button size="sm" variant="ghost" className="ml-auto h-8" onClick={() => setSelezione(new Set())}>{t("Annulla")}</Button>
-          </div>
-        )}
-
-        {permessi.canValidateBom && (
-          <RevisioneTecnico
-            revisione={revisioneTecnico(fasi.map((f) => ({ ...f, materiali: f.materiali.filter(eMateriale) })))}
-            inCorso={azioni.validaFasi.isPending}
-            onValida={(daValidare) => azioni.validaFasi.mutate(daValidare)}
-            onApriFase={(phaseId) => {
-              const f = fasi.find((x) => x.id === phaseId);
-              if (!f) return;
-              setFiltro("tutti");
-              setFiltroStato(null);
-              setVista("fasi"); setGruppo(phaseId); setCercaArticoli(""); setSelezione(new Set());
-              setAperte(new Map(aperte).set(phaseId, true));
-              requestAnimationFrame(() => document.querySelector(`tbody[aria-label="${CSS.escape(t("Fase {nome}", { nome: f.nome }))}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
-            }}
-          />
-        )}
-
-        {invitoGenera && fasi.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2 text-sm" role="note">
-            <Sparkles className="h-4 w-4 shrink-0 text-orange-800 dark:text-orange-300" aria-hidden />
-            <span className="min-w-0 flex-1 max-sm:hidden">{t("Il computo «{nome}» è letto, ma i suoi materiali non sono ancora nella commessa.", { nome: nomeComputo ?? "" })}</span>
-            {/* Telefono: una riga, e il bottone non pieno: l'azione principale della pagina è «Aggiungi articolo». */}
-            <span className="min-w-0 flex-1 sm:hidden">{t("Materiali del computo da portare qui")}</span>
-            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setGenera(true)}>{t("Genera i materiali")}</Button>
           </div>
         )}
 
@@ -1271,12 +1298,12 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border bg-card">
+          <div className="materiali-scorri overflow-x-auto rounded-xl border bg-card">
             <ColonneMateriali.Provider value={tab}>
-            <TabellaASchede className="block w-full text-sm lg:table">
+            <TabellaASchede className="block w-full text-sm sm:table">
               <caption className="sr-only">{vista === "fasi" ? t("Articoli della commessa per fase") : vista === "fornitori" ? t("Articoli della commessa per fornitore") : t("Articoli della commessa per disponibilità di magazzino")}</caption>
-              <thead className="hidden border-b bg-muted/30 text-xs text-muted-foreground lg:table-header-group">
-                <tr>{tab.teste("px-2 py-1.5 font-medium")}</tr>
+              <thead className="sticky top-0 z-20 hidden border-b text-xs text-muted-foreground sm:table-header-group">
+                <tr>{tab.teste("px-1.5 py-1.5 font-medium")}</tr>
               </thead>
               {vista === "fasi" ? visibili.map(({ f, chiave, righe, aperta }) => (
                 <SezioneFase
@@ -1308,13 +1335,15 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                   cambiaStatoDi={cambiaStatoDi}
                   posaDi={posaDi}
                   verificaDi={verificaDi}
+                  arrivoDi={arrivoDi}
+                  inRitardo={inRitardo}
                 />
               )) : gruppiInVista.map(g => {
                 const aperta = gruppoAperto(g.chiave);
                 const conteggioGruppo = contaStati(g.righe.map(m => infoStato(m).stato));
                 const daOrdinare = g.righe.filter(m => STATI_DA_ORDINARE.includes(infoStato(m).stato));
-                return <tbody key={g.chiave} aria-label={vista === "fornitori" ? t("Fornitore {nome}", { nome: g.nome }) : t("Magazzino {nome}", { nome: g.nome })} className="block border-t lg:table-row-group">
-                  <tr className="block bg-muted/35 lg:table-row"><td colSpan={colonne} className="px-3 py-2.5">
+                return <tbody key={g.chiave} aria-label={vista === "fornitori" ? t("Fornitore {nome}", { nome: g.nome }) : t("Magazzino {nome}", { nome: g.nome })} className="block border-t sm:table-row-group">
+                  <tr className="block bg-muted sm:table-row"><td colSpan={colonne} className="materiali-testa-fase px-3 py-1.5 max-sm:block">
                     <div className="flex flex-wrap items-center gap-2">
                       <Checkbox aria-label={t("Seleziona tutte le righe di {fase}", { fase: g.nome })} checked={g.righe.every(m => selezione.has(m.id))}
                         onCheckedChange={v => { const s = new Set(selezione); for (const m of g.righe) { if (v) s.add(m.id); else s.delete(m.id); } setSelezione(s); }} />
@@ -1324,7 +1353,7 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                         <span className="font-semibold">{g.nome}</span>
                       </button>
                       <BarraFase conteggio={conteggioGruppo} /><span className="text-xs tabular-nums text-muted-foreground">{t(g.righe.length === 1 ? "{n} materiale" : "{n} materiali", { n: g.righe.length })} · {riassuntoStati(conteggioGruppo, t)}</span>
-                      {puoComprare && daOrdinare.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs lg:sticky lg:right-3"
+                      {puoComprare && daOrdinare.length > 0 && <Button type="button" size="sm" variant="outline" className="ml-auto h-7 gap-1 text-xs sm:sticky sm:right-3"
                         onClick={() => { setSelezione(new Set(daOrdinare.map(m => m.id))); setAperte(new Map(aperte).set(g.chiave, true)); }}>
                         <ShoppingCart className="h-3.5 w-3.5" aria-hidden />{t("Ordina")}</Button>}
                     </div>
@@ -1337,7 +1366,8 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
                       modificabile={puoModificareMateriali(stato, permessi) && infoStato(m).stato === "da_ordinare"} tecnico={tecnico}
                       nomeFornitore={nomeFornitore(m.fornitore_id ?? m.supplier_id)} onQuantita={q => azioni.aggiornaMateriale.mutate({ id: m.id, tecnico, modifica: { quantity: q } })}
                       canViewCosts={canViewCosts} proposto={proposte.get(m.id)} azioni={azioniRiga(m)} oda={allegatoOdaDi(m)} onCambiaStato={cambiaStatoDi(m)}
-                      etichettaFase={<p className="text-xs text-muted-foreground">{fase?.nome ?? t("Senza fase")}</p>} posa={posaDi(m)} verifica={verificaDi(m)} />;
+                      etichettaFase={<p className="text-xs text-muted-foreground">{fase?.nome ?? t("Senza fase")}</p>} posa={posaDi(m)} verifica={verificaDi(m)}
+                      arrivo={arrivoDi(m)} inRitardo={inRitardo(m)} inSelezione={selezione.size > 0} />;
                   })}
                 </tbody>;
               })}
@@ -1479,6 +1509,15 @@ export function MaterialiPerFase({ orderId, orderCode, editor, silvio, generaIni
               </DialogContent>
             </Dialog>
           )}
+          {arrivoOda && <OdaArrivoMerceSheet key={arrivoOda} inline popup open odaId={arrivoOda} companyId={effectiveCompany?.id ?? ""} mostraDocumento={false}
+            // Nella finestra la bolla si carica lì dentro: basta dire che si può (stesso permesso di questo pulsante).
+            onOpenDdt={() => undefined}
+            onOpenChange={(v) => {
+              if (v) return;
+              setArrivoOda(null);
+              // La finestra rilegge l'ordine e il magazzino: qui si rileggono i materiali della commessa.
+              refreshMaterialQueries(qc);
+            }} />}
           {rientroDi && <RientroMagazzinoDialog orderId={orderId} riga={rientroDi} onClose={() => setRientroDi(null)} />}
         </Suspense>
       </div>

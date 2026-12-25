@@ -81179,5 +81179,9 @@ const dizionario: Dizionario = {
   "Già compresa": "Deja inclus",
   "Ore, mezzi e materiali del giorno": "Orele, vehiculele și materialele zilei",
   "Carico, scarico, mezzo, DDT e km": "Încărcare, descărcare, vehicul, aviz și km",
+  "Arrivato?": "A sosit?",
+  "Segna l'arrivo": "Marchează sosirea",
+  "Segna l'arrivo di {nome}": "Marchează sosirea pentru {nome}",
+  "Quale ordine è arrivato?": "Ce comandă a sosit?",
 };
 export default dizionario;

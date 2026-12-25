@@ -80897,5 +80897,9 @@ const dizionario: Dizionario = {
   "Già compresa": "Bereits enthalten",
   "Ore, mezzi e materiali del giorno": "Stunden, Fahrzeuge und Material des Tages",
   "Carico, scarico, mezzo, DDT e km": "Beladung, Entladung, Fahrzeug, Lieferschein und km",
+  "Arrivato?": "Angekommen?",
+  "Segna l'arrivo": "Wareneingang vermerken",
+  "Segna l'arrivo di {nome}": "Wareneingang von {nome} vermerken",
+  "Quale ordine è arrivato?": "Welche Bestellung ist angekommen?",
 };
 export default dizionario;

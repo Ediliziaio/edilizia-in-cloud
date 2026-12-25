@@ -80897,5 +80897,9 @@ const dizionario: Dizionario = {
   "Già compresa": "Already included",
   "Ore, mezzi e materiali del giorno": "Hours, vehicles and materials for the day",
   "Carico, scarico, mezzo, DDT e km": "Loading, unloading, vehicle, delivery note and km",
+  "Arrivato?": "Arrived?",
+  "Segna l'arrivo": "Mark as arrived",
+  "Segna l'arrivo di {nome}": "Mark {nome} as arrived",
+  "Quale ordine è arrivato?": "Which order has arrived?",
 };
 export default dizionario;

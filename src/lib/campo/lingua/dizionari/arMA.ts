@@ -80897,5 +80897,9 @@ const dizionario: Dizionario = {
   "Già compresa": "داخلة من قبل",
   "Ore, mezzi e materiali del giorno": "سوايع ومعدات ومواد ديال النهار",
   "Carico, scarico, mezzo, DDT e km": "شحن وتفريغ ومركبة وبون التسليم وكيلومترات",
+  "Arrivato?": "واش وصل؟",
+  "Segna l'arrivo": "سجّل الوصول",
+  "Segna l'arrivo di {nome}": "سجّل وصول {nome}",
+  "Quale ordine è arrivato?": "أي طلبية وصلات؟",
 };
 export default dizionario;

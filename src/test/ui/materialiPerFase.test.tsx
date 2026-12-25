@@ -1,5 +1,5 @@
 import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -14,6 +14,7 @@ const stato = vi.hoisted(() => ({
   richiediOfferta: vi.fn(),
   tabelle: {} as Record<string, unknown[]>,
   richieste: [] as unknown[],
+  copertura: [{}] as unknown[],
   proposte: new Map<string, unknown>(),
   applica: vi.fn(),
   aggiorna: vi.fn(),
@@ -40,6 +41,11 @@ vi.mock("@/components/orders/OrderItemsList", async (importOriginal) => {
   };
 });
 
+// La finestra di arrivo ha le sue prove (odaRicezioneAutonoma): qui conta quale ordine apre.
+vi.mock("@/components/warehouse/OdaArrivoMerceSheet", () => ({
+  OdaArrivoMerceSheet: (p: { odaId: string; onOpenChange: (v: boolean) => void }) => <button onClick={() => p.onOpenChange(false)}>{`arrivo ${p.odaId}`}</button>,
+}));
+
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda" }, user: { id: "utente" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => stato.permessi }));
 vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () => ({ suppliers: [{ id: "f1", name: "Elettroforniture Srl", is_active: true }, { id: "f2", name: "Fornitore Alternativo", is_active: true }] }) }));
@@ -47,7 +53,7 @@ vi.mock("@/hooks/useOperationalSuppliers", () => ({ useOperationalSuppliers: () 
 vi.mock("@/hooks/useMaterialiPerFase", () => {
   const muta = (fn = vi.fn()) => ({ mutate: fn, isPending: false });
   return {
-    useMaterialiPerFase: () => ({ fasi: stato.fasi, data: { copertura: [{}] }, isLoading: false, isError: false, refetch: vi.fn() }),
+    useMaterialiPerFase: () => ({ fasi: stato.fasi, data: { copertura: stato.copertura }, isLoading: false, isError: false, refetch: vi.fn() }),
     useAzioniMateriali: () => ({
       cambiaStato: muta(stato.cambia), validaFasi: muta(), aggiornaMateriale: muta(stato.quantita), spostaInFase: muta(), assegnaFornitore: muta(),
       richiediOfferta: muta(stato.richiediOfferta), creaOrdini: muta(stato.creaOrdini), elimina: muta(), allineaUnita: muta(stato.allinea), modificaMultipla: muta(stato.modificaMultipla),
@@ -282,6 +288,48 @@ describe("Materiali per fase nella commessa", () => {
     await disegna();
     expect(screen.queryByText(/DEMO HISTORY/)).not.toBeInTheDocument();
     expect(screen.getByText("Scatola da incasso 503")).toBeInTheDocument();
+  });
+
+  describe("segnare l'arrivo dalla scheda", () => {
+    const riga = (item: string, oda: string, status: string, consegna: string) => ({ id: `${oda}-${item}`, order_item_id: item, quantity: 10, quantity_received: 0,
+      purchase_orders: { id: oda, oda_number: oda.toUpperCase(), status, supplier_id: "f1", expected_delivery_date: consegna } });
+    const ordinato = (oda: string, arrivo: string) => ({ stato: "ordinato", dettaglio: null as string | null, unitaDaVerificare: null as null, allineaA: null as string | null,
+      ordini: [{ numero: oda, stato: "confermato", data: "2026-01-02", arrivo, arrivato: false }] });
+    beforeEach(() => {
+      stato.fasi = [{ id: "fase-el", nome: "Impianto elettrico", posizione: 1, validazione: null, materiali: [
+        materiale("a", { status: "ordinato", scala: ordinato("ODA-A", "2020-01-10") }),
+        materiale("b", { status: "ordinato", scala: ordinato("ODA-B", "2099-01-10") }),
+        materiale("c"),
+      ] }];
+      stato.copertura = [riga("a", "oda-a", "confermato", "2020-01-10"), riga("b", "oda-b", "inviato", "2099-01-10"), riga("c", "oda-c", "bozza", "2099-01-10")];
+    });
+    afterEach(() => { stato.copertura = [{}]; });
+
+    it("dalla riga apre l'arrivo del suo ordine, dall'alto fa scegliere quale", async () => {
+      await disegna();
+      expect(screen.queryByRole("button", { name: "Segna l'arrivo di Materiale c" })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Segna l'arrivo di Materiale b" }));
+      fireEvent.click(await screen.findByRole("button", { name: "arrivo oda-b" }));
+      expect(screen.queryByRole("button", { name: "arrivo oda-b" })).not.toBeInTheDocument();
+      fireEvent.keyDown(screen.getByRole("button", { name: "Segna l'arrivo (2)" }), { key: "Enter" });
+      fireEvent.click(await screen.findByRole("menuitem", { name: /ODA-A.*Elettroforniture Srl · 1 materiale/ }));
+      expect(await screen.findByRole("button", { name: "arrivo oda-a" })).toBeInTheDocument();
+    });
+
+    it("chi guarda soltanto non segna niente", async () => {
+      stato.permessi = { ...stato.permessi, canEditOrders: false };
+      await disegna();
+      expect(screen.queryByRole("button", { name: /Segna l'arrivo/ })).not.toBeInTheDocument();
+    });
+
+    it("«In ritardo» filtra ciò che doveva essere già qui", async () => {
+      await disegna();
+      const filtri = screen.getByRole("group", { name: "Filtra per stato" });
+      fireEvent.click(within(filtri).getByRole("button", { name: "In ritardo 1" }));
+      expect(screen.getByText("Materiale a")).toBeInTheDocument();
+      expect(screen.queryByText("Materiale b")).not.toBeInTheDocument();
+      expect(screen.getByText(/· in ritardo/)).toBeInTheDocument();
+    });
   });
 
   it("commessa senza materiali: spiega cosa fare e offre la generazione", async () => {

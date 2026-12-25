@@ -80897,5 +80897,9 @@ const dizionario: Dizionario = {
   "Già compresa": "Ya incluido",
   "Ore, mezzi e materiali del giorno": "Horas, vehículos y materiales del día",
   "Carico, scarico, mezzo, DDT e km": "Carga, descarga, vehículo, albarán y km",
+  "Arrivato?": "¿Ha llegado?",
+  "Segna l'arrivo": "Marcar la llegada",
+  "Segna l'arrivo di {nome}": "Marcar la llegada de {nome}",
+  "Quale ordine è arrivato?": "¿Qué pedido ha llegado?",
 };
 export default dizionario;

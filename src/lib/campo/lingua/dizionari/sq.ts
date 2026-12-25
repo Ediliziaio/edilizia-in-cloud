@@ -81159,5 +81159,9 @@ const dizionario: Dizionario = {
   "Già compresa": "Tashmë e përfshirë",
   "Ore, mezzi e materiali del giorno": "Orët, mjetet dhe materialet e ditës",
   "Carico, scarico, mezzo, DDT e km": "Ngarkim, shkarkim, mjet, fletëdërgesë dhe km",
+  "Arrivato?": "Mbërriti?",
+  "Segna l'arrivo": "Shëno mbërritjen",
+  "Segna l'arrivo di {nome}": "Shëno mbërritjen e {nome}",
+  "Quale ordine è arrivato?": "Cila porosi ka mbërritur?",
 };
 export default dizionario;
