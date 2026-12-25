@@ -8,6 +8,7 @@ import { Link } from "react-router-dom";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { AlertTriangle, ImageIcon, RefreshCw, Loader2, TrendingUp, type LucideIcon } from "lucide-react";
 
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
@@ -31,6 +32,8 @@ const eur4 = (v: number) =>
     currency: "EUR",
     minimumFractionDigits: 4,
     maximumFractionDigits: 4, useGrouping: "always" }).format(v || 0);
+/** Percentuale all'italiana; senza ricavo non esiste. */
+const pct = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? "—" : `${v.toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 const num = (v: number) =>
   new Intl.NumberFormat("it-IT").format(v || 0);
 
@@ -122,35 +125,31 @@ export function RenderEconomicsTab() {
   return (
     <>
       {hasError && (
-        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>Errore caricamento economics:{" "}
-            {(globalQ.error as Error | null)?.message ||
-              (companiesQ.error as Error | null)?.message ||
-              "errore sconosciuto"}</span>
-        </p>
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isFetching} onClick={refetch}>Riprova</Button>}>
+          {totals && companiesQ.data ? "Aggiornamento non riuscito: sono gli ultimi dati letti." : "I costi dei render non sono stati letti del tutto: i numeri mancanti sono segnati con «—»."}
+        </Avviso>
       )}
 
       <NumeriPagina titolo="Render" icona={ImageIcon} inAttesa={isLoading} destra={periodo} numeri={[
-        { nome: "Fatti", valore: num(totalRenders) },
-        { nome: "Costo", valore: eur(totals?.total_cost ?? 0), spiega: "Costo reale delle API" },
-        { nome: "Ricavo", valore: eur(totals?.total_revenue ?? 0), spiega: "Ricavo del credito consumato" },
-        { nome: "Margine", valore: <>{eur(totals?.total_margin ?? 0)} <span className="text-xs font-medium">{(totals?.margin_pct ?? 0).toFixed(1)}%</span></>, tono: (totals?.total_margin ?? 0) < 0 ? "critico" : undefined },
-        { nome: "Costo l'uno", valore: eur4(avgCostPerRender) },
-        { nome: "Ricavo l'uno", valore: eur4(avgRevenuePerRender) },
-        { nome: "Margine l'uno", valore: eur4(avgMarginPerRender), tono: avgMarginPerRender < 0 ? "critico" : undefined },
-        { nome: "Aziende negative", valore: num(negativeCount), tono: negativeCount > 0 ? "critico" : undefined },
+        { nome: "Fatti", valore: totals ? num(totalRenders) : "—" },
+        { nome: "Costo", valore: totals ? eur(totals.total_cost) : "—", spiega: "Quanto paghiamo noi ai fornitori" },
+        { nome: "Ricavo", valore: totals ? eur(totals.total_revenue) : "—", spiega: "Il credito render consumato dalle aziende, al prezzo a cui l'hanno comprato" },
+        { nome: "Margine", valore: totals ? eur(totals.total_margin) : "—", dettaglio: totals && totals.total_revenue > 0 ? pct(totals.margin_pct) : undefined, tono: (totals?.total_margin ?? 0) < 0 ? "critico" : undefined },
+        { nome: "Costo l'uno", valore: totalRenders > 0 ? eur4(avgCostPerRender) : "—" },
+        { nome: "Ricavo l'uno", valore: totalRenders > 0 ? eur4(avgRevenuePerRender) : "—" },
+        { nome: "Margine l'uno", valore: totalRenders > 0 ? eur4(avgMarginPerRender) : "—", tono: avgMarginPerRender < 0 ? "critico" : undefined },
+        { nome: "In perdita", valore: globalQ.data ? num(negativeCount) : "—", spiega: "Aziende i cui render ci costano più di quanto pagano", tono: negativeCount > 0 ? "critico" : undefined },
       ]} />
 
       {!isLoading && negativeCount > 0 && (
         <p role="status" className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
           <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />
-          <span><b>{negativeCount}</b>{negativeCount === 1 ? " azienda" : " aziende"} con margine negativo nel periodo. Incidenza: <b>{negativeShare.toFixed(1)}%</b>. Rivedi pricing o fallback provider.</span>
+          <span><b>{negativeCount}</b>{negativeCount === 1 ? " azienda costa" : " aziende costano"} più di quanto {negativeCount === 1 ? "paga" : "pagano"} per i render{companies.length > 0 && <> ({pct(negativeShare)} di chi li usa)</>}. Sono in cima all'elenco qui sotto.</span>
         </p>
       )}
       {!isLoading && totalRenders > 0 && negativeCount === 0 && (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <TrendingUp className="h-4 w-4 shrink-0 text-emerald-600" />Tutte le aziende con attività render nel periodo hanno margine non negativo.
+          <TrendingUp className="h-4 w-4 shrink-0 text-emerald-600" />Nessuna azienda in perdita sui render in questo periodo.
         </p>
       )}
 
@@ -173,7 +172,8 @@ export function RenderEconomicsTab() {
               <YAxis
                 tick={{ fontSize: 11 }}
                 stroke="hsl(var(--muted-foreground))"
-                tickFormatter={(v: number) => `€${v.toFixed(2)}`}
+                tickFormatter={(v: number) => eur(v)}
+                width={64}
               />
               <Tooltip
                 formatter={(v: number) => eur4(v)}
@@ -229,7 +229,7 @@ export function RenderEconomicsTab() {
                 </TableHeader>
                 <TableBody>
                   {providers.map((p) => {
-                    const pct = p.revenue_total > 0 ? (p.margin_total / p.revenue_total) * 100 : 0;
+                    const quota = p.revenue_total > 0 ? (p.margin_total / p.revenue_total) * 100 : null;
                     return (
                       <TableRow key={p.provider} className="whitespace-nowrap">
                         <TableCell className="font-medium capitalize">{p.provider}</TableCell>
@@ -237,7 +237,7 @@ export function RenderEconomicsTab() {
                         <TableCell className="text-right tabular-nums">{eur(p.cost_total)}</TableCell>
                         <TableCell className="text-right tabular-nums">{eur(p.revenue_total)}</TableCell>
                         <TableCell className={cn("text-right tabular-nums", tintaMargine(p.margin_total))}>{eur(p.margin_total)}</TableCell>
-                        <TableCell className={cn("text-right tabular-nums", pct < 0 && "text-destructive")}>{pct.toFixed(1)}%</TableCell>
+                        <TableCell className={cn("text-right tabular-nums", quota != null && quota < 0 && "text-destructive")}>{pct(quota)}</TableCell>
                       </TableRow>
                     );
                   })}
@@ -247,11 +247,11 @@ export function RenderEconomicsTab() {
           )}
 
           <div className="grid gap-3 md:grid-cols-3">
-            <MiniList title="Top 5 per volume" icon={ImageIcon} empty="Nessun dato nel periodo."
+            <MiniList title="Chi ne fa di più" icon={ImageIcon} empty="Nessun dato nel periodo."
               rows={topVol.map((c) => ({ company_id: c.company_id, company_name: c.company_name, value: num(c.renders_count) }))} />
-            <MiniList title="Top 5 per margine" icon={TrendingUp} empty="Nessun dato nel periodo."
+            <MiniList title="Chi rende di più" icon={TrendingUp} empty="Nessun dato nel periodo."
               rows={topMargin.map((c) => ({ company_id: c.company_id, company_name: c.company_name, value: eur(c.margin_eur), margine: c.margin_eur }))} />
-            <MiniList title="Peggiori per margine" icon={AlertTriangle} empty="Nessuna azienda con margine negativo."
+            <MiniList title="Chi rende di meno" icon={AlertTriangle} empty="Nessuna azienda con margine negativo."
               rows={botMargin.map((c) => ({ company_id: c.company_id, company_name: c.company_name, value: eur(c.margin_eur), margine: c.margin_eur }))} />
           </div>
 
@@ -259,7 +259,7 @@ export function RenderEconomicsTab() {
             <h2 className="border-b px-3 py-2 text-sm font-semibold" title="Ordinato per margine crescente: in cima chi va guardato prima">
               Dettaglio per azienda{companies.length > 0 && <span className="font-normal text-muted-foreground"> · {companies.length} aziende, dal margine peggiore</span>}
             </h2>
-            {companies.length === 0 ? <StatoVuoto icona={ImageIcon} titolo="Nessuna attività render nel periodo selezionato." /> : (
+            {!companiesQ.data ? <p className="px-3 py-6 text-center text-sm text-muted-foreground">Elenco non disponibile.</p> : companies.length === 0 ? <StatoVuoto icona={ImageIcon} titolo="Nessun render in questo periodo" /> : (
               <Table>
                 <TableHeader>
                   <TableRow className="whitespace-nowrap">
@@ -269,7 +269,7 @@ export function RenderEconomicsTab() {
                     <TableHead className="text-right">Ricavo</TableHead>
                     <TableHead className="text-right">Margine</TableHead>
                     <TableHead className="text-right">Margine %</TableHead>
-                    <TableHead className="text-right">Costo/render</TableHead>
+                    <TableHead className="text-right">Costo l'uno</TableHead>
                     <TableHead>Ultima attività</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -281,7 +281,7 @@ export function RenderEconomicsTab() {
                       <TableCell className="text-right tabular-nums">{eur(c.cost_total_eur)}</TableCell>
                       <TableCell className="text-right tabular-nums">{eur(c.revenue_total_eur)}</TableCell>
                       <TableCell className={cn("text-right tabular-nums", tintaMargine(c.margin_total_eur))}>{eur(c.margin_total_eur)}</TableCell>
-                      <TableCell className={cn("text-right tabular-nums", c.margin_pct < 0 && "text-destructive")}>{c.margin_pct.toFixed(1)}%</TableCell>
+                      <TableCell className={cn("text-right tabular-nums", c.margin_pct < 0 && "text-destructive")}>{c.revenue_total_eur > 0 ? pct(c.margin_pct) : "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{eur4(c.avg_cost_per_render)}</TableCell>
                       <TableCell>{c.last_activity ? format(new Date(c.last_activity), "dd MMM HH:mm", { locale: it }) : "—"}</TableCell>
                     </TableRow>

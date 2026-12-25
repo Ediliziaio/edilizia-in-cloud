@@ -19,6 +19,11 @@ import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { useAndamentoCanoni } from "@/hooks/superadmin/useAndamentoCanoni";
+import { useConfrontoRicavi, useDaIncassare, variazioneSu } from "@/hooks/superadmin/useConfrontoRicavi";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { formatInsolutiEuro } from "@/lib/adminInsoluti";
+import { formatDateIt } from "@/lib/formatters";
 import { incassatoNelMese, type Pagamento } from "@/components/admin/settings/contiServizi";
 import { getAdminRevenueBreakdown, isRevenueEligibleCompany, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
 
@@ -133,11 +138,17 @@ export default function AdminFatturatoHub() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { permissions } = useSuperAdminPermissions();
-  const { data: snapshot, isLoading, refetch, isFetching } = useFatturatoSnapshot();
+  const { data: snapshot, isLoading, isError, refetch, isFetching } = useFatturatoSnapshot();
+  const { data: andamento } = useAndamentoCanoni(permissions.billing_read);
+  const { data: prima } = useConfrontoRicavi(permissions.billing_read);
+  const insoluti = useDaIncassare(permissions.billing_read);
   const queryClient = useQueryClient();
   // «Aggiorna» ricarica il riepilogo e anche i dati del tab Ricavi sotto.
   const aggiorna = () => {
     void refetch();
+    void queryClient.invalidateQueries({ queryKey: ["admin-fatturato-snapshot", "mese-scorso"] });
+    void queryClient.invalidateQueries({ queryKey: ["admin-andamento-canoni"] });
+    void insoluti.refetch();
     void queryClient.invalidateQueries({ queryKey: ["admin-revenue-dashboard"] });
     void queryClient.invalidateQueries({ queryKey: ["admin", "mrr-snapshots"] });
     void queryClient.invalidateQueries({ queryKey: ["admin", "servizi-fatturato"] });
@@ -152,7 +163,7 @@ export default function AdminFatturatoHub() {
       label: "Ricavi",
       icon: LineChartIcon,
       show: permissions.billing_read,
-      description: "KPI ARR, MRR, churn",
+      description: "Quanto entra ogni mese dagli abbonamenti",
     },
     {
       id: "servizi" as const,
@@ -166,28 +177,28 @@ export default function AdminFatturatoHub() {
       label: "Piani",
       icon: CreditCard,
       show: permissions.can_manage_plans,
-      description: "Catalogo piani e pricing",
+      description: "Piani e prezzi",
     },
     {
       id: "fatture" as const,
       label: "Fatture",
       icon: FileText,
       show: permissions.billing_read,
-      description: "Storico fatture emesse",
+      description: "Abbonamenti e ricariche pagate dalle aziende",
     },
     {
       id: "promo" as const,
       label: "Promo",
       icon: Ticket,
       show: permissions.billing_write,
-      description: "Codici sconto e campagne",
+      description: "Codici sconto",
     },
     {
       id: "dunning" as const,
       label: "Recupero pagamenti",
       icon: Settings2,
       show: permissions.billing_write,
-      description: "Recupero crediti & solleciti",
+      description: "Solleciti a chi non ha pagato",
     },
   ].filter((t) => t.show);
 
@@ -207,10 +218,16 @@ export default function AdminFatturatoHub() {
     );
   };
 
-  const canale = (nome: string, icona: typeof CreditCard, valore: number | null | undefined, spiega: string) => ({
-    nome, icona, valore: valore == null ? "n.d." : fmtCurrency(valore),
-    spiega: valore == null && !isLoading ? "Dati non disponibili" : spiega,
+  // Un numero non letto è «—», mai zero. Il confronto è col mese scorso alla stessa data.
+  const canale = (nome: string, icona: typeof CreditCard, valore: number | null | undefined, spiega: string, scorso?: number | null) => ({
+    nome, icona, valore: valore == null ? "—" : fmtCurrency(valore),
+    spiega: valore == null && !isLoading ? "Dato non disponibile: la lettura non è riuscita"
+      : scorso == null ? spiega : `${spiega}. Il mese scorso alla stessa data: ${fmtCurrency(scorso)}`,
+    variazione: variazioneSu(valore, scorso),
   });
+  const cresce = andamento && !isError ? { testo: `${andamento.canone > 0 ? "+" : ""}${fmtCurrency(andamento.canone)}`, su: andamento.canone >= 0 } : undefined;
+  const paganti = andamento ? ` · in un mese (dal ${formatDateIt(andamento.dal)}, a prezzi di listino) ${andamento.paganti > 0 ? "+" : ""}${andamento.paganti} paganti` : " · confronto col mese scorso non ancora disponibile";
+  const oppure = (v: string | undefined) => v ?? "—";
 
   return (
     <PaginaAzienda titolo="Fatturato" icona={Wallet}
@@ -221,27 +238,38 @@ export default function AdminFatturatoHub() {
       schede={{ label: "Sezioni fatturato", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as FatturatoTab) }}>
       <TabsContent value={activeTab} className="mt-0 space-y-3">
         {/* Ricavi per canale: sempre in vista, un numero per fonte di incasso. Ognuno porta alla sezione che lo spiega. */}
+        {isError && (
+          <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isFetching} onClick={() => void refetch()}>Riprova</Button>}>
+            {snapshot ? "Aggiornamento non riuscito: sono gli ultimi numeri letti." : "I ricavi non sono stati letti: i numeri mancanti sono segnati con «—»."}
+          </Avviso>
+        )}
         <NumeriPagina titolo="Ricavi per canale" inAttesa={isLoading} numeri={[
-          { ...canale("Abbonamenti", CreditCard, snapshot?.mrr, `Al mese · ${snapshot?.payingCount ?? 0} aziende paganti`), onClick: activeTab === "revenue" ? undefined : () => handleTabChange("revenue") },
-          { ...canale("Servizi", PackageIcon, snapshot?.serviziMese, "Incassato questo mese"), onClick: tabs.some((t) => t.id === "servizi") && activeTab !== "servizi" ? () => handleTabChange("servizi") : undefined },
-          { ...canale("Add-on", Ticket, snapshot?.addonMese, "SMS, WhatsApp ed email, questo mese"), to: "/admin/fatturato?vista=servizi-extra" },
-          { ...canale("Render e AI", Sparkles, snapshot?.renderAiMese, "Consumi pagati questo mese"), to: "/admin/fatturato?vista=servizi-extra" },
+          { ...canale("Abbonamenti", CreditCard, snapshot?.mrr, `Canoni al mese, dai piani delle aziende paganti (${oppure(snapshot?.payingCount.toString())})${paganti}`), dettaglio: "al mese", variazione: cresce, onClick: activeTab === "revenue" ? undefined : () => handleTabChange("revenue") },
+          { ...canale("Servizi", PackageIcon, snapshot?.serviziMese, "Incassato questo mese dai clienti dei servizi, dai pagamenti registrati", prima?.servizi), onClick: tabs.some((t) => t.id === "servizi") && activeTab !== "servizi" ? () => handleTabChange("servizi") : undefined },
+          { ...canale("Add-on", Ticket, snapshot?.addonMese, "SMS, WhatsApp ed email pagati questo mese dalle aziende", prima?.addon), to: "/admin/fatturato?vista=servizi-extra" },
+          { ...canale("Render e AI", Sparkles, snapshot?.renderAiMese, "Consumi di render e AI pagati questo mese dalle aziende", prima?.renderAi), to: "/admin/fatturato?vista=servizi-extra" },
+          {
+            nome: "Da incassare", icona: AlertCircle, to: "/admin/insoluti",
+            valore: insoluti.isPending ? "…" : insoluti.isError ? "—" : formatInsolutiEuro(insoluti.data.cents),
+            spiega: insoluti.isError ? "Dato non disponibile: la lettura non è riuscita" : `Fatture di abbonamento non pagate${insoluti.data ? `: ${insoluti.data.aziende} ${insoluti.data.aziende === 1 ? "azienda" : "aziende"}` : ""}. Apre Insoluti`,
+            tono: insoluti.data && insoluti.data.cents > 0 ? "critico" as const : undefined,
+          },
         ]} />
 
-        {/* Solo in Ricavi: le altre sezioni hanno i loro numeri. */}
-        {activeTab === "revenue" && (
+        {/* Solo in Ricavi, e solo nella prima vista: nelle altre spingerebbe in basso quello che si è aperto. */}
+        {activeTab === "revenue" && !searchParams.get("vista") && (
           <section aria-label="Andamento dei ricavi ricorrenti" className="rounded-xl border bg-card p-3">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
-              <h2 className="text-sm font-semibold text-foreground" title="Storico mensile disponibile, fino a 12 mesi">MRR per mese</h2>
-              {[["#3b82f6", "Stripe"], ["#f97316", "Interno"], ["#64748b", "Aziende"]].map(([colore, nome]) => (
+              <h2 className="text-sm font-semibold text-foreground" title="Ultima rilevazione di ogni mese, fino a 12 mesi">Canoni per mese</h2>
+              {[["#3b82f6", "Stripe"], ["#f97316", "Dai piani"], ["#64748b", "Aziende su Stripe"]].map(([colore, nome]) => (
                 <span key={nome} className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-full dark:ring-1 dark:ring-white/40" style={{ background: colore }} />{nome}</span>
               ))}
               <dl className="flex flex-wrap gap-x-5 gap-y-1 sm:ml-auto">
                 {[
-                  { nome: "ARR", valore: fmtCurrency(snapshot?.arr ?? 0), spiega: "MRR × 12 mesi" },
-                  { nome: "Ricavo medio", valore: fmtCurrency(snapshot?.arpu ?? 0), spiega: "Al mese per azienda pagante" },
-                  { nome: "Aziende con accesso", valore: `${snapshot?.accessActiveCompanies ?? 0} / ${snapshot?.totalCompanies ?? 0}`, spiega: `Con accesso / registrate · ${Math.max(0, (snapshot?.accessActiveCompanies ?? 0) - (snapshot?.payingCount ?? 0))} non pagano` },
-                  { nome: "MRR escluso", valore: fmtCurrency(snapshot?.excludedMrr ?? 0), spiega: "Listino delle aziende che non pagano" },
+                  { nome: "In un anno", valore: oppure(snapshot && fmtCurrency(snapshot.arr)), spiega: "Canoni di adesso × 12 mesi (ARR)" },
+                  { nome: "Ricavo medio", valore: oppure(snapshot && fmtCurrency(snapshot.arpu)), spiega: "Al mese per azienda pagante" },
+                  { nome: "Aziende con accesso", valore: oppure(snapshot && `${snapshot.accessActiveCompanies} su ${snapshot.totalCompanies}`), spiega: snapshot ? `Con accesso su registrate · ${Math.max(0, snapshot.accessActiveCompanies - snapshot.payingCount)} non pagano` : undefined },
+                  { nome: "Non pagato", valore: oppure(snapshot && fmtCurrency(snapshot.excludedMrr)), spiega: "Prezzo di listino delle aziende con accesso che non pagano: non è nei ricavi" },
                 ].map(({ nome, valore, spiega }) => (
                   <div key={nome} title={spiega} className="flex items-baseline gap-1.5"><dt>{nome}</dt><dd className="font-semibold tabular-nums text-foreground">{isLoading ? "…" : valore}</dd></div>
                 ))}
@@ -254,17 +282,16 @@ export default function AdminFatturatoHub() {
                   <Skeleton key={index} className="flex-1 rounded-t-md" style={{ height }} />
                 ))}
               </div>
+            ) : isError && !snapshot ? (
+              <p className="grid h-full place-items-center text-sm text-muted-foreground">Andamento non disponibile</p>
             ) : snapshot?.chartError ? (
               <div className="grid h-full place-items-center text-center">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Storico MRR non caricato</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Errore nel leggere <code className="rounded bg-muted px-1 text-[10px]">mrr_snapshots</code>.
-                  </p>
+                  <p className="text-sm font-medium text-foreground">Andamento non caricato</p>
                   <button
                     type="button"
                     onClick={() => void refetch()}
-                    className="mt-2 text-xs font-medium text-blue-600 underline underline-offset-2"
+                    className="mt-2 text-xs font-medium underline underline-offset-2"
                   >
                     {isFetching ? "Ricarico…" : "Riprova"}
                   </button>
@@ -273,16 +300,16 @@ export default function AdminFatturatoHub() {
             ) : (snapshot?.chart.length ?? 0) === 0 ? (
               <div className="grid h-full place-items-center text-center">
                 <div>
-                  <p className="text-sm font-medium text-foreground">Nessun snapshot MRR disponibile</p>
+                  <p className="text-sm font-medium text-foreground">Ancora nessuna rilevazione</p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Il cron giornaliero popolerà <code className="rounded bg-muted px-1 text-[10px]">mrr_snapshots</code> entro 24h.
+                    I canoni si rilevano una volta al giorno: la prima arriva entro domani.
                   </p>
                 </div>
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={snapshot?.chart ?? []} margin={{ top: 8, right: 2, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#edf2f7" />
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="mese" tickLine={false} axisLine={false} fontSize={11} stroke="#64748b" />
                   <YAxis
                     yAxisId="money"
@@ -309,10 +336,10 @@ export default function AdminFatturatoHub() {
                       boxShadow: "0 12px 30px rgba(15, 23, 42, 0.12)",
                     }}
                     formatter={(value, name) => {
-                      if (name === "aziende") return [Number(value).toLocaleString("it-IT"), "Aziende"];
+                      if (name === "aziende") return [Number(value).toLocaleString("it-IT"), "Aziende su Stripe"];
                       return [
                         Number(value).toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }),
-                        name === "mrrStripe" ? "MRR Stripe" : "MRR Interno",
+                        name === "mrrStripe" ? "Canoni su Stripe" : "Canoni dai piani",
                       ];
                     }}
                   />

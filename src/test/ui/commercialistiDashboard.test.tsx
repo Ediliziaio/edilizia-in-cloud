@@ -61,7 +61,7 @@ afterEach(() => {
 describe("Commercialisti", () => {
   it("conta una sola volta l'azienda delegata da più studi e combina ricerca e inviti", async () => {
     apri();
-    const kpi = (await screen.findByText("Aziende delegate")).parentElement;
+    const kpi = (await screen.findByText("Aziende delegate")).closest(".dato-nome")?.parentElement;
     expect(kpi?.textContent).toMatch(/^Aziende delegate 1Con delega attiva/);
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca studi e aziende" }), { target: { value: "Impresa Alfa" } });
     // Le righe compatte del telefono sono nella pagina insieme alla tabella: qui si guarda la tabella.

@@ -7,7 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { toast } from "sonner";
 import { Plus, Copy, Loader2, Ticket } from "lucide-react";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
@@ -57,7 +62,7 @@ export default function PromoCodes() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<PromoCodeForm>(emptyForm);
 
-  const { data: codes = [], isLoading } = useQuery<PromoCode[]>({
+  const { data: codes = [], isLoading, isError, refetch } = useQuery<PromoCode[]>({
     queryKey: ['promo-codes'],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -69,6 +74,9 @@ export default function PromoCodes() {
     },
     enabled: permissions.billing_write,
   });
+
+  const [daCambiare, setDaCambiare] = useState<PromoCode | null>(null);
+  const valoreValido = form.discount_value > 0 && (form.discount_type === 'fixed' || form.discount_value <= 100);
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -114,7 +122,8 @@ export default function PromoCodes() {
 
   if (!permissions.billing_write) return <AccessDenied />;
 
-  const sconto = (c: PromoCode) => (c.discount_type === 'percentage' ? `${c.discount_value}%` : `${c.discount_value} €`);
+  const sconto = (c: PromoCode) => (c.discount_type === 'percentage' ? `${c.discount_value.toLocaleString('it-IT')}%` : c.discount_value.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' }));
+  const inizio = (c: PromoCode) => (c.valid_from ? format(new Date(c.valid_from), 'dd/MM/yyyy', { locale: it }) : '—');
   const scadenza = (c: PromoCode) => (c.valid_until ? format(new Date(c.valid_until), 'dd/MM/yyyy', { locale: it }) : null);
   const copia = (c: PromoCode) => (
     <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={`Copia codice ${c.code}`}
@@ -123,23 +132,27 @@ export default function PromoCodes() {
     </Button>
   );
   const interruttore = (c: PromoCode) => (
-    <Switch aria-label={c.is_active ? 'Disattiva codice' : 'Attiva codice'} checked={c.is_active} onCheckedChange={(v) => toggleMutation.mutate({ id: c.id, is_active: v })} />
+    <Switch aria-label={`${c.is_active ? 'Spegni' : 'Accendi'} ${c.code}`} checked={c.is_active} disabled={toggleMutation.isPending} onCheckedChange={() => setDaCambiare(c)} />
   );
   const sezioni = ([['Utilizzabili', gruppi.usabili], ['Spenti, scaduti o esauriti', gruppi.chiusi]] as const).filter(([, lista]) => lista.length > 0);
 
   return (
     <>
       <ComandiPagina nuovo={{ etichetta: 'Nuovo codice', breve: 'Codice', onClick: () => setOpen(true) }} />
-      <NumeriPagina titolo="Codici promo" icona={Ticket} inAttesa={isLoading} numeri={[
+      <NumeriPagina titolo="Codici promo" icona={Ticket} inAttesa={isLoading} errore={isError} numeri={[
         { nome: 'Utilizzabili', valore: gruppi.usabili.length },
         { nome: 'Spenti o scaduti', valore: gruppi.chiusi.length },
         { nome: 'Utilizzi totali', valore: codes.reduce((t, c) => t + (c.uses_count ?? 0), 0) },
         { nome: 'In scadenza', valore: inScadenza, dettaglio: 'entro 14 giorni', tono: inScadenza ? 'attenzione' : undefined },
       ]} />
 
+      <Avviso>Questi codici non vengono ancora scontati al pagamento: oggi funzionano solo i codici creati direttamente su Stripe. Prima di darne uno a un cliente, crealo anche lì.</Avviso>
+
       <Card className="overflow-hidden"><CardContent className="p-0">
         {isLoading ? (
           <div className="py-8"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>
+        ) : isError ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm text-destructive">I codici non sono stati letti.<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button></div>
         ) : codes.length === 0 ? (
           <StatoVuoto icona={Ticket} titolo="Nessun codice promo" testo="Un codice dà uno sconto in percentuale o in euro sull'abbonamento. Puoi limitarne gli utilizzi e la scadenza."
             azione={<Button variant="outline" size="sm" onClick={() => setOpen(true)}><Plus className="mr-1 h-4 w-4" /> Crea il primo codice</Button>} />
@@ -156,7 +169,7 @@ export default function PromoCodes() {
                           <p className="truncate text-sm font-semibold">{c.code}</p>
                           {c.description && <p className="truncate text-xs text-muted-foreground">{c.description}</p>}
                           <p className="text-xs text-muted-foreground">
-                            {sconto(c)} · {c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''} usi{c.valid_until ? ` · fino al ${scadenza(c)}` : ''}
+                            {sconto(c)} · {c.uses_count}{c.max_uses ? `/${c.max_uses}` : ''} usi{c.valid_until ? ` · dal ${inizio(c)} al ${scadenza(c)}` : ` · dal ${inizio(c)}`}
                           </p>
                         </div>
                         {copia(c)}{interruttore(c)}
@@ -174,13 +187,15 @@ export default function PromoCodes() {
                   <TableHead className="text-right">Sconto</TableHead>
                   <TableHead className="text-right">Utilizzi</TableHead>
                   <TableHead className="text-right">Massimo</TableHead>
-                  <TableHead>Scadenza</TableHead>
+                  <TableHead>Per chi</TableHead>
+                  <TableHead>Dal</TableHead>
+                  <TableHead>Fino al</TableHead>
                   <TableHead>Attivo</TableHead>
                 </TableRow>
               </TableHeader>
               {sezioni.map(([titolo, lista]) => (
                 <TableBody key={titolo}>
-                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={7} className="py-1.5 text-xs font-semibold">{titolo} · {lista.length}</TableCell></TableRow>
+                  <TableRow className="bg-muted/40 hover:bg-muted/40"><TableCell colSpan={9} className="py-1.5 text-xs font-semibold">{titolo} · {lista.length}</TableCell></TableRow>
                   {lista.map((c) => (
                     <TableRow key={c.id} className="whitespace-nowrap">
                       <TableCell className="py-1.5"><span className="flex items-center gap-1 font-semibold">{c.code}{copia(c)}</span></TableCell>
@@ -188,6 +203,8 @@ export default function PromoCodes() {
                       <TableCell className="text-right font-medium tabular-nums">{sconto(c)}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.uses_count}</TableCell>
                       <TableCell className="text-right tabular-nums">{c.max_uses ?? 'illimitato'}</TableCell>
+                      <TableCell>Chi si abbona</TableCell>
+                      <TableCell>{inizio(c)}</TableCell>
                       <TableCell>{scadenza(c) ?? <span className="text-muted-foreground">senza scadenza</span>}</TableCell>
                       <TableCell>{interruttore(c)}</TableCell>
                     </TableRow>
@@ -202,88 +219,64 @@ export default function PromoCodes() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>Nuovo Codice Promo</DialogTitle>
+            <DialogTitle>Nuovo codice promo</DialogTitle>
+            <DialogDescription>Per chi si abbona da adesso in poi: chi paga già non cambia. Crealo uguale anche su Stripe, che è quello che applica lo sconto.</DialogDescription>
           </DialogHeader>
-          <div className="space-y-4">
-            <div>
-              <Label>Codice *</Label>
-              <Input
-                value={form.code}
-                onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))}
-                placeholder="ESTATE2025"
-              />
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="promo-codice" className="text-xs">Codice</Label>
+              <Input id="promo-codice" className="h-9" value={form.code} onChange={(e) => setForm((p) => ({ ...p, code: e.target.value.toUpperCase() }))} placeholder="ESTATE" />
             </div>
-            <div>
-              <Label>Descrizione</Label>
-              <Input
-                value={form.description}
-                onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
-              />
+            <div className="space-y-1">
+              <Label htmlFor="promo-descrizione" className="text-xs">A cosa serve</Label>
+              <Input id="promo-descrizione" className="h-9" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} placeholder="Es. clienti della fiera" />
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Tipo sconto</Label>
-                <Select
-                  value={form.discount_type}
-                  onValueChange={(v) =>
-                    setForm((p) => ({ ...p, discount_type: v as 'percentage' | 'fixed' }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="percentage">%</SelectItem>
-                    <SelectItem value="fixed">€ fisso</SelectItem>
-                  </SelectContent>
+              <div className="space-y-1">
+                <Label htmlFor="promo-tipo" className="text-xs">Sconto in</Label>
+                <Select value={form.discount_type} onValueChange={(v) => setForm((p) => ({ ...p, discount_type: v as 'percentage' | 'fixed' }))}>
+                  <SelectTrigger id="promo-tipo" className="h-9"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="percentage">Percentuale</SelectItem><SelectItem value="fixed">Euro</SelectItem></SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Valore</Label>
-                <Input
-                  type="number"
-                  value={form.discount_value}
-                  onChange={(e) =>
-                    setForm((p) => ({ ...p, discount_value: Number(e.target.value) }))
-                  }
-                />
+              <div className="space-y-1">
+                <Label htmlFor="promo-valore" className="text-xs">Quanto, {form.discount_type === 'percentage' ? '%' : '€'}</Label>
+                <Input id="promo-valore" className="h-9" type="number" min="0" max={form.discount_type === 'percentage' ? 100 : undefined} value={form.discount_value} onChange={(e) => setForm((p) => ({ ...p, discount_value: Number(e.target.value) }))} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="promo-massimo" className="text-xs">Quante volte al massimo</Label>
+                <Input id="promo-massimo" className="h-9" type="number" min="1" value={form.max_uses} onChange={(e) => setForm((p) => ({ ...p, max_uses: e.target.value }))} placeholder="Senza limite" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="promo-scadenza" className="text-xs">Fino al</Label>
+                <Input id="promo-scadenza" className="h-9" type="date" value={form.valid_until} onChange={(e) => setForm((p) => ({ ...p, valid_until: e.target.value }))} />
               </div>
             </div>
-            <div>
-              <Label>Utilizzi max (vuoto = illimitato)</Label>
-              <Input
-                type="number"
-                value={form.max_uses}
-                onChange={(e) => setForm((p) => ({ ...p, max_uses: e.target.value }))}
-                placeholder="100"
-              />
-            </div>
-            <div>
-              <Label>Scadenza (opzionale)</Label>
-              <Input
-                type="date"
-                value={form.valid_until}
-                onChange={(e) => setForm((p) => ({ ...p, valid_until: e.target.value }))}
-              />
-            </div>
+            {!valoreValido && <p role="alert" className="text-xs text-destructive">{form.discount_type === 'percentage' ? 'La percentuale va da 1 a 100.' : 'Scrivi un importo maggiore di zero.'}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>
-              Annulla
-            </Button>
-            <Button
-              onClick={() => createMutation.mutate()}
-              disabled={!form.code || createMutation.isPending}
-            >
-              {createMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                'Crea Codice'
-              )}
+            <Button variant="outline" onClick={() => setOpen(false)}>Annulla</Button>
+            <Button onClick={() => createMutation.mutate()} disabled={!form.code.trim() || !valoreValido || createMutation.isPending}>
+              {createMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Crea codice'}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={!!daCambiare} onOpenChange={(o) => { if (!o) setDaCambiare(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{daCambiare?.is_active ? 'Spegnere' : 'Accendere'} {daCambiare?.code}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {daCambiare?.is_active ? 'Chi l\'ha già usato non perde lo sconto. Se il codice c\'è anche su Stripe, spegnilo anche lì: lo sconto lo applica Stripe.' : 'Riguarda solo chi si abbona da adesso: chi paga già non cambia. Funziona se il codice è attivo anche su Stripe.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annulla</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { if (daCambiare) toggleMutation.mutate({ id: daCambiare.id, is_active: !daCambiare.is_active }); setDaCambiare(null); }}>{daCambiare?.is_active ? 'Spegni' : 'Accendi'}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

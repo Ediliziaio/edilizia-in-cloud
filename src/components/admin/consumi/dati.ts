@@ -55,6 +55,15 @@ export const costoPrima = (r: Azienda) => r.ai_costo_prima + r.render_costo_prim
 /** Solo AI: i render si pagano coi crediti render, non dal portafoglio. Quello che esce dal portafoglio meno quello che paghiamo ai fornitori. */
 export const resta = (r: Azienda) => r.ai_portafoglio - r.ai_costo;
 
+/**
+ * Quanto ci resta di un'azienda in un mese: canone più portafoglio meno costo di AI ed email. I render restano fuori
+ * dai due lati (si pagano con i loro crediti). Vuoto se il canone non è stato letto.
+ */
+export const guadagno = (r: Azienda, canoni?: ReadonlyMap<string, number>) => {
+  const canone = r.company_id && eCliente(r) ? canoni?.get(r.company_id) : undefined;
+  return canone == null ? null : canone + r.ai_portafoglio - r.ai_costo - r.email_costo;
+};
+
 export const disponibile = (c: Credito) => c.portafoglio + c.omaggio;
 /** Un lavoro si ferma anche con pochi centesimi, se ne servono di più: conta se da allora è stato pagato altro. */
 export const creditoFinito = (c: Credito) =>
@@ -160,7 +169,7 @@ export function filtraOrdina(righe: Azienda[], cerca: string, ordine: Ordine, cr
     .sort((a, b) => (ordine === "nome" ? 0 : valore[ordine](b) - valore[ordine](a)) || a.azienda.localeCompare(b.azienda, "it"));
 }
 
-const formatoEuro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
+const formatoEuro = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" } as Intl.NumberFormatOptions);
 export const euro = (v: number) => (v > 0 && v < 0.005 ? "< " + formatoEuro.format(0.01) : formatoEuro.format(v));
 export const conta = (v: number) => v.toLocaleString("it-IT", { useGrouping: "always" } as Intl.NumberFormatOptions);
 export const momento = (iso: string | null) =>

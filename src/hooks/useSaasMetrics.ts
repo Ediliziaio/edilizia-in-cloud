@@ -26,7 +26,7 @@ export interface CacInput {
 export function useSaasMetrics() {
   const queryClient = useQueryClient();
 
-  const { data: cacInputs, isLoading: isLoadingCac } = useQuery({
+  const { data: cacInputs, isLoading: isLoadingCac, isError: erroreCac, refetch: rileggiCac } = useQuery({
     queryKey: ["cac-inputs"],
     staleTime: 5 * 60 * 1_000, // dati finanziari: 5 min di cache — cambiano raramente
     queryFn: async (): Promise<CacInput[]> => {
@@ -45,22 +45,25 @@ export function useSaasMetrics() {
   // NB: la vecchia tabella `mrr_snapshots` non esiste → la query falliva sempre e
   // MRR/ARPU finivano a 0. Ora usiamo getAdminRevenueBreakdown (stessa fonte della
   // Revenue Dashboard) sui dati companies+piani già caricati qui.
-  const { data: churnData, isLoading: isLoadingChurn } = useQuery({
+  const { data: churnData, isLoading: isLoadingChurn, isError: erroreChurn, refetch: rileggiChurn } = useQuery({
     queryKey: ["saas-churn-mrr"],
     staleTime: 5 * 60 * 1_000,
     queryFn: async () => {
       // Cancellazioni ultimi 30 giorni (webhook Stripe + varianti legacy).
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-      const { count: cancellazioni } = await supabase
+      const { count: cancellazioni, error: erroreLog } = await supabase
         .from("subscription_logs")
         .select("id", { count: "exact", head: true })
         .in("event_type", ["cancelled", "canceled", "subscription_canceled"])
         .gte("created_at", thirtyDaysAgo.toISOString());
-      const { data: companies } = await supabase
+      // Una lettura fallita non è «zero abbandoni» né «zero paganti».
+      if (erroreLog) throw new Error(erroreLog.message);
+      const { data: companies, error: erroreAziende } = await supabase
         .from("companies")
         .select("id, status, payment_method, stripe_customer_id, stripe_subscription_status, is_platform_admin_company, subscription_plans:subscription_plan_id(price_monthly, price_yearly)")
         .eq("is_platform_admin_company", false);
+      if (erroreAziende) throw new Error(erroreAziende.message);
       const breakdown = getAdminRevenueBreakdown(companies ?? []);
       return {
         cancellazioni: cancellazioni ?? 0,
@@ -110,6 +113,11 @@ export function useSaasMetrics() {
     metrics,
     cacInputs: cacInputs ?? [],
     isLoading: isLoadingCac || isLoadingChurn,
+    /** I canoni e gli abbandoni sono stati letti; le spese di marketing pure. */
+    lettiRicavi: !!churnData,
+    lettaSpesa: !!cacInputs,
+    isError: erroreCac || erroreChurn,
+    rileggi: () => { void rileggiCac(); void rileggiChurn(); },
     salvaInputCac,
   };
 }

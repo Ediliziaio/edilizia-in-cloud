@@ -14,6 +14,9 @@ import { it } from "date-fns/locale";
 import { useDunningTemplatesList, useUpdateDunningTemplate } from "@/hooks/superadmin/useDunningTemplates";
 import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { Link } from "react-router-dom";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { cn } from "@/lib/utils";
 import type { DunningTemplate } from "@/hooks/superadmin/useDunningTemplates";
@@ -102,7 +105,7 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h2 className="min-w-0 flex-1 text-sm font-semibold max-sm:basis-full">
           Passo {template.step_number} — {template.step_name}
-          <span className="block text-xs font-normal text-muted-foreground">Invio dopo {template.trigger_days_overdue} giorni di scaduto</span>
+          <span className="block text-xs font-normal text-muted-foreground">Parte dopo {template.trigger_days_overdue === 1 ? "1 giorno" : `${template.trigger_days_overdue} giorni`} di ritardo</span>
         </h2>
         <div className="flex items-center gap-2">
           <Switch id="dunning-active" checked={isActive} onCheckedChange={setIsActive} />
@@ -121,7 +124,7 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
       <div className="grid gap-3 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-1.5">
           <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="dunning-body-html" className="text-xs">Corpo HTML</Label>
+            <Label htmlFor="dunning-body-html" className="text-xs">Testo dell'email (HTML)</Label>
             <TabsList className="h-8">
               <TabsTrigger value="modifica" className="text-xs">Modifica</TabsTrigger>
               <TabsTrigger value="anteprima" className="text-xs">Anteprima</TabsTrigger>
@@ -144,12 +147,12 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
               dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(previewBody) }}
             />
             <p className="mt-1 text-xs text-muted-foreground">
-              Valori esempio: company_name="{PREVIEW_VARS.company_name}", amount_due="{PREVIEW_VARS.amount_due}", due_date="{PREVIEW_VARS.due_date}"
+              Con dati d'esempio: {PREVIEW_VARS.company_name}, {PREVIEW_VARS.amount_due} €, scadenza {PREVIEW_VARS.due_date}
             </p>
           </TabsContent>
           {template.variables.available.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">Variabili disponibili — clicca per inserire nel corpo HTML</span>
+              <span className="text-xs text-muted-foreground">Dati dell'azienda da inserire nel testo:</span>
               {template.variables.available.map((varName) => (
                 <Button key={varName} type="button" variant="outline" size="sm" className="h-7 px-2 font-mono text-xs font-normal" onClick={() => insertVariable(varName)}>{`{{${varName}}}`}</Button>
               ))}
@@ -158,7 +161,7 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="dunning-body-text" className="flex h-8 items-center text-xs">Corpo testo semplice</Label>
+          <Label htmlFor="dunning-body-text" className="flex h-8 items-center text-xs">Senza grafica, per chi legge solo testo</Label>
           <Textarea
             id="dunning-body-text"
             className="resize-y font-mono text-sm"
@@ -181,7 +184,7 @@ function DunningTemplateEditor({ template }: DunningTemplateEditorProps) {
 
 /** Pagina di gestione e modifica dei template email dunning */
 export default function DunningTemplatesPage() {
-  const { data: templates, isLoading } = useDunningTemplatesList();
+  const { data: templates, isLoading, isError, refetch } = useDunningTemplatesList();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Template selezionato (oppure il primo disponibile)
@@ -193,24 +196,25 @@ export default function DunningTemplatesPage() {
     : null;
 
   return (
-    <PaginaAzienda titolo="Modelli di recupero" icona={Mail}>
+    <PaginaAzienda titolo="Modelli di recupero" icona={Mail} azioni={<Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/admin/fatturato?tab=dunning">Recupero pagamenti</Link></Button>}>
       <NumeriPagina titolo="Sequenza" icona={Mail} inAttesa={isLoading} numeri={[
-        { nome: "Passi", valore: templates?.length ?? 0 },
-        { nome: "Attivi", valore: attivi },
-        { nome: "Spenti", valore: (templates?.length ?? 0) - attivi },
-        { nome: "Ultimo sollecito", valore: ultimoGiorno == null ? "—" : `${ultimoGiorno} gg`, dettaglio: "dopo la scadenza" },
+        { nome: "Passi", valore: templates?.length ?? "—" },
+        { nome: "Attivi", valore: templates ? attivi : "—" },
+        { nome: "Spenti", valore: templates ? templates.length - attivi : "—" },
+        { nome: "Ultimo sollecito", valore: ultimoGiorno == null ? "—" : `${ultimoGiorno} giorni`, dettaglio: "dopo la scadenza" },
       ]} />
 
       {/* Avviso onesto: process-dunning ha i testi scritti nel codice e non
           legge dunning_email_templates; li usa solo execute-playbooks. */}
       <p role="note" className="flex items-start gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
         <Info className="mt-0.5 h-4 w-4 shrink-0" />
-        <span>Questi modelli valgono per i playbook; le email automatiche di recupero pagamento usano ancora testi fissi.
-          Modificarli qui non cambia le email che partono da sole per i pagamenti scaduti.</span>
+        <span>Questi testi li usano solo le procedure automatiche (playbook). Le email che partono da sole a chi non paga hanno testi fissi: cambiarli qui non le cambia.</span>
       </p>
 
-      {!isLoading && !templates?.length ? (
-        <Card><CardContent className="p-0"><StatoVuoto icona={Mail} titolo="Nessun modello ancora" testo="I passi della sequenza si creano nel database (tabella dunning_email_templates)." /></CardContent></Card>
+      {isError ? (
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetch()}>Riprova</Button>}>I modelli non sono stati letti.</Avviso>
+      ) : !isLoading && !templates?.length ? (
+        <Card><CardContent className="p-0"><StatoVuoto icona={Mail} titolo="Nessun modello ancora" testo="I passi della sequenza li aggiunge chi cura la parte tecnica: da qui si cambiano i testi." /></CardContent></Card>
       ) : (
         <div className="grid items-start gap-3 md:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)]">
           <Card className="overflow-hidden"><CardContent className="p-0">
@@ -227,7 +231,7 @@ export default function DunningTemplatesPage() {
                         className={cn("w-full border-l-2 px-3 py-2 text-left hover:bg-muted/40", scelto ? "border-l-orange-500 bg-muted/50" : "border-l-transparent")}>
                         <span className="block truncate text-sm font-medium">{template.step_number}. {template.step_name}</span>
                         <span className="block text-xs text-muted-foreground">
-                          Dopo {template.trigger_days_overdue} giorni · <span className={template.is_active ? "text-emerald-700 dark:text-emerald-400" : undefined}>{template.is_active ? "Attivo" : "Spento"}</span>
+                          Dopo {template.trigger_days_overdue === 1 ? "1 giorno" : `${template.trigger_days_overdue} giorni`} · <span className={template.is_active ? "text-emerald-700 dark:text-emerald-400" : undefined}>{template.is_active ? "Attivo" : "Spento"}</span>
                         </span>
                       </button>
                     </li>
