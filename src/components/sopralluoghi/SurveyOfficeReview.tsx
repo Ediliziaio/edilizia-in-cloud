@@ -34,13 +34,15 @@ function OfficeReviewForm({ detail }: { detail: SurveyDetail }) {
   return (
     <section
       aria-label={t("Revisione finale dell’ufficio")}
-      className="my-3 space-y-3 rounded-2xl border border-blue-200 bg-blue-50 p-4"
+      className="mt-4 space-y-3 rounded-2xl border bg-card p-4"
     >
       <h2 className="font-semibold">{t("Revisione finale dell’ufficio")}</h2>
       <p className="text-sm">
         {t("Controlla dati, foto e PDF prima di approvare. La revisione non è una certificazione automatica di conformità.")}
       </p>
-      <p className="text-sm text-amber-900">{t("Da controllare: {missingFields} campi obbligatori e {missingPhotos} foto richieste mancanti.", { missingFields: report.missingFields, missingPhotos: report.missingPhotos })}</p>
+      {report.missingFields + report.missingPhotos > 0
+        ? <p className="text-sm font-medium text-orange-800 dark:text-orange-300">{t("Da controllare: {missingFields} campi obbligatori e {missingPhotos} foto richieste mancanti.", { missingFields: report.missingFields, missingPhotos: report.missingPhotos })}</p>
+        : <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{t("Tutti i dati obbligatori ci sono.")}</p>}
       <label className="block text-sm" htmlFor="survey-review-note">
         {t("Esito della verifica o motivo della restituzione")}
       </label>
@@ -79,7 +81,6 @@ function OfficeReviewForm({ detail }: { detail: SurveyDetail }) {
 }
 
 export function SurveyOfficeReview({ detail }: { detail: SurveyDetail }) {
-  // Il riquadro per l'operaio si traduce; il modulo di revisione dell'ufficio resta in italiano.
   const t = useT();
   const access = useSurveyAccess(),
     permissions = usePermissions(),
@@ -91,7 +92,7 @@ export function SurveyOfficeReview({ detail }: { detail: SurveyDetail }) {
   ).field_review_note;
   if (access.field)
     return (
-      <section className="my-3 rounded-2xl border bg-blue-50 p-3 text-sm sm:p-4">
+      <section className="my-3 rounded-2xl border bg-card p-3 text-sm sm:p-4">
         <p className="font-semibold">
           {status === "completed"
             ? t("Consegnato: in attesa dell’ufficio")

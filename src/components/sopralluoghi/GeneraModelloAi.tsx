@@ -132,8 +132,8 @@ export function GeneraModelloAi({ categoria, esito, onEsito }: {
           </ul>
           {esito.avvisi.length > 0 && (
             <details>
-              <summary className="cursor-pointer text-amber-800">{tr("{n} correzioni fatte alla risposta dell'AI", { n: esito.avvisi.length })}</summary>
-              <ul className="mt-1 list-disc pl-4 text-amber-900">{esito.avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
+              <summary className="cursor-pointer text-orange-800">{tr("{n} correzioni fatte alla risposta dell'AI", { n: esito.avvisi.length })}</summary>
+              <ul className="mt-1 list-disc pl-4 text-orange-900">{esito.avvisi.map((a) => <li key={a}>{a}</li>)}</ul>
             </details>
           )}
         </div>

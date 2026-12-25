@@ -8,6 +8,7 @@ import {
   Camera,
   LockKeyhole,
   Ruler,
+  Navigation,
 } from "lucide-react";
 import {
   useFieldSurveyAccess,
@@ -20,8 +21,10 @@ import { Input } from "@/components/ui/input";
 import {
   filterFieldSurveys,
   fieldSurveyGroup,
+  ordinaFieldSurveys,
   type FieldSurveyFilter,
 } from "@/lib/surveys/fieldList";
+import { linkMappa } from "@/hooks/campo/useCampoGiornata";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export default function CampoSopralluoghi() {
   const access = useFieldSurveyAccess();
@@ -72,7 +75,7 @@ export function FieldSurveyCards({
   const t = useT();
   const [filter, setFilter] = useState<FieldSurveyFilter>("all"),
     [search, setSearch] = useState("");
-  const visible = filterFieldSurveys(surveys, filter, search);
+  const visible = ordinaFieldSurveys(filterFieldSurveys(surveys, filter, search));
   const choices: Array<[FieldSurveyFilter, string]> = [
     ["all", "Tutti"],
     ["todo", "Da fare"],
@@ -104,14 +107,14 @@ export function FieldSurveyCards({
           <div
             role="group"
             aria-label={t("Stato sopralluoghi")}
-            className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-100 p-1"
+            className="grid grid-cols-4 gap-1 rounded-2xl bg-muted p-1"
           >
             {choices.map(([key, label]) => (
               <Button
                 key={key}
                 variant="ghost"
                 aria-pressed={filter === key}
-                className={`min-h-11 rounded-xl px-1 text-xs sm:text-sm ${filter === key ? "bg-white text-slate-900 shadow-sm hover:bg-white" : "text-slate-500"}`}
+                className={`min-h-11 rounded-xl px-1 text-xs sm:text-sm ${filter === key ? "bg-card text-foreground shadow-sm hover:bg-card" : "text-muted-foreground"}`}
                 onClick={() => setFilter(key)}
               >
                 {t(label)}
@@ -120,14 +123,14 @@ export function FieldSurveyCards({
           </div>
           <div className="flex items-center gap-2">
             <div className="relative min-w-0 flex-1">
-              <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
               <Input
                 type="search"
                 aria-label={t("Cerca nei tuoi sopralluoghi")}
                 placeholder={t("Cerca luogo o codice…")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="min-h-11 rounded-xl bg-white pl-9"
+                className="min-h-11 rounded-xl bg-card pl-9"
               />
             </div>
             {(search || filter !== "all") && (
@@ -146,8 +149,8 @@ export function FieldSurveyCards({
         </>
       )}
       {!surveys.length ? (
-        <section className="rounded-2xl border bg-white p-6 text-center">
-          <ClipboardList className="mx-auto mb-3 h-7 w-7 text-slate-400" />
+        <section className="rounded-2xl border bg-card p-6 text-center">
+          <ClipboardList className="mx-auto mb-3 h-7 w-7 text-muted-foreground" />
           <h2 className="font-medium">{t("Nessun sopralluogo disponibile")}</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             {t("L’ufficio deve assegnarti il rilievo e autorizzare l’accesso dall’app operai.")}
@@ -155,7 +158,7 @@ export function FieldSurveyCards({
         </section>
       ) : !visible.length ? (
         <section
-          className="rounded-2xl border bg-white p-6 text-center"
+          className="rounded-2xl border bg-card p-6 text-center"
           aria-live="polite"
         >
           <h2 className="font-medium">{t("Nessun sopralluogo con questi filtri")}</h2>
@@ -165,18 +168,18 @@ export function FieldSurveyCards({
         </section>
       ) : (
         visible.map((s) => (
+          <div key={s.id} className="flex items-stretch overflow-hidden rounded-2xl border bg-card">
           <Link
-            key={s.id}
             to={`/campo/sopralluoghi/${s.id}`}
-            className="group flex min-h-24 items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 transition-colors duration-150 hover:border-slate-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 active:bg-slate-50 motion-reduce:transition-none"
+            className="group flex min-h-24 min-w-0 flex-1 items-center gap-3 p-4 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary active:bg-muted/50 motion-reduce:transition-none"
           >
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[11px] font-medium text-slate-500">
+                <p className="text-[11px] font-medium text-muted-foreground">
                   {s.code || t("Sopralluogo")}
                 </p>
                 <span
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${fieldSurveyGroup(s.status) === "todo" ? "bg-blue-50 text-blue-800" : fieldSurveyGroup(s.status) === "office" ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800"}`}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${fieldSurveyGroup(s.status) === "todo" ? "bg-blue-50 text-blue-800" : fieldSurveyGroup(s.status) === "office" ? "bg-orange-50 text-orange-900" : "bg-emerald-50 text-emerald-800"}`}
                 >
                   {s.status === "in_progress" && s.field_review_note
                     ? t("Da integrare")
@@ -188,7 +191,7 @@ export function FieldSurveyCards({
                   t("Luogo da completare")}
               </h2>
               {s.template?.name && (
-                <p className="mt-1 text-xs text-slate-500">{s.template.name}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{s.template.name}</p>
               )}
               <p className="mt-1 text-xs text-muted-foreground">
                 {s.scheduled_at
@@ -196,11 +199,11 @@ export function FieldSurveyCards({
                   : t("Data da concordare")}
               </p>
               {s.field_review_note && (
-                <p className="mt-3 line-clamp-2 rounded-xl bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-950">
+                <p className="mt-3 line-clamp-2 rounded-xl bg-orange-50 px-3 py-2 text-xs leading-relaxed text-orange-950">
                   {t("Ufficio: {nota}", { nota: s.field_review_note })}
                 </p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
                 {s.elements?.[0] && (
                   <span className="inline-flex items-center gap-1">
                     <Ruler className="h-3.5 w-3.5" />
@@ -219,14 +222,26 @@ export function FieldSurveyCards({
                     {t("Consulta")}
                   </span>
                 ) : (
-                  <span className="ml-auto font-medium text-blue-700">
+                  <span className="ml-auto font-medium text-primary">
                     {t("Apri rilievo")}
                   </span>
                 )}
               </div>
             </div>
-            <ChevronRight className="h-5 w-5 shrink-0 text-slate-400" />
+            <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
           </Link>
+          {fieldSurveyGroup(s.status) === "todo" && linkMappa([s.address, s.city].filter(Boolean).join(", ")) && (
+            <a
+              href={linkMappa([s.address, s.city].filter(Boolean).join(", "))!}
+              target="_blank"
+              rel="noreferrer"
+              className="flex w-16 shrink-0 flex-col items-center justify-center gap-1 border-s text-center text-xs font-medium text-primary active:bg-muted/50"
+            >
+              <Navigation className="h-5 w-5" />
+              {t("Portami lì")}
+            </a>
+          )}
+          </div>
         ))
       )}
     </div>

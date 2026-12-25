@@ -1,15 +1,14 @@
 /**
  * NuovoSopralluogo — Wizard 3-step per creare un sopralluogo
  *
- * Step 1: Modelli di sistema e personalizzati dell’azienda
- * Step 2: Cliente + Commessa (opzionali)
+ * Step 1: a cosa servono le misure (decide il resto) e quale scheda compilare
+ * Step 2: Cliente + Commessa (opzionali); si salta se chi apre la pagina li ha già passati
  * Step 3: Indirizzo + data + tecnico assegnato
  */
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useRef } from "react";
 import { format } from "date-fns";
-import { it } from "date-fns/locale";
 import { Calendar as DateCalendar } from "@/components/ui/calendar";
 import {
   Popover,
@@ -69,23 +68,6 @@ import type { OrderSurveyContext } from "@/lib/surveys/orderVisits";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 type LinkMode = "nessuno" | "cliente" | "prospect";
-
-const CATEGORY_ICON: Record<string, string> = {
-  infissi: "🪟",
-  bagno: "🛁",
-  fotovoltaico: "☀️",
-  ristrutturazione: "🏗️",
-  cucina: "🍳",
-  cappotto: "🏠",
-  tetto: "🏘️",
-  impianti: "⚡",
-  pavimentazioni: "🪜",
-  porte_interne: "🚪",
-  climatizzazione: "❄️",
-  pergole: "⛱️",
-  piscine: "🏊",
-  custom: "📋",
-};
 
 export default function NuovoSopralluogo() {
   const companyId = useEffectiveCompanyId();
@@ -158,8 +140,10 @@ export function SurveyCreateForm({
   // Dalle Vendite si arriva con ?contact= e ?opportunity= (piano sopralluoghi, lotto 3).
   const [linkMode, setLinkMode] = useState<LinkMode>(
     commessa || params.get("client") || params.get("order") ? "cliente"
-      : params.get("contact") || params.get("opportunity") ? "prospect" : "nessuno",
+      : params.get("contact") || params.get("opportunity") ? "prospect" : "cliente",
   );
+  /** Aperta da un cliente, da un'opportunità o da una commessa: i collegamenti ci sono già, il passo si salta. */
+  const giaCollegato = !!commessa || ["client", "order", "contact", "opportunity"].some((k) => !!params.get(k));
   const [contactId, setContactId] = useState<string | null>(commessa ? null : params.get("contact"));
   const [opportunityId, setOpportunityId] = useState<string | null>(commessa ? null : params.get("opportunity"));
   const [crmSearch, setCrmSearch] = useState("");
@@ -483,6 +467,11 @@ export function SurveyCreateForm({
       );
     }
   };
+  const scegliCliente = (id: string | null) => {
+    setClientId(id);
+    const c = customers.find((x) => x.id === id);
+    if (c && !address) precompilaIndirizzo(c.site_address || c.address || null, !city ? (c.site_city || c.city || null) : null);
+  };
   const scegliContatto = (id: string | null) => {
     setContactId(id);
     const c =
@@ -598,7 +587,7 @@ export function SurveyCreateForm({
     tr("Luogo e organizzazione"),
   ];
   const stepHelp = [
-    tr("Scegli la scheda tecnica da compilare sul posto."),
+    tr("Scegli a cosa servono le misure e la scheda da compilare sul posto."),
     tr("Collega i dati che hai già, oppure continua senza collegamenti."),
     tr("Bastano le informazioni che conosci. Il resto si completa nel rilievo."),
   ];
@@ -625,15 +614,15 @@ export function SurveyCreateForm({
 
   const summary = (
     <>
-      <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+      <p className="text-xs font-medium text-muted-foreground">
         {tr("Il tuo sopralluogo")}
       </p>
-      <h3 className="mt-2 text-base font-semibold text-slate-900">
+      <h3 className="mt-2 text-base font-semibold text-foreground">
         {selectedModel?.name || tr("Scegli un modello")}
       </h3>
       <dl className="mt-4 space-y-4 text-sm">
         <div>
-          <dt className="mb-1 text-xs text-slate-500">{tr("Collegamenti")}</dt>
+          <dt className="mb-1 text-xs text-muted-foreground">{tr("Collegamenti")}</dt>
           <dd className="break-words">
             {linkMode === "nessuno"
               ? tr("Bozza autonoma")
@@ -645,14 +634,14 @@ export function SurveyCreateForm({
                     ? person(selectedCustomer) || tr("Cliente selezionato")
                     : tr("Nessun cliente selezionato"))}
             {orderId && (
-              <span className="mt-1 block text-xs text-slate-500">
+              <span className="mt-1 block text-xs text-muted-foreground">
                 {commessa?.orderCode || selectedOrder?.order_code || tr("Commessa selezionata")}
               </span>
             )}
           </dd>
         </div>
         <div>
-          <dt className="mb-1 text-xs text-slate-500">{tr("Cantiere")}</dt>
+          <dt className="mb-1 text-xs text-muted-foreground">{tr("Cantiere")}</dt>
           <dd className="break-words">
             {[address.trim(), zip.trim(), city.trim()]
               .filter(Boolean)
@@ -660,7 +649,7 @@ export function SurveyCreateForm({
           </dd>
         </div>
         <div>
-          <dt className="mb-1 text-xs text-slate-500">{tr("Appuntamento")}</dt>
+          <dt className="mb-1 text-xs text-muted-foreground">{tr("Appuntamento")}</dt>
           <dd>
             {scheduledDay
               ? `${format(new Date(`${scheduledDay}T12:00:00`), "d MMMM yyyy", { locale: dateFnsCampo() })} · ${scheduledTime || tr("ora da indicare")}`
@@ -668,7 +657,7 @@ export function SurveyCreateForm({
           </dd>
         </div>
         <div>
-          <dt className="mb-1 text-xs text-slate-500">{tr("Tecnico")}</dt>
+          <dt className="mb-1 text-xs text-muted-foreground">{tr("Tecnico")}</dt>
           <dd className="break-words">
             {technicianId
               ? person(selectedMember) || tr("Tecnico selezionato")
@@ -700,7 +689,7 @@ export function SurveyCreateForm({
           </Button>}
         </div>
       )}
-      <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-slate-500">
+      <p className="mt-4 border-t pt-3 text-xs leading-relaxed text-muted-foreground">
         {tr("Si crea una bozza, senza firma o invio al cliente. Dopo la creazione potrai inserire ambienti, misure, foto e posizionamenti.")}
       </p>
     </>
@@ -711,7 +700,7 @@ export function SurveyCreateForm({
         <TestataScheda titolo={tr("Nuovo sopralluogo")} indietro={{ etichetta: step > 1 ? tr("Torna al passaggio precedente") : tr("Torna ai sopralluoghi"), disabled: createMutation.isPending,
           onClick: () => step > 1 ? go(step - 1) : onCancel ? onCancel() : navigate("/azienda/sopralluoghi") }} />
       ) : (
-      <header className="flex items-start gap-3">
+      <header className="flex items-center gap-3">
         <Button
           type="button"
           variant="outline"
@@ -726,15 +715,8 @@ export function SurveyCreateForm({
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wider text-slate-500 max-md:hidden">
-            {tr("Nuovo sopralluogo")}
-          </p>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900 max-md:text-base sm:text-2xl">
-            {tr("Prepara il rilievo, poi lavora sul posto.")}
-          </h1>
-          <p className="mt-1 text-sm text-slate-500 max-md:hidden">
-            {tr("Modello, collegamenti e appuntamento in un unico percorso.")}
-          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">{tr("Nuovo sopralluogo")}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{tr("Che misure servono, per chi, dove e quando.")}</p>
         </div>
       </header>
       )}
@@ -749,7 +731,7 @@ export function SurveyCreateForm({
       )}
       <nav
         aria-label={tr("Passaggi nuovo sopralluogo")}
-        className={cn("grid gap-1 rounded-2xl border bg-white p-1.5 shadow-sm",commessa ? "grid-cols-2" : "grid-cols-3")}
+        className={cn("grid gap-1 rounded-xl border bg-card p-1",commessa ? "grid-cols-2" : "grid-cols-3")}
       >
         {stepNames.map((name, i) => !commessa || i !== 1 ? (
           <button
@@ -760,21 +742,21 @@ export function SurveyCreateForm({
             disabled={createMutation.isPending || (i > 0 && !canNext1)}
             onClick={() => go(i + 1)}
             className={cn(
-              "flex min-h-14 min-w-0 items-center gap-2 rounded-xl px-2 py-2 text-left text-xs transition-colors motion-reduce:transition-none sm:px-4 sm:text-sm",
+              "flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors motion-reduce:transition-none sm:px-4 sm:text-sm",
               step === i + 1
-                ? "bg-slate-900 text-white"
-                : "text-slate-500 hover:bg-slate-50",
+                ? "bg-orange-50 font-semibold text-primary ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/40"
+                : "text-muted-foreground hover:bg-muted/50",
             )}
           >
             <span
               className={cn(
                 "grid h-7 w-7 shrink-0 place-items-center rounded-full border text-xs",
-                step > i + 1
+                step > i + 1 || (i === 1 && giaCollegato && step !== 2)
                   ? "border-emerald-200 bg-emerald-50 text-emerald-700"
                   : "border-current/20",
               )}
             >
-              {step > i + 1 ? <Check className="h-3.5 w-3.5" /> : commessa && i === 2 ? 2 : i + 1}
+              {step > i + 1 || (i === 1 && giaCollegato && step !== 2) ? <Check className="h-3.5 w-3.5" /> : commessa && i === 2 ? 2 : i + 1}
             </span>
             <span className="min-w-0 font-medium leading-snug sm:hidden">
               {[tr("Rilievo"), tr("Cliente"), tr("Luogo e data")][i]}
@@ -788,26 +770,59 @@ export function SurveyCreateForm({
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_280px]">
         <div className="min-w-0 space-y-4">
           <div className="px-1">
-            <p className="text-xs font-medium text-slate-500">
-              {tr("Passaggio {n} di {totale}", { n: commessa && step === 3 ? 2 : step, totale: commessa ? 2 : 3 })}
-            </p>
             <h2
               ref={heading}
               tabIndex={-1}
-              className="mt-1 text-lg font-semibold outline-none"
+              className="text-lg font-semibold outline-none"
             >
               {stepNames[step - 1]}
             </h2>
-            <p className="mt-1 text-sm text-slate-500">{stepHelp[step - 1]}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{stepHelp[step - 1]}</p>
           </div>
           <fieldset disabled={createMutation.isPending} className="min-w-0">
             {step === 1 && (
+              <div className="space-y-4">
+                <section
+                  aria-label={tr("A cosa servono le misure")}
+                  className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
+                >
+                  <div>
+                    <h3 className="font-semibold">{tr("Che sopralluogo è?")}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {tr("Si ordina ai fornitori solo dalle misure del tecnico.")}
+                    </p>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={tr("Tipo di sopralluogo")}>
+                    {([
+                      ["commerciale", "Commerciale", "Misure di massima, per fare l'offerta."],
+                      ["tecnico", "Tecnico", "Misure precise: computo, preventivo e ordini."],
+                    ] as const).map(([valore, titolo, testo]) => (
+                      <button
+                        key={valore}
+                        type="button"
+                        role="radio"
+                        aria-checked={tipo === valore}
+                        onClick={() => setTipo(valore)}
+                        className={cn(
+                          "min-h-11 rounded-xl border p-3 text-left",
+                          tipo === valore
+                            ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
+                            : "border-border hover:bg-muted/40",
+                        )}
+                      >
+                        <span className="block text-sm font-medium">{tr(titolo)}</span>
+                        <span className="block text-xs text-muted-foreground">{tr(testo)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
               <section
                 aria-label={tr("Modelli di sopralluogo")}
-                className="space-y-4 rounded-2xl border bg-white p-4 sm:p-5"
+                className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5"
               >
+                <h3 className="font-semibold">{tr("Quale scheda compili?")}</h3>
                 <div className="relative">
-                  <Search className="absolute left-3 top-3.5 h-4 w-4 text-slate-400" />
+                  <Search className="absolute left-3 top-3.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     aria-label={tr("Cerca modello di rilievo")}
                     value={modelSearch}
@@ -845,67 +860,50 @@ export function SurveyCreateForm({
                     </Button>
                   </div>
                 ) : !templatesOrdinati.length ? (
-                  <p className="p-4 text-sm text-slate-500">
+                  <p className="p-4 text-sm text-muted-foreground">
                     {tr("Nessun modello disponibile per questa azienda.")}
                   </p>
                 ) : (
                   <>
-                    <p className="text-xs text-slate-500">{tr("{n} modelli · quelli consigliati per la tua azienda vengono prima", { n: visibleModels.length })}</p>
                     <div
                       role="radiogroup"
                       aria-label={tr("Tipo di rilievo")}
-                      className="grid gap-3 sm:grid-cols-2"
+                      className="grid gap-2 sm:grid-cols-2"
                     >
-                      {visibleModels.map((t) => (
-                        <button
-                          type="button"
-                          role="radio"
-                          aria-checked={selectedModel?.id === t.id}
-                          key={t.id}
-                          onClick={() => setSelectedTemplate(t.id)}
-                          className={cn(
-                            "min-w-0 rounded-2xl border p-4 text-left transition-colors motion-reduce:transition-none",
-                            selectedModel?.id === t.id
-                              ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
-                              : "border-slate-200 hover:border-slate-400 hover:bg-slate-50",
-                          )}
-                        >
-                          <div className="mb-3 flex items-center justify-between gap-2">
-                            <span
-                              className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50 text-xl"
-                              aria-hidden="true"
-                            >
-                              {CATEGORY_ICON[t.category] || "📋"}
+                      {visibleModels.map((t) => {
+                        const scelto = selectedModel?.id === t.id;
+                        return (
+                          <button
+                            type="button"
+                            role="radio"
+                            aria-checked={scelto}
+                            key={t.id}
+                            title={t.description || undefined}
+                            onClick={() => setSelectedTemplate(t.id)}
+                            className={cn(
+                              "flex min-h-14 min-w-0 items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors motion-reduce:transition-none",
+                              scelto
+                                ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500 dark:bg-blue-500/15"
+                                : "border-border hover:border-slate-400 hover:bg-muted/40",
+                            )}
+                          >
+                            <span aria-hidden="true" className={cn("grid size-5 shrink-0 place-items-center rounded-full border", scelto ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300")}>
+                              {scelto && <Check className="size-3.5" />}
                             </span>
-                            {selectedModel?.id === t.id ? (
-                              <span className="flex items-center gap-1 text-xs font-medium text-blue-700">
-                                <Check className="h-4 w-4" />
-                                {tr("Selezionato")}
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-2">
+                                <span className="truncate text-sm font-semibold">{t.name}</span>
+                                {consigliate.includes(t.category) && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{tr("Consigliato")}</span>}
+                                {!t.is_system && <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">{tr("Vostro")}</span>}
                               </span>
-                            ) : consigliate.includes(t.category) ? (
-                              <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600">
-                                {tr("Consigliato")}
-                              </span>
-                            ) : null}
-                          </div>
-                          <p className="text-sm font-semibold text-slate-900">
-                            {t.name}
-                          </p>
-                          {t.description && (
-                            <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-slate-500">
-                              {t.description}
-                            </p>
-                          )}
-                          <p className="mt-3 text-[10px] font-medium uppercase tracking-wide text-slate-400">
-                            {t.is_system
-                              ? tr("Modello standard")
-                              : tr("Modello della tua azienda")}
-                          </p>
-                        </button>
-                      ))}
+                              {t.description && <span className="block truncate text-xs text-muted-foreground">{t.description}</span>}
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
                     {!visibleModels.length && (
-                      <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">
+                      <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
                         {tr("Nessun modello corrisponde alla ricerca.")}{" "}
                         <button
                           type="button"
@@ -919,11 +917,12 @@ export function SurveyCreateForm({
                   </>
                 )}
               </section>
+              </div>
             )}
             {step === 2 && (
               <section
                 aria-label={tr("Collegamenti del sopralluogo")}
-                className="space-y-5 rounded-2xl border bg-white p-4 sm:p-5"
+                className="space-y-5 rounded-2xl border bg-card p-4 sm:p-5"
               >
                 {commessa ? <div className="space-y-2 text-sm"><h3 className="font-semibold">{tr("Collegato a questa commessa")}</h3><p>{commessa.orderCode || tr("Commessa corrente")}{commessa.clientName ? ` · ${commessa.clientName}` : ""}</p><p className="text-xs text-muted-foreground">{tr("Il rilievo rimane nella commessa e usa il cliente già presente.")}</p></div> : <>
                 <div
@@ -932,12 +931,6 @@ export function SurveyCreateForm({
                   className="grid gap-2 sm:grid-cols-3"
                 >
                   {[
-                    {
-                      key: "nessuno" as const,
-                      label: tr("Collega più avanti"),
-                      description: tr("Crea una bozza autonoma"),
-                      icon: ClipboardList,
-                    },
                     {
                       key: "cliente" as const,
                       label: tr("Cliente o commessa"),
@@ -950,6 +943,12 @@ export function SurveyCreateForm({
                       description: tr("Contatto o opportunità"),
                       icon: Target,
                     },
+                    {
+                      key: "nessuno" as const,
+                      label: tr("Collega più avanti"),
+                      description: tr("Crea una bozza autonoma"),
+                      icon: ClipboardList,
+                    },
                   ].map((m) => (
                     <button
                       type="button"
@@ -961,19 +960,19 @@ export function SurveyCreateForm({
                         "rounded-xl border p-3 text-left",
                         linkMode === m.key
                           ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
-                          : "border-slate-200 hover:bg-slate-50",
+                          : "border-border hover:bg-muted/40",
                       )}
                     >
-                      <m.icon className="mb-2 h-4 w-4 text-slate-500" />
+                      <m.icon className="mb-2 h-4 w-4 text-muted-foreground" />
                       <p className="text-sm font-medium">{m.label}</p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-500">
+                      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
                         {m.description}
                       </p>
                     </button>
                   ))}
                 </div>
                 {linkMode === "nessuno" ? (
-                  <p className="rounded-xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-600">
+                  <p className="rounded-xl bg-muted/50 p-4 text-sm leading-relaxed text-muted-foreground">
                     {tr("Nessun cliente o commessa verrà associato. Potrai aggiungere i collegamenti quando avrai le informazioni.")}
                   </p>
                 ) : (
@@ -982,7 +981,7 @@ export function SurveyCreateForm({
                       <div className="space-y-2">
                         <Label htmlFor="survey-create-client">
                           {tr("Cliente")}{" "}
-                          <span className="font-normal text-slate-400">
+                          <span className="font-normal text-muted-foreground">
                             {tr("· facoltativo")}
                           </span>
                         </Label>
@@ -995,9 +994,9 @@ export function SurveyCreateForm({
                             label: person(c) || c.id.slice(0, 8),
                           }))}
                           emptyLabel={tr("Nessun cliente selezionato")}
-                          onChange={setClientId}
+                          onChange={scegliCliente}
                         />
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted-foreground">
                           {tr("Puoi scegliere anche soltanto la commessa qui sotto.")}
                         </p>
                       </div>
@@ -1018,7 +1017,7 @@ export function SurveyCreateForm({
                         <div className="space-y-2">
                           <Label htmlFor="survey-create-opportunity">
                             {tr("Opportunità")}{" "}
-                            <span className="font-normal text-slate-400">
+                            <span className="font-normal text-muted-foreground">
                               {tr("· facoltativa")}
                             </span>
                           </Label>
@@ -1033,14 +1032,14 @@ export function SurveyCreateForm({
                             emptyLabel={tr("Nessuna opportunità selezionata")}
                             onChange={scegliOpportunita}
                           />
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs text-muted-foreground">
                             {tr("Il contatto dell’opportunità viene collegato automaticamente.")}
                           </p>
                         </div>
                         <div className="space-y-2">
                           <Label htmlFor="survey-create-contact">
                             {tr("Contatto")}{" "}
-                            <span className="font-normal text-slate-400">
+                            <span className="font-normal text-muted-foreground">
                               {tr("· facoltativo")}
                             </span>
                           </Label>
@@ -1061,7 +1060,7 @@ export function SurveyCreateForm({
                             onChange={scegliContatto}
                           />
                           {!!opportunityId && (
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                               {tr("Per scegliere un altro contatto, rimuovi prima l’opportunità.")}
                             </p>
                           )}
@@ -1071,7 +1070,7 @@ export function SurveyCreateForm({
                     <div className="space-y-2 border-t pt-4">
                       <Label htmlFor="survey-create-order">
                         {tr("Commessa")}{" "}
-                        <span className="font-normal text-slate-400">
+                        <span className="font-normal text-muted-foreground">
                           {tr("· facoltativa")}
                         </span>
                       </Label>
@@ -1098,7 +1097,7 @@ export function SurveyCreateForm({
                           }
                         }}
                       />
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {tr("La scheda sarà visibile anche nella commessa scelta. Sono elencate le 50 commesse più recenti.")}
                       </p>
                     </div>
@@ -1110,50 +1109,16 @@ export function SurveyCreateForm({
             {step === 3 && (
               <div className="space-y-4">
                 <section
-                  aria-label={tr("A cosa servono le misure")}
-                  className="space-y-3 rounded-2xl border bg-white p-4 sm:p-5"
-                >
-                  <div>
-                    <h3 className="font-semibold">{tr("Che sopralluogo è?")}</h3>
-                    <p className="text-xs text-slate-500">
-                      {tr("Si ordina ai fornitori solo dalle misure del tecnico.")}
-                    </p>
-                  </div>
-                  <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={tr("Tipo di sopralluogo")}>
-                    {([
-                      ["commerciale", "Commerciale", "Misure di massima, per fare l'offerta."],
-                      ["tecnico", "Tecnico", "Misure precise: computo, preventivo e ordini."],
-                    ] as const).map(([valore, titolo, testo]) => (
-                      <button
-                        key={valore}
-                        type="button"
-                        role="radio"
-                        aria-checked={tipo === valore}
-                        onClick={() => setTipo(valore)}
-                        className={cn(
-                          "min-h-11 rounded-xl border p-3 text-left",
-                          tipo === valore
-                            ? "border-blue-500 bg-blue-50/60 ring-1 ring-blue-500"
-                            : "border-slate-200 hover:bg-slate-50",
-                        )}
-                      >
-                        <span className="block text-sm font-medium">{tr(titolo)}</span>
-                        <span className="block text-xs text-slate-500">{tr(testo)}</span>
-                      </button>
-                    ))}
-                  </div>
-                </section>
-                <section
                   aria-label={tr("Luogo del sopralluogo")}
-                  className="space-y-4 rounded-2xl border bg-white p-4 sm:p-5"
+                  className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50">
-                      <MapPin className="h-4 w-4 text-slate-600" />
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-muted/50">
+                      <MapPin className="h-4 w-4 text-muted-foreground" />
                     </span>
                     <div>
                       <h3 className="font-semibold">{tr("Dove si svolge?")}</h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {tr("Indica il cantiere, non l’indirizzo di fatturazione.")}
                       </p>
                     </div>
@@ -1179,23 +1144,23 @@ export function SurveyCreateForm({
                       setZip(dati.address_postal_code || "");
                     }}
                   />
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-muted-foreground">
                     {address || city
                       ? tr("Puoi completare l’indirizzo anche durante il rilievo.")
                       : tr("Non conosci ancora il luogo? Lascia vuoto e completalo nella bozza.")}
                   </p>
                 </section>
-                {commessa?.appointment ? <section className="space-y-2 rounded-2xl border bg-white p-4"><h3 className="text-sm font-semibold">{tr("Appuntamento già fissato")}</h3><p className="text-sm">{scheduledDay ? format(new Date(`${scheduledDay}T12:00:00`), "d MMMM yyyy", {locale:dateFnsCampo()}) : tr("Data da verificare")}{commessa.appointment.appointment_time ? ` · ${scheduledTime}` : ""}</p><p className="text-xs text-muted-foreground">{tr("Il rilievo sarà collegato a questo appuntamento. Data e tecnico si modificano dalla pianificazione.")}</p></section> : <section
+                {commessa?.appointment ? <section className="space-y-2 rounded-2xl border bg-card p-4"><h3 className="text-sm font-semibold">{tr("Appuntamento già fissato")}</h3><p className="text-sm">{scheduledDay ? format(new Date(`${scheduledDay}T12:00:00`), "d MMMM yyyy", {locale:dateFnsCampo()}) : tr("Data da verificare")}{commessa.appointment.appointment_time ? ` · ${scheduledTime}` : ""}</p><p className="text-xs text-muted-foreground">{tr("Il rilievo sarà collegato a questo appuntamento. Data e tecnico si modificano dalla pianificazione.")}</p></section> : <section
                   aria-label={tr("Appuntamento e incaricato")}
-                  className="space-y-4 rounded-2xl border bg-white p-4 sm:p-5"
+                  className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-50">
-                      <Calendar className="h-4 w-4 text-slate-600" />
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-muted/50">
+                      <Calendar className="h-4 w-4 text-muted-foreground" />
                     </span>
                     <div>
                       <h3 className="font-semibold">{tr("Quando e con chi?")}</h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {tr("Facoltativo · puoi organizzarlo anche dopo.")}
                       </p>
                     </div>
@@ -1235,7 +1200,7 @@ export function SurveyCreateForm({
                             aria-label={tr("Data del sopralluogo")}
                             className="min-h-11 w-full justify-start gap-2 rounded-xl font-normal"
                           >
-                            <Calendar className="h-4 w-4 shrink-0 text-slate-400" />
+                            <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
                             <span className="truncate">
                               {scheduledDay
                                 ? format(
@@ -1253,7 +1218,7 @@ export function SurveyCreateForm({
                         >
                           <DateCalendar
                             mode="single"
-                            locale={it}
+                            locale={dateFnsCampo()}
                             selected={
                               scheduledDay
                                 ? new Date(`${scheduledDay}T12:00:00`)
@@ -1314,8 +1279,8 @@ export function SurveyCreateForm({
                       tutti gli altri appuntamenti. L'ora a mano resta: un
                       cliente che riceve solo di sabato esiste. */}
                   {scheduledDay && calendarioAgenda && esitoSlot && (
-                    <div className="space-y-2 rounded-xl bg-slate-50 p-3">
-                      <p className="text-xs text-slate-600">
+                    <div className="space-y-2 rounded-xl bg-muted/50 p-3">
+                      <p className="text-xs text-muted-foreground">
                         {tr("Calendario «{nome}»", { nome: calendarioAgenda.name })}
                         {esitoSlot.fasce.length > 0
                           ? ` · ${esitoSlot.fasce.map((f) => `${f.da}–${f.a}`).join(", ")}`
@@ -1343,7 +1308,7 @@ export function SurveyCreateForm({
                           ))}
                         </div>
                       ) : (
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-muted-foreground">
                           {regoleGiorno.length === 0
                             ? tr("Questo calendario non ha ancora orari di lavoro impostati: scegli l’ora a mano.")
                             : tr("Nessun orario libero quel giorno: puoi comunque scegliere l’ora a mano.")}
@@ -1354,23 +1319,23 @@ export function SurveyCreateForm({
                   {avvisoAgenda && (
                     <p
                       role="status"
-                      className="rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800"
+                      className="rounded-xl bg-orange-50 px-3 py-2 text-xs text-orange-800"
                     >
                       {avvisoAgenda}
                     </p>
                   )}
                   {scheduledDay && !calendarioAgenda && (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                       {technicianId
                         ? tr("Questo tecnico non ha un calendario: l’ora resta libera e il rilievo non occupa nessuno slot.")
                         : tr("Scegli il tecnico per vedere i suoi orari liberi e fissare il rilievo nel suo calendario.")}
                     </p>
                   )}
                 </section>}
-                <details className="rounded-2xl border bg-white p-4 sm:p-5">
+                <details className="rounded-2xl border bg-card p-4 sm:p-5">
                   <summary className="cursor-pointer text-sm font-semibold">
                     {tr("Note e accesso al cantiere")}{" "}
-                    <span className="font-normal text-slate-400">
+                    <span className="font-normal text-muted-foreground">
                       {tr("· facoltativo")}
                     </span>
                     {notes && (
@@ -1391,7 +1356,7 @@ export function SurveyCreateForm({
                       placeholder={tr("Citofono, referente sul posto, accesso al tetto, cosa controllare…")}
                       className="rounded-xl"
                     />
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-muted-foreground">
                       {tr("Misure, foto e dettagli tecnici si aggiungono nella scheda successiva.")}
                     </p>
                   </div>
@@ -1411,14 +1376,14 @@ export function SurveyCreateForm({
         <aside
           aria-label={tr("Riepilogo nuovo sopralluogo")}
           className={cn(
-            "min-w-0 rounded-2xl border bg-slate-50 p-4 lg:sticky lg:top-4 lg:block",
+            "min-w-0 rounded-2xl border bg-muted/30 p-4 lg:sticky lg:top-4 lg:block",
             step < 3 && "hidden",
           )}
         >
           {summary}
         </aside>
       </div>
-      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-white/95 p-3 shadow-sm backdrop-blur-sm md:max-xl:pr-20 supports-[backdrop-filter]:bg-white/90">
+      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-card/95 p-3 shadow-sm backdrop-blur-sm md:pe-24">
         <div className="min-w-0">
           {step > 1 ? (
             <Button
@@ -1432,8 +1397,8 @@ export function SurveyCreateForm({
               {tr("Indietro")}
             </Button>
           ) : (
-            <span className="pl-2 text-xs text-slate-500">
-              {tr("Scegli il modello")}
+            <span className="block truncate pl-2 text-xs text-muted-foreground">
+              {selectedModel?.name || tr("Scegli il modello")}
             </span>
           )}
         </div>
@@ -1442,7 +1407,7 @@ export function SurveyCreateForm({
             type="button"
             disabled={!canNext1 || createMutation.isPending}
             className="min-h-11 rounded-xl gap-2 px-5"
-            onClick={() => go(step + 1)}
+            onClick={() => go(step === 1 && giaCollegato ? 3 : step + 1)}
           >
             {tr("Continua")}
             <ArrowRight className="h-4 w-4" />

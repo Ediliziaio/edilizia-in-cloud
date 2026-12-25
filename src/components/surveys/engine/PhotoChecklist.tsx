@@ -93,9 +93,9 @@ export function PhotoChecklist({
 
   return (
     <div className="space-y-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+      <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
         <Camera className="h-3 w-3" />
-        {t("Foto richieste")}
+        {t("Foto consigliate")}
       </p>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
         {items.map((item) => {
