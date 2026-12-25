@@ -59,7 +59,7 @@ export function Tabella({ titolo, colonne, righe, totale }: {
           <tr className="border-b bg-muted/40 text-xs text-muted-foreground">
             {visibili.map((i) => (
               <th key={i} scope="col" style={{ width: colonne[i].largo }}
-                className={cn("truncate px-2 py-2 font-medium first:pl-4 last:pr-4 sm:first:pl-5", colonne[i].numero ? "text-right" : "text-left")}>{colonne[i].titolo}</th>
+                className={cn("truncate px-2 py-2 font-medium first:pl-3 last:pr-3 sm:first:pl-4", colonne[i].numero ? "text-right" : "text-left")}>{colonne[i].titolo}</th>
             ))}
             {espandibile && <th scope="col" className="w-10"><span className="sr-only">Dettagli</span></th>}
           </tr>
@@ -79,12 +79,12 @@ export function Tabella({ titolo, colonne, righe, totale }: {
                     const Tag = i === 0 ? "th" : "td";
                     return (
                       <Tag key={i} scope={i === 0 ? "row" : undefined} title={typeof cella === "string" ? cella : undefined}
-                        className={cn(aperta && i === 0 ? "break-words" : "truncate", "px-2 py-2 align-middle first:pl-4 last:pr-4 sm:first:pl-5", i === 0 ? "text-left font-medium" : "font-normal", colonne[i].numero && "text-right tabular-nums")}>
+                        className={cn(aperta && i === 0 ? "break-words" : "truncate", "px-2 py-2 align-middle first:pl-3 last:pr-3 sm:first:pl-4", i === 0 ? "text-left font-medium" : "font-normal", colonne[i].numero && "text-right tabular-nums")}>
                         {cella ?? "—"}
                       </Tag>
                     );
                   })}
-                  {espandibile && <td className="py-1 pr-2 text-right">
+                  {espandibile && <td className="text-clip px-1 py-1 text-right">
                     {apribile && <button type="button" aria-expanded={aperta} aria-label={"Dettagli: " + riga.nome} onClick={() => cambia(riga.chiave)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform", aperta && "rotate-180")} />
@@ -92,7 +92,7 @@ export function Tabella({ titolo, colonne, righe, totale }: {
                   </td>}
                 </tr>
                 {aperta && <tr className="border-b bg-muted/30 last:border-b-0">
-                  <td colSpan={visibili.length + 1} className="space-y-3 px-4 pb-3 pt-1 sm:px-5">
+                  <td colSpan={visibili.length + 1} className="space-y-3 px-3 pb-3 pt-1 sm:px-4">
                     {nascoste.length > 0 && <Dettagli>{nascoste.map((i) => <Voce key={i} nome={colonne[i].titolo}>{riga.celle[i] ?? "—"}</Voce>)}</Dettagli>}
                     {riga.dettaglio}
                   </td>
@@ -107,7 +107,7 @@ export function Tabella({ titolo, colonne, righe, totale }: {
               const Tag = i === 0 ? "th" : "td";
               return (
                 <Tag key={i} scope={i === 0 ? "row" : undefined}
-                  className={cn("truncate px-2 py-2 font-semibold first:pl-4 last:pr-4 sm:first:pl-5", i === 0 ? "text-left" : colonne[i].numero && "text-right tabular-nums")}>
+                  className={cn("truncate px-2 py-2 font-semibold first:pl-3 last:pr-3 sm:first:pl-4", i === 0 ? "text-left" : colonne[i].numero && "text-right tabular-nums")}>
                   {totale[i]}
                 </Tag>
               );

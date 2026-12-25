@@ -1,36 +1,24 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useMemo, useState } from "react";
-import {
-  AlertCircle,
-  ArrowDownToLine,
-  ArrowRight,
-  Building2,
-  CheckCircle2,
-  ChevronDown,
-  Database,
-  Info,
-  RefreshCw,
-  ShieldCheck,
-  Wallet,
-} from "lucide-react";
+import { ArrowDownToLine, ExternalLink, Search, RefreshCw, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useCompanyEconomics } from "@/hooks/useCompanyEconomics";
-import {
-  companyEconomics,
-  economicsCsv,
-  euro,
-  providerPeriodCost,
-  type CostKind,
-} from "@/lib/companyEconomics";
+import { companyEconomics, economicsCsv, euro, providerPeriodCost, type CostKind } from "@/lib/companyEconomics";
 import { CompanyConsumptionRanking } from "./CompanyConsumptionRanking";
-import "./company-economics.css";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
+import { ElencoDati, Riquadro, SchedaInAttesa, TabellaScheda, type ColonnaScheda } from "./Riquadro";
 const labels: Record<CostKind, string> = {
   ai: "AI · registro principale",
   email: "Email",
   sms: "SMS",
   render: "Render · registro principale",
 };
+const brevi: Record<CostKind, string> = { ai: "AI", email: "Email", sms: "SMS", render: "Render" };
 const date = (value: string) =>
   new Date(value).toLocaleDateString("it-IT", {
     timeZone: "Europe/Rome",
@@ -82,40 +70,21 @@ export function CompanyEconomicsTab({
         ) ?? [],
     [data, search, sort],
   );
-  if (query.isLoading)
-    return (
-      <section className="company-economics">
-        <p role="status">Caricamento dei dati economici…</p>
-      </section>
-    );
+  const [adesso] = useState(() => Date.now());
+  if (query.isLoading) return <SchedaInAttesa />;
   if (query.isError || !data)
     return (
-      <section className="company-economics economics-error" role="alert">
-        <AlertCircle />
-        <h2>Dati economici non disponibili</h2>
-        <p>
-          La rilevazione non è stata caricata. Costi e margine restano non
-          disponibili.
-        </p>
-        <p>
-          {query.error instanceof Error
-            ? query.error.message
-            : "Riprova tra qualche istante."}
-        </p>
-        <Button variant="outline" onClick={() => void query.refetch()}>
-          Riprova
-        </Button>
-      </section>
+      <AvvisoScheda tono="errore" azione={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void query.refetch()}>Riprova</Button>}>
+        <strong>Dati economici non disponibili.</strong> La rilevazione non è stata caricata. Costi e margine restano non disponibili.{" "}
+        {query.error instanceof Error ? query.error.message : "Riprova tra qualche istante."}
+      </AvvisoScheda>
     );
   if (!selected)
     return (
-      <section className="company-economics economics-error" role="alert">
-        <h2>Azienda non presente nella rilevazione</h2>
-        <p>
-          Potrebbe essere stata creata dopo la verifica dei costi. Aggiorna la
-          rilevazione per includerla nel riparto.
-        </p>
-      </section>
+      <AvvisoScheda tono="errore">
+        <strong>Azienda non presente nella rilevazione.</strong> Potrebbe essere stata creata dopo la verifica dei costi. Aggiorna la
+        rilevazione per includerla nel riparto.
+      </AvvisoScheda>
     );
   const unassigned = data.costs.filter(
     (c) =>
@@ -137,7 +106,7 @@ export function CompanyEconomicsTab({
         !data.companies.some((c) => c.id === s.company_id),
     )
     .reduce((sum, s) => sum + Number(s.bytes), 0);
-  const stale = Date.now() - new Date(data.measured_at).getTime() > 86400000;
+  const stale = adesso - new Date(data.measured_at).getTime() > 86400000;
   const exportRows = () => {
     const url = URL.createObjectURL(
       new Blob([economicsCsv(data)], { type: "text/csv;charset=utf-8;" }),
@@ -148,451 +117,209 @@ export function CompanyEconomicsTab({
     a.click();
     URL.revokeObjectURL(url);
   };
+  type Fornitore = (typeof data.providers)[number];
+  type Riga = (typeof rows)[number];
+  const breve = (d: string) => new Date(d).toLocaleDateString("it-IT", { timeZone: "Europe/Rome", day: "2-digit", month: "2-digit", year: "2-digit" });
+  const originale = (p: Fornitore) => (p.currency === "USD" ? usd(p.current_amount) : euro(p.current_amount));
+  const cadenza = (p: Fornitore) => (p.kind === "annual" ? "Annuale" : p.kind === "free" ? "Piano gratuito verificato" : "Ciclo in corso");
+  const periodo = (p: Fornitore) => (p.kind === "free" ? "—" : `${breve(p.period_start)} – ${breve(p.period_end)}`);
+  const ultima = (p: Fornitore) =>
+    p.last_invoice_amount === null ? "—" : `${usd(p.last_invoice_amount)}${p.last_invoice_date ? ` · ${breve(p.last_invoice_date)}` : ""}`;
+  const cambio = (p: Fornitore) =>
+    p.eur_per_unit == null ? "—" : `${p.eur_per_unit.toLocaleString("it-IT", { maximumFractionDigits: 6 })}${p.fx_date ? ` · ${date(p.fx_date)}` : ""}`;
+  const fonte = (p: Fornitore) => (
+    <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-orange-700 hover:underline dark:text-orange-300">Apri fonte<ExternalLink className="h-3 w-3" /></a>
+  );
+  const costo = (r: Riga, kind: CostKind) => r.rows.find((c) => c.kind === kind);
+  const operazioni = (r: Riga, kind: CostKind) => {
+    const c = costo(r, kind);
+    return c ? `${c.events} operazioni${c.missing_events ? " · importi mancanti" : ""}` : "Nessuna attività nel registro";
+  };
+  const canone = (r: Riga) => (r.mrr === null ? "Canone non disponibile" : r.mrr === 0 ? "Non pagante" : euro(r.mrr));
+
   return (
-    <div className="company-economics">
-      <header className="economics-heading">
-        <div>
-          <div className="economics-eyebrow">
-            <ShieldCheck size={14} /> Controllo economico interno
-          </div>
-          <h2>Costi e margine</h2>
-          <p>
-            Quanto assorbe {selected.company.name} e quanto resta sul suo
-            canone.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          onClick={() => void query.refetch()}
-          disabled={query.isFetching}
-        >
-          <RefreshCw
-            size={15}
-            className={query.isFetching ? "animate-spin" : ""}
-          />{" "}
-          Aggiorna dati
+    <div className="space-y-3">
+      <NumeriPagina titolo="Costi e margine" icona={Wallet} numeri={[
+        { nome: "Canone / mese", valore: euro(selected.mrr), spiega: selected.mrr === 0 ? "Accesso gratuito, prova o azienda non pagante" : (selected.company.plan_name ?? "Piano non disponibile") },
+        { nome: "Costi registrati", valore: euro(selected.direct) },
+        { nome: "Quota comune", valore: euro(selected.shared), spiega: `1/${selected.denominator} dei costi comuni osservati` },
+        { nome: "Costi noti nel ciclo", valore: euro(selected.knownCost) },
+        { nome: "Margine parziale", valore: euro(selected.margin), tono: (selected.margin ?? 0) < 0 ? "critico" : "neutro", spiega: "Costi futuri e non misurati esclusi" },
+        { nome: "File e backup", valore: size(selected.storage?.bytes), spiega: selected.storage ? `${selected.storage.files.toLocaleString("it-IT")} file · backup ${size(selected.storage.exports_bytes)}` : "Nessuna misura disponibile" },
+      ]} destra={
+        <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => void query.refetch()} disabled={query.isFetching} title="Aggiorna dati" aria-label="Aggiorna dati">
+          <RefreshCw className={cn("h-3.5 w-3.5", query.isFetching && "animate-spin")} />
         </Button>
-      </header>
-      <div className="economics-period">
-        <span>
-          <strong>Ciclo osservato</strong> {date(data.period_start)}{" "}
-          <ArrowRight size={12} /> {date(data.period_end)}
+      } />
+      <AvvisoScheda className="text-xs">
+        <strong>Il margine è provvisorio</strong>: canone mensile attuale meno costi registrati finora nel ciclo e quota comune. Non rappresenta incassi o
+        utile consuntivo. Email a costo zero non verificato, WhatsApp, telefonia, firme, commissioni di pagamento e render verticali richiedono
+        riconciliazione. Le ricariche dei wallet non vengono sommate ai ricavi.{" "}
+        <span className="text-muted-foreground">
+          Ciclo osservato {date(data.period_start)} – {date(data.period_end)} ·{" "}
+          <span className={cn(stale && "font-medium text-orange-700 dark:text-orange-300")}>
+            Rilevazione del {date(data.measured_at)}, {new Date(data.measured_at).toLocaleTimeString("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit" })}{stale && " · da aggiornare"}
+          </span>
         </span>
-        <span className={stale ? "economics-stale" : ""}>
-          Rilevazione del {date(data.measured_at)} ·{" "}
-          {new Date(data.measured_at).toLocaleTimeString("it-IT", {
-            timeZone: "Europe/Rome",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}
-          {stale ? " · da aggiornare" : ""}
-        </span>
-      </div>
-      <div className="economics-kpis">
-        <article>
-          <span className="economics-kpi-label">
-            Canone effettivo attuale <Building2 size={17} />
-          </span>
-          <strong>
-            {euro(selected.mrr)}
-            <small>/mese</small>
-          </strong>
-          <p>
-            {selected.mrr === 0
-              ? "Accesso gratuito, prova o azienda non pagante"
-              : (selected.company.plan_name ?? "Piano non disponibile")}
-          </p>
-        </article>
-        <article>
-          <span className="economics-kpi-label">
-            Costi noti nel ciclo <Wallet size={17} />
-          </span>
-          <strong>{euro(selected.knownCost)}</strong>
-          <p>
-            Registrati {euro(selected.direct)} · ripartiti{" "}
-            {euro(selected.shared)}
-          </p>
-        </article>
-        <article className="economics-margin">
-          <span className="economics-kpi-label">
-            Margine sul canone <Info size={17} />
-          </span>
-          <strong>{euro(selected.margin)}</strong>
-          <p>
-            <span className="economics-pill">Parziale</span> Costi futuri e non
-            misurati esclusi
-          </p>
-        </article>
-        <article>
-          <span className="economics-kpi-label">
-            File e backup attribuiti <Database size={17} />
-          </span>
-          <strong>{size(selected.storage?.bytes)}</strong>
-          <p>
-            {selected.storage
-              ? `${selected.storage.files.toLocaleString("it-IT")} file · backup ${size(selected.storage.exports_bytes)}`
-              : "Nessuna misura disponibile"}
-          </p>
-        </article>
-      </div>
-      <div className="economics-notice" role="note">
-        <Info size={18} />
-        <div>
-          <strong>Il margine è provvisorio</strong>
-          <p>
-            Canone mensile attuale meno costi registrati finora nel ciclo e
-            quota comune. Non rappresenta incassi o utile consuntivo. Email a
-            costo zero non verificato, WhatsApp, telefonia, firme, commissioni
-            di pagamento e render verticali richiedono riconciliazione. Le
-            ricariche dei wallet non vengono sommate ai ricavi.
-          </p>
-        </div>
-      </div>
-      <CompanyConsumptionRanking data={data} companyId={companyId} />
-      <div className="economics-detail-grid">
-        <section className="economics-card">
-          <header>
-            <h3>Da cosa deriva il costo</h3>
-            <span className="economics-pill">{selected.company.name}</span>
-          </header>
-          <div className="economics-cost-list">
-            {(Object.keys(labels) as CostKind[]).map((kind) => {
+      </AvvisoScheda>
+
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Riquadro titolo="Da cosa deriva il costo" nota={selected.company.name}>
+          <ElencoDati className="px-3 py-1" dati={[
+            ...(Object.keys(labels) as CostKind[]).map((kind) => {
               const row = selected.rows.find((r) => r.kind === kind);
               const missing = Number(row?.missing_events ?? 0);
-              return (
-                <div className="economics-cost-row" key={kind}>
-                  <div>
-                    <strong>{labels[kind]}</strong>
-                    <span>
-                      {row
-                        ? `${row.events} operazioni${row.estimated_events ? ` · ${row.estimated_events} con costo stimato` : ""}`
-                        : "Nessuna attività nel registro"}
-                      {missing ? ` · ${missing} costi non verificati` : ""}
-                    </span>
-                  </div>
-                  <div>
-                    <strong>
-                      {!row || Number(row.recorded_eur) > 0 || !missing
-                        ? euro(Number(row?.recorded_eur ?? 0))
-                        : "Non misurato"}
-                    </strong>
-                    <span className={missing ? "economics-missing" : ""}>
-                      {missing
-                        ? "Da riconciliare"
-                        : row?.estimated_events
-                          ? "Include stime"
-                          : "Registro"}
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-            <div className="economics-cost-row economics-shared">
-              <div>
-                <strong>Quota infrastruttura e domini</strong>
-                <span>1/{selected.denominator} dei costi comuni osservati</span>
-              </div>
-              <div>
-                <strong>{euro(selected.shared)}</strong>
-                <span>Ripartita · cambio indicativo</span>
-              </div>
-            </div>
-          </div>
-          <details className="economics-method">
-            <summary>
-              Come vengono calcolati i valori <ChevronDown size={14} />
-            </summary>
+              return [
+                <span key="n">
+                  {labels[kind]}{" "}
+                  <span className="text-xs">
+                    {row ? `${row.events} operazioni${row.estimated_events ? ` · ${row.estimated_events} con costo stimato` : ""}` : "nessuna attività"}
+                    {missing ? ` · ${missing} non verificati` : ""}
+                  </span>
+                </span>,
+                <span key="v" className="tabular-nums">
+                  {!row || Number(row.recorded_eur) > 0 || !missing ? euro(Number(row?.recorded_eur ?? 0)) : <span>Non misurato</span>}
+                  {missing > 0 && <span className="ml-1.5 text-xs font-normal text-orange-700 dark:text-orange-300">Da riconciliare</span>}
+                  {!missing && !!row?.estimated_events && <span className="ml-1.5 text-xs font-normal text-muted-foreground">Include stime</span>}
+                </span>,
+              ] as const;
+            }),
+            [
+              <span key="q">Quota infrastruttura e domini <span className="text-xs"><span>1/{selected.denominator}</span> dei costi comuni</span></span>,
+              <span key="v" className="tabular-nums">{euro(selected.shared)} <span className="text-xs font-normal text-muted-foreground">cambio indicativo</span></span>,
+            ],
+          ]} />
+          <details className="border-t px-3 py-2 text-xs text-muted-foreground [&_p]:mt-1.5">
+            <summary className="cursor-pointer font-medium text-foreground">Come vengono calcolati i valori</summary>
             <p>
-              I costi comuni sono divisi uniformemente tra le{" "}
-              {selected.denominator} aziende e ambienti presenti alla data della
-              rilevazione, inclusi omaggi e sospesi. È un criterio di riparto,
-              non una misura del carico del database.
+              I costi comuni sono divisi uniformemente tra le {selected.denominator} aziende e ambienti presenti alla data della rilevazione, inclusi
+              omaggi e sospesi. È un criterio di riparto, non una misura del carico del database.
             </p>
             <p>
-              I domini annuali sono ripartiti sui giorni trascorsi nel ciclo. Il
-              Pro Supabase include una quota anticipata: il costo osservato è
+              I domini annuali sono ripartiti sui giorni trascorsi nel ciclo. Il Pro Supabase include una quota anticipata: il costo osservato è
               quanto indicato dal pannello, non un rateo contabile.
             </p>
             <p>
-              I costi AI provengono dal registro principale. Il registro
-              secondario ({data.legacy_ai.events} eventi,{" "}
-              {euro(data.legacy_ai.recorded_eur)}) è escluso dalla somma per
-              evitare duplicazioni. I render includono solo il costo API; il
-              loro storage rientra già nell’infrastruttura.
+              I costi AI provengono dal registro principale. Il registro secondario ({data.legacy_ai.events} eventi, {euro(data.legacy_ai.recorded_eur)})
+              è escluso dalla somma per evitare duplicazioni. I render includono solo il costo API; il loro storage rientra già nell’infrastruttura.
             </p>
             <p>
-              Le conversioni USD sono indicative, al cambio di riferimento
-              riportato nelle fonti. Le previsioni non entrano nel costo
-              attuale. Un margine positivo parziale non certifica la
-              redditività.
+              Le conversioni USD sono indicative, al cambio di riferimento riportato nelle fonti. Le previsioni non entrano nel costo attuale. Un
+              margine positivo parziale non certifica la redditività.
             </p>
           </details>
-        </section>
-        <section className="economics-card">
-          <header>
-            <h3>Qualità e attribuzione</h3>
-            <span className="economics-pill">Copertura parziale</span>
-          </header>
-          <div className="economics-quality">
-            <CheckCircle2 size={18} />
-            <div>
-              <strong>Fornitori verificati nei pannelli</strong>
+        </Riquadro>
+
+        <Riquadro titolo="Qualità e attribuzione" nota="Copertura parziale" destra={onNavigateToTab && (
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => onNavigateToTab("billing")}>Gestisci crediti e tariffe</Button>
+        )}>
+          <ul className="divide-y px-3 py-1 text-sm [&_li]:py-1.5 [&_p]:text-xs [&_p]:text-muted-foreground">
+            <li>
+              <span className={cn("font-medium", selected.missing > 0 && "text-orange-700 dark:text-orange-300")}>{selected.missing} costi da verificare nell’azienda</span>
+              <p>Gli importi mancanti non sono trasformati in costi gratuiti.</p>
+            </li>
+            <li>
+              <span className="font-medium">Consumi della piattaforma o non attribuiti</span>
               <p>
-                Importi originali in USD, data e fonte consultabili qui sotto.
+                {unassignedEvents} operazioni · {euro(unassignedEur)} registrati; {size(unassignedStorage)} di file. Restano separati dai costi diretti
+                dei clienti.
               </p>
-            </div>
-          </div>
-          <div className="economics-quality">
-            <AlertCircle size={18} />
-            <div>
-              <strong>
-                {selected.missing} costi da verificare nell’azienda
-              </strong>
-              <p>
-                Gli importi mancanti non sono trasformati in costi gratuiti.
-              </p>
-            </div>
-          </div>
-          <div className="economics-quality">
-            <Info size={18} />
-            <div>
-              <strong>Consumi della piattaforma o non attribuiti</strong>
-              <p>
-                {unassignedEvents} operazioni · {euro(unassignedEur)}{" "}
-                registrati; {size(unassignedStorage)} di file. Restano separati
-                dai costi diretti dei clienti.
-              </p>
-            </div>
-          </div>
-          {data.database_bytes != null && (
-            <div className="economics-quality">
-              <Database size={18} />
-              <div>
-                <strong>Database condiviso: {size(data.database_bytes)}</strong>
+            </li>
+            {data.database_bytes != null && (
+              <li>
+                <span className="font-medium">Database condiviso: {size(data.database_bytes)}</span>
                 <p>
-                  File totali della piattaforma: {size(data.storage_bytes)}.
-                  Misura del{" "}
-                  {date(data.storage_measured_at ?? data.measured_at)}. I GB del
-                  database non sono attribuibili fisicamente a una singola
-                  azienda.
+                  File totali della piattaforma: {size(data.storage_bytes)}. Misura del {date(data.storage_measured_at ?? data.measured_at)}. I GB del
+                  database non sono attribuibili fisicamente a una singola azienda.
                 </p>
-              </div>
-            </div>
-          )}
-          {onNavigateToTab && (
-            <Button
-              variant="outline"
-              onClick={() => onNavigateToTab("billing")}
-            >
-              Gestisci crediti e tariffe <ArrowRight size={15} />
-            </Button>
-          )}
-        </section>
+              </li>
+            )}
+            <li>
+              <span className="font-medium">Fornitori verificati nei pannelli</span>
+              <p>Importi originali in USD, data e fonte consultabili qui sotto.</p>
+            </li>
+          </ul>
+        </Riquadro>
       </div>
-      <section className="economics-card">
-        <header>
-          <div>
-            <h3>Fatture e rilevazioni dei fornitori</h3>
-            <p>
-              Importi originali, costo attuale e previsioni separati.
-              Rilevazioni verificate manualmente; nessuna sincronizzazione
-              automatica delle fatture.
-            </p>
-          </div>
-        </header>
-        <div className="economics-table-scroll">
-          <table>
-            <caption className="sr-only">
-              Costi reali verificati dei fornitori della piattaforma
-            </caption>
-            <thead>
-              <tr>
-                <th>Fornitore / servizio</th>
-                <th>Importo originale</th>
-                <th>Nel ciclo a oggi</th>
-                <th>Previsione ciclo</th>
-                <th>Fonte</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.providers.map((p) => (
-                <tr key={p.id}>
-                  <td>
-                    <strong>{p.label}</strong>
-                    <small>
-                      {p.kind === "annual"
-                        ? `${date(p.period_start)} – ${date(p.period_end)}`
-                        : p.kind === "free"
-                          ? "Piano gratuito verificato"
-                          : `${date(p.period_start)} – ${date(p.period_end)}`}
-                    </small>
-                    <details>
-                      <summary>Dettagli</summary>
-                      <p>{p.note}</p>
-                      {p.last_invoice_amount !== null && (
-                        <p>
-                          Ultima fattura: {usd(p.last_invoice_amount)} ·{" "}
-                          {p.last_invoice_date && date(p.last_invoice_date)}
-                        </p>
-                      )}
-                      <p>
-                        Cambio di riferimento:{" "}
-                        {p.eur_per_unit?.toLocaleString("it-IT", {
-                          maximumFractionDigits: 6,
-                        })}{" "}
-                        EUR per USD · {p.fx_date && date(p.fx_date)} ·
-                        conversione indicativa.
-                      </p>
-                    </details>
-                  </td>
-                  <td>
-                    {p.currency === "USD"
-                      ? usd(p.current_amount)
-                      : euro(p.current_amount)}
-                    <small>
-                      {p.kind === "annual"
-                        ? "annuale"
-                        : p.kind === "free"
-                          ? "nessun canone"
-                          : "costi correnti del pannello"}
-                    </small>
-                  </td>
-                  <td>
-                    {euro(providerPeriodCost(p, data))}
-                    <small>
-                      {p.kind === "annual"
-                        ? "Quota per giorni trascorsi"
-                        : "Cambio indicativo"}
-                    </small>
-                  </td>
-                  <td>
-                    {euro(providerPeriodCost(p, data, true))}
-                    <small>Stima, esclusa dai costi a oggi</small>
-                  </td>
-                  <td>
-                    <a
-                      href={p.source_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Apri fonte ↗
-                    </a>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-      <section className="economics-card">
-        <header>
-          <div>
-            <h3>Confronta tutte le aziende</h3>
-            <p>
-              Canone mensile corrente, costi osservati nel ciclo e margine
-              parziale per ciascuna azienda.
-            </p>
-          </div>
-          <Button variant="outline" onClick={exportRows}>
-            <ArrowDownToLine size={15} /> Esporta CSV
-          </Button>
-        </header>
-        <div className="economics-filters">
-          <Input
-            aria-label="Cerca azienda nel confronto economico"
-            placeholder="Cerca un’azienda…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <label>
-            Ordina per
-            <UniformSelect
-              aria-label="Ordina confronto economico"
-              value={sort}
-              onChange={(e) => setSort(e.target.value)}
-            >
-              <option value="cost">Costo più alto</option>
-              <option value="margin">Margine più basso</option>
-              <option value="name">Nome azienda</option>
-            </UniformSelect>
-          </label>
-          <span>
-            {rows.length} di {data.companies.length} aziende
-          </span>
-        </div>
-        <div className="economics-table-scroll">
-          <table>
-            <caption className="sr-only">
-              Costi e margine per ogni azienda
-            </caption>
-            <thead>
-              <tr>
-                <th>Azienda</th>
-                <th>Canone / mese</th>
-                <th>Costi registrati</th>
-                <th>Quota comune</th>
-                <th>Margine parziale</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr
-                  key={r.company.id}
-                  className={
-                    r.company.id === companyId ? "economics-selected-row" : ""
-                  }
-                >
-                  <td>
-                    <strong>{r.company.name}</strong>
-                    <small>
-                      {r.company.plan_name ??
-                        "Ambiente interno / piano assente"}{" "}
-                      · {r.mrr === null ? "Canone non disponibile" : r.mrr === 0 ? "Non pagante" : "Canone attivo"}
-                    </small>
-                    <details>
-                      <summary>Dettaglio costi</summary>
-                      {r.rows.map((cost) => (
-                        <p key={cost.kind}>
-                          {labels[cost.kind]}: {cost.events} operazioni ·{" "}
-                          {euro(Number(cost.recorded_eur))}
-                          {cost.missing_events ? " · importi mancanti" : ""}
-                        </p>
-                      ))}
-                      {!r.rows.length && (
-                        <p>
-                          Nessuna attività nei registri collegati. Altri servizi
-                          da riconciliare.
-                        </p>
-                      )}
-                      <p>File e backup attribuiti: {size(r.storage?.bytes)}</p>
-                    </details>
-                  </td>
-                  <td>{euro(r.mrr)}</td>
-                  <td>
-                    {euro(r.direct)}
-                    {r.missing > 0 && (
-                      <small>{r.missing} costi da verificare</small>
-                    )}
-                  </td>
-                  <td>
-                    {euro(r.shared)}
-                    <small>1/{r.denominator}</small>
-                  </td>
-                  <td>
-                    <strong>{euro(r.margin)}</strong>
-                    <small>Provvisorio · dati parziali</small>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {rows.length === 0 && (
-            <p className="economics-empty">
-              Nessuna azienda corrisponde alla ricerca.
-            </p>
+
+      <CompanyConsumptionRanking data={data} companyId={companyId} />
+
+      <Riquadro titolo="Fatture e rilevazioni dei fornitori" nota="Verificate a mano, le fatture non si sincronizzano da sole. La previsione è una stima esclusa dai costi a oggi">
+        <TabellaScheda
+          nome="Costi reali verificati dei fornitori della piattaforma"
+          righe={data.providers}
+          chiave={(p) => p.id}
+          colonne={[
+            { nome: "Fornitore / servizio", cella: (p) => p.label, classe: "max-w-[14rem] truncate font-medium", title: (p) => p.label },
+            { nome: "Cadenza", cella: cadenza, title: cadenza, classe: "max-w-[7rem] truncate", soloComputer: true },
+            { nome: "Periodo", cella: periodo, soloComputer: true },
+            { nome: "Importo originale", cella: originale, destra: true },
+            { nome: "Nel ciclo a oggi", cella: (p) => euro(providerPeriodCost(p, data)), destra: true, classe: "font-medium", title: (p) => (p.kind === "annual" ? "Quota per giorni trascorsi" : "Cambio indicativo") },
+            { nome: "Previsione ciclo", cella: (p) => euro(providerPeriodCost(p, data, true)), destra: true },
+            { nome: "Ultima fattura", cella: ultima, destra: true, soloComputer: true },
+            { nome: "EUR per USD", cella: (p) => p.eur_per_unit?.toLocaleString("it-IT", { maximumFractionDigits: 6 }) ?? "—", title: cambio, destra: true, soloComputer: true },
+            { nome: "Nota", cella: (p) => p.note || "—", classe: "max-w-[6rem] truncate text-muted-foreground", title: (p) => p.note || undefined, soloComputer: true },
+            { nome: "Fonte", cella: fonte },
+          ]}
+          telefono={(p) => (
+            <>
+              <p className="flex justify-between gap-2 font-medium"><span>{p.label}</span><span className="shrink-0 tabular-nums">{originale(p)}</span></p>
+              <p className="text-xs text-muted-foreground">
+                {cadenza(p)} {periodo(p)} · nel ciclo {euro(providerPeriodCost(p, data))} · previsione {euro(providerPeriodCost(p, data, true))} · ultima fattura {ultima(p)} · cambio {cambio(p)}
+              </p>
+              {p.note && <p className="text-xs text-muted-foreground">{p.note}</p>}
+              <p className="text-xs">{fonte(p)}</p>
+            </>
           )}
+        />
+      </Riquadro>
+
+      <BarraElenco label="Filtri confronto" destra={
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={exportRows}><ArrowDownToLine />Esporta CSV</Button>
+      }>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca azienda nel confronto economico" placeholder="Cerca un’azienda…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-      </section>
+        <UniformSelect aria-label="Ordina confronto economico" value={sort} onChange={(e) => setSort(e.target.value)} className="h-8 w-44 text-xs max-sm:w-36">
+          <option value="cost">Costo più alto</option>
+          <option value="margin">Margine più basso</option>
+          <option value="name">Nome azienda</option>
+        </UniformSelect>
+        <span className="text-xs text-muted-foreground">{rows.length} di {data.companies.length} aziende</span>
+      </BarraElenco>
+      <Riquadro titolo="Confronta tutte le aziende" nota="Canone corrente, costi osservati nel ciclo e margine parziale: dati provvisori">
+        {rows.length === 0 ? <p className="p-3 text-sm text-muted-foreground">Nessuna azienda corrisponde alla ricerca.</p> : (
+          <TabellaScheda
+            nome="Costi e margine per ogni azienda"
+            righe={rows}
+            chiave={(r) => r.company.id}
+            evidenzia={(r) => r.company.id === companyId}
+            colonne={[
+              { nome: "Azienda", cella: (r) => r.company.name, classe: "max-w-[14rem] truncate font-medium", title: (r) => r.company.name },
+              { nome: "Piano", cella: (r) => r.company.plan_name ?? "Ambiente interno", classe: "max-w-[9rem] truncate" },
+              { nome: "Canone / mese", cella: canone, destra: true },
+              ...(Object.keys(labels) as CostKind[]).map((kind): ColonnaScheda<Riga> => ({
+                nome: brevi[kind], cella: (r) => euro(Number(costo(r, kind)?.recorded_eur ?? 0)), title: (r) => operazioni(r, kind), destra: true, soloComputer: true, classe: "text-muted-foreground",
+              })),
+              { nome: "Costi registrati", cella: (r) => euro(r.direct), destra: true },
+              { nome: "Da verificare", cella: (r) => r.missing || "—", destra: true },
+              { nome: "Quota comune", cella: (r) => euro(r.shared), destra: true },
+              { nome: "Margine", cella: (r) => <span className={cn((r.margin ?? 0) < 0 && "text-destructive")}>{euro(r.margin)}</span>, destra: true, classe: "font-medium" },
+              { nome: "File e backup", cella: (r) => size(r.storage?.bytes), destra: true, soloComputer: true },
+            ]}
+            telefono={(r) => (
+              <>
+                <p className="flex justify-between gap-2 font-medium"><span className="min-w-0 truncate">{r.company.name}</span><span className={cn("shrink-0 tabular-nums", (r.margin ?? 0) < 0 && "text-destructive")}>{euro(r.margin)}</span></p>
+                <p className="text-xs text-muted-foreground">
+                  {r.company.plan_name ?? "Ambiente interno"} · canone {canone(r)} · costi {euro(r.direct)} · quota {euro(r.shared)}{r.missing > 0 && ` · ${r.missing} costi da verificare`} · file {size(r.storage?.bytes)}
+                </p>
+                {r.rows.length > 0 && <p className="text-xs text-muted-foreground">{r.rows.map((c) => `${brevi[c.kind]} ${euro(Number(c.recorded_eur))} (${c.events})`).join(" · ")}</p>}
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
     </div>
   );
 }

@@ -543,8 +543,9 @@
       header,nav{min-height:64px}
       @keyframes eic-spin{to{transform:rotate(360deg)}}
       .eic-spin{animation:eic-spin 1s linear infinite}
+      /* transizioni a 0s: con 0.01ms ogni elemento ne apriva una e i menu si aprivano in piu di un secondo (24/12/2026) */
       @media (prefers-reduced-motion: reduce){
-        *,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}
+        *,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
       }
 
       .contain-content{contain:content}

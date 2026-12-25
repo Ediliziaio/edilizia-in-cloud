@@ -8,56 +8,18 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent } from "@/components/ui/card";
-import { Building2, Trophy, Bell, ChevronRight, Loader2, PauseCircle, Flame, Hourglass, CalendarX, UserX, ShieldCheck } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Building2, Trophy, Bell, ChevronRight, PauseCircle, Flame, Hourglass, CalendarX, UserX, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
 import { eSegnaposto } from "@/lib/admin/dashboardCrm";
+import { Riquadro } from "./Riquadro";
 import { useCrmSegmenti } from "./useCrmSegmenti";
 
 const eur = (n: number) => {
   const v = Math.round(n || 0);
   return `${v.toLocaleString("it-IT", { useGrouping: "always" })} €`;
 };
-
-function Shell({
-  title,
-  icon: Icon,
-  isLoading,
-  isEmpty,
-  emptyText,
-  note,
-  children,
-}: {
-  title: string;
-  icon: typeof Building2;
-  isLoading: boolean;
-  isEmpty: boolean;
-  emptyText: string;
-  /** Nota a destra del titolo (es. «oggi, indipendente dal periodo»). */
-  note?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
-          <Icon className="h-4 w-4" aria-hidden="true" /> {title}
-          {note && <span className="ml-auto text-xs font-normal text-muted-foreground">{note}</span>}
-        </div>
-        {isLoading ? (
-          <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
-          </div>
-        ) : isEmpty ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">{emptyText}</p>
-        ) : (
-          children
-        )}
-      </CardContent>
-    </Card>
-  );
-}
 
 // ─── Aziende / Account ──────────────────────────────────────────────────────
 export function CrmAccountsCard({ companyId }: { companyId: string }) {
@@ -77,50 +39,33 @@ export function CrmAccountsCard({ companyId }: { companyId: string }) {
   );
 
   return (
-    <Shell
-      title="Aziende / Account"
-      note={q.data?.approssimato ? "oggi · prime aziende scelte su un campione" : "oggi, indipendente dal periodo"}
-      icon={Building2}
-      isLoading={q.isLoading}
-      isEmpty={rows.length === 0}
-      emptyText="Nessun contatto con azienda associata."
-    >
-      <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="text-left text-muted-foreground">
-              <th className="py-1.5 pr-2 font-normal">Azienda</th>
-              <th className="py-1.5 px-2 font-normal text-right">Contatti</th>
-              <th className="py-1.5 px-2 font-normal">Decision maker</th>
-              <th className="py-1.5 px-2 font-normal text-right">Pipeline</th>
-              <th className="py-1.5 pl-2 font-normal text-right">Caldi</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.company} className="border-t">
-                <td className="py-2 pr-2">
-                  <div className="font-medium leading-tight">{r.company}</div>
-                  {r.trade && <div className="text-xs text-muted-foreground">{r.trade}</div>}
-                </td>
-                <td className="py-2 px-2 text-right">{r.contacts}</td>
-                <td className="py-2 px-2">
-                  {r.dm ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-700">
-                      <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" /> {r.dm}
-                    </span>
-                  ) : (
-                    <span className="text-amber-600">da identificare</span>
-                  )}
-                </td>
-                <td className="py-2 px-2 text-right font-medium">{r.pipeline > 0 ? eur(r.pipeline) : "—"}</td>
-                <td className="py-2 pl-2 text-right">{r.hot > 0 ? <span className="text-red-600">{r.hot}</span> : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </Shell>
+    <Riquadro titolo="Aziende / Account" icona={Building2} nota={q.data?.approssimato ? "oggi · prime aziende scelte su un campione" : "oggi, indipendente dal periodo"}
+      tabella inAttesa={q.isLoading} vuoto={rows.length === 0 && "Nessun contatto con azienda associata."}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Azienda</TableHead>
+            <TableHead>Mestiere</TableHead>
+            <TableHead className="text-right">Contatti</TableHead>
+            <TableHead>Decision maker</TableHead>
+            <TableHead className="text-right">Pipeline</TableHead>
+            <TableHead className="text-right">Caldi</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((r) => (
+            <TableRow key={r.company}>
+              <TableCell className="max-w-72 truncate font-medium" title={r.company}>{r.company}</TableCell>
+              <TableCell>{r.trade || "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.contacts}</TableCell>
+              <TableCell className={r.dm ? undefined : "text-orange-700 dark:text-orange-300"}>{r.dm || "da identificare"}</TableCell>
+              <TableCell className="text-right font-medium tabular-nums">{r.pipeline > 0 ? eur(r.pipeline) : "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.hot > 0 ? r.hot : "—"}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }
 
@@ -186,57 +131,47 @@ export function CrmTeamCard({ companyId, days }: { companyId: string; days: numb
   const senzaNessuno = aperte.filter((o) => !o.assigned_to).length;
 
   return (
-    <Shell
-      title="Chi segue le trattative"
-      note={`ultimi ${days} giorni`}
-      icon={Trophy}
-      isLoading={q.isLoading}
-      isEmpty={rows.length === 0 && aperte.length === 0}
-      emptyText="Nessuna attività o trattativa nel periodo."
-    >
+    <Riquadro titolo="Chi segue le trattative" icona={Trophy} nota={`ultimi ${days} giorni`} tabella inAttesa={q.isLoading}
+      vuoto={rows.length === 0 && aperte.length === 0 && "Nessuna attività o trattativa nel periodo."}>
       {senzaNessuno > 0 && (
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
+        <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
           <span><strong>{senzaNessuno === aperte.length ? `Tutte le ${aperte.length}` : `${senzaNessuno} su ${aperte.length}`}</strong> trattative aperte sono senza un responsabile.</span>
           <Link to="/admin/marketing/opportunita?status=open" className="font-semibold underline underline-offset-2">Assegnale</Link>
-        </div>
+        </p>
       )}
-      <table className="w-full text-[13px]">
-        <thead>
-          <tr className="text-left text-muted-foreground">
-            <th className="py-1.5 pr-2 font-normal">Persona</th>
-            <th className="py-1.5 px-2 font-normal text-right">Aperte</th>
-            <th className="py-1.5 px-2 font-normal text-right">Scadute</th>
-            <th className="py-1.5 px-2 font-normal text-right">Attività</th>
-            <th className="py-1.5 px-2 font-normal text-right">Vinte</th>
-            <th className="py-1.5 pl-2 font-normal text-right">Win rate</th>
-          </tr>
-        </thead>
-        <tbody>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Persona</TableHead>
+            <TableHead className="text-right">Aperte</TableHead>
+            <TableHead className="text-right">Scadute</TableHead>
+            <TableHead className="text-right">Attività</TableHead>
+            <TableHead className="text-right">Vinte</TableHead>
+            <TableHead className="text-right">Valore vinto</TableHead>
+            <TableHead className="text-right">Win rate</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {rows.map((r) => (
-            <tr key={r.id} className="border-t">
-              <td className="py-2 pr-2 font-medium">{r.name}</td>
-              <td className="py-2 px-2 text-right">{r.aperte}</td>
-              <td className={"py-2 px-2 text-right" + (r.scadute ? " font-medium text-amber-700 dark:text-amber-400" : "")}>{r.scadute}</td>
-              <td className="py-2 px-2 text-right">{r.activities}</td>
-              <td className="py-2 px-2 text-right">{r.wonValue > 0 ? `${eur(r.wonValue)} · ${r.won}` : r.won}</td>
-              <td className={"py-2 pl-2 text-right font-medium " + (!r.closed ? "text-muted-foreground" : r.winRate >= 25 ? "text-emerald-600" : "text-amber-600")}>
+            <TableRow key={r.id}>
+              <TableCell className="font-medium">{r.name}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.aperte}</TableCell>
+              <TableCell className={"text-right tabular-nums" + (r.scadute ? " font-medium text-orange-700 dark:text-orange-300" : "")}>{r.scadute}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.activities}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.won}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.wonValue > 0 ? eur(r.wonValue) : "—"}</TableCell>
+              <TableCell className={"text-right font-medium tabular-nums " + (!r.closed ? "text-muted-foreground" : r.winRate >= 25 ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-300")}>
                 {r.closed ? `${Math.round(r.winRate)}%` : "—"}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
-    </Shell>
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }
 
 // ─── Alert intelligenti ─────────────────────────────────────────────────────
-type AlertTone = "warn" | "danger" | "info";
-const TONE: Record<AlertTone, string> = {
-  warn: "border-amber-200 bg-amber-50/50 text-amber-800",
-  danger: "border-red-200 bg-red-50/50 text-red-800",
-  info: "border-blue-200 bg-blue-50/50 text-blue-800",
-};
 
 export function CrmAlertsCard({ companyId }: { companyId: string }) {
   const [nowMs] = useState(() => Date.now());
@@ -278,17 +213,17 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
   const alerts = useMemo(() => {
     const d = q.data;
     if (!d) return [];
-    const out: { tone: AlertTone; icon: typeof Flame; text: string; to: string }[] = [];
+    const out: { info?: boolean; icon: typeof Flame; text: string; to: string }[] = [];
     const CONTATTI = "/admin/marketing/contatti";
     const TRATTATIVE = "/admin/marketing/opportunita?status=open";
 
     const hotCold = seg.data?.caldi_senza_followup ?? 0;
     if (hotCold > 0)
-      out.push({ tone: "warn", icon: Flame, text: `${hotCold} lead caldi senza follow-up da 5+ giorni`, to: CONTATTI });
+      out.push({ icon: Flame, text: `${hotCold} lead caldi senza follow-up da 5+ giorni`, to: CONTATTI });
 
     const hotCompaniesNoDm = seg.data?.aziende_calde_senza_dm ?? 0;
     if (hotCompaniesNoDm > 0)
-      out.push({ tone: "info", icon: UserX, text: `${hotCompaniesNoDm} aziende calde senza decision maker identificato`, to: CONTATTI });
+      out.push({ info: true, icon: UserX, text: `${hotCompaniesNoDm} aziende calde senza decision maker identificato`, to: CONTATTI });
 
     const stalledMap = new Map(d.stages.map((s) => [s.id, s.stalled_threshold_days ?? 14]));
     const stalled = d.opps.filter((o) => {
@@ -297,21 +232,21 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
       return nowMs - new Date(o.stage_changed_at).getTime() > thr * 86_400_000;
     }).length;
     if (stalled > 0)
-      out.push({ tone: "danger", icon: Hourglass, text: `${stalled} trattative ferme oltre la soglia dello stadio`, to: TRATTATIVE });
+      out.push({ icon: Hourglass, text: `${stalled} trattative ferme oltre la soglia dello stadio`, to: TRATTATIVE });
 
     const overdue = d.opps.filter(
       (o) => (o.status ?? "open") === "open" && o.next_action_date && new Date(o.next_action_date).getTime() <= nowMs,
     ).length;
     if (overdue > 0)
-      out.push({ tone: "warn", icon: CalendarX, text: `${overdue} trattative con la prossima azione scaduta`, to: TRATTATIVE });
+      out.push({ icon: CalendarX, text: `${overdue} trattative con la prossima azione scaduta`, to: TRATTATIVE });
 
     const senzaAzione = d.opps.filter((o) => !o.next_action_date).length;
     if (senzaAzione > 0)
-      out.push({ tone: "warn", icon: CalendarX, text: `${senzaAzione} trattative aperte senza una prossima azione`, to: TRATTATIVE });
+      out.push({ icon: CalendarX, text: `${senzaAzione} trattative aperte senza una prossima azione`, to: TRATTATIVE });
 
     if (d.sequenzeInPausa > 0)
       out.push({
-        tone: "info",
+        info: true,
         icon: PauseCircle,
         text: d.sequenzeInPausa === 1 ? "1 sequenza email in pausa: i suoi messaggi in coda non partono" : `${d.sequenzeInPausa} sequenze email in pausa: i loro messaggi in coda non partono`,
         to: "/admin/marketing",
@@ -321,33 +256,24 @@ export function CrmAlertsCard({ companyId }: { companyId: string }) {
   }, [q.data, seg.data, nowMs]);
 
   return (
-    <Shell
-      title="Da sistemare"
-      note="oggi, indipendente dal periodo"
-      icon={Bell}
-      isLoading={q.isLoading || seg.isLoading}
-      isEmpty={false}
-      emptyText=""
-    >
-      {q.isError ? (
-        <p role="alert" className="py-3 text-sm text-muted-foreground">Avvisi non disponibili. Usa «Aggiorna» in alto.</p>
-      ) : alerts.length === 0 ? (
-        <p className="flex items-center gap-2 py-3 text-sm text-emerald-700">
-          <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Tutto sotto controllo: nessun alert.
+    <Riquadro titolo="Da sistemare" icona={Bell} nota="oggi, indipendente dal periodo" tabella inAttesa={q.isLoading || seg.isLoading}
+      errore={q.isError && "Avvisi non disponibili. Usa «Aggiorna» in alto."}>
+      {alerts.length === 0 ? (
+        <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
+          <ShieldCheck className="h-4 w-4 text-emerald-600" aria-hidden="true" /> Tutto sotto controllo: nessun alert.
         </p>
       ) : (
-        <div className="flex flex-col gap-2 text-[13px]">
-          {alerts.map((a, i) => {
-            const Icon = a.icon;
-            return (
-              <Link key={i} to={a.to} className={"flex items-center gap-2.5 rounded-md border px-3 py-2 hover:underline " + TONE[a.tone]}>
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" /> <span className="min-w-0 flex-1">{a.text}</span>
-                <ChevronRight className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+        <ul className="divide-y text-[13px]">
+          {alerts.map((a) => (
+            <li key={a.text}>
+              <Link to={a.to} className="flex items-center gap-2.5 px-3 py-2 hover:bg-muted/40">
+                <a.icon className={"h-4 w-4 shrink-0 " + (a.info ? "text-muted-foreground" : "text-orange-600")} aria-hidden="true" /> <span className="min-w-0 flex-1">{a.text}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </Link>
-            );
-          })}
-        </div>
+            </li>
+          ))}
+        </ul>
       )}
-    </Shell>
+    </Riquadro>
   );
 }

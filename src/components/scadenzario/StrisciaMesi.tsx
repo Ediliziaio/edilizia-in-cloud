@@ -10,9 +10,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
+import { sommaVisibile } from "@/lib/numberUtils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-export interface MeseStriscia { entrate: number; uscite: number }
+/** `null` = in quel mese ci sono rate che chi guarda non può vedere in euro. */
+export interface MeseStriscia { entrate: number | null; uscite: number }
 
 interface Props {
   anno: number;
@@ -52,14 +54,15 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
     if (riga && cella) riga.scrollLeft = cella.offsetLeft - (riga.clientWidth - cella.clientWidth) / 2;
   }, [inVista, anno]);
 
-  const tot = (mesi ?? []).reduce((s, m) => ({ entrate: s.entrate + m.entrate, uscite: s.uscite + m.uscite }), { entrate: 0, uscite: 0 });
-  const cifra = (n: number | undefined) => n === undefined ? (inErrore ? "—" : "…") : n === 0 ? "—" : formatCurrencyCompact(n);
+  const tot: MeseStriscia = { entrate: sommaVisibile((mesi ?? []).map((m) => m.entrate)), uscite: (mesi ?? []).reduce((s, m) => s + m.uscite, 0) };
+  const cifra = (n: number | null | undefined) => n === undefined ? (inErrore ? "—" : "…") : !n ? "—" : formatCurrencyCompact(n);
   const titolo = (nome: string, m: MeseStriscia | undefined) => m
-    ? t("{periodo}: entrate {entrate}, uscite {uscite}", { periodo: nome, entrate: formatCurrency(m.entrate), uscite: formatCurrency(m.uscite) })
+    ? t("{periodo}: entrate {entrate}, uscite {uscite}", { periodo: nome, entrate: m.entrate === null ? "—" : formatCurrency(m.entrate), uscite: formatCurrency(m.uscite) })
+      + (m.entrate === null ? `. ${t("Importi non visibili con i tuoi permessi")}` : "")
     : inErrore ? t("Totali dei mesi non disponibili") : nome;
   const notaTotale = mesi && senzaData > 0 ? `. ${t("Non comprende {n} importi senza data.", { n: senzaData })}` : "";
   // Il segno dice da che parte va la cifra; una cifra già negativa tiene il suo.
-  const rigaCifra = (n: number | undefined, s: "+" | "−", colore: string) => (
+  const rigaCifra = (n: number | null | undefined, s: "+" | "−", colore: string) => (
     <span className={cn(!n && "font-normal text-muted-foreground")}>{!!n && n > 0 && segno(s, colore)}{cifra(n)}</span>
   );
   const cifre = (m: MeseStriscia | undefined, forte = false) => (
@@ -89,7 +92,7 @@ export function StrisciaMesi({ anno, mesi, inErrore, meseScelto, annoScelto, onM
           return (
             <button key={n} type="button" data-mese={n} aria-pressed={scelto} title={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)}
               aria-label={titolo(`${nomeMese(anno, n, "long")} ${anno}`, m)} onClick={() => onMese(n)}
-              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 max-sm:min-w-[25%] max-sm:flex-none max-sm:basis-1/4 max-sm:snap-start flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
+              className={cn("flex min-w-[4.6rem] lg:min-w-[4.1rem] flex-1 max-sm:min-w-[25%] max-sm:flex-none max-sm:basis-1/4 max-[379px]:min-w-[33.34%] max-sm:snap-start flex-col justify-center border-r px-1.5 py-1 text-left transition-colors hover:bg-accent/50",
                 n === meseOggi && !scelto && "bg-accent/40", scelto && "bg-orange-50 shadow-[inset_0_-2px_0] shadow-orange-500 dark:bg-orange-950/40")}>
               <span className={cn("text-[10px] font-semibold uppercase leading-3", scelto ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{nomeMese(anno, n, "short").slice(0, 3)}</span>
               {cifre(m)}

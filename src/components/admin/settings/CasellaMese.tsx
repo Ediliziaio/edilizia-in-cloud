@@ -105,7 +105,7 @@ function VoceMese<T extends ContrattoRiga>({ voce: { contratto, incasso }, perio
             <Input type="number" inputMode="decimal" min={0} step="0.01" value={importo} onChange={(e) => setImporto(e.target.value)} aria-label="Importo entrato in euro" className="h-9" />
             <Input type="date" value={data} onChange={(e) => setData(e.target.value)} aria-label="Data del pagamento" className="h-9" />
           </div>
-          {entrato > manca && <p className="text-xs text-amber-800 dark:text-amber-300">Sono {eur(entrato - manca)} in più di quanto manca.</p>}
+          {entrato > manca && <p className="text-xs text-orange-800 dark:text-orange-300">Sono {eur(entrato - manca)} in più di quanto manca.</p>}
           <Button type="submit" size="sm" className="w-full gap-1.5" disabled={entrato <= 0 || !data || scrivi.isPending}>
             {scrivi.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Segna {eur(entrato)} incassati
           </Button>

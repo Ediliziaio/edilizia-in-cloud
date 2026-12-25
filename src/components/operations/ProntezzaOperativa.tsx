@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertCircle, ArrowRight, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,9 +17,9 @@ export interface ProntezzaLettura {
 }
 const STATUS = {
   pronto: { label: "Pronto", tone: "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200", icon: CheckCircle2 },
-  con_riserva: { label: "Con riserva", tone: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200", icon: AlertCircle },
+  con_riserva: { label: "Con riserva", tone: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200", icon: AlertCircle },
   da_verificare: { label: "Da verificare", tone: "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200", icon: CircleHelp },
-  a_rischio: { label: "A rischio", tone: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200", icon: AlertCircle },
+  a_rischio: { label: "A rischio", tone: "border-orange-200 bg-orange-50 text-orange-800 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-200", icon: AlertCircle },
   bloccato: { label: "Bloccato", tone: "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950 dark:text-rose-200", icon: ShieldAlert },
   dati_insufficienti: { label: "Dati insufficienti", tone: "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300", icon: CircleHelp },
 } as const;
@@ -99,9 +99,13 @@ export interface ProntezzaPanelProps {
   azioneDi?: (orderId: string, motivo: MotivoProntezza) => AzioneMotivo | null;
   /** Compact workspace summary; defaults preserve the other consumers. */
   compact?: boolean;
+  /** Con `compact`: un pulsante in fila con gli altri; l'elenco si apre largo quanto la riga che lo contiene. */
+  inLinea?: boolean;
+  /** Con `inLinea`: le cose da sistemare trovate dalla pagina. Il pulsante ne dice il numero e l'elenco si apre con quelle. */
+  daSistemare?: { numero: number; bloccanti: number; elenco: ReactNode };
 }
 /** Shared, read-only presentation. Every consumer passes the same batch evaluation. */
-export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, azioneDi, compact = false }: ProntezzaPanelProps) {
+export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, error, scopeConfirmed = true, onRefresh, onApri, azioneDi, compact = false, inLinea = false, daSistemare }: ProntezzaPanelProps) {
   const identity = `${companyId ?? ""}:${giorno}`;
   const contentId = useId();
   const [disclosure, setDisclosure] = useState({ identity, open: false });
@@ -146,8 +150,19 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
     toVerify ? `${toVerify} da verificare` : null,
     ready ? `${ready} ${ready === 1 ? "pronto verificato" : "pronti verificati"}` : null,
   ].filter(Boolean).join(" · ") : null;
-  return <section ref={sectionRef} aria-label="Prontezza operativa" className={cn("rounded-xl border bg-background", compact ? "relative border-slate-200 bg-slate-50/50" : "overflow-hidden shadow-sm")}>
-    {compact ? <div className="flex min-h-10 items-center justify-between gap-x-2 px-3 py-1 sm:gap-x-4">
+  return <section ref={sectionRef} aria-label="Prontezza operativa" className={cn("rounded-xl border bg-background", inLinea ? "min-w-0 border-0 bg-transparent" : compact ? "relative border-slate-200 bg-slate-50/50" : "overflow-hidden shadow-sm")}>
+    {compact && inLinea ? <button type="button" aria-expanded={open} aria-controls={contentId} onClick={() => setDisclosure({ identity, open: !open })}
+      className={cn("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold ring-1 ring-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400",
+        daSistemare?.bloccanti ? "bg-rose-50 text-rose-800 ring-rose-200 dark:bg-rose-500/15 dark:text-rose-200 dark:ring-rose-500/40"
+          : daSistemare?.numero || !!error ? "bg-orange-50 text-orange-800 ring-orange-200 dark:bg-orange-500/15 dark:text-orange-200 dark:ring-orange-500/40"
+            : "bg-card font-medium text-slate-600 ring-border")}>
+      {error ? <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> : isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+        : daSistemare?.numero ? <AlertCircle className="h-3.5 w-3.5" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />}
+      <span role={error && !open ? "alert" : undefined}>{error ? "Controlli non disponibili" : daSistemare?.numero ? <>Da controllare <span className="tabular-nums">{daSistemare.numero}</span></> : isPending ? "Verifica in corso…" : !scopeConfirmed ? "Fonti da verificare" : "Niente da controllare"}</span>
+      {isPending && !!daSistemare?.numero && <span role="status" className="sr-only">Verifica in corso…</span>}
+      <span className="sr-only">{open ? "Chiudi" : "Dettagli"}</span>
+      <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", open && "rotate-180")} aria-hidden="true" />
+    </button> : compact ? <div className="flex min-h-10 items-center justify-between gap-x-2 px-3 py-1 sm:gap-x-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 aria-label="Controlli della giornata" className="text-sm font-medium text-slate-700">Controlli<span className="max-sm:hidden"> della giornata</span></h2>
         {isPending ? <span role={open ? undefined : "status"} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />Verifica in corso…</span>
@@ -165,6 +180,11 @@ export function ProntezzaPanel({ companyId, giorno, orders, byOrder, isPending, 
       {onRefresh && <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={isPending} className="h-8 gap-1.5 text-xs"><RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} aria-hidden="true" />Rivaluta</Button>}
     </div>}
     <div id={contentId} hidden={compact && !open} className={cn(compact && "absolute inset-x-0 top-full z-40 mt-1 max-h-[min(65vh,30rem)] overflow-y-auto overscroll-contain rounded-xl border bg-background shadow-xl")} >
+    {open && inLinea && <>
+      {daSistemare?.elenco}
+      <div className="flex items-center justify-between gap-2 px-4 pt-2 text-xs"><h3 className="font-semibold text-foreground">Commessa per commessa{current && summary && <span className="font-normal text-muted-foreground"> · {summary}</span>}</h3>
+        {onRefresh && <Button size="sm" variant="ghost" onClick={() => void onRefresh()} disabled={isPending} className="h-7 gap-1.5 text-xs"><RefreshCw className={cn("h-3.5 w-3.5", isPending && "animate-spin")} aria-hidden="true" />Rivaluta</Button>}</div>
+    </>}
     {(!compact || open) && (isPending ? <p role="status" className="flex items-center gap-2 p-4 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Controllo le fonti autorizzate…</p> : error ? <p role="alert" className="p-4 text-sm text-destructive">Non riesco a verificare la prontezza. Nessun cantiere viene considerato pronto.</p> : !scopeConfirmed ? <p className="p-4 text-sm text-muted-foreground">Le commesse di questa giornata non sono ancora verificate. Nessun riepilogo precedente viene riutilizzato.</p> : !companyId ? <p className="p-4 text-sm text-muted-foreground">Seleziona un’azienda per verificare la giornata.</p> : orders.length === 0 ? <p className="p-4 text-sm text-muted-foreground">Nessuna commessa da verificare in questa giornata.</p> : <>
       {mostraFiltri && <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/20 px-4 py-2">
         <div role="group" aria-label="Filtra per prontezza" className="flex flex-wrap gap-1">{FILTERS.map(item => <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => setSelection({ identity, filter: item.id, page: 0 })} className={cn("min-h-9 rounded-md px-2.5 text-xs font-medium transition-colors", filter === item.id ? "bg-background text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background hover:text-foreground")}>{item.label}</button>)}</div>

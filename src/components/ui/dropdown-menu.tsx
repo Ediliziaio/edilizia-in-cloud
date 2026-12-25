@@ -4,25 +4,40 @@ import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Circle } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { CorpoPiatto, GruppoScelta, MenuPiatto, TitoloPiatto, VocePiatta, VoceScelta } from "@/components/ui/menu-piatto";
 
-const DropdownMenu = DropdownMenuPrimitive.Root;
+/** Fra i comandi della testata da telefono le voci stanno in fila nel «⋯» (vedi menu-piatto.tsx). */
+const usePiatto = () => !!React.useContext(MenuPiatto);
 
-const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger;
+const DropdownMenuTrigger = React.forwardRef<React.ElementRef<typeof DropdownMenuPrimitive.Trigger>, React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Trigger>>((props, ref) =>
+  usePiatto() ? <TitoloPiatto aria-label={props["aria-label"]}>{props.children}</TitoloPiatto> : <DropdownMenuPrimitive.Trigger ref={ref} {...props} />);
+DropdownMenuTrigger.displayName = DropdownMenuPrimitive.Trigger.displayName;
 
-const DropdownMenuGroup = DropdownMenuPrimitive.Group;
+const DropdownMenu = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) =>
+  usePiatto() ? <CorpoPiatto trigger={DropdownMenuTrigger}>{props.children}</CorpoPiatto> : <DropdownMenuPrimitive.Root {...props} />;
+
+const DropdownMenuGroup = React.forwardRef<React.ElementRef<typeof DropdownMenuPrimitive.Group>, React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Group>>((props, ref) =>
+  usePiatto() ? <>{props.children}</> : <DropdownMenuPrimitive.Group ref={ref} {...props} />);
+DropdownMenuGroup.displayName = DropdownMenuPrimitive.Group.displayName;
 
 const DropdownMenuPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Portal>) => <DropdownMenuPrimitive.Portal {...props}><CommercialPortalConcealment>{children}</CommercialPortalConcealment></DropdownMenuPrimitive.Portal>;
 
-const DropdownMenuSub = DropdownMenuPrimitive.Sub;
+const DropdownMenuSub = (props: React.ComponentProps<typeof DropdownMenuPrimitive.Sub>) =>
+  usePiatto() ? <>{props.children}</> : <DropdownMenuPrimitive.Sub {...props} />;
 
-const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
+const DropdownMenuRadioGroup = React.forwardRef<React.ElementRef<typeof DropdownMenuPrimitive.RadioGroup>, React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioGroup>>((props, ref) =>
+  usePiatto() ? <GruppoScelta value={props.value} onValueChange={props.onValueChange}>{props.children}</GruppoScelta> : <DropdownMenuPrimitive.RadioGroup ref={ref} {...props} />);
+DropdownMenuRadioGroup.displayName = DropdownMenuPrimitive.RadioGroup.displayName;
 
 const DropdownMenuSubTrigger = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubTrigger>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubTrigger> & {
     inset?: boolean;
   }
->(({ className, inset, children, ...props }, ref) => (
+>(({ className, inset, children, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <TitoloPiatto>{children}</TitoloPiatto>;
+  return (
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
     className={cn(
@@ -35,13 +50,17 @@ const DropdownMenuSubTrigger = React.forwardRef<
     {children}
     <ChevronRight className="ml-auto h-4 w-4" />
   </DropdownMenuPrimitive.SubTrigger>
-));
+  );
+});
 DropdownMenuSubTrigger.displayName = DropdownMenuPrimitive.SubTrigger.displayName;
 
 const DropdownMenuSubContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.SubContent>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.SubContent>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <>{props.children}</>;
+  return (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
     className={cn(
@@ -50,13 +69,17 @@ const DropdownMenuSubContent = React.forwardRef<
     )}
     {...props}
   />
-));
+  );
+});
 DropdownMenuSubContent.displayName = DropdownMenuPrimitive.SubContent.displayName;
 
 const DropdownMenuContent = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Content>
->(({ className, sideOffset = 4, ...props }, ref) => (
+>(({ className, sideOffset = 4, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <>{props.children}</>;
+  return (
   <DropdownMenuPortal>
     <DropdownMenuPrimitive.Content
       ref={ref}
@@ -68,7 +91,8 @@ const DropdownMenuContent = React.forwardRef<
       {...props}
     />
   </DropdownMenuPortal>
-));
+  );
+});
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName;
 
 const DropdownMenuItem = React.forwardRef<
@@ -76,7 +100,10 @@ const DropdownMenuItem = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
   }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <VocePiatta ref={ref} className={className} {...props} />;
+  return (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
@@ -87,13 +114,17 @@ const DropdownMenuItem = React.forwardRef<
     )}
     {...props}
   />
-));
+  );
+});
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
 
 const DropdownMenuCheckboxItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.CheckboxItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.CheckboxItem>
->(({ className, children, checked, ...props }, ref) => (
+>(({ className, children, checked, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <VocePiatta ruolo="menuitemcheckbox" acceso={checked === true} className={className} disabled={props.disabled} onSelect={(e) => { props.onSelect?.(e); props.onCheckedChange?.(checked !== true); }}>{children}</VocePiatta>;
+  return (
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
     className={cn(
@@ -110,13 +141,17 @@ const DropdownMenuCheckboxItem = React.forwardRef<
     </span>
     {children}
   </DropdownMenuPrimitive.CheckboxItem>
-));
+  );
+});
 DropdownMenuCheckboxItem.displayName = DropdownMenuPrimitive.CheckboxItem.displayName;
 
 const DropdownMenuRadioItem = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.RadioItem>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.RadioItem>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <VoceScelta value={props.value} className={className} disabled={props.disabled}>{children}</VoceScelta>;
+  return (
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
     className={cn(
@@ -132,7 +167,8 @@ const DropdownMenuRadioItem = React.forwardRef<
     </span>
     {children}
   </DropdownMenuPrimitive.RadioItem>
-));
+  );
+});
 DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName;
 
 const DropdownMenuLabel = React.forwardRef<
@@ -140,24 +176,34 @@ const DropdownMenuLabel = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Label> & {
     inset?: boolean;
   }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return <p className={cn("menu-telefono-gruppo", className)}>{props.children}</p>;
+  return (
   <DropdownMenuPrimitive.Label
     ref={ref}
     className={cn("px-2 py-1.5 text-sm font-semibold", inset && "pl-8", className)}
     {...props}
   />
-));
+  );
+});
 DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName;
 
 const DropdownMenuSeparator = React.forwardRef<
   React.ElementRef<typeof DropdownMenuPrimitive.Separator>,
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Separator>
->(({ className, ...props }, ref) => (
+>(({ className, ...props }, ref) => {
+  const piatto = usePiatto();
+  if (piatto) return null;
+  return (
   <DropdownMenuPrimitive.Separator ref={ref} className={cn("-mx-1 my-1 h-px bg-muted", className)} {...props} />
-));
+  );
+});
 DropdownMenuSeparator.displayName = DropdownMenuPrimitive.Separator.displayName;
 
 const DropdownMenuShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => {
+  const piatto = usePiatto();
+  if (piatto) return null;
   return <span className={cn("ml-auto text-xs tracking-widest opacity-60", className)} {...props} />;
 };
 DropdownMenuShortcut.displayName = "DropdownMenuShortcut";

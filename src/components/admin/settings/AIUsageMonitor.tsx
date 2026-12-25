@@ -1,29 +1,35 @@
+/**
+ * Quanto costa e quanto rende l'AI: numeri del periodo, aziende con i modelli usati, funzioni, modelli più costosi,
+ * listini e soglie di avviso.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { escapeCsvCell } from "@/lib/csvExport";
-import {
-  Card, CardContent, CardHeader, CardTitle, CardDescription,
-} from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import {
-  Bot, ChevronDown, ChevronRight, Download, RefreshCw, Settings2, AlertCircle, TrendingUp, Euro,
-  Layers,
-} from "lucide-react";
+import { Bot, Download } from "lucide-react";
 import { toast } from "sonner";
 import {
   useAIUsageMonitor, type AIUsageSummary, type AIUsageTopModel,
 } from "@/hooks/useAIUsageMonitor";
-import { AIPricingValidator } from "@/components/admin/settings/AIPricingValidator";
+import { AICostHealthPanel, AvvisoPiccoSpesa } from "@/components/admin/ai-monitor/AICostHealthPanel";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
 import { Sparkline } from "@/components/admin/ai-shared/Sparkline";
-import { cn } from "@/lib/utils";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { AIPricingValidator } from "@/components/admin/settings/AIPricingValidator";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 
 // ─── Thresholds ──────────────────────────────────────────
 
@@ -35,7 +41,7 @@ interface AIUsageThreshold {
 }
 
 const PLAN_LABELS: Record<string, string> = {
-  "__default__": "Default",
+  "__default__": "Tutti gli altri",
   "basic": "Basic",
   "pro": "Pro",
   "enterprise": "Enterprise",
@@ -43,11 +49,6 @@ const PLAN_LABELS: Record<string, string> = {
 
 const THRESHOLDS_KEY = ["admin", "ai-usage-thresholds"] as const;
 
-/**
- * FIX: prima il hook veniva istanziato 2 volte (una in AIUsageThresholdsPanel,
- * una in ciascun ThresholdRow per la mutation), generando useQuery duplicate
- * e refetch inutili. Ora split: query list + mutation separate.
- */
 function useThresholdsList() {
   return useQuery({
     queryKey: THRESHOLDS_KEY,
@@ -96,35 +97,15 @@ function useUpdateThreshold() {
   });
 }
 
-function ThresholdRow({
-  row,
-  onSave,
-  isSaving,
-}: {
-  row: AIUsageThreshold;
-  onSave: (payload: {
-    id: string;
-    daily_limit_eur: number;
-    monthly_limit_eur: number;
-  }) => void;
-  isSaving: boolean;
-}) {
-  const [daily, setDaily] = useState(String(row.daily_limit_eur));
-  const [monthly, setMonthly] = useState(String(row.monthly_limit_eur));
-  const [editing, setEditing] = useState(false);
+function AIUsageThresholdsPanel() {
+  const { data: thresholds = [], isLoading } = useThresholdsList();
+  const updateThreshold = useUpdateThreshold();
+  const [bozza, setBozza] = useState<{ id: string; giorno: string; mese: string } | null>(null);
 
-  // FIX: se i valori arrivano aggiornati dal server (es. dopo refetch) e non siamo
-  // in editing, sincronizziamo il local state. Prima rimanevano stale.
-  useEffect(() => {
-    if (!editing) {
-      setDaily(String(row.daily_limit_eur));
-      setMonthly(String(row.monthly_limit_eur));
-    }
-  }, [row.daily_limit_eur, row.monthly_limit_eur, editing]);
-
-  const handleSave = () => {
-    const d = parseFloat(daily);
-    const m = parseFloat(monthly);
+  const salva = () => {
+    if (!bozza) return;
+    const d = parseFloat(bozza.giorno);
+    const m = parseFloat(bozza.mese);
     if (isNaN(d) || isNaN(m)) {
       toast.error("Valori non validi");
       return;
@@ -137,299 +118,100 @@ function ThresholdRow({
       toast.error("La soglia giornaliera non può superare quella mensile");
       return;
     }
-    onSave({ id: row.id, daily_limit_eur: d, monthly_limit_eur: m });
-    setEditing(false);
+    updateThreshold.mutate({ id: bozza.id, daily_limit_eur: d, monthly_limit_eur: m });
+    setBozza(null);
   };
-
-  const handleCancel = () => {
-    setEditing(false);
-    setDaily(String(row.daily_limit_eur));
-    setMonthly(String(row.monthly_limit_eur));
-  };
+  const cifra = (riga: AIUsageThreshold, campo: "giorno" | "mese", passo: number) => bozza?.id === riga.id
+    ? <Input type="number" aria-label={campo === "giorno" ? "Soglia del giorno" : "Soglia del mese"} value={bozza[campo]} min={0} step={passo} className="ml-auto h-7 w-28 text-right text-xs" onChange={(e) => setBozza({ ...bozza, [campo]: e.target.value })} />
+    : EUR.format(Number(campo === "giorno" ? riga.daily_limit_eur : riga.monthly_limit_eur));
 
   return (
-    <tr className="border-b last:border-0">
-      <td className="px-4 py-2 font-medium">
-        {PLAN_LABELS[row.plan_id] ?? row.plan_id}
-      </td>
-      <td className="px-4 py-2 text-right">
-        {editing ? (
-          <Input
-            type="number"
-            value={daily}
-            onChange={(e) => setDaily(e.target.value)}
-            className="h-7 w-24 text-xs text-right ml-auto"
-            min={0}
-            step={0.5}
-          />
-        ) : (
-          <span className="font-mono text-sm">
-            €{Number(row.daily_limit_eur).toFixed(2)}
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-2 text-right">
-        {editing ? (
-          <Input
-            type="number"
-            value={monthly}
-            onChange={(e) => setMonthly(e.target.value)}
-            className="h-7 w-28 text-xs text-right ml-auto"
-            min={0}
-            step={5}
-          />
-        ) : (
-          <span className="font-mono text-sm">
-            €{Number(row.monthly_limit_eur).toFixed(2)}
-          </span>
-        )}
-      </td>
-      <td className="px-4 py-2 text-right">
-        {editing ? (
-          <div className="flex gap-1 justify-end">
-            <Button
-              size="sm"
-              className="h-7 text-xs px-2"
-              onClick={handleSave}
-              disabled={isSaving}
-            >
-              {isSaving ? "..." : "Salva"}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 text-xs px-2"
-              onClick={handleCancel}
-              disabled={isSaving}
-            >
-              Annulla
-            </Button>
-          </div>
-        ) : (
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-7 text-xs"
-            onClick={() => setEditing(true)}
-          >
-            Modifica
-          </Button>
-        )}
-      </td>
-    </tr>
+    <Riquadro titolo="Soglie di avviso per piano" nota="Se un'azienda le supera, parte un'email al super admin." pieno>
+      {isLoading ? (
+        <div className="space-y-2 p-4"><Skeleton className="h-8" /><Skeleton className="h-8" /></div>
+      ) : thresholds.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-muted-foreground">Nessuna soglia configurata.</p>
+      ) : (
+        <ElencoTabella
+          nome="Soglie di avviso per piano"
+          righe={thresholds}
+          chiave={(r) => r.id}
+          colonne={[
+            { titolo: "Piano", cella: (r) => PLAN_LABELS[r.plan_id] ?? r.plan_id },
+            { titolo: "Al giorno", numero: true, cella: (r) => cifra(r, "giorno", 0.5) },
+            { titolo: "Al mese", numero: true, cella: (r) => cifra(r, "mese", 5) },
+          ]}
+          comandi={(r) => bozza?.id === r.id ? (
+            <>
+              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setBozza(null)} disabled={updateThreshold.isPending}>Annulla</Button>
+              <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={salva} disabled={updateThreshold.isPending}>Salva</Button>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setBozza({ id: r.id, giorno: String(r.daily_limit_eur), mese: String(r.monthly_limit_eur) })}>Modifica</Button>
+          )}
+        />
+      )}
+    </Riquadro>
   );
 }
 
-function AIUsageThresholdsPanel() {
-  const { data: thresholds = [], isLoading } = useThresholdsList();
-  const updateThreshold = useUpdateThreshold();
-
-  return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium">
-          <Settings2 className="h-4 w-4" />
-          Soglie Alert per Piano
-        </CardTitle>
-        <CardDescription className="text-xs">
-          L'edge function <code>check-ai-usage-alerts</code> invia email al super_admin
-          se una soglia viene superata
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="p-0">
-        {isLoading ? (
-          <div className="p-4 space-y-2">
-            {[1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} className="h-8 w-full" />
-            ))}
-          </div>
-        ) : thresholds.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground">
-            Nessuna soglia configurata. Esegui la migrazione SQL.
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b bg-muted/30">
-                <th className="text-left px-4 py-2 font-medium">Piano</th>
-                <th className="text-right px-4 py-2 font-medium">
-                  Soglia Giornaliera
-                </th>
-                <th className="text-right px-4 py-2 font-medium">Soglia Mensile</th>
-                <th className="text-right px-4 py-2 font-medium"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {thresholds.map((row) => (
-                <ThresholdRow
-                  key={row.id}
-                  row={row}
-                  onSave={(payload) => updateThreshold.mutate(payload)}
-                  isSaving={updateThreshold.isPending}
-                />
-              ))}
-            </tbody>
-          </table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  );
-}
-
+// Quattro decimali fissi: i costi sono centesimi, e in colonna le cifre restano allineate.
 const EUR = new Intl.NumberFormat("it-IT", {
   style: "currency",
   currency: "EUR",
-  maximumFractionDigits: 4, useGrouping: "always" });
+  minimumFractionDigits: 4, maximumFractionDigits: 4, useGrouping: "always" });
+const EUR_TOTALE = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" });
 const NUM = new Intl.NumberFormat("it-IT");
 
-function KpiCard({
-  label, value, sub, icon: Icon,
-}: {
-  label: string;
-  value: string;
-  sub?: string;
-  icon?: React.ComponentType<{ className?: string }>;
-}) {
+const PCT = (v: number) => `${v.toFixed(1).replace(".", ",")}%`;
+
+const FUNZIONI: Record<string, string> = {
+  render: "Render",
+  chat: "Chat",
+  voice: "Voce",
+  doc_analysis: "Lettura documenti",
+  automation: "Automazioni",
+  other: "Altro",
+};
+
+function ModelliDellAzienda({ row }: { row: AIUsageSummary }) {
   return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-center gap-2 text-muted-foreground mb-1">
-          {Icon && <Icon className="h-3.5 w-3.5" />}
-          <p className="text-xs">{label}</p>
-        </div>
-        <p className="text-xl font-bold mt-0 truncate">{value}</p>
-        {sub && <p className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</p>}
-      </CardContent>
-    </Card>
+    <div className="overflow-hidden rounded-lg border bg-background">
+      <ElencoTabella
+        nome={`Modelli usati da ${row.company_name}`}
+        righe={row.models_breakdown}
+        chiave={(m) => `${m.provider}|${m.model}`}
+        colonne={[
+          { titolo: `Modelli usati (${row.models_breakdown.length})`, cella: (m) => m.model },
+          { titolo: "Fornitore", cella: (m) => m.provider },
+          { titolo: "Richieste", numero: true, cella: (m) => NUM.format(m.requests) },
+          { titolo: "Costo", numero: true, cella: (m) => EUR.format(m.cost_eur) },
+          { titolo: "Ricavi", numero: true, cella: (m) => EUR.format(m.revenue_eur) },
+          { titolo: "Quota", numero: true, cella: (m) => PCT(m.share_pct) },
+        ]}
+      />
+    </div>
   );
 }
 
-function UsageRow({ row }: { row: AIUsageSummary }) {
-  const [expanded, setExpanded] = useState(false);
-  const hasDrilldown = row.models_breakdown.length > 0;
-  const hasTrend = row.daily_trend.length >= 2;
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => hasDrilldown && setExpanded((e) => !e)}
-        className={cn(
-          "w-full grid grid-cols-[16px_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 items-center px-3 py-2.5 text-sm border-b last:border-0 text-left",
-          hasDrilldown ? "hover:bg-accent/30 cursor-pointer" : "cursor-default opacity-90",
-        )}
-        aria-expanded={expanded}
-      >
-        <span className="text-muted-foreground">
-          {hasDrilldown ? (
-            expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />
-          ) : null}
-        </span>
-        <span className="font-medium truncate">{row.company_name}</span>
-        <span className="text-xs font-mono">{EUR.format(row.today_cost_eur)}</span>
-        <span className="text-xs font-mono font-medium">{EUR.format(row.month_cost_eur)}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {NUM.format(row.month_requests)}
-        </span>
-        <span className="text-xs font-mono text-emerald-600 dark:text-emerald-400 tabular-nums">
-          {EUR.format(row.month_revenue_eur)}
-        </span>
-        <span className="flex items-center">
-          {hasTrend ? (
-            <Sparkline
-              data={row.daily_trend.map((d) => ({ date: d.date, value: d.cost_eur }))}
-              tooltipPrefix="Costo giornaliero"
-              formatValue={(v) => EUR.format(v)}
-              trendDirection="lower-is-better"
-              width={70}
-              height={20}
-            />
-          ) : (
-            <span className="text-[10px] text-muted-foreground">—</span>
-          )}
-        </span>
-        <span className="flex items-center gap-1.5 min-w-0">
-          <Badge variant="outline" className="text-[10px] shrink-0">
-            {row.top_provider}
-          </Badge>
-          <span className="text-xs text-muted-foreground truncate">{row.top_model}</span>
-        </span>
-      </button>
-
-      {expanded && hasDrilldown && (
-        <div className="bg-muted/30 border-b px-12 py-3">
-          <div className="flex items-center gap-2 mb-2">
-            <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-            <p className="text-xs font-medium text-muted-foreground">
-              Breakdown per modello — {row.models_breakdown.length} modell{row.models_breakdown.length === 1 ? "o" : "i"} usat{row.models_breakdown.length === 1 ? "o" : "i"}
-            </p>
-          </div>
-          <div className="rounded-md border bg-background overflow-hidden">
-            <div className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.6fr)] gap-2 px-3 py-1.5 text-[10px] font-medium text-muted-foreground bg-muted/40 border-b">
-              <span>Modello</span>
-              <span>Provider</span>
-              <span className="text-right">Richieste</span>
-              <span className="text-right">Costo</span>
-              <span className="text-right">Ricavi</span>
-              <span className="text-right">Share</span>
-            </div>
-            {row.models_breakdown.map((m) => (
-              <div
-                key={`${m.provider}|${m.model}`}
-                className="grid grid-cols-[minmax(0,1.5fr)_minmax(0,0.9fr)_minmax(0,0.6fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.6fr)] gap-2 px-3 py-1.5 text-xs border-b last:border-0 hover:bg-muted/20"
-              >
-                <span className="font-mono truncate" title={m.model}>{m.model}</span>
-                <span>
-                  <Badge variant="outline" className="text-[10px]">{m.provider}</Badge>
-                </span>
-                <span className="text-right tabular-nums text-muted-foreground">{NUM.format(m.requests)}</span>
-                <span className="text-right tabular-nums font-mono">{EUR.format(m.cost_eur)}</span>
-                <span className="text-right tabular-nums font-mono text-emerald-600 dark:text-emerald-400">
-                  {EUR.format(m.revenue_eur)}
-                </span>
-                <span className="text-right tabular-nums text-muted-foreground">{m.share_pct.toFixed(1)}%</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-/** Card top modelli globali (cross-company) — utile per top spend platform-wide */
-function TopModelsCard({ topModels }: { topModels: AIUsageTopModel[] }) {
+function TopModels({ topModels }: { topModels: AIUsageTopModel[] }) {
   if (topModels.length === 0) return null;
-  const top = topModels.slice(0, 5);
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-medium flex items-center gap-2">
-          <Layers className="h-4 w-4" /> Top 5 modelli per costo (platform-wide)
-        </CardTitle>
-        <CardDescription className="text-xs">
-          Quale modello sta consumando più budget complessivo. Usa per decidere se cambiare il routing in <code className="bg-muted px-1 rounded">AI Config → Routing</code>.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="pt-0 pb-2 space-y-1.5">
-        {top.map((m, idx) => (
-          <div
-            key={`${m.provider}|${m.model}`}
-            className="grid grid-cols-[24px_minmax(0,1.6fr)_minmax(0,0.8fr)_minmax(0,0.6fr)_minmax(0,0.8fr)_minmax(0,0.6fr)_minmax(0,0.8fr)] gap-2 items-center px-2 py-1.5 text-xs hover:bg-muted/30 rounded"
-          >
-            <span className="text-muted-foreground tabular-nums">#{idx + 1}</span>
-            <span className="font-mono truncate" title={m.model}>{m.model}</span>
-            <span><Badge variant="outline" className="text-[10px]">{m.provider}</Badge></span>
-            <span className="text-right tabular-nums text-muted-foreground">{NUM.format(m.requests)}</span>
-            <span className="text-right tabular-nums font-mono font-medium">{EUR.format(m.cost_eur)}</span>
-            <span className="text-right tabular-nums text-muted-foreground">{m.companies_using} co.</span>
-            <span className="text-right tabular-nums text-muted-foreground">{m.share_pct.toFixed(1)}%</span>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="I 5 modelli che costano di più" nota="Su tutte le aziende: serve a decidere se cambiare modello a un compito." pieno>
+      <ElencoTabella
+        nome="Modelli più costosi"
+        righe={topModels.slice(0, 5)}
+        chiave={(m) => `${m.provider}|${m.model}`}
+        colonne={[
+          { titolo: "Modello", cella: (m) => m.model },
+          { titolo: "Fornitore", cella: (m) => m.provider },
+          { titolo: "Richieste", numero: true, cella: (m) => NUM.format(m.requests) },
+          { titolo: "Costo", numero: true, cella: (m) => EUR.format(m.cost_eur) },
+          { titolo: "Aziende", numero: true, cella: (m) => m.companies_using },
+          { titolo: "Quota", numero: true, cella: (m) => PCT(m.share_pct) },
+        ]}
+      />
+    </Riquadro>
   );
 }
 
@@ -473,7 +255,6 @@ export function AIUsageMonitor() {
   const [dateTo, setDateTo] = useState(() => presetToRange("30d").dateTo);
   const [search, setSearch] = useState("");
 
-  // FIX: validazione range date — se from > to lanciamo toast e non triggeriamo query
   const invalidRange =
     dateFrom && dateTo && new Date(dateFrom) > new Date(dateTo);
 
@@ -498,8 +279,6 @@ export function AIUsageMonitor() {
     dateTo: !invalidRange && dateTo ? dateTo : undefined,
   });
 
-  // Memo `summaries` per evitare nuovo riferimento a ogni render (le useMemo
-  // sotto altrimenti ricomputerebbero ad ogni render anche con stessi dati)
   const summaries = useMemo(() => data?.summaries ?? [], [data?.summaries]);
   const kpis = data?.kpis;
 
@@ -609,264 +388,65 @@ export function AIUsageMonitor() {
     downloadCSV([header, ...rows].join("\r\n"), "drilldown");
   };
 
+  const d = data?.diagnostic;
+  const righeLette = d ? d.ai_usage_log_rows + d.render_sessions_rows : 0;
+  const erroreFonti = !!(d?.ai_usage_log_error || d?.render_sessions_error);
+  const renderSenzaCosto = !!d && d.render_sessions_completed > 0 && d.render_sessions_with_cost === 0;
+  const marginePct = kpis?.margin_pct_month ?? 0;
+
   return (
-    <div className="space-y-4">
-      {invalidRange && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription>
-            Intervallo date non valido. I dati mostrati potrebbero non essere filtrati.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* Errore di lettura in pagina: prima finiva solo in console e la
-          scheda mostrava costi a zero come se non ci fossero consumi. */}
+    <>
+      <ComandiPagina
+        azioni={<BottoneAggiorna inCorso={isLoading || isRefetching} onClick={() => void refetch()} />}
+        altre={filteredSummaries.length > 0 ? [
+          { etichetta: "Esporta una riga per azienda", icona: Download, onSelect: handleExportCSV },
+          { etichetta: "Esporta azienda per modello", icona: Download, onSelect: handleExportDrilldownCSV },
+        ] : undefined}
+      />
+      <AvvisoPiccoSpesa />
+      {invalidRange && <Avviso critico>Intervallo date non valido. I dati mostrati potrebbero non essere filtrati.</Avviso>}
+      {/* Senza questo, una lettura fallita si vedrebbe come «costi a zero». */}
       {usageError && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="text-xs">
-            {usageError instanceof Error ? usageError.message : "Lettura dei consumi AI non riuscita."}{" "}
-            I numeri qui sotto non sono affidabili finché la lettura non riesce.
-          </AlertDescription>
-        </Alert>
+        <Avviso critico>
+          {usageError instanceof Error ? usageError.message : "Lettura dei consumi AI non riuscita."}{" "}
+          I numeri qui sotto non sono affidabili finché la lettura non riesce.
+        </Avviso>
       )}
-      {data?.diagnostic?.truncated && (
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertDescription className="text-xs">
-            Troppe righe nel periodo scelto: i totali sono parziali. Restringi l'intervallo di date.
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {/* ── Diagnostic banner: dettaglio fonti dati per debug.
-          Mostrato quando ci sono errori o quando i dati sembrano mancanti
-          (0 righe / molti render senza cost). */}
-      {data?.diagnostic && (
-        (() => {
-          const d = data.diagnostic;
-          const totalRows = d.ai_usage_log_rows + d.render_sessions_rows;
-          const hasErrors = d.ai_usage_log_error || d.render_sessions_error;
-          const renderHasZeroCost = d.render_sessions_completed > 0 && d.render_sessions_with_cost === 0;
-          // Mostra il banner se: errori, oppure 0 dati totali, oppure render senza cost
-          if (!hasErrors && totalRows > 0 && !renderHasZeroCost) return null;
-          return (
-            <Alert variant={hasErrors ? "destructive" : "default"}>
-              <AlertCircle className="h-4 w-4" />
-              <AlertDescription className="text-xs space-y-2">
-                <p className="font-medium">Diagnostica fonti dati</p>
-                <ul className="list-disc pl-5 space-y-0.5">
-                  <li>
-                    <code className="bg-muted px-1 rounded">ai_usage_log</code>: {d.ai_usage_log_rows} righe
-                    {d.ai_usage_log_error && (
-                      <span className="text-destructive"> · errore: {d.ai_usage_log_error}</span>
-                    )}
-                  </li>
-                  <li>
-                    <code className="bg-muted px-1 rounded">render_sessions</code>: {d.render_sessions_rows} righe totali
-                    {d.render_sessions_rows > 0 && (
-                      <span className="text-muted-foreground">
-                        {" "}({d.render_sessions_completed} completate · {d.render_sessions_with_cost} con costo &gt; 0
-                        {d.render_sessions_zero_cost > 0 && ` · ${d.render_sessions_zero_cost} a costo 0`}
-                        {d.render_sessions_used_legacy_cost > 0 && ` · ${d.render_sessions_used_legacy_cost} via cost_real legacy`})
-                      </span>
-                    )}
-                    {d.render_sessions_error && (
-                      <span className="text-destructive"> · errore: {d.render_sessions_error}</span>
-                    )}
-                  </li>
-                </ul>
-
-                {/* Suggerimenti contestuali in base allo stato */}
-                {d.ai_usage_log_error?.includes("not find the table") && (
-                  <p className="text-amber-700 dark:text-amber-400">
-                    ⚠️ La tabella <code className="bg-muted px-1 rounded">ai_usage_log</code> non esiste.
-                    Esegui la migration <code className="bg-muted px-1 rounded">20260822000003_ai_usage_log.sql</code>{" "}
-                    per attivare il tracking di Chat / Voice / Doc Analysis.
-                  </p>
-                )}
-                {renderHasZeroCost && (
-                  <p className="text-amber-700 dark:text-amber-400">
-                    ⚠️ {d.render_sessions_completed} render completati ma <strong>nessuno ha il costo registrato</strong>.
-                    Cause probabili:
-                    {" "}<strong>(a)</strong> migration economics non applicata (le edge function aggiornano solo legacy fields,
-                    cadendo su <code className="bg-muted px-1 rounded">cost_real</code> = 0);
-                    {" "}<strong>(b)</strong> la edge function generate-render non ha popolato{" "}
-                    <code className="bg-muted px-1 rounded">cost_real_api</code>{" "}
-                    (verifica <code className="bg-muted px-1 rounded">captureRealCost</code>);
-                    {" "}<strong>(c)</strong> i provider rispondono senza usage info.
-                    Apri il network dev tools e cerca la response di <code className="bg-muted px-1 rounded">generate-render</code>.
-                  </p>
-                )}
-                {d.render_sessions_rows === 0 && !d.render_sessions_error && totalRows === 0 && (
-                  <p className="text-muted-foreground">
-                    Nessun dato. Verifica che le RLS policy su{" "}
-                    <code className="bg-muted px-1 rounded">render_sessions</code> permettano SELECT al super_admin
-                    e che il filtro periodo includa le date dei test.
-                  </p>
-                )}
-              </AlertDescription>
-            </Alert>
-          );
-        })()
+      {d?.truncated && <Avviso critico>Troppe righe nel periodo scelto: i totali sono parziali. Restringi l'intervallo di date.</Avviso>}
+      {d && (erroreFonti || righeLette === 0 || renderSenzaCosto) && (
+        <Avviso critico={erroreFonti}>
+          <p className="font-medium">Da dove vengono i dati</p>
+          <ul className="list-disc pl-4">
+            <li>Registro dei consumi: {d.ai_usage_log_rows} righe{d.ai_usage_log_error && ` · errore: ${d.ai_usage_log_error}`}</li>
+            <li>
+              Render: {d.render_sessions_rows} righe
+              {d.render_sessions_rows > 0 && ` (${d.render_sessions_completed} completati, ${d.render_sessions_with_cost} con un costo${d.render_sessions_zero_cost > 0 ? `, ${d.render_sessions_zero_cost} a costo 0` : ""}${d.render_sessions_used_legacy_cost > 0 ? `, ${d.render_sessions_used_legacy_cost} col costo di una volta` : ""})`}
+              {d.render_sessions_error && ` · errore: ${d.render_sessions_error}`}
+            </li>
+          </ul>
+          {d.ai_usage_log_error?.includes("not find the table") && <p>Manca la tabella dei consumi (ai_usage_log): chat, voce e lettura dei documenti non vengono contate.</p>}
+          {renderSenzaCosto && <p>{d.render_sessions_completed} render completati ma nessuno ha il costo registrato: la funzione che li genera non salva il costo (cost_real_api), oppure il fornitore non lo comunica.</p>}
+          {d.render_sessions_rows === 0 && !d.render_sessions_error && righeLette === 0 && <p>Nessun dato nel periodo scelto. Prova ad allargare le date; se resta vuoto, controlla i permessi di lettura sui render.</p>}
+        </Avviso>
       )}
 
-      {/* KPIs — riga 1: costi/aziende/top spender · riga 2: revenue/margine */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {isLoading ? (
-          Array.from({ length: 4 }).map((_, i) => (
-            <Card key={i}>
-              <CardContent className="p-4">
-                <Skeleton className="h-4 w-24 mb-2" />
-                <Skeleton className="h-6 w-16" />
-              </CardContent>
-            </Card>
-          ))
-        ) : (
-          <>
-            <KpiCard
-              icon={Euro}
-              label="Costo totale oggi"
-              value={EUR.format(kpis?.total_cost_today ?? 0)}
-            />
-            <KpiCard
-              icon={Euro}
-              label="Costo totale mese"
-              value={EUR.format(kpis?.total_cost_month ?? 0)}
-              sub={
-                summaries.length > 0
-                  ? `Media azienda: ${EUR.format(avgPerCompany)}`
-                  : undefined
-              }
-            />
-            <KpiCard
-              icon={Bot}
-              label="Aziende attive oggi"
-              value={NUM.format(kpis?.active_companies_today ?? 0)}
-              sub={
-                summaries.length > 0
-                  ? `${summaries.length} nel periodo`
-                  : undefined
-              }
-            />
-            <KpiCard
-              icon={TrendingUp}
-              label="Top spender"
-              value={topSpender?.company_name ?? "—"}
-              sub={
-                topSpender
-                  ? EUR.format(topSpender.month_cost_eur)
-                  : "nessun dato"
-              }
-            />
-          </>
-        )}
-      </div>
+      <NumeriPagina inAttesa={isLoading} numeri={[
+        { nome: "Costo oggi", valore: EUR_TOTALE.format(kpis?.total_cost_today ?? 0) },
+        { nome: "Costo mese", valore: EUR_TOTALE.format(kpis?.total_cost_month ?? 0), spiega: summaries.length > 0 ? `Media per azienda: ${EUR_TOTALE.format(avgPerCompany)}` : undefined },
+        { nome: "Ricavi", valore: EUR_TOTALE.format(kpis?.total_revenue_month ?? 0), spiega: "Quanto le aziende hanno pagato per l'AI nel mese" },
+        { nome: "Margine", valore: EUR_TOTALE.format(kpis?.total_margin_month ?? 0), spiega: "Ricavi meno costi dei fornitori" },
+        { nome: "Margine %", valore: PCT(marginePct), tono: marginePct > 0 && marginePct < 20 ? "critico" : marginePct >= 20 && marginePct < 50 ? "attenzione" : "neutro",
+          spiega: marginePct >= 50 ? "Margine sano" : marginePct >= 20 ? "Margine basso" : marginePct > 0 ? "Margine critico" : "Nessun ricavo" },
+        { nome: "Aziende oggi", valore: NUM.format(kpis?.active_companies_today ?? 0), spiega: summaries.length > 0 ? `${summaries.length} nel periodo` : undefined },
+        { nome: "Spende di più", valore: topSpender?.company_name ?? "—", spiega: topSpender ? EUR_TOTALE.format(topSpender.month_cost_eur) : "Nessun dato" },
+      ]} />
 
-      {/* KPIs riga 2 — Revenue & Margin */}
-      {!isLoading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          <KpiCard
-            icon={Euro}
-            label="Ricavi totali (mese)"
-            value={EUR.format(kpis?.total_revenue_month ?? 0)}
-            sub="Quanto le aziende hanno pagato per AI"
-          />
-          <KpiCard
-            icon={TrendingUp}
-            label="Margine netto (mese)"
-            value={EUR.format(kpis?.total_margin_month ?? 0)}
-            sub={`Ricavi − costi API`}
-          />
-          <KpiCard
-            icon={TrendingUp}
-            label="Margine %"
-            value={`${(kpis?.margin_pct_month ?? 0).toFixed(1)}%`}
-            sub={
-              (kpis?.margin_pct_month ?? 0) >= 50
-                ? "Margine sano"
-                : (kpis?.margin_pct_month ?? 0) >= 20
-                  ? "Margine basso"
-                  : (kpis?.margin_pct_month ?? 0) > 0
-                    ? "⚠️ Margine critico"
-                    : "Nessun ricavo"
-            }
-          />
-        </div>
-      )}
-
-      {/* Breakdown per Feature AI */}
-      {!isLoading && data?.featureBreakdown && data.featureBreakdown.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-medium flex items-center gap-2">
-              <Bot className="h-4 w-4" /> Costi/Ricavi per Feature AI
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Aggregato per categoria — utile per capire quale prodotto AI consuma di più
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pt-2">
-            <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
-              {data.featureBreakdown.map((fb) => {
-                const marginPct = fb.revenue_eur > 0
-                  ? Math.round((fb.margin_eur / fb.revenue_eur) * 100)
-                  : 0;
-                const FEATURE_LABELS: Record<typeof fb.feature, string> = {
-                  render: "🖼 Render AI",
-                  chat: "💬 Chat AI",
-                  voice: "🎙 Voice / TTS",
-                  doc_analysis: "🔎 Doc Analysis / RAG",
-                  automation: "⚡ Automation",
-                  other: "❓ Altro",
-                };
-                return (
-                  <div key={fb.feature} className="rounded-lg border p-3 space-y-1.5 hover:bg-muted/20 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <p className="text-sm font-medium">{FEATURE_LABELS[fb.feature]}</p>
-                      <span className="text-[10px] text-muted-foreground">{NUM.format(fb.requests)} req.</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1 text-[10px]">
-                      <div>
-                        <p className="text-muted-foreground">Costo</p>
-                        <p className="font-mono font-medium">{EUR.format(fb.cost_eur)}</p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Ricavi</p>
-                        <p className="font-mono font-medium text-emerald-600 dark:text-emerald-400">
-                          {EUR.format(fb.revenue_eur)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-muted-foreground">Margine</p>
-                        <p className={cn(
-                          "font-mono font-medium",
-                          fb.margin_eur > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive",
-                        )}>
-                          {marginPct > 0 ? "+" : ""}{marginPct}%
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* 🆕 Top 5 modelli platform-wide */}
-      {!isLoading && data?.topModels && (
-        <TopModelsCard topModels={data.topModels} />
-      )}
-
-      {/* Filters */}
-      <div className="flex items-center gap-2 flex-wrap">
+      <BarraElenco label="Filtra i consumi" classeFiltri={FILTRI_A_CAPO} destra={
+        <p className="flex h-8 items-center text-xs text-muted-foreground">{filteredSummaries.length}{filteredSummaries.length !== summaries.length ? ` di ${summaries.length}` : ""} aziende</p>
+      }>
+        <CampoRicerca rigaIntera etichetta="Cerca un'azienda o un modello" placeholder="Azienda o modello…" valore={search} onCambia={setSearch} />
         <Select value={period} onValueChange={(v) => handlePresetChange(v as PeriodPreset)}>
-          <SelectTrigger className="h-8 text-xs w-36">
-            <SelectValue />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Periodo" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="today">Oggi</SelectItem>
             <SelectItem value="7d">Ultimi 7 giorni</SelectItem>
@@ -875,150 +455,73 @@ export function AIUsageMonitor() {
             <SelectItem value="custom">Personalizzato</SelectItem>
           </SelectContent>
         </Select>
-
         {period === "custom" && (
           <div className="flex items-center gap-1">
-            <Input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => setDateFrom(e.target.value)}
-              className="h-8 text-xs w-36"
-              max={dateTo || undefined}
-            />
-            <span className="text-xs text-muted-foreground">→</span>
-            <Input
-              type="date"
-              value={dateTo}
-              onChange={(e) => setDateTo(e.target.value)}
-              className="h-8 text-xs w-36"
-              min={dateFrom || undefined}
-            />
+            <Input type="date" aria-label="Dal" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="h-8 w-36 text-xs" max={dateTo || undefined} />
+            <Input type="date" aria-label="Al" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="h-8 w-36 text-xs" min={dateFrom || undefined} />
           </div>
         )}
-
         <Select value={provider} onValueChange={setProvider}>
-          <SelectTrigger className="h-8 text-xs w-36">
-            <SelectValue placeholder="Provider" />
-          </SelectTrigger>
+          <SelectTrigger aria-label="Fornitore" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Tutti i provider</SelectItem>
+            <SelectItem value="all">Tutti i fornitori</SelectItem>
             <SelectItem value="openai">OpenAI</SelectItem>
             <SelectItem value="anthropic">Anthropic</SelectItem>
             <SelectItem value="elevenlabs">ElevenLabs</SelectItem>
             <SelectItem value="other">Altro</SelectItem>
           </SelectContent>
         </Select>
+      </BarraElenco>
 
-        <Input
-          placeholder="Cerca azienda / modello..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-8 text-xs w-48"
-        />
-
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-8"
-          onClick={() => void refetch()}
-          disabled={isLoading || isRefetching}
-        >
-          <RefreshCw
-            className={`h-3.5 w-3.5 mr-1.5 ${
-              isLoading || isRefetching ? "animate-spin" : ""
-            }`}
-          />
-          Aggiorna
-        </Button>
-
-        {filteredSummaries.length > 0 && (
-          /* Export CSV (summary + drill-down) nascosti su mobile (feedback_no_mobile_export) */
-          <div className="hidden sm:flex items-center gap-1.5 ml-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8"
-              onClick={handleExportCSV}
-              title="CSV con 1 riga per azienda (summary)"
-            >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              CSV summary
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-8"
-              onClick={handleExportDrilldownCSV}
-              title="CSV con 1 riga per (azienda × modello) — utile per pivot table"
-            >
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-              CSV drill-down
-            </Button>
-          </div>
-        )}
-      </div>
-
-      {/* Table */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-medium">
-            <Bot className="h-4 w-4" />
-            Utilizzo AI per Azienda
-            <Badge variant="secondary" className="text-xs ml-auto">
-              {filteredSummaries.length}
-              {filteredSummaries.length !== summaries.length
-                ? ` di ${summaries.length}`
-                : ""}{" "}
-              aziende
-            </Badge>
-          </CardTitle>
-        </CardHeader>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
-          {/* Header — grid 8 colonne (matcha UsageRow espandibile: chevron+7) */}
-          <div className="grid grid-cols-[16px_minmax(0,1.4fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.7fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,1.1fr)] gap-2 px-3 py-2 text-xs font-medium text-muted-foreground bg-muted/40 border-b">
-            <span></span>
-            <span>Azienda</span>
-            <span>Costo oggi</span>
-            <span>Costo mese</span>
-            <span>Richieste</span>
-            <span>Ricavi mese</span>
-            <span>Trend 7d</span>
-            <span>Top modello</span>
-          </div>
-
           {isLoading ? (
-            <div className="p-4 space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-10 w-full" />
-              ))}
-            </div>
+            <div className="space-y-2 p-4">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : filteredSummaries.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              <Bot className="h-10 w-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">
-                {search
-                  ? "Nessun risultato per la ricerca"
-                  : "Nessun utilizzo AI registrato nel periodo selezionato"}
-              </p>
-              <p className="text-xs mt-1">
-                I dati vengono registrati quando le aziende usano funzionalità AI
-              </p>
-            </div>
+            <StatoVuoto icona={Bot} titolo={search ? "Nessun risultato per la ricerca" : "Nessun utilizzo AI registrato nel periodo selezionato"} testo="I dati vengono registrati quando le aziende usano funzionalità AI" />
           ) : (
-            <div>
-              {filteredSummaries.map((row) => (
-                <UsageRow key={row.company_id} row={row} />
-              ))}
-            </div>
+            <ElencoTabella
+              nome="Consumi AI per azienda"
+              righe={filteredSummaries}
+              chiave={(r) => r.company_id}
+              colonne={[
+                { titolo: "Azienda", cella: (r) => r.company_name },
+                { titolo: "Costo oggi", numero: true, cella: (r) => EUR.format(r.today_cost_eur) },
+                { titolo: "Costo mese", numero: true, cella: (r) => EUR.format(r.month_cost_eur) },
+                { titolo: "Ricavi mese", numero: true, cella: (r) => EUR.format(r.month_revenue_eur) },
+                { titolo: "Richieste", numero: true, cella: (r) => NUM.format(r.month_requests) },
+                { titolo: "Andamento", telefono: "destra", cella: (r) => r.daily_trend.length >= 2 ? (
+                  <Sparkline data={r.daily_trend.map((g) => ({ date: g.date, value: g.cost_eur }))} tooltipPrefix="Costo giornaliero" formatValue={(v) => EUR.format(v)} trendDirection="lower-is-better" width={70} height={20} />
+                ) : "—" },
+                { titolo: "Fornitore", cella: (r) => r.top_provider },
+                { titolo: "Modello più usato", cella: (r) => r.top_model, classe: "max-w-64 truncate", suggerimento: (r) => r.top_model },
+              ]}
+              dettaglio={(r) => r.models_breakdown.length > 0 && <ModelliDellAzienda row={r} />}
+            />
           )}
         </CardContent>
       </Card>
 
-      {/* AI pricing & validation hub (render + markup per task + agenti AI) */}
+      {!isLoading && !!data?.featureBreakdown?.length && (
+        <Riquadro titolo="Per funzione" nota="Quale prodotto AI consuma di più." pieno>
+          <ElencoTabella
+            nome="Costi e ricavi per funzione"
+            righe={data.featureBreakdown}
+            chiave={(f) => f.feature}
+            colonne={[
+              { titolo: "Funzione", cella: (f) => FUNZIONI[f.feature] ?? f.feature },
+              { titolo: "Richieste", numero: true, cella: (f) => NUM.format(f.requests) },
+              { titolo: "Costo", numero: true, cella: (f) => EUR.format(f.cost_eur) },
+              { titolo: "Ricavi", numero: true, cella: (f) => EUR.format(f.revenue_eur) },
+              { titolo: "Margine", numero: true, cella: (f) => <Stato tono={f.margin_eur > 0 ? "neutro" : "critico"}>{f.revenue_eur > 0 ? Math.round((f.margin_eur / f.revenue_eur) * 100) : 0}%</Stato> },
+            ]}
+          />
+        </Riquadro>
+      )}
+      {!isLoading && data?.topModels && <TopModels topModels={data.topModels} />}
+      <AICostHealthPanel />
       <AIPricingValidator />
-
-      {/* Threshold Configuration */}
       <AIUsageThresholdsPanel />
-    </div>
+    </>
   );
 }

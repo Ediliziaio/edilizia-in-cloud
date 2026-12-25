@@ -47,14 +47,14 @@ export function ModelliNota(p: {
       }}
     >
       <summary className="cursor-pointer">Modelli personali</summary>
-      <p>
+      <p className="mb-2 text-xs leading-5 text-slate-600">
         Salva una nota come modello. Quando lo riusi, controlla nomi, orari e
         date prima di confermare.
       </p>
       <input
         readOnly={salvando}
         aria-label="Nome del modello"
-        className="w-full rounded border p-2 min-w-0"
+        className="w-full h-9 min-w-0 rounded-md border bg-card px-2.5 text-sm"
         maxLength={80}
         placeholder="Squadra posa serramenti"
         value={nome}
@@ -67,6 +67,8 @@ export function ModelliNota(p: {
       >
         {attesa && <span role="status">Aggiornamento modelli…</span>}
         <Button
+          variant="outline"
+          className="h-9 justify-self-start"
           disabled={!nome.trim() || !p.pronta || lista.length >= 50}
           onClick={() =>
             void aggiorna({
@@ -116,7 +118,7 @@ export function ModelliNota(p: {
           </div>
         ))}
       </fieldset>
-      {errore && <p role="alert">{errore}</p>}
+      {errore && <p role="alert" className="py-1 text-xs text-orange-800">{errore}</p>}
     </details>
   );
 }

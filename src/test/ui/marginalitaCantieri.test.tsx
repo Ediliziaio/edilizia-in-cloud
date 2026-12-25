@@ -121,6 +121,13 @@ beforeEach(() => {
   };
 });
 
+/** Lo stato del margine è una tendina della barra (24/12/2026): si apre e si sceglie la voce. */
+async function scegliStato(nome: string) {
+  Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});
+  fireEvent.keyDown(screen.getByRole("combobox", { name: "Stato del margine" }), { key: "ArrowDown" });
+  fireEvent.click(await screen.findByRole("option", { name: nome }));
+}
+
 describe("Marginalità cantieri", () => {
   it("distingue i due margini e mostra i dettagli costi soltanto quando richiesti", async () => {
     apri();
@@ -153,7 +160,7 @@ describe("Marginalità cantieri", () => {
       ["Dati incompleti", ["VUOTA", "SENZACOSTI"]],
     ];
     for (const [filtro, attesi] of attese) {
-      fireEvent.click(screen.getByRole("button", { name: filtro }));
+      await scegliStato(filtro);
       expect(codici().sort()).toEqual([...attesi].sort());
     }
   });
@@ -177,8 +184,10 @@ describe("Marginalità cantieri", () => {
     ];
     apri();
     await waitFor(() => expect(codici()).toHaveLength(6));
-    expect(within(tabella()).getByText("Avanzamento 40% · proiezione a fine lavori 12.5%")).toBeTruthy();
-    expect(within(tabella()).queryByText(/Avanzamento 36%/)).toBeNull();
+    // Una colonna per dato (24/12/2026): prima stavano in una frase sotto lo stato.
+    expect(within(tabella()).getByText("40%")).toBeTruthy();
+    expect(within(tabella()).getByText("12,5%")).toBeTruthy();
+    expect(within(tabella()).queryByText("36%")).toBeNull();
   });
 
   it("non inventa la quota di struttura se l'azienda non ha dati né percentuale", async () => {
@@ -307,8 +316,8 @@ describe("Audit pulsanti e stati limite marginalità", () => {
     expect(screen.getByRole("columnheader",{name:"Ricavi"}).getAttribute("aria-sort")).toBe("ascending");
     fireEvent.click(screen.getByRole("button",{name:"Ricavi"}));
     expect(screen.getByRole("columnheader",{name:"Ricavi"}).getAttribute("aria-sort")).toBe("descending");
-    fireEvent.click(screen.getByRole("button",{name:"Sani"}));
-    expect(screen.getByRole("button",{name:"Sani"}).getAttribute("aria-pressed")).toBe("true");
+    await scegliStato("Sani");
+    expect(screen.getByRole("combobox",{name:"Stato del margine"}).textContent).toContain("Sani");
     expect(screen.getByRole("button",{name:"Dettaglio margine SANA"})).toBeTruthy();
   });
   it("il dettaglio mantiene la perdita e un'anomalia non caricata non diventa assente", async () => {
@@ -392,7 +401,7 @@ it("completa il cliente anche quando la sua anagrafica è oltre mille commesse",
 describe("Altre simulazioni per aziende con impostazioni diverse",()=>{
  it("le commesse da monitorare compaiono anche tra le azioni da controllare",async()=>{
   apri();await waitFor(()=>expect(codici()).toHaveLength(6));
-  fireEvent.click(screen.getByRole("button",{name:"Da monitorare"}));
+  await scegliStato("Da monitorare");
   expect(codici()).toEqual(["MEDIA"]);
   fireEvent.click(screen.getByText("Mostra priorità").closest("summary")!);
   expect(screen.getByText(/1 commessa richiede attenzione/)).toBeTruthy();
@@ -483,7 +492,7 @@ describe("Coerenza per aziende con target e struttura differenti",()=>{
   apri();await waitFor(()=>expect(codici()).toHaveLength(1));
   await waitFor(()=>expect((screen.getByLabelText("Target dopo struttura %") as HTMLInputElement).value).toBe(String(caso.target)));
   expect(within(tabella()).getAllByText(caso.stato).length).toBeGreaterThan(0);
-  fireEvent.click(within(screen.getByRole("group",{name:"Stato del margine"})).getByRole("button",{name:caso.filtro}));
+  await scegliStato(caso.filtro);
   expect(codici()).toEqual(["VERIFICA"]);
   expect(stato.chiamate.filter(c=>c.metodo==="rpc").map(c=>c.args[0])).toEqual([{p_company_id:caso.azienda,p_interne:false}]);
  });

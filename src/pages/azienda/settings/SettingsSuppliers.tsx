@@ -1,3 +1,6 @@
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { FornitoreEditor } from "@/components/suppliers/FornitoreEditor";
 import { FornitoriDalleFatture } from "@/components/suppliers/FornitoriDalleFatture";
 import {
@@ -422,6 +425,7 @@ function SupplierAuditPanel({ companyId }: { companyId?: string }) {
  */
 export default function SettingsSuppliers() {
   const t = useT();
+  const telefono = useIsMobile();
   const { role, effectiveCompany } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -742,6 +746,10 @@ export default function SettingsSuppliers() {
 
   if (!canView) return null;
 
+  const nuovoFornitore = () => {
+    // Creato il fornitore si passa alla sua scheda: un listino aperto e non salvato si perderebbe.
+    if (confermaNavigazioneImpostazioni()) setNuovoAperto(true);
+  };
   const menuEsporta = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -772,14 +780,14 @@ export default function SettingsSuppliers() {
   );
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className={cn("flex flex-col gap-3", telefono && "eic-workspace")}>
       {!puoModificare && <AvvisoSolaLetturaImpostazioni permesso={t("Fornitori")} />}
       {/* «manual»: con quella automatica Radix chiede il cambio due volte (pressione e fuoco) e la conferma si ripete. */}
       <Tabs value={tab} onValueChange={cambiaScheda} activationMode="manual">
         {/* Schede e comandi stanno sempre qui, uguali in ogni scheda: numeri, avvisi ed elenchi
             vengono dopo, così passando da una scheda all'altra non si sposta niente. */}
         <div
-          className="flex min-w-0 items-center justify-between gap-2"
+          className={cn("flex min-w-0 items-center justify-between gap-2", telefono && "eic-barra-fissa")}
           onClick={(e) => {
             // Con un fornitore aperto, ripremere la scheda già scelta riporta al suo elenco.
             const scheda = (e.target as HTMLElement).closest('[role="tab"][data-state="active"]');
@@ -790,23 +798,23 @@ export default function SettingsSuppliers() {
             label={t("Fornitori")}
             selected={tab}
             items={SCHEDE.map((s) => ({ ...s, label: t(s.label) }))}
-            className="min-w-0 flex-nowrap sm:w-auto max-[1359px]:[&_svg]:hidden"
+            onCambia={cambiaScheda}
+            className="min-w-0 md:w-auto md:flex-nowrap md:max-[1359px]:[&_svg]:hidden"
           />
-          <div className="flex shrink-0 items-center gap-2">
-            <div className="max-md:hidden">{menuEsporta}</div>
+          <div className="flex shrink-0 items-center gap-2 max-md:hidden">
+            <div>{menuEsporta}</div>
             {puoModificare && (
-              <Button
-                size="sm"
-                className="max-xl:px-2.5"
-                disabled={suppliersExportIsLoading || suppliersExportIsError}
-                onClick={() => {
-                  // Creato il fornitore si passa alla sua scheda: un listino aperto e non salvato si perderebbe.
-                  if (confermaNavigazioneImpostazioni()) setNuovoAperto(true);
-                }}
-              >
-                <Plus className="h-4 w-4 xl:mr-1" />
-                <span className="max-xl:sr-only">{t("Nuovo fornitore")}</span>
-              </Button>
+              <NuovoInTestata dati={{ etichetta: t("Nuovo fornitore"), onClick: nuovoFornitore, disabled: suppliersExportIsLoading || suppliersExportIsError }}>
+                <Button
+                  size="sm"
+                  className="max-xl:px-2.5"
+                  disabled={suppliersExportIsLoading || suppliersExportIsError}
+                  onClick={nuovoFornitore}
+                >
+                  <Plus className="h-4 w-4 xl:mr-1" />
+                  <span className="max-xl:sr-only">{t("Nuovo fornitore")}</span>
+                </Button>
+              </NuovoInTestata>
             )}
           </div>
         </div>

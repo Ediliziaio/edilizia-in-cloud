@@ -319,7 +319,7 @@ describe("copia la settimana", () => {
       leggiGiorno: vi.fn(async (giorno: string) => giorno === LUNEDI ? { giorno, versione: 1, interventi: [semplice("o", "olmi", "Via Olmi"), semplice("f", "faggi", "Via Faggi")] } : null),
     });
     pagina();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni", hidden: true }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/, hidden: true }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copia la settimana…" }));
     expect(await screen.findByText("1 intervento · 1 finito")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Copia 2 giorni" }));

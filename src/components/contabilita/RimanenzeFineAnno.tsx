@@ -98,16 +98,19 @@ export function RimanenzeFineAnno({ companyId, anno, chiuso }: { companyId: stri
   const mancanti = RUOLI_RIMANENZE.filter((r) => a.conti_mancanti.includes(r.ruolo));
   const riga = (titolo: string, p: Parte, testo: string | null, setTesto: (v: string) => void, id: string, nota: string) => (
     <tr className="border-t">
-      <td className="p-2">{t(titolo)}<p className="text-xs text-muted-foreground">{t(nota)}</p></td>
+      <td className="p-2">{t(titolo)}</td>
       <td className="p-2 text-right tabular-nums text-muted-foreground">{euro(p.iniziali)}</td>
-      <td className="p-2 text-right">
-        <Input id={id} aria-label={t("Rimanenze finali: {titolo}", { titolo: t(titolo) })} inputMode="decimal" placeholder={t("Da contare")} className="ml-auto h-8 w-36 text-right tabular-nums"
-          disabled={chiuso} value={valore(testo, p)} onChange={(e) => setTesto(e.target.value)} />
-        {p.finali == null || Math.abs(p.proposta - (p.finali ?? 0)) >= 0.005 ? (
-          <button type="button" className="mt-1 text-xs text-primary underline disabled:opacity-50" disabled={chiuso}
-            onClick={() => setTesto(String(p.proposta))}>{t("Proposta: {proposta}", { proposta: euro(p.proposta) })}</button>
-        ) : null}
+      <td className="px-2 py-1">
+        <div className="flex items-center justify-end gap-3">
+          {p.finali == null || Math.abs(p.proposta - (p.finali ?? 0)) >= 0.005 ? (
+            <button type="button" className="text-xs text-primary underline disabled:opacity-50" disabled={chiuso}
+              onClick={() => setTesto(String(p.proposta))}>{t("Proposta: {proposta}", { proposta: euro(p.proposta) })}</button>
+          ) : null}
+          <Input id={id} aria-label={t("Rimanenze finali: {titolo}", { titolo: t(titolo) })} inputMode="decimal" placeholder={t("Da contare")} className="h-8 w-36 text-right tabular-nums"
+            disabled={chiuso} value={valore(testo, p)} onChange={(e) => setTesto(e.target.value)} />
+        </div>
       </td>
+      <td className="p-2 text-xs text-muted-foreground">{t(nota)}</td>
     </tr>
   );
 
@@ -117,7 +120,7 @@ export function RimanenzeFineAnno({ companyId, anno, chiuso }: { companyId: stri
       <TabellaContabile>
         <table className="w-full text-sm">
           <thead className="bg-muted/50 text-left text-xs uppercase text-muted-foreground">
-            <tr><th className="p-2">{t("Rimanenze")}</th><th className="p-2 text-right">{t("Iniziali (dal giornale)")}</th><th className="p-2 text-right">{t("Finali al 31/12/{anno}", { anno })}</th></tr>
+            <tr><th className="p-2">{t("Rimanenze")}</th><th className="p-2 text-right">{t("Iniziali (dal giornale)")}</th><th className="p-2 text-right">{t("Finali al 31/12/{anno}", { anno })}</th><th className="p-2">{t("Nota")}</th></tr>
           </thead>
           <tbody>
             {riga("Lavori in corso su ordinazione", a.lavori, lavori, setLavori, "rim-lavori", "Proposta: maturato delle commesse meno fatturato (Controllo di gestione), calcolata a OGGI con le sole fatture collegate alle commesse: per il 31/12 controlla l'avanzamento a quella data.")}

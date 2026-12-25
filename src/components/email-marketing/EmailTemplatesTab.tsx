@@ -245,9 +245,9 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
             <TableHeader>
               <TableRow>
                 <TableHead>{tr("Titolo")}</TableHead>
-                <TableHead className="hidden md:table-cell">{tr("Oggetto")}</TableHead>
-                <TableHead className="hidden sm:table-cell">{tr("Aggiornato il")}</TableHead>
-                <TableHead className="hidden lg:table-cell">{tr("Cartella")}</TableHead>
+                <TableHead>{tr("Oggetto")}</TableHead>
+                <TableHead>{tr("Aggiornato il")}</TableHead>
+                <TableHead className="md:max-lg:hidden">{tr("Cartella")}</TableHead>
                 <TableHead className="w-10" />
               </TableRow>
             </TableHeader>
@@ -257,11 +257,11 @@ export function EmailTemplatesTab({ inSecondoPiano = false }: {
                 // su ogni riga. L'oggetto invece aiuta a riconoscerli.
                 <TableRow key={t.id} className="cursor-pointer" onClick={() => { setEditTemplate(t); setDialogOpen(true); }}>
                   <TableCell className="font-medium">{t.name}</TableCell>
-                  <TableCell className="hidden max-w-xs truncate text-muted-foreground md:table-cell">{t.subject || "—"}</TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">
+                  <TableCell className="max-w-xs truncate text-muted-foreground">{t.subject || "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">
                     {format(new Date(t.updated_at), "dd MMM yyyy", { locale: dateFnsCampo() })}
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">
+                  <TableCell className="text-muted-foreground md:max-lg:hidden">
                     {t.folder_id ? (folders.find((f: any) => f.id === t.folder_id)?.name || "—") : "—"}
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>

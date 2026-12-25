@@ -1,22 +1,15 @@
-.eccezioni-lista { container-type: inline-size; }
-.eccezioni-riga {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto;
-  gap: .5rem .875rem;
-  overflow-wrap: anywhere;
-  align-items: start;
+/* Una riga per voce: la prima colonna resta ferma mentre le altre scorrono di lato. */
+.eccezioni-tabella :is(th, td) { white-space: nowrap; border-bottom: 1px solid hsl(var(--border)); padding: 0.4rem 0.75rem; text-align: start; vertical-align: middle; font-weight: 400; background: var(--vetro, hsl(var(--card))); }
+.eccezioni-tabella .text-end { text-align: end; }
+.eccezioni-tabella thead th { background: linear-gradient(var(--testata-tabella, hsl(var(--muted))) 0 0), var(--vetro, hsl(var(--card))); font-weight: 500; color: hsl(var(--muted-foreground)); padding-block: 0.6rem; }
+.eccezioni-tabella .eccezioni-prima { position: sticky; inset-inline-start: 0; z-index: 1; min-width: 17rem; width: 17rem; max-width: 17rem; }
+.eccezioni-tabella tbody > tr:last-child > * { border-bottom: 0; }
+.eccezioni-tabella tr[data-riga]:hover > * { background: color-mix(in srgb, hsl(var(--muted)) 45%, var(--vetro, hsl(var(--card)))); }
+.eccezioni-tabella .eccezioni-dettaglio { background: color-mix(in srgb, hsl(var(--muted)) 30%, var(--vetro, hsl(var(--card)))); }
+@media (max-width: 639px) {
+  .eccezioni-tabella .eccezioni-prima { min-width: 11.5rem; width: 11.5rem; max-width: 11.5rem; padding-inline: 0.5rem; }
 }
-.eccezioni-riga > * { min-width: 0; }
-.eccezioni-testa { display: none; }
-.eccezioni-documento, .eccezioni-motivo, .eccezioni-azioni { grid-column: 1 / -1; }
-@container (min-width: 58rem) {
-  .eccezioni-riga {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 9rem 7.5rem 8.5rem;
-  }
-  .eccezioni-testa { display: grid; }
-  .eccezioni-riga > * { grid-column: auto; }
-  .eccezioni-azioni { justify-content: flex-end; }
-}
-@container (min-width: 72rem) {
-  .eccezioni-riga { grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr) 9rem 7.5rem 15rem; }
+/* Al computer anche i comandi restano fermi, in fondo: si agisce senza scorrere. */
+@media (min-width: 1280px) {
+  .eccezioni-tabella .eccezioni-azione { position: sticky; inset-inline-end: 0; z-index: 1; box-shadow: -1px 0 hsl(var(--border)); }
 }

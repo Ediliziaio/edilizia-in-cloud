@@ -5,11 +5,14 @@
 .documenti-cantiere .etichetta-foto {
   display: none;
 }
-@container documenti (width < 1000px) {
+.documenti-cantiere > table {
+  min-width: calc(1240px + var(--colonne-accese, 0px));
+}
+@container documenti (width < 680px) {
   .documenti-cantiere > table,
   .documenti-cantiere > table > :is(thead, tbody) {
     display: block;
-    min-width: 0 !important; /* la larghezza minima della tabella è scritta sull'elemento */
+    min-width: 0;
     width: 100%;
   }
   .documenti-cantiere > table > :is(thead, tbody) > tr {
@@ -43,6 +46,13 @@
   .documenti-cantiere .etichetta-foto {
     display: inline;
   }
+  /* Sul telefono ogni rapportino è una scheda: il testo può prendersi due righe. */
+  .documenti-cantiere .testo-documento {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+  }
 }
 /* Telefono: i nomi per ordinare stanno su una riga che scorre, invece che su tre (23/12/2026). */
 @container documenti (width < 600px) {
@@ -54,5 +64,20 @@
   }
   .documenti-cantiere > table > thead > tr > th {
     flex: none;
+  }
+  /* Sono comandi per ordinare, non un'intestazione: pillole, e «Azioni» qui non dice niente. */
+  .documenti-cantiere > table > thead > tr > th > button:not([role="checkbox"]) {
+    border: 1px solid hsl(var(--border));
+    border-radius: 999px;
+    background: hsl(var(--background));
+    margin: 0;
+    min-height: 2rem;
+    padding: .25rem .75rem;
+  }
+  .documenti-cantiere > table > thead > tr > th > button > svg {
+    opacity: .6;
+  }
+  .documenti-cantiere > table > thead > tr > th[data-colonna="azioni"] {
+    display: none;
   }
 }

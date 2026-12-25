@@ -9,12 +9,11 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Badge } from "@/components/ui/badge";
-import { BookOpenCheck } from "lucide-react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Valori } from "@/components/admin/ai-shared/Pezzi";
 
 interface CitationRow {
   id: string;
@@ -66,80 +65,34 @@ export function GroundednessCard() {
     : null;
 
   return (
-    <Card className="border-sky-200">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm flex items-center gap-2">
-          <BookOpenCheck className="h-4 w-4 text-sky-600" />
-          Risposte fondate sulle fonti
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <p className="text-xs text-muted-foreground">
-          Turni degli ultimi {GIORNI} giorni in cui il pre-RAG ha passato dei
-          documenti a Silvio, e quanti di quei documenti sono finiti citati nella
-          risposta. Fonti non citate non significa risposta sbagliata: significa
-          che vale la pena rileggerla.
+    <Riquadro
+      titolo="Risposte fondate sulle fonti"
+      nota={`Ultimi ${GIORNI} giorni: quanti dei documenti passati a Silvio finiscono citati nella risposta. Una fonte non citata non vuol dire risposta sbagliata: vuol dire che vale la pena rileggerla.`}
+      azioni={totale > 0 && (
+        <Valori voci={[
+          { nome: "Fonti citate", valore: `${pctFondate}%` },
+          { nome: "Ignorate", valore: `${senzaCitazioni.length} su ${totale}`, tono: senzaCitazioni.length ? "attenzione" : "neutro", spiega: "Risposte con fonti fornite ma nessuna citata" },
+          { nome: "Pertinenza media", valore: simMedia != null ? simMedia.toFixed(2).replace(".", ",") : "—", spiega: "Somiglianza del documento migliore tra quelli passati, da 0 a 1" },
+        ]} />
+      )}
+      pieno
+    >
+      {totale === 0 ? (
+        <p className="px-4 py-4 text-xs text-muted-foreground">
+          Nessuna risposta con fonti registrata negli ultimi {GIORNI} giorni. Si contano solo le conversazioni nuove: le chat precedenti non sono ricostruibili.
         </p>
-
-        {totale === 0 ? (
-          <div className="text-xs text-muted-foreground border rounded p-3 bg-muted/30">
-            Nessun turno con fonti tracciato negli ultimi {GIORNI} giorni. Il
-            tracciamento parte dalle conversazioni nuove: le chat precedenti non
-            sono ricostruibili.
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
-              <div className="p-2 rounded bg-emerald-50 border border-emerald-200">
-                <div className="text-[10px] text-muted-foreground">Fonti citate</div>
-                <div className="font-bold text-emerald-700">{pctFondate}%</div>
-              </div>
-              <div className="p-2 rounded bg-amber-50 border border-amber-200">
-                <div className="text-[10px] text-muted-foreground">
-                  Fonti fornite ma ignorate
-                </div>
-                <div className="font-bold text-amber-700">
-                  {senzaCitazioni.length} su {totale}
-                </div>
-              </div>
-              <div className="p-2 rounded bg-sky-50 border border-sky-200">
-                <div className="text-[10px] text-muted-foreground">
-                  Pertinenza media (chunk migliore)
-                </div>
-                <div className="font-bold text-sky-700">
-                  {simMedia != null ? simMedia.toFixed(2) : "—"}
-                </div>
-              </div>
-            </div>
-
-            {senzaCitazioni.length > 0 && (
-              <div className="space-y-1">
-                <div className="text-[11px] font-medium text-muted-foreground">
-                  Da rileggere — fonti disponibili, nessuna citata
-                </div>
-                {senzaCitazioni.slice(0, 5).map((r) => (
-                  <div
-                    key={r.id}
-                    className="text-xs border rounded p-2 flex items-start justify-between gap-2"
-                  >
-                    <span className="line-clamp-2">
-                      {r.user_query || "(domanda non registrata)"}
-                    </span>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Badge variant="outline" className="text-[10px]">
-                        {r.doc_ids?.length ?? 0} fonti
-                      </Badge>
-                      <span className="text-[10px] text-muted-foreground">
-                        {format(new Date(r.created_at), "d MMM", { locale: it })}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+      ) : senzaCitazioni.length > 0 ? (
+        <ElencoTabella
+          nome="Risposte da rileggere"
+          righe={senzaCitazioni.slice(0, 5)}
+          chiave={(r) => r.id}
+          colonne={[
+            { titolo: "Da rileggere: fonti disponibili, nessuna citata", cella: (r) => <TestoLungo testo={r.user_query || "(domanda non registrata)"} className="md:max-w-72 xl:max-w-xl" /> },
+            { titolo: "Fonti", numero: true, cella: (r) => r.doc_ids?.length ?? 0 },
+            { titolo: "Data", cella: (r) => format(new Date(r.created_at), "d MMM", { locale: it }) },
+          ]}
+        />
+      ) : null}
+    </Riquadro>
   );
 }

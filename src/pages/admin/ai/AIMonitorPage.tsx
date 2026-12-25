@@ -6,22 +6,16 @@
  * Refactor Strategia C — consolida tutta l'osservabilità AI in un'unica pagina.
  * Le vecchie route fanno redirect qui con tab pre-selezionata.
  */
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Activity,
   Coins,
   FlaskConical,
   HeartPulse,
-  Settings,
-  Bot,
 } from "lucide-react";
-import { AIPageHeader } from "@/components/admin/ai-shared/AIPageHeader";
 import { AITabsList } from "@/components/admin/ai-shared/AITabsList";
-import { SectionAlert } from "@/components/admin/ai-shared/SectionIntro";
-import { useAIHubNested } from "@/components/admin/ai-shared/AIHubNestedContext";
-import { AICostHealthPanel } from "@/components/admin/ai-monitor/AICostHealthPanel";
+import { SectionIntro } from "@/components/admin/ai-shared/SectionIntro";
 
 const AIUsageMonitor = lazy(() =>
   import("@/components/admin/settings/AIUsageMonitor").then((m) => ({ default: m.AIUsageMonitor })),
@@ -47,59 +41,16 @@ const TABS = [
 
 export default function AIMonitorPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = searchParams.get("tab") ?? "usage";
-  const [activeTab, setActiveTab] = useState(initialTab);
-  const { isNested, navigateToSection } = useAIHubNested();
-
-  // Sync ?tab= param ↔ state per redirect dalla vecchia route
-  useEffect(() => {
-    const t = searchParams.get("tab");
-    if (t && t !== activeTab) setActiveTab(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchParams]);
+  // La sotto-sezione aperta sta solo nell'indirizzo: ricaricando o seguendo un link si torna lì.
+  const activeTab = searchParams.get("tab") ?? "usage";
 
   const handleTabChange = (v: string) => {
-    setActiveTab(v);
     const params = new URLSearchParams(searchParams);
     params.set("tab", v);
     setSearchParams(params, { replace: true });
   };
 
   return (
-    <div className={isNested ? "" : "p-4 md:p-6 max-w-screen-2xl mx-auto"}>
-      {!isNested && (
-        <AIPageHeader
-          icon={Activity}
-          title="AI · Controllo"
-          subtitle="Monitoring"
-          description="Osservabilità completa del sistema AI: dove vanno i soldi, quale modello costa di più, qual è la latenza p95, chi sta producendo output di qualità. Tutto in tempo reale."
-          quickLinks={[
-            { label: "Configurazione", to: "/admin/ai?section=config", icon: Settings },
-            { label: "Operativo", to: "/admin/ai", icon: Bot },
-          ]}
-        />
-      )}
-      {isNested && navigateToSection && (
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
-          <button
-            type="button"
-            onClick={() => navigateToSection("config")}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
-          >
-            <Settings className="h-3 w-3" />
-            Configurazione
-          </button>
-          <button
-            type="button"
-            onClick={() => navigateToSection("operate")}
-            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition"
-          >
-            <Bot className="h-3 w-3" />
-            Operativo
-          </button>
-        </div>
-      )}
-
       <AITabsList
         value={activeTab}
         onValueChange={handleTabChange}
@@ -107,17 +58,16 @@ export default function AIMonitorPage() {
         contents={{
           usage: (
             <>
-              <SectionAlert.info
+              <SectionIntro
                 title="Consumi e costi per azienda"
-                description="Aggregato costi/ricavi/margini per giorno, mese e azienda. Drill-down per feature (render/chat/voice/doc/automation), provider (OpenAI/Anthropic/...) e modello specifico."
+                description="Quanto costa l'AI, quanto rende e che margine lascia: per giorno, azienda, funzione, fornitore e modello."
                 bullets={[
-                  "KPI: costo totale, ricavi, margine %, top spender",
-                  "Diagnostic banner: alert su anomalie (RLS rotta, render senza costo)",
-                  "Export CSV per analisi offline",
-                  "Soglie alert per piano (configurabili)",
+                  "Costo totale, ricavi, margine e aziende che consumano di più",
+                  "Un avviso segnala le anomalie, per esempio un render senza costo",
+                  "I dati si esportano in CSV",
+                  "Le soglie di avviso dipendono dal piano e si possono cambiare",
                 ]}
               />
-              <AICostHealthPanel />
               <Suspense fallback={fallback}>
                 <AIUsageMonitor />
               </Suspense>
@@ -126,17 +76,17 @@ export default function AIMonitorPage() {
 
           "test-lab": (
             <>
-              <SectionAlert.warning
-                title="AI Test Lab"
-                description="Confronto modelli AI per (cost · latency · quality rating). Aggregato da ai_test_runs su 6 feature × N modelli."
+              <SectionIntro
+                title="Prove modelli"
+                description="I modelli a confronto su costo, velocità e voti degli utenti, funzione per funzione."
                 bullets={[
-                  "Filtra per periodo (24h/7d/30d/90d) e feature specifica",
-                  "Tabella confronto: n° calls · costo medio · p50/p95 latency · ⭐ rating",
-                  "Bottone KB Ingest mega-cervello.md",
-                  "Rating utenti alimenta self-improvement loop (in AI Operate → Learning)",
+                  "Si filtra per periodo e per funzione",
+                  "Per ogni modello: chiamate, costo medio, tempi di risposta e voto",
+                  "Da «Altre azioni» si ricarica la base di conoscenza",
+                  "I voti servono anche all'apprendimento di Silvio",
                 ]}
                 related={[
-                  { label: "Self-learning loop", to: "/admin/ai?tab=learning" },
+                  { label: "Apprendimento", to: "/admin/ai?tab=learning" },
                 ]}
               />
               <Suspense fallback={fallback}>
@@ -147,14 +97,14 @@ export default function AIMonitorPage() {
 
           health: (
             <>
-              <SectionAlert.success
+              <SectionIntro
                 title="Salute AI"
-                description="Stato del sistema AI a colpo d'occhio. Aggrega 4 view DB: missioni multi-agent, performance per agent, tool health, self-learning runs."
+                description="Se l'AI sta bene: missioni, agenti, strumenti e apprendimento."
                 bullets={[
-                  "Missioni: attive, in attesa approval, failed/total ultimi 7gg",
-                  "Performance per agent: tasks_total/done/failed/QA blocked",
-                  "Tool health: % failure rate, latenza p95",
-                  "Learning: ultime 8 run con gold/avoid/promoted",
+                  "Missioni attive, da approvare e fallite negli ultimi 7 giorni",
+                  "Per ogni agente: compiti fatti, falliti e fermati dal controllo qualità",
+                  "Per ogni strumento: percentuale di errori e tempi",
+                  "Le ultime 8 analisi di apprendimento",
                 ]}
               />
               <Suspense fallback={fallback}>
@@ -164,6 +114,5 @@ export default function AIMonitorPage() {
           ),
         }}
       />
-    </div>
   );
 }

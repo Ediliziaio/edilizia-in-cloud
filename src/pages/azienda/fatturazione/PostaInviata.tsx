@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -86,6 +88,7 @@ function Esito({ riga }: { riga: RigaPosta }) {
 
 export default function PostaInviata() {
   const t = useT();
+  const telefono = useIsMobile();
   const [periodo, setPeriodo] = useState<string>("30");
   const [esito, setEsito] = useState<string>("");
   const [cerca, setCerca] = useState("");
@@ -111,8 +114,8 @@ export default function PostaInviata() {
   const senzaAllegato = righe.filter((r) => (r.allegati ?? []).length === 0 && r.documento).length;
 
   return (
-    <div className="space-y-4 p-4 max-sm:p-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-4 p-4 max-md:space-y-3 max-md:p-0">
+      {telefono ? <TestataScheda titolo={t("Posta inviata")} icona={Mail} /> : <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" size="sm" className="gap-1.5">
             <Link to="/azienda/documenti"><ArrowLeft className="h-4 w-4" />{t("Documenti")}</Link>
@@ -122,7 +125,7 @@ export default function PostaInviata() {
         <p className="text-sm text-muted-foreground">
           {t("I documenti che avete mandato ai clienti, con l'esito e l'allegato.")}
         </p>
-      </div>
+      </div>}
 
       {senzaAllegato > 0 && esito !== "senza_allegato" && (
         <button

@@ -193,11 +193,6 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
       if (templateMode === "static" && !templateBody.trim()) throw new Error("Template messaggio vuoto");
       if (templateMode === "ai_generated" && !aiPrompt.trim()) throw new Error("Prompt AI vuoto");
 
-      // Calcola next_run_at: prossima occorrenza del cron a partire da ora.
-      // Computato lato client come stima (il runner ricalcola comunque).
-      // Approccio semplice: +5 min (sarà ricalcolato al primo trigger dal runner).
-      const nextRunAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-
       const config = {
         type: "bulk_scheduler",
         cron: finalCron,
@@ -220,7 +215,10 @@ export function BulkScheduleWizard({ open, onClose }: Props) {
           body: templateMode === "static" ? templateBody.trim() : "",
           ai_prompt: templateMode === "ai_generated" ? aiPrompt.trim() : undefined,
         },
-        next_run_at: nextRunAt,
+        // La prima occorrenza la scrive il database quando il flusso si accende (trigger
+        // zz_messaggio_programmato_prossimo_invio). Mai una data di comodo qui: il runner
+        // spedisce subito tutto ciò che è scaduto, senza ricalcolare prima.
+        next_run_at: null as null,
         last_run_at: null as null,
       };
 

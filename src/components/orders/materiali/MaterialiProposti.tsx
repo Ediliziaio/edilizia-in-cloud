@@ -12,6 +12,7 @@
  * Niente Popover: dentro un Dialog il cursore e l'Esc litigano (vedi memoria
  * «Tendine in uno Sheet»).
  */
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { Fragment, useMemo, useState } from "react";
 import { AlertTriangle, Box, ChevronDown, Link2, Plus, Search, X } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -265,7 +266,7 @@ export function MaterialiProposti({
           ))}
       </div>
 
-      <table className="w-full text-xs sm:table-fixed max-sm:block">
+      <TabellaASchede className="w-full text-xs sm:table-fixed max-sm:block">
         <colgroup className="max-sm:hidden">
           <col className="w-7" /><col /><col className="w-28" /><col className="w-56" />
           {mostraPrezzi && <><col className="w-24" /><col className="w-24" /></>}
@@ -381,7 +382,7 @@ export function MaterialiProposti({
             </tbody>
           );
         })}
-      </table>
+      </TabellaASchede>
       {!materiali.some((m) => filtraMateriali(m, filtro, avvisiCosto)) && <p className="py-6 text-center text-xs text-slate-500">{t("Nessun materiale con questo filtro.")}</p>}
     </section>
   );

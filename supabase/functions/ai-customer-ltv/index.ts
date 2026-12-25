@@ -16,6 +16,7 @@ import { gateAiPayment } from "../_shared/requirePaymentMethod.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { aiRouterComplete } from "../_shared/aiRouter.ts";
 import { buildStableAiIdempotencyKey } from "../_shared/directAiLedger.ts";
+import { senzaImporti } from "./importi.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type AnyObj = Record<string, any>;
@@ -48,6 +49,12 @@ Deno.serve(async (req: Request) => {
 
     if (!company_id) return errorResponse("company_id obbligatorio", 400, cors);
     await requireCompanyAccess(supabaseAdmin, userId, company_id, cors);
+
+    // Gli importi li vede chi ha «Venduto e importi»; nel dubbio (permesso non letto) non escono.
+    const { data: vedeImporti } = await supabaseAdmin.rpc("has_permission_for_company", {
+      _user_id: userId, _permission: "can_view_order_amounts", _company_id: company_id,
+    });
+    const mostra = (dati: unknown) => vedeImporti === true ? dati : senzaImporti(dati);
 
     // Gate carta (audit AI 2026-06): strumento a costo senza controllo pagamento.
     const paymentBlock = await gateAiPayment(supabaseAdmin, company_id, cors);
@@ -131,9 +138,9 @@ Deno.serve(async (req: Request) => {
 
     return jsonResponse({
       success: true,
-      summary: computeData,
-      top_value: topValue ?? [],
-      top_at_risk: topAtRisk ?? [],
+      summary: mostra(computeData),
+      top_value: mostra(topValue ?? []),
+      top_at_risk: mostra(topAtRisk ?? []),
       ai_meta: {
         enriched,
         model_used: aiModel,

@@ -6,7 +6,7 @@ import CompanyWhatsappLocaleAdmin from "@/components/whatsapp-locale/CompanyWhat
 import { CompanyEconomicsTab } from "@/components/admin/company/CompanyEconomicsTab";
 import { countCompanyLoginAccounts } from "@/lib/companyAdminState";
 import { confermaNavigazioneImpostazioni } from "@/hooks/useSettingsDraftGuard";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getSubdomainUrl } from "@/utils/subdomainNav";
@@ -14,37 +14,14 @@ import { safeRedirect } from "@/utils/safeRedirect";
 import { useAuth, getCachedTokens } from "@/contexts/AuthContext";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import {
-  ArrowLeft,
-  Building2,
-  Loader2,
-  Copy,
-  Check,
-  RefreshCw,
-  FileText,
-  AlertTriangle,
-} from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TabsContent } from "@/components/ui/tabs";
+import { ArrowLeft, Building2, Loader2, Copy, Check, RefreshCw, FileText, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { edgeErrorMessage } from "@/lib/edgeFunctionError";
 import { toast } from "sonner";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { formatCurrency } from "@/lib/formatters";
 import { getOnboardingPct } from "@/lib/companyUtils";
 import { ALL_MODULES } from "@/lib/adminConstants";
@@ -75,11 +52,13 @@ import { useCompanyDetail } from "@/hooks/useCompanyDetail";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 
-import { CompanyDetailNavigation } from "@/components/admin/company/CompanyDetailNavigation";
-import {
-  COMPANY_SECTIONS,
-} from "@/lib/companyDetailNavigation";
+import { CompanyDetailNavigation, useAreeAzienda } from "@/components/admin/company/CompanyDetailNavigation";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { COMPANY_SECTIONS } from "@/lib/companyDetailNavigation";
 const COMPANY_TABS = COMPANY_SECTIONS;
+const ERRORE = "flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300";
 
 export default function CompanyDetail() {
   const { permissions } = useSuperAdminPermissions();
@@ -132,7 +111,7 @@ export default function CompanyDetail() {
       // Prima l'errore diventava «nessuno studio»: ora si vede un avviso.
       if (error) throw error;
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return (data ?? []).map((r: any) => ({
+      return ((data ?? []) as any[]).map((r) => ({
         status: r.status as string,
         firmId: r.accountant_firms?.id as string,
         firmName: r.accountant_firms?.name as string,
@@ -143,35 +122,30 @@ export default function CompanyDetail() {
   const queryClient = useQueryClient();
   const { profile, role, company: saCompany } = useAuth();
   const requestedTab = searchParams.get("tab") || "panoramica";
-  const safeRequestedTab = COMPANY_TABS.has(requestedTab)
-    ? requestedTab
-    : "panoramica";
-  const [activeTab, setActiveTab] = useState(safeRequestedTab);
-
-  // PERF: lazy-mount tab content. Radix Tabs.Content monta sempre tutti i
-  // children React anche se nascosti via CSS → tutti gli hook (useQuery) di
-  // tutti i 16 tab girano in parallelo all'apertura della pagina, anche se
-  // ne vedi uno solo. Con `visitedTabs` montiamo solo i tab che l'utente apre,
-  // mantenendoli in cache per i ritorni futuri (no refetch su back-forward).
-  const [visitedTabs, setVisitedTabs] = useState<Set<string>>(
-    () => new Set([safeRequestedTab]),
-  );
-  const isTabMounted = (tab: string) => visitedTabs.has(tab);
+  // La sezione aperta sta nell'indirizzo (?tab=), così i link diretti funzionano da sé.
+  const activeTab = COMPANY_TABS.has(requestedTab) ? requestedTab : "panoramica";
   const [isDeletingUser, setIsDeletingUser] = useState(false);
   const [isResettingPassword, setIsResettingPassword] = useState(false);
-  const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);
 
-  useEffect(() => {
-    setActiveTab(safeRequestedTab);
-    // Aggiunge il tab al cache di visitati quando viene attivato via URL
-    // (navigazione browser back/forward o link diretto).
-    setVisitedTabs((prev) => {
-      if (prev.has(safeRequestedTab)) return prev;
-      const next = new Set(prev);
-      next.add(safeRequestedTab);
-      return next;
-    });
-  }, [safeRequestedTab]);
+  const selectTab = (tab: string) => {
+    if (
+      tab === activeTab ||
+      !COMPANY_TABS.has(tab) ||
+      !confermaNavigazioneImpostazioni()
+    )
+      return;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (tab === "panoramica") next.delete("tab");
+        else next.set("tab", tab);
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const schede = useAreeAzienda({ value: activeTab, onChange: selectTab });
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
@@ -192,41 +166,20 @@ export default function CompanyDetail() {
     );
   }
 
-  if (h.isError) {
+  if (h.isError || !h.company) {
     return (
-      <div className="space-y-6">
-        <Button variant="ghost" onClick={() => navigate(clientListHref(searchParams.get("list")))}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Torna alle aziende
-        </Button>
-        <Alert variant="destructive">
-          <RefreshCw className="h-4 w-4" />
-          <AlertTitle>Errore di caricamento</AlertTitle>
-          <AlertDescription className="flex items-center justify-between">
-            <span>Impossibile caricare i dati dell'azienda.</span>
-            <Button variant="outline" size="sm" onClick={() => h.refetch()}>
-              <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-            </Button>
-          </AlertDescription>
-        </Alert>
-      </div>
-    );
-  }
-
-  if (!h.company) {
-    return (
-      <div className="space-y-6">
-        <Button variant="ghost" onClick={() => navigate(clientListHref(searchParams.get("list")))}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Torna alle aziende
-        </Button>
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
-            <h3 className="text-lg font-medium">Azienda non trovata</h3>
-          </CardContent>
-        </Card>
-      </div>
+      <PaginaAzienda titolo="Scheda azienda" icona={Building2}
+        azioni={<Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate(clientListHref(searchParams.get("list")))}><ArrowLeft />Torna alle aziende</Button>}>
+        {h.isError ? (
+          <div role="alert" className={ERRORE}>
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span className="flex-1">Impossibile caricare i dati dell'azienda.</span>
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => h.refetch()}><RefreshCw />Riprova</Button>
+          </div>
+        ) : (
+          <Card><CardContent className="p-0"><StatoVuoto icona={Building2} titolo="Azienda non trovata" /></CardContent></Card>
+        )}
+      </PaginaAzienda>
     );
   }
 
@@ -251,31 +204,6 @@ export default function CompanyDetail() {
   );
   const totalTeam = people.size;
   const loginAccounts = countCompanyLoginAccounts(h.teamData);
-
-  const selectTab = (tab: string) => {
-    if (
-      tab === activeTab ||
-      !COMPANY_TABS.has(tab) ||
-      !confermaNavigazioneImpostazioni()
-    )
-      return;
-    setActiveTab(tab);
-    setVisitedTabs((prev) => {
-      if (prev.has(tab)) return prev;
-      const next = new Set(prev);
-      next.add(tab);
-      return next;
-    });
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (tab === "panoramica") next.delete("tab");
-        else next.set("tab", tab);
-        return next;
-      },
-      { replace: true },
-    );
-  };
 
   // Avvia impersonazione azienda con cross-subdomain handoff.
   // Stesso pattern di CompaniesList/AdminLayout: ottiene il token secure,
@@ -398,7 +326,7 @@ export default function CompanyDetail() {
   };
 
   return (
-    <div className="space-y-6">
+    <PaginaAzienda titolo={h.company.name} icona={Building2} schede={schede}>
       <CompanyDetailHeader
         company={h.company}
         onBack={() => {
@@ -425,84 +353,66 @@ export default function CompanyDetail() {
 
       {/* Rivenditore white-label → link al produttore padre */}
       {parentInfo && (
-        <Alert className="border-violet-200 bg-violet-50">
-          <Building2 className="h-4 w-4 text-violet-700" />
-          <AlertDescription className="text-violet-900">
+        <p className="flex items-start gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+          <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <span>
             Questa azienda è un <strong>rivenditore</strong> del produttore{" "}
-            <button
-              type="button"
-              onClick={() => navigate(`/admin/aziende/${parentInfo.id}`)}
-              className="font-semibold underline underline-offset-2 hover:text-violet-700"
-            >
-              {parentInfo.name}
-            </button>
-            . Piano e abbonamento sono in genere gestiti dal produttore dal suo
-            portale.
-          </AlertDescription>
-        </Alert>
+            <button type="button" onClick={() => navigate(`/admin/aziende/${parentInfo.id}`)} className="font-semibold underline underline-offset-2">{parentInfo.name}</button>
+            . Piano e abbonamento sono in genere gestiti dal produttore dal suo portale.
+          </span>
+        </p>
       )}
 
       {/* Studio commercialista che gestisce l'azienda (delega) */}
       {accountantInfo.length > 0 && (
-        <Alert className="border-teal-200 bg-teal-50">
-          <FileText className="h-4 w-4 text-teal-700" />
-          <AlertDescription className="text-teal-900">
+        <p className="flex items-start gap-2 rounded-xl border bg-card px-3 py-2 text-sm">
+          <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+          <span>
             Gestita {accountantInfo.length > 1 ? "dagli studi" : "dallo studio"}{" "}
-            {accountantInfo.map((a: any, i: any) => (
-              <span key={a.firmId}>
-                {i > 0 ? ", " : ""}
-                <strong>{a.firmName}</strong>
-                {a.status !== "active" ? ` (${a.status})` : ""}
-              </span>
+            {accountantInfo.map((a, i) => (
+              <span key={a.firmId}>{i > 0 ? ", " : ""}<strong>{a.firmName}</strong>{a.status !== "active" ? ` (${a.status})` : ""}</span>
             ))}{" "}
             (commercialista).
-          </AlertDescription>
-        </Alert>
+          </span>
+        </p>
       )}
 
       {accountantError && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>Non riesco a sapere se l'azienda è seguita da uno studio commercialista.</span>
-            <Button variant="outline" size="sm" onClick={() => void refetchAccountant()}>Riprova</Button>
-          </AlertDescription>
-        </Alert>
+        <div role="alert" className={ERRORE}>
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span className="flex-1">Non riesco a sapere se l'azienda è seguita da uno studio commercialista.</span>
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void refetchAccountant()}>Riprova</Button>
+        </div>
       )}
 
-      {/* Next Best Actions — onboarding calcolato dai numeri reali (prima
-          era hardcoded 0 e suggeriva sempre "completa onboarding"). */}
-
-      <Tabs value={activeTab} onValueChange={selectTab} className="space-y-4">
-        <CompanyDetailNavigation value={activeTab} onChange={selectTab} />
-
-        {/* LAZY MOUNT: ogni tab content è renderizzato SOLO se l'utente l'ha
-            visitato almeno una volta (visitedTabs Set). Una volta visitato,
-            resta montato in cache → switching back/forward gratis. Questo
-            riduce le query parallele iniziali da ~15 a 1-2 (-90%). */}
-        <TabsContent value="panoramica" className="space-y-4">
-          {permissions.super_admin && <MonitorProgrammazione key={h.company.id} company={h.company.id} />}
-          <ClientOwner key={h.company.id + "-owner"} companyId={h.company.id} />
-          <CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} />
-          <CompanyNextActions
-            status={h.company.status}
-            trialEndsAt={h.company.trial_ends_at}
-            onboardingPct={getOnboardingPct(
-              h.stats
-                ? {
-                    order_count: h.stats.ordersCount,
-                    user_count: totalTeam,
-                    has_customers: h.stats.customersCount > 0,
-                    has_staff: totalTeam > 0,
-                  }
-                : undefined,
-            )}
-            daysSinceLastOrder={h.daysSinceLastOrder}
-            paymentMethod={h.company.payment_method || "none"}
-            onNavigateToTab={selectTab}
-          />
-
-          {isTabMounted("panoramica") && (
+      <CompanyDetailNavigation value={activeTab} onChange={selectTab} />
+      <TabsContent value={schede.scelta} className="mt-0 space-y-3">
+        {activeTab === "panoramica" && (
+          <>
+            <CompanyNextActions
+              status={h.company.status}
+              trialEndsAt={h.company.trial_ends_at}
+              onboardingPct={getOnboardingPct(
+                h.stats
+                  ? {
+                      order_count: h.stats.ordersCount,
+                      user_count: totalTeam,
+                      has_customers: h.stats.customersCount > 0,
+                      has_staff: totalTeam > 0,
+                    }
+                  : undefined,
+              )}
+              daysSinceLastOrder={h.daysSinceLastOrder}
+              paymentMethod={h.company.payment_method || "none"}
+              onNavigateToTab={selectTab}
+            />
+            <div className="grid items-start gap-3 lg:grid-cols-3">
+              <div className="lg:col-span-2"><CompanyFollowUp key={h.company.id} companyId={h.company.id} email={h.company.email} phone={h.company.phone} /></div>
+              <div className="space-y-3">
+                <ClientOwner key={h.company.id + "-owner"} companyId={h.company.id} />
+                {permissions.super_admin && <MonitorProgrammazione key={h.company.id} company={h.company.id} />}
+              </div>
+            </div>
             <CompanyOverviewTab
               companyId={h.company.id}
               stats={h.stats}
@@ -521,12 +431,10 @@ export default function CompanyDetail() {
               isExtendingTrial={h.extendTrialMutation.isPending}
               onNavigateToTab={selectTab}
             />
-          )}
-        </TabsContent>
-
-        <TabsContent value="dettagli">
-          {isTabMounted("dettagli") && (
-            <>
+          </>
+        )}
+        {activeTab === "dettagli" && (
+          <>
             <CompanyDetailsTab
               company={h.company}
               form={h.form}
@@ -540,159 +448,103 @@ export default function CompanyDetail() {
               onLogoUpdated={() => h.refetch()}
             />
             <CompanyWhatsappLocaleAdmin key={h.company.id} companyId={h.company.id} />
-            </>
-          )}
-        </TabsContent>
-
-        <TabsContent value="team">
-          {isTabMounted("team") && (
-            <CompanyTeamTab
-              teamData={h.teamData}
-              totalTeam={totalTeam}
-              onCreateStaff={h.openCreateStaff}
-              onCreateAdmin={h.openCreateAdmin}
-              onCreateSalesperson={() => h.setCreateSalespersonOpen(true)}
-              onCreateEmployee={() => h.setCreateEmployeeOpen(true)}
-              onEditPermissions={h.setPermissionsUser}
-              onCreateAccount={h.handleCreateAccount}
-              creatingAccountFor={h.creatingAccountFor}
-              onDeleteUser={handleDeleteUser}
-              onResetPassword={handleResetPassword}
-              isDeletingUser={isDeletingUser}
-              isResettingPassword={isResettingPassword}
-              isRefreshing={h.isTeamFetching}
-              onRefresh={() => void h.refreshTeamData()}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="saas">
-          {isTabMounted("saas") && (
-            <CompanySaaSTab
-              currentPlan={h.currentPlan}
-              stats={h.stats}
-              totalUsers={loginAccounts}
-              includedModules={includedModules}
-              plans={h.plans}
-              companyPlanId={h.company.subscription_plan_id}
-              companyId={h.company.id}
-              company={h.company}
-              onNavigateToTab={selectTab}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="abbonamento">
-          {isTabMounted("abbonamento") && (
-            <CompanySubscriptionTab
-              company={h.company}
-              currentPlan={h.currentPlan}
-              currentSubscription={h.currentSubscription}
-              subscriptionLogs={h.subscriptionLogs}
-              onChangePlan={() => h.setChangePlanDialog(true)}
-              onSuspend={() =>
-                h.updateStatusMutation.mutate({
-                  newStatus: "suspended",
-                  notes: "Sospeso manualmente",
-                })
-              }
-              onReactivate={() =>
-                h.updateStatusMutation.mutate({
-                  newStatus: "active",
-                  notes: "Riattivato manualmente",
-                })
-              }
-              onExtendTrial={(days) => h.extendTrialMutation.mutate(days)}
-              isUpdatingStatus={h.updateStatusMutation.isPending}
-              isExtendingTrial={h.extendTrialMutation.isPending}
-              onUpdatePaymentMethod={h.handleUpdatePaymentMethod}
-              isSavingPaymentMethod={h.updatePaymentMethodMutation.isPending}
-              onGenerateCheckout={h.handleCreateCheckout}
-              isGeneratingCheckout={h.createCheckoutMutation.isPending}
-              checkoutUrl={h.checkoutUrl}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="attivita">
-          {isTabMounted("attivita") && (
-            <CompanyActivityTab companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="economia">
-          {isTabMounted("economia") && (
-            <CompanyEconomicsTab
-              companyId={h.company.id}
-              onNavigateToTab={selectTab}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="billing">
-          {isTabMounted("billing") && (
-            <CompanyBillingTab companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="note">
-          {isTabMounted("note") && <CompanyNotes companyId={h.company.id} />}
-        </TabsContent>
-
-        <TabsContent value="lifecycle" className="space-y-4">
-          {isTabMounted("lifecycle") && (
+          </>
+        )}
+        {activeTab === "team" && (
+          <CompanyTeamTab
+            teamData={h.teamData}
+            totalTeam={totalTeam}
+            onCreateStaff={h.openCreateStaff}
+            onCreateAdmin={h.openCreateAdmin}
+            onCreateSalesperson={() => h.setCreateSalespersonOpen(true)}
+            onCreateEmployee={() => h.setCreateEmployeeOpen(true)}
+            onEditPermissions={h.setPermissionsUser}
+            onCreateAccount={h.handleCreateAccount}
+            creatingAccountFor={h.creatingAccountFor}
+            onDeleteUser={handleDeleteUser}
+            onResetPassword={handleResetPassword}
+            isDeletingUser={isDeletingUser}
+            isResettingPassword={isResettingPassword}
+            isRefreshing={h.isTeamFetching}
+            onRefresh={() => void h.refreshTeamData()}
+          />
+        )}
+        {activeTab === "saas" && (
+          <CompanySaaSTab
+            currentPlan={h.currentPlan}
+            stats={h.stats}
+            totalUsers={loginAccounts}
+            includedModules={includedModules}
+            plans={h.plans}
+            companyPlanId={h.company.subscription_plan_id}
+            companyId={h.company.id}
+            company={h.company}
+            onNavigateToTab={selectTab}
+          />
+        )}
+        {activeTab === "abbonamento" && (
+          <CompanySubscriptionTab
+            company={h.company}
+            currentPlan={h.currentPlan}
+            currentSubscription={h.currentSubscription}
+            subscriptionLogs={h.subscriptionLogs}
+            onChangePlan={() => h.setChangePlanDialog(true)}
+            onSuspend={() =>
+              h.updateStatusMutation.mutate({
+                newStatus: "suspended",
+                notes: "Sospeso manualmente",
+              })
+            }
+            onReactivate={() =>
+              h.updateStatusMutation.mutate({
+                newStatus: "active",
+                notes: "Riattivato manualmente",
+              })
+            }
+            onExtendTrial={(days) => h.extendTrialMutation.mutate(days)}
+            isUpdatingStatus={h.updateStatusMutation.isPending}
+            isExtendingTrial={h.extendTrialMutation.isPending}
+            onUpdatePaymentMethod={h.handleUpdatePaymentMethod}
+            isSavingPaymentMethod={h.updatePaymentMethodMutation.isPending}
+            onGenerateCheckout={h.handleCreateCheckout}
+            isGeneratingCheckout={h.createCheckoutMutation.isPending}
+            checkoutUrl={h.checkoutUrl}
+          />
+        )}
+        {activeTab === "attivita" && <CompanyActivityTab companyId={h.company.id} />}
+        {activeTab === "economia" && (
+          <CompanyEconomicsTab
+            companyId={h.company.id}
+            onNavigateToTab={selectTab}
+          />
+        )}
+        {activeTab === "billing" && <CompanyBillingTab companyId={h.company.id} />}
+        {activeTab === "note" && <CompanyNotes companyId={h.company.id} />}
+        {activeTab === "lifecycle" && (
+          <>
             <TabLifecycle companyId={h.company.id} />
-          )}
-          {isTabMounted("lifecycle") && (
             <CompanyBackupCard companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="comunicazioni">
-          {isTabMounted("comunicazioni") && (
-            <TabComunicazioni companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="email">
-          {isTabMounted("email") && (
-            <CompanyEmailTab
-              companyId={h.company.id}
-              companyName={h.company.name}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="supporto">
-          {isTabMounted("supporto") && <TabSupporto companyId={h.company.id} />}
-        </TabsContent>
-
-        <TabsContent value="onboarding">
-          {isTabMounted("onboarding") && (
-            <TabOnboarding companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="whitelabel">
-          {isTabMounted("whitelabel") && (
-            <TabWhiteLabel companyId={h.company.id} />
-          )}
-        </TabsContent>
-
-        <TabsContent value="ai">
-          {isTabMounted("ai") && (
-            <CompanyAICockpit
-              companyId={h.company.id}
-              company={h.company}
-              currentPlan={h.currentPlan}
-            />
-          )}
-        </TabsContent>
-
-        <TabsContent value="audit">
-          {isTabMounted("audit") && <AuditLogTab companyId={h.company.id} />}
-        </TabsContent>
-      </Tabs>
+          </>
+        )}
+        {activeTab === "comunicazioni" && <TabComunicazioni companyId={h.company.id} />}
+        {activeTab === "email" && (
+          <CompanyEmailTab
+            companyId={h.company.id}
+            companyName={h.company.name}
+          />
+        )}
+        {activeTab === "supporto" && <TabSupporto companyId={h.company.id} />}
+        {activeTab === "onboarding" && <TabOnboarding companyId={h.company.id} />}
+        {activeTab === "whitelabel" && <TabWhiteLabel companyId={h.company.id} />}
+        {activeTab === "ai" && (
+          <CompanyAICockpit
+            companyId={h.company.id}
+            company={h.company}
+            currentPlan={h.currentPlan}
+          />
+        )}
+        {activeTab === "audit" && <AuditLogTab companyId={h.company.id} />}
+      </TabsContent>
 
       {/* Change Plan Dialog */}
       <Dialog open={h.changePlanDialog} onOpenChange={h.setChangePlanDialog}>
@@ -803,7 +655,7 @@ export default function CompanyDetail() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Account Creato! 🎉</DialogTitle>
+            <DialogTitle>Account creato</DialogTitle>
             <DialogDescription>
               L'account per {h.passwordDialog?.name} è stato creato. Comunica la
               password temporanea.
@@ -836,12 +688,9 @@ export default function CompanyDetail() {
                 </Button>
               </div>
             </div>
-            <Alert className="border-amber-500/50 bg-amber-500/10">
-              <AlertDescription className="text-sm text-amber-700 dark:text-amber-400">
-                ⚠️ Questa password viene mostrata solo una volta. Copiala e
-                salvala prima di chiudere.
-              </AlertDescription>
-            </Alert>
+            <p className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
+              Questa password viene mostrata solo una volta. Copiala e salvala prima di chiudere.
+            </p>
           </div>
           <DialogFooter>
             <Button
@@ -855,6 +704,6 @@ export default function CompanyDetail() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </PaginaAzienda>
   );
 }

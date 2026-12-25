@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils";
 import { eur, numero } from "./formato";
 import type { CanaleScheda } from "./useSchedaCliente";
 
-const th = "px-2 py-1.5 text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground whitespace-nowrap";
-const tdc = "px-2 py-1.5 tabular-nums whitespace-nowrap";
+const th = "whitespace-nowrap px-3 py-2 text-left text-xs font-medium text-muted-foreground";
+const tdc = "px-3 py-2 tabular-nums whitespace-nowrap";
 
 const COLORE: Record<string, string> = {
   meta: "bg-blue-500",
-  google: "bg-amber-500",
+  google: "bg-orange-500",
   tiktok: "bg-fuchsia-500",
   form: "bg-emerald-500",
   altro: "bg-slate-400",
@@ -38,7 +38,7 @@ export function CanaliCliente({ canali, caricamento }: { canali: CanaleScheda[];
   return (
     <div>
       {scollegati.length > 0 && (
-        <p className="flex items-start gap-2 border-b bg-amber-50 px-3 py-2 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+        <p className="flex items-start gap-2 border-b bg-orange-50 px-3 py-2 text-[11px] text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
           <Link2Off className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             {scollegati.map((c) => `${c.nome} (${numero(c.lead)} richieste)`).join(", ")}: le richieste arrivano ma il
@@ -76,7 +76,7 @@ export function CanaliCliente({ canali, caricamento }: { canali: CanaleScheda[];
               const persi = c.lead_dichiarati > 0 ? c.lead_dichiarati - c.lead : 0;
               return (
                 <tr key={c.canale} className="border-b last:border-0 hover:bg-muted/30">
-                  <td className="px-2 py-1.5">
+                  <td className="px-3 py-2">
                     <span className="inline-flex items-center gap-1.5">
                       <span className={cn("h-2 w-2 shrink-0 rounded-full", COLORE[c.canale] ?? COLORE.altro)} />
                       <span className="font-medium">{c.nome}</span>
@@ -91,7 +91,7 @@ export function CanaliCliente({ canali, caricamento }: { canali: CanaleScheda[];
                   <td className={cn(tdc, "text-right")}>{c.cpc != null ? eur(c.cpc, 2) : "—"}</td>
                   <td className={cn(tdc, "text-right")} title={persi > 0 ? `${numero(persi)} dichiarati da Meta non sono nel CRM` : undefined}>
                     {c.lead_dichiarati > 0 ? (
-                      <span className={persi > 0 ? "text-amber-700 dark:text-amber-400" : undefined}>
+                      <span className={persi > 0 ? "text-orange-700 dark:text-orange-300" : undefined}>
                         {numero(c.lead_dichiarati)}
                         {persi > 0 && <AlertTriangle className="ml-1 inline h-3 w-3" />}
                       </span>
@@ -101,14 +101,14 @@ export function CanaliCliente({ canali, caricamento }: { canali: CanaleScheda[];
                   <td className={cn(tdc, "text-right font-medium")}>{c.cpl != null ? eur(c.cpl, 2) : "—"}</td>
                   <td className={cn(tdc, "text-right")}>{c.vendite > 0 ? numero(c.vendite) : "—"}</td>
                   <td className={cn(tdc, "text-right")}>{c.valore > 0 ? eur(c.valore) : "—"}</td>
-                  <td className="px-2 py-1.5 text-[11px] text-muted-foreground">{c.origine_costo}</td>
+                  <td className="px-3 py-2 text-[11px] text-muted-foreground">{c.origine_costo}</td>
                 </tr>
               );
             })}
           </tbody>
           <tfoot>
             <tr className="border-t bg-muted/30 font-medium">
-              <td className="px-2 py-1.5">Totale</td>
+              <td className="px-3 py-2">Totale</td>
               <td className={cn(tdc, "text-right")}>{eur(spesaTotale)}</td>
               <td colSpan={7} />
               <td className={cn(tdc, "text-right")}>{numero(leadTotali)}</td>

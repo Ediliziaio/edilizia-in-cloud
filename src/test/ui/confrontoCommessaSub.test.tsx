@@ -2,6 +2,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi, beforeEach } from "vitest";
 import { ConfrontoSubappalto } from "@/components/orders/ConfrontoSubappalto";
 import { PrevisioneFineLavori } from "@/components/orders/PrevisioneFineLavori";
+import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
+setupRadixMenus();
 const stato = vi.hoisted(() => ({ mutate: vi.fn(), errore: false }));
 vi.mock("@/hooks/useConfrontoSubappalto", () => ({
   useConfrontoSubappalto: () => ({
@@ -73,7 +75,7 @@ it("un errore non diventa un saldo a zero", () => {
   expect(screen.getByRole("alert")).toBeTruthy();
   expect(screen.queryByText("Fatturato netto")).toBeNull();
 });
-it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", () => {
+it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", async () => {
   const view = render(
     <PrevisioneFineLavori
       orderId="C"
@@ -98,13 +100,28 @@ it("ritardo di un mese, 11000 diventano 8000, azzerabile e senza salvataggio", (
   expect(view.container.textContent).toContain("11.000,00");
   const grafico = screen.getByRole("group", { name: "Dal ricavo al risultato" });
   expect(grafico.textContent).toContain("11.000,00");
-  const select = screen.getByRole("combobox", { name: /Simula un ritardo/ });
-  fireEvent.change(select, { target: { value: "1" } });
+  await scegliNelMenu("Simula un ritardo", "Ritardo di 1 mese");
   expect(grafico.textContent).toContain("8.000,00");
   expect(view.container.textContent).toContain("6,67%");
-  fireEvent.change(select, { target: { value: "0" } });
+  await scegliNelMenu("Simula un ritardo", "Nessun ritardo");
   expect(view.container.textContent).toContain("11.000,00");
   expect(stato.mutate).not.toHaveBeenCalled();
+});
+
+it("a chi non vede gli importi di vendita la riga dei ricavi è «—», i costi restano", () => {
+  const previsione = (ricaviRiservati: boolean) => <PrevisioneFineLavori orderId="C" mostraMargini={false} maturatoStimato impegniOda={{ materiali: 0 }} subappaltiDaMaturare={0}
+    ricavi={{ budget: 0, maturati: 0, finali: 0 }} struttura={{ budget: null, maturata: null, futura: null }} ricaviRiservati={ricaviRiservati}
+    righe={[{ key: "materiali", label: "Materiali", preventivo: 90000, consuntivo: 67000, gruppo: "diretti" }]} />;
+  const vista = render(previsione(true));
+  // `hidden`: la spiegazione aperta copre la tabella ai lettori di schermo.
+  const riga = (nome: string) => screen.getByRole("button", { name: nome, hidden: true }).closest("tr")!.textContent!;
+  expect(riga("Ricavi")).toContain("—");
+  expect(riga("Ricavi")).not.toMatch(/\d/);
+  expect(riga("Materiali")).toContain("67.000,00");
+  fireEvent.click(screen.getByRole("button", { name: "Ricavi" }));
+  expect(vista.container.textContent + document.body.textContent!).toContain("Solo chi vede gli importi di vendita");
+  vista.rerender(previsione(false));
+  expect(riga("Ricavi")).toContain("0,00");
 });
 
 it("apre le lavorazioni nella stessa tabella senza modificare stime o totali", () => {

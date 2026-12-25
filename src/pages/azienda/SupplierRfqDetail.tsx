@@ -1,5 +1,6 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import "@/components/ui/fish-agent-pipeline.css"; // il quadratino arancione dell'icona accanto al titolo
 import { SintesiOfferte } from "@/components/acquisti/SintesiOfferte";
@@ -89,6 +90,7 @@ export default function SupplierRfqDetail() {
   const rfqId = useIdDocumento(rfqIdIndirizzo);
   const navigate = useNavigaDocumento();
   const inPopup = useDentroPopupDocumento();
+  const telefono = useIsMobile();
   const { effectiveCompany } = useAuth();
   const {
     rfq, items, fornitori, quotes, isLoading,
@@ -258,47 +260,34 @@ export default function SupplierRfqDetail() {
     catch(e){toast.error(tTesto("Impossibile scaricare il PDF"),{description:e instanceof Error ? e.message : tTesto("Riprova.")});}
     finally{setDownloadingFor(null);}
   };
-  return (
-    <div className="riquadri-commessa space-y-3 pb-10">
-      {/* ═══ TESTATA — come la bolla: numero, stato, azioni sulla stessa riga ═══ */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-          {!inPopup && (
-            <Button variant="ghost" size="sm" className="shrink-0" aria-label={tTesto("Torna alle richieste d'offerta")} onClick={() => navigate("/azienda/ordini?tab=offerte")}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-          )}
-          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileQuestion className="size-5" /></span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
+  const offertaBloccata = editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending;
+  const scegliOfferta = () => {
+                  const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
+                  if (scelto) setAggiudicaA(scelto);
+                  else document.getElementById("rdo-scelta")?.focus();
+                };
+  const statoRdo = <>
               <Badge className={`${RDO_STATUS_COLORS[rfq.status] ?? ""} text-xs font-medium`}>{tTesto(RDO_STATUS_LABELS[rfq.status] ?? rfq.status)}</Badge>
               {rfq.purchase_order_id && (
                 <Link to={`/azienda/ordini-acquisto/${rfq.purchase_order_id}`} className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-800 hover:bg-emerald-200">
                   {tTesto("Apri ordine")} <ExternalLink className="h-3 w-3" />
                 </Link>
               )}
-            </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+  </>;
+  const dettagliRdo = <>
               <span>{rfq.rfq_number}</span>
               <span>{tTesto(inviate === 1 ? "· {n} richiesta inviata" : "· {n} richieste inviate", { n: inviate })}</span>
               <span>{tTesto("· creata il {created_at}", { created_at: String(dataIt(rfq.created_at) ?? "") })}</span>
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+  </>;
+  const azioniRdo = <>
           <NuovaAttivitaCollegata kind="supplier_rfqs" id={rfq.id} className={BOTTONE_SECONDARIO} />
           {rfq.status !== "aggiudicata" && rfq.status !== "annullata" && <>
             {haRisposte && confrontoVisibile && !chiusa && (
               <Button
                 size="sm"
-                className={BOTTONE_SECONDARIO}
-                disabled={editingOffers.some(id=>fornitori.some(f=>f.id===id)) || updateFornitore.isPending || setQuote.isPending || updateRfq.isPending}
-                onClick={() => {
-                  const scelto = migliori.size === 1 ? valide.find(f=>migliori.has(f.id)) : undefined;
-                  if (scelto) setAggiudicaA(scelto);
-                  else document.getElementById("rdo-scelta")?.focus();
-                }}
+                className={cn(BOTTONE_SECONDARIO, "max-md:hidden")}
+                disabled={offertaBloccata}
+                onClick={scegliOfferta}
               >
                 <Trophy className="h-4 w-4" />
                 {migliori.size===1?tTesto("Crea ordine da offerta"):tTesto("Esamina le offerte")}
@@ -314,8 +303,37 @@ export default function SupplierRfqDetail() {
               {tTesto("Annulla richiesta")}
             </Button>
           </>}
+  </>;
+  return (
+    <div className="riquadri-commessa space-y-3 pb-10">
+      {/* ═══ TESTATA — come la bolla: numero, stato, azioni sulla stessa riga ═══ */}
+      {telefono ? (
+        <TestataScheda titolo={rfq.titolo} icona={FileQuestion} azioni={azioniRdo} sotto={<>{statoRdo}{dettagliRdo}</>}
+          indietro={inPopup ? undefined : { etichetta: tTesto("Torna alle richieste d'offerta"), onClick: () => navigate("/azienda/ordini?tab=offerte") }}
+          nuovo={rfq.status !== "aggiudicata" && rfq.status !== "annullata" && haRisposte && confrontoVisibile && !chiusa
+            ? { etichetta: migliori.size === 1 ? tTesto("Crea ordine da offerta") : tTesto("Esamina le offerte"), icona: Trophy, disabled: offertaBloccata, onClick: scegliOfferta } : undefined} />
+      ) : (
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+          {!inPopup && (
+            <Button variant="ghost" size="sm" className="shrink-0" aria-label={tTesto("Torna alle richieste d'offerta")} onClick={() => navigate("/azienda/ordini?tab=offerte")}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <span aria-hidden="true" className="eic-workspace-icon eic-icona-pagina max-sm:!hidden"><FileQuestion className="size-5" /></span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="min-w-0 truncate text-lg font-bold sm:text-xl">{rfq.titolo}</h1>
+              {statoRdo}
+            </div>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+              {dettagliRdo}
+            </p>
+          </div>
         </div>
+        <div className="flex flex-wrap items-center gap-2">{azioniRdo}</div>
       </div>
+      )}
 
       <RdoDettagliCard
         key={rfq.id}
@@ -383,7 +401,7 @@ export default function SupplierRfqDetail() {
             ) : (
               <div className="divide-y rounded-md border">
                 {items.map((it, n) => (
-                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5">
+                  <div key={it.id} className="flex items-start gap-2 px-2 py-1.5 max-sm:flex-wrap">
                     <span className="mt-2 w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{n + 1}</span>
                     <CampoVoceRdo campo="descrizione" valore={it.descrizione} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{descrizione:value}})} />
                     <CampoVoceRdo campo="quantita" valore={Number(it.quantita)} disabled={!modificabile} onSave={value=>updateItem.mutateAsync({id:it.id,updates:{quantita:value}})} />
@@ -440,6 +458,7 @@ export default function SupplierRfqDetail() {
                   <thead className="bg-muted/40 text-xs text-muted-foreground">
                     <tr className="border-b">
                       <th className="text-left p-2 pl-3 font-medium min-w-28 sm:min-w-[180px]">{tTesto("Voce")}</th>
+                      <th className="text-left p-2 font-medium max-sm:hidden">{tTesto("Misure")}</th>
                       <th className="text-right p-2 font-medium w-12 sm:w-20">{tTesto("Q.tà")}</th>
                       {fornitori.map((f) => (
                         <th key={f.id} className="text-right p-2 font-medium text-foreground min-w-28 sm:min-w-[120px]">
@@ -451,7 +470,8 @@ export default function SupplierRfqDetail() {
                   <tbody>
                     {items.map((it) => (
                       <tr key={it.id} className="border-b">
-                        <td className="p-2 pl-3"><span className="block whitespace-pre-wrap">{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground">{it.misure_testo}</span>}</td>
+                        <td className="p-2 pl-3"><span className="block whitespace-pre-wrap sm:max-w-[26rem] sm:truncate" title={it.descrizione}>{it.descrizione}</span>{it.misure_testo && <span className="mt-0.5 block whitespace-pre-line text-xs text-muted-foreground sm:!hidden">{it.misure_testo}</span>}</td>
+                        <td className="p-2 text-xs text-muted-foreground max-sm:hidden"><span className="block max-w-[18rem] truncate" title={it.misure_testo ?? undefined}>{it.misure_testo?.replace(/\s*\n\s*/g, " · ") || "—"}</span></td>
                         <td className="p-2 text-right text-slate-500">
                           {Number(it.quantita).toLocaleString(intlCampo(), { useGrouping: true })} {it.unita_misura ?? tTesto("pz")}
                         </td>
@@ -462,6 +482,7 @@ export default function SupplierRfqDetail() {
                           const stato = statoVoceOfferta(q);
                           return (
                             <td key={f.id} className={`p-1 ${vince ? "bg-emerald-50" : ""}`}>
+                              <div className="sm:flex sm:items-center sm:justify-end sm:gap-2">
                               <div className="flex items-center gap-0.5">
                               <Input
                                 // la chiave segue il valore salvato: un prezzo letto dall'AI
@@ -473,7 +494,7 @@ export default function SupplierRfqDetail() {
                                 defaultValue={prezzoNelCampo(q?.prezzo_unitario == null ? null : Number(q.prezzo_unitario))}
                                 placeholder="—"
                                 disabled={chiusa}
-                                className={`h-8 min-w-0 text-sm text-right tabular-nums ${vince ? "font-semibold text-emerald-700" : ""}`}
+                                className={`h-8 min-w-0 text-sm text-right tabular-nums sm:w-28 ${vince ? "font-semibold text-emerald-700" : ""}`}
                                 aria-label={tTesto("Prezzo offerto da {fornitore} per {voce}", { fornitore: f.suppliers?.name || tTesto("fornitore"), voce: it.descrizione })}
                                 onBlur={async (e) => {
                                   const input = e.currentTarget;
@@ -509,12 +530,13 @@ export default function SupplierRfqDetail() {
                                 }
                               />
                               </div>
-                              <div className="pr-5 text-right"><EtichettaStatoVoce stato={stato} /></div>
+                              <div className="pr-5 text-right empty:hidden sm:pr-0"><EtichettaStatoVoce stato={stato} /></div>
                               {tot != null && (
-                                <span className="block text-[10px] text-slate-400 text-right pr-1 mt-0.5">
+                                <span className="block pr-1 text-right text-[10px] tabular-nums text-slate-500 max-sm:mt-0.5 sm:min-w-20 sm:text-xs">
                                   {formatCurrency(tot)}
                                 </span>
                               )}
+                              </div>
                             </td>
                           );
                         })}
@@ -523,7 +545,7 @@ export default function SupplierRfqDetail() {
                   </tbody>
                   <tfoot>
                     <tr className="bg-muted/30 border-t">
-                      <td colSpan={2} className="p-2 pl-3 text-right font-bold">{tTesto("Somma righe confrontate")}</td>
+                      <td className="max-sm:hidden" /><td colSpan={2} className="p-2 pl-3 text-right font-bold">{tTesto("Somma righe confrontate")}</td>
                       {fornitori.map((f) => {
                         const t = totaliPerFornitore[f.id]?.totale;
                         const vince = migliori.has(f.id);
@@ -547,7 +569,7 @@ export default function SupplierRfqDetail() {
                         non torna col PDF?" — il delta è proprio quella parte. */}
                     {fornitori.some((f) => f.totale_offerto != null) && (
                       <tr className="border-t text-xs text-slate-500">
-                        <td colSpan={2} className="p-2 pl-3 text-right">{tTesto("Totale documento (con imballo/trasporto)")}</td>
+                        <td className="max-sm:hidden" /><td colSpan={2} className="p-2 pl-3 text-right">{tTesto("Totale documento (con imballo/trasporto)")}</td>
                         {fornitori.map((f) => {
                           const doc = f.totale_offerto == null ? null : Number(f.totale_offerto);
                           const righe = totaliPerFornitore[f.id]?.totale;
@@ -565,8 +587,8 @@ export default function SupplierRfqDetail() {
                         })}
                       </tr>
                     )}
-                    <tr className="border-t bg-blue-50/40"><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${migliori.has(f.id)?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{migliori.has(f.id)&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-orange-800">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
-                    {(["Trasporto","Consegna","Pagamento","Validità","Disponibilità"] as const).map(label=><tr key={label} className="border-t text-xs"><th colSpan={2} className="p-2 pl-3 text-right font-medium">{tTesto(label)}</th>{fornitori.map(f=><td key={f.id} className="max-w-[18rem] break-words p-2 text-right text-slate-600">{label==="Trasporto"?<>{tTesto(TRASPORTO_LABELS[f.trasporto_tipo??"da_confermare"])}{f.trasporto_tipo==="extra"&&f.costo_trasporto!=null?` · ${formatCurrency(Number(f.costo_trasporto))}`:""}</>:label==="Consegna"?f.giorni_consegna==null?tTesto("Da indicare"):tTesto("{giorni_consegna} giorni", { giorni_consegna: String(f.giorni_consegna ?? "") }):label==="Pagamento"?f.condizioni_pagamento||tTesto("Da indicare"):label==="Validità"?<span className={confronti[f.id].scaduta?"text-red-700 font-semibold":""}>{dataIt(f.validita_offerta)}{confronti[f.id].scaduta?` ${tTesto("· Scaduta")}`:""}</span>:<>{tTesto("{coperte}/{totale} voci", { coperte: totaliPerFornitore[f.id]?.righeCoperte??0, totale: items.length })}{f.disponibilita_note&&<span className="mt-1 block whitespace-pre-wrap">{f.disponibilita_note}</span>}</>}</td>)}</tr>)}
+                    <tr className="border-t bg-blue-50/40"><td className="max-sm:hidden" /><th colSpan={2} className="p-2 pl-3 text-right text-xs">{tTesto("Totale complessivo noto")}</th>{fornitori.map(f=>{const c=confronti[f.id];return <td key={f.id} className={`p-2 text-right text-sm font-semibold ${migliori.has(f.id)?"bg-emerald-50 text-emerald-800":""}`}>{c.totale==null?"—":formatCurrency(c.totale)}{migliori.has(f.id)&&<span className="block text-[10px]">{tTesto("Più basso tra offerte confrontabili")}</span>}{!c.coerente&&<span className="block text-[10px] text-red-700">{tTesto("Totale documento da riconciliare")}</span>}{!c.trasportoNoto&&<span className="block text-[10px] text-orange-800">{tTesto("Trasporto da definire")}</span>}</td>;})}</tr>
+                    {(["Trasporto","Consegna","Pagamento","Validità","Disponibilità"] as const).map(label=><tr key={label} className="border-t text-xs"><td className="max-sm:hidden" /><th colSpan={2} className="p-2 pl-3 text-right font-medium">{tTesto(label)}</th>{fornitori.map(f=><td key={f.id} className="max-w-[18rem] break-words p-2 text-right text-slate-600">{label==="Trasporto"?<>{tTesto(TRASPORTO_LABELS[f.trasporto_tipo??"da_confermare"])}{f.trasporto_tipo==="extra"&&f.costo_trasporto!=null?` · ${formatCurrency(Number(f.costo_trasporto))}`:""}</>:label==="Consegna"?f.giorni_consegna==null?tTesto("Da indicare"):tTesto("{giorni_consegna} giorni", { giorni_consegna: String(f.giorni_consegna ?? "") }):label==="Pagamento"?f.condizioni_pagamento||tTesto("Da indicare"):label==="Validità"?<span className={confronti[f.id].scaduta?"text-red-700 font-semibold":""}>{dataIt(f.validita_offerta)}{confronti[f.id].scaduta?` ${tTesto("· Scaduta")}`:""}</span>:<>{tTesto("{coperte}/{totale} voci", { coperte: totaliPerFornitore[f.id]?.righeCoperte??0, totale: items.length })}{f.disponibilita_note&&<span className="mt-1 block whitespace-pre-wrap">{f.disponibilita_note}</span>}</>}</td>)}</tr>)}
                   </tfoot>
                 </table>
               </div>

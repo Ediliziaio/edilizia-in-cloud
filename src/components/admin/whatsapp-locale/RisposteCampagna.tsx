@@ -16,7 +16,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { readInvokeError } from "@/lib/readInvokeError";
 import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -37,12 +36,7 @@ interface Risposta {
   wa_chat_id: string | null;
 }
 
-const ESITO_BADGE: Record<string, { label: string; cls: string }> = {
-  appuntamento: { label: "Appuntamento", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
-  da_ricontattare: { label: "Da ricontattare", cls: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
-  non_interessato: { label: "Non interessato", cls: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300" },
-  cliente: { label: "Cliente", cls: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300" },
-};
+const ESITO: Record<string, string> = { appuntamento: "Appuntamento", da_ricontattare: "Da ricontattare", non_interessato: "Non interessato", cliente: "Cliente" };
 
 export default function RisposteCampagna({ campagnaId, nome, haVarianteB, aperta, onChiudi }: {
   campagnaId: string;
@@ -136,7 +130,7 @@ export default function RisposteCampagna({ campagnaId, nome, haVarianteB, aperta
               const tasso = v.inviati > 0 ? Math.round((v.risposte / v.inviati) * 100) : 0;
               return (
                 <div key={v.variante} className="flex-1 rounded-lg border bg-muted/30 px-3 py-2">
-                  <p className="text-[11px] font-semibold uppercase text-muted-foreground">Messaggio {v.variante}</p>
+                  <p className="text-xs text-muted-foreground">Messaggio {v.variante}</p>
                   <p className="text-lg font-semibold tabular-nums">{tasso}%
                     <span className="ml-1.5 text-xs font-normal text-muted-foreground">{v.risposte}/{v.inviati}</span>
                   </p>
@@ -163,27 +157,24 @@ export default function RisposteCampagna({ campagnaId, nome, haVarianteB, aperta
             <p className="py-8 text-center text-sm text-muted-foreground">Ancora nessuna risposta.</p>
           ) : (
             risposte.map((r) => {
-              const eb = r.esito ? ESITO_BADGE[r.esito] : null;
               return (
                 <div key={r.destinatario_id} className="rounded-lg border px-3 py-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{r.nome ?? r.telefono ?? "—"}</span>
                     {r.variante && haVarianteB && (
-                      <Badge variant="outline" className="text-[10px]">Msg {r.variante}</Badge>
+                      <span className="text-xs text-muted-foreground">Messaggio {r.variante}</span>
                     )}
-                    {eb
-                      ? <Badge variant="secondary" className={`text-[10px] ${eb.cls}`}>{eb.label}</Badge>
-                      : <Badge variant="outline" className="text-[10px]">da qualificare</Badge>}
+                    <span className={r.esito ? "text-xs" : "text-xs text-orange-700 dark:text-orange-400"}>{r.esito ? ESITO[r.esito] ?? r.esito : "da qualificare"}</span>
                     {opportunitaPerContatto.get(r.contact_id) && (
                       <Link
                         to={`/admin/marketing/opportunita?apri=${opportunitaPerContatto.get(r.contact_id)}`}
-                        className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium hover:underline"
                       >
                         <Sparkles className="h-3 w-3" /> Opportunità
                       </Link>
                     )}
                     {r.risposto_at && (
-                      <span className="ml-auto text-[10px] text-muted-foreground">
+                      <span className="ml-auto text-[11px] text-muted-foreground">
                         {new Date(r.risposto_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
                       </span>
                     )}
@@ -196,7 +187,7 @@ export default function RisposteCampagna({ campagnaId, nome, haVarianteB, aperta
                   {r.wa_chat_id && (
                     <button type="button"
                       onClick={() => navigate(`/admin/marketing/whatsapp-locale?chat=${encodeURIComponent(r.wa_chat_id!)}`)}
-                      className="mt-1 inline-flex items-center gap-1 text-[11px] text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400">
+                      className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium underline-offset-2 hover:underline">
                       <MessageCircle className="h-3 w-3" /> apri la conversazione
                     </button>
                   )}

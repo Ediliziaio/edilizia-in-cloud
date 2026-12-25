@@ -1,3 +1,4 @@
+import { useState } from "react";
 import MarketingVisual from "@/components/marketing/MarketingVisual";
 import { Link } from "react-router-dom";
 import { useSEO } from "@/hooks/useSEO";
@@ -199,11 +200,37 @@ const FAQS = [
   },
 ];
 
+function ProvaMargine() {
+  const campi = ["Ricavi della commessa (€)", "Costi diretti previsti (€)", "Materiali extra (€)", "Ore aggiuntive", "Costo orario (€)"];
+  const [valori, cambia] = useState(["40000", "30000", "1200", "20", "30"]);
+  const [ricavi, costi, extra, ore, tariffa] = valori.map(Number);
+  const margine = ricavi - costi - extra - ore * tariffa;
+  const valido = ricavi > 0 && valori.every(v => /^\d+(?:[.]\d{1,2})?$/.test(v) && Number(v) <= 100000000);
+  return (
+    <fieldset className="my-6 rounded-xl border border-gray-200 bg-gray-50 p-5">
+      <legend className="px-2 font-bold">Calcola il margine diretto del tuo cantiere</legend>
+      <p className="mb-4 text-sm">Usa importi al netto IVA. Inserisci solo gli extra esclusi dai costi previsti. I dati restano nel browser.</p>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {campi.map((campo, i) => <label key={campo} className="text-sm font-semibold">{campo}
+          <input type="number" step="0.01" min={i === 0 ? 0.01 : 0} max="100000000" inputMode="decimal" value={valori[i]}
+            onChange={e => cambia(valori.map((v, j) => i === j ? e.target.value : v))}
+            className="mt-1 block w-full min-w-0 rounded-lg border border-gray-400 bg-white p-3 text-base" />
+        </label>)}
+      </div>
+      <output className="mt-5 block break-words text-xl font-bold" aria-live="polite">
+        {valido ? "Margine diretto " + margine.toLocaleString("it-IT", { style: "currency", currency: "EUR" }) + " (" + (margine / ricavi).toLocaleString("it-IT", {style: "percent", maximumFractionDigits: 2}) + ")" : "Completa i campi con valori positivi o zero e ricavi maggiori di zero. Usa al massimo due decimali."}
+      </output>
+      <p className="mt-2 text-sm">Dai ricavi sottrai i costi previsti, i materiali extra e le ore aggiuntive moltiplicate per il costo orario. Restano da coprire i costi generali.</p>
+      <Link to="/demo/" className="mt-4 inline-block font-semibold underline">Prova il gestionale in demo con una tua commessa</Link>
+    </fieldset>
+  );
+}
+
 export default function CityHub() {
   useSEO({
-    title: "Gestionale per imprese edili 2027 | Costi e margini di cantiere",
+    title: "Gestionale per imprese edili | Edilizia in Cloud",
     description:
-      "Confronta i gestionali per edilizia con una prova su una commessa. Segui preventivo, DDT e ore di lavoro fino al calcolo del margine previsto.",
+      "Gestisci preventivi, ore, DDT e costi di ogni cantiere. Calcola il margine di una commessa, confronta i piani e prenota una demo di Edilizia in Cloud.",
     canonical: "/software-gestionale-edilizia",
     keywords:
       "software gestionale edilizia, gestionale edilizia cloud, software imprese edili, software gestione cantieri, gestionale cantieri, software edilizia cloud, gestionale edilizia Italia",
@@ -256,7 +283,7 @@ export default function CityHub() {
       <JsonLd id="jsonld-webpage-cityhub" data={{
         "@context": "https://schema.org",
         "@type": "WebPage",
-        "name": "Gestionale per imprese edili 2027 | Costi e margini di cantiere",
+        "name": "Gestionale per imprese edili | Edilizia in Cloud",
         "description": "Cos'è un software gestionale edilizia cloud, cosa deve fare per un'impresa edile, quanto costa rispetto a un programma installato e come sceglierlo.",
         "url": `${baseUrl}/software-gestionale-edilizia`,
         "inLanguage": "it",
@@ -286,14 +313,14 @@ export default function CityHub() {
 <div className="min-w-0">
           <div className="inline-flex items-center gap-2 bg-eic-orange/10 text-eic-orange px-4 py-2 rounded-full text-sm font-semibold mb-6">
             <MapPin className="h-4 w-4" />
-            Guida 2027 — copertura nazionale, {CITIES.length} città
+            Edilizia in Cloud · In tutta Italia
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-[#111111] mb-6 leading-tight">
-            Software Gestionale Edilizia Cloud<br />
-            <span className="text-eic-orange">per imprese edili italiane</span>
+            Software gestionale per{" "}
+            <span className="text-eic-orange">imprese edili</span>
           </h1>
-          <p className="text-xl text-[#111111]/60 mb-8 max-w-2xl mx-auto">
-            Cos'è un gestionale edile, cosa deve fare davvero, quanto costa rispetto a un programma installato e come si sceglie senza pentirsene. E in fondo, la pagina della tua città.
+          <p className="text-xl text-[#111111]/80 mb-8 max-w-2xl mx-auto">
+            Dal preventivo al saldo, segui ogni commessa in un unico posto. La squadra registra ore e consegne dal telefono. In ufficio vedi quanto hai speso e quanto margine resta sul lavoro.
           </p>
           <div className="flex flex-wrap justify-center gap-4">
             <Link
@@ -317,8 +344,9 @@ export default function CityHub() {
 
       {/* Cos'è (e cosa non è) */}
       <section className="mx-auto max-w-3xl px-6 py-10" aria-labelledby="esempio-operativo">
-              <h2 id="esempio-operativo" className="text-2xl font-bold leading-tight">Come provare un gestionale prima di sceglierlo nel 2027</h2>
-              <p className="my-4 leading-relaxed">Porta alla demo una commessa già chiusa, con dati anonimi. Scegli un lavoro in cui hai ricevuto una consegna parziale e la fattura a fine mese. È il modo più semplice per capire se i costi si aggiornano quando servono.</p><p className="my-4 leading-relaxed">Esempio con importi al netto IVA. Su un lavoro da 40.000 € stimi 30.000 € di costi diretti. Un DDT documenta 1.200 € di materiale extra e la squadra impiega 20 ore in più a 30 € l’ora. Il margine diretto previsto scende da 10.000 a 8.200 €, pari al 20,5% dei ricavi. Restano da coprire i costi generali.</p><p className="my-4 leading-relaxed">Quando arriva la fattura da 1.200 €, chiedi di riconciliarla con il DDT. Se il margine scende ancora a 7.000 €, la stessa consegna è stata conteggiata due volte. Ripeti la prova dal telefono del capocantiere e dal computer in ufficio.</p>
+              <h2 id="esempio-operativo" className="text-2xl font-bold leading-tight">Quanto resta di una commessa dopo gli extra?</h2>
+              <p className="my-4 leading-relaxed">Porta alla demo una commessa già chiusa, con dati anonimi. Scegli un lavoro in cui hai ricevuto una consegna parziale e la fattura a fine mese. È il modo più semplice per capire se i costi si aggiornano quando servono.</p><p className="my-4 leading-relaxed">Esempio con importi al netto IVA. Su un lavoro da 40.000 € stimi 30.000 € di costi diretti. Un DDT documenta 1.200 € di materiale extra e la squadra impiega 20 ore in più a 30 € l’ora. Il margine diretto previsto scende da 10.000 a 8.200 €, pari al 20,5% dei ricavi. Restano da coprire i costi generali.</p><ProvaMargine />
+              <p className="my-4 leading-relaxed">Quando arriva la fattura da 1.200 €, chiedi di riconciliarla con il DDT. Se il margine scende ancora a 7.000 €, la stessa consegna è stata conteggiata due volte. Ripeti la prova dal telefono del capocantiere e dal computer in ufficio.</p>
               <a className="font-semibold underline underline-offset-4" href="/funzionalita/margini-cantiere/">Scopri come controllare i margini di cantiere</a>
             </section>
             <section className="py-14 bg-white border-b border-gray-100">

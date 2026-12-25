@@ -7,6 +7,7 @@
 import type {
   AppuntamentoRow, FatturaRow, OrderRow, PreventivoRow, RapportinoRow, RataRow, TicketRow,
 } from "@/components/clients/CustomerBusinessTabs";
+import { importoVisibile } from "@/lib/numberUtils";
 
 export interface RataSalvata {
   id: string;
@@ -23,6 +24,7 @@ export interface ResiduoDaIncassare {
   /** L'id della rata, oppure «non-pianificato-<commessa>» per la parte non ancora in rate. */
   id: string;
   order_id: string;
+  /** `null` = la rata è aperta ma chi guarda non può vederne l'importo. */
   residuo: number | null;
   expected_date: string | null;
   finanziamento: boolean | null;
@@ -51,20 +53,23 @@ export function rateConResiduo(scheda: SchedaCliente | null | undefined, oggi = 
   const residui = new Map((scheda.da_incassare ?? []).map((r) => [r.id, r]));
   const codice = new Map(scheda.ordini.map((o) => [o.id, o.order_code]));
   const righe: RataRow[] = scheda.rate.map((r) => {
-    const residuo = scheda.da_incassare == null ? null : Number(residui.get(r.id)?.residuo ?? 0);
-    const scadenza = residui.get(r.id)?.expected_date ?? r.expected_date;
+    // Senza riga non resta niente; con la riga ma senza importo la rata è aperta: si dice «scaduta», non quanto.
+    const aperta = residui.get(r.id);
+    const residuo = scheda.da_incassare == null ? null : aperta ? importoVisibile(aperta.residuo) : 0;
+    const scadenza = aperta?.expected_date ?? r.expected_date;
     return {
       id: r.id, order_id: r.order_id, order_code: codice.get(r.order_id) ?? null,
       label: r.label, importo: r.importo == null ? null : Number(r.importo),
-      residuo, scadenza, pagata: residuo === 0 || (residuo == null && !!r.is_paid),
-      scaduta: residuo != null && residuo > 0 && !!scadenza && scadenza < oggi && r.tipo !== "financing",
+      residuo, scadenza, pagata: residuo === 0 || (residuo == null && !aperta && !!r.is_paid),
+      scaduta: (residuo == null ? !!aperta : residuo > 0) && !!scadenza && scadenza < oggi && r.tipo !== "financing",
     };
   });
   for (const r of scheda.da_incassare ?? []) {
     if (!r.id.startsWith("non-pianificato-")) continue;
+    const residuo = importoVisibile(r.residuo);
     righe.push({
       id: r.id, order_id: r.order_id, order_code: codice.get(r.order_id) ?? null,
-      label: "Da pianificare", importo: Number(r.residuo ?? 0), residuo: Number(r.residuo ?? 0),
+      label: "Da pianificare", importo: residuo, residuo,
       scadenza: r.expected_date, pagata: false,
       scaduta: !!r.expected_date && r.expected_date < oggi && !r.finanziamento,
     });
@@ -77,7 +82,8 @@ export function totaleDaIncassare(scheda: SchedaCliente | null | undefined, oggi
   if (!scheda || scheda.da_incassare == null) return null;
   let totale = 0, scaduto = 0;
   for (const r of scheda.da_incassare) {
-    const importo = Number(r.residuo ?? 0);
+    const importo = importoVisibile(r.residuo);
+    if (importo === null) return null;
     totale += importo;
     if (!r.finanziamento && r.expected_date && r.expected_date < oggi) scaduto += importo;
   }

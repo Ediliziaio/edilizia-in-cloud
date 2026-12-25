@@ -1,3 +1,4 @@
+import { ElencoTelefono, RigaElenco, note } from "@/components/shared/ElencoTelefono";
 import { originaleSdi } from "@/lib/fatturazione/scaricaXml";
 import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
@@ -26,6 +27,7 @@ import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportat
 
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 const SDI_QUERY_TIMEOUT_MS = 12_000;
 
 /** Indenta XML grezzo per visualizzazione leggibile */
@@ -134,7 +136,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       const q = searchQuery.toLowerCase();
       result = result.filter(d =>
         d.numero?.toLowerCase().includes(q) ||
-        d.cliente_snapshot?.ragione_sociale?.toLowerCase().includes(q) ||
+        nomeCliente(d.cliente_snapshot as never).toLowerCase().includes(q) ||
         d.sdi_id_trasmissione?.toLowerCase().includes(q)
       );
     }
@@ -239,6 +241,20 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
       {/* Table */}
       <Card>
         <CardContent className="p-0">
+          {isMobile && !isLoading && !isError && filtered.length > 0 ? (
+            <ElencoTelefono etichetta={t("Cassetto SDI")}>
+              {filtered.map((doc) => (
+                <RigaElenco key={doc.id} titolo={nomeCliente(doc.cliente_snapshot as never) || "—"}
+                  nota={note(doc.numero, formatDateShort(doc.data_emissione), doc.sdi_notifica_tipo)}
+                  altraNota={doc.sdi_id_trasmissione && `${t("ID Trasmissione")} ${doc.sdi_id_trasmissione}`}
+                  valore={formatCurrency(doc.totale_documento)}
+                  stato={<FaseSdiBadge doc={doc} />}
+                  {...(puoReinviare(doc) && !isInvioInCorso(doc)
+                    ? { onApri: () => navigate(`/azienda/documenti/${doc.id}`), etichetta: `${t("Correggi e rimanda")}: ${doc.numero}` }
+                    : doc.sdi_file_xml_url || doc.sdi_id_trasmissione ? { onApri: () => void handlePreviewXml(doc.id, doc.numero), etichetta: `${t("Visualizza XML")}: ${doc.numero}` } : {})} />
+              ))}
+            </ElencoTelefono>
+          ) : (
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -286,8 +302,8 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
                   filtered.map((doc) => (
                     <TableRow key={doc.id}>
                       <TableCell className="font-mono font-medium">{doc.numero}</TableCell>
-                      <TableCell>{formatDateShort(doc.data_emissione)}</TableCell>
-                      <TableCell>{doc.cliente_snapshot?.ragione_sociale || "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap">{formatDateShort(doc.data_emissione)}</TableCell>
+                      <TableCell>{nomeCliente(doc.cliente_snapshot as never) || "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">{formatCurrency(doc.totale_documento)}</TableCell>
                       <TableCell className="font-mono text-xs text-muted-foreground">{doc.sdi_id_trasmissione || "—"}</TableCell>
                       <TableCell><FaseSdiBadge doc={doc} /></TableCell>
@@ -340,6 +356,7 @@ export default function CassettoSDI({ embedded = false }: CassettoSDIProps = {})
               </TableBody>
             </Table>
           </div>
+          )}
         </CardContent>
       </Card>
 

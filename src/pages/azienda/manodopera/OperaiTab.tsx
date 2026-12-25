@@ -415,7 +415,7 @@ function ElencoOperai({ cerca, filtro, soloAttivi, onTogliFiltri, onNuovo }: {
         </p>
       ) : (
         <>
-          <div className="divide-y overflow-hidden rounded-xl border bg-white sm:hidden dark:bg-card">
+          <div className="elenco-telefono divide-y overflow-hidden rounded-xl border bg-white sm:hidden dark:bg-card">
             {righe.map((o) => (
               <RigaMobile
                 key={o.id}
@@ -423,7 +423,8 @@ function ElencoOperai({ cerca, filtro, soloAttivi, onTogliFiltri, onNuovo }: {
                 sinistra={<AvatarOperaio nome={o.nome} cognome={o.cognome} colore={o.colore_avatar} />}
                 titolo={`${o.nome} ${o.cognome}`}
                 sottotitolo={[o.squadra, o.mansione, o.mezzi].filter(Boolean).join(" · ") || undefined}
-                stato={<><DocumentiTesto o={o} /> <StatoAppOperaio accesso={stati?.[o.id]} /></>}
+                altra={<>{t("Documenti")}: <DocumentiTesto o={o} /></>}
+                stato={<StatoAppOperaio accesso={stati?.[o.id]} />}
               />
             ))}
           </div>
@@ -502,7 +503,7 @@ function DocumentiTesto({ o }: { o: OperaioElenco }) {
     return <span className="font-medium text-red-600 dark:text-red-300">{o.documenti_scaduti === 1 ? t("1 scaduto") : t("{importo} scaduti", { importo: String(o.documenti_scaduti ?? "") })}</span>;
   }
   if (o.documenti_in_scadenza > 0 && o.prossima_scadenza) {
-    return <span className="text-amber-700 dark:text-amber-300">{t("Scade il {data}", { data: formatDateIt(o.prossima_scadenza) })}</span>;
+    return <span className="text-amber-700 max-sm:text-orange-700 dark:text-amber-300 dark:max-sm:text-orange-300">{t("Scade il {data}", { data: formatDateIt(o.prossima_scadenza) })}</span>;
   }
   if (o.prossima_scadenza) return <span className="text-emerald-700 dark:text-emerald-300">{t("In regola")}</span>;
   return <span className="text-muted-foreground">{t("Nessuno")}</span>;

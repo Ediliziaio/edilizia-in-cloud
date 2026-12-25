@@ -474,7 +474,7 @@ export function IncarichiCantiere({
             <p className="mt-0.5 break-words text-xs text-muted-foreground">{riassunto}</p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {scrive && <Button size="sm" variant="outline" onClick={() => setForm(vuoto())}><Plus className="mr-1 h-4 w-4" />{t("Assegna")}</Button>}
+            {scrive && <Button size="sm" variant="outline" className="shrink-0" onClick={() => setForm(vuoto())}><Plus className="mr-1 h-4 w-4" />{t("Assegna")}</Button>}
             {(q.data?.length ?? 0) > 0 && <Button size="sm" variant="ghost" aria-expanded={apertoCompatto} onClick={() => setApertoCompatto(!apertoCompatto)}>{apertoCompatto ? t("Chiudi") : t("Dettagli")}</Button>}
           </div>
         </div>
@@ -499,7 +499,7 @@ export function IncarichiCantiere({
           </p>
         </div>
         {scrive && (
-          <Button size="sm" variant="outline" onClick={() => setForm(vuoto())}>
+          <Button size="sm" variant="outline" className="shrink-0" onClick={() => setForm(vuoto())}>
             <Plus className="mr-1 h-4 w-4" />
             {t("Assegna")}
           </Button>

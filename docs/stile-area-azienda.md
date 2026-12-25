@@ -114,17 +114,32 @@ Prima ogni sotto-scheda aveva la sua testata: titoli da 15, 16, 18 e 24 punti, p
 forme, avvisi gialli. Ora Cantiere, Materiali, Costi ed Economia usano i pezzi di `components/orders/SezioneCommessa.tsx`:
 
 1. **`TestataSezione`** — icona arancione, titolo da 15 in grassetto, conteggio, cosa manca (parole da toccare con
-   `CLASSE_AVVISO_IN_RIGA`) e a destra i pulsanti da 36, il principale per ultimo. `RiquadroCommessa` la mette da sé;
+   `CLASSE_AVVISO_IN_RIGA`) e a destra i pulsanti da 32, il principale per ultimo. `RiquadroCommessa` la mette da sé;
    `vista` (o `dettoSopra`) dice che è il riquadro principale: da telefono il titolo resta solo per chi ascolta.
 2. **`NumeriSezione`** — una striscia sola. Blu; arancione (`daFare`) se c'è da fare; rosso (`urgente`) se è scaduto o perso.
 3. **Ricerca, filtri, strumenti**, in quest'ordine: `CercaSezione`, `FiltriSezione` (con `modi` è la scelta fra due viste),
-   poi «Colonne». Un filtro che conta zero non si mostra; «Tutti» sì.
+   poi «Colonne», in alto a destra. «Tutti/Tutte» è sempre il primo filtro e si mostra sempre; un filtro che conta zero no.
 4. **Elenco**, oppure una riga sola tratteggiata (`EmptyRow` / `.commessa-empty`) con cosa fare: mai un riquadro alto e vuoto.
 
 La frase che spiega la vista sta sotto al titolo, non accanto alle schede: la passa `OrderViewTransition` (`descrizione`) e
-la testata la scrive solo se non ha già un `sotto`. I pulsanti hanno tutti carattere da 14 e peso 500, anche quelli solo
+la testata la scrive solo se non ha già un `sotto`. I pulsanti sono alti 32, con carattere da 12 e peso 500, anche quelli solo
 icona (con il bordo); se non stanno accanto al titolo vanno a capo a sinistra. Il titolo sta sempre alla stessa altezza:
 35 pixel sotto la barra delle schede, a 768 come a 1440.
+
+**Elenchi e tendine (24/12/2026).** Un elenco è una tabella (`TabellaCommessa`): ogni riga sta tutta su una riga e, se non ci
+sta, si trascina di lato. Vale anche per il giornale dei lavori. Le lavorazioni non hanno più l'elenco delle fasi di fianco:
+la fase si sceglie dalla tendina «Fase da vedere». Le tendine sono `OfficeSelect`, mai quella del browser; lo stato è una
+`StatoPill`.
+
+**La finestra «Organizza il lavoro» (24/12/2026).** Chi la apre deve sapere sempre tre cose: su cosa sta lavorando, cosa
+manca, cosa succede se salva.
+- L'indice a sinistra dice «nessuno» accanto alle fasi che non fa nessuno.
+- Con più lavorazioni spuntate una riga dice «Quello che fai qui vale per 3 lavorazioni» e «Solo questa» la restringe. Le
+  schede che valgono per una sola lavorazione lo dicono.
+- Assegnare è in tre passi numerati (`.passo-lavoro`): chi, quando, cosa viene salvato. Si assegna solo in «Chi lavora».
+- **Il pulsante che salva sta nel piede** (`AzioniLavorazioni`), sempre nello stesso punto. Se è spento, accanto c'è
+  scritto il motivo («Scegli almeno una persona o una squadra»): mai un pulsante grigio e muto.
+- Codice, menu e «Apri la fase» stanno in testata (`AzioniTestata`), non dentro la scheda.
 
 Una vista nuova parte da questi pezzi e non aggiunge classi di aspetto. Niente fondi gialli né viola, neanche per
 l'intelligenza artificiale. Un totale già scritto nella barra non si ripete in fondo all'elenco.
@@ -147,15 +162,14 @@ Fra un blocco e l'altro 12px (`space-y-3`); il contenuto di una scheda è `<Tabs
 
 | Misure | Computer (1440) | Telefono (390) |
 | --- | --- | --- |
-| Icona | x 249, y 98, 17px | x 21, y 85 |
-| Titolo | x 284, y 94, 20px | x 56, y 82, 17px |
-| Barra delle schede | y 136, alta 48 | y 118–130 (170–174 se la pagina ha una scelta sua sopra, come i magazzini) |
+| Icona o freccia | x 249, y 98, 17px | x 12 |
+| Titolo | x 284, y 94, 20px | x 48, 17px |
+| Barra delle schede | y 136, alta 48 | x 12, larga 366, alta 50, 12px sotto la testata |
 
 - **Chi comanda cosa.** Una scheda mette i suoi pulsanti in testata con `<ComandiPagina azioni altre nuovo />` e le sue
   sotto-sezioni con `<AccantoPagina>`, da qualunque profondità: la pagina non deve sapere cosa c'è dentro. Una sola
   `ComandiPagina` alla volta.
-- **Da telefono** i pulsanti secondari non ci sono: vanno nascosti a mano (`max-sm:hidden`), perché `BOTTONE_SECONDARIO`
-  non lo fa. Se il titolo e il pulsante non stanno su una riga manca `breve`: le schede scenderebbero di 40px.
+- **Da telefono** i pulsanti secondari entrano da soli nel «⋯»: vedi «Da telefono: una testata sola» in fondo.
 - **«Cosa manca» sono due parole da toccare**, arancione scuro e grassetto: senza fondo giallo, senza riga propria. Il clic
   apre il dettaglio sopra la pagina, che non si sposta. Se conta «quanti» si usa `DaSistemare` (il numero apre l'elenco),
   altrimenti `AvvisoInRiga` (`components/shared`; `largo` per tabelle ed elenchi con pulsanti). Dove metterlo:
@@ -175,3 +189,34 @@ Fra un blocco e l'altro 12px (`space-y-3`); il contenuto di una scheda è `<Tabs
   con il bordo sottile (`fish-agent-pipeline.css`). Non serve cambiarli uno per uno.
 - **Tante schede**: `fitta` tiene la barra su una riga fra 940 e 1200px; da otto schede in su lì spariscono le icone.
 - **Scuro**: `bg-white` si converte da solo, `max-sm:bg-white` no: sul telefono in scuro resterebbe un campo bianco.
+
+## Da telefono: una testata sola (24/12/2026)
+
+«Se cambio pagina, il bottone, quello più a destra, cambia, in alcuni casi non funziona.» Sotto i 768 px ogni pagina
+dell'area azienda ha la stessa riga, disegnata da `RigaTelefono` (`components/shared/TestataTelefono.tsx`). Non si
+scrive a mano: la danno `PaginaAzienda`, `TestataScheda` e `QuotePageHeader`. Una pagina nuova passa da lì.
+
+| Pezzo | Dove sta (schermo da 390) |
+| --- | --- |
+| Freccia (sotto-pagine) o icona | x 12 |
+| Titolo | x 48, 17 px, su una riga |
+| «⋯» con tutte le secondarie | alla sinistra del principale, 40×40 |
+| Azione principale, solo icona | x 338, 40×40: `nuovo` |
+| Barra di vetro delle schede | x 12, larga 366, alta 50 |
+
+- **Il principale** (`nuovo`) è «+» quando crea qualcosa; nelle schede di dettaglio è «Modifica» (matita) o l'azione del
+  momento, con la sua icona. Se non c'è, il posto resta vuoto: «⋯» non si sposta. Spento, il tocco dice perché (`title`).
+- **Un «Nuovo…» dentro un pannello** (Attività, Personale, Note spese, Kit) si avvolge in `NuovoInTestata`: da computer
+  resta lì, da telefono sale in testata. Mai lasciarlo in mezzo alla pagina.
+- **Una scheda che da telefono non si apre** (Listino, Modelli PDF: `SoloTabletDesktop`) non si offre nemmeno.
+- **Le secondarie** entrano da sole nel «⋯»: `altre` (voci) e `azioni` (pulsanti veri, anche con la loro finestra).
+  Mai nascoste con `max-sm:hidden` senza metterle lì.
+- **La freccia** arriva da `CompanyLayout`; `indietro` serve solo se prima di uscire c'è qualcosa da salvare o confermare.
+  Mai `navigate(-1)` da solo: chi apre da una notifica non ha una pagina prima (`lib/ui/indietro.ts`).
+- **Le schede** che non ci stanno vanno dietro «Altro» da sole. Fra testata e barra non c'è niente: stato, codice e
+  distintivi vanno sotto la barra. Una barra fatta a mano sta in `eic-barra-fissa` dentro `.eic-workspace`.
+- **Elenchi**: `ElencoTelefono`, una riga compatta uguale per tutti. **Tabelle di numeri** e quelle della
+  commessa (`TabellaCommessa`): restano tabelle, con tutte le colonne, e si trascinano. Mai una scheda per riga.
+- **Margini**: li dà già `<main>` (12 px). Una pagina con `p-4` o `p-6` da telefono prende `max-md:p-0`, altrimenti la
+  testata si sposta. Un elemento nascosto in cima con `max-md:hidden` sposta lo stesso di 12 px: si toglie dal codice.
+- **Misure e caratteri** (`--tel-titolo`, `--tel-nota`…) stanno in `styles/telefono-azienda.css`, dentro `max-width: 767px`.

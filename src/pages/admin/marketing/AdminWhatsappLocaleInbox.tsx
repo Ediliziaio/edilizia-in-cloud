@@ -16,14 +16,18 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
-import { Send, Plus, MessageCircle, Smartphone, RefreshCw, Paperclip, Bell, BellOff, Search, Check, CheckCheck, AlertCircle, Ban, WifiOff, CheckCircle2, StickyNote, PanelRightClose, PanelRight, Loader2 } from "lucide-react";
+import { ArrowLeft, Send, MessageCircle, RefreshCw, Paperclip, Bell, BellOff, Search, Check, CheckCheck, AlertCircle, Ban, WifiOff, CheckCircle2, StickyNote, PanelRightClose, PanelRight, Loader2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Avviso } from "@/components/admin/crm-dashboard/Riquadro";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { TendinaBarra } from "@/components/admin/TendinaBarra";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { cn } from "@/lib/utils";
 import { usePushNotifications } from "@/hooks/usePushNotifications";
 import IdentitaThread from "@/components/admin/whatsapp-locale/IdentitaThread";
@@ -111,21 +115,6 @@ function fmtOra(iso: string): string {
   return new Date(iso).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
 }
 
-// Avatar: stessa persona → stesso colore, sempre. La tinta nasce dal numero.
-const AVATAR_TINTE = [
-  "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
-  "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300",
-  "bg-violet-100 text-violet-800 dark:bg-violet-950 dark:text-violet-300",
-  "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
-  "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300",
-  "bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300",
-];
-function tintaAvatar(chiave: string): string {
-  let h = 0;
-  for (let i = 0; i < chiave.length; i++) h = (h * 31 + chiave.charCodeAt(i)) >>> 0;
-  return AVATAR_TINTE[h % AVATAR_TINTE.length];
-}
-
 /** Iniziali per l'avatar: da un nome vero, altrimenti le ultime cifre del numero. */
 function iniziali(nome: string): string {
   const parole = nome.trim().split(/\s+/).filter((w) => /[a-zA-Z]/.test(w));
@@ -160,8 +149,8 @@ function MediaAttachment({ path }: { path: string }) {
   });
   const url = urlQuery.data;
   const ext = extOf(path);
-  if (urlQuery.isError) return <span className="text-xs opacity-70" title={String((urlQuery.error as Error)?.message ?? "")}>📎 allegato non disponibile</span>;
-  if (!url) return <span className="text-xs opacity-70">📎 media…</span>;
+  if (urlQuery.isError) return <span className="text-xs opacity-70" title={String((urlQuery.error as Error)?.message ?? "")}>allegato non disponibile</span>;
+  if (!url) return <span className="text-xs opacity-70">allegato…</span>;
   if (["jpg", "jpeg", "png", "webp", "gif"].includes(ext)) {
     return <img src={url} alt="allegato" className="max-h-48 rounded" />;
   }
@@ -171,8 +160,11 @@ function MediaAttachment({ path }: { path: string }) {
   if (["mp4", "3gp", "mov"].includes(ext)) {
     return <video controls src={url} className="max-h-48 rounded" />;
   }
-  return <a href={url} target="_blank" rel="noopener noreferrer" className="underline">📎 Allegato</a>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline"><Paperclip className="h-3.5 w-3.5" aria-hidden="true" /> Allegato</a>;
 }
+
+/** Elenco e conversazione arrivano in fondo alla finestra, sotto testata, schede e numeri. */
+const ALTEZZA = "h-[calc(100dvh-15.5rem)] min-h-[26rem] max-md:h-[calc(100dvh-20rem)]";
 
 export default function AdminWhatsappLocaleInbox() {
   const queryClient = useQueryClient();
@@ -538,117 +530,89 @@ export default function AdminWhatsappLocaleInbox() {
   });
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold">
-            <MessageCircle className="h-6 w-6 shrink-0" /> WhatsApp Locale
-          </h1>
-          <p className="text-muted-foreground">
-            Conversazioni del canale non-ufficiale. Le risposte arrivano in tempo reale.
-          </p>
-          {threads.length > 0 && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {threads.length} {threads.length === 1 ? "conversazione" : "conversazioni"}
-              {totNonLetti > 0 && <> · <span className="font-medium text-emerald-700 dark:text-emerald-400">{totNonLetti} da leggere</span></>}
-              {capacitaOggi !== null && <> · {capacitaOggi} {capacitaOggi === 1 ? "invio" : "invii"} disponibili oggi</>}
-            </p>
-          )}
-        </div>
-        <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
-          {/* Le risposte a freddo valgono finché sono calde: qui si attiva
-              l'avviso sul telefono, una volta per dispositivo. */}
-          {pushSupportato && (
-            <Button
-              variant={pushAttivo ? "outline" : "secondary"}
-              disabled={pushInCorso}
-              onClick={() => (pushAttivo ? disattivaPush() : attivaPush())}
-              title={pushAttivo
-                ? "Non ricevere più l'avviso su questo dispositivo"
-                : "Ricevi un avviso sul telefono quando qualcuno risponde"}
-            >
-              {pushAttivo
-                ? <><BellOff className="mr-2 h-4 w-4" /> Avvisi attivi</>
-                : <><Bell className="mr-2 h-4 w-4" /> Avvisami</>}
-            </Button>
-          )}
-          <Button onClick={() => setNewOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Nuovo messaggio
+    <>
+      {/* Le risposte a freddo valgono finché sono calde: qui si attiva
+          l'avviso sul telefono, una volta per dispositivo. */}
+      <ComandiPagina
+        azioni={pushSupportato && (
+          <Button
+            variant="outline" size="sm" className={BOTTONE_SECONDARIO}
+            disabled={pushInCorso}
+            onClick={() => (pushAttivo ? disattivaPush() : attivaPush())}
+            title={pushAttivo
+              ? "Non ricevere più l'avviso su questo dispositivo"
+              : "Ricevi un avviso sul telefono quando qualcuno risponde"}
+          >
+            {pushAttivo ? <><BellOff aria-hidden="true" /> Avvisi attivi</> : <><Bell aria-hidden="true" /> Avvisami</>}
           </Button>
-        </div>
+        )}
+        nuovo={{ etichetta: "Nuovo messaggio", breve: "Nuovo", onClick: () => setNewOpen(true) }}
+      />
+
+      {/* Da telefono, a conversazione aperta, lo schermo serve ai messaggi. */}
+      <div className={cn("space-y-3 empty:hidden", selectedChat && "max-md:hidden")}>
+        {threads.length > 0 && (
+          <NumeriPagina
+            titolo="Conversazioni"
+            icona={MessageCircle}
+            numeri={[
+              { nome: "In elenco", valore: threads.length },
+              { nome: "Messaggi da leggere", valore: totNonLetti, tono: totNonLetti ? "attenzione" : "neutro" },
+              ...(capacitaOggi !== null ? [{ nome: "Invii disponibili oggi", valore: capacitaOggi, spiega: "Le risposte in una conversazione aperta passano comunque: il tetto limita le campagne a freddo" }] : []),
+            ]}
+          />
+        )}
+
+        {/* Un numero bannato o caduto fa fallire le risposte: va detto PRIMA
+            che l'operatore scriva, non con un errore dopo l'invio. */}
+        {numeriInProblema.length > 0 && (
+          <Avviso icona={numeriInProblema.some((n) => n.stato === "banned") ? Ban : WifiOff} azione={<Link to="/admin/marketing/whatsapp-locale/numeri" className="font-medium underline underline-offset-2">Vai ai numeri</Link>}>
+            {numeriInProblema.map((n) => (
+              <span key={n.id} className="mr-2">
+                <strong>{n.display_name || n.numero}</strong>{" "}
+                {n.stato === "banned" ? "è stato bannato da WhatsApp." : "è disconnesso."}
+              </span>
+            ))}
+          </Avviso>
+        )}
       </div>
 
-      {/* Un numero bannato o caduto fa fallire le risposte: va detto PRIMA
-          che l'operatore scriva, non con un errore dopo l'invio. */}
-      {numeriInProblema.length > 0 && (
-        <Card className="border-amber-300 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            {numeriInProblema.some((n) => n.stato === "banned")
-              ? <Ban className="h-4 w-4 shrink-0 text-red-600" />
-              : <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />}
-            <span>
-              {numeriInProblema.map((n) => (
-                <span key={n.id} className="mr-2">
-                  <strong>{n.display_name || n.numero}</strong>{" "}
-                  {n.stato === "banned" ? "è stato bannato da WhatsApp." : "è disconnesso."}
-                </span>
-              ))}
-            </span>
-            <Link to="/admin/marketing/whatsapp-locale/numeri" className="font-medium underline underline-offset-2">
-              Vai ai numeri
-            </Link>
-          </div>
-        </Card>
-      )}
-
       <div className={cn(
-        "grid grid-cols-1 gap-4",
-        active && pannelloAperto ? "md:grid-cols-[300px_1fr_260px]" : "md:grid-cols-[320px_1fr]",
+        "grid grid-cols-1 gap-3 md:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]",
+        active && pannelloAperto && "xl:grid-cols-[20rem_minmax(0,1fr)_17rem]",
       )}>
         {/* Lista thread */}
-        <Card className="flex h-[70vh] flex-col overflow-hidden">
-          <div className="flex items-center gap-2 border-b p-2">
-            <div className="relative flex-1">
-              <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Card className={cn(ALTEZZA, "flex flex-col overflow-hidden", selectedChat && "max-md:hidden")}>
+          <div className="space-y-2 border-b p-2.5">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={filtro}
                 onChange={(e) => setFiltro(e.target.value)}
                 placeholder="Cerca nome, numero o testo…"
-                className="h-8 pl-7 text-sm"
+                className="h-8 pl-8 text-xs"
                 aria-label="Cerca fra le conversazioni"
               />
             </div>
-            <Button
-              size="sm"
-              variant={soloNonLetti ? "default" : "outline"}
-              className="h-8 shrink-0 px-2 text-xs"
-              onClick={() => setSoloNonLetti((v) => !v)}
-              aria-pressed={soloNonLetti}
-              title="Mostra solo le conversazioni con messaggi da leggere"
-            >
-              Da leggere{totNonLetti > 0 && ` (${totNonLetti})`}
-            </Button>
-          </div>
-          {/* Aperte / chiuse: senza questa distinzione la lista cresce
-              all'infinito e non c'e' modo di dire "questa e' finita". */}
-          <div className="flex gap-1 border-b px-2 pb-2">
-            {([
-              { k: "aperta" as const, l: "Aperte" },
-              { k: "chiusa" as const, l: "Chiuse" },
-              { k: "tutte" as const, l: "Tutte" },
-            ]).map((f) => (
-              <button
-                key={f.k}
-                type="button"
-                onClick={() => setFiltroStato(f.k)}
-                className={cn(
-                  "rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors",
-                  filtroStato === f.k ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
-                )}
+            {/* Aperte / chiuse: senza questa distinzione la lista cresce
+                all'infinito e non c'e' modo di dire "questa e' finita". */}
+            <div className="flex items-center gap-2">
+              <TendinaBarra etichetta="Stato delle conversazioni" valore={filtroStato} onCambia={(v) => setFiltroStato(v as typeof filtroStato)} className="flex-1">
+                <option value="aperta">Aperte</option>
+                <option value="chiusa">Chiuse</option>
+                <option value="tutte">Tutte</option>
+              </TendinaBarra>
+              <Button
+                size="sm"
+                variant="outline"
+                className={cn(BOTTONE_SECONDARIO, "shrink-0", soloNonLetti && "border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100")}
+                onClick={() => setSoloNonLetti((v) => !v)}
+                aria-pressed={soloNonLetti}
+                title="Mostra solo le conversazioni con messaggi da leggere"
               >
-                {f.l}
-              </button>
-            ))}
+                Da leggere{totNonLetti > 0 && ` (${totNonLetti})`}
+              </Button>
+            </div>
           </div>
           <div className="flex-1 min-h-0 overflow-y-auto">
           {threadsQuery.isError ? (
@@ -679,41 +643,38 @@ export default function AdminWhatsappLocaleInbox() {
                     onClick={() => openThread(t.chatId)}
                     className={cn(
                       "flex w-full items-start gap-2.5 border-l-2 px-3 py-2.5 text-left transition-colors hover:bg-muted/60",
-                      selectedChat === t.chatId ? "border-l-emerald-500 bg-muted" : "border-l-transparent",
+                      selectedChat === t.chatId ? "border-l-orange-500 bg-muted" : "border-l-transparent",
                     )}
                   >
                     <span
                       aria-hidden
-                      className={cn(
-                        "mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
-                        tintaAvatar(t.phone ?? t.chatId),
-                      )}
+                      className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
                     >
                       {iniziali(t.name)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex w-full items-center justify-between gap-2">
-                        <span className={cn("truncate", t.unread > 0 ? "font-semibold" : "font-medium")}>{t.name}</span>
-                        <span className={cn("shrink-0 text-[11px]", t.unread > 0 ? "font-semibold text-emerald-600" : "text-muted-foreground")}>{fmtTime(t.lastAt)}</span>
+                        <span className={cn("truncate text-[13px]", t.unread > 0 ? "font-semibold" : "font-medium")}>{t.name}</span>
+                        <span className={cn("shrink-0 text-[11px]", t.unread > 0 ? "font-semibold text-foreground" : "text-muted-foreground")}>{fmtTime(t.lastAt)}</span>
                       </span>
                       {/* Il numero resta sempre visibile: e' il dato con cui si
                           riconosce davvero chi scrive, il nome WhatsApp lo sceglie
                           il mittente e puo' essere qualsiasi cosa. */}
                       {t.phone && t.phone !== t.name && (
-                        <span className="block truncate font-mono text-[11px] text-muted-foreground">{t.phone}</span>
+                        <span className="block truncate text-[11px] tabular-nums text-muted-foreground">{t.phone}</span>
                       )}
                       <span className="flex w-full items-center justify-between gap-2">
                         <span className={cn("line-clamp-1 text-xs", t.unread > 0 ? "font-medium text-foreground" : "text-muted-foreground")}>{t.lastBody}</span>
                         {t.unread > 0 && (
-                          <Badge className="shrink-0 bg-emerald-600 hover:bg-emerald-600">{t.unread}</Badge>
+                          <span className="shrink-0 rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-5 text-primary-foreground" aria-label={`${t.unread} da leggere`}>{t.unread}</span>
                         )}
                       </span>
-                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground">
+                      <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                         {t.stato === "chiusa" && (
                           <span className="inline-flex items-center gap-0.5"><CheckCircle2 className="h-2.5 w-2.5" /> chiusa</span>
                         )}
                         {t.assegnatoNome && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-muted px-1 py-px">{t.assegnatoNome}</span>
+                          <span>{t.assegnatoNome}</span>
                         )}
                         {t.noteCount > 0 && (
                           <span className="inline-flex items-center gap-0.5"><StickyNote className="h-2.5 w-2.5" /> {t.noteCount}</span>
@@ -744,7 +705,7 @@ export default function AdminWhatsappLocaleInbox() {
         </Card>
 
         {/* Thread attivo */}
-        <Card className="flex h-[70vh] flex-col">
+        <Card className={cn(ALTEZZA, "flex min-w-0 flex-col overflow-hidden", !selectedChat && "max-md:hidden")}>
           {!active ? (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
               <MessageCircle className="h-10 w-10 opacity-30" />
@@ -765,26 +726,26 @@ export default function AdminWhatsappLocaleInbox() {
             <>
               <div className="space-y-2 border-b p-3">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Smartphone className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0 md:hidden" aria-label="Torna alle conversazioni" onClick={() => setSelectedChat(null)}><ArrowLeft className="h-4 w-4" /></Button>
                   <span className="font-medium">{active.name}</span>
                   {active.phone && (
                     <a
                       href={`tel:${active.phone}`}
-                      className="font-mono text-sm text-muted-foreground underline-offset-2 hover:underline"
+                      className="text-sm tabular-nums text-muted-foreground underline-offset-2 hover:underline"
                       title="Chiama questo numero"
                     >
                       {active.phone}
                     </a>
                   )}
                   {numeroAttivo && (
-                    <Badge variant="outline" className="ml-auto text-[10px]">
+                    <span className="ml-auto text-xs text-muted-foreground">
                       dal nostro {numeroAttivo.display_name || numeroAttivo.numero}
-                    </Badge>
+                    </span>
                   )}
                   {active.stato === "chiusa" && (
-                    <Badge variant="secondary" className="gap-1 text-[10px]">
-                      <CheckCircle2 className="h-3 w-3" /> chiusa
-                    </Badge>
+                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> chiusa
+                    </span>
                   )}
                   {searchParams.get("chat") === active.chatId && active.unread > 0 && (
                     <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => openThread(active.chatId)}>
@@ -796,6 +757,7 @@ export default function AdminWhatsappLocaleInbox() {
                     className={cn("h-7 w-7 shrink-0", !numeroAttivo && active.stato !== "chiusa" && "ml-auto")}
                     onClick={() => setPannelloAperto((v) => !v)}
                     title={pannelloAperto ? "Nascondi il pannello" : "Mostra stato, assegnazione e note"}
+                    aria-label={pannelloAperto ? "Nascondi il pannello" : "Mostra stato, assegnazione e note"}
                   >
                     {pannelloAperto ? <PanelRightClose className="h-4 w-4" /> : <PanelRight className="h-4 w-4" />}
                   </Button>
@@ -810,7 +772,7 @@ export default function AdminWhatsappLocaleInbox() {
                     aria-label="Cerca nei messaggi di questa conversazione"
                   />
                   {cercaInChat.trim() && (
-                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">
+                    <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">
                       {messaggiAttivi.length} di {messaggiTutti.length}
                     </span>
                   )}
@@ -823,7 +785,7 @@ export default function AdminWhatsappLocaleInbox() {
                   onCambiato={() => queryClient.invalidateQueries({ queryKey: ["openwa"] })}
                 />
               </div>
-              <div ref={scrollRef} className="flex-1 min-h-0 space-y-1.5 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-950/40">
+              <div ref={scrollRef} className="flex-1 min-h-0 space-y-1.5 overflow-y-auto bg-muted/30 p-3">
                 {cercaInChat.trim() && messaggiAttivi.length === 0 && (
                   <p className="py-8 text-center text-sm text-muted-foreground">
                     Nessun messaggio contiene “{cercaInChat.trim()}”.
@@ -841,7 +803,7 @@ export default function AdminWhatsappLocaleInbox() {
                   <div key={m.id}>
                     {nuovoGiorno && (
                       <div className="my-3 flex justify-center">
-                        <span className="rounded-full bg-background px-3 py-1 text-[11px] font-medium text-muted-foreground shadow-sm">
+                        <span className="rounded-full bg-background px-3 py-0.5 text-[11px] text-muted-foreground">
                           {etichettaGiorno(m.created_at)}
                         </span>
                       </div>
@@ -851,17 +813,17 @@ export default function AdminWhatsappLocaleInbox() {
                   >
                     <div
                       className={cn(
-                        "max-w-[75%] rounded-2xl px-3 py-2 text-sm shadow-sm",
+                        "max-w-[75%] rounded-xl px-3 py-2 text-sm",
                         m.direction === "outbound"
-                          ? "rounded-br-md bg-emerald-600 text-white"
-                          : "rounded-bl-md border bg-background text-foreground",
+                          ? "rounded-br-sm bg-primary text-primary-foreground"
+                          : "rounded-bl-sm border bg-background text-foreground",
                       )}
                     >
                       {m.body && <p className="whitespace-pre-wrap break-words">{m.body}</p>}
                       {m.media_url && <MediaAttachment path={m.media_url} />}
                       <div className={cn(
-                        "mt-1 text-[10px]",
-                        m.direction === "outbound" ? "text-emerald-100" : "text-muted-foreground",
+                        "mt-1 text-[11px]",
+                        m.direction === "outbound" ? "opacity-80" : "text-muted-foreground",
                       )}>
                         {mostraNumero && numeriById.get(m.number_id!) && (
                           <span className="mr-1" title="Numero da cui è partito questo messaggio">
@@ -893,13 +855,13 @@ export default function AdminWhatsappLocaleInbox() {
                 })}
               </div>
               {numeroAttivo && numeroAttivo.stato !== "connected" && (
-                <div className="border-t bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <div className="border-t bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
                   {numeroAttivo.stato === "banned"
                     ? <>Il numero di questa conversazione ({numeroAttivo.display_name || numeroAttivo.numero}) è stato <strong>bannato</strong>: la risposta partirà da un altro numero connesso, se disponibile.</>
                     : <>Il numero di questa conversazione ({numeroAttivo.display_name || numeroAttivo.numero}) è <strong>disconnesso</strong>: la risposta partirà da un altro numero connesso, se disponibile.</>}
                 </div>
               )}
-              <div className="flex items-end gap-2 border-t p-3">
+              <div className="flex items-end gap-1.5 border-t p-2.5">
                 <input
                   ref={attachRef}
                   type="file"
@@ -914,19 +876,20 @@ export default function AdminWhatsappLocaleInbox() {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-10 w-10 shrink-0 rounded-full text-muted-foreground"
+                  className="h-9 w-9 shrink-0 text-muted-foreground"
                   onClick={() => attachRef.current?.click()}
                   disabled={uploadingMedia}
                   title="Allega file (max 8 MB)"
+                  aria-label="Allega file (max 8 MB)"
                 >
-                  {uploadingMedia ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Paperclip className="h-5 w-5" />}
+                  {uploadingMedia ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
                 </Button>
                 <Textarea
                   placeholder="Scrivi una risposta…"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
                   rows={1}
-                  className="max-h-32 min-h-10 flex-1 resize-none rounded-3xl bg-muted/60 px-4 py-2.5"
+                  className="max-h-32 min-h-9 flex-1 resize-none px-3 py-2 text-sm"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -936,10 +899,11 @@ export default function AdminWhatsappLocaleInbox() {
                 />
                 <Button
                   size="icon"
-                  className="h-10 w-10 shrink-0 rounded-full bg-emerald-600 hover:bg-emerald-700"
+                  className="h-9 w-9 shrink-0"
                   onClick={() => sendReply.mutate()}
                   disabled={!reply.trim() || sendReply.isPending}
                   title="Invia (Invio)"
+                  aria-label="Invia"
                 >
                   {sendReply.isPending ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 </Button>
@@ -949,7 +913,7 @@ export default function AdminWhatsappLocaleInbox() {
         </Card>
         {/* Pannello: stato, assegnazione, note interne */}
         {active && pannelloAperto && (
-          <Card className="hidden h-[70vh] md:block">
+          <Card className="md:max-xl:col-span-2 xl:h-[calc(100dvh-15.5rem)] xl:min-h-[26rem]">
             <PannelloChat
               chatId={active.chatId}
               stato={active.stato}
@@ -1000,6 +964,6 @@ export default function AdminWhatsappLocaleInbox() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }

@@ -20,6 +20,7 @@ import { conAliquota } from "@/lib/orders/ivaCommessa";
 import type { DatiVoce } from "@/hooks/useSottofasi";
 import { percentualeDaQuantita, quantitaEseguita } from "@/lib/orders/sottofasi";
 import { OfficeSelect } from "./OfficeSelect";
+import { AzioniLavorazioni, AzioniTestata } from "./AzioniLavorazioni";
 import { intlCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 // La tabella non è nei tipi generati con le colonne usate qui.
@@ -30,8 +31,8 @@ const giorno = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4
 
 function Riquadro({ titolo, children }: { titolo: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-1.5 rounded-lg border p-3">
-      <h3 className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{titolo}</h3>
+    <section className="space-y-2 rounded-xl border p-3">
+      <h3 className="text-[13px] font-semibold">{titolo}</h3>
       {children}
     </section>
   );
@@ -98,7 +99,7 @@ function RapportiniVoce({ orderId, sottofaseId, unita }: { orderId: string; sott
           <li key={r.id} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] gap-2 py-0.5 text-xs">
             <span className="tabular-nums">{giorno(r.data)}</span>
             <span className="min-w-0 truncate" title={r.chi}>{r.chi}{r.ore ? ` · ${r.ore} h` : ""}</span>
-            <span className={r.stato === "approvato" ? "text-muted-foreground" : "text-amber-700"}>{r.cosa}{r.stato === "approvato" ? "" : ` · ${t("da approvare")}`}</span>
+            <span className={r.stato === "approvato" ? "text-muted-foreground" : "text-orange-800 dark:text-orange-300"}>{r.cosa}{r.stato === "approvato" ? "" : ` · ${t("da approvare")}`}</span>
           </li>
         ))}
       </ul>
@@ -161,7 +162,7 @@ function Avanzamento({ riga: r, puoModificare, onAvanza, onSegna }: { riga: Riga
               </label>
             {valido && <Button type="button" size="sm" className="h-7 text-xs" onClick={salva}>{t("Salva")}</Button>}
           </div>
-          {cambiata && quantitaValida && nQuantita! > r.quantita! && <p className="text-xs text-amber-700">{t("Più del previsto: la voce risulterà finita.")}</p>}
+          {cambiata && quantitaValida && nQuantita! > r.quantita! && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Più del previsto: la voce risulterà finita.")}</p>}
         </>
       )}
     </div>
@@ -235,13 +236,13 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
       {campo("q", tr("Quantità"))}
       <div className="min-w-0 space-y-1">
         <span className="block text-xs text-muted-foreground">{tr("Unità di misura")}</span>
-        <div className="flex h-9 items-center rounded-md border bg-background focus-within:ring-2 focus-within:ring-primary/40">
+        <div className="flex h-8 items-center overflow-hidden rounded-md border bg-background focus-within:ring-2 focus-within:ring-primary/40">
           <Input aria-label={tr("Unità di misura")} value={c.u} onChange={e=>setC({...c,u:e.target.value})}
             disabled={inviato || fatto>0} maxLength={15} placeholder={tr("Scrivi o scegli")}
-            className="h-8 min-w-0 flex-1 border-0 shadow-none focus-visible:ring-0" />
+            className="h-[30px] !min-h-0 min-w-0 flex-1 border-0 shadow-none focus-visible:ring-0" />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" disabled={inviato || fatto>0} variant="ghost" size="icon" className="h-8 w-9 shrink-0 border-l" aria-label={tr("Scegli unità standard")}>
+              <Button type="button" disabled={inviato || fatto>0} variant="ghost" size="icon" className="!h-[30px] !min-h-0 w-8 shrink-0 rounded-l-none border-l" aria-label={tr("Scegli unità standard")}>
                 <ChevronDown className="size-4"/>
               </Button>
             </DropdownMenuTrigger>
@@ -258,7 +259,7 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
     </div>
     {fatto > 0 && <p className="text-xs">{tr("Ultimo avanzamento salvato")} · {fatto.toLocaleString(intlCampo())} {r.unita}. {tr("Correggi prima l’avanzamento per cambiare unità.")}</p>}
     {nuovoAvanzamento != null && !sottoMinimo && nuovoAvanzamento !== r.percentuale &&
-      <p className="text-xs text-amber-700">{tr("Avanzamento dopo la modifica")} {nuovoAvanzamento}%</p>}
+      <p className="text-xs text-orange-800 dark:text-orange-300">{tr("Avanzamento dopo la modifica")} {nuovoAvanzamento}%</p>}
     {vedeVenduto && <>
       <label className="flex items-center gap-2 text-xs">
         <input type="checkbox" checked={fisso} disabled={inviato} onChange={e => setFisso(e.target.checked)} />
@@ -266,8 +267,8 @@ export function DatiLavorazione({ riga: r, vedeVenduto, vedeCosti, onSalva, onCh
       </label>
       <div className="grid grid-cols-2 items-end gap-2">
         {fisso ? campo("i", tr("Imponibile totale €")) : campo("p", tr("Prezzo di vendita €/unità"))}
-        <div className="rounded-md bg-muted px-2 py-1 text-xs" aria-live="polite">
-          {tr("Imponibile voce")} <strong className="block text-sm">{totale == null ? "—" : formatCurrency(totale)}</strong>
+        <div className="px-1 text-xs text-muted-foreground" aria-live="polite">
+          {tr("Imponibile voce")} <strong className="block text-sm text-foreground">{totale == null ? "—" : formatCurrency(totale)}</strong>
         </div>
       </div>
       {totale != null && totale !== r.venduto && <p className="text-xs text-muted-foreground">
@@ -302,6 +303,8 @@ interface Props {
   /** Dove sta nell'elenco visibile: serve a passare alla voce vicina. */
   posizione: { numero: number; totale: number };
   incorporata?: boolean;
+  /** In «Chi lavora» della finestra serve solo chi la fa, non tutta la scheda. */
+  parte?: "chi";
   orderId?: string;
   aliquota: number;
   chiLaFa: string[];
@@ -334,7 +337,7 @@ interface Props {
 }
 
 /** I campi ripartono dai valori salvati con la `key`: cambiando voce, o quando il database completa le date. */
-function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi, onSalvaVoce, chiSottofase = [], chiDisponibile, opzioniChi, onAggiungiChi, onTogliChi, onRisorse, onParallelo, onSegna, onAvanza, onPianifica, onAssegna, onCreaSottofasi }: Omit<Props, "riga" | "posizione" | "onChiudi" | "onVicina"> & { riga: RigaDistinta }) {
+function Contenuto({ onScheda, lavorativo, incorporata, parte, riga: r, orderId, aliquota, chiLaFa, consuntivoFase, vedeVenduto, vedeCosti, vedeMargini, puoModificare, oggi, onSalvaVoce, chiSottofase = [], chiDisponibile, opzioniChi, onAggiungiChi, onTogliChi, onRisorse, onParallelo, onSegna, onAvanza, onPianifica, onAssegna, onCreaSottofasi }: Omit<Props, "riga" | "posizione" | "onChiudi" | "onVicina"> & { riga: RigaDistinta }) {
   const t = useT();
   const unica = !!(onScheda && r.sottofaseId && puoModificare && incorporata);
   const bozza=useRef<Bozza>(null);
@@ -401,6 +404,39 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
   const ritardo = !r.fatta && !!r.fine && !!oggi && r.fine < oggi;
   const lavoro = [r.iniziataIl ? t("iniziata il {data}", { data: giorno(r.iniziataIl) }) : null, r.giorniLavorati > 0 ? t(r.giorniLavorati === 1 ? "{n} giorno dai rapportini" : "{n} giorni dai rapportini", { n: r.giorniLavorati }) : null].filter(Boolean).join(" · ");
 
+  const chi = <Riquadro titolo={t("Chi la fa")}>
+      {chiDisponibile && r.sottofaseId && (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap gap-1">
+            {chiSottofase.length === 0 && <span className="text-xs text-muted-foreground">{t("Nessuno su questa sottofase: vale chi è sulla fase.")}</span>}
+            {chiSottofase.map((c) => (
+              <span key={c.id} className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium">
+                {c.nome}
+                {puoModificare && onTogliChi && <button type="button" aria-label={t("Togli {nome}", { nome: c.nome })} onClick={() => onTogliChi(c.id)} className="rounded-full hover:text-rose-700">×</button>}
+              </span>
+            ))}
+          </div>
+          {parte !== "chi" && puoModificare && onAggiungiChi && opzioniChi && (
+            <OfficeSelect label={t("Aggiungi chi fa questa sottofase")} value="" onValueChange={(v) => v && onAggiungiChi(v)}
+              className="h-8 w-full px-2 text-xs" placeholder={t("+ Aggiungi persona, squadra o ditta…")}
+              options={[
+                ...opzioniChi.squadre.map((o) => ({ value: `d:${o.id}`, label: o.nome, group: t("Squadre") })),
+                ...opzioniChi.persone.map((o) => ({ value: `p:${o.id}`, label: o.nome, group: t("Persone") })),
+                ...opzioniChi.ditte.map((o) => ({ value: `d:${o.id}`, label: o.nome, group: t("Ditte") })),
+              ]} />
+          )}
+        </div>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <p className="min-w-0 text-xs text-muted-foreground">{chiDisponibile ? `${t("Sulla fase:")} ` : ""}<span className="text-[13px] text-foreground">{chiLaFa.join(", ") || <span className="text-orange-800 dark:text-orange-300">{t("nessuno")}</span>}</span></p>
+        {parte !== "chi" && puoModificare && <Button type="button" variant="outline" size="sm" className="h-8 shrink-0 gap-1 text-xs" onClick={() => onAssegna(r.faseId)}><Users className="h-3.5 w-3.5" aria-hidden="true" />{t("Assegna alla fase")}</Button>}
+      </div>
+    </Riquadro>;
+  const ciHaLavorato = r.sottofaseId && orderId && (
+      <Riquadro titolo={t("Chi ci ha lavorato")}><RapportiniVoce orderId={orderId} sottofaseId={r.sottofaseId} unita={r.unita} /></Riquadro>
+    );
+  if (parte === "chi") return <div className="grid items-start gap-3 lg:grid-cols-2">{chi}{ciHaLavorato}</div>;
+
   return (
     <fieldset disabled={busy} className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
       <div className="space-y-3">
@@ -414,13 +450,13 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
                   </div>
                   <span className="text-xs font-medium">{p}%</span>
                 </div>
-                {modo && p!==r.percentuale && <p className="text-xs text-amber-800">{t("Modifica da salvare")} · {r.percentuale}% → {p}%</p>}
+                {modo && p!==r.percentuale && <p className="text-xs text-orange-800 dark:text-orange-300">{t("Modifica da salvare")} · {r.percentuale}% → {p}%</p>}
                 <div className="flex flex-wrap gap-1">{[0,10,25,50,70,75,90,100].map(n=><Button type="button" size="sm" key={n} className="h-7 flex-1 px-2 text-xs" variant={p===n?"secondary":"outline"} aria-pressed={p===n} onClick={()=>cambiaPct(String(n))}>{n}%</Button>)}</div>
                 <div className="flex flex-wrap gap-3 text-xs">
-                  <label>{t("Percentuale")} %<Input aria-label={t("Percentuale")} className="h-8 w-24" type="number" min={0} max={100} value={percent} onChange={e=>cambiaPct(e.target.value)}/></label>
-                  {!!r.quantita && <label>{t("Fatti")} / {quantita}<Input className="h-8 w-32" type="number" min={0} step="any" value={misura} onChange={e=>{setMisura(e.target.value);setModo("misura");setPercent(e.target.value?String(percentualeDaQuantita(+e.target.value,r.quantita)):"");}}/></label>}
+                  <label className="space-y-1 text-muted-foreground">{t("Percentuale")} %<Input aria-label={t("Percentuale")} className="h-8 w-24 text-foreground" type="number" min={0} max={100} value={percent} onChange={e=>cambiaPct(e.target.value)}/></label>
+                  {!!r.quantita && <label className="space-y-1 text-muted-foreground">{t("Fatti")} / {quantita}<Input className="h-8 w-32 text-foreground" type="number" min={0} step="any" value={misura} onChange={e=>{setMisura(e.target.value);setModo("misura");setPercent(e.target.value?String(percentualeDaQuantita(+e.target.value,r.quantita)):"");}}/></label>}
                 </div>
-                {stima && <p className="rounded-md bg-blue-50 p-2 text-xs text-blue-900">{t("Al ritmo dei rapportini, restano circa {n} giorni lavorativi. Fine stimata {data}.",{n:residui!,data:giorno(stima)})} {fine && stima>fine && t("Oltre la scadenza prevista.")}</p>}
+                {stima && <p className="text-xs text-muted-foreground">{t("Al ritmo dei rapportini, restano circa {n} giorni lavorativi. Fine stimata {data}.",{n:residui!,data:giorno(stima)})} {fine && stima>fine && t("Oltre la scadenza prevista.")}</p>}
               </div> : <Avanzamento key={`${r.percentuale}|${r.quantitaFatta}|${r.fatta}`} riga={r} puoModificare={puoModificare} onAvanza={onAvanza} onSegna={onSegna} />}
               {lavoro && <p className="text-xs text-muted-foreground">{lavoro}</p>}
             </>
@@ -435,9 +471,9 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
         {r.sottofaseId && (
           <Riquadro titolo={t("Quando")}>
             <div className="grid grid-cols-[1fr_1fr_4.5rem] gap-2">
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Dal")}<Input type="date" value={inizio} disabled={!puoModificare} onChange={({target:{value}})=>{setInizio(value);if(unica && lavorativo && nGiorni) setFine(fineDaDurata(value,nGiorni,lavorativo));}} className="h-8 px-1 text-xs" /></label>
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Al")}<Input type="date" value={fine} disabled={!puoModificare} onChange={({target:{value}})=>{setFine(value);if(unica && lavorativo && inizio) setGiorni(durataDaDate(inizio,value,lavorativo));}} className="h-8 px-1 text-xs" /></label>
-              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Giorni")}<Input type="number" min={1} max={3650} value={giorni} disabled={!puoModificare} onChange={({target:{value}})=>{setGiorni(value);if(unica && lavorativo && inizio) setFine(fineDaDurata(inizio,+value,lavorativo));}} className="h-8 px-1 text-xs" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Dal")}<Input type="date" value={inizio} disabled={!puoModificare} onChange={({target:{value}})=>{setInizio(value);if(unica && lavorativo && nGiorni) setFine(fineDaDurata(value,nGiorni,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Al")}<Input type="date" value={fine} disabled={!puoModificare} onChange={({target:{value}})=>{setFine(value);if(unica && lavorativo && inizio) setGiorni(durataDaDate(inizio,value,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>
+              <label className="space-y-0.5 text-xs text-muted-foreground">{t("Giorni")}<Input type="number" min={1} max={3650} value={giorni} disabled={!puoModificare} onChange={({target:{value}})=>{setGiorni(value);if(unica && lavorativo && inizio) setFine(fineDaDurata(inizio,+value,lavorativo));}} className="h-8 px-2 text-xs text-foreground" /></label>
             </div>
             {!dateOk && <p role="alert" className="text-xs text-rose-700">{t("La fine viene prima dell'inizio.")}</p>}
             {ritardo && <p className="text-xs font-medium text-rose-700">{t("In ritardo: doveva finire il {data}", { data: giorno(r.fine!) })}</p>}
@@ -468,43 +504,14 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
             )}
           </Riquadro>
         )}
-        <Riquadro titolo={t("Chi la fa")}>
-          {chiDisponibile && r.sottofaseId && (
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap gap-1">
-                {chiSottofase.length === 0 && <span className="text-xs text-muted-foreground">{t("Nessuno su questa sottofase: vale chi è sulla fase.")}</span>}
-                {chiSottofase.map((c) => (
-                  <span key={c.id} className="flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs text-sky-900">
-                    {c.nome}
-                    {puoModificare && onTogliChi && <button type="button" aria-label={t("Togli {nome}", { nome: c.nome })} onClick={() => onTogliChi(c.id)} className="rounded-full hover:text-rose-700">×</button>}
-                  </span>
-                ))}
-              </div>
-              {puoModificare && onAggiungiChi && opzioniChi && (
-                <OfficeSelect label={t("Aggiungi chi fa questa sottofase")} value="" onValueChange={(v) => v && onAggiungiChi(v)}
-                  className="h-7 w-full rounded-lg px-1 text-xs" placeholder={t("+ Aggiungi persona, squadra o ditta…")}
-                  options={[
-                    ...opzioniChi.squadre.map((o) => ({ value: `d:${o.id}`, label: o.nome, group: t("Squadre") })),
-                    ...opzioniChi.persone.map((o) => ({ value: `p:${o.id}`, label: o.nome, group: t("Persone") })),
-                    ...opzioniChi.ditte.map((o) => ({ value: `d:${o.id}`, label: o.nome, group: t("Ditte") })),
-                  ]} />
-              )}
-            </div>
-          )}
-          <div className="flex items-center justify-between gap-2">
-            <p className="min-w-0 text-xs text-muted-foreground">{chiDisponibile ? `${t("Sulla fase:")} ` : ""}<span className="text-sm text-foreground">{chiLaFa.join(", ") || <span className="text-amber-700">{t("nessuno")}</span>}</span></p>
-            {puoModificare && <Button type="button" variant="outline" size="sm" className="h-7 shrink-0 gap-1 text-xs" onClick={() => onAssegna(r.faseId)}><Users className="h-3.5 w-3.5" aria-hidden="true" />{t("Assegna alla fase")}</Button>}
-          </div>
-        </Riquadro>
-        {r.sottofaseId && orderId && (
-          <Riquadro titolo={t("Chi ci ha lavorato")}><RapportiniVoce orderId={orderId} sottofaseId={r.sottofaseId} unita={r.unita} /></Riquadro>
-        )}
+        {chi}
+        {ciHaLavorato}
       </div>
 
       <div className="space-y-3">
         {(vedeVenduto || vedeCosti || (puoModificare && onSalvaVoce)) && (
           <Riquadro titolo={t("Economia")}>
-            <dl className="grid gap-1 rounded-md bg-muted/40 p-2">
+            <dl className="grid gap-1">
               {!prezzi && <>
               <Dato etichetta={t("Quantità")} valore={quantita ?? "—"} />
               {vedeVenduto && <Dato etichetta={t("Imponibile")} valore={r.venduto ? formatCurrency(r.venduto) : "—"} forte />}
@@ -522,10 +529,11 @@ function Contenuto({ onScheda, lavorativo, incorporata, riga: r, orderId, aliquo
           </Riquadro>
         )}
       </div>
-      {unica && <div className="sticky bottom-0 z-10 col-span-full flex flex-wrap items-center justify-end gap-3 border-t bg-background py-2">
-        <span role="status" className="mr-auto text-sm">{avviso || t("Avanzamento, date, persone previste e prezzi")}</span>
-        <Button type="button" onClick={conferma} disabled={busy}>{busy?t("Salvataggio…"):t("Salva sottofase")}</Button>
-      </div>}
+      {/* Il pulsante che salva sta in fondo alla finestra, dove sta in ogni sezione. */}
+      {unica && <AzioniLavorazioni><div className="flex flex-wrap items-center justify-end gap-3">
+        <span role="status" data-motivo="" className="text-xs text-muted-foreground">{avviso || t("Avanzamento, date, persone previste e prezzi")}</span>
+        <Button type="button" className="h-8" onClick={conferma} disabled={busy}>{busy?t("Salvataggio…"):t("Salva sottofase")}</Button>
+      </div></AzioniLavorazioni>}
     </fieldset>
   );
 }
@@ -539,33 +547,36 @@ export function SchedaVoce({ riga, posizione, onChiudi, onVicina, incorporata, .
     if (e.key === "ArrowLeft" && posizione.numero > 1) onVicina(-1);
     if (e.key === "ArrowRight" && posizione.numero < posizione.totale) onVicina(1);
   };
+  const azioni = riga && <span className="flex shrink-0 items-center gap-1 tabular-nums">
+      {incorporata && riga.codice && <span className="mr-1">{riga.codice}</span>}
+      <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={() => resto.onApriScheda(riga.faseId)}>{t("Apri la fase")}</Button>
+      {resto.puoModificare && riga.sottofaseId && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={t("Altro per questa voce")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => setNome(riga.descrizione.slice(0, 160))}><Pencil className="mr-2 h-3.5 w-3.5" />{t("Rinomina")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => resto.onSposta(riga, -1)}><ArrowUp className="mr-2 h-3.5 w-3.5" />{t("Sposta su")}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => resto.onSposta(riga, 1)}><ArrowDown className="mr-2 h-3.5 w-3.5" />{t("Sposta giù")}</DropdownMenuItem>
+            <DropdownMenuItem className="text-rose-700" onClick={() => resto.onElimina(riga)}><Trash2 className="mr-2 h-3.5 w-3.5" />{t("Elimina")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      {!incorporata && <>
+      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={posizione.numero <= 1} aria-label={t("Voce prima")} onClick={() => onVicina(-1)}><ChevronLeft className="h-4 w-4" /></Button>
+      {t("{n} di {totale}", { n: posizione.numero, totale: posizione.totale })}
+      <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={posizione.numero >= posizione.totale} aria-label={t("Voce dopo")} onClick={() => onVicina(1)}><ChevronRight className="h-4 w-4" /></Button>
+      </>}
+    </span>;
   const contenuto = (
     <>
         {riga && (
           <>
-            <DialogHeader className="space-y-1">
-              <div className="flex items-center justify-between gap-2 pr-6 text-xs text-muted-foreground">
-                <span className="min-w-0 truncate uppercase tracking-wide">{riga.faseNome}{riga.codice ? ` · ${riga.codice}` : ""}</span>
-                <span className="flex shrink-0 items-center gap-1 tabular-nums">
-                  <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => resto.onApriScheda(riga.faseId)}>{t("Apri la fase")}</Button>
-                  {resto.puoModificare && riga.sottofaseId && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="h-6 w-6" aria-label={t("Altro per questa voce")}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setNome(riga.descrizione.slice(0, 160))}><Pencil className="mr-2 h-3.5 w-3.5" />{t("Rinomina")}</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => resto.onSposta(riga, -1)}><ArrowUp className="mr-2 h-3.5 w-3.5" />{t("Sposta su")}</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => resto.onSposta(riga, 1)}><ArrowDown className="mr-2 h-3.5 w-3.5" />{t("Sposta giù")}</DropdownMenuItem>
-                        <DropdownMenuItem className="text-rose-700" onClick={() => resto.onElimina(riga)}><Trash2 className="mr-2 h-3.5 w-3.5" />{t("Elimina")}</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
-                  {!incorporata && <>
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={posizione.numero <= 1} aria-label={t("Voce prima")} onClick={() => onVicina(-1)}><ChevronLeft className="h-4 w-4" /></Button>
-                  {t("{n} di {totale}", { n: posizione.numero, totale: posizione.totale })}
-                  <Button type="button" variant="ghost" size="icon" className="h-6 w-6" disabled={posizione.numero >= posizione.totale} aria-label={t("Voce dopo")} onClick={() => onVicina(1)}><ChevronRight className="h-4 w-4" /></Button>
-                  </>}
-                </span>
-              </div>
+            {incorporata && <AzioniTestata>{azioni}</AzioniTestata>}
+            {(!incorporata || nome !== null) && <DialogHeader className="space-y-1">
+              {!incorporata && <div className="flex items-center justify-between gap-2 pr-6 text-xs text-muted-foreground">
+                <span className="min-w-0 truncate">{riga.faseNome}{riga.codice ? ` · ${riga.codice}` : ""}</span>
+                {azioni}
+              </div>}
               {nome !== null ? (
                 <div className="flex items-center gap-1.5">
                   <Input autoFocus data-esc-locale value={nome} maxLength={160} aria-label={t("Nuovo nome")} onChange={(e) => setNome(e.target.value)}
@@ -577,7 +588,7 @@ export function SchedaVoce({ riga, posizione, onChiudi, onVicina, incorporata, .
                 incorporata ? null : <DialogTitle className="line-clamp-3 text-base font-semibold leading-snug" title={riga.descrizione}>{riga.descrizione}</DialogTitle>
               )}
               {!incorporata && <DialogDescription className="sr-only">{t("Stato, date, importi e rapportini di questa voce.")}</DialogDescription>}
-            </DialogHeader>
+            </DialogHeader>}
             <Contenuto incorporata={incorporata} key={`${riga.key}|${riga.percentuale}|${riga.quantitaFatta}|${riga.inizio}|${riga.fine}|${riga.giorni}`} riga={riga} {...resto} />
           </>
         )}

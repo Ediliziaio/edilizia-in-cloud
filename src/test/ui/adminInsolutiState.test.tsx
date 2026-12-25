@@ -14,7 +14,7 @@ describe("Insoluti: dati disponibili e percorso", () => {
   it("non presenta zeri come dati reali durante il caricamento", () => {
     state.loading = true; render(<MemoryRouter><InsolutiPage /></MemoryRouter>);
     expect(screen.queryByText(/0,00/)).not.toBeInTheDocument();
-    expect(screen.getByText("Caricamento posizioni…")).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: "Caricamento Da recuperare" })).toBeInTheDocument();
   });
   it("mostra l'errore e consente di riprovare senza dichiarare gli abbonamenti in regola", () => {
     state.error = new Error("offline"); render(<MemoryRouter><InsolutiPage /></MemoryRouter>);

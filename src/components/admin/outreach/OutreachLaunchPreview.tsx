@@ -38,7 +38,7 @@ export function OutreachLaunchPreview({ companyId, sequenceId, sequenceName, res
         {preview.isError && <p role="alert" className="text-sm text-destructive">{preview.error.message}</p>}
         {d && piano && (
           <div className="space-y-4 text-sm">
-            {blocco && <p role="alert" className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/5 p-3">
+            {blocco && <p role="alert" className="flex items-start gap-2 rounded-md border border-orange-500/40 bg-orange-500/5 p-3">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{blocco}
             </p>}
             <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">

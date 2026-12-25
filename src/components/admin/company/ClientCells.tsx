@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 
 const VERDE = "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200";
 const CIELO = "border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-700 dark:bg-sky-950 dark:text-sky-200";
-const AMBRA = "border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200";
+const AMBRA = "border-orange-300 bg-orange-100 text-orange-900 dark:border-orange-700 dark:bg-orange-950 dark:text-orange-200";
 const ROSSO = "border-red-300 bg-red-100 text-red-900 dark:border-red-700 dark:bg-red-950 dark:text-red-200";
 const VIOLA = "border-violet-200 bg-violet-100 text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-200";
 const GRIGIO = "border-slate-300 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200";
@@ -34,7 +34,7 @@ export function CanoneCliente({ azienda, importo, conta }: { azienda: Parameters
   if (importo <= 0) return <span className="text-xs text-muted-foreground">—</span>;
   const stato = getAdminRevenueState(azienda);
   return (
-    <span className="text-xs font-medium text-amber-800 dark:text-amber-300" title={`Prezzo del piano ${formatCurrency(importo)} al mese, escluso dal ricavo`}>
+    <span className="text-xs font-medium text-orange-800 dark:text-orange-300" title={`Prezzo del piano ${formatCurrency(importo)} al mese, escluso dal ricavo`}>
       {stato === "complimentary" ? "Regalato" : "Non paga"}
     </span>
   );
@@ -66,7 +66,7 @@ export function DataCliente({ azienda }: { azienda: { status: string; trial_ends
   if (azienda.status === "trial" && fine && isValid(fine)) {
     const giorni = differenceInDays(fine, new Date());
     const scaduta = isPast(fine);
-    const colore = scaduta || giorni < 3 ? "text-red-700 dark:text-red-400" : giorni <= 7 ? "text-amber-800 dark:text-amber-300" : "text-green-700 dark:text-green-400";
+    const colore = scaduta || giorni < 3 ? "text-red-700 dark:text-red-400" : giorni <= 7 ? "text-orange-800 dark:text-orange-300" : "text-green-700 dark:text-green-400";
     return <span className={cn("text-xs font-semibold", colore)} title={`La prova finisce il ${format(fine, "d MMMM yyyy", { locale: it })}`}>{scaduta ? "Prova finita" : giorni === 0 ? "Scade oggi" : `Prova ${giorni}gg`}</span>;
   }
   const dal = new Date(azienda.created_at);

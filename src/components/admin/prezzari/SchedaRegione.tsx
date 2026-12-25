@@ -181,7 +181,7 @@ export function SchedaRegione({ riga, inCorso, onChiudi, onAggiungi, onPubblica,
                       </a>
                     )}
                   </p>
-                  {fonte.stato === "bozza" && fonte.note && <p className="mt-1.5 text-xs text-amber-700 dark:text-amber-400">{fonte.note}</p>}
+                  {fonte.stato === "bozza" && fonte.note && <p className="mt-1.5 text-xs text-orange-700 dark:text-orange-400">{fonte.note}</p>}
                 </div>
                 <div className="flex gap-2">
                   {fonte.stato !== "archiviato" && (

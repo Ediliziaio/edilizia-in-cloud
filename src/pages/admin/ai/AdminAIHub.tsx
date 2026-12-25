@@ -22,9 +22,8 @@ import {
   Sparkles,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
-import { AdminHubTabs, type AdminHubTab } from "@/components/admin/AdminHubTabs";
-import { AIHubNestedProvider } from "@/components/admin/ai-shared/AIHubNestedContext";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { TabsContent } from "@/components/ui/tabs";
 
 const AIConfigPage = lazy(() => import("@/pages/admin/ai/AIConfigPage"));
 const AIMonitorPage = lazy(() => import("@/pages/admin/ai/AIMonitorPage"));
@@ -100,48 +99,25 @@ export default function AdminAIHub() {
   );
 
   return (
-    <div className="space-y-4 pb-20 sm:space-y-6 sm:pb-0">
-      {/* ─── Hero header in stile Commesse ──────────────────────────────── */}
-      <AdminHeroHeader
-        icon={Sparkles}
-        title="Intelligenza Artificiale"
-        subtitle="Operativo, controllo, configurazione e memoria AI in un'unica vista."
-      />
-
-      {/* ─── Tab navigation ─────────────────────────────────────────────── */}
-      <AdminHubTabs<AITab>
-        activeTab={activeTab}
-        onChange={handleTabChange}
-        ariaLabel="Sezioni AI"
-        tabs={tabs as AdminHubTab<AITab>[]}
-      />
-
-      {/* ─── Tab content ────────────────────────────────────────────────── */}
-      {/* AIHubNestedProvider segnala alle sub-pagine che sono dentro hub:
-          - nascondono il proprio AIPageHeader (triplo header fix)
-          - quickLink "Configurazione/Monitor/Operate" usano section invece
-            di navigation legacy (no più redirect roundtrip) */}
-      <AIHubNestedProvider navigateToSection={handleTabChange}>
+    <PaginaAzienda titolo="Intelligenza Artificiale" icona={Sparkles}
+      schede={{ label: "Sezioni AI", voci: tabs.map(({ description, ...voce }) => ({ ...voce, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as AITab) }}>
+      {/* I pulsanti e le sotto-sezioni li mette in testata la sezione aperta (ComandiPagina, AccantoPagina). */}
+      <TabsContent value={activeTab} className="mt-0 space-y-3">
         <Suspense fallback={<HubTabSkeleton />}>
           {activeTab === "operate" && <AIOperatePage />}
           {activeTab === "monitor" && <AIMonitorPage />}
           {activeTab === "config" && <AIConfigPage />}
           {activeTab === "memoria" && <AdminAIMemoryPage />}
         </Suspense>
-      </AIHubNestedProvider>
-    </div>
+      </TabsContent>
+    </PaginaAzienda>
   );
 }
 
 function HubTabSkeleton() {
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
+      <Skeleton className="h-[50px] w-full rounded-xl" />
       <Skeleton className="h-72 w-full" />
       <Skeleton className="h-48 w-full" />
     </div>

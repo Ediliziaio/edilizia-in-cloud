@@ -566,7 +566,7 @@ function CantieriOggiWorkspace({ companyId }: { companyId?: string }) {
                 </tbody>
               </table>
             </div>
-            <ul className="divide-y md:hidden">
+            <ul className="elenco-telefono divide-y md:hidden">
               {pageRows.map((item) => {
                 const action = nextOggiAction(item);
                 return (

@@ -2,12 +2,11 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Loader2, Info } from "lucide-react";
+import { Loader2 } from "lucide-react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 
 interface MarkupRow {
@@ -63,50 +62,36 @@ export function AdminMarkupConfigTab() {
   }
 
   return (
-    <div className="space-y-4">
-      <Alert>
-        <Info className="h-4 w-4" />
-        <AlertDescription className="text-sm">
-          Il markup è <strong>moltiplicativo</strong>: ×3 significa{" "}
-          <code>costo_reale × 3 = prezzo fatturato</code>. Esempio: chiamata
-          costa $0,01 reale → con markup ×3 e tasso EUR 0,92 scala
-          <strong> €0,0276</strong> dai crediti azienda.
-        </AlertDescription>
-      </Alert>
-
-      {(rows ?? []).map((r) => {
-        const marginPct = (((r.markup_multiplier - 1) / r.markup_multiplier) * 100).toFixed(1);
-        const exampleEur = (0.01 * 0.92 * r.markup_multiplier).toFixed(5);
-
-        return (
-          <Card key={r.id}>
-            <CardHeader className="pb-3">
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold">{r.display_label}</h3>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {r.description}
-                  </p>
-                  <code className="text-xs text-muted-foreground">
-                    {r.task_kind}
-                    {r.model_pattern ? ` · modello: ${r.model_pattern}` : ""}
-                    {r.markup_max != null ? ` · cap ×${r.markup_max}` : ""}
-                  </code>
-                </div>
-                <Switch
-                  checked={r.enabled}
-                  onCheckedChange={(enabled) =>
-                    updateMut.mutate({ id: r.id, enabled })
-                  }
-                  aria-label={`Abilita markup ${r.task_kind}`}
-                />
-              </div>
-            </CardHeader>
-
-            <CardContent className="pt-0">
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <Label>Markup (×)</Label>
+    <>
+      <p className="text-xs text-muted-foreground">
+        Il markup è <strong>moltiplicativo</strong>: ×3 significa costo reale × 3 = prezzo fatturato. Una chiamata che costa
+        $0,01 con markup ×3 e tasso 0,92 scala €0,0276 dai crediti dell'azienda.
+      </p>
+      <Card className="overflow-hidden"><CardContent className="p-0">
+        <Table>
+          <TableHeader>
+            <TableRow className="whitespace-nowrap">
+              <TableHead>Compito</TableHead>
+              <TableHead>Codice</TableHead>
+              <TableHead>Modello</TableHead>
+              <TableHead className="text-right">Cap</TableHead>
+              <TableHead className="text-right">Markup (×)</TableHead>
+              <TableHead className="text-right">Margine teorico</TableHead>
+              <TableHead className="text-right" title="Quanto paga l'azienda per una chiamata che costa €0,01">Esempio su €0,01</TableHead>
+              <TableHead>Attivo</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {(rows ?? []).map((r) => (
+              <TableRow key={r.id} className="whitespace-nowrap">
+                <TableCell>
+                  <div className="font-medium">{r.display_label}</div>
+                  {r.description && <div className="max-w-80 truncate text-xs text-muted-foreground" title={r.description}>{r.description}</div>}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{r.task_kind}</TableCell>
+                <TableCell className="max-w-48 truncate text-muted-foreground" title={r.model_pattern ?? undefined}>{r.model_pattern ?? "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.markup_max != null ? `×${r.markup_max}` : "—"}</TableCell>
+                <TableCell className="text-right">
                   <Input
                     type="number"
                     step="0.1"
@@ -114,6 +99,8 @@ export function AdminMarkupConfigTab() {
                     // Il DB ha CHECK markup_max >= markup_multiplier: senza il
                     // clamp l'update falliva con errore constraint criptico.
                     max={r.markup_max ?? 20}
+                    aria-label={`Markup ${r.display_label}`}
+                    className="ml-auto h-8 w-20 text-right tabular-nums"
                     defaultValue={r.markup_multiplier}
                     onBlur={(e) => {
                       const val = Number(e.target.value);
@@ -125,22 +112,15 @@ export function AdminMarkupConfigTab() {
                       }
                     }}
                   />
-                </div>
-                <div className="space-y-1">
-                  <Label>Margine teorico</Label>
-                  <div className="text-sm font-medium pt-2 text-emerald-600">
-                    {marginPct}%
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label>Esempio €0,01 reale → azienda paga</Label>
-                  <div className="text-sm font-mono pt-2">€{exampleEur}</div>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
+                </TableCell>
+                <TableCell className="text-right tabular-nums">{(((r.markup_multiplier - 1) / r.markup_multiplier) * 100).toFixed(1)}%</TableCell>
+                <TableCell className="text-right tabular-nums">€{(0.01 * 0.92 * r.markup_multiplier).toFixed(5)}</TableCell>
+                <TableCell><Switch checked={r.enabled} onCheckedChange={(enabled) => updateMut.mutate({ id: r.id, enabled })} aria-label={`Abilita markup ${r.task_kind}`} /></TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent></Card>
+    </>
   );
 }

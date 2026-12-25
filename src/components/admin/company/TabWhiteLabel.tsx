@@ -6,18 +6,14 @@ import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { useIncludedWhitelabel } from "@/hooks/useIncludedWhitelabel";
 import { caricaProfiliPerId, nomeProfilo } from "@/lib/profilesLookup";
 import { usesPlatformColors, isValidHexColor } from "@/lib/brandTheme";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
-import { Loader2, Palette, Globe, Crown, Shield, Clock } from "lucide-react";
+import { Check, Loader2, Minus } from "lucide-react";
+import { BOTTONE_NUOVO, BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { ElencoDati, Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const TIER_LABELS: Record<string, string> = {
@@ -185,32 +181,13 @@ function WhiteLabelCompany({ companyId }: { companyId: string }) {
   });
 
   if (brandingQuery.isLoading || companyQuery.isLoading || plan.isLoading)
-    return (
-      <div role="status" className="flex items-center gap-2 py-12">
-        <Loader2 className="h-5 w-5 animate-spin" />
-        Caricamento white label…
-      </div>
-    );
+    return <SchedaInAttesa />;
+  const riprova = (rileggi: () => void) => <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={rileggi}>Riprova</Button>;
   if (brandingQuery.isError || companyQuery.isError || plan.isError)
     return (
-      <Card>
-        <CardContent className="space-y-3 pt-6">
-          <p role="alert">
-            Impossibile caricare il white label. Nessuna modifica disponibile
-            finché i dati non sono aggiornati.
-          </p>
-          <Button
-            variant="outline"
-            onClick={() => {
-              void brandingQuery.refetch();
-              void companyQuery.refetch();
-              void plan.refetch();
-            }}
-          >
-            Riprova
-          </Button>
-        </CardContent>
-      </Card>
+      <AvvisoScheda tono="errore" azione={riprova(() => { void brandingQuery.refetch(); void companyQuery.refetch(); void plan.refetch(); })}>
+        Impossibile caricare il white label. Nessuna modifica disponibile finché i dati non sono aggiornati.
+      </AvvisoScheda>
     );
   if (!company) return null;
   const standardColors = usesPlatformColors({
@@ -233,313 +210,165 @@ function WhiteLabelCompany({ companyId }: { companyId: string }) {
       ] as const)
     : [];
 
+  const nomeLivello = (slug: string) => TIER_LABELS[slug] ?? slug;
+  type Voce = NonNullable<typeof auditQuery.data>[number];
+  const azione = (e: Voce) => (e.action === "tier_changed" ? "Livello modificato" : e.action);
+  const livello = (e: Voce) => (auditTier(e.new_value) ? `${auditTier(e.old_value) ?? "—"} → ${auditTier(e.new_value)}` : "—");
+  const chi = (e: Voce) => nomeProfilo(e.actor, "Operatore non disponibile");
+  const quando = (e: Voce) => new Date(e.created_at).toLocaleString("it-IT");
+
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Crown className="h-5 w-5 text-amber-500" />
-            White label dell’azienda
-          </CardTitle>
-          <CardDescription>
-            Disponibilità, origine del diritto e concessioni manuali.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={active ? "default" : "secondary"}>
-              {active ? "Attivo" : "Non attivo"}
-            </Badge>
-            <Badge variant="outline">
-              Livello effettivo: {TIER_LABELS[effectiveTier] ?? effectiveTier}
-            </Badge>
-            {plan.isIncluded && (
-              <Badge className="bg-emerald-100 text-emerald-800">
-                Incluso nel piano {plan.planName}
-              </Badge>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {plan.isIncluded
-              ? `Il piano ${plan.planName} include Full automaticamente, senza supplemento White Label. Una concessione Agency mantiene le funzionalità aggiuntive.`
-              : `Il piano ${plan.planName ?? "attuale"} non include il white label. L’accesso dipende dalla concessione manuale.`}
-          </p>
-          <div className="rounded-lg border bg-muted/30 p-4 text-sm space-y-2">
-            <p className="font-medium">I colori standard restano invariati</p>
-            <p className="text-muted-foreground">
-              Attivare il white label o cambiare livello non modifica il
-              marchio. I colori cambiano solo quando l’azienda li personalizza e
-              li salva.
+    <div className="space-y-3">
+      <div className="grid items-start gap-3 lg:grid-cols-3">
+        <Riquadro titolo="White label dell’azienda" destra={manualDraft === null && (
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setManualDraft(manualTier)}>Gestisci concessione</Button>
+        )}>
+          <div className="space-y-2 p-3 text-sm">
+            <ElencoDati className="border-b" dati={[
+              ["Stato", <span key="s" className={cn(active && "text-emerald-700 dark:text-emerald-400")}>{active ? "Attivo" : "Non attivo"}</span>],
+              ["Livello effettivo", nomeLivello(effectiveTier)],
+              ["Concessione manuale", nomeLivello(manualTier)],
+              plan.isIncluded && ["Origine", <span key="o">Incluso nel piano {plan.planName}</span>],
+            ]} />
+            <p className="text-xs text-muted-foreground">
+              {plan.isIncluded
+                ? `Il piano ${plan.planName} include Full automaticamente, senza supplemento White Label. Una concessione Agency mantiene le funzionalità aggiuntive.`
+                : `Il piano ${plan.planName ?? "attuale"} non include il white label. L’accesso dipende dalla concessione manuale.`}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Attivare il white label o cambiare livello non modifica il marchio: i colori cambiano solo quando l’azienda li personalizza e li salva.
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm">
-              Concessione manuale:{" "}
-              <strong>{TIER_LABELS[manualTier] ?? manualTier}</strong>
-            </p>
-            {manualDraft === null && (
-              <Button
-                variant="outline"
-                onClick={() => setManualDraft(manualTier)}
-              >
-                Gestisci concessione
-              </Button>
-            )}
-          </div>
-          {manualDraft !== null && (
-            <div className="space-y-4 border-t pt-4">
-              <p className="text-sm text-muted-foreground">
-                La concessione non modifica il piano né gli addebiti. Resta
-                valida anche passando a un piano che non include il white label.
-                «Nessuno» rimuove soltanto la concessione manuale; il Full
-                incluso in Pro o Enterprise resta disponibile.
-              </p>
-              {tiersQuery.isError ? (
-                <p role="alert">
-                  Livelli non disponibili.{" "}
-                  <Button
-                    variant="link"
-                    onClick={() => void tiersQuery.refetch()}
-                  >
-                    Riprova
-                  </Button>
-                </p>
-              ) : (
-                <RadioGroup
-                  aria-label="Concessione manuale white label"
-                  value={manualDraft}
-                  onValueChange={setManualDraft}
-                  disabled={save.isPending}
-                  className="grid grid-cols-2 gap-3 sm:grid-cols-4"
-                >
-                  {["none", "basic", "full", "agency"].map((slug) => (
-                    <Label
-                      key={slug}
-                      htmlFor={`wl-${slug}`}
-                      className="flex items-center gap-2 rounded-lg border p-4 cursor-pointer"
-                    >
-                      <RadioGroupItem id={`wl-${slug}`} value={slug} />
-                      {TIER_LABELS[slug]}
-                    </Label>
-                  ))}
-                </RadioGroup>
-              )}
-              <p className="text-sm" role="status">
-                Livello dopo il salvataggio:{" "}
-                <strong>{TIER_LABELS[previewTier]}</strong>. I colori salvati
-                restano invariati.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  onClick={() => save.mutate(manualDraft)}
-                  disabled={
-                    save.isPending ||
-                    manualDraft === manualTier ||
-                    tiersQuery.isError ||
-                    tiersQuery.isLoading
-                  }
-                >
-                  {save.isPending && (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        </Riquadro>
+
+        <Riquadro titolo="Marchio salvato" nota="Gli stessi dati usati dalla piattaforma aziendale">
+          <div className="space-y-2 p-3 text-sm">
+            <ElencoDati className="border-b" dati={[
+              ["Nome piattaforma", company.brand_platform_name || "EdiliziaInCloud"],
+              ["Colori", (
+                <span key="c" className="inline-flex items-center gap-2">
+                  {!standardColors && isValidHexColor(company.brand_primary_color) && (
+                    <span className="inline-block h-3 w-3 rounded-full border" style={{ backgroundColor: company.brand_primary_color }} />
                   )}
-                  Salva concessione
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={save.isPending}
-                  onClick={() => setManualDraft(null)}
-                >
-                  Annulla
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Palette className="h-4 w-4" />
-              Marchio salvato
-            </CardTitle>
-            <CardDescription>
-              Gli stessi dati usati dalla piattaforma aziendale.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4 text-sm">
-            <dl className="grid grid-cols-2 gap-3">
-              <dt className="text-muted-foreground">Nome piattaforma</dt>
-              <dd className="break-words">
-                {company.brand_platform_name || "EdiliziaInCloud"}
-              </dd>
-              <dt className="text-muted-foreground">Colori</dt>
-              <dd>
-                {standardColors ? "Colori standard" : "Colori personalizzati"}
-                {!standardColors &&
-                  isValidHexColor(company.brand_primary_color) && (
-                    <span
-                      className="ml-2 inline-block h-3 w-3 rounded-full border"
-                      style={{ backgroundColor: company.brand_primary_color }}
-                    />
-                  )}
-              </dd>
-              <dt className="text-muted-foreground">Logo aziendale</dt>
-              <dd>{company.logo_url ? "Caricato" : "Logo standard"}</dd>
-              <dt className="text-muted-foreground">Icona browser</dt>
-              <dd>
-                {company.brand_favicon_url ? "Personalizzata" : "Standard"}
-              </dd>
-              <dt className="text-muted-foreground">Powered by</dt>
-              <dd>{company.brand_hide_powered_by ? "Nascosto" : "Visibile"}</dd>
-            </dl>
+                  <span>{standardColors ? "Colori standard" : "Colori personalizzati"}</span>
+                </span>
+              )],
+              ["Logo aziendale", company.logo_url ? "Caricato" : "Logo standard"],
+              ["Icona browser", company.brand_favicon_url ? "Personalizzata" : "Standard"],
+              ["Powered by", company.brand_hide_powered_by ? "Nascosto" : "Visibile"],
+            ]} />
             {!active && (
-              <p className="text-muted-foreground">
-                Colori, nome e preferenza Powered by sono conservati e verranno
-                applicati quando il white label sarà attivo.
+              <p className="text-xs text-muted-foreground">
+                Colori, nome e preferenza Powered by sono conservati e verranno applicati quando il white label sarà attivo.
               </p>
             )}
-            <p className="border-t pt-3 text-muted-foreground">
-              Per modificare logo, colori e nome usa «Accedi come Admin» nella
-              scheda azienda, poi Impostazioni → Marchio e colori.
+            <p className="text-xs text-muted-foreground">
+              Per modificare logo, colori e nome usa «Accedi come Admin» nella scheda azienda, poi Impostazioni → Marchio e colori.
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Globe className="h-4 w-4" />
-              Indirizzo web
-            </CardTitle>
-            <CardDescription>
-              Stato del dominio, disponibile anche senza aprire l’editor.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3 text-sm">
+          </div>
+        </Riquadro>
+
+        <Riquadro titolo="Indirizzo web">
+          <div className="space-y-2 p-3 text-sm">
             {branding?.custom_domain ? (
-              <>
-                <p className="break-all font-medium">
-                  {branding.custom_domain}
-                </p>
-                <Badge
-                  variant={
-                    branding.custom_domain_verified ? "default" : "secondary"
-                  }
-                >
-                  {branding.custom_domain_verified
-                    ? "Dominio verificato"
-                    : "In attesa di verifica DNS"}
-                </Badge>
-                {branding.custom_domain_cname && (
-                  <p className="break-all text-muted-foreground">
-                    Destinazione CNAME:{" "}
-                    <code>{branding.custom_domain_cname}</code>
-                  </p>
-                )}
-              </>
-            ) : (
-              <p className="text-muted-foreground">
-                Nessun dominio personalizzato configurato.
-              </p>
-            )}
-            <p className="text-muted-foreground">
-              La verifica DNS conferma la proprietà del dominio; il collegamento
-              e il certificato devono essere operativi prima dell’uso.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Shield className="h-4 w-4" />
-            Funzionalità del livello{" "}
-            {TIER_LABELS[effectiveTier] ?? effectiveTier}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {tiersQuery.isError ? (
-            <p role="alert">
-              Impossibile caricare le funzionalità.{" "}
-              <Button variant="link" onClick={() => void tiersQuery.refetch()}>
-                Riprova
-              </Button>
-            </p>
-          ) : tiersQuery.isLoading ? (
-            <p>Caricamento funzionalità…</p>
-          ) : currentTier ? (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {capabilities.map(([enabled, label]) => (
-                <p
-                  key={label}
-                  className={`text-sm ${enabled ? "" : "text-muted-foreground"}`}
-                >
-                  <span className={enabled ? "text-emerald-600" : ""}>
-                    {enabled ? "✓" : "—"}
-                  </span>{" "}
-                  {label}
-                </p>
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              Nessuna funzionalità white label disponibile per questo livello.
-            </p>
-          )}
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Clock className="h-4 w-4" />
-            Storico White Label
-          </CardTitle>
-          <CardDescription>Ultime 20 operazioni registrate.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {auditQuery.isLoading ? (
-            <p className="text-sm">Caricamento storico…</p>
-          ) : auditQuery.isError ? (
-            <p role="alert">
-              Storico non disponibile.{" "}
-              <Button variant="link" onClick={() => void auditQuery.refetch()}>
-                Riprova
-              </Button>
-            </p>
-          ) : !auditQuery.data?.length ? (
-            <p className="text-sm text-muted-foreground">
-              Nessuna operazione registrata.
-            </p>
-          ) : (
-            <div className="divide-y">
-              {auditQuery.data.map((entry) => (
-                <div
-                  key={entry.id}
-                  className="flex flex-wrap items-center gap-3 py-3 text-sm"
-                >
-                  <Badge variant="outline">
-                    {entry.action === "tier_changed"
-                      ? "Livello modificato"
-                      : entry.action}
-                  </Badge>
-                  {auditTier(entry.new_value) && (
-                    <span>
-                      {auditTier(entry.old_value) ?? "—"} →{" "}
-                      {auditTier(entry.new_value)}
-                    </span>
-                  )}
-                  <span>
-                    {nomeProfilo(entry.actor, "Operatore non disponibile")}
+              <ElencoDati className="border-b" dati={[
+                ["Dominio", branding.custom_domain],
+                ["Stato", (
+                  <span key="v" className={branding.custom_domain_verified ? "text-emerald-700 dark:text-emerald-400" : "text-orange-700 dark:text-orange-300"}>
+                    {branding.custom_domain_verified ? "Dominio verificato" : "In attesa di verifica DNS"}
                   </span>
-                  <time className="text-muted-foreground sm:ml-auto">
-                    {new Date(entry.created_at).toLocaleString("it-IT")}
-                  </time>
-                </div>
-              ))}
+                )],
+                !!branding.custom_domain_cname && ["Destinazione CNAME", <span key="d" title={branding.custom_domain_cname}>{branding.custom_domain_cname}</span>],
+              ]} />
+            ) : (
+              <p className="text-muted-foreground">Nessun dominio personalizzato configurato.</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              La verifica DNS conferma la proprietà del dominio; il collegamento e il certificato devono essere operativi prima dell’uso.
+            </p>
+          </div>
+        </Riquadro>
+      </div>
+
+      {manualDraft !== null && (
+        <Riquadro titolo="Gestisci concessione">
+          <div className="space-y-3 p-3 text-sm">
+            <p className="text-xs text-muted-foreground">
+              La concessione non modifica il piano né gli addebiti. Resta valida anche passando a un piano che non include il white label.
+              «Nessuno» rimuove soltanto la concessione manuale; il Full incluso in Pro o Enterprise resta disponibile.
+            </p>
+            {tiersQuery.isError ? (
+              <AvvisoScheda tono="errore" azione={riprova(() => void tiersQuery.refetch())}>Livelli non disponibili.</AvvisoScheda>
+            ) : (
+              <RadioGroup
+                aria-label="Concessione manuale white label"
+                value={manualDraft}
+                onValueChange={setManualDraft}
+                disabled={save.isPending}
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+              >
+                {["none", "basic", "full", "agency"].map((slug) => (
+                  <Label key={slug} htmlFor={`wl-${slug}`} className="flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2">
+                    <RadioGroupItem id={`wl-${slug}`} value={slug} />
+                    {TIER_LABELS[slug]}
+                  </Label>
+                ))}
+              </RadioGroup>
+            )}
+            <p role="status">
+              Livello dopo il salvataggio: <strong>{TIER_LABELS[previewTier]}</strong>. I colori salvati restano invariati.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                className={BOTTONE_NUOVO}
+                onClick={() => save.mutate(manualDraft)}
+                disabled={save.isPending || manualDraft === manualTier || tiersQuery.isError || tiersQuery.isLoading}
+              >
+                {save.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}Salva concessione
+              </Button>
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={save.isPending} onClick={() => setManualDraft(null)}>Annulla</Button>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </div>
+        </Riquadro>
+      )}
+
+      <Riquadro titolo={`Funzionalità del livello ${nomeLivello(effectiveTier)}`}>
+        {tiersQuery.isError ? (
+          <AvvisoScheda tono="errore" className="m-3" azione={riprova(() => void tiersQuery.refetch())}>Impossibile caricare le funzionalità.</AvvisoScheda>
+        ) : tiersQuery.isLoading ? <SchedaInAttesa /> : currentTier ? (
+          <ul className="grid gap-x-4 gap-y-1 p-3 text-sm sm:grid-cols-3">
+            {capabilities.map(([enabled, label]) => (
+              <li key={label} className={cn("flex items-center gap-1.5", !enabled && "text-muted-foreground")}>
+                {enabled ? <Check className="h-3.5 w-3.5 text-emerald-600" aria-label="Inclusa" /> : <Minus className="h-3.5 w-3.5" aria-label="Non inclusa" />}
+                {label}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="p-3 text-sm text-muted-foreground">Nessuna funzionalità white label disponibile per questo livello.</p>
+        )}
+      </Riquadro>
+
+      <Riquadro titolo="Storico White Label" nota="Ultime 20 operazioni registrate">
+        {auditQuery.isLoading ? <SchedaInAttesa /> : auditQuery.isError ? (
+          <AvvisoScheda tono="errore" className="m-3" azione={riprova(() => void auditQuery.refetch())}>Storico non disponibile.</AvvisoScheda>
+        ) : !auditQuery.data?.length ? (
+          <p className="p-3 text-sm text-muted-foreground">Nessuna operazione registrata.</p>
+        ) : (
+          <TabellaScheda
+            righe={auditQuery.data}
+            chiave={(e) => e.id}
+            colonne={[
+              { nome: "Operazione", cella: azione, classe: "font-medium" },
+              { nome: "Livello", cella: livello },
+              { nome: "Fatta da", cella: chi },
+              { nome: "Quando", cella: quando, destra: true },
+            ]}
+            telefono={(e) => <><p className="font-medium">{azione(e)} · {livello(e)}</p><p className="text-xs text-muted-foreground">{chi(e)} · {quando(e)}</p></>}
+          />
+        )}
+      </Riquadro>
     </div>
   );
 }

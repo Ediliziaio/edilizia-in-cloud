@@ -1,21 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Calculator,
-  CheckCircle2,
-  RotateCcw,
-  Save,
-  ShieldCheck,
-  SlidersHorizontal,
-  WalletCards,
-} from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Calculator, CheckCircle2, RotateCcw, Save, SlidersHorizontal } from "lucide-react";
+import { Avviso, Riquadro, Valori } from "@/components/admin/ai-shared/Pezzi";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { supabase } from "@/integrations/supabase/client";
 import { formatCurrency } from "@/lib/formatters";
 import {
@@ -53,9 +45,23 @@ function policyToJson(policy: ReferralCommissionPolicy) {
   return JSON.stringify(normalizeReferralCommissionPolicy(policy), null, 2);
 }
 
+function Campo({ etichetta, children }: { etichetta: string; children: ReactNode }) {
+  return <div className="flex h-full flex-col justify-between gap-1"><Label className="text-xs font-normal text-muted-foreground">{etichetta}</Label>{children}</div>;
+}
+
+function Scelta({ etichetta, valore, onCambia, opzioni, segnaposto }: { etichetta: string; valore: string; onCambia: (v: string) => void; opzioni: [string, string][]; segnaposto?: string }) {
+  return (
+    <Select value={valore} onValueChange={onCambia}>
+      <SelectTrigger className="h-9" aria-label={etichetta}><SelectValue placeholder={segnaposto} /></SelectTrigger>
+      <SelectContent>{opzioni.map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}</SelectContent>
+    </Select>
+  );
+}
+
 export function ReferralRulesPanel({ referrers, ledger, payouts, fraudLogs }: Props) {
   const queryClient = useQueryClient();
-  const [policy, setPolicy] = useState<ReferralCommissionPolicy>(DEFAULT_REFERRAL_COMMISSION_POLICY);
+  // Quello che si sta scrivendo; finché non si tocca niente valgono le regole salvate.
+  const [bozza, setBozza] = useState<ReferralCommissionPolicy | null>(null);
   const [referrerId, setReferrerId] = useState(referrers[0]?.id || "");
   const [mrr, setMrr] = useState("249");
   const [monthsActive, setMonthsActive] = useState("2");
@@ -78,13 +84,7 @@ export function ReferralRulesPanel({ referrers, ledger, payouts, fraudLogs }: Pr
     staleTime: 60000,
   });
 
-  useEffect(() => {
-    if (savedPolicy) setPolicy(savedPolicy);
-  }, [savedPolicy]);
-
-  useEffect(() => {
-    if (!referrerId && referrers[0]?.id) setReferrerId(referrers[0].id);
-  }, [referrerId, referrers]);
+  const policy = bozza ?? savedPolicy ?? DEFAULT_REFERRAL_COMMISSION_POLICY;
 
   const savePolicyMutation = useMutation({
     mutationFn: async (nextPolicy: ReferralCommissionPolicy) => {
@@ -129,330 +129,92 @@ export function ReferralRulesPanel({ referrers, ledger, payouts, fraudLogs }: Pr
   }, [errorRate, hasFraud, monthsActive, mrr, policy, qualityScore, selectedReferrer, volume]);
 
   const updateNumericPolicy = (key: NumericPolicyKey, value: string) => {
-    setPolicy((current) => normalizeReferralCommissionPolicy({
-      ...current,
-      [key]: toNumber(value, current[key]),
+    setBozza((current) => normalizeReferralCommissionPolicy({
+      ...(current ?? policy),
+      [key]: toNumber(value, (current ?? policy)[key]),
     }));
   };
 
   const updateBooleanPolicy = (key: BooleanPolicyKey, value: string) => {
-    setPolicy((current) => ({ ...current, [key]: value === "yes" }));
+    setBozza((current) => ({ ...(current ?? policy), [key]: value === "yes" }));
   };
 
   const pendingLedger = ledger.filter((row) => row.status === "pending");
   const openPayouts = payouts.filter((payout) => payout.status === "pending" || payout.status === "approved" || payout.status === "processing");
   const policyIsDefault = policyToJson(policy) === policyToJson(DEFAULT_REFERRAL_COMMISSION_POLICY);
 
-  const rules = [
-    {
-      title: "Attribuzione",
-      value: `${policy.attributionWindowDays} giorni`,
-      description: "Finestra massima tra click e conversione.",
-      icon: CheckCircle2,
-    },
-    {
-      title: "Clawback",
-      value: `${policy.clawbackDays} giorni`,
-      description: "Blocca payout se il cliente e' troppo recente.",
-      icon: ShieldCheck,
-    },
-    {
-      title: "Soglia payout",
-      value: formatCurrency(policy.minPayoutAmount),
-      description: "Importo minimo prima di pagare il partner.",
-      icon: WalletCards,
-    },
-    {
-      title: "Anomalie",
-      value: policy.autoBlockFraud ? "Blocco auto" : "Solo alert",
-      description: `${fraudLogs.length} log frode disponibili.`,
-      icon: SlidersHorizontal,
-    },
-  ];
+  const euro = (importi: (number | null)[]) => formatCurrency(importi.reduce<number>((sum, x) => sum + Number(x || 0), 0));
+
+  const numerico = (key: NumericPolicyKey, etichetta: string, inputMode: "numeric" | "decimal" = "decimal") => (
+    <Campo etichetta={etichetta}><Input className="h-9" aria-label={etichetta} value={policy[key]} onChange={(event) => updateNumericPolicy(key, event.target.value)} inputMode={inputMode} /></Campo>
+  );
+  const siNo = (key: BooleanPolicyKey, etichetta: string, si: string, no: string) => (
+    <Campo etichetta={etichetta}><Scelta etichetta={etichetta} valore={policy[key] ? "yes" : "no"} onCambia={(value) => updateBooleanPolicy(key, value)} opzioni={[["yes", si], ["no", no]]} /></Campo>
+  );
+  const prova = (etichetta: string, valore: string, onCambia: (v: string) => void, inputMode: "numeric" | "decimal") => (
+    <Campo etichetta={etichetta}><Input className="h-9" aria-label={etichetta} value={valore} onChange={(event) => onCambia(event.target.value)} inputMode={inputMode} /></Campo>
+  );
 
   return (
-    <div className="space-y-6">
-      {policyError && (
-        <Alert>
-          <SlidersHorizontal className="h-4 w-4" />
-          <AlertDescription>
-            Policy non caricata da platform_settings: sto usando i valori standard finche' non viene salvata.
-          </AlertDescription>
-        </Alert>
-      )}
+    <div className="space-y-3">
+      {policyError && <Avviso>Regole salvate non caricate: qui sotto ci sono i valori standard finché non salvi.</Avviso>}
 
-      <div className="grid gap-4 md:grid-cols-4">
-        {rules.map((rule) => (
-          <Card key={rule.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{rule.title}</CardTitle>
-              <rule.icon className="h-4 w-4 text-muted-foreground" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{rule.value}</div>
-              <p className="text-xs text-muted-foreground">{rule.description}</p>
-            </CardContent>
-          </Card>
-        ))}
+      <NumeriPagina titolo="Regole" numeri={[
+        { nome: "Attribuzione", valore: `${policy.attributionWindowDays} giorni`, spiega: "Tempo massimo tra click e conversione" },
+        { nome: "Clawback", valore: `${policy.clawbackDays} giorni`, spiega: "Blocca il pagamento se il cliente è troppo recente" },
+        { nome: "Soglia", valore: formatCurrency(policy.minPayoutAmount), spiega: "Importo minimo per pagare il partner" },
+        { nome: "Frodi", valore: policy.autoBlockFraud ? "Blocco auto" : "Solo avviso", spiega: "Con il blocco automatico un'anomalia ferma anche il simulatore" },
+        { nome: "In sospeso", valore: `${pendingLedger.length} · ${euro(pendingLedger.map((row) => row.commission_amount))}`, spiega: "Commissioni calcolate e non ancora pagate" },
+        { nome: "Pagamenti aperti", valore: `${openPayouts.length} · ${euro(openPayouts.map((row) => row.amount))}`, spiega: "In attesa, approvati o da riconciliare" },
+        { nome: "Anomalie", valore: fraudLogs.length, tono: fraudLogs.length > 0 ? "critico" : undefined, spiega: "Frodi registrate" },
+      ]} />
+
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
+        <Riquadro titolo="Regole commissioni" icona={SlidersHorizontal} azioni={<>
+          <Button type="button" variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setBozza(DEFAULT_REFERRAL_COMMISSION_POLICY)} disabled={policyIsDefault || savePolicyMutation.isPending}>
+            <RotateCcw aria-hidden="true" /> Valori standard
+          </Button>
+          <Button type="button" variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => savePolicyMutation.mutate(policy)} disabled={savePolicyMutation.isPending || policyLoading}>
+            <Save aria-hidden="true" /> Salva regole
+          </Button>
+        </>}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            {numerico("attributionWindowDays", "Finestra attribuzione (giorni)", "numeric")}
+            {numerico("clawbackDays", "Clawback (giorni)", "numeric")}
+            {numerico("minPayoutAmount", "Soglia pagamento (€)")}
+            {numerico("qualityThreshold", "Soglia qualità lead")}
+            {numerico("qualityPenaltyPct", "Penalità qualità (%)")}
+            {numerico("errorThresholdPct", "Soglia errori (%)")}
+            {numerico("errorPenaltyPct", "Penalità errori (%)")}
+            {numerico("volumeBonusMinDeals", "Bonus da vendite", "numeric")}
+            {numerico("volumeBonusPct", "Bonus volume (%)")}
+            {siNo("autoBlockFraud", "Frodi e anomalie", "Blocca", "Solo avviso")}
+            {siNo("requireAcceptedTerms", "Termini partner", "Obbligatori", "Non obbligatori")}
+            {siNo("requirePayoutDetails", "Dati pagamento", "Obbligatori", "Non obbligatori")}
+          </div>
+        </Riquadro>
+
+        <Riquadro titolo="Simulatore" icona={Calculator}>
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            <div className="col-span-full">
+              <Campo etichetta="Partner"><Scelta etichetta="Partner" valore={selectedReferrer?.id || ""} onCambia={setReferrerId} opzioni={referrers.map((referrer) => [referrer.id, referrer.name])} segnaposto="Seleziona partner" /></Campo>
+            </div>
+            {prova("MRR cliente", mrr, setMrr, "decimal")}
+            {prova("Mesi attivo", monthsActive, setMonthsActive, "numeric")}
+            {prova("Qualità lead", qualityScore, setQualityScore, "numeric")}
+            {prova("Errori dati (%)", errorRate, setErrorRate, "decimal")}
+            {prova("Vendite mese", volume, setVolume, "numeric")}
+            <Campo etichetta="Anomalia"><Scelta etichetta="Anomalia" valore={hasFraud} onCambia={setHasFraud} opzioni={[["no", "No"], ["yes", "Sì"]]} /></Campo>
+          </div>
+          <Valori className="border-t pt-3" voci={[
+            { nome: "Commissione base", valore: formatCurrency(simulation.baseAmount) },
+            { nome: "Commissione finale", valore: formatCurrency(simulation.finalAmount), tono: simulation.blocked ? "critico" : "neutro" },
+          ]} />
+          {simulation.adjustments.length > 0
+            ? <Avviso critico={simulation.blocked}>{simulation.adjustments.join(" · ")}</Avviso>
+            : <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><CheckCircle2 aria-hidden="true" className="size-4" />Nessuna rettifica applicata dalle regole.</p>}
+        </Riquadro>
       </div>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(360px,0.85fr)]">
-        <Card>
-          <CardHeader className="space-y-3">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base flex items-center gap-2">
-                <SlidersHorizontal className="h-5 w-5" />
-                Regole commissioni salvabili
-              </CardTitle>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPolicy(DEFAULT_REFERRAL_COMMISSION_POLICY)}
-                  disabled={policyIsDefault || savePolicyMutation.isPending}
-                >
-                  <RotateCcw className="mr-1.5 h-4 w-4" />
-                  Reset
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => savePolicyMutation.mutate(policy)}
-                  disabled={savePolicyMutation.isPending || policyLoading}
-                >
-                  <Save className="mr-1.5 h-4 w-4" />
-                  Salva regole
-                </Button>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label>Finestra attribuzione (giorni)</Label>
-                <Input
-                  value={policy.attributionWindowDays}
-                  onChange={(event) => updateNumericPolicy("attributionWindowDays", event.target.value)}
-                  inputMode="numeric"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Clawback (giorni)</Label>
-                <Input
-                  value={policy.clawbackDays}
-                  onChange={(event) => updateNumericPolicy("clawbackDays", event.target.value)}
-                  inputMode="numeric"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Soglia payout</Label>
-                <Input
-                  value={policy.minPayoutAmount}
-                  onChange={(event) => updateNumericPolicy("minPayoutAmount", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Soglia qualita lead</Label>
-                <Input
-                  value={policy.qualityThreshold}
-                  onChange={(event) => updateNumericPolicy("qualityThreshold", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Penalita qualita %</Label>
-                <Input
-                  value={policy.qualityPenaltyPct}
-                  onChange={(event) => updateNumericPolicy("qualityPenaltyPct", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Soglia errori %</Label>
-                <Input
-                  value={policy.errorThresholdPct}
-                  onChange={(event) => updateNumericPolicy("errorThresholdPct", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Penalita errori %</Label>
-                <Input
-                  value={policy.errorPenaltyPct}
-                  onChange={(event) => updateNumericPolicy("errorPenaltyPct", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Bonus da vendite</Label>
-                <Input
-                  value={policy.volumeBonusMinDeals}
-                  onChange={(event) => updateNumericPolicy("volumeBonusMinDeals", event.target.value)}
-                  inputMode="numeric"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Bonus volume %</Label>
-                <Input
-                  value={policy.volumeBonusPct}
-                  onChange={(event) => updateNumericPolicy("volumeBonusPct", event.target.value)}
-                  inputMode="decimal"
-                />
-              </div>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label>Frode/anomalie</Label>
-                <Select value={policy.autoBlockFraud ? "yes" : "no"} onValueChange={(value) => updateBooleanPolicy("autoBlockFraud", value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yes">Blocca payout</SelectItem>
-                    <SelectItem value="no">Solo avviso</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Termini partner</Label>
-                <Select value={policy.requireAcceptedTerms ? "yes" : "no"} onValueChange={(value) => updateBooleanPolicy("requireAcceptedTerms", value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yes">Obbligatori</SelectItem>
-                    <SelectItem value="no">Non obbligatori</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Dati pagamento</Label>
-                <Select value={policy.requirePayoutDetails ? "yes" : "no"} onValueChange={(value) => updateBooleanPolicy("requirePayoutDetails", value)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="yes">Obbligatori</SelectItem>
-                    <SelectItem value="no">Non obbligatori</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Calculator className="h-5 w-5" />
-              Simulatore policy
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-1.5">
-              <Label>Partner</Label>
-              <Select value={selectedReferrer?.id || ""} onValueChange={setReferrerId}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleziona partner" />
-                </SelectTrigger>
-                <SelectContent>
-                  {referrers.map((referrer) => (
-                    <SelectItem key={referrer.id} value={referrer.id}>{referrer.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>MRR cliente</Label>
-                <Input value={mrr} onChange={(event) => setMrr(event.target.value)} inputMode="decimal" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Mesi attivo</Label>
-                <Input value={monthsActive} onChange={(event) => setMonthsActive(event.target.value)} inputMode="numeric" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Qualita lead</Label>
-                <Input value={qualityScore} onChange={(event) => setQualityScore(event.target.value)} inputMode="numeric" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Errori dati %</Label>
-                <Input value={errorRate} onChange={(event) => setErrorRate(event.target.value)} inputMode="decimal" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Vendite mese</Label>
-                <Input value={volume} onChange={(event) => setVolume(event.target.value)} inputMode="numeric" />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Anomalia</Label>
-                <Select value={hasFraud} onValueChange={setHasFraud}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="no">No</SelectItem>
-                    <SelectItem value="yes">Si</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border p-4">
-                <p className="text-xs text-muted-foreground">Commissione base</p>
-                <p className="text-2xl font-bold">{formatCurrency(simulation.baseAmount)}</p>
-              </div>
-              <div className="rounded-lg border p-4">
-                <p className="text-xs text-muted-foreground">Commissione finale</p>
-                <p className="text-2xl font-bold">{formatCurrency(simulation.finalAmount)}</p>
-              </div>
-            </div>
-
-            {simulation.adjustments.length > 0 ? (
-              <Alert variant={simulation.blocked ? "destructive" : "default"}>
-                <SlidersHorizontal className="h-4 w-4" />
-                <AlertDescription>
-                  {simulation.adjustments.join(" · ")}
-                </AlertDescription>
-              </Alert>
-            ) : (
-              <Alert>
-                <CheckCircle2 className="h-4 w-4" />
-                <AlertDescription>Nessuna rettifica applicata dalla policy.</AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Controllo ciclo payout</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 md:grid-cols-3">
-          <div className="rounded-lg border p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Ledger pending</span>
-              <Badge variant={pendingLedger.length > 0 ? "outline" : "secondary"}>{pendingLedger.length}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatCurrency(pendingLedger.reduce((sum, row) => sum + Number(row.commission_amount || 0), 0))}
-            </p>
-          </div>
-          <div className="rounded-lg border p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Payout aperti</span>
-              <Badge variant={openPayouts.length > 0 ? "outline" : "secondary"}>{openPayouts.length}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {formatCurrency(openPayouts.reduce((sum, row) => sum + Number(row.amount || 0), 0))}
-            </p>
-          </div>
-          <div className="rounded-lg border p-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-medium">Frode log</span>
-              <Badge variant={fraudLogs.length > 0 ? "destructive" : "secondary"}>{fraudLogs.length}</Badge>
-            </div>
-            <p className="mt-1 text-xs text-muted-foreground">Le anomalie bloccano il simulatore se il blocco auto e' attivo.</p>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

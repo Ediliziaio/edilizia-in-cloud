@@ -1,4 +1,4 @@
-import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, MenuAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
@@ -70,7 +70,6 @@ import {
   SlidersHorizontal,
   Eye,
   Download,
-  MoreHorizontal,
   X,
   CheckCircle2,
   Search,
@@ -104,12 +103,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -1764,105 +1759,52 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
         onCambia: (id) => cambiaScheda(id as SchedaCalendario),
       }}
       azioni={<>
-          {/* Secondary actions dropdown. Mobile no: l'export iCal e la sync
-              manuale restano al computer, i livelli si aprono dai filtri. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="outline"
-                size="icon"
-                className="h-8 w-8 max-sm:hidden"
-                aria-label={tr("Altre azioni del calendario")}
-              >
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => void aggiornaCalendario()} disabled={refreshingCalendar || permissions.isLoading} className="gap-2">
-                <RefreshCw className={cn("h-4 w-4", refreshingCalendar && "animate-spin")} />
-                {tr("Aggiorna calendario")}
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/azienda/attivita" className="gap-2">
-                  <CalendarDays className="h-4 w-4" />
-                  {tr("La mia agenda")}
-                </Link>
-              </DropdownMenuItem>
-              {permissions.canViewEmployees && (
-                <DropdownMenuItem asChild>
-                  <Link to="/azienda/manodopera" className="gap-2">
-                    <Users className="h-4 w-4" />
-                    {tr("Squadre e mezzi")}
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem
-                onClick={() =>
-                  isMobile
-                    ? setMobileLayerOpen(true)
-                    : setLayerPanelOpen(!layerPanelOpen)
+          {/* Da telefono niente export iCal né sync manuale: restano al computer. */}
+          <MenuAltre etichetta={tr("Altre azioni del calendario")} voci={[
+            { etichetta: tr("Aggiorna calendario"), icona: RefreshCw, onSelect: () => void aggiornaCalendario(), disabled: refreshingCalendar || permissions.isLoading },
+            { etichetta: tr("La mia agenda"), icona: CalendarDays, href: "/azienda/attivita" },
+            permissions.canViewEmployees && { etichetta: tr("Squadre e mezzi"), icona: Users, href: "/azienda/manodopera" },
+            { etichetta: tr("Fonti e risorse"), icona: Eye, onSelect: () => setMobileLayerOpen(true), classe: "md:hidden" },
+            isGoogleConnected && {
+              etichetta: tr("Sync Google Calendar"), icona: RefreshCw, disabled: syncing || permissions.solaLettura, soloComputer: true,
+              onSelect: async () => {
+                setSyncing(true);
+                try {
+                  const result = await pullBusySlots();
+                  queryClient.invalidateQueries({
+                    queryKey: ["gcal-busy-slots"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["gcal-synced-ids"],
+                  });
+                  queryClient.invalidateQueries({
+                    queryKey: ["appointments"],
+                  });
+                  const pulled =
+                    typeof result === "object" &&
+                    result !== null &&
+                    "pulled" in result
+                      ? Number((result as { pulled?: unknown }).pulled ?? 0)
+                      : 0;
+                  toast.success(tr("Sincronizzazione completata"), {
+                    description: tr("{n} eventi importati", { n: pulled }),
+                  });
+                } catch {
+                  toast.error(tr("Errore sincronizzazione Google Calendar"));
+                } finally {
+                  setSyncing(false);
                 }
-                className="gap-2 md:hidden"
-              >
-                <Eye className="h-4 w-4" />
-                {tr("Fonti e risorse")}
-              </DropdownMenuItem>
-              {isGoogleConnected && (
-                <DropdownMenuItem
-                  disabled={syncing || permissions.solaLettura}
-                  onSelect={async () => {
-                    setSyncing(true);
-                    try {
-                      const result = await pullBusySlots();
-                      queryClient.invalidateQueries({
-                        queryKey: ["gcal-busy-slots"],
-                      });
-                      queryClient.invalidateQueries({
-                        queryKey: ["gcal-synced-ids"],
-                      });
-                      queryClient.invalidateQueries({
-                        queryKey: ["appointments"],
-                      });
-                      const pulled =
-                        typeof result === "object" &&
-                        result !== null &&
-                        "pulled" in result
-                          ? Number((result as { pulled?: unknown }).pulled ?? 0)
-                          : 0;
-                      toast.success(tr("Sincronizzazione completata"), {
-                        description: tr("{n} eventi importati", { n: pulled }),
-                      });
-                    } catch {
-                      toast.error(tr("Errore sincronizzazione Google Calendar"));
-                    } finally {
-                      setSyncing(false);
-                    }
-                  }}
-                  className="gap-2"
-                >
-                  <RefreshCw
-                    className={cn("h-4 w-4", syncing && "animate-spin")}
-                  />
-                  {tr("Sync Google Calendar")}
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem
-                onClick={() =>
-                  exportAppointmentsIcal(filteredAppointments, scheduledOrders)
-                }
-                className="gap-2"
-              >
-                <Download className="h-4 w-4" />
-                {tr("Esporta iCal")}
-              </DropdownMenuItem>
-              {collegati.length > 0 && <DropdownMenuSeparator />}
-              {collegati.map((nome) => (
-                <DropdownMenuLabel key={nome} className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {nome}
-                </DropdownMenuLabel>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              },
+            },
+            { etichetta: tr("Esporta iCal"), icona: Download, onSelect: () => exportAppointmentsIcal(filteredAppointments, scheduledOrders), soloComputer: true },
+          ]}>
+            {collegati.length > 0 && <DropdownMenuSeparator />}
+            {collegati.map((nome) => (
+              <DropdownMenuLabel key={nome} className="flex items-center gap-2 text-xs font-normal text-muted-foreground">
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> {nome}
+              </DropdownMenuLabel>
+            ))}
+          </MenuAltre>
       </>}
       // In sola lettura il calendario si consulta: la policy su appointments rifiuta le scritture.
       nuovo={{

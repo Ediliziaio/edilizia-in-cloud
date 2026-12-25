@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import { useContabilitaGeneraleAttiva } from "@/components/contabilita/ContabilitaInCasa";
 import { UniformSelect } from "@/components/ui/uniform-select";
 /**
@@ -624,7 +625,7 @@ export default function SettingsCostCategories() {
               </Button>
             </div>
           ) : (
-            <Table className="block md:table">
+            <TabellaASchede come={Table} className="block md:table">
               <TableHeader className="hidden md:table-header-group">
                 <TableRow>
                   <TableHead>{t("Nome")}</TableHead>
@@ -726,7 +727,7 @@ export default function SettingsCostCategories() {
                   );
                 })}
               </TableBody>
-            </Table>
+            </TabellaASchede>
           )}
         </CardContent>
       </Card>

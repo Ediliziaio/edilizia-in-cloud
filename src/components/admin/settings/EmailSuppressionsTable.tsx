@@ -26,10 +26,15 @@ import { useDebounce } from "@/hooks/useDebounce";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { toast } from "sonner";
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -51,13 +56,10 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import {
-  Search,
   Trash2,
   AlertTriangle,
   Loader2,
   Ban,
-  Globe,
-  Building2,
   Download,
   RefreshCw,
 } from "lucide-react";
@@ -90,14 +92,8 @@ interface SuppressionRow {
 
 const REASON_LABEL: Record<SuppressionReason, string> = MOTIVO_ETICHETTA;
 
-const REASON_VARIANT: Record<SuppressionReason, "default" | "destructive" | "secondary" | "outline"> = {
-  hard_bounce:     "destructive",
-  spam_complaint:  "destructive",
-  unsubscribe:     "secondary",
-  manual:          "outline",
-  invalid:         "outline",
-  legal:           "destructive",
-};
+/** I motivi gravi: l'indirizzo non esiste, ci ha segnalati o c'è di mezzo la legge. */
+const MOTIVI_GRAVI = new Set<SuppressionReason>(["hard_bounce", "spam_complaint", "legal"]);
 
 type ReasonFilter = "all" | SuppressionReason;
 /** «outreach» = le righe che il motore dell'outreach legge: quelle della piattaforma e quelle globali. */
@@ -306,119 +302,75 @@ export function EmailSuppressionsTable({ aziendaOutreach }: { aziendaOutreach?: 
   const spam = kpiQuery.data?.spam ?? 0;
   const unsubscribe = kpiQuery.data?.unsubscribe ?? 0;
 
+  const cambia = <T,>(scrivi: (v: T) => void) => (v: T) => { scrivi(v); setPage(0); };
+  const cambiaMotivo = cambia(setReasonFilter);
+  const filtraMotivo = (r: SuppressionReason) => () => cambiaMotivo(reasonFilter === r ? "all" : r);
+
   return (
-    <div className="space-y-4">
-      {/* Conteggi per motivo, in una riga: nell'ambito scelto. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-xs">
-        <span><strong className="text-base tabular-nums">{totalSuppressed.toLocaleString("it-IT")}</strong> <span className="text-muted-foreground">bloccati</span></span>
-        <span className={hardBounce > 0 ? "text-destructive" : "text-muted-foreground"}><strong className="tabular-nums">{hardBounce.toLocaleString("it-IT")}</strong> rimbalzi</span>
-        <span className={spam > 0 ? "text-destructive" : "text-muted-foreground"}><strong className="tabular-nums">{spam.toLocaleString("it-IT")}</strong> segnalazioni spam</span>
-        <span className="text-muted-foreground"><strong className="tabular-nums text-foreground">{unsubscribe.toLocaleString("it-IT")}</strong> disiscritti</span>
-        {kpiQuery.isFetching && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label="Aggiornamento…" />}
-      </div>
+    <div className="space-y-3">
+      {/* Conteggi per motivo nell'ambito scelto; un clic filtra l'elenco. */}
+      <NumeriPagina titolo="Indirizzi bloccati" icona={Ban} inAttesa={kpiQuery.isLoading} errore={kpiQuery.isError} numeri={[
+        { nome: "Bloccati", valore: totalSuppressed.toLocaleString("it-IT") },
+        { nome: "Rimbalzi", valore: hardBounce.toLocaleString("it-IT"), tono: hardBounce > 0 ? "critico" : undefined, onClick: filtraMotivo("hard_bounce"), attivo: reasonFilter === "hard_bounce" },
+        { nome: "Segnalazioni spam", valore: spam.toLocaleString("it-IT"), tono: spam > 0 ? "critico" : undefined, onClick: filtraMotivo("spam_complaint"), attivo: reasonFilter === "spam_complaint" },
+        { nome: "Disiscritti", valore: unsubscribe.toLocaleString("it-IT"), onClick: filtraMotivo("unsubscribe"), attivo: reasonFilter === "unsubscribe" },
+      ]} />
 
-    <Card>
-      <CardHeader className="p-4 pb-2">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Ban className="h-4 w-4" />
-          Indirizzi bloccati
-        </CardTitle>
-        <CardDescription>
-          {aziendaOutreach
-            ? "Chi l'outreach non contatta più: rimbalzi, disiscritti, segnalazioni e blocchi a mano, dell'outreach e globali. Le disiscrizioni dalle email di un'azienda cliente valgono solo per lei."
-            : "Indirizzi bloccati dall'invio: rimbalzi e segnalazioni spam sono globali, le disiscrizioni valgono per l'azienda. Togliere una voce sblocca subito il destinatario."}
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 p-4 pt-0">
-        {/* Toolbar filtri */}
-        <div className="flex flex-col sm:flex-row gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Cerca un'email o un @dominio…"
-              value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-              className="h-9 pl-8"
-            />
-          </div>
+      <p className="text-xs text-muted-foreground">
+        {aziendaOutreach
+          ? "Chi l'outreach non contatta più: rimbalzi, disiscritti, segnalazioni e blocchi a mano, dell'outreach e globali. Le disiscrizioni dalle email di un'azienda cliente valgono solo per lei."
+          : "Indirizzi bloccati dall'invio: rimbalzi e segnalazioni spam sono globali, le disiscrizioni valgono per l'azienda. Togliere una voce sblocca subito il destinatario."}
+      </p>
 
-          <Select
-            value={reasonFilter}
-            onValueChange={(v) => { setReasonFilter(v as ReasonFilter); setPage(0); }}
-          >
-            <SelectTrigger className="h-9 w-full sm:w-[180px]" aria-label="Motivo">
-              <SelectValue placeholder="Motivo" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Tutti i motivi</SelectItem>
-              {(Object.keys(REASON_LABEL) as SuppressionReason[]).map((r) => (
-                <SelectItem key={r} value={r}>{REASON_LABEL[r]}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={scopeFilter}
-            onValueChange={(v) => { setScopeFilter(v as ScopeFilter); setPage(0); }}
-          >
-            <SelectTrigger className="h-9 w-full sm:w-[180px]" aria-label="Ambito">
-              <SelectValue placeholder="Ambito" />
-            </SelectTrigger>
-            <SelectContent>
-              {aziendaOutreach && <SelectItem value="outreach">Outreach</SelectItem>}
-              <SelectItem value="global">Globali</SelectItem>
-              <SelectItem value="company">Per azienda</SelectItem>
-              <SelectItem value="all">Tutti</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        {/* Counter + Export */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-xs text-muted-foreground">
-            {filteredCount.toLocaleString("it-IT")} risultati
-            {filteredCount !== totalSuppressed && (
-              <> (di {totalSuppressed.toLocaleString("it-IT")} totali)</>
-            )}
+      <BarraElenco label="Cerca e filtra gli indirizzi bloccati" classeFiltri={FILTRI_A_CAPO}
+        destra={<>
+          {query.isFetching && <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label="Aggiornamento…" />}
+          <span className="text-xs tabular-nums text-muted-foreground">
+            {filteredCount.toLocaleString("it-IT")}{filteredCount !== totalSuppressed && ` di ${totalSuppressed.toLocaleString("it-IT")}`} risultati
           </span>
-          {query.isFetching && (
-            <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" aria-label="Aggiornamento…" />
-          )}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={filteredCount === 0 || exporting}
-            className="ml-auto hidden h-8 sm:inline-flex"
-          >
-            {exporting ? (
-              <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5 mr-1.5" />
-            )}
-            Esporta CSV
+          <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportCsv} disabled={filteredCount === 0 || exporting}>
+            {exporting ? <Loader2 className="animate-spin" /> : <Download />}Esporta CSV
           </Button>
-        </div>
+        </>}>
+        <CampoRicerca rigaIntera etichetta="Cerca un'email o un @dominio…" valore={search} onCambia={cambia(setSearch)} />
+        <Select value={reasonFilter} onValueChange={(v) => cambiaMotivo(v as ReasonFilter)}>
+          <SelectTrigger aria-label="Motivo" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Motivo" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti i motivi</SelectItem>
+            {(Object.keys(REASON_LABEL) as SuppressionReason[]).map((r) => (
+              <SelectItem key={r} value={r}>{REASON_LABEL[r]}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={scopeFilter} onValueChange={(v) => cambia(setScopeFilter)(v as ScopeFilter)}>
+          <SelectTrigger aria-label="Ambito" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Ambito" /></SelectTrigger>
+          <SelectContent>
+            {aziendaOutreach && <SelectItem value="outreach">Outreach</SelectItem>}
+            <SelectItem value="global">Globali</SelectItem>
+            <SelectItem value="company">Per azienda</SelectItem>
+            <SelectItem value="all">Tutti gli ambiti</SelectItem>
+          </SelectContent>
+        </Select>
+      </BarraElenco>
 
-        {/* Table */}
-        {pageRows.length === 0 ? (
-          <div className="text-center py-12 text-sm text-muted-foreground">
-            Nessuna soppressione trovata con i filtri correnti.
-          </div>
-        ) : (
-          <div className="overflow-x-auto border rounded-md">
-            <table className="w-full text-sm">
-              <thead className="bg-muted/40">
-                <tr className="text-left text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <th className="py-1.5 px-3">Email</th>
-                  <th className="py-1.5 px-3">Motivo</th>
-                  <th className="py-1.5 px-3 max-sm:hidden">Ambito</th>
-                  <th className="py-1.5 px-3 max-sm:hidden">Origine</th>
-                  <th className="py-1.5 px-3">Data</th>
-                  <th className="py-1.5 px-3 text-right"><span className="sr-only">Azioni</span></th>
-                </tr>
-              </thead>
-              <tbody>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {pageRows.length === 0 ? (
+            <StatoVuoto icona={Ban} titolo="Nessuna soppressione trovata con i filtri correnti." />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Email</TableHead>
+                  <TableHead>Motivo</TableHead>
+                  <TableHead>Ambito</TableHead>
+                  <TableHead>Note</TableHead>
+                  <TableHead>Origine</TableHead>
+                  <TableHead>Data</TableHead>
+                  <TableHead><span className="sr-only">Azioni</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {pageRows.map((r) => (
                   <SuppressionRowView
                     key={r.id}
@@ -428,39 +380,21 @@ export function EmailSuppressionsTable({ aziendaOutreach }: { aziendaOutreach?: 
                     isDeleting={deleteMutation.isPending && deleteMutation.variables?.id === r.id}
                   />
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
-        {/* Paginazione */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">
-              Pagina {safePage + 1} di {totalPages}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                disabled={safePage === 0}
-              >
-                Precedente
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
-                disabled={safePage >= totalPages - 1}
-              >
-                Successiva
-              </Button>
-            </div>
+      {totalPages > 1 && (
+        <div className="flex items-center justify-between text-xs">
+          <span className="text-muted-foreground">Pagina {safePage + 1} di {totalPages}</span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={safePage === 0}>Precedente</Button>
+            <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))} disabled={safePage >= totalPages - 1}>Successiva</Button>
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </div>
+      )}
     </div>
   );
 }
@@ -482,40 +416,16 @@ function SuppressionRowView({
   const isOutreach = !!aziendaOutreach && row.company_id === aziendaOutreach;
 
   return (
-    <tr className="border-t hover:bg-muted/20">
-      <td className="py-1.5 px-3 font-mono text-xs max-w-[160px] sm:max-w-[300px]">
-        <span className="block truncate" title={row.email}>{row.email}</span>
-        {row.notes && (
-          <span className="block truncate font-sans text-[11px] text-muted-foreground" title={row.notes}>{row.notes}</span>
-        )}
-      </td>
-      <td className="py-1.5 px-3">
-        <Badge variant={REASON_VARIANT[row.reason]} className="text-xs font-normal">
-          {REASON_LABEL[row.reason]}
-        </Badge>
-      </td>
-      <td className="py-1.5 px-3 max-sm:hidden">
-        {isOutreach ? (
-          <span className="text-xs text-foreground">Outreach</span>
-        ) : isGlobal ? (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Globe className="h-3 w-3" />
-            Globale
-          </div>
-        ) : (
-          <div className="flex items-center gap-1.5 text-xs">
-            <Building2 className="h-3 w-3 text-muted-foreground" />
-            <span className="truncate max-w-[160px]">
-              {row.companies?.name ?? row.company_id}
-            </span>
-          </div>
-        )}
-      </td>
-      <td className="py-1.5 px-3 text-xs text-muted-foreground max-sm:hidden">
-        {row.source_provider ?? "—"}
-      </td>
-      <td className="whitespace-nowrap py-1.5 px-3 text-xs tabular-nums">{dateFormatted}</td>
-      <td className="py-1.5 px-3 text-right">
+    <TableRow className="whitespace-nowrap">
+      <TableCell className="max-w-64 truncate font-medium" title={row.email}>{row.email}</TableCell>
+      <TableCell className={cn(MOTIVI_GRAVI.has(row.reason) && "text-destructive")}>{REASON_LABEL[row.reason]}</TableCell>
+      <TableCell className="max-w-48 truncate text-muted-foreground" title={row.companies?.name ?? undefined}>
+        {isOutreach ? "Outreach" : isGlobal ? "Globale" : row.companies?.name ?? row.company_id}
+      </TableCell>
+      <TableCell className="max-w-72 truncate text-muted-foreground" title={row.notes ?? undefined}>{row.notes || "—"}</TableCell>
+      <TableCell className="text-muted-foreground">{row.source_provider ?? "—"}</TableCell>
+      <TableCell className="tabular-nums text-muted-foreground">{dateFormatted}</TableCell>
+      <TableCell className="py-1 text-right">
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button
@@ -551,7 +461,7 @@ function SuppressionRowView({
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-      </td>
-    </tr>
+      </TableCell>
+    </TableRow>
   );
 }

@@ -1,28 +1,13 @@
 import { isCompanyMemberInactive } from "@/lib/companyAdminState";
-import { useState, useMemo } from "react";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { useState, useMemo, type ReactNode } from "react";
 import { escapeCsvCell } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem,
-  DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Shield, UserCheck, TrendingUp, HardHat, Plus, Loader2, KeyRound,
-  Search, MoreHorizontal, Trash2, Key, Users, UserX, Clock, RefreshCw,
-  Download, Mail, Phone, Filter, Wallet,
-} from "lucide-react";
+import { Shield, Plus, Loader2, KeyRound, Search, MoreHorizontal, Trash2, Key, Users, RefreshCw, Download } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { formatCurrency } from "@/lib/formatters";
 import { PERMISSION_LABELS, commissionTypeLabels } from "@/lib/adminConstants";
@@ -30,6 +15,13 @@ import type { StaffPermissions } from "@/components/users/PermissionsDialog";
 import { DEFAULT_PERMISSIONS } from "@/components/users/permissionsDefaults";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Riquadro, TabellaScheda, type ColonnaScheda } from "./Riquadro";
+
+type Filtro = "tutti" | "inattivi" | "senza-login" | "entrambi";
 
 interface PersonFields {
   id: string;
@@ -91,46 +83,20 @@ function getActivePermissions(permissions?: Partial<StaffPermissions> | null) {
     .map(([, label]) => label);
 }
 
-function LastAccessBadge({ lastLoginAt }: { lastLoginAt?: string | null }) {
-  if (!lastLoginAt)
-    return (
-      <Badge variant="secondary" className="text-xs gap-1">
-        <Clock className="h-3 w-3" />Mai
-      </Badge>
-    );
-  const days = differenceInDays(new Date(), new Date(lastLoginAt));
-  if (days <= 3)
-    return (
-      <Badge variant="default" className="bg-emerald-600 text-xs gap-1">
-        <Clock className="h-3 w-3" />
-        {days === 0 ? "Oggi" : `${days}gg fa`}
-      </Badge>
-    );
-  if (days <= 14)
-    return (
-      <Badge variant="outline" className="border-amber-500/30 text-amber-600 text-xs gap-1">
-        <Clock className="h-3 w-3" />
-        {days}gg fa
-      </Badge>
-    );
+/** Verde se è entrato da poco, arancio dopo due settimane: gli altri in grigio. */
+function UltimoAccesso({ quando }: { quando?: string | null }) {
+  if (!quando) return <span className="text-muted-foreground">Mai</span>;
+  const giorni = differenceInDays(new Date(), new Date(quando));
   return (
-    <Badge variant="outline" className="border-destructive/30 text-destructive text-xs gap-1">
-      <Clock className="h-3 w-3" />
-      {days}gg fa
-    </Badge>
+    <span className={cn(giorni <= 3 ? "text-emerald-700 dark:text-emerald-400" : giorni <= 14 ? "text-muted-foreground" : "font-medium text-orange-700 dark:text-orange-300")}>
+      {giorni === 0 ? "Oggi" : `${giorni} gg fa`}
+    </span>
   );
 }
 
 function getDisplayName(member: PersonFields): string {
   const name = `${member.first_name || ""} ${member.last_name || ""}`.trim();
   return name || member.email || "Senza nome";
-}
-
-function getInitials(member: PersonFields): string {
-  const source = getDisplayName(member);
-  const parts = source.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  return source.slice(0, 2).toUpperCase();
 }
 
 function formatDate(value?: string | null): string {
@@ -153,33 +119,57 @@ function isInactive(member: PersonFields, daysThreshold = 30): boolean {
   return isCompanyMemberInactive(member, daysThreshold);
 }
 
-/** Email cliccabile mailto */
+const VUOTO = <span className="text-muted-foreground">—</span>;
+
 function EmailLink({ email }: { email?: string | null }) {
-  if (!email) return <span className="text-muted-foreground">—</span>;
+  return email ? <a href={`mailto:${email}`} className="text-muted-foreground hover:text-foreground hover:underline">{email}</a> : VUOTO;
+}
+
+function PhoneLink({ phone }: { phone?: string | null }) {
+  return phone ? <a href={`tel:${phone.replace(/\s/g, "")}`} className="tabular-nums text-muted-foreground hover:text-foreground hover:underline">{phone}</a> : VUOTO;
+}
+
+const accountLogin = (m: PersonFields) => (m.user_id ? <span className="text-emerald-700 dark:text-emerald-400">Attivo</span> : <span className="text-muted-foreground">No account</span>);
+const statoPersona = (m: { is_active?: boolean | null }) => (m.is_active ? "Attivo" : <span className="text-destructive">Inattivo</span>);
+const provvigione = (m: SalespersonMember) => (m.commission_type === "fixed_per_order" ? formatCurrency(m.commission_value) : `${m.commission_value.toLocaleString("it-IT")}%`);
+/** «% sul venduto» senza il %, che sta già accanto al numero. */
+const calcolo = (m: SalespersonMember) => (commissionTypeLabels[m.commission_type] || m.commission_type).replace(/^% /, "");
+
+/** Un gruppo di persone: titolo col numero, «Aggiungi» e la tabella. */
+function Gruppo<T extends PersonFields>({ titolo, vuoto, nessuno, filtrato, righe, colonne, telefono, onAggiungi }: {
+  titolo: string; vuoto: string; nessuno: string; filtrato: boolean; righe: T[]; colonne: ColonnaScheda<T>[];
+  /** Sul telefono, dopo nome e azioni: i dati propri del gruppo. */ telefono: (m: T) => ReactNode;
+  onAggiungi?: () => void;
+}) {
+  const azioni = colonne[colonne.length - 1];
   return (
-    <a
-      href={`mailto:${email}`}
-      className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 max-w-[220px]"
-    >
-      <Mail className="h-3 w-3 shrink-0" />
-      <span className="truncate">{email}</span>
-    </a>
+    <Riquadro titolo={titolo} nota={righe.length} destra={onAggiungi && (
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={onAggiungi} aria-label={`Aggiungi: ${titolo}`}><Plus />Aggiungi</Button>
+    )}>
+      {righe.length === 0 ? (
+        <p className="px-3 py-3 text-sm text-muted-foreground">{filtrato ? nessuno : vuoto}</p>
+      ) : (
+        <TabellaScheda colonne={colonne} righe={righe} chiave={(m) => m.id} telefono={(m) => (
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-medium">{getDisplayName(m)}</p>
+              <p className="truncate text-xs"><EmailLink email={m.email} /></p>
+              <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">{m.phone && <span><PhoneLink phone={m.phone} /></span>}{telefono(m)}</div>
+            </div>
+            {azioni.nome === AZIONI && azioni.cella(m)}
+          </div>
+        )} />
+      )}
+    </Riquadro>
   );
 }
 
-/** Phone cliccabile tel: */
-function PhoneLink({ phone }: { phone?: string | null }) {
-  if (!phone) return <span className="text-muted-foreground">—</span>;
-  return (
-    <a
-      href={`tel:${phone.replace(/\s/g, "")}`}
-      className="text-muted-foreground hover:text-primary inline-flex items-center gap-1"
-    >
-      <Phone className="h-3 w-3 shrink-0" />
-      <span>{phone}</span>
-    </a>
-  );
-}
+const AZIONI = "Azioni";
+const nome: ColonnaScheda<PersonFields> = { nome: "Nome", cella: getDisplayName, classe: "max-w-[9rem] truncate font-medium xl:max-w-[14rem]", title: getDisplayName };
+const email: ColonnaScheda<PersonFields> = { nome: "Email", cella: (m) => <EmailLink email={m.email} />, classe: "max-w-[7rem] truncate xl:max-w-[18rem]", title: (m) => m.email ?? undefined };
+const telefono: ColonnaScheda<PersonFields> = { nome: "Telefono", cella: (m) => <PhoneLink phone={m.phone} /> };
+const accesso: ColonnaScheda<PersonFields> = { nome: "Ultimo accesso", cella: (m) => <UltimoAccesso quando={m.last_login_at} /> };
+const creato: ColonnaScheda<PersonFields> = { nome: "Creato il", cella: (m) => formatDate(m.created_at), destra: true };
 
 /** CSV escape RFC 4180 + anti formula-injection (separatore ,) */
 function csvEscape(v: string | number | null | undefined): string {
@@ -194,8 +184,7 @@ export function CompanyTeamTab({
   isRefreshing, onRefresh,
 }: CompanyTeamTabProps) {
   const [search, setSearch] = useState("");
-  const [showOnlyInactive, setShowOnlyInactive] = useState(false);
-  const [showOnlyNoAccount, setShowOnlyNoAccount] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>("tutti");
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
 
   const filtered = useMemo(() => {
@@ -203,8 +192,8 @@ export function CompanyTeamTab({
     const applyFilters = <T extends PersonFields>(rows: T[]): T[] => {
       return rows.filter((m) => {
         if (!matchesSearch(m, search)) return false;
-        if (showOnlyInactive && !isInactive(m)) return false;
-        if (showOnlyNoAccount && !!m.user_id) return false;
+        if (filtro !== "tutti" && filtro !== "senza-login" && !isInactive(m)) return false;
+        if (filtro !== "tutti" && filtro !== "inattivi" && !!m.user_id) return false;
         return true;
       });
     };
@@ -214,7 +203,7 @@ export function CompanyTeamTab({
       salespeople: applyFilters(teamData.salespeople),
       employees: applyFilters(teamData.employees),
     };
-  }, [teamData, search, showOnlyInactive, showOnlyNoAccount]);
+  }, [teamData, search, filtro]);
 
   // === KPI compute ===
   const kpi = useMemo(() => {
@@ -368,733 +357,121 @@ export function CompanyTeamTab({
     toast.success(`Esportate ${rows.length} persone`);
   };
 
-  const hasActiveFilters = !!search || showOnlyInactive || showOnlyNoAccount;
+  const hasActiveFilters = !!search || filtro !== "tutti";
+
+  /** Menu ⋯ con reset password ed elimina: solo per chi ha un accesso. */
+  const menu = (m: PersonFields, userId: string | null | undefined) => userId && (onDeleteUser || onResetPassword) && (
+    <MemberActions
+      userId={userId}
+      name={getDisplayName(m)}
+      hasAccount
+      onDelete={onDeleteUser ? () => setDeleteTarget({ id: userId, name: getDisplayName(m) }) : undefined}
+      onResetPassword={onResetPassword}
+    />
+  );
+  const creaAccount = (tipo: "salesperson" | "employee", m: PersonFields) => !m.user_id && m.email && (
+    <Button size="sm" variant="ghost" className={BOTTONE_SECONDARIO} disabled={creatingAccountFor === m.id} onClick={() => onCreateAccount(tipo, m.id, m.email!, getDisplayName(m))}>
+      {creatingAccountFor === m.id ? <Loader2 className="animate-spin" /> : <KeyRound />}Crea Account
+    </Button>
+  );
+  const azioni = <T extends PersonFields>(cella: (m: T) => ReactNode): ColonnaScheda<T> => ({
+    nome: AZIONI, destra: true, classe: "py-0.5", cella: (m) => <div className="flex items-center justify-end gap-1">{cella(m)}</div>,
+  });
 
   return (
-    <div className="space-y-6">
-      {/* === KPI Strip esteso === */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <Card>
-          <CardContent className="p-4 flex items-center gap-2.5">
-            <div className="rounded-lg p-2 bg-primary/10">
-              <Users className="h-4 w-4 text-primary" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Totale
-              </p>
-              <p className="text-xl font-bold leading-tight">{totalTeam}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-2.5">
-            <div className="rounded-lg p-2 bg-emerald-500/10">
-              <UserCheck className="h-4 w-4 text-emerald-600" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Account login
-              </p>
-              <p className="text-xl font-bold leading-tight">{kpi.withAccount}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-2.5">
-            <div
-              className={cn(
-                "rounded-lg p-2",
-                kpi.active7d > 0
-                  ? "bg-blue-500/10"
-                  : "bg-muted",
-              )}
-            >
-              <Clock
-                className={cn(
-                  "h-4 w-4",
-                  kpi.active7d > 0 ? "text-blue-600" : "text-muted-foreground",
-                )}
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Attivi 7gg
-              </p>
-              <p className="text-xl font-bold leading-tight">{kpi.active7d}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-2.5">
-            <div
-              className={cn(
-                "rounded-lg p-2",
-                kpi.inactive30d > 0 ? "bg-amber-500/10" : "bg-muted",
-              )}
-            >
-              <UserX
-                className={cn(
-                  "h-4 w-4",
-                  kpi.inactive30d > 0 ? "text-amber-600" : "text-muted-foreground",
-                )}
-              />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Inattivi &gt;30gg
-              </p>
-              <p className="text-xl font-bold leading-tight">{kpi.inactive30d}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4 flex items-center gap-2.5">
-            <div className="rounded-lg p-2 bg-violet-500/10">
-              <Wallet className="h-4 w-4 text-violet-600" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                Payroll lordo/mese
-              </p>
-              <p className="text-lg font-bold leading-tight">
-                {kpi.totalPayrollGross > 0
-                  ? formatCurrency(kpi.totalPayrollGross)
-                  : "—"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="space-y-3">
+      <NumeriPagina titolo="Persone" icona={Users} numeri={[
+        { nome: "Totale", valore: totalTeam, spiega: "Persone uniche: lo staff interno non include venditori o dipendenti che hanno un account operativo." },
+        { nome: "Account login", valore: kpi.withAccount },
+        { nome: "Attivi 7gg", valore: kpi.active7d },
+        { nome: "Inattivi >30gg", valore: kpi.inactive30d, tono: "attenzione" },
+        { nome: "Lordo dipendenti/mese", valore: kpi.totalPayrollGross > 0 ? formatCurrency(kpi.totalPayrollGross) : "—" },
+      ]} />
 
-      {/* === Toolbar: search + filtri + actions === */}
-      <div className="flex flex-col sm:flex-row gap-2 items-start sm:items-center flex-wrap">
-        <div className="relative w-full sm:w-72">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Cerca per nome o email..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-
-        {/* Filtri toggle */}
-        <Button
-          variant={showOnlyInactive ? "default" : "outline"}
-          size="sm"
-          onClick={() => setShowOnlyInactive((s) => !s)}
-          className="h-9"
-        >
-          <Filter className="h-3.5 w-3.5 mr-1.5" />
-          Solo inattivi (&gt;30gg)
-          {showOnlyInactive && kpi.inactive30d > 0 && (
-            <Badge variant="secondary" className="ml-2 h-4 px-1 text-[10px]">
-              {kpi.inactive30d}
-            </Badge>
-          )}
-        </Button>
-        <Button
-          variant={showOnlyNoAccount ? "default" : "outline"}
-          size="sm"
-          onClick={() => setShowOnlyNoAccount((s) => !s)}
-          className="h-9"
-        >
-          <Filter className="h-3.5 w-3.5 mr-1.5" />
-          Senza login
-          {showOnlyNoAccount && kpi.withoutAccount > 0 && (
-            <Badge variant="secondary" className="ml-2 h-4 px-1 text-[10px]">
-              {kpi.withoutAccount}
-            </Badge>
-          )}
-        </Button>
-
-        {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 text-xs"
-            onClick={() => {
-              setSearch("");
-              setShowOnlyInactive(false);
-              setShowOnlyNoAccount(false);
-            }}
-          >
-            Reset filtri
+      <BarraElenco label="Filtri persone" destra={<>
+        {/* Esportazione solo da computer: sul telefono niente CSV. */}
+        <Button variant="outline" size="sm" onClick={handleExportCsv} disabled={!teamData || totalTeam === 0} className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")}><Download />CSV</Button>
+        {onRefresh && (
+          <Button variant="outline" size="icon" className="h-8 w-8" onClick={onRefresh} disabled={isRefreshing} title="Aggiorna team" aria-label="Aggiorna team">
+            <RefreshCw className={cn("h-3.5 w-3.5", isRefreshing && "animate-spin")} />
           </Button>
         )}
-
-        <div className="flex items-center gap-2 ml-auto">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportCsv}
-            disabled={!teamData || totalTeam === 0}
-            className="h-9 hidden sm:inline-flex"
-          >
-            <Download className="h-3.5 w-3.5 mr-1.5" />
-            CSV
-          </Button>
-          {onRefresh && (
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title="Aggiorna team"
-              className="h-9 w-9"
-            >
-              <RefreshCw className={`h-4 w-4 ${isRefreshing ? "animate-spin" : ""}`} />
-            </Button>
-          )}
+      </>}>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca per nome o email" placeholder="Cerca per nome o email..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-      </div>
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
+          <SelectTrigger aria-label="Accesso delle persone" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="tutti">Tutte le persone</SelectItem>
+            <SelectItem value="inattivi">Solo inattivi (&gt;30gg) · {kpi.inactive30d}</SelectItem>
+            <SelectItem value="senza-login">Senza login · {kpi.withoutAccount}</SelectItem>
+            <SelectItem value="entrambi">Inattivi e senza login</SelectItem>
+          </SelectContent>
+        </Select>
+        {hasActiveFilters && <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => { setSearch(""); setFiltro("tutti"); }}>Reset filtri</Button>}
+      </BarraElenco>
 
-      {/* Composizione team */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Composizione team</CardTitle>
-          <CardDescription>
-            Totale calcolato su persone uniche: lo staff interno non include venditori
-            o dipendenti che hanno un account operativo.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0 pb-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <Badge variant="default" className="bg-emerald-600 hover:bg-emerald-700">
-              {filtered.admins.length} Admin
-            </Badge>
-            <Badge variant="default" className="bg-blue-600 hover:bg-blue-700">
-              {filtered.staff.length} Staff
-            </Badge>
-            <Badge variant="default" className="bg-violet-600 hover:bg-violet-700">
-              {filtered.salespeople.length} Venditori
-            </Badge>
-            <Badge variant="default" className="bg-amber-600 hover:bg-amber-700">
-              {filtered.employees.length} Dipendenti
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+      <Gruppo<PersonFields>
+        titolo="Admin Azienda" vuoto="Nessun admin trovato" nessuno="Nessun admin con i filtri correnti" filtrato={hasActiveFilters}
+        righe={filtered.admins} onAggiungi={onCreateAdmin}
+        telefono={(m) => <UltimoAccesso quando={m.last_login_at} />}
+        colonne={[nome, email, telefono, accesso, creato, ...(onDeleteUser || onResetPassword ? [azioni<PersonFields>((m) => menu(m, m.user_id || m.id))] : [])]}
+      />
 
-      {/* Admin */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-emerald-600" />
-            <CardTitle className="text-base">Admin Azienda</CardTitle>
-            <Badge variant="secondary">
-              {filtered.admins.length}
-            </Badge>
-            {onCreateAdmin && (
-              <Button size="sm" variant="outline" className="ml-auto" onClick={onCreateAdmin}>
-                <Plus className="h-4 w-4 mr-1" /> Aggiungi
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {filtered.admins.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-6">
-              {hasActiveFilters
-                ? "Nessun admin con i filtri correnti"
-                : "Nessun admin trovato"}
-            </p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Telefono</TableHead>
-                  <TableHead>Ultimo Accesso</TableHead>
-                  <TableHead>Creato il</TableHead>
-                  {(onDeleteUser || onResetPassword) && <TableHead className="w-12" />}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.admins.map((admin) => (
-                  <TableRow key={admin.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 text-xs font-bold">
-                          {getInitials(admin)}
-                        </div>
-                        {getDisplayName(admin)}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <EmailLink email={admin.email} />
-                    </TableCell>
-                    <TableCell>
-                      <PhoneLink phone={admin.phone} />
-                    </TableCell>
-                    <TableCell>
-                      <LastAccessBadge lastLoginAt={admin.last_login_at} />
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(admin.created_at)}
-                    </TableCell>
-                    {(onDeleteUser || onResetPassword) && (
-                      <TableCell>
-                        <MemberActions
-                          userId={admin.user_id || admin.id}
-                          name={getDisplayName(admin)}
-                          hasAccount
-                          onDelete={
-                            onDeleteUser
-                              ? () =>
-                                  setDeleteTarget({
-                                    id: admin.user_id || admin.id,
-                                    name: getDisplayName(admin),
-                                  })
-                              : undefined
-                          }
-                          onResetPassword={onResetPassword}
-                        />
-                      </TableCell>
-                    )}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Staff */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <UserCheck className="h-5 w-5 text-blue-600" />
-            <CardTitle className="text-base">Staff</CardTitle>
-            <Badge variant="secondary">{filtered.staff.length}</Badge>
-            <Button size="sm" variant="outline" className="ml-auto" onClick={onCreateStaff}>
-              <Plus className="h-4 w-4 mr-1" /> Aggiungi
+      <Gruppo<StaffMember>
+        titolo="Staff" vuoto="Nessun membro staff" nessuno="Nessun membro staff con i filtri correnti" filtrato={hasActiveFilters}
+        righe={filtered.staff} onAggiungi={onCreateStaff}
+        telefono={(m) => <><UltimoAccesso quando={m.last_login_at} /><span className="line-clamp-2">{getActivePermissions(m.permissions).join(", ") || "Nessun permesso"}</span></>}
+        colonne={[
+          nome, email,
+          {
+            nome: "Permessi", classe: "max-w-[9rem] truncate xl:max-w-[24rem]",
+            title: (m) => getActivePermissions(m.permissions).join(", "),
+            cella: (m) => {
+              const permessi = getActivePermissions(m.permissions);
+              return permessi.length ? <><b className="font-medium tabular-nums">{permessi.length}</b> <span className="text-muted-foreground">· {permessi.join(", ")}</span></> : <span className="text-muted-foreground">Nessun permesso</span>;
+            },
+          },
+          accesso, creato,
+          azioni<StaffMember>((m) => <>
+            <Button size="sm" variant="ghost" className={BOTTONE_SECONDARIO} onClick={() => onEditPermissions({ id: m.id, name: getDisplayName(m), permissions: { ...DEFAULT_PERMISSIONS, ...m.permissions } })}>
+              <Shield />Permessi
             </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {filtered.staff.length === 0 ? (
-            <div className="text-center py-6">
-              <p className="text-sm text-muted-foreground">
-                {hasActiveFilters
-                  ? "Nessun membro staff con i filtri correnti"
-                  : "Nessun membro staff"}
-              </p>
-              {!hasActiveFilters && (
-                <Button
-                  size="sm"
-                  variant="link"
-                  onClick={onCreateStaff}
-                  className="mt-1 text-xs"
-                >
-                  Aggiungi il primo
-                </Button>
-              )}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Permessi</TableHead>
-                  <TableHead>Ultimo Accesso</TableHead>
-                  <TableHead>Creato il</TableHead>
-                  <TableHead>Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.staff.map((member) => {
-                  const perms = getActivePermissions(member.permissions);
-                  const defaultPerms: StaffPermissions = { ...DEFAULT_PERMISSIONS, ...member.permissions };
-                  return (
-                    <TableRow key={member.id}>
-                      <TableCell className="font-medium">
-                        <div className="flex items-center gap-2">
-                          <div className="h-8 w-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 text-xs font-bold">
-                            {getInitials(member)}
-                          </div>
-                          {getDisplayName(member)}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <EmailLink email={member.email} />
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1 max-w-xs">
-                          {perms.length === 0 ? (
-                            <span className="text-sm text-muted-foreground">
-                              Nessun permesso
-                            </span>
-                          ) : perms.length <= 4 ? (
-                            perms.map((p) => (
-                              <Badge key={p} variant="outline" className="text-xs px-1.5 py-0">
-                                {p}
-                              </Badge>
-                            ))
-                          ) : (
-                            <>
-                              {perms.slice(0, 3).map((p) => (
-                                <Badge
-                                  key={p}
-                                  variant="outline"
-                                  className="text-xs px-1.5 py-0"
-                                >
-                                  {p}
-                                </Badge>
-                              ))}
-                              <Badge variant="secondary" className="text-xs px-1.5 py-0">
-                                +{perms.length - 3} altri
-                              </Badge>
-                            </>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <LastAccessBadge lastLoginAt={member.last_login_at} />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {formatDate(member.created_at)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              onEditPermissions({
-                                id: member.id,
-                                name: getDisplayName(member),
-                                permissions: defaultPerms,
-                              })
-                            }
-                          >
-                            <Shield className="h-4 w-4 mr-1" /> Permessi
-                          </Button>
-                          {(onDeleteUser || onResetPassword) && (
-                            <MemberActions
-                              userId={member.id}
-                              name={getDisplayName(member)}
-                              hasAccount
-                              onDelete={
-                                onDeleteUser
-                                  ? () =>
-                                      setDeleteTarget({
-                                        id: member.id,
-                                        name: getDisplayName(member),
-                                      })
-                                  : undefined
-                              }
-                              onResetPassword={onResetPassword}
-                            />
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+            {menu(m, m.id)}
+          </>),
+        ]}
+      />
 
-      {/* Salespeople */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-violet-600" />
-            <CardTitle className="text-base">Venditori</CardTitle>
-            <Badge variant="secondary">{filtered.salespeople.length}</Badge>
-            <Button
-              size="sm"
-              variant="outline"
-              className="ml-auto"
-              onClick={onCreateSalesperson}
-            >
-              <Plus className="h-4 w-4 mr-1" /> Aggiungi
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {filtered.salespeople.length === 0 ? (
-            <div className="text-center py-6">
-              <p className="text-sm text-muted-foreground">
-                {hasActiveFilters
-                  ? "Nessun venditore con i filtri correnti"
-                  : "Nessun venditore"}
-              </p>
-              {!hasActiveFilters && (
-                <Button
-                  size="sm"
-                  variant="link"
-                  onClick={onCreateSalesperson}
-                  className="mt-1 text-xs"
-                >
-                  Aggiungi il primo
-                </Button>
-              )}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Telefono</TableHead>
-                  <TableHead>Provvigione</TableHead>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.salespeople.map((sp) => (
-                  <TableRow key={sp.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-full bg-violet-100 flex items-center justify-center text-violet-700 text-xs font-bold">
-                          {getInitials(sp)}
-                        </div>
-                        <div>
-                          <p>{getDisplayName(sp)}</p>
-                          {sp.email && <EmailLink email={sp.email} />}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <PhoneLink phone={sp.phone} />
-                    </TableCell>
-                    <TableCell>
-                      <span className="font-medium">
-                        {sp.commission_type === "fixed_per_order"
-                          ? formatCurrency(sp.commission_value)
-                          : `${sp.commission_value}%`}
-                      </span>
-                      <span className="text-xs text-muted-foreground ml-1">
-                        {commissionTypeLabels[sp.commission_type] || sp.commission_type}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      {sp.user_id ? (
-                        <Badge variant="default" className="bg-emerald-600 text-xs">
-                          Attivo
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-xs">
-                          No account
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {sp.is_active ? (
-                        <Badge variant="default" className="text-xs">
-                          Attivo
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="text-xs">
-                          Inattivo
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        {!sp.user_id && sp.email && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={creatingAccountFor === sp.id}
-                            onClick={() =>
-                              onCreateAccount(
-                                "salesperson",
-                                sp.id,
-                                sp.email!,
-                                getDisplayName(sp),
-                              )
-                            }
-                          >
-                            {creatingAccountFor === sp.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <KeyRound className="h-4 w-4 mr-1" />
-                            )}
-                            Crea Account
-                          </Button>
-                        )}
-                        {sp.user_id && (onDeleteUser || onResetPassword) && (
-                          <MemberActions
-                            userId={sp.user_id}
-                            name={getDisplayName(sp)}
-                            hasAccount
-                            onDelete={
-                              onDeleteUser
-                                ? () =>
-                                    setDeleteTarget({
-                                      id: sp.user_id!,
-                                      name: getDisplayName(sp),
-                                    })
-                                : undefined
-                            }
-                            onResetPassword={onResetPassword}
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <Gruppo<SalespersonMember>
+        titolo="Venditori" vuoto="Nessun venditore" nessuno="Nessun venditore con i filtri correnti" filtrato={hasActiveFilters}
+        righe={filtered.salespeople} onAggiungi={onCreateSalesperson}
+        telefono={(m) => <><span>{provvigione(m)} {calcolo(m)}</span><span>Login: {accountLogin(m)}</span>{statoPersona(m)}</>}
+        colonne={[
+          nome, email, telefono,
+          { nome: "Provvigione", destra: true, cella: provvigione },
+          { nome: "Calcolata su", cella: calcolo },
+          { nome: "Account", cella: accountLogin },
+          { nome: "Stato", cella: statoPersona },
+          azioni<SalespersonMember>((m) => <>{creaAccount("salesperson", m)}{menu(m, m.user_id)}</>),
+        ]}
+      />
 
-      {/* Employees */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-2">
-            <HardHat className="h-5 w-5 text-amber-600" />
-            <CardTitle className="text-base">Dipendenti</CardTitle>
-            <Badge variant="secondary">{filtered.employees.length}</Badge>
-            <Button
-              size="sm"
-              variant="outline"
-              className="ml-auto"
-              onClick={onCreateEmployee}
-            >
-              <Plus className="h-4 w-4 mr-1" /> Aggiungi
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          {filtered.employees.length === 0 ? (
-            <div className="text-center py-6">
-              <p className="text-sm text-muted-foreground">
-                {hasActiveFilters
-                  ? "Nessun dipendente con i filtri correnti"
-                  : "Nessun dipendente"}
-              </p>
-              {!hasActiveFilters && (
-                <Button
-                  size="sm"
-                  variant="link"
-                  onClick={onCreateEmployee}
-                  className="mt-1 text-xs"
-                >
-                  Aggiungi il primo
-                </Button>
-              )}
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Telefono</TableHead>
-                  <TableHead>Ore/mese</TableHead>
-                  <TableHead>Lordo</TableHead>
-                  <TableHead>Netto</TableHead>
-                  <TableHead>Account</TableHead>
-                  <TableHead>Stato</TableHead>
-                  <TableHead>Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.employees.map((emp) => (
-                  <TableRow key={emp.id}>
-                    <TableCell className="font-medium">
-                      <div className="flex items-center gap-2">
-                        <div className="h-8 w-8 rounded-full bg-amber-100 flex items-center justify-center text-amber-700 text-xs font-bold">
-                          {getInitials(emp)}
-                        </div>
-                        <div>
-                          <p>{getDisplayName(emp)}</p>
-                          {emp.email && <EmailLink email={emp.email} />}
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <PhoneLink phone={emp.phone} />
-                    </TableCell>
-                    <TableCell className="font-medium">{emp.monthly_hours}h</TableCell>
-                    <TableCell className="font-medium">
-                      {formatCurrency(emp.gross_salary)}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {formatCurrency(emp.net_salary)}
-                    </TableCell>
-                    <TableCell>
-                      {emp.user_id ? (
-                        <Badge variant="default" className="bg-emerald-600 text-xs">
-                          Attivo
-                        </Badge>
-                      ) : (
-                        <Badge variant="secondary" className="text-xs">
-                          No account
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {emp.is_active ? (
-                        <Badge variant="default" className="text-xs">
-                          Attivo
-                        </Badge>
-                      ) : (
-                        <Badge variant="destructive" className="text-xs">
-                          Inattivo
-                        </Badge>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        {!emp.user_id && emp.email && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            disabled={creatingAccountFor === emp.id}
-                            onClick={() =>
-                              onCreateAccount(
-                                "employee",
-                                emp.id,
-                                emp.email!,
-                                getDisplayName(emp),
-                              )
-                            }
-                          >
-                            {creatingAccountFor === emp.id ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <KeyRound className="h-4 w-4 mr-1" />
-                            )}
-                            Crea Account
-                          </Button>
-                        )}
-                        {emp.user_id && (onDeleteUser || onResetPassword) && (
-                          <MemberActions
-                            userId={emp.user_id}
-                            name={getDisplayName(emp)}
-                            hasAccount
-                            onDelete={
-                              onDeleteUser
-                                ? () =>
-                                    setDeleteTarget({
-                                      id: emp.user_id!,
-                                      name: getDisplayName(emp),
-                                    })
-                                : undefined
-                            }
-                            onResetPassword={onResetPassword}
-                          />
-                        )}
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+      <Gruppo<EmployeeMember>
+        titolo="Dipendenti" vuoto="Nessun dipendente" nessuno="Nessun dipendente con i filtri correnti" filtrato={hasActiveFilters}
+        righe={filtered.employees} onAggiungi={onCreateEmployee}
+        telefono={(m) => <><span>{m.monthly_hours} h/mese</span><span>Lordo {formatCurrency(m.gross_salary)}</span><span>Netto {formatCurrency(m.net_salary)}</span><span>Login: {accountLogin(m)}</span>{statoPersona(m)}</>}
+        colonne={[
+          nome, email, telefono,
+          { nome: "Ore/mese", destra: true, cella: (m) => `${m.monthly_hours}h` },
+          { nome: "Lordo", destra: true, cella: (m) => formatCurrency(m.gross_salary) },
+          { nome: "Netto", destra: true, cella: (m) => formatCurrency(m.net_salary) },
+          { nome: "Account", cella: accountLogin },
+          { nome: "Stato", cella: statoPersona },
+          azioni<EmployeeMember>((m) => <>{creaAccount("employee", m)}{menu(m, m.user_id)}</>),
+        ]}
+      />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
@@ -1149,7 +526,7 @@ function MemberActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8">
+          <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Azioni per ${name}`}>
             <MoreHorizontal className="h-4 w-4" />
           </Button>
         </DropdownMenuTrigger>

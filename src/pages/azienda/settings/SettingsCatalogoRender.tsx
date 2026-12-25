@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import {CatalogPdf} from "@/components/render/CatalogPdf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImagePlus, Loader2, Lock, Pencil, Trash2 } from "lucide-react";
@@ -219,9 +220,11 @@ export default function SettingsCatalogoRender() {
           </Select>
           {canEdit && (
             <>
-              <Button className="flex-1 md:flex-none" onClick={() => fileInput.current?.click()}>
-                <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("Carica foto")}
-              </Button>
+              <NuovoInTestata dati={{ etichetta: t("Carica foto"), onClick: () => fileInput.current?.click() }}>
+                <Button className="flex-1 md:flex-none" onClick={() => fileInput.current?.click()}>
+                  <ImagePlus className="mr-1.5 h-4 w-4" aria-hidden="true" /> {t("Carica foto")}
+                </Button>
+              </NuovoInTestata>
               <CatalogPdf key={companyId+":"+verticale} onPick={(file,etichetta)=>setPending([{file,etichetta,preview:URL.createObjectURL(file),categoria:filtroCategoria!=="tutte"?filtroCategoria:def.categorie[0].value}])}/>
               <input ref={fileInput} type="file" accept={RENDER_CATALOG_ACCEPT} multiple hidden onChange={(e) => onFiles(e.target.files)} />
             </>

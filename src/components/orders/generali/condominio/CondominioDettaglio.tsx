@@ -7,6 +7,8 @@ import { format } from "date-fns";
 import { ArrowLeft, Building, DoorOpen, FileDown, FolderInput, Loader2, MoreHorizontal, Pencil, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +39,7 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
   const navigate = useNavigate();
   const { effectiveCompany } = useAuth();
   const permissions = usePermissions();
+  const telefono = useIsMobile();
   const g = r.generale;
   const { data: c, isError, refetch } = useCondominio(g.id);
   const quote = useQuoteAttive(g.id);
@@ -103,9 +106,43 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
     </li>
   );
 
+  const aggiungi = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="sm" className="shrink-0" aria-label={t("Aggiungi")}><Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-md:hidden">{t("Aggiungi")}</span></Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}${g.clienteId ? `&customer_id=${g.clienteId}` : ""}`)}><Building className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro sulle parti comuni")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}`)}><DoorOpen className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro in un appartamento")}</DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => setFinestra("collega")}><FolderInput className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una commessa che c'è già")}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+  const datiInRiga = (
+    <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm tabular-nums max-md:text-xs md:border-t md:pt-2">
+      <span>{comuni.length === 1 ? t("1 lavoro comune") : t("{n} lavori comuni", { n: comuni.length })}{importi && totaleComuni > 0 && <>: <b className="font-semibold">{formatCurrency(totaleComuni)}</b> {t("con IVA")}</>}</span>
+      {privati.length > 0 && <span>{privati.length === 1 ? t("1 in un appartamento") : t("{n} negli appartamenti", { n: privati.length })}</span>}
+      {a && (
+        <span className="min-w-0 text-muted-foreground">
+          {t("lo amministra {nome}", { nome: a.nome })}
+          {a.telefono && <> · <a className="hover:underline" href={`tel:${a.telefono.replace(/[^+\d]/g, "")}`}>{a.telefono}</a></>}
+          {a.email && <span className="max-sm:hidden"> · <a className="hover:underline" href={`mailto:${a.email}`}>{a.email}</a></span>}
+        </span>
+      )}
+    </p>
+  );
+
   return (
-    <div className="space-y-4 max-sm:space-y-3">
-      <header className="rounded-2xl border bg-card px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3">
+    <div className="space-y-4 max-md:space-y-3">
+      {telefono ? <div>
+        <TestataScheda titolo={g.nome} icona={Building} nuovo={puo ? aggiungi : undefined}
+          sotto={[g.codice, g.cliente !== g.nome && g.cliente].filter(Boolean).join(" · ") || undefined}
+          altre={puo ? [
+            { etichetta: t("Modifica nome e codice"), icona: Pencil, onSelect: () => setFinestra("modifica") },
+            { etichetta: a ? t("Cambia amministratore") : t("Aggiungi l'amministratore"), icona: Users, disabled: !c, onSelect: () => setFinestra("amministratore") },
+          ] : undefined} />
+        {datiInRiga}
+      </div> : <header className="rounded-2xl border bg-card px-4 py-3 shadow-sm max-sm:rounded-xl max-sm:px-3">
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="icon" className="-ml-2 h-8 w-8 shrink-0" aria-label={t("Torna alle commesse")} onClick={() => navigate("/azienda/ordini")}>
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
@@ -116,16 +153,7 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
           </div>
           {puo && (
             <>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm" className="shrink-0 max-sm:h-8 max-sm:w-8 max-sm:p-0" aria-label={t("Aggiungi")}><Plus className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="max-sm:hidden">{t("Aggiungi")}</span></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}${g.clienteId ? `&customer_id=${g.clienteId}` : ""}`)}><Building className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro sulle parti comuni")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => navigate(`/azienda/ordini/nuovo?generale=${g.id}`)}><DoorOpen className="mr-2 h-4 w-4" aria-hidden="true" />{t("Un lavoro in un appartamento")}</DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => setFinestra("collega")}><FolderInput className="mr-2 h-4 w-4" aria-hidden="true" />{t("Una commessa che c'è già")}</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              {aggiungi}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={t("Altre azioni")}><MoreHorizontal className="h-4 w-4" aria-hidden="true" /></Button>
@@ -138,18 +166,8 @@ export function CondominioDettaglio({ riepilogo: r }: { riepilogo: RiepilogoGene
             </>
           )}
         </div>
-        <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-t pt-2 text-sm tabular-nums max-sm:text-xs">
-          <span>{comuni.length === 1 ? t("1 lavoro comune") : t("{n} lavori comuni", { n: comuni.length })}{importi && totaleComuni > 0 && <>: <b className="font-semibold">{formatCurrency(totaleComuni)}</b> {t("con IVA")}</>}</span>
-          {privati.length > 0 && <span>{privati.length === 1 ? t("1 in un appartamento") : t("{n} negli appartamenti", { n: privati.length })}</span>}
-          {a && (
-            <span className="min-w-0 text-muted-foreground">
-              {t("lo amministra {nome}", { nome: a.nome })}
-              {a.telefono && <> · <a className="hover:underline" href={`tel:${a.telefono.replace(/[^+\d]/g, "")}`}>{a.telefono}</a></>}
-              {a.email && <span className="max-sm:hidden"> · <a className="hover:underline" href={`mailto:${a.email}`}>{a.email}</a></span>}
-            </span>
-          )}
-        </p>
-      </header>
+        {datiInRiga}
+      </header>}
 
       {isError && !c ? (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-3 text-sm">

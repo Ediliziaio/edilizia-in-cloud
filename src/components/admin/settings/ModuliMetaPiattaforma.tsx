@@ -37,7 +37,7 @@ export default function ModuliMetaPiattaforma({ integrationId, collegato }: { in
         <p
           className={cn(
             "flex flex-wrap items-center gap-x-2 rounded-md px-3 py-2",
-            arrivano ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300" : "bg-amber-50 text-amber-800 dark:bg-amber-950/30 dark:text-amber-300",
+            arrivano ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300" : "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-300",
           )}
         >
           {arrivano ? <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" /> : <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />}

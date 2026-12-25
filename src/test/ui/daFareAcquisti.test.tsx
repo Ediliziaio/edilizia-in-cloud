@@ -151,6 +151,16 @@ describe("riquadro «Da fare»", () => {
     expect(await screen.findByText(/Niente da fare/)).toBeInTheDocument();
   });
 
+  // 24/12/2026: con la stessa chiave dell'elenco dei materiali, chi passava da qui a «Ordini e Acquisti» trovava la
+  // pagina piantata («materiali is not iterable»).
+  it("non scrive i suoi numeri dove «Ordini e Acquisti» cerca l'elenco dei materiali", async () => {
+    state.risposta = { data: { ...zero, proposte: 2 }, error: null };
+    const client = open();
+    await screen.findByText(/Conferma i collegamenti/);
+    expect(client.getQueryData(["acquisti-da-fare", "company-1"])).toBeUndefined();
+    expect(client.getQueriesData({ queryKey: ["acquisti-da-fare", "company-1"] })).toHaveLength(1);
+  });
+
   it("lettura rifiutata: nessun numero inventato", async () => {
     state.risposta = { data: null, error: { message: "permesso" } };
     open();

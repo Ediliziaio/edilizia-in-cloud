@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
@@ -117,6 +118,7 @@ const RIGHT_TABS: { key: string; icon: React.ComponentType<{ className?: string 
 
 export default function CompanyCustomerDetail() {
   const tr = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { effectiveCompany, user, role, viewAsUserId } = useAuth();
@@ -215,7 +217,9 @@ export default function CompanyCustomerDetail() {
 
   // ── Computed values ──────────────────────────────────────────────────────────
   const orderCount = orders.length;
-  const totalOrderValue = orders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+  // Commesse tutte senza importo: chi guarda non può vederlo. «—», non «€ 0» (24/12/2026).
+  const totalOrderValue = orderCount > 0 && orders.every((o) => o.total_amount == null) ? null
+    : orders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
   // ── Name helpers + dataIssues + sanitizeMutation ────────────────────────────
   // IMPORTANTE: questi hooks DEVONO stare sopra i `return` condizionali (loading
@@ -405,42 +409,7 @@ export default function CompanyCustomerDetail() {
   const preventiviInAttesa = preventivi.filter((p) => PREVENTIVI_IN_ATTESA.has(String(p.status ?? ""))).length;
   const apri = (tab: string) => setRightTab(tab);
 
-  return (
-    <div className="space-y-4">
-      {contactOpen && <QuickContactSendDialog key={customer.id} open={contactOpen} onOpenChange={setContactOpen}
-        companyWhatsappContext={{type: "customer", id: customer.id}} contactId={customer.marketing_contact_id}
-        name={fullName} phone={customer.phone} email={customerEmailClean} defaultChannel={customerEmailClean ? "email" : "whatsapp"} />}
-      {/* ───── Hero header stile MarketingContactDetail ───── */}
-      <div className="rounded-2xl border bg-card p-3 md:p-4 shadow-sm">
-        <TestataScheda
-          onIndietro={() => navigate("/azienda/clienti")}
-          etichettaIndietro={tr("Torna ai clienti")}
-          iniziali={customerInitials}
-          coloreAvatar="bg-gradient-to-br from-blue-500 to-orange-500"
-          nome={fullName}
-          accantoAlNome={
-            <>
-              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]" data-testid="tipo-cliente-testata">
-                {anaFiscale ? etichettaTipoCliente(anaFiscale.tipo_cliente) : customer.is_business ? "Azienda" : "Privato"}
-              </Badge>
-              {!customer.is_business && isFirstPlaceholder && isLastPlaceholder && !biz && (
-                <span className="truncate text-xs font-normal text-muted-foreground">{tr("(anagrafica da completare)")}</span>
-              )}
-              <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={tr("Altre azioni")}>
-                  <ChevronDown className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                {customer.phone && (
-                  <>
-                    <DropdownMenuItem onClick={() => setChiamataAi(true)}>
-                      <Phone className="h-3.5 w-3.5 mr-2" /> {tr("Chiama con agente AI")}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                  </>
-                )}
+  const vociCrea = <>
                 <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
                   {tr("Crea per questo cliente")}
                 </DropdownMenuLabel>
@@ -456,11 +425,58 @@ export default function CompanyCustomerDetail() {
                 <DropdownMenuItem onClick={() => navigate(`/azienda/assistenza/nuovo?customer_id=${customer.id}&customer_name=${encodeURIComponent(fullName)}`)}>
                   <Ticket className="h-3.5 w-3.5 mr-2" /> {tr("Nuovo ticket")}
                 </DropdownMenuItem>
-                <DropdownMenuSeparator />
+  </>;
+
+  return (
+    <div className="space-y-4">
+      {contactOpen && <QuickContactSendDialog key={customer.id} open={contactOpen} onOpenChange={setContactOpen}
+        companyWhatsappContext={{type: "customer", id: customer.id}} contactId={customer.marketing_contact_id}
+        name={fullName} phone={customer.phone} email={customerEmailClean} defaultChannel={customerEmailClean ? "email" : "whatsapp"} />}
+      {/* ───── Hero header stile MarketingContactDetail ───── */}
+      <div className="rounded-2xl border bg-card p-3 shadow-sm max-md:contents md:p-4">
+        <TestataScheda
+          onIndietro={() => navigate("/azienda/clienti")}
+          etichettaIndietro={tr("Torna ai clienti")}
+          iniziali={customerInitials}
+          coloreAvatar="bg-gradient-to-br from-blue-500 to-orange-500"
+          nome={fullName}
+          tipo={
+            <>
+              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]" data-testid="tipo-cliente-testata">
+                {anaFiscale ? etichettaTipoCliente(anaFiscale.tipo_cliente) : customer.is_business ? "Azienda" : "Privato"}
+              </Badge>
+              {!customer.is_business && isFirstPlaceholder && isLastPlaceholder && !biz && (
+                <span className="truncate text-xs font-normal text-muted-foreground">{tr("(anagrafica da completare)")}</span>
+              )}
+            </>
+          }
+          menu={
+              <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={tr("Altre azioni")}>
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {customer.phone && (
+                  <>
+                    <DropdownMenuItem onClick={() => setChiamataAi(true)}>
+                      <Phone className="h-3.5 w-3.5 mr-2" /> {tr("Chiama con agente AI")}
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                  </>
+                )}
+                {!telefono && <>{vociCrea}<DropdownMenuSeparator /></>}
                 <VoceEliminaCliente id={customer.id} commesse={orderCount} disabled={!scheda || Boolean(schedaError)} />
               </DropdownMenuContent>
             </DropdownMenu>
-            </>
+          }
+          azioniTelefono={<ChiediASilvio ask={`Analizza il cliente ${fullName}: commesse/lavori, fatturato, crediti aperti, preventivi in corso e prossime azioni consigliate. Cosa devo sapere?`} />}
+          nuovoTelefono={
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button aria-label={tr("Crea per questo cliente")} /></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{vociCrea}</DropdownMenuContent>
+            </DropdownMenu>
           }
           contatti={
             <>
@@ -545,11 +561,11 @@ export default function CompanyCustomerDetail() {
         <RigaNumeri
           numeri={[
             { label: tr("Commesse"), value: orderCount, sub: orderCount === 0 ? tr("Nessuna commessa") : tr("l'ultima del {data}", { data: new Date(orders[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apri("ordini") },
-            { label: tr("Valore lavori"), value: euro(totalOrderValue), sub: tr("IVA esclusa"), onClick: () => apri("ordini") },
+            { label: tr("Valore lavori"), value: totalOrderValue === null ? "—" : euro(totalOrderValue), sub: tr("IVA esclusa"), onClick: () => apri("ordini") },
             {
               label: tr("Da incassare"),
-              value: daIncassare ? euro(daIncassare.totale) : orderCount === 0 ? "—" : "…",
-              sub: !daIncassare ? tr("IVA inclusa")
+              value: daIncassare ? euro(daIncassare.totale) : "—",
+              sub: !daIncassare ? (orderCount === 0 ? tr("IVA inclusa") : tr("Importi non visibili con i tuoi permessi"))
                 : daIncassare.totale === 0 ? tr("Tutto incassato")
                 : daIncassare.scaduto > 0 ? tr("di cui {importo} scaduti", { importo: euro(daIncassare.scaduto) })
                 : tr("IVA inclusa · niente di scaduto"),

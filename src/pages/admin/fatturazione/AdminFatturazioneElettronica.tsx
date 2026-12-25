@@ -4,7 +4,12 @@
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,8 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
-  Loader2, RefreshCw, Wallet, Receipt, Inbox, Send, TrendingUp, AlertTriangle,
-  CheckCircle, Settings2, Euro, Building2,
+  Loader2, Wallet, Receipt, Inbox, Send, AlertTriangle, Settings2, Euro, Building2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -61,32 +65,20 @@ const eur = (n: number | null | undefined) =>
   new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", useGrouping: "always" }).format(Number(n ?? 0));
 const dateIt = (s: string | null) => (s ? new Date(s).toLocaleDateString("it-IT") : "—");
 
-function StatoBadge({ stato }: { stato: string }) {
-  if (stato === "attivo") return <Badge className="gap-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300"><CheckCircle className="h-3 w-3" />Attivo</Badge>;
-  if (stato === "registrato") return <Badge className="gap-1 bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-300"><CheckCircle className="h-3 w-3" />Registrato</Badge>;
-  if (stato === "errore") return <Badge variant="destructive" className="gap-1"><AlertTriangle className="h-3 w-3" />Errore</Badge>;
-  if (stato === "pending") return <Badge variant="outline" className="gap-1 text-amber-600">In corso</Badge>;
-  if (stato === "disattivato") return <Badge variant="outline" className="gap-1 text-muted-foreground">Disattivato</Badge>;
-  return <Badge variant="outline" className="gap-1 text-muted-foreground">Non attivo</Badge>;
-}
-function DelegaBadge({ delega }: { delega: string }) {
-  if (delega === "attiva") return <Badge className="gap-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300">Delega ✓</Badge>;
-  if (delega === "richiesta") return <Badge variant="outline" className="text-amber-600">Delega richiesta</Badge>;
-  if (delega === "revocata") return <Badge variant="destructive">Delega revocata</Badge>;
-  return <Badge variant="outline" className="text-muted-foreground">No delega</Badge>;
-}
-
-function KpiCard({ icon, label, value, sub }: { icon: React.ReactNode; label: string; value: string; sub?: string }) {
-  return (
-    <Card>
-      <CardContent className="pt-5">
-        <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium mb-1.5">{icon}{label}</div>
-        <div className="text-2xl font-bold tracking-tight">{value}</div>
-        {sub && <div className="text-xs text-muted-foreground mt-0.5">{sub}</div>}
-      </CardContent>
-    </Card>
-  );
-}
+const VERDE = "text-emerald-700 dark:text-emerald-400";
+const ARANCIO = "text-orange-700 dark:text-orange-300";
+const STATO: Record<string, { nome: string; classe?: string }> = {
+  attivo: { nome: "Attivo", classe: VERDE },
+  registrato: { nome: "Registrato" },
+  errore: { nome: "Errore", classe: "font-medium text-destructive" },
+  pending: { nome: "In corso", classe: ARANCIO },
+  disattivato: { nome: "Disattivato", classe: "text-muted-foreground" },
+};
+const DELEGA: Record<string, { nome: string; classe?: string }> = {
+  attiva: { nome: "Attiva", classe: VERDE },
+  richiesta: { nome: "Richiesta", classe: ARANCIO },
+  revocata: { nome: "Revocata", classe: "font-medium text-destructive" },
+};
 
 export default function AdminFatturazioneElettronica() {
   const queryClient = useQueryClient();
@@ -106,147 +98,91 @@ export default function AdminFatturazioneElettronica() {
   const totals = data?.totals ?? {};
   const wallet = data?.wallet;
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2"><Receipt className="h-6 w-6" />Fatturazione Elettronica</h1>
-          <p className="text-muted-foreground text-sm">Chi usa la FE, volumi inviati/ricevuti, costi stimati e stato del wallet openapi.</p>
-        </div>
-        <div className="flex items-center gap-2">
-          {data?.env && <Badge variant={data.env === "sandbox" || data.env === "test" ? "outline" : "default"} className="gap-1">{data.env === "sandbox" || data.env === "test" ? "Sandbox" : "Produzione"}</Badge>}
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => refetch()} disabled={isFetching}>
-            <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />Aggiorna
-          </Button>
-          <ConfigDialog open={configOpen} onOpenChange={setConfigOpen} data={data} onSaved={() => { setConfigOpen(false); queryClient.invalidateQueries({ queryKey: ["fe-operations", "overview"] }); }} />
-        </div>
-      </div>
+  const prova = data?.env === "sandbox" || data?.env === "test";
 
+  return (
+    <PaginaAzienda titolo="Fatturazione Elettronica" icona={Receipt} azioni={<>
+      {data?.generated_at && <span className="text-xs text-muted-foreground max-md:hidden">Aggiornato {new Date(data.generated_at).toLocaleString("it-IT")}</span>}
+      {data?.env && <Badge variant="outline">{prova ? "Sandbox" : "Produzione"}</Badge>}
+      <BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />
+      <ConfigDialog open={configOpen} onOpenChange={setConfigOpen} data={data} onSaved={() => { setConfigOpen(false); queryClient.invalidateQueries({ queryKey: ["fe-operations", "overview"] }); }} />
+    </>}>
       {error && (
-        <Card className="border-red-300"><CardContent className="pt-5 text-sm text-red-600 flex items-center gap-2"><AlertTriangle className="h-4 w-4" />{(error as Error).message}</CardContent></Card>
+        <p role="alert" className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"><AlertTriangle className="h-4 w-4 shrink-0" />{(error as Error).message}</p>
       )}
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <NumeriPagina titolo="Questo mese" inAttesa={isLoading} numeri={[
+        { nome: "Aziende FE", icona: Building2, valore: totals.companies ?? 0, dettaglio: `${totals.companies_attive ?? 0} attive (delega ok)` },
+        { nome: "Fatture inviate", icona: Send, valore: totals.sent_month ?? 0, dettaglio: `${totals.sent_total ?? 0} totali · ${totals.oa_sent_total ?? 0} via openapi` },
+        { nome: "Fatture ricevute", icona: Inbox, valore: totals.rec_month ?? 0, dettaglio: `${totals.rec_total ?? 0} totali` },
+        { nome: "Costo stimato", icona: Euro, valore: eur(totals.cost_month), dettaglio: `${eur(totals.cost_total)} storico` },
+      ]} />
+
+      {/* Il credito da cui si pagano gli invii e le ricezioni SDI di tutte le aziende. */}
+      <NumeriPagina titolo="Wallet openapi" icona={Wallet} inAttesa={isLoading} numeri={[
+        { nome: "Saldo", valore: wallet?.balance != null ? eur(wallet.balance) : "—", tono: wallet?.low ? "attenzione" : undefined, spiega: "Il credito da cui si pagano gli invii e le ricezioni SDI di tutte le aziende", dettaglio: wallet?.source === "live" ? "live" : wallet?.source === "manuale" ? `manuale · ${dateIt(wallet?.updated_at ?? null)}` : "non impostato" },
+        { nome: "Consumo al mese", valore: eur(wallet?.projected_monthly) },
+        { nome: "Soglia allerta", valore: eur(wallet?.threshold) },
+        { nome: "Ricarica consigliata", valore: wallet?.recommended_topup ? eur(wallet.recommended_topup) : "—", tono: wallet?.recommended_topup ? "attenzione" : undefined, dettaglio: `copre ~${wallet?.months_buffer ?? 2} mesi` },
+      ]} />
+      {wallet?.low && (
+        <p role="status" className="flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-orange-600" />Saldo sotto soglia: ricarica almeno {eur(wallet.recommended_topup)} per non bloccare gli invii.
+        </p>
+      )}
+      {wallet?.error && <p className="text-xs text-muted-foreground">Wallet live: {wallet.error}</p>}
+      {wallet?.balance == null && !wallet?.endpoint_configured && (
+        <p className="text-xs text-muted-foreground">Imposta il saldo manuale (o un endpoint wallet) da <b>Configura</b> per vedere la ricarica consigliata.</p>
+      )}
+
+      <Card className="overflow-hidden"><CardContent className="p-0">
         {isLoading ? (
-          Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24" />)
+          <div className="space-y-2 p-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
+        ) : !data?.companies.length ? (
+          <StatoVuoto icona={Receipt} titolo="Nessuna azienda ha ancora usato la Fatturazione Elettronica." />
         ) : (
-          <>
-            <KpiCard icon={<Building2 className="h-3.5 w-3.5" />} label="Aziende FE" value={String(totals.companies ?? 0)} sub={`${totals.companies_attive ?? 0} attive (delega ok)`} />
-            <KpiCard icon={<Send className="h-3.5 w-3.5" />} label="Fatture inviate" value={String(totals.sent_month ?? 0)} sub={`${totals.sent_total ?? 0} totali · ${totals.oa_sent_total ?? 0} via openapi`} />
-            <KpiCard icon={<Inbox className="h-3.5 w-3.5" />} label="Fatture ricevute" value={String(totals.rec_month ?? 0)} sub={`${totals.rec_total ?? 0} totali`} />
-            <KpiCard icon={<Euro className="h-3.5 w-3.5" />} label="Costo stimato (mese)" value={eur(totals.cost_month)} sub={`${eur(totals.cost_total)} storico`} />
-          </>
-        )}
-      </div>
-
-      {/* WALLET */}
-      <Card className={wallet?.low ? "border-amber-400" : undefined}>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2"><Wallet className="h-4 w-4" />Wallet openapi</CardTitle>
-          <CardDescription>Il credito da cui si pagano gli invii/ricezioni SDI di tutte le aziende.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? <Skeleton className="h-20" /> : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div>
-                <div className="text-xs text-muted-foreground">Saldo</div>
-                <div className="text-xl font-bold">{wallet?.balance != null ? eur(wallet.balance) : "—"}</div>
-                <div className="text-[11px] text-muted-foreground">
-                  {wallet?.source === "live" ? "live" : wallet?.source === "manuale" ? `manuale · ${dateIt(wallet?.updated_at ?? null)}` : "non impostato"}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Burn rate (mese)</div>
-                <div className="text-xl font-bold flex items-center gap-1"><TrendingUp className="h-4 w-4 text-muted-foreground" />{eur(wallet?.projected_monthly)}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Soglia allerta</div>
-                <div className="text-xl font-bold">{eur(wallet?.threshold)}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">Ricarica consigliata</div>
-                <div className={`text-xl font-bold ${wallet?.recommended_topup ? "text-amber-600" : "text-emerald-600"}`}>
-                  {wallet?.recommended_topup ? eur(wallet.recommended_topup) : "—"}
-                </div>
-                <div className="text-[11px] text-muted-foreground">copre ~{wallet?.months_buffer ?? 2} mesi</div>
-              </div>
-            </div>
-          )}
-          {wallet?.low && (
-            <div className="mt-3 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg p-3 flex items-start gap-2 text-sm text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-              Saldo sotto soglia: ricarica almeno {eur(wallet.recommended_topup)} per non bloccare gli invii.
-            </div>
-          )}
-          {wallet?.error && <p className="mt-2 text-xs text-muted-foreground">Wallet live: {wallet.error}</p>}
-          {wallet?.balance == null && !wallet?.endpoint_configured && (
-            <p className="mt-2 text-xs text-muted-foreground">Imposta il saldo manuale (o un endpoint wallet) da <b>Configura</b> per vedere la ricarica consigliata.</p>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* TABELLA AZIENDE */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Aziende</CardTitle>
-          <CardDescription>Prezzi: {eur(data?.pricing.cost_per_invoice)}/invio · {eur(data?.pricing.cost_per_receipt)}/ricezione (configurabili).</CardDescription>
-        </CardHeader>
-        <CardContent className="px-0 sm:px-6">
-          {isLoading ? (
-            <div className="space-y-2 px-4 sm:px-0">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
-          ) : !data?.companies.length ? (
-            <p className="text-sm text-muted-foreground px-4 sm:px-0">Nessuna azienda ha ancora usato la Fatturazione Elettronica.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Azienda</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead className="text-right">Inviate (mese/tot)</TableHead>
-                    <TableHead className="text-right">Ricevute (mese/tot)</TableHead>
-                    <TableHead className="text-right">Costo (mese/tot)</TableHead>
-                    <TableHead className="text-right">Ultima attività</TableHead>
+          <Table>
+            <TableHeader>
+              <TableRow className="whitespace-nowrap">
+                <TableHead>Azienda</TableHead>
+                <TableHead>P.IVA o codice fiscale</TableHead>
+                <TableHead>Stato</TableHead>
+                <TableHead>Delega</TableHead>
+                <TableHead className="text-right">Inviate nel mese</TableHead>
+                <TableHead className="text-right">Inviate in tutto</TableHead>
+                <TableHead className="text-right">Ricevute nel mese</TableHead>
+                <TableHead className="text-right">Ricevute in tutto</TableHead>
+                <TableHead className="text-right">Costo del mese</TableHead>
+                <TableHead className="text-right">Costo in tutto</TableHead>
+                <TableHead>Ultima attività</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.companies.map((c) => {
+                const stato = STATO[c.stato] ?? { nome: "Non attivo", classe: "text-muted-foreground" };
+                const delega = DELEGA[c.delega_stato] ?? { nome: "No", classe: "text-muted-foreground" };
+                return (
+                  <TableRow key={c.company_id} className="whitespace-nowrap">
+                    <TableCell className="max-w-72 truncate font-medium" title={c.name}>{c.name}</TableCell>
+                    <TableCell className="tabular-nums">{c.fiscal_id || "—"}</TableCell>
+                    <TableCell className={stato.classe}>{stato.nome}</TableCell>
+                    <TableCell className={delega.classe}>{delega.nome}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{c.sent_month}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.sent_total}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{c.rec_month}</TableCell>
+                    <TableCell className="text-right tabular-nums">{c.rec_total}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">{eur(c.cost_month)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{eur(c.cost_total)}</TableCell>
+                    <TableCell>{dateIt(c.last_activity)}</TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.companies.map((c) => (
-                    <TableRow key={c.company_id}>
-                      <TableCell>
-                        <div className="font-medium">{c.name}</div>
-                        <div className="text-xs text-muted-foreground font-mono">{c.fiscal_id || "—"}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1 items-start">
-                          <StatoBadge stato={c.stato} />
-                          <DelegaBadge delega={c.delega_stato} />
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        <span className="font-medium">{c.sent_month}</span>
-                        <span className="text-muted-foreground"> / {c.sent_total}</span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        <span className="font-medium">{c.rec_month}</span>
-                        <span className="text-muted-foreground"> / {c.rec_total}</span>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        <span className="font-medium">{eur(c.cost_month)}</span>
-                        <span className="text-muted-foreground"> / {eur(c.cost_total)}</span>
-                      </TableCell>
-                      <TableCell className="text-right text-xs text-muted-foreground">{dateIt(c.last_activity)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {data?.generated_at && <p className="text-xs text-muted-foreground text-right">Aggiornato {new Date(data.generated_at).toLocaleString("it-IT")}</p>}
-    </div>
+                );
+              })}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent></Card>
+      <p className="text-xs text-muted-foreground">Prezzi: {eur(data?.pricing.cost_per_invoice)}/invio · {eur(data?.pricing.cost_per_receipt)}/ricezione (configurabili).</p>
+    </PaginaAzienda>
   );
 }
 
@@ -283,13 +219,13 @@ function ConfigDialog({ open, onOpenChange, data, onSaved }: {
       return data;
     },
     onSuccess: () => { toast.success("Configurazione salvata"); onSaved(); },
-    onError: (e: any) => toast.error(e?.message || "Errore salvataggio"),
+    onError: (e: Error) => toast.error(e?.message || "Errore salvataggio"),
   });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
-        <Button size="sm" className="gap-1.5"><Settings2 className="h-4 w-4" />Configura</Button>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Settings2 />Configura</Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>

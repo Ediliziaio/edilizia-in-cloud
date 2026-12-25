@@ -1,3 +1,5 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { proiezioneSaldoDocumento } from "@/lib/fatturazione/saldoDocumento";
 import { FatturaDaDdtDialog } from "@/components/fatturazione/FatturaDaDdtDialog";
@@ -10,6 +12,7 @@ import { preparaCopiaDocumento, siPuoDuplicare } from "@/lib/fatturazione/duplic
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { useAuth } from "@/contexts/AuthContext";
 import { useBillingMode } from "@/contexts/BillingModeContext";
+import { cn } from "@/lib/utils";
 import { PreviewFattura } from "@/components/fatturazione/PreviewFattura";
 import { creaNotaCredito } from "@/lib/fatturazione/noteCredito";
 import { convertiProformaInFattura } from "@/lib/fatturazione/proforma";
@@ -49,6 +52,7 @@ import { emessaMaiUscita } from "@/lib/fatturazione/correggibile";
 import { annoDelDocumento } from "@/lib/fatturazione/primaEmissione";
 import { AvvisoNumerazione } from "@/components/fatturazione/AvvisoNumerazione";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { nomeCliente } from "@/lib/fatturazione/clienteSnapshot";
 
 const NC_ALLOWED_STATES = ["emessa", "consegnata", "inviata_sdi", "accettata", "pagata", "parzialmente_pagata"];
 const TIPI_PAGABILI = ["fattura", "fattura_pa", "parcella", "fattura_accompagnatoria", "nota_debito"];
@@ -84,6 +88,7 @@ export default function DocumentoDetail() {
   const { id: idIndirizzo } = useParams();
   const id = useIdDocumento(idIndirizzo);
   const inPopup = useDentroPopupDocumento();
+  const telefono = useIsMobile();
   const navigate = useNavigaDocumento();
   const { data: doc, isLoading, refetch } = useDocumentoFiscale(id);
   const rateQuery = useRateDellaFattura(id);
@@ -238,62 +243,23 @@ export default function DocumentoDetail() {
     });
   };
 
-  return (
-    <div className="space-y-6 p-6 max-w-7xl mx-auto max-sm:space-y-3 max-sm:p-0">
-      {/* Proforma banner */}
-      {isProforma && (
-        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 flex items-center gap-2 max-sm:p-2 max-sm:text-xs">
-          <AlertTriangle className="h-5 w-5 text-destructive max-sm:hidden" />
-          <span className="font-medium text-destructive">{t("DOCUMENTO NON FISCALE — Proforma")}</span>
-        </div>
-      )}
-
-      {/* Titolo e ritorno ai documenti. */}
-      <div className="flex items-center justify-between gap-3 max-sm:flex-col max-sm:items-stretch max-sm:gap-1">
-        {!inPopup && <Button variant="outline" size="sm" className="w-fit gap-1.5 max-sm:hidden" onClick={() => navigate("/azienda/documenti")}>
-          <ArrowLeft className="h-4 w-4" /> {t("Torna ai documenti")}
-        </Button>}
-        <div className="sm:text-right">
-          <div className="flex items-center gap-2 sm:justify-end max-sm:flex-wrap max-sm:gap-1.5">
-            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
+  const converti = !fatturazioneEsterna && (isProforma || isPreventivo) && doc.stato !== "annullata";
+  const statoDoc = <>
             {(!fase || ["pagata", "parzialmente_pagata", "scaduta", "stornata"].includes(doc.stato)) && (
               <Badge variant={stato.variant}>{t(stato.label)}</Badge>
             )}
             {fase && <FaseSdiBadge doc={doc} />}
-          </div>
-          <p className="text-sm text-muted-foreground max-sm:text-xs">
-            {doc.cliente_snapshot?.ragione_sociale} — {formatDateShort(doc.data_emissione)}
+  </>;
+  const dettagliDoc = <>
+            {nomeCliente(doc.cliente_snapshot as never)} — {formatDateShort(doc.data_emissione)}
             {/* Mobile: la scadenza sta qui (il riquadro Informazioni è nascosto). */}
             {doc.data_scadenza && <span className="sm:hidden">{" "}{t("· scade {data_scadenza}", { data_scadenza: formatDateShort(doc.data_scadenza) })}</span>}
-          </p>
-        </div>
-      </div>
-
-      {fatturazioneEsterna && <p role="status" className="mx-auto w-full max-w-4xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("L'azienda usa la fatturazione esterna. Puoi consultare e scaricare questo documento; per completare le bozze nell'editor verifica la")} <Link className="font-medium underline" to="/azienda/impostazioni/fatturazione">{t("modalità di fatturazione")}</Link>.</p>}
-      {/* Le azioni sul documento, tutte in fila e con il loro nome. */}
-      <div className="mx-auto flex w-full max-w-4xl flex-wrap items-center justify-center gap-2 max-sm:gap-1.5 max-sm:[&_a]:h-8 max-sm:[&_a]:text-xs max-sm:[&_button]:h-8 max-sm:[&_button]:px-2.5 max-sm:[&_button]:text-xs">
-        {/* Modifica: finché non è uscita — bozza, scartata dallo SDI, oppure emessa e mai trasmessa. */}
-        {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
-          modificabile && !fatturazioneEsterna ? (
-            <Button size="sm" asChild className="gap-1.5">
-              <Link to={`/azienda/documenti/${doc.id}${inPopup ? "?modifica=1" : ""}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
-            </Button>
-          ) : (
-            <span title={fatturazioneEsterna ? t("L'editor richiede la fatturazione nativa. Verifica la modalità nelle impostazioni di fatturazione.") : t("Questa fattura è già uscita (inviata allo SDI, incassata o con una nota collegata): non si modifica. Per correggerla emetti una nota di credito.")} className="inline-flex">
-              <Button size="sm" disabled className="gap-1.5"><Lock className="h-4 w-4" />{t("Modifica")}</Button>
-            </span>
-          )
-        ) : null}
-        {doc.tipo === "ddt" && !fatturazioneEsterna && !doc.deleted_at && permissions.canViewBilling && !permissions.solaLettura && (
-          doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
-          <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
-        )}
-        {!doc.deleted_at && <NuovaAttivitaCollegata kind="documenti_fiscali" id={doc.id} />}
-        {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
+  </>;
+  const emetti = <>
         {canEmettere && (
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button size="sm" className="gap-1.5" disabled={emittiMutation.isPending}>
+              <Button size="sm" className="icona-propria gap-1.5" disabled={emittiMutation.isPending}>
                 {emittiMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle className="h-4 w-4" />}
                 {emittiMutation.isPending ? t("Emissione…") : t("Emetti")}
               </Button>
@@ -318,16 +284,37 @@ export default function DocumentoDetail() {
             </AlertDialogContent>
           </AlertDialog>
         )}
-        {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="secondary" className="gap-1.5 max-md:hidden" onClick={handleDuplica}><Copy className="h-4 w-4" />{t("Duplica")}</Button>}
-        <Button size="sm" variant="secondary" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
-        <Button size="sm" variant="secondary" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)}><Printer className="h-4 w-4" />{t("Stampa")}</Button>
+  </>;
+  const azioniDoc = <>
+        {/* Modifica: finché non è uscita — bozza, scartata dallo SDI, oppure emessa e mai trasmessa. */}
+        {!isPreventivo && !isProforma || doc.stato === "bozza" ? (
+          modificabile && !fatturazioneEsterna ? (
+            <Button size="sm" asChild className="gap-1.5">
+              <Link to={`/azienda/documenti/${doc.id}${inPopup ? "?modifica=1" : ""}`}><Pencil className="h-4 w-4" />{fase === "scartata" ? t("Correggi") : t("Modifica")}</Link>
+            </Button>
+          ) : (
+            <span title={fatturazioneEsterna ? t("L'editor richiede la fatturazione nativa. Verifica la modalità nelle impostazioni di fatturazione.") : t("Questa fattura è già uscita (inviata allo SDI, incassata o con una nota collegata): non si modifica. Per correggerla emetti una nota di credito.")} className="inline-flex">
+              <Button size="sm" disabled className="gap-1.5"><Lock className="h-4 w-4" />{t("Modifica")}</Button>
+            </span>
+          )
+        ) : null}
+        {doc.tipo === "ddt" && !fatturazioneEsterna && !doc.deleted_at && permissions.canViewBilling && !permissions.solaLettura && (
+          doc.ddt_fattura_id ? <Button asChild size="sm" variant="outline"><Link to={`/azienda/documenti/${doc.ddt_fattura_id}/dettaglio`}>Apri fattura collegata</Link></Button> :
+          <Button size="sm" variant="outline" onClick={() => setFatturaDdtAperta(true)}>Genera fattura da DDT</Button>
+        )}
+        {!doc.deleted_at && <NuovaAttivitaCollegata kind="documenti_fiscali" id={doc.id} />}
+        {/* Emetti: la bozza fiscale prende il numero definitivo e diventa «Da inviare allo SDI». */}
+        {!telefono && emetti}
+        {!fatturazioneEsterna && siPuoDuplicare(doc.tipo) && <Button size="sm" variant="outline" className="gap-1.5 max-md:hidden" onClick={handleDuplica} aria-label={t("Duplica")} title={t("Duplica")}><Copy className="h-4 w-4" /><span className="max-lg:hidden">{t("Duplica")}</span></Button>}
+        <Button size="sm" variant="outline" className="gap-1.5" disabled={pdfBusy} onClick={() => void handleApriPdf()}><FileText className="h-4 w-4" />{t("Apri PDF")}</Button>
+        <Button size="sm" variant="outline" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(true)}><Save className="h-4 w-4" />{t("Salva PDF")}</Button>
+        <Button size="sm" variant="outline" className="gap-1.5 max-sm:hidden" disabled={pdfBusy} onClick={() => void handleStampa(false)} aria-label={t("Stampa")} title={t("Stampa")}><Printer className="h-4 w-4" /><span className="max-lg:hidden">{t("Stampa")}</span></Button>
         {doc.stato !== "bozza" && (
-          <Button size="sm" variant="secondary" className="gap-1.5" onClick={() => setEmailAperta(true)}><Mail className="h-4 w-4" />{t("Invia per e-mail")}</Button>
+          <Button size="sm" variant="outline" className="gap-1.5" onClick={() => setEmailAperta(true)}><Mail className="h-4 w-4" />{t("Invia per e-mail")}</Button>
         )}
 
         {!fatturazioneEsterna && (isProforma || isPreventivo) && doc.stato !== "annullata" && (
-          <Button size="sm" onClick={handleConvertToFattura} disabled={convertLoading} className="gap-1.5">
+          <Button size="sm" onClick={handleConvertToFattura} disabled={convertLoading} className="gap-1.5 max-md:hidden">
             {convertLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             {t("Converti in Fattura")}
           </Button>
@@ -345,7 +332,7 @@ export default function DocumentoDetail() {
         )}
 
         {canSegnaPagata && (
-          <Button variant="outline" size="sm" onClick={() => setPagaAperto(true)} className="gap-1.5">
+          <Button variant="outline" size="sm" onClick={() => setPagaAperto(true)} className={cn("gap-1.5", !converti && "max-md:hidden")}>
             <CreditCard className="h-4 w-4" /> {t("Segna pagata")}
           </Button>
         )}
@@ -407,7 +394,46 @@ export default function DocumentoDetail() {
             </AlertDialogContent>
           </AlertDialog>
         )}
+  </>;
+  return (
+    <div className={cn("mx-auto max-w-7xl space-y-3", inPopup && "sm:p-6")}>
+      {/* Proforma banner */}
+      {isProforma && (
+        <div className="bg-destructive/10 border border-destructive/20 rounded-lg p-3 flex items-center gap-2 max-sm:p-2 max-sm:text-xs">
+          <AlertTriangle className="h-5 w-5 text-destructive max-sm:hidden" />
+          <span className="font-medium text-destructive">{t("DOCUMENTO NON FISCALE — Proforma")}</span>
+        </div>
+      )}
+
+      {/* Titolo e ritorno ai documenti: a sinistra, come nelle altre schede. */}
+      {telefono ? (
+        <TestataScheda titolo={t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })} icona={FileText} azioni={azioniDoc} sotto={<>{statoDoc}<span className="min-w-0">{dettagliDoc}</span></>}
+          indietro={inPopup ? undefined : { etichetta: t("Torna ai documenti"), onClick: () => navigate("/azienda/documenti") }}
+          nuovo={canEmettere ? emetti
+            : converti ? { etichetta: t("Converti in Fattura"), icona: Send, disabled: convertLoading, onClick: () => void handleConvertToFattura() }
+            : canSegnaPagata ? { etichetta: t("Segna pagata"), icona: CreditCard, onClick: () => setPagaAperto(true) } : undefined} />
+      ) : (
+      <div className="testata-pagina flex min-w-0 items-center gap-2.5">
+        {!inPopup && <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 max-sm:hidden" aria-label={t("Torna ai documenti")} title={t("Torna ai documenti")} onClick={() => navigate("/azienda/documenti")}>
+          <ArrowLeft className="h-4 w-4" />
+        </Button>}
+        <div className="min-w-0 sm:flex sm:flex-wrap sm:items-center sm:gap-x-3 sm:gap-y-1">
+          <div className="flex items-center gap-2 max-sm:flex-wrap max-sm:gap-1.5">
+            <h1 className="text-xl font-semibold max-sm:text-lg max-sm:leading-tight">{t("{tipoLabel} numero {numero}", { tipoLabel: String(tipoLabel ?? ""), numero: String(doc.numero ?? "") })}</h1>
+            {statoDoc}
+          </div>
+          <p className="text-sm text-muted-foreground max-sm:text-xs">
+            {dettagliDoc}
+          </p>
+        </div>
       </div>
+      )}
+
+      {fatturazioneEsterna && <p role="status" className="mx-auto w-full max-w-4xl rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("L'azienda usa la fatturazione esterna. Puoi consultare e scaricare questo documento; per completare le bozze nell'editor verifica la")} <Link className="font-medium underline" to="/azienda/impostazioni/fatturazione">{t("modalità di fatturazione")}</Link>.</p>}
+      {/* Le azioni sul documento, tutte in fila e con il loro nome. */}
+      {!telefono && <div className="flex w-full flex-wrap items-center gap-1.5 [&_a]:h-8 [&_a]:px-2.5 [&_a]:text-xs [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:!size-3.5">
+        {azioniDoc}
+      </div>}
 
       {/* La fattura verso lo SDI: fase, cosa fare, vedere l'XML, verificare, esportare. */}
       {TIPI_SDI.includes(doc.tipo) && (
@@ -479,7 +505,7 @@ export default function DocumentoDetail() {
           <AnteprimaPdfDocumento
             documentoId={doc.id}
             versione={doc.updated_at}
-            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={0.9} />}
+            riserva={<PreviewFattura documento={doc} azienda={azienda ?? null} logoAziendale={effectiveCompany?.logo_url} marchio={effectiveCompany} scale={1} />}
           />
         </div>
         <p className="mx-auto mt-2 max-w-4xl text-center text-xs text-muted-foreground">
@@ -498,7 +524,7 @@ export default function DocumentoDetail() {
               <div className="flex justify-between"><span className="text-muted-foreground">{t("Numero")}</span><span className="font-mono">{doc.numero}</span></div>
               <div className="flex justify-between"><span className="text-muted-foreground">{t("Data emissione")}</span><span>{formatDateShort(doc.data_emissione)}</span></div>
               {doc.data_scadenza && <div className="flex justify-between"><span className="text-muted-foreground">{t("Data scadenza")}</span><span>{formatDateShort(doc.data_scadenza)}</span></div>}
-              <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{doc.cliente_snapshot?.ragione_sociale || "—"}</span></div>
+              <div className="flex justify-between"><span className="text-muted-foreground">{t("Cliente")}</span><span>{nomeCliente(doc.cliente_snapshot as never) || "—"}</span></div>
               {doc.cliente_snapshot?.partita_iva && <div className="flex justify-between"><span className="text-muted-foreground">P.IVA</span><span className="font-mono">{doc.cliente_snapshot.partita_iva}</span></div>}
             </CardContent>
           </Card>

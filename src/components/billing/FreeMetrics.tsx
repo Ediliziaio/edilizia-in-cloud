@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
 import { supabase } from "@/integrations/supabase/client";
 
 export function FreeMetrics() {
@@ -15,22 +16,12 @@ export function FreeMetrics() {
       };
     },
   });
-  if (!data) {
-    return (
-      <p>
-        {isError ? "Metriche Free non disponibili." : "Caricamento metriche…"}
-      </p>
-    );
-  }
+  if (!data) return <p className="text-xs text-muted-foreground">{isError ? "Metriche Free non disponibili." : "Caricamento metriche…"}</p>;
   return (
-    <section className="rounded-xl border p-4">
-      <h2 className="font-semibold">Dal piano Free al primo acquisto</h2>
-      <p className="text-sm">
-        {data.signups} aziende registrate · {data.converted}{" "}
-        conversioni ({data.signups
-          ? (100 * data.converted / data.signups).toFixed(1)
-          : "0"}%) · {data.grants} € di credito AI assegnato
-      </p>
-    </section>
+    <NumeriPagina titolo="Dal piano Free al primo acquisto" numeri={[
+      { nome: "Aziende registrate", valore: data.signups },
+      { nome: "Conversioni", valore: data.converted, dettaglio: `${data.signups ? (100 * data.converted / data.signups).toFixed(1) : "0"}%` },
+      { nome: "Credito AI assegnato", valore: `${data.grants} €` },
+    ]} />
   );
 }

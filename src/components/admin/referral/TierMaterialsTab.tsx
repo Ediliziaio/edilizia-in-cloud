@@ -2,16 +2,17 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Loader2, Plus, Pencil, Trash2 } from "lucide-react";
+import { Award, FileImage, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 
@@ -27,6 +28,18 @@ type TierForm = {
   commission_multiplier: number;
   position: number;
 };
+
+const TIPI_MATERIALE: Record<string, string> = {
+  logo: "Logo",
+  banner: "Banner",
+  email_template: "Modello email",
+  social_post: "Post social",
+  pdf_brochure: "Brochure PDF",
+  video: "Video",
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Riga = any;
 
 const EMPTY_TIER: TierForm = {
   name: "",
@@ -53,11 +66,11 @@ export function TierMaterialsTab() {
   const queryClient = useQueryClient();
   const confirm = useConfirm();
   const [materialDialog, setMaterialDialog] = useState(false);
-  const [editingMaterial, setEditingMaterial] = useState<any>(null);
+  const [editingMaterial, setEditingMaterial] = useState<Riga>(null);
   const [form, setForm] = useState({ name: "", description: "", type: "banner", file_url: "", thumbnail_url: "", min_tier: "bronze", sort_order: 0 });
 
   const [tierDialog, setTierDialog] = useState(false);
-  const [editingTier, setEditingTier] = useState<any>(null);
+  const [editingTier, setEditingTier] = useState<Riga>(null);
   const [tierForm, setTierForm] = useState<TierForm>(EMPTY_TIER);
 
   const { data: tiers = [] } = useQuery({
@@ -112,11 +125,11 @@ export function TierMaterialsTab() {
       setEditingTier(null);
       toast.success(editingTier ? "Tier aggiornato" : "Tier creato");
     },
-    onError: (err: any) => toast.error(err.message),
+    onError: (err: Riga) => toast.error(err.message),
   });
 
   const deleteTier = useMutation({
-    mutationFn: async (tier: any) => {
+    mutationFn: async (tier: Riga) => {
       // Guard: non eliminare un tier assegnato a dei partner (FK senza ON DELETE).
       const { count, error: cntErr } = await supabase
         .from("referrers")
@@ -133,7 +146,7 @@ export function TierMaterialsTab() {
       queryClient.invalidateQueries({ queryKey: queryKeys.admin.referralTiers });
       toast.success("Tier eliminato");
     },
-    onError: (err: any) => toast.error(err.message),
+    onError: (err: Riga) => toast.error(err.message),
   });
 
   const openNewTier = () => {
@@ -142,7 +155,7 @@ export function TierMaterialsTab() {
     setTierDialog(true);
   };
 
-  const openEditTier = (t: any) => {
+  const openEditTier = (t: Riga) => {
     setEditingTier(t);
     setTierForm({
       name: t.name ?? "",
@@ -176,7 +189,7 @@ export function TierMaterialsTab() {
       setEditingMaterial(null);
       toast.success(editingMaterial ? "Materiale aggiornato" : "Materiale creato");
     },
-    onError: (err: any) => toast.error(err.message),
+    onError: (err: Riga) => toast.error(err.message),
   });
 
   const deleteMaterial = useMutation({
@@ -196,7 +209,7 @@ export function TierMaterialsTab() {
     setMaterialDialog(true);
   };
 
-  const openEdit = (m: any) => {
+  const openEdit = (m: Riga) => {
     setEditingMaterial(m);
     setForm({
       name: m.name, description: m.description || "", type: m.type,
@@ -206,140 +219,55 @@ export function TierMaterialsTab() {
     setMaterialDialog(true);
   };
 
+  const comandi = (nome: string, modifica: () => void, elimina: () => void) => (
+    <>
+      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={modifica} title="Modifica" aria-label={`Modifica ${nome}`}><Pencil /></Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={elimina} title="Elimina" aria-label={`Elimina ${nome}`}><Trash2 /></Button>
+    </>
+  );
+
   return (
-    <div className="space-y-6">
-      {/* Tier — commissioni standard a scaglioni */}
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-          <div>
-            <CardTitle className="text-base">Tier &amp; Commissioni Standard</CardTitle>
-            <CardDescription className="mt-1">
-              I partner salgono di tier in base al numero di aziende attive che portano. Ogni tier
-              definisce le percentuali di commissione applicate automaticamente dal ciclo mensile.
-            </CardDescription>
-          </div>
-          <Button size="sm" onClick={openNewTier}>
-            <Plus className="h-4 w-4 mr-1.5" /> Nuovo Tier
-          </Button>
-        </CardHeader>
-        <CardContent className="p-0">
-          {tiers.length === 0 ? (
-            <div className="text-center py-10 text-muted-foreground text-sm">Nessun tier configurato.</div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tier</TableHead>
-                  <TableHead className="text-right">Da N° aziende</TableHead>
-                  <TableHead className="text-right">% Canone</TableHead>
-                  <TableHead className="text-right">% Add-on</TableHead>
-                  <TableHead className="text-right">% Consumo</TableHead>
-                  <TableHead className="text-right">Moltiplicatore</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {tiers.map((t: any) => (
-                  <TableRow key={t.id}>
-                    <TableCell className="font-medium">
-                      <span className="mr-1.5">{t.icon}</span>{t.name}
-                    </TableCell>
-                    <TableCell className="text-right">≥ {t.min_active_companies}</TableCell>
-                    <TableCell className="text-right">{Number(t.commission_plan_pct ?? 0)}%</TableCell>
-                    <TableCell className="text-right">{Number(t.commission_addon_pct ?? 0)}%</TableCell>
-                    <TableCell className="text-right">
-                      {t.commission_on_usage
-                        ? `${Number(t.usage_commission_pct ?? 0)}%`
-                        : <span className="text-muted-foreground">—</span>}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Badge variant="outline">×{Number(t.commission_multiplier ?? 1)}</Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEditTier(t)} aria-label="Modifica tier">
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="text-destructive" aria-label="Elimina tier" onClick={async () => {
-                          if (await confirm({ title: `Eliminare il tier "${t.name}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteTier.mutate(t);
-                        }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+    <div className="space-y-3">
+      <Riquadro pieno titolo="Livelli e commissioni standard" icona={Award}
+        nota="I partner salgono di livello col numero di aziende attive che portano. Le percentuali le applica da solo il ciclo mensile."
+        azioni={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={openNewTier}><Plus aria-hidden="true" /> Nuovo livello</Button>}>
+        {tiers.length === 0 ? <StatoVuoto icona={Award} titolo="Nessun livello configurato." /> : (
+          <ElencoTabella<Riga> nome="Livelli e commissioni standard" righe={tiers} chiave={(t) => t.id} colonne={[
+            { titolo: "Livello", cella: (t) => t.name },
+            { titolo: "Icona nel portale", cella: (t) => t.icon },
+            { titolo: "Da aziende attive", numero: true, cella: (t) => `≥ ${t.min_active_companies}` },
+            { titolo: "Canone", numero: true, cella: (t) => `${Number(t.commission_plan_pct ?? 0)}%` },
+            { titolo: "Add-on", numero: true, cella: (t) => `${Number(t.commission_addon_pct ?? 0)}%` },
+            { titolo: "Consumo", numero: true, cella: (t) => (t.commission_on_usage ? `${Number(t.usage_commission_pct ?? 0)}%` : "—") },
+            { titolo: "Moltiplicatore", numero: true, cella: (t) => `×${Number(t.commission_multiplier ?? 1)}` },
+          ]} comandi={(t) => comandi(t.name, () => openEditTier(t), async () => {
+            if (await confirm({ title: `Eliminare il tier "${t.name}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteTier.mutate(t);
+          })} />
+        )}
+      </Riquadro>
 
-      {/* Materials */}
-      <div className="flex items-center justify-between">
-        <h3 className="text-lg font-semibold">Materiali Marketing</h3>
-        <Button size="sm" onClick={openNew}>
-          <Plus className="h-4 w-4 mr-1.5" /> Nuovo Materiale
-        </Button>
-      </div>
-
-      <Card>
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div>
-          ) : materials.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              Nessun materiale caricato
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Nome</TableHead>
-                  <TableHead>Tipo</TableHead>
-                  <TableHead>Tier Minimo</TableHead>
-                  <TableHead>Attivo</TableHead>
-                  <TableHead className="text-right">Azioni</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {materials.map((m: any) => (
-                  <TableRow key={m.id}>
-                    <TableCell className="font-medium">{m.name}</TableCell>
-                    <TableCell><Badge variant="outline">{m.type}</Badge></TableCell>
-                    <TableCell>{m.min_tier}</TableCell>
-                    <TableCell>
-                      <Badge variant={m.is_active ? "default" : "secondary"}>
-                        {m.is_active ? "Attivo" : "Inattivo"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEdit(m)}>
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="text-destructive" onClick={async () => {
-                          if (await confirm({ title: "Eliminare questo materiale?", confirmLabel: "Elimina", variant: "destructive" })) deleteMaterial.mutate(m.id);
-                        }}>
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+      <Riquadro pieno titolo="Materiali marketing" icona={FileImage}
+        azioni={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={openNew}><Plus aria-hidden="true" /> Nuovo materiale</Button>}>
+        {isLoading ? <div className="flex justify-center py-8"><Loader2 aria-label="Caricamento" className="h-5 w-5 animate-spin" /></div>
+          : materials.length === 0 ? <StatoVuoto icona={FileImage} titolo="Nessun materiale caricato" /> : (
+            <ElencoTabella<Riga> nome="Materiali marketing" righe={materials} chiave={(m) => m.id} colonne={[
+              { titolo: "Nome", cella: (m) => m.name },
+              { titolo: "Stato", telefono: "destra", cella: (m) => <Stato tono={m.is_active ? "buono" : "spento"}>{m.is_active ? "Attivo" : "Inattivo"}</Stato> },
+              { titolo: "Tipo", cella: (m) => TIPI_MATERIALE[m.type] || m.type },
+              { titolo: "Livello minimo", cella: (m) => tiers.find((t) => t.slug === m.min_tier)?.name ?? m.min_tier },
+            ]} comandi={(m) => comandi(m.name, () => openEdit(m), async () => {
+              if (await confirm({ title: "Eliminare questo materiale?", confirmLabel: "Elimina", variant: "destructive" })) deleteMaterial.mutate(m.id);
+            })} />
           )}
-        </CardContent>
-      </Card>
+      </Riquadro>
 
       {/* Tier dialog */}
       <Dialog open={tierDialog} onOpenChange={setTierDialog}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{editingTier ? "Modifica Tier" : "Nuovo Tier"}</DialogTitle>
+            <DialogTitle>{editingTier ? "Modifica livello" : "Nuovo livello"}</DialogTitle>
             <DialogDescription>
-              Le percentuali si applicano automaticamente al calcolo commissioni mensile per i partner di questo tier.
+              Le percentuali si applicano automaticamente al calcolo commissioni mensile per i partner di questo livello.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -413,7 +341,7 @@ export function TierMaterialsTab() {
 
             <Button className="w-full" onClick={() => saveTier.mutate()} disabled={!tierForm.name.trim() || saveTier.isPending}>
               {saveTier.isPending ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-              {editingTier ? "Salva Modifiche" : "Crea Tier"}
+              {editingTier ? "Salva modifiche" : "Crea livello"}
             </Button>
           </div>
         </DialogContent>
@@ -423,8 +351,8 @@ export function TierMaterialsTab() {
       <Dialog open={materialDialog} onOpenChange={setMaterialDialog}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>{editingMaterial ? "Modifica Materiale" : "Nuovo Materiale"}</DialogTitle>
-            <DialogDescription>I materiali saranno accessibili ai partner del tier selezionato e superiore.</DialogDescription>
+            <DialogTitle>{editingMaterial ? "Modifica materiale" : "Nuovo materiale"}</DialogTitle>
+            <DialogDescription>I materiali saranno accessibili ai partner del livello selezionato e superiore.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
@@ -441,37 +369,32 @@ export function TierMaterialsTab() {
                 <Select value={form.type} onValueChange={(v) => setForm({ ...form, type: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="logo">Logo</SelectItem>
-                    <SelectItem value="banner">Banner</SelectItem>
-                    <SelectItem value="email_template">Email Template</SelectItem>
-                    <SelectItem value="social_post">Post Social</SelectItem>
-                    <SelectItem value="pdf_brochure">PDF Brochure</SelectItem>
-                    <SelectItem value="video">Video</SelectItem>
+                    {Object.entries(TIPI_MATERIALE).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Tier Minimo</Label>
+                <Label>Livello minimo</Label>
                 <Select value={form.min_tier} onValueChange={(v) => setForm({ ...form, min_tier: v })}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {tiers.map((t: any) => (
-                      <SelectItem key={t.slug} value={t.slug}>{t.icon} {t.name}</SelectItem>
+                    {tiers.map((t: Riga) => (
+                      <SelectItem key={t.slug} value={t.slug}>{t.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div className="space-y-1.5">
-              <Label>URL File *</Label>
+              <Label>URL del file *</Label>
               <Input value={form.file_url} onChange={(e) => setForm({ ...form, file_url: e.target.value })} placeholder="https://..." />
             </div>
             <div className="space-y-1.5">
-              <Label>URL Thumbnail</Label>
+              <Label>URL anteprima</Label>
               <Input value={form.thumbnail_url} onChange={(e) => setForm({ ...form, thumbnail_url: e.target.value })} placeholder="https://..." />
             </div>
             <Button className="w-full" onClick={() => saveMaterial.mutate()} disabled={!form.name || !form.file_url || saveMaterial.isPending}>
-              {editingMaterial ? "Salva Modifiche" : "Crea Materiale"}
+              {editingMaterial ? "Salva modifiche" : "Crea materiale"}
             </Button>
           </div>
         </DialogContent>

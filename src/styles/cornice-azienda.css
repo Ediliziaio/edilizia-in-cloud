@@ -1,0 +1,298 @@
+/* La cornice dell'area azienda (24/12/2026, dal mockup del titolare): sfondo, menu laterale, testata in alto,
+   titolo della pagina e pannelli. Vale per tutte le pagine; le regole di una pagina sola stanno accanto alla pagina.
+   Blu e arancione arrivano dal marchio dell'azienda (--brand-*, lib/brandTheme.ts); dopo la virgola c'è il colore
+   di EdiliziaInCloud. Il telefono tiene il suo aspetto: qui si parte dai 768px, dove c'è il menu laterale. */
+.eic-azienda {
+  --fondo-pagina: hsl(var(--brand-navy-tinta, 213 60%) 96.5%);
+  --testo-titolo: rgb(var(--tono-blu-900));
+  --ombra-pannello: 0 1px 2px rgb(var(--brand-navy, 27 63 107) / 0.05), 0 10px 26px -18px rgb(var(--brand-navy, 27 63 107) / 0.28);
+  --pastello-blu: hsl(var(--brand-navy-tinta, 213 60%) 93.5%); --pastello-blu-segno: rgb(var(--tono-blu-600));
+  --pastello-arancio: rgb(var(--brand-orange-100, 255 237 213)); --pastello-arancio-segno: rgb(var(--brand-orange-600, 234 88 12));
+  --filo-leggero: hsl(var(--brand-navy-tinta, 213 60%) 91%);
+}
+.dark .eic-azienda {
+  --fondo-pagina: hsl(var(--background));
+  --testo-titolo: hsl(var(--foreground));
+  --ombra-pannello: 0 0 #0000;
+  --pastello-blu: hsl(var(--primary) / 0.14); --pastello-blu-segno: hsl(var(--primary));
+  --pastello-arancio: color-mix(in srgb, rgb(var(--brand-accent, 249 115 22)) 18%, #19191b); --pastello-arancio-segno: rgb(var(--brand-orange-300, 253 186 116));
+  --filo-leggero: rgb(255 255 255 / 0.1);
+}
+
+/* ── Sfondo e testata in alto ─────────────────────────────────────────────── */
+@media (min-width: 768px) {
+  .eic-azienda #main-content, .eic-azienda [data-app-header] { background: var(--fondo-pagina); }
+  .eic-azienda [data-app-header] { border-bottom-color: transparent; }
+  .eic-azienda [data-app-header] [data-ui="button"][data-variant="outline"] { border-color: var(--filo-leggero); background: hsl(var(--card)); color: var(--testo-titolo); --tw-shadow: var(--ombra-pannello); box-shadow: var(--tw-shadow); }
+  .eic-azienda [data-app-header] [data-ui="button"][data-variant="outline"]:hover { background: var(--scelta-fondo); }
+  .eic-azienda [data-app-header] [data-ui="button"][data-variant="ghost"] { border-radius: 999px; color: rgb(var(--tono-ardesia-600)); }
+  .eic-azienda [data-app-header] [data-ui="button"][data-variant="ghost"]:hover { background: hsl(var(--card)); color: var(--testo-titolo); }
+  .dark .eic-azienda [data-app-header] [data-ui="button"][data-variant="ghost"] { color: hsl(var(--muted-foreground)); }
+}
+
+/* ── Menu laterale ────────────────────────────────────────────────────────── */
+.menu-voce { position: relative; color: rgb(var(--tono-ardesia-700)); font-weight: 500; transition: background-color 120ms ease, color 120ms ease; }
+.menu-voce > svg { color: rgb(var(--tono-ardesia-400)); stroke-width: 1.75; transition: color 120ms ease; }
+.menu-voce:hover { background: hsl(var(--brand-navy-tinta, 213 60%) 93.5%); color: var(--testo-titolo); }
+.menu-voce:hover > svg { color: rgb(var(--tono-ardesia-600)); }
+.menu-voce.menu-voce-attiva { background: var(--scelta-fondo); color: var(--testo-titolo); font-weight: 700; }
+.menu-voce.menu-voce-attiva > svg { color: rgb(var(--brand-accent, 249 115 22)); }
+.menu-voce.menu-voce-attiva::before { content: ""; position: absolute; left: 0; top: 0.4375rem; bottom: 0.4375rem; width: 3px; border-radius: 0 999px 999px 0; background: rgb(var(--brand-accent, 249 115 22)); }
+.dark .menu-voce { color: rgb(var(--tono-ardesia-300)); }
+.dark .menu-voce:hover { background: rgb(255 255 255 / 0.06); }
+.dark .menu-voce:hover > svg { color: rgb(var(--tono-ardesia-200)); }
+.dark .menu-voce.menu-voce-attiva { color: #fff; }
+/* Titolo di sezione: icona, nome e freccia; il fondo tinto della sezione aperta sta sul gruppo (CompanyLayout). */
+.menu-area-titolo { color: rgb(var(--tono-ardesia-600)); font-size: 0.71875rem; font-weight: 700; letter-spacing: 0.035em; line-height: 1.25rem; text-transform: uppercase; transition: color 120ms ease; }
+.menu-area-titolo:hover, .menu-area-titolo[data-accesa] { color: var(--testo-titolo); }
+.dark .menu-area-titolo { color: rgb(var(--tono-ardesia-300)); }
+.dark .menu-area-titolo:hover, .dark .menu-area-titolo[data-accesa] { color: #fff; }
+
+/* ── Titolo della pagina: icona a tratto arancione e nome grande, senza riquadro ──────────────────────────── */
+@media (min-width: 640px) {
+  .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber,
+  .eic-azienda .eic-icona-pagina.eic-workspace-icon:not(.eic-icona-whatsapp) {
+    width: 2rem; height: 2rem; border-radius: 0; background: none; box-shadow: none; color: rgb(var(--brand-accent, 249 115 22));
+  }
+  .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber > svg,
+  .eic-azienda .eic-icona-pagina.eic-workspace-icon:not(.eic-icona-whatsapp) > svg { width: 1.75rem; height: 1.75rem; stroke-width: 1.75; }
+}
+@media (min-width: 1024px) {
+  .eic-azienda :is(.testata-pagina, .eic-workspace header) h1 { color: var(--testo-titolo); font-size: 1.625rem; font-weight: 800; line-height: 2.125rem; letter-spacing: -0.02em; }
+  /* I comandi accanto al titolo: 36px, il principale più largo degli altri. */
+  .eic-azienda .testata-pagina [data-ui="button"] { height: 2.25rem; border-radius: 0.625rem; }
+  .eic-azienda .testata-pagina [data-ui="button"].w-8 { width: 2.25rem; }
+  .eic-azienda .testata-pagina [data-ui="button"]:is(.from-orange-500, .bg-primary) { padding-inline: 1rem; font-size: 0.8125rem; }
+}
+
+/* Testata con le sezioni (Rapportini | Rendiconti | Giornale): sempre su una riga. Dove è stretta si accorciano i
+   comandi, un passo alla volta; conta la larghezza della testata, non dello schermo (il menu può essere chiuso). */
+.testata-sezioni { container: testata / inline-size; }
+.testo-breve, .testo-minimo { display: none; }
+@container testata (max-width: 1239px) {
+  .testata-sezioni .testo-documento { display: none; }
+  .testata-sezioni .comando-icona { margin-right: 0; }
+  .testata-sezioni .comando-freccia { margin-left: 0.25rem; }
+}
+@container testata (max-width: 1079px) {
+  .testata-sezioni .testo-lungo { display: none; }
+  .testata-sezioni .testo-breve { display: inline; }
+}
+@media (min-width: 768px) {
+  @container testata (max-width: 969px) {
+    .testata-sezioni :is(.testo-breve, .testo-intero, .comando-freccia) { display: none; }
+    .testata-sezioni .testo-minimo { display: inline; }
+  }
+}
+
+/* Tablet: stesso schema del computer, con comandi alti abbastanza per un dito (40px accanto al titolo, 36 nelle barre). */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .eic-azienda .testata-pagina h1 { color: var(--testo-titolo); font-weight: 800; letter-spacing: -0.02em; }
+  .eic-azienda .testata-pagina .eic-icona-pagina, .eic-azienda .testata-pagina div.from-orange-500.to-eic-amber { display: flex; }
+  .eic-azienda .testata-pagina :is([data-ui="button"], [role="combobox"]) { height: 2.5rem; border-radius: 0.625rem; }
+  .eic-azienda .testata-pagina [data-ui="button"].w-8 { width: 2.375rem; }
+  .eic-azienda :is(.eic-barra-elenco, .eic-riepilogo) :is(input, [role="combobox"], [data-ui="button"]) { height: 2.25rem; }
+  .testata-sezioni > div { column-gap: 0.375rem; }
+  .testata-sezioni > div > div.from-orange-500 { margin-right: 0.25rem; }
+  .eic-azienda .eic-barra-elenco > div > .ml-auto { min-height: 2.25rem; }
+  .eic-azienda .eic-barra-elenco :is([role="group"], [role="tablist"]) > button.h-7 { height: 2rem; }
+  .eic-azienda .eic-barra-elenco .relative:has(> input) > svg { top: 0; bottom: 0; margin-block: auto; transform: none; }
+}
+
+/* ── Pannelli: bianchi, angoli morbidi, un'ombra appena accennata che li stacca dallo sfondo ────────────────
+   L'ombra passa da --tw-shadow: gli anelli `ring-*` (focus, scelta) restano. */
+@media (min-width: 640px) {
+  .eic-azienda [data-ui="card"], .eic-azienda main :is(section, div).bg-card:not(.bg-card .bg-card) { --tw-shadow: var(--ombra-pannello); --tw-shadow-colored: var(--ombra-pannello); }
+  .eic-azienda [data-ui="card"], .eic-azienda main :is(section, div).bg-card.rounded-xl { border-radius: 0.875rem; }
+  .eic-azienda [data-ui="card"]:not([class*="border-"]) { border-color: var(--filo-leggero); }
+}
+.eic-azienda .bg-card .bg-card, .eic-azienda [data-ui="card"] [data-ui="card"] { --tw-shadow: 0 0 #0000; --tw-shadow-colored: 0 0 #0000; }
+
+/* ── Tabelle: un aspetto solo, quello dei Rapportini ──────────────────────────────────────────────────────────
+   Fondo bianco, testata azzurra appena accennata, righe divise da un filo, ogni riga su una riga sola: se le
+   colonne non ci stanno la tabella scorre di lato e la barra sopra la mette `BarreTabelle` (CompanyLayout).
+   Le regole con :where() pesano zero: una classe sulla singola tabella (`whitespace-normal`, un fondo) vince.
+   `tabella-libera` tiene fuori documenti, computi ed editor, dove il testo va letto intero. */
+.eic-azienda { --testata-tabella: hsl(var(--brand-navy-tinta, 213 60%) 97.5%); --riga-sotto-mano: hsl(var(--brand-navy-tinta, 213 60%) 98.3%); }
+.dark .eic-azienda { --testata-tabella: color-mix(in srgb, white 5%, hsl(var(--card))); --riga-sotto-mano: color-mix(in srgb, white 3%, hsl(var(--card))); }
+@media all {
+  :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) { background-color: hsl(var(--card)); }
+  :where(.dark .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) { background-color: transparent; }
+  :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) :where(td, th) { white-space: nowrap; }
+  /* Una cella sola per tutta la riga non è un dato: è il messaggio «nessuna riga», un gruppo o un dettaglio aperto. Va a capo da sé. */
+  :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) :where([colspan]:only-child) { white-space: normal; }
+  /* Colonne a larghezza fissa: il testo lungo finisce coi puntini, non sopra la colonna accanto. */
+  :where(.eic-azienda #main-content table.table-fixed:not(.tabella-libera, .tabella-libera *, .email-html *)) > :where(tbody, tfoot) > :where(tr) > :where(td, th) { overflow: hidden; text-overflow: ellipsis; }
+  /* Una tabella larga scorre nel suo riquadro: non allarga la colonna in cui sta e non schiaccia quella accanto. */
+  :where(.eic-azienda #main-content :is(.grid, .flex) > :has(table)) { min-width: 0; }
+  /* Un'icona conta quanto è larga: con max-width:100% la colonna si stringeva di tanto e tagliava il testo accanto. */
+  :where(.eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *)) :where(td, th) svg:where([class*="h-"], [class*="size-"]) { flex-shrink: 0; max-width: none; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) :is(td, th) .line-clamp-2 { display: block; max-width: 24rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Due dati impilati nella stessa cella: uno accanto all'altro, mai sotto. Gli elenchi principali hanno una
+     colonna per dato; questa regola tiene su una riga le tabelle secondarie. */
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(div, span, button, a):not(.flex, .inline-flex, .grid):has(> :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) + :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"])) { display: flex; align-items: center; gap: 0.5rem; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(.flex-col, .flex-wrap) { flex-flow: row nowrap; align-items: center; gap: 0.5rem; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child):has(> :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) + :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"])) { max-width: none; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]):has(+ :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"])),
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) + :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) { display: inline-block; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; white-space: nowrap; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) + :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) { margin-top: 0; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) + :is(p, .block, div[class*="text-"], div[class*="font-"], div[class*="truncate"]) { margin-left: 0.5rem; }
+  /* Testo e, sotto, una sola nota piccola: la nota prosegue sulla stessa riga. Lo spazio davanti sparisce da
+     solo quando la nota è l'unica cosa nella cella. */
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(p, .block):only-child:not(.truncate, .flex, .grid) { display: inline; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(p, .block):only-child:not(.truncate, .flex, .grid)::before { content: " "; word-spacing: 0.35em; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > br { display: none; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > .flex:has(+ :is(p, .block, div[class*="text-"])) { display: inline-flex; vertical-align: middle; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > .flex + :is(p, .block, div[class*="text-"]) { display: inline-block; margin: 0 0 0 0.5rem; vertical-align: middle; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(div, span, button, a):not(.flex, .inline-flex, .grid):has(> .flex + :is(p, .block, div[class*="text-"])) { display: flex; align-items: center; gap: 0.5rem; }
+  /* Un collegamento e, sotto, la sua nota: anche qui uno spazio in mezzo («Le Betulle DEMO2-0001», non «Le BetulleDEMO2-0001»). */
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > :is(a, button, strong, span):not(.sr-only) + :is(p, .block, div[class*="text-"]):not(.flex, .grid) { display: inline-block; margin: 0 0 0 0.5rem; vertical-align: middle; }
+  /* Una riga di piccoli dati affiancati resta affiancata, con gli spazi suoi. */
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) > * + .flex:is(p, div[class*="text-"]) { display: inline-flex; flex-wrap: nowrap; }
+  /* Le regole qui sopra decidono come si mostra un dato, non se: ciò che è nascosto a una certa larghezza resta nascosto. */
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .hidden:not([class*=":block"], [class*=":flex"], [class*=":grid"], [class*=":inline"], [class*=":table"]) { display: none !important; }
+  @media (min-width: 640px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .sm\:hidden { display: none !important; } }
+  @media (max-width: 639.98px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) :is(.max-sm\:hidden, .max-md\:hidden, .hidden) { display: none !important; } }
+  @media (min-width: 768px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .md\:hidden { display: none !important; } }
+  @media (min-width: 1024px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .lg\:hidden { display: none !important; } }
+  @media (min-width: 1280px) { .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th):not([colspan]:only-child) .xl\:hidden { display: none !important; } }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > thead { border-color: var(--filo-leggero); background: var(--testata-tabella); }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > thead > tr { border-color: var(--filo-leggero); background: none; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > thead > tr > th { height: 2.5rem; padding-block: 0.375rem; background: var(--testata-tabella); color: rgb(var(--tono-ardesia-600)); font-size: 0.75rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > thead > tr > th :is(button, a) { font-size: inherit; font-weight: inherit; letter-spacing: normal; text-transform: none; }
+  .dark .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > thead > tr > th { color: hsl(var(--muted-foreground)); }
+  .eic-azienda #main-content [data-ui="table"] > tbody > tr { border-color: var(--filo-leggero); }
+
+  /* Colonne ferme: stesso fondo della riga a cui appartengono, anche sotto il mouse o con la riga scelta. Il
+     bordo morbido compare solo mentre le altre colonne ci passano sotto (`data-scorsa`, lo scrive la barra). */
+  .eic-azienda #main-content tbody > tr:not([class^="bg-"], [class*=" bg-"]):has(> .sticky) { --fondo-riga: hsl(var(--card)); background: var(--fondo-riga); }
+  .eic-azienda #main-content tbody > tr:not([class^="bg-"], [class*=" bg-"]):has(> .sticky):hover { --fondo-riga: var(--riga-sotto-mano); }
+  .eic-azienda #main-content tbody > tr:not([class^="bg-"], [class*=" bg-"]):has(> .sticky)[data-state="selected"] { --fondo-riga: var(--scelta-fondo); }
+  .eic-azienda #main-content tbody > tr:not([class^="bg-"], [class*=" bg-"]) > .sticky { background: var(--fondo-riga); }
+  .eic-azienda #main-content tr > .sticky { transition: box-shadow 160ms ease; }
+  .eic-azienda #main-content tr > .sticky[class*="shadow-["] { box-shadow: none; }
+  .eic-azienda #main-content [data-scorsa] tr > .sticky[class*="shadow-["] { box-shadow: 1px 0 0 var(--filo-leggero), 10px 0 12px -10px rgb(var(--brand-navy, 27 63 107) / 0.28); }
+
+  /* La barra sta ferma mentre la tabella scorre, di lato e in basso. */
+  .posto-barra-tabella { position: sticky; left: 0; top: 0; z-index: 25; background: hsl(var(--card)); }
+  .posto-barra-tabella:empty { display: none; }
+  [data-barra-tabella] :is(thead.sticky, thead.sticky th.sticky, thead th.top-0, .testata-righe.sticky) { top: 1.375rem; }
+  .eic-azienda .testata-righe { border-color: var(--filo-leggero); background: var(--testata-tabella); font-weight: 600; }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) :is(.hidden[class*="md:"]) { display: none !important; }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) :is(.hidden[class*="lg:"]:not([class*="sm:"], [class*="md:"])) { display: none !important; }
+}
+@media (min-width: 640px) and (max-width: 1279.98px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) :is(.hidden[class*="xl:"]:not([class*="sm:"], [class*="md:"], [class*=" lg:"])) { display: none !important; }
+}
+@media (min-width: 768px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) .md\:hidden { display: none !important; }
+}
+@media (min-width: 1024px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) .lg\:hidden { display: none !important; }
+}
+@media (min-width: 1280px) {
+  .eic-azienda #main-content table:not(.tabella-libera, .tabella-libera *, .email-html *) > :is(tbody, tfoot) > tr > :is(td, th) .xl\:hidden { display: none !important; }
+}
+.posto-barra-tabella:empty { display: none; }
+@media print { .posto-barra-tabella { display: none; } }
+
+/* ── Riepilogo dell'anno: quattro numeri in una griglia divisa da fili, senza riquadri ──────────────────────
+   Ogni casella misura il proprio spazio (cqi): la cifra e il cerchio si adattano da 1024 a schermo intero. */
+.eic-azienda { --serie-acquisito: rgb(var(--brand-navy, 27 63 107)); --serie-incassato: rgb(var(--brand-accent, 249 115 22)); --serie-residuo: rgb(var(--tono-blu-300)); }
+.dark .eic-azienda { --serie-acquisito: hsl(var(--brand-navy-tinta, 214 48%) 72%); --serie-residuo: hsl(var(--brand-navy-tinta, 214 30%) 42%); }
+.numero-riepilogo { container-type: inline-size; }
+/* Stretta (e telefono): tutto a tutta larghezza, la quota è una barra sotto la cifra. */
+.numero-riepilogo-zone {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 0.5rem; align-content: start; align-items: center; min-width: 0;
+  grid-template-areas: "icona nome" "cifra cifra" "quota quota" "nota nota" "dettagli dettagli";
+}
+.numero-riepilogo-zone > .riquadro-riepilogo-icona { grid-area: icona; }
+.numero-riepilogo-nome { grid-area: nome; display: flex; min-width: 0; align-items: center; gap: 0.125rem; }
+.numero-riepilogo-cifra { grid-area: cifra; margin-top: 0.125rem; white-space: nowrap; font-size: clamp(0.9375rem, 9cqi, 1.125rem); line-height: 1.35; }
+.numero-riepilogo-cerchio { grid-area: quota; position: relative; display: none; aspect-ratio: 1; }
+.numero-riepilogo-percento { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; line-height: 1; letter-spacing: -0.02em; }
+.numero-riepilogo-barra { grid-area: quota; display: flex; align-items: center; gap: 0.5rem; margin: 0.125rem 0; }
+.numero-riepilogo-nota { grid-area: nota; }
+.numero-riepilogo-dettagli { grid-area: dettagli; margin-top: 0.375rem; }
+.numero-riepilogo .solo-larga { display: none; }
+@media (max-width: 639.98px) {
+  .numero-riepilogo-zone { column-gap: 0.25rem; } .numero-riepilogo h3 { letter-spacing: -0.01em; } .numero-riepilogo-nome > button { padding: 0.125rem; }
+  .numero-riepilogo-dettagli > div { font-size: 0.6875rem; column-gap: 0.25rem; }
+  .numero-riepilogo-dettagli { border-top: 1px solid rgb(226 232 240); padding-top: 0.375rem; } .dark .numero-riepilogo-dettagli { border-color: rgb(255 255 255 / 0.15); } }
+@media (min-width: 640px) {
+  .eic-azienda .titolo-pannello { color: var(--testo-titolo); font-size: 1.0625rem; font-weight: 700; letter-spacing: -0.01em; }
+  .numeri-riepilogo { gap: 0; overflow: hidden; }
+  /* Il filo sta sul bordo alto e sinistro di ogni casella; il margine di -1px nasconde quelli esterni. */
+  .numeri-riepilogo > .numero-riepilogo { margin: -1px 0 0 -1px; border: 0 solid var(--filo-leggero); border-width: 1px 0 0 1px; }
+  .numero-riepilogo, .dark .numero-riepilogo { border-radius: 0; background: none; padding: 0.75rem 0.875rem; }
+  .numero-riepilogo .riquadro-riepilogo-icona { width: 1.625rem; height: 1.625rem; border-radius: 0.5rem; background: var(--pastello-blu); color: var(--pastello-blu-segno); }
+  .numero-riepilogo[data-tinta="arancio"] .riquadro-riepilogo-icona { background: var(--pastello-arancio); color: var(--pastello-arancio-segno); }
+  .numero-riepilogo h3 { font-size: 0.6875rem; line-height: 1rem; letter-spacing: 0.035em; }
+  .numero-riepilogo-cifra { color: var(--testo-titolo); letter-spacing: -0.025em; }
+  .numero-riepilogo-nota, .numero-riepilogo-dettagli > div { font-size: 0.6875rem; }
+  .pregresso-riepilogo { padding: 0.5rem 0.625rem; border-radius: 0.75rem; background: hsl(var(--brand-navy-tinta, 213 60%) 95.5%); }
+}
+/* Tablet: quattro numeri in fila. Senza icona il nome sta su una riga; dove c'è la barra con la percentuale la nota la
+   ripeterebbe, e resta per i lettori di schermo. */
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  .numeri-riepilogo > .numero-riepilogo { padding: 0.5rem 0.75rem; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona { display: none; }
+  .numero-riepilogo-zone { grid-template-areas: "nome nome" "cifra cifra" "quota quota" "nota nota" "dettagli dettagli"; }
+  .numero-riepilogo-barra ~ .numero-riepilogo-nota { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .numero-riepilogo-dettagli { margin-top: 0.125rem; }
+}
+/* Media: icona accanto al titolo, cerchio in una colonna sua a destra di titolo e cifra. */
+@container (min-width: 13rem) {
+  .numero-riepilogo-zone { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "icona nome quota" "cifra cifra quota" "nota nota nota" "dettagli dettagli dettagli"; }
+  .numero-riepilogo-cerchio { display: block; width: 2.875rem; margin-left: 0.25rem; }
+  .numero-riepilogo-barra { display: none; }
+  .numero-riepilogo-nota { margin-top: 0.125rem; }
+  .numero-riepilogo .solo-larga { display: inline; }
+  .numero-riepilogo .solo-stretta { display: none; }
+}
+/* Larga: icona grande a sinistra, tutto il resto allineato sotto il titolo. */
+@container (min-width: 17.5rem) {
+  .numero-riepilogo-zone { column-gap: 0.75rem; grid-template-areas: "icona nome quota" "icona cifra quota" ". nota nota" ". dettagli dettagli"; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona { width: 2.5rem; height: 2.5rem; border-radius: 0.75rem; }
+  .numero-riepilogo-zone > .riquadro-riepilogo-icona > svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.75; }
+  .numero-riepilogo-cifra { margin-top: 0; font-size: clamp(1.0625rem, 5.7cqi, 1.3125rem); line-height: 1.35; }
+  .numero-riepilogo-cerchio { width: clamp(3rem, 15cqi, 4rem); }
+  .numero-riepilogo-percento { font-size: clamp(0.8125rem, 3.9cqi, 1rem); }
+}
+.pregresso-riepilogo details[open] summary svg { transform: rotate(180deg); }
+
+/* ── Stati: pillola pastello col pallino pieno, dal colore scelto nella pipeline ─────────────────────────── */
+.pillola-stato {
+  display: inline-flex; align-items: center; gap: 0.375rem; max-width: 12rem; padding: 0.1875rem 0.625rem; border-radius: 999px;
+  font-size: 0.75rem; line-height: 1.125rem; font-weight: 600; white-space: nowrap;
+  color: var(--stato); background: transparent;
+}
+.pillola-stato-pallino { flex: none; width: 0.4375rem; height: 0.4375rem; border-radius: 999px; background: var(--stato); }
+@supports (color: color-mix(in srgb, red 50%, blue)) {
+  .pillola-stato { color: color-mix(in srgb, var(--stato) 48%, #0f1c33); background: color-mix(in srgb, var(--stato) 15%, white); }
+  .dark .pillola-stato { color: color-mix(in srgb, var(--stato) 45%, white); background: color-mix(in srgb, var(--stato) 24%, transparent); }
+}
+
+/* ── Barra dei filtri: una riga, comandi della stessa altezza ────────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  .eic-azienda .eic-barra-commesse { align-items: center; padding: 0.625rem 0.75rem; }
+  /* Le tendine cedono qualche lettera, mai la riga: il testo si taglia in fondo, non a metà frase. */
+  .eic-azienda .eic-barra-commesse [role="combobox"] > span { display: block; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+  .eic-azienda .eic-barra-commesse :is(input, [role="combobox"], button.border) { height: 2.25rem; border-radius: 0.625rem; border-color: var(--filo-leggero); }
+}
+
+@media (min-width: 1024px) and (max-width: 1399.98px) {
+  .eic-azienda .eic-barra-commesse { gap: 0.375rem; padding-inline: 0.5rem; }
+  .eic-azienda .eic-barra-commesse [role="combobox"] { gap: 0.125rem; padding-inline: 0.5rem 0.375rem; }
+}
+
+/* ── Niente giallo: gli avvisi e le etichette ambra diventano pesca, come la voce scelta ─────────────────── */
+html:not(.dark) .eic-azienda :is(.bg-amber-50, .bg-yellow-50) { background-color: #fff4e8; }
+html:not(.dark) .eic-azienda :is(.bg-amber-100, .bg-yellow-100) { background-color: #ffe8d1; }
+
+/* ── Schede della singola commessa: solo testo, come le altre barre ──────────────────────────────────────── */
+@media (min-width: 1024px) { .eic-azienda .commessa-main-tabs .eic-workspace-tab > svg { display: none; } }

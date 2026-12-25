@@ -35,11 +35,14 @@ describe("Navigazione clienti unica", () => {
     expect(clientView(changeClientView(follow, "all"))).toBe("all");
     expect(original.get("status")).toBe("suspended");
   });
+  // La tendina si apre da tastiera: il menu Radix non risponde al solo click.
+  const apri = () => { fireEvent.keyDown(screen.getByRole("button", { name: /^Vista clienti/ }), { key: "Enter" }); return screen.getAllByRole("menuitemcheckbox"); };
   it("non presenta filtri personalizzati come Tutti", () => {
     const onChange = vi.fn();
     render(<ClientListViews params={new URLSearchParams("status=suspended&health=critical")} onChange={onChange} />);
-    expect(screen.getByText("Vista personalizzata")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "In prova" })); expect(onChange).toHaveBeenCalledWith("trial");
+    expect(screen.getByRole("button", { name: "Vista clienti: Vista personalizzata" })).toBeInTheDocument();
+    expect(apri().every(v => v.getAttribute("aria-checked") === "false")).toBe(true);
+    fireEvent.click(screen.getByRole("menuitemcheckbox", { name: "In prova" })); expect(onChange).toHaveBeenCalledWith("trial");
   });
   it("le scorciatoie sono viste: si riconoscono dall'indirizzo e tornando a Tutti non resta niente", () => {
     const partenza = new URLSearchParams("q=Alfa&plan=base");
@@ -53,15 +56,17 @@ describe("Navigazione clienti unica", () => {
   });
   it("mostra i numeri certi e nasconde le scorciatoie vuote", () => {
     render(<ClientListViews params={new URLSearchParams()} onChange={vi.fn()} conteggi={{ all: 42, trial: 0, no_payment: 9, stripe_issue: 0 }} />);
-    expect(screen.getByRole("button", { name: "Tutti 42" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Senza pagamento 9" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Da seguire" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Stripe/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vista clienti: Tutti" })).toHaveTextContent("Tutti42");
+    apri();
+    expect(screen.getByRole("menuitemcheckbox", { name: /^Tutti/ })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("menuitemcheckbox", { name: /^Senza pagamento/ })).toHaveTextContent("9");
+    // Senza un dato certo la voce resta, ma senza numero.
+    expect(screen.getByRole("menuitemcheckbox", { name: "Da seguire" })).toHaveTextContent(/^Da seguire$/);
+    expect(screen.queryByRole("menuitemcheckbox", { name: /Stripe/ })).not.toBeInTheDocument();
   });
-  it("una vista del menu «Altre» si vede scelta anche a menu chiuso", () => {
+  it("la vista scelta si legge anche a menu chiuso", () => {
     render(<ClientListViews params={new URLSearchParams("revenue=paying")} onChange={vi.fn()} conteggi={{ paying: 10 }} />);
-    expect(screen.getByRole("button", { name: "Altre viste, scelta: Pagano" })).toHaveTextContent("Pagano10");
-    expect(screen.queryByText("Vista personalizzata")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Vista clienti: Pagano" })).toHaveTextContent("Pagano10");
   });
   it("conserva il contesto dell'elenco nella scheda senza consentire destinazioni esterne", () => {
     const search = "q=Alfa+%26+Beta&status=trial&sort=name";

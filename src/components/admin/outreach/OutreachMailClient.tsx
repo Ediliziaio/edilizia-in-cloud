@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,7 +46,6 @@ import {
   type ContatoriPosta, type FiltroRisposte, type TintaBrand, type VistaPosta,
 } from "./postaViste";
 import { useReplySnippets, type ReplySnippet } from "./useReplySnippets";
-import { avatarTint } from "./outreachAvatar";
 import { useQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,13 +88,13 @@ import { SafeOutreachMessage } from "./SafeOutreachMessage";
  */
 const MAIL_CLIENT_HEIGHT = "h-[calc(100vh-13rem)] min-h-[560px]";
 
-/** Colori del brand (classi scritte per intero: Tailwind le deve trovare nel sorgente). */
+/** Colori del brand, per riconoscerlo a colpo d'occhio in elenco (classi scritte per intero: Tailwind le deve trovare nel sorgente). */
 const TINTA_CLASSI: Record<TintaBrand, { punto: string; chip: string }> = {
   violet: { punto: "bg-violet-500", chip: "border-violet-200 bg-violet-50 text-violet-700" },
   rose: { punto: "bg-rose-500", chip: "border-rose-200 bg-rose-50 text-rose-700" },
   sky: { punto: "bg-sky-500", chip: "border-sky-200 bg-sky-50 text-sky-700" },
   emerald: { punto: "bg-emerald-500", chip: "border-emerald-200 bg-emerald-50 text-emerald-700" },
-  amber: { punto: "bg-amber-500", chip: "border-amber-200 bg-amber-50 text-amber-700" },
+  amber: { punto: "bg-orange-500", chip: "border-orange-200 bg-orange-50 text-orange-700" },
   teal: { punto: "bg-teal-500", chip: "border-teal-200 bg-teal-50 text-teal-700" },
   fuchsia: { punto: "bg-fuchsia-500", chip: "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-700" },
 };
@@ -423,7 +423,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
           <OutreachNewMailDialog
             companyId={companyId}
             trigger={
-              <Button size="sm" className="h-8 shrink-0 gap-1.5 rounded-lg text-[12px]" aria-label="Nuova email">
+              <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} aria-label="Nuova email">
                 <PenSquare className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Nuova email</span>
               </Button>
             }
@@ -440,7 +440,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
           <div className="space-y-2 border-b border-border px-3 py-2.5">
             <VistaSwitch vista={vista} contatori={contatori} onChange={cambiaVista} />
             {vista === "risposte" && (
-              <FiltroChips filtro={filtro} contatori={contatori} onChange={cambiaFiltro} />
+              <FiltroRisposteScelta filtro={filtro} contatori={contatori} onChange={cambiaFiltro} />
             )}
             {vista === "inviate" && (
               <p className="text-[11px] text-muted-foreground">Le ultime 500 email partite. Per le più vecchie cerca il contatto in Lead &amp; Liste.</p>
@@ -597,7 +597,7 @@ export function OutreachMailClient({ companyId }: { companyId: string }) {
           {!selected ? (
             <div className="flex flex-1 items-center justify-center p-8 text-center">
               <div className="max-w-xs">
-                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-background text-muted-foreground shadow-sm ring-1 ring-border">
+                <span className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl border bg-background text-muted-foreground">
                   <MessageSquare className="h-6 w-6" />
                 </span>
                 <p className="text-sm font-medium text-foreground">
@@ -726,7 +726,7 @@ export function PostaUnreadBadge({ companyId }: { companyId: string }) {
   const unread = q.data ?? 0;
   if (unread <= 0) return null;
   return (
-    <Badge className="ml-1.5 h-4 min-w-4 justify-center bg-primary px-1 text-[10px] tabular-nums" title={`${unread} da rispondere`}>
+    <Badge className="ml-1.5 h-4 min-w-4 justify-center bg-primary px-1 text-[11px] tabular-nums" title={`${unread} da rispondere`}>
       {unread > 99 ? "99+" : unread}
     </Badge>
   );
@@ -737,7 +737,7 @@ export function PostaUnreadBadge({ companyId }: { companyId: string }) {
    ────────────────────────────────────────────────────────────────────────── */
 
 function Kbd({ children }: { children: React.ReactNode }) {
-  return <kbd className="rounded border border-border bg-background px-1 text-[10px] font-medium shadow-sm">{children}</kbd>;
+  return <kbd className="rounded border border-border bg-background px-1 text-[11px] font-medium shadow-sm">{children}</kbd>;
 }
 
 /** Pallino + nome del brand. */
@@ -782,9 +782,9 @@ function BrandTabs({
     >
       {contenuto}
       {daRispondere > 0 ? (
-        <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground" title={`${daRispondere} da rispondere`}>{daRispondere}</span>
+        <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground" title={`${daRispondere} da rispondere`}>{daRispondere}</span>
       ) : risposte > 0 ? (
-        <span className="text-[10px] tabular-nums text-muted-foreground" title={`${risposte} risposte`}>{risposte}</span>
+        <span className="text-[11px] tabular-nums text-muted-foreground" title={`${risposte} risposte`}>{risposte}</span>
       ) : null}
     </button>
   );
@@ -845,49 +845,23 @@ function VistaSwitch({
   );
 }
 
-/** Filtri dentro le risposte: da leggere, da rispondere, interessati, posticipate. */
-function FiltroChips({
-  filtro, contatori, onChange,
-}: {
-  filtro: FiltroRisposte;
-  contatori: ContatoriPosta;
-  onChange: (f: FiltroRisposte) => void;
-}) {
-  const voci: { k: FiltroRisposte; label: string; n?: number }[] = [
-    { k: "tutte", label: "Tutte" },
-    { k: "da_rispondere", label: "Da rispondere", n: contatori.daRispondere },
-    { k: "interessati", label: "Interessati", n: contatori.interessati },
-    { k: "da_leggere", label: "Da leggere", n: contatori.daLeggere },
-    { k: "rifiuti", label: "Non interessati", n: contatori.rifiuti },
+/** Filtro dentro le risposte: da leggere, da rispondere, interessati, posticipate. */
+function FiltroRisposteScelta({ filtro, contatori, onChange }: { filtro: FiltroRisposte; contatori: ContatoriPosta; onChange: (f: FiltroRisposte) => void }) {
+  const voci: [FiltroRisposte, string, number?][] = [
+    ["tutte", "Tutte le risposte"],
+    ["da_rispondere", "Da rispondere", contatori.daRispondere],
+    ["interessati", "Interessati", contatori.interessati],
+    ["da_leggere", "Da leggere", contatori.daLeggere],
+    ["rifiuti", "Non interessati", contatori.rifiuti],
   ];
-  if (contatori.posticipate > 0 || filtro === "posticipate") {
-    voci.push({ k: "posticipate", label: "Posticipate", n: contatori.posticipate });
-  }
+  if (contatori.posticipate > 0 || filtro === "posticipate") voci.push(["posticipate", "Posticipate", contatori.posticipate]);
   return (
-    <div className="flex flex-wrap items-center gap-1">
-      {voci.map((f) => {
-        const active = filtro === f.k;
-        return (
-          <button
-            key={f.k}
-            type="button"
-            onClick={() => onChange(f.k)}
-            aria-pressed={active}
-            className={cn(
-              "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors",
-              active
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-background text-muted-foreground hover:border-foreground/20 hover:text-foreground",
-            )}
-          >
-            {f.label}
-            {f.n != null && f.n > 0 && (
-              <span className={cn("tabular-nums", active ? "text-primary-foreground/80" : "text-muted-foreground")}>{f.n}</span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <Select value={filtro} onValueChange={(v) => onChange(v as FiltroRisposte)}>
+      <SelectTrigger aria-label="Stato delle risposte" className={cn(TENDINA_STATO_BARRA, "w-full")}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {voci.map(([k, nome, n]) => <SelectItem key={k} value={k}>{nome}{n != null && ` (${n})`}</SelectItem>)}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -962,7 +936,7 @@ function FiltriPopover({
         <Button variant="outline" size="sm" className="h-8 shrink-0 gap-1.5 rounded-lg border-border text-[12px] shadow-none">
           <SlidersHorizontal className="h-3.5 w-3.5" /> Filtri
           {attivi > 0 && (
-            <span className="rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">{attivi}</span>
+            <span className="rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground">{attivi}</span>
           )}
         </Button>
       </PopoverTrigger>
@@ -985,9 +959,9 @@ function FiltriPopover({
                     <CommandItem key={s.id} value={s.email} onSelect={() => { onSender(s.id); setOpen(false); }} className="text-xs">
                       <span className={cn("mr-2 h-2 w-2 shrink-0 rounded-full", senderStatusColor(s.status))} title={s.status} />
                       <span className="min-w-0 flex-1 truncate">{s.email}</span>
-                      <span className="ml-1 shrink-0 rounded bg-muted px-1 text-[9px] font-semibold uppercase text-muted-foreground">{providerLabel(s.provider)}</span>
+                      <span className="ml-1 shrink-0 rounded bg-muted px-1 text-[11px] font-semibold text-muted-foreground">{providerLabel(s.provider)}</span>
                       {(unreadBySender.get(s.id) ?? 0) > 0 && (
-                        <span className="ml-1 shrink-0 rounded-full bg-primary px-1.5 text-[10px] font-semibold tabular-nums text-primary-foreground">{unreadBySender.get(s.id)}</span>
+                        <span className="ml-1 shrink-0 rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground">{unreadBySender.get(s.id)}</span>
                       )}
                       {senderId === s.id && <Check className="ml-1 h-3.5 w-3.5 shrink-0 text-primary" />}
                     </CommandItem>
@@ -1093,7 +1067,7 @@ function ConversationRow({
         <button onClick={onSelect} className="flex min-w-0 flex-1 gap-3 py-2.5 pl-2 pr-3 text-left">
           <div className="relative shrink-0">
             <Avatar className="h-9 w-9">
-              <AvatarFallback className={cn("text-xs font-semibold", avatarTint(name))}>{iniziali(name)}</AvatarFallback>
+              <AvatarFallback className={"bg-muted text-xs font-semibold text-foreground"}>{iniziali(name)}</AvatarFallback>
             </Avatar>
             {conv.unread && (
               <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-primary ring-2 ring-background" aria-label="Da leggere" />
@@ -1113,13 +1087,13 @@ function ConversationRow({
               <div className="mt-1 flex min-w-0 items-center gap-1.5">
                 {brand && <BrandLabel brand={brand} />}
                 {conv.snoozedUntil ? (
-                  <Badge variant="outline" className="shrink-0 gap-1 border-amber-200 bg-amber-50 px-1.5 py-0 text-[10px] font-medium text-amber-700">
+                  <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-orange-700 dark:text-orange-300">
                     <AlarmClock className="h-2.5 w-2.5" />{relativeTime(conv.snoozedUntil)}
-                  </Badge>
+                  </span>
                 ) : conv.tipo === "automatica" ? (
-                  <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[10px] font-medium text-muted-foreground">Risposta automatica</Badge>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">Risposta automatica</span>
                 ) : conv.tipo === "risposta" && intentMeta ? (
-                  <Badge variant="outline" className={cn("shrink-0 px-1.5 py-0 text-[10px] font-medium", intentMeta.cls)}>{intentMeta.label}</Badge>
+                  <span className={cn("shrink-0 text-[11px] font-medium", intentMeta.cls)}>{intentMeta.label}</span>
                 ) : null}
               </div>
             )}
@@ -1128,25 +1102,25 @@ function ConversationRow({
               conv.unread ? "text-foreground/80" : "text-muted-foreground",
             )}>{testo}</p>
             {bozza ? (
-              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-primary">
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-primary">
                 <PenSquare className="h-3 w-3" /> Bozza da finire
               </div>
             ) : conv.tipo === "risposta" && conv.daRispondere ? (
-              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-amber-700">
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-orange-700">
                 <CornerUpLeft className="h-3 w-3" /> Da rispondere
               </div>
             ) : conv.gestita && !conv.abbiamoRisposto ? (
-              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                 <Check className="h-3 w-3" /> Gestita
               </div>
             ) : conv.tipo === "risposta" && conv.abbiamoRisposto ? (
-              <div className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-emerald-700">
+              <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
                 <Check className="h-3 w-3" /> Hai risposto
               </div>
             ) : vista === "inviate" && mailbox ? (
               <div className="mt-1 flex items-center gap-1 truncate">
                 <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", senderStatusColor(mailbox.status))} />
-                <span className="truncate text-[10px] text-muted-foreground/80">{mailbox.email}</span>
+                <span className="truncate text-[11px] text-muted-foreground/80">{mailbox.email}</span>
               </div>
             ) : null}
           </div>
@@ -1238,7 +1212,7 @@ function ThreadPane({
             <ChevronLeft className="h-4 w-4" /> Indietro
           </Button>
           <Avatar className={cn("h-9 w-9 shrink-0 max-sm:hidden", showContext && "hidden")}>
-            <AvatarFallback className={cn("text-xs font-semibold", avatarTint(name))}>{iniziali(name)}</AvatarFallback>
+            <AvatarFallback className={"bg-muted text-xs font-semibold text-foreground"}>{iniziali(name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-semibold">{name}</div>
@@ -1303,7 +1277,7 @@ function ThreadPane({
           {mailbox ? (
             <span className="truncate">
               Casella <span className="font-medium text-foreground">{mailbox.email}</span>
-              <span className="ml-1.5 rounded bg-muted px-1 text-[9px] font-semibold uppercase tracking-wide">{providerLabel(mailbox.provider)}</span>
+              <span className="ml-1.5 rounded bg-muted px-1 text-[11px] font-semibold">{providerLabel(mailbox.provider)}</span>
             </span>
           ) : (
             <span>Casella non tracciata</span>
@@ -1401,8 +1375,8 @@ function ThreadPane({
             />
             <div className="flex items-center justify-between gap-2 px-2.5 pb-2 pt-0.5">
               <span className="hidden text-[11px] text-muted-foreground sm:inline">
-                <kbd className="rounded border border-border bg-background px-1 text-[10px] font-medium">⌘</kbd>
-                <kbd className="ml-0.5 rounded border border-border bg-background px-1 text-[10px] font-medium">↵</kbd> per inviare
+                <kbd className="rounded border border-border bg-background px-1 text-[11px] font-medium">⌘</kbd>
+                <kbd className="ml-0.5 rounded border border-border bg-background px-1 text-[11px] font-medium">↵</kbd> per inviare
               </span>
               <div className="ml-auto flex items-center gap-2">
                 <Button
@@ -1455,7 +1429,7 @@ function ThreadBubble({ msg, showSubject, casella }: { msg: ThreadMsg; showSubje
   return (
     <div className={cn("flex", out ? "justify-end" : "justify-start")}>
       <div className={cn(
-        "max-w-[85%] rounded-2xl border px-3.5 py-2.5",
+        "max-w-[85%] rounded-xl border px-3.5 py-2.5",
         out
           ? "rounded-br-md border-primary/20 bg-primary/[0.07] shadow-sm"
           : automatica
@@ -1473,7 +1447,7 @@ function ThreadBubble({ msg, showSubject, casella }: { msg: ThreadMsg; showSubje
           {/* Stato di consegna (solo inviate): dati reali da outreach_send_queue. */}
           {out && msg.delivery && <DeliveryBadge delivery={msg.delivery} />}
           {intentMeta && (
-            <Badge variant="outline" className={cn("px-1.5 py-0 text-[10px] font-medium", intentMeta.cls)}>{intentMeta.label}</Badge>
+            <span className={cn("text-[11px] font-medium", intentMeta.cls)}>{intentMeta.label}</span>
           )}
         </div>
         {showSubject && <div className="mb-1 text-sm font-semibold text-foreground">{msg.subject}</div>}
@@ -1484,7 +1458,7 @@ function ThreadBubble({ msg, showSubject, casella }: { msg: ThreadMsg; showSubje
           <TestoRisposta body={msg.body} attenuato={automatica} />
         )}
         {!out && msg.allegati && msg.allegati.length > 0 && <AllegatiRisposta allegati={msg.allegati} />}
-        <div className="mt-1.5 text-right text-[10px] tabular-nums text-muted-foreground">{fullTime(msg.at)}</div>
+        <div className="mt-1.5 text-right text-[11px] tabular-nums text-muted-foreground">{fullTime(msg.at)}</div>
       </div>
     </div>
   );
@@ -1551,7 +1525,7 @@ function ThreadDayDivider({ iso }: { iso: string | null }) {
   return (
     <div className="my-3 flex items-center gap-3">
       <span className="h-px flex-1 bg-border" aria-hidden />
-      <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm">{label}</span>
+      <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground shadow-sm">{label}</span>
       <span className="h-px flex-1 bg-border" aria-hidden />
     </div>
   );
@@ -1598,7 +1572,7 @@ function LeadContextPanel({
   return (
     <aside className="flex min-h-0 w-full flex-col border-t border-border bg-muted/30 max-lg:flex-1 lg:w-[312px] lg:shrink-0 lg:border-l lg:border-t-0">
       <div className="flex shrink-0 items-center justify-between border-b border-border bg-background px-3 py-3">
-        <h3 className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <h3 className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
           <User className="h-3.5 w-3.5" /> Contesto lead
         </h3>
         <Button variant="ghost" size="sm" className="h-8 gap-1 px-2 text-xs lg:hidden" onClick={onClose}>
@@ -1611,7 +1585,7 @@ function LeadContextPanel({
           {/* ── Identità ── (card pulita) */}
           <div className="flex items-start gap-3 rounded-xl border border-border bg-background p-3 shadow-sm">
             <Avatar className="h-11 w-11 shrink-0">
-              <AvatarFallback className={cn("text-sm font-semibold", avatarTint(name))}>{iniziali(name)}</AvatarFallback>
+              <AvatarFallback className="bg-muted text-sm font-semibold text-foreground">{iniziali(name)}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-semibold">{name}</div>
@@ -1653,24 +1627,24 @@ function LeadContextPanel({
           ) : (
             <>
               {/* ── Stato / contattabilità + intento ── */}
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 {context?.suppressed ? (
-                  <Badge variant="outline" className="gap-1 border-red-200 bg-red-50 text-[10px] font-medium text-red-700">
-                    <ShieldBan className="h-3 w-3" /> Disiscritto
-                  </Badge>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+                    <ShieldBan className="h-3.5 w-3.5" /> Disiscritto
+                  </span>
                 ) : (
-                  <Badge variant="outline" className="gap-1 border-emerald-200 bg-emerald-50 text-[10px] font-medium text-emerald-700">
-                    <ShieldCheck className="h-3 w-3" /> Contattabile
-                  </Badge>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium">
+                    <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" /> Contattabile
+                  </span>
                 )}
                 {lastIntent && INTENT_META[lastIntent] && (
-                  <Badge variant="outline" className={cn("text-[10px] font-medium", INTENT_META[lastIntent].cls)}>{INTENT_META[lastIntent].label}</Badge>
+                  <span className={cn("text-xs font-medium", INTENT_META[lastIntent].cls)}>{INTENT_META[lastIntent].label}</span>
                 )}
               </div>
 
               {/* ── Coordinate aggiuntive (email è già nella card identità) ── */}
               {(contact.phone || contact.source) && (
-                <div className="space-y-1.5 rounded-xl border border-border bg-background p-3 text-xs shadow-sm">
+                <div className="space-y-1.5 rounded-xl border bg-background p-3 text-xs">
                   {contact.phone && <InfoRow icon={<Phone className="h-3.5 w-3.5" />} value={contact.phone} />}
                   {contact.source && <InfoRow icon={<Activity className="h-3.5 w-3.5" />} value={contact.source} label="Sorgente" />}
                 </div>
@@ -1681,14 +1655,14 @@ function LeadContextPanel({
                 <div className="flex flex-wrap items-center gap-1">
                   <Tag className="h-3 w-3 text-muted-foreground" />
                   {contact.tags.slice(0, 8).map((t) => (
-                    <span key={t} className="rounded-md bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">{t}</span>
+                    <span key={t} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">{t}</span>
                   ))}
                 </div>
               )}
 
               {/* ── Stato sequenza ── */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Sequenza</div>
+                <div className="text-[11px] font-medium text-muted-foreground">Sequenza</div>
                 {loading ? (
                   <Skeleton className="h-14 w-full rounded-xl" />
                 ) : context && context.sequences.length > 0 ? (
@@ -1702,9 +1676,9 @@ function LeadContextPanel({
                               <GitBranch className="h-3 w-3 shrink-0 text-muted-foreground" />
                               <span className="truncate">{s.sequenceName ?? "Sequenza"}</span>
                             </span>
-                            <Badge variant="outline" className={cn("shrink-0 text-[9px] font-medium", meta?.cls)}>{meta?.label ?? s.status}</Badge>
+                            <span className={cn("shrink-0 text-[11px] font-medium", meta?.cls)}>{meta?.label ?? s.status}</span>
                           </div>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[10px] text-muted-foreground">
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
                             <span className="inline-flex items-center gap-1"><Layers className="h-2.5 w-2.5" /> Step {s.currentStep}</span>
                             {isEnrollmentLive(s.status) && s.nextActionAt && (
                               <span className="inline-flex items-center gap-1">
@@ -1723,7 +1697,7 @@ function LeadContextPanel({
 
               {/* ── Mini-stats ── */}
               <div className="space-y-1.5">
-                <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Attività</div>
+                <div className="text-[11px] font-medium text-muted-foreground">Attività</div>
                 <div className="grid grid-cols-3 gap-2 text-center">
                   <Stat label="Inviate" value={context?.sentCount ?? conversation.sentCount} />
                   <Stat label="Risposte" value={context?.replyCount ?? conversation.replyCount} />
@@ -1737,7 +1711,7 @@ function LeadContextPanel({
 
       {/* ── Azioni rapide ── */}
       <div className="shrink-0 space-y-2.5 border-t border-border bg-background p-3">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Intento</div>
+        <div className="text-[11px] font-medium text-muted-foreground">Intento</div>
         {/* Intent 1-click */}
         <div className="grid grid-cols-3 gap-1.5">
           <Button size="sm" variant={lastIntent === "interested" ? "default" : "outline"} className="h-8 gap-1 px-1 text-[11px]"
@@ -1846,8 +1820,8 @@ function SnoozeControl({
   // Già posticipata: mostra fino a quando + azioni per riportarla ora / annullare.
   if (snoozedUntil) {
     return (
-      <div className="space-y-1.5 rounded-md border border-amber-200 bg-amber-50 p-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-medium text-amber-700">
+      <div className="space-y-1.5 rounded-md border border-orange-200 bg-orange-50 p-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-medium text-orange-700">
           <AlarmClock className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">Posticipata fino a {fullTime(snoozedUntil)}</span>
         </div>
@@ -1950,7 +1924,7 @@ function AiSummaryBlock({
   return (
     <div className="rounded-xl border border-primary/20 bg-primary/[0.06] p-2.5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-primary">
+        <span className="flex items-center gap-1.5 text-[11px] font-semibold text-primary">
           <Sparkles className="h-3.5 w-3.5" /> Riepilogo AI
         </span>
         <Button
@@ -1984,7 +1958,7 @@ function AiSummaryBlock({
           )}
           {summary.suggestedReply && (
             <div className="rounded-md border bg-background/70 p-2">
-              <div className="mb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">Bozza proposta</div>
+              <div className="mb-1 text-[11px] font-medium text-muted-foreground">Bozza proposta</div>
               <p className="whitespace-pre-wrap break-words text-[11px] text-foreground">{summary.suggestedReply}</p>
               <Button
                 size="sm" variant="outline"
@@ -2006,7 +1980,7 @@ function InfoRow({ icon, value, label, mono }: { icon: React.ReactNode; value: s
   return (
     <div className="flex items-center gap-2 text-muted-foreground">
       <span className="shrink-0 text-muted-foreground/70">{icon}</span>
-      {label && <span className="shrink-0 text-[10px] uppercase">{label}:</span>}
+      {label && <span className="shrink-0 text-[11px]">{label}:</span>}
       <span className={cn("min-w-0 truncate text-foreground", mono && "break-all font-mono text-[11px]")}>{value}</span>
     </div>
   );
@@ -2016,7 +1990,7 @@ function Stat({ label, value, small }: { label: string; value: string | number; 
   return (
     <div className="rounded-xl border border-border bg-background px-1.5 py-2 shadow-sm">
       <div className={cn("font-semibold tabular-nums text-foreground", small ? "text-[11px] leading-tight" : "text-lg leading-none")}>{value}</div>
-      <div className="mt-1 text-[9px] uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-1 text-[11px] text-muted-foreground">{label}</div>
     </div>
   );
 }
@@ -2031,12 +2005,12 @@ function Stat({ label, value, small }: { label: string; value: string | number; 
    ────────────────────────────────────────────────────────────────────────── */
 const DELIVERY_META: Record<MsgDelivery["state"], { label: string; cls: string; icon: typeof Check } | null> = {
   // 'sent' nell'Outreach Engine = consegnata al provider d'invio (handoff ok).
-  sent: { label: "Consegnata", cls: "border-emerald-200 bg-emerald-50 text-emerald-700", icon: Check },
-  queued: { label: "In coda", cls: "border-slate-200 bg-slate-50 text-slate-600", icon: Clock },
-  sending: { label: "In invio", cls: "border-blue-200 bg-blue-50 text-blue-700", icon: Loader2 },
-  failed: { label: "Non inviata", cls: "border-red-200 bg-red-50 text-red-700", icon: XCircle },
-  skipped: { label: "Saltata", cls: "border-amber-200 bg-amber-50 text-amber-700", icon: Ban },
-  cancelled: { label: "Annullata", cls: "border-slate-200 bg-slate-50 text-slate-500", icon: Ban },
+  sent: { label: "Consegnata", cls: "text-muted-foreground", icon: Check },
+  queued: { label: "In coda", cls: "text-muted-foreground", icon: Clock },
+  sending: { label: "In invio", cls: "text-muted-foreground", icon: Loader2 },
+  failed: { label: "Non inviata", cls: "text-destructive", icon: XCircle },
+  skipped: { label: "Saltata", cls: "text-orange-700 dark:text-orange-300", icon: Ban },
+  cancelled: { label: "Annullata", cls: "text-muted-foreground", icon: Ban },
   unknown: null,
 };
 
@@ -2064,26 +2038,20 @@ function DeliveryBadge({ delivery }: { delivery: MsgDelivery }) {
     <TooltipProvider delayDuration={150}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Badge
-            variant="outline"
-            className={cn("ml-1 gap-0.5 px-1 py-0 text-[9px] font-medium normal-case", meta.cls)}
-          >
+          <span className={cn("ml-1 inline-flex items-center gap-0.5 text-[11px]", meta.cls)}>
             <Icon className={cn("h-2.5 w-2.5", delivery.state === "sending" && "animate-spin")} />
             {meta.label}
-          </Badge>
+          </span>
         </TooltipTrigger>
         <TooltipContent side="top" className="max-w-[260px] whitespace-pre-line text-[11px]">{tip}</TooltipContent>
       </Tooltip>
       {opened && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <Badge
-              variant="outline"
-              className="ml-1 gap-0.5 px-1 py-0 text-[9px] font-medium normal-case border-violet-200 bg-violet-50 text-violet-700"
-            >
+            <span className="ml-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
               <Eye className="h-2.5 w-2.5" />
               Aperta{delivery.openCount > 1 ? ` ${delivery.openCount}×` : ""}
-            </Badge>
+            </span>
           </TooltipTrigger>
           <TooltipContent side="top" className="max-w-[260px] whitespace-pre-line text-[11px]">{openTip}</TooltipContent>
         </Tooltip>

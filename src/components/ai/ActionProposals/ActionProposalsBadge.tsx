@@ -81,7 +81,7 @@ export function ActionProposalsBadge() {
         aria-label={t("Azioni proposte AI ({count})", { count: String(count ?? "") })}
       >
         {/* 🆕 Icon Inbox (era Sparkles, identica a SilvioBellPopover → confusione header) */}
-        <Inbox className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+        <Inbox className="h-[18px] w-[18px]" aria-hidden="true" />
         {count > 0 && (
           <Badge
             variant="destructive"

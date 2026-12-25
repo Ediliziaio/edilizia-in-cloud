@@ -91,6 +91,15 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
     ] : []),
     { titolo: t("Budget"), chiave: "budget", destra: true, valore: (p) => p.budget, cella: (p) => p.budget == null ? "—" : money(p.budget) },
   ];
+  /** Dove si correggono i numeri di questa tabella: sulla riga di «Colonne». */
+  const collegamenti = (
+    <nav aria-label={t("Collegamenti")} className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
+      {readRates && <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to="/azienda/personale?tab=profili">{t("Gestisci tariffe in Personale e HR")}</Link>}
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario#section-rapportini`}>{t("Verifica rapportini")}</Link>
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=squadra#section-statistiche`}>{t("Ore giorno per giorno")}</Link>
+      <Link className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=lavorazioni#section-lavorazioni`}>{t("Budget nelle lavorazioni")}</Link>
+    </nav>
+  );
   return <div id="section-manodopera-costi" className="scroll-mt-24 space-y-4">
     <RiquadroCommessa vista
       icona={<UsersRound className="h-5 w-5 text-primary" aria-hidden="true" />}
@@ -113,17 +122,11 @@ export function OrderLaborEconomics({ orderId }: { orderId: string }) {
           {Math.abs(confronto.differenza) < 0.005 ? t("Sulle {ore} con un cedolino la stima è giusta.", { ore: hours(confronto.oreCoperte) }) : <>{t(confronto.differenza > 0 ? "Sulle {ore} con un cedolino la stima è bassa di" : "Sulle {ore} con un cedolino la stima è alta di", { ore: hours(confronto.oreCoperte) })} <strong>{formatCurrency(Math.abs(confronto.differenza))}</strong>.</>}
           {confronto.oreScoperte > 0 && t(" Altre {ore} restano al costo registrato: senza cedolino o inserite a mano.", { ore: hours(confronto.oreScoperte) })} {t("Il margine della commessa usa ancora il costo registrato.")}
         </p>}
-        {!internal.people.length ? <p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p> : (
+        {!internal.people.length ? <>{collegamenti}<p className="commessa-empty text-sm text-muted-foreground">{t("Nessuna ora registrata: compaiono quando un rapportino viene approvato o vengono inserite a mano.")}</p></> : (
           // Il clic sulla persona apre le sue ore e, se ci sono i cedolini, i suoi mesi: in pop-up.
           <TabellaCommessa nome="manodopera" etichetta={t("Costi dei dipendenti")} righe={internal.people} chiave={(p) => p.id} colonne={colonne}
-            onRiga={(p) => setDettaglio(p.id)} />
+            barra={collegamenti} onRiga={(p) => setDettaglio(p.id)} />
         )}
-        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs">
-          {readRates && <Link className="underline underline-offset-4" to="/azienda/personale?tab=profili">{t("Gestisci tariffe in Personale e HR")}</Link>}
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=diario#section-rapportini`}>{t("Verifica rapportini")}</Link>
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=squadra#section-statistiche`}>{t("Ore giorno per giorno")}</Link>
-          <Link className="underline underline-offset-4" to={`/azienda/ordini/${orderId}?tab=cantiere&vista_cantiere=lavorazioni#section-lavorazioni`}>{t("Budget nelle lavorazioni")}</Link>
-        </div>
       </div>
     </RiquadroCommessa>
     <HrOreFatturabili orderId={orderId} />

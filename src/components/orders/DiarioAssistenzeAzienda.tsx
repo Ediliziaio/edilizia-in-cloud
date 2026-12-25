@@ -8,9 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search } from "lucide-react";
+import { Search, Wrench } from "lucide-react";
 import { BarraElenco, RICERCA_ELENCO } from "./BarraElenco";
+import { DocumentiVuoti } from "./DocumentiVuoti";
 import { TestataScheda } from "./TestataScheda";
+import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
+import { usePeriodoDocumenti } from "@/hooks/usePeriodoDocumenti";
 import { ScriviRendicontoScegliCommessa } from "./ScriviRendicontoScegliCommessa";
 import { ScriviRapportiniScegliCommessa } from "./ScriviRapportiniScegliCommessa";
 import { RendicontoAssistenza } from "@/components/tickets/RendicontoAssistenza";
@@ -32,6 +35,7 @@ export function DiarioAssistenzeAzienda({ rendiconti, manutenzioni = false }: { 
   const t = useT();
   const { effectiveCompany } = useAuth();
   const p = usePermissions();
+  const { intervallo, comando, mesePrima, tuttiIPeriodi } = usePeriodoDocumenti();
   const [cerca, setCerca] = useState("");
   const [aperto, setAperto] = useState<{ id: string; subject: string; impianto_id: string | null } | null>(null);
   const [daRapportini, setDaRapportini] = useState(false);
@@ -59,21 +63,31 @@ export function DiarioAssistenzeAzienda({ rendiconti, manutenzioni = false }: { 
       return righe.flatMap((r) => { const ticket = tickets.get(r.ticket_id); return ticket ? [{ ...r, ticket }] : []; });
     },
   });
-  const righe = (lettura.data ?? []).filter((r) => [r.ticket.subject, r.descrizione, r.note, String(r.numero ?? "")].join(" ").toLocaleLowerCase("it").includes(cerca.trim().toLocaleLowerCase("it")));
+  const giornoDi = (r: DocumentoAssistenza) => (r.data ?? r.data_intervento ?? "").slice(0, 10);
+  // Lo stesso periodo di Rapportini e Rendiconti: i documenti sono già tutti letti, qui si scelgono i giorni.
+  const delPeriodo = !intervallo ? [] : (lettura.data ?? []).filter((r) => (!intervallo.da || giornoDi(r) >= intervallo.da) && (!intervallo.a || giornoDi(r) <= intervallo.a));
+  const righe = delPeriodo.filter((r) => [r.ticket.subject, r.descrizione, r.note, String(r.numero ?? "")].join(" ").toLocaleLowerCase("it").includes(cerca.trim().toLocaleLowerCase("it")));
   return <div className="space-y-3">
     <TestataScheda titolo={manutenzioni ? rendiconti ? t("Rendiconti manutenzioni") : t("Rapportini manutenzioni") : rendiconti ? t("Rendiconti assistenze") : t("Rapportini assistenze")} nuovo={p.canEditOrders && p.canEditTickets ? rendiconti
       ? <ScriviRendicontoScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} daRapportini={daRapportini} onDaRapportiniChange={setDaRapportini} />
       : <ScriviRapportiniScegliCommessa contestoIniziale={manutenzioni ? "manutenzione" : "assistenza"} /> : undefined} />
+    <OperationalSummary compatto fascia label={rendiconti ? t("Rendiconti") : t("Rapportini")} title={rendiconti ? t("Rendiconti") : t("Rapportini")} icon={Wrench} destra={comando}>
+      {lettura.data && intervallo && <>
+        <OperationalSummaryMetric label={rendiconti ? t("Rendiconti") : t("Rapportini")} value={righe.length} />
+        <OperationalSummaryMetric label={manutenzioni ? t("Manutenzioni") : t("Assistenze")} value={new Set(righe.map((r) => r.ticket_id)).size} />
+      </>}
+    </OperationalSummary>
     <BarraElenco label={t("Filtri")}>
       <div className={RICERCA_ELENCO}>
         <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
         <Input className="h-8 w-full pl-8 text-xs max-sm:h-10" aria-label={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} placeholder={manutenzioni ? t("Cerca nei documenti delle manutenzioni") : t("Cerca nei documenti delle assistenze")} value={cerca} onChange={(e) => setCerca(e.target.value)} />
       </div>
     </BarraElenco>
-    {lettura.isLoading ? <Skeleton className="h-32" /> : lettura.isError ? <div role="alert" className="rounded-lg border p-4">{t("Documenti non caricati.")} <Button variant="link" onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></div>
-      : !righe.length ? <p role="status" className="rounded-lg border p-4 text-sm text-muted-foreground">{manutenzioni ? t("Nessun documento di manutenzione trovato.") : t("Nessun documento di assistenza trovato.")}</p>
-      : <ul className="divide-y rounded-lg border bg-background">{righe.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
-        <div className="min-w-0 break-words"><p className="font-medium">{r.ticket.subject}</p><p className="text-sm text-muted-foreground">{(r.data ?? r.data_intervento ?? "").slice(0, 10).split("-").reverse().join("/")}{r.numero != null ? ` · n. ${r.numero}` : ""} · {r.stato ?? t("Bozza")}</p>{r.descrizione && <p className="line-clamp-2 text-sm">{r.descrizione}</p>}</div>
+    {!intervallo ? <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{t("Scegli una data iniziale e una finale valide. La data finale deve essere uguale o successiva a quella iniziale.")}</p>
+      : lettura.isLoading ? <Skeleton className="h-64 w-full rounded-xl" /> : lettura.isError ? <div role="alert" className="rounded-lg border p-4">{t("Documenti non caricati.")} <Button variant="link" onClick={() => void lettura.refetch()}>{t("Riprova")}</Button></div>
+      : !righe.length ? <DocumentiVuoti icona={Wrench} mesePrima={delPeriodo.length ? null : mesePrima} tuttiIPeriodi={delPeriodo.length ? null : tuttiIPeriodi}>{manutenzioni ? t("Nessun documento di manutenzione trovato.") : t("Nessun documento di assistenza trovato.")}</DocumentiVuoti>
+      : <ul className="divide-y rounded-xl border bg-background">{righe.map((r) => <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+        <div className="min-w-0 break-words"><p className="font-medium">{r.ticket.subject}</p><p className="text-sm text-muted-foreground">{giornoDi(r).split("-").reverse().join("/")}{r.numero != null ? ` · n. ${r.numero}` : ""} · {r.stato ?? t("Bozza")}</p>{r.descrizione && <p className="line-clamp-2 text-sm">{r.descrizione}</p>}</div>
         {rendiconti ? <Button variant="outline" size="sm" onClick={() => setAperto(r.ticket)}>{t("Apri rendiconto")}</Button>
           : <Button asChild variant="outline" size="sm"><Link to={manutenzioni ? `/azienda/manutenzione/impianto/${r.ticket.impianto_id}?scheda=lavoro&vista_lavoro=rapportini` : `/azienda/assistenza/${r.ticket_id}?scheda=lavoro&vista_lavoro=rapportini`}>{manutenzioni ? t("Apri manutenzione") : t("Apri assistenza")}</Link></Button>}
       </li>)}</ul>}

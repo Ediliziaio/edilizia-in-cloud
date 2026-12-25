@@ -195,10 +195,10 @@ export function DaApprovareCantieri() {
   if (approvare.isSuccess && tot === 0) return null;
 
   return (
-    <section aria-labelledby="da-approvare-titolo" className="rounded-xl border border-amber-200 bg-card">
+    <section aria-labelledby="da-approvare-titolo" className="rounded-xl border bg-card">
       <h2 id="da-approvare-titolo" className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold max-md:px-3.5 max-md:py-2.5 max-md:text-[15px]">
-        <ClipboardList className="h-4 w-4 text-amber-600" />{t("Dal cantiere, da approvare")}
-        {tot > 0 && <span className="ml-auto rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">{tot}</span>}
+        <ClipboardList className="h-4 w-4 text-orange-600" />{t("Dal cantiere, da approvare")}
+        {tot > 0 && <span className="ml-auto rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-800 dark:bg-orange-500/20 dark:text-orange-200">{tot}</span>}
       </h2>
       {approvare.isLoading ? <p className="p-4 text-sm text-muted-foreground"><Loader2 className="mr-2 inline h-4 w-4 animate-spin" />{t("Carico…")}</p>
         : approvare.isError ? <p role="alert" className="p-4 text-sm text-destructive">{t("Non riesco a leggere le approvazioni.")} <button className="underline" onClick={() => void approvare.refetch()}>{t("Riprova")}</button></p>
@@ -217,12 +217,12 @@ export function DaApprovareCantieri() {
                   <span className="min-w-0 sm:hidden">
                     <strong className="block truncate">{etichetta(g.orderId, g.codiceFallback)}</strong>
                     <span className="block truncate text-xs text-muted-foreground">
-                      {g.inRitardo && <span className="font-semibold text-amber-800">{t("In ritardo")} · </span>}
+                      {g.inRitardo && <span className="font-semibold text-orange-800">{t("In ritardo")} · </span>}
                       {pezzi || t("{n} da approvare", { n: g.totale })}{codice ? ` · ${codice}` : ""}
                     </span>
                   </span>
                   <span className="min-w-0 max-sm:hidden">
-                    {g.inRitardo && <span className="mr-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-800">{t("in ritardo")}</span>}
+                    {g.inRitardo && <span className="mr-1.5 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-semibold text-orange-800">{t("in ritardo")}</span>}
                     <strong>{etichetta(g.orderId, g.codiceFallback)}</strong> · {t("{n} da approvare", { n: g.totale })} <span className="text-muted-foreground">({pezzi})</span>
                     {codice ? <span className="text-muted-foreground"> · {codice}</span> : null}
                   </span>
@@ -305,14 +305,16 @@ export function DaApprovareChip({ aperto, onToggle }: { aperto: boolean; onToggl
       type="button"
       aria-expanded={aperto}
       onClick={onToggle}
+      aria-label={`${t("Dal cantiere, da approvare")}: ${tot}`}
+      title={t("Dal cantiere, da approvare")}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors",
-        aperto ? "border-amber-300 bg-amber-50 text-amber-900" : "border-amber-200 bg-card hover:bg-amber-50/60",
+        "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors",
+        aperto ? "border-orange-300 bg-orange-50 text-orange-800 dark:bg-orange-500/15 dark:text-orange-200" : "bg-card hover:bg-muted",
       )}
     >
-      <ClipboardList className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
-      {t("Dal cantiere, da approvare")}
-      <span className="rounded-full bg-amber-100 px-1.5 text-[11px] font-semibold tabular-nums text-amber-800">{tot}</span>
+      <ClipboardList className="h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden />
+      {t("Da approvare")}
+      <span className="font-semibold tabular-nums text-orange-700 dark:text-orange-300">{tot}</span>
       <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform", aperto && "rotate-180")} aria-hidden />
     </button>
   );

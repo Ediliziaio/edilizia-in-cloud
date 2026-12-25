@@ -1,21 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  Sheet, SheetContent, SheetHeader, SheetTitle,
-} from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { Send, User, Loader2, Sparkles } from "lucide-react";
-import {
-  useTicketRisposte, type TicketRow,
-} from "@/hooks/useTicketAzienda";
+import { useTicketRisposte, type TicketRow } from "@/hooks/useTicketAzienda";
 import { SUPPORT_PRIORITIES } from "@/types/tickets";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,14 +16,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
-const prioritaConfig: Record<
-  TicketRow["priorita"],
-  { label: string; className: string }
-> = {
-  urgente: { label: "Urgente", className: "bg-red-100 text-red-700 border-red-200" },
-  alta: { label: "Alta", className: "bg-amber-100 text-amber-700 border-amber-200" },
-  normale: { label: "Normale", className: "bg-gray-100 text-gray-700 border-gray-200" },
-  bassa: { label: "Bassa", className: "bg-green-100 text-green-700 border-green-200" },
+const prioritaConfig: Record<TicketRow["priorita"], { label: string; className?: string }> = {
+  urgente: { label: "Urgente", className: "text-destructive" },
+  alta: { label: "Alta", className: "text-orange-700 dark:text-orange-300" },
+  normale: { label: "Normale" },
+  bassa: { label: "Bassa", className: "text-muted-foreground" },
 };
 
 // FIX schema: enum DB ticket_status ha solo 3 valori
@@ -60,10 +50,12 @@ export function TicketDetailDrawer({
 
   const { risposte, isLoading, aggiungiRisposta } = useTicketRisposte(ticket?.id);
 
-  // Reset state quando il ticket cambia o si chiude.
-  useEffect(() => {
+  // Cambiato ticket (o chiuso): la risposta scritta per quello di prima non resta.
+  const [ticketDiPrima, setTicketDiPrima] = useState(ticket?.id);
+  if (ticket?.id !== ticketDiPrima) {
+    setTicketDiPrima(ticket?.id);
     setRisposta("");
-  }, [ticket?.id]);
+  }
 
   // Nome autore visualizzato (display only — il sender_id reale viene salvato in DB)
   const autoreNome = (() => {
@@ -192,20 +184,16 @@ export function TicketDetailDrawer({
                 {ticket.titolo}
               </SheetTitle>
               <div className="flex items-center gap-2 flex-wrap mt-1">
-                <Badge
-                  variant="outline"
-                  className={`text-xs ${prioritaConfig[ticket.priorita].className}`}
-                >
-                  {prioritaConfig[ticket.priorita].label}
-                </Badge>
+                <span className={cn("text-xs font-semibold", prioritaConfig[ticket.priorita].className)}>Priorità {prioritaConfig[ticket.priorita].label.toLowerCase()}</span>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-6 w-6 text-violet-600 hover:text-violet-700 dark:text-violet-400"
+                  className="h-6 w-6"
                   onClick={handleAiTriage}
                   disabled={aiTriaging}
                   title="Triage AI: suggerisci e applica la priorità"
+                  aria-label="Triage AI: suggerisci e applica la priorità"
                 >
                   {aiTriaging ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -214,9 +202,7 @@ export function TicketDetailDrawer({
                   )}
                 </Button>
                 {ticket.categoria && (
-                  <Badge variant="secondary" className="text-xs">
-                    {ticket.categoria}
-                  </Badge>
+                  <span className="text-xs">{ticket.categoria}</span>
                 )}
                 <span className="text-xs text-muted-foreground">
                   {format(new Date(ticket.created_at), "dd/MM/yyyy HH:mm", { locale: it })}
@@ -348,7 +334,7 @@ export function TicketDetailDrawer({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-violet-600 hover:text-violet-700 dark:text-violet-400"
+                    aria-label="Genera bozza risposta con AI"
                     onClick={handleAiDraft}
                     disabled={aiDrafting || aggiungiRisposta.isPending}
                     title="Genera bozza risposta con AI"
@@ -361,6 +347,7 @@ export function TicketDetailDrawer({
                   </Button>
                   <Button
                     size="sm"
+                    aria-label="Invia risposta"
                     onClick={handleSendRisposta}
                     disabled={
                       !risposta.trim() ||

@@ -1,3 +1,4 @@
+import { haPaginaPrima } from "@/lib/ui/indietro";
 import { ConfrontoCampioni } from "@/components/render/ConfrontoCampioni";
 import { ReferenceThumb } from "@/components/render/ReferenceThumb";
 import { QualitaRender } from "@/components/render/QualitaRender";
@@ -97,6 +98,7 @@ import { compressRenderPhoto } from "@/lib/render/compressRenderPhoto";
 import { RenderProcessingCard } from "@/components/render/RenderProcessingCard";
 import { MandaRenderMobile } from "@/components/render/MandaRenderMobile";
 
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore, testoGrezzoErrore } from "@/lib/messaggioErrore";
@@ -1130,6 +1132,7 @@ export default function RenderNewV2() {
     radiceRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }, [step]);
 
+  const telefono = useIsMobile();
   return (
     <div ref={radiceRef} className={cn("mx-auto pb-8 scroll-mt-3", isEmbed ? "max-w-5xl" : "max-w-5xl")}>
       {/* HEADER:
@@ -1151,8 +1154,12 @@ export default function RenderNewV2() {
           </div>
           <Progress value={progressValue} className="h-1 bg-white/20" />
         </div>
+      ) : telefono ? (
+        <div className="mb-3 space-y-2">
+          <TestataScheda titolo={t("Render Infissi")} indietro={{ etichetta: t("Indietro"), onClick: () => haPaginaPrima() ? navigate(-1) : navigate("/azienda/render", { replace: true }) }} sotto={<span>{t(STEP_LABELS[step - 1])} · {step}/{STEP_LABELS.length}</span>} />
+          <Progress value={progressValue} className="h-1 bg-slate-200" />
+        </div>
       ) : (
-        // Telefono: una riga (titolo e «Passo · 3/7») e la barra sottile, come negli altri wizard render.
         <div className="mb-6 rounded-b-2xl bg-gradient-to-br from-slate-800 to-slate-700 px-5 py-5 text-white max-md:mb-3 max-md:rounded-none max-md:bg-none max-md:bg-transparent max-md:p-0 max-md:text-foreground">
           <div className="flex items-center justify-between max-md:hidden">
             <button

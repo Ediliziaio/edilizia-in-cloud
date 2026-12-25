@@ -87,7 +87,7 @@ export function UserBulkDialog({ richiesta, azioni, onScelti, onChiudi, ripiego 
         {!esito && <Elenco voci={utenti.map((utente) => ({ utente }))} />}
         {!esito && esclusi.length > 0 && (
           <div className="space-y-1">
-            <p className="text-xs font-medium text-amber-800 dark:text-amber-300">{esclusi.length === 1 ? "1 resta fuori:" : `${esclusi.length} restano fuori:`}</p>
+            <p className="text-xs font-medium text-orange-800 dark:text-orange-300">{esclusi.length === 1 ? "1 resta fuori:" : `${esclusi.length} restano fuori:`}</p>
             <Elenco voci={esclusi} />
           </div>
         )}

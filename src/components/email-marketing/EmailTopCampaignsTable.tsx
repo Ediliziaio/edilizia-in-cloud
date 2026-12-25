@@ -104,7 +104,7 @@ export function EmailTopCampaignsTable({ campaigns, onCampaignClick }: EmailTopC
           </div>
         ) : (
           <>
-          <div className="divide-y border-t md:hidden">
+          <div className="elenco-telefono divide-y border-t md:hidden">
             {sorted.slice(0, 10).map((c) => (
               <RigaMobile
                 key={c.id}

@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAdminMarketing } from "@/hooks/useAdminMarketing";
@@ -13,18 +13,24 @@ import { toast } from "sonner";
 import { formatRelativeTime } from "@/lib/formatters";
 import { escapeCsvCell } from "@/lib/csvExport";
 import {
-  Search, MapPin, Linkedin, Building2, Loader2, Sparkles, Mail, Phone,
-  Globe, Star, Download, UserPlus, Trash2, Target, ChevronRight,
-  Wand2, Facebook, Instagram, Flame, FileText, Grid3x3, Upload, MessageSquareQuote, ShieldBan, EyeOff,
-  MessageCircle, Send, Pencil, SlidersHorizontal, Rocket, Bot, BadgeCheck, ChevronDown, Database, Zap,
-  BarChart3, MoreVertical,
+  BadgeCheck, BarChart3, Bot, Building2, ChevronDown, Database, Download, Facebook, FileText, Flame, Globe, Instagram, Linkedin, Loader2,
+  Mail, MapPin, MessageCircle, MessageSquareQuote, MoreHorizontal, Pencil, Phone, Rocket, Search, ShieldBan, SlidersHorizontal, Sparkles,
+  Target, Trash2, Upload, UserPlus, Wand2, Zap, type LucideIcon,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { Avviso, Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { fmtFatturato, normalizeItPhone, tonoPunteggio, type LeadResult } from "@/components/admin/lead-scraper/lead";
+import { TabellaLead, type StatoOutreachLead } from "@/components/admin/lead-scraper/TabellaLead";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Progress } from "@/components/ui/progress";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -33,58 +39,10 @@ import {
 } from "@/components/ui/select";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-
-// ── tipi ──────────────────────────────────────────────────────────────────────
-interface LeadResult {
-  id: string;
-  search_id: string;
-  source: string;
-  business_name: string;
-  contact_name: string | null;
-  role: string | null;
-  phone: string | null;
-  email: string | null;
-  website: string | null;
-  address: string | null;
-  city: string | null;
-  region: string | null;
-  rating: number | null;
-  reviews_count: number | null;
-  ai_score: number | null;
-  ai_label: "hot" | "warm" | "cold" | null;
-  ai_reason: string | null;
-  // v2 enrichment
-  partita_iva: string | null;
-  linkedin_url: string | null;
-  facebook_url: string | null;
-  instagram_url: string | null;
-  intent_signals: Record<string, boolean> | null;
-  intent_score: number | null;
-  email_status: "none" | "guessed" | "verified_mx" | "found" | "pec" | "verified" | null;
-  enrichment: Record<string, unknown> | null;
-  // v3
-  seen_before: boolean | null;
-  ateco: string | null;
-  ateco_desc: string | null;
-  company_size: string | null;
-  // registro imprese
-  fatturato: number | null;
-  dipendenti: number | null;
-  anno_fondazione: number | null;
-  forma_giuridica: string | null;
-  ai_summary: string | null;
-  ai_icebreaker: string | null;
-  crm_opportunity_id: string | null;
-  crm_contact_id: string | null;
-  // v5
-  buying_score: number | null;
-  buying_signals: Record<string, boolean> | null;
-  ai_sequence: unknown | null;
-  is_existing_customer: boolean | null;
-  pushed_to_crm: boolean;
-  created_at: string;
-}
+import {
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 
 interface LeadSearch {
   id: string;
@@ -130,37 +88,6 @@ const ATECO_PRESETS: { code: string; label: string }[] = [
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const fromLS = (n: string) => (supabase as any).from(n);
 
-// Etichette dei segnali d'intento (motivi per cui è un buon prospect)
-const INTENT_LABELS: Record<string, { label: string; cls: string }> = {
-  outdated_copyright: { label: "Sito datato", cls: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
-  not_mobile: { label: "No mobile", cls: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300" },
-  no_https: { label: "No HTTPS", cls: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300" },
-  no_website: { label: "No sito", cls: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300" },
-};
-
-const EMAIL_STATUS_LABELS: Record<string, { label: string; cls: string }> = {
-  found: { label: "trovata", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
-  pec: { label: "PEC", cls: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300" },
-  verified: { label: "valida", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300" },
-  verified_mx: { label: "da verificare", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-  guessed: { label: "ipotizzata", cls: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300" },
-};
-
-function scoreColor(score: number | null): string {
-  if (score == null) return "bg-muted text-muted-foreground";
-  if (score >= 70) return "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300";
-  if (score >= 40) return "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300";
-  return "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300";
-}
-
-// Formatta il fatturato in modo compatto (€1,2M · €450k · €80k).
-function fmtFatturato(v: number | null): string {
-  if (v == null || !Number.isFinite(v) || v <= 0) return "—";
-  if (v >= 1_000_000) return `€${(v / 1_000_000).toFixed(v >= 10_000_000 ? 0 : 1).replace(".", ",")}M`;
-  if (v >= 1_000) return `€${Math.round(v / 1_000)}k`;
-  return `€${Math.round(v)}`;
-}
-
 // Stima il costo di una ricerca PRIMA di lanciarla (trasparenza spesa).
 function stimaCostoRicerca(source: string, n: number): { testo: string } {
   switch (source) {
@@ -199,21 +126,6 @@ function splitCsvLine(line: string, sep: string): string[] {
   return out.map((c) => c.trim());
 }
 
-// Normalizza un numero IT in E.164 e indica se è mobile (per WhatsApp).
-function normalizeItPhone(raw: string | null): { e164: string | null; isMobile: boolean } {
-  if (!raw) return { e164: null, isMobile: false };
-  let s = raw.trim().replace(/[^\d+]/g, "");
-  if (s.startsWith("00")) s = "+" + s.slice(2);
-  let national: string;
-  if (s.startsWith("+39")) national = s.slice(3);
-  else if (s.startsWith("+")) return { e164: s, isMobile: false }; // estero
-  else if (s.startsWith("39") && s.length >= 11) national = s.slice(2);
-  else national = s.replace(/^\+/, "");
-  national = national.replace(/\D/g, "");
-  if (!national) return { e164: null, isMobile: false };
-  return { e164: "+39" + national, isMobile: national.startsWith("3") };
-}
-
 // Pannello dettaglio lead con modifica inline
 // La edge risponde {error} con uno status non 2xx: supabase-js dà solo «Edge Function
 // returned a non-2xx status code», il motivo vero sta nel corpo (error.context).
@@ -244,12 +156,12 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
         {lead && (
           <div className="space-y-4">
             <SheetHeader><SheetTitle className="text-base">{lead.business_name}</SheetTitle></SheetHeader>
-            <div className="flex flex-wrap gap-1.5">
-              {lead.ai_score != null && <Badge variant="secondary" className={`${scoreColor(lead.ai_score)} border-0`}>AI {lead.ai_score}</Badge>}
-              {lead.intent_score != null && <Badge variant="secondary" className={`${scoreColor(lead.intent_score)} border-0`}>Intento {lead.intent_score}</Badge>}
-              {lead.buying_score != null && <Badge variant="secondary" className={`${scoreColor(lead.buying_score)} border-0`}>Acquisto {lead.buying_score}</Badge>}
-              {lead.pushed_to_crm && <Badge variant="outline">in CRM</Badge>}
-            </div>
+            <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+              {([["AI", lead.ai_score], ["Intento", lead.intent_score], ["Acquisto", lead.buying_score]] as const).map(([nome, n]) => n != null && (
+                <span key={nome} className="text-muted-foreground">{nome} <span className={tonoPunteggio(n)}>{n}</span></span>
+              ))}
+              {lead.pushed_to_crm && <span>in CRM</span>}
+            </p>
             {lead.ai_reason && <p className="text-xs text-muted-foreground"><span className="font-medium text-foreground">Perché AI {lead.ai_score}: </span>{lead.ai_reason}</p>}
             <div className="space-y-2">
               {([["contact_name", "Referente"], ["role", "Ruolo"], ["email", "Email"], ["phone", "Telefono"]] as const).map(([k, lbl]) => (
@@ -271,7 +183,7 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
                 </Button>
                 {wa.isMobile && wa.e164 && (
                   <a href={`https://wa.me/${wa.e164.replace("+", "")}`} target="_blank" rel="noopener noreferrer">
-                    <Button size="sm" variant="outline" className="gap-1.5"><MessageCircle className="h-3.5 w-3.5 text-[#25d366]" /> WhatsApp</Button>
+                    <Button size="sm" variant="outline" className="gap-1.5"><MessageCircle className="h-3.5 w-3.5 text-muted-foreground" /> WhatsApp</Button>
                   </a>
                 )}
               </div>
@@ -289,9 +201,9 @@ function LeadDetailSheet({ lead, onClose, onSave, saving }: {
                 </div>
               )}
               {(lead.address || lead.city) && <div><span className="text-muted-foreground">Indirizzo:</span> {[lead.address, lead.city].filter(Boolean).join(" · ")}</div>}
-              {lead.linkedin_url && <div><a href={lead.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Profilo LinkedIn ↗</a></div>}
+              {lead.linkedin_url && <div><a href={lead.linkedin_url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Profilo LinkedIn</a></div>}
               {lead.ai_summary && <div className="rounded bg-muted/50 p-2"><span className="text-muted-foreground">Sintesi AI: </span>{lead.ai_summary}</div>}
-              {lead.ai_icebreaker && <div className="rounded bg-primary/5 p-2"><span className="text-muted-foreground">Icebreaker: </span>{lead.ai_icebreaker}</div>}
+              {lead.ai_icebreaker && <div className="rounded bg-muted/50 p-2"><span className="text-muted-foreground">Icebreaker: </span>{lead.ai_icebreaker}</div>}
             </div>
           </div>
         )}
@@ -374,54 +286,51 @@ function AnalyticsSheet({ open, onClose }: { open: boolean; onClose: () => void 
           <p className="text-sm text-muted-foreground py-8 text-center">Nessun dato ancora. Esegui qualche ricerca.</p>
         ) : (
           <div className="mt-4 space-y-5">
-            <div className="grid grid-cols-3 gap-2">
-              {[["Lead totali", tot], ["Opportunità", totOpps], ["Conv. media", `${pct(totOpps, tot)}%`]].map(([l, v]) => (
-                <div key={l as string} className="rounded-lg border p-2.5 text-center">
-                  <div className="text-lg font-bold">{v}</div>
-                  <div className="text-[11px] text-muted-foreground">{l as string}</div>
-                </div>
-              ))}
-            </div>
+            <NumeriPagina titolo="Tutte le fonti" icona={BarChart3} numeri={[
+              { nome: "Lead totali", valore: tot },
+              { nome: "Opportunità", valore: totOpps },
+              { nome: "Conv. media", valore: `${pct(totOpps, tot)}%` },
+            ]} />
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="text-xs">Fonte</TableHead>
-                    <TableHead className="text-xs text-right">Lead</TableHead>
-                    <TableHead className="text-xs text-right">Contattabili</TableHead>
-                    <TableHead className="text-xs text-right">PEC</TableHead>
-                    <TableHead className="text-xs text-right">Qualif.</TableHead>
-                    <TableHead className="text-xs text-right">In CRM</TableHead>
-                    <TableHead className="text-xs text-right" title="Contatti salvati da questa fonte e iscritti ad almeno una sequenza dell'Outreach">Arruolati</TableHead>
-                    <TableHead className="text-xs text-right" title="Arruolati che hanno risposto (tra parentesi: sugli arruolati)">Risposte</TableHead>
-                    <TableHead className="text-xs text-right" title="Arruolati con l'email rimbalzata">Rimb.</TableHead>
-                    <TableHead className="text-xs text-right">Opp.</TableHead>
-                    <TableHead className="text-xs text-right">Conv.</TableHead>
-                    <TableHead className="text-xs text-right">AI medio</TableHead>
+                    <TableHead>Fonte</TableHead>
+                    <TableHead className="text-right">Lead</TableHead>
+                    <TableHead className="text-right">Contattabili</TableHead>
+                    <TableHead className="text-right">PEC</TableHead>
+                    <TableHead className="text-right">Qualif.</TableHead>
+                    <TableHead className="text-right">In CRM</TableHead>
+                    <TableHead className="text-right" title="Contatti salvati da questa fonte e iscritti ad almeno una sequenza dell'Outreach">Arruolati</TableHead>
+                    <TableHead className="text-right" title="Arruolati che hanno risposto (tra parentesi: sugli arruolati)">Risposte</TableHead>
+                    <TableHead className="text-right" title="Arruolati con l'email rimbalzata">Rimb.</TableHead>
+                    <TableHead className="text-right">Opp.</TableHead>
+                    <TableHead className="text-right">Conv.</TableHead>
+                    <TableHead className="text-right">AI medio</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {rows.map((r) => (
                     <TableRow key={r.source}>
-                      <TableCell className="text-xs font-medium" title={r.source}>{r.source === "import" ? "Import CSV" : SOURCES.find((x) => x.id === r.source)?.label ?? r.source}</TableCell>
-                      <TableCell className="text-xs text-right">{r.total}</TableCell>
-                      <TableCell className="text-xs text-right">{r.contactable} <span className="text-muted-foreground">({pct(r.contactable, r.total)}%)</span></TableCell>
-                      <TableCell className="text-xs text-right">{r.with_pec || "—"}</TableCell>
-                      <TableCell className="text-xs text-right">{r.qualified}</TableCell>
-                      <TableCell className="text-xs text-right">{r.in_crm}</TableCell>
+                      <TableCell className="font-medium" title={r.source}>{r.source === "import" ? "Import CSV" : SOURCES.find((x) => x.id === r.source)?.label ?? r.source}</TableCell>
+                      <TableCell className="text-right">{r.total}</TableCell>
+                      <TableCell className="text-right">{r.contactable} <span className="text-muted-foreground">({pct(r.contactable, r.total)}%)</span></TableCell>
+                      <TableCell className="text-right">{r.with_pec || "—"}</TableCell>
+                      <TableCell className="text-right">{r.qualified}</TableCell>
+                      <TableCell className="text-right">{r.in_crm}</TableCell>
                       {(() => {
                         const x = resa?.get(r.source);
                         return (
                           <>
-                            <TableCell className="text-xs text-right">{x?.arruolati || "—"}</TableCell>
-                            <TableCell className="text-xs text-right">{x?.risposte ? <>{x.risposte} <span className="text-muted-foreground">({pct(x.risposte, x.arruolati)}%)</span></> : "—"}</TableCell>
-                            <TableCell className={`text-xs text-right ${x && x.arruolati >= 10 && pct(x.rimbalzi, x.arruolati) >= 5 ? "font-semibold text-rose-600" : ""}`}>{x?.rimbalzi || "—"}</TableCell>
+                            <TableCell className="text-right">{x?.arruolati || "—"}</TableCell>
+                            <TableCell className="text-right">{x?.risposte ? <>{x.risposte} <span className="text-muted-foreground">({pct(x.risposte, x.arruolati)}%)</span></> : "—"}</TableCell>
+                            <TableCell className={`text-right tabular-nums ${x && x.arruolati >= 10 && pct(x.rimbalzi, x.arruolati) >= 5 ? "font-semibold text-destructive" : ""}`}>{x?.rimbalzi || "—"}</TableCell>
                           </>
                         );
                       })()}
-                      <TableCell className="text-xs text-right font-semibold">{r.opportunities}</TableCell>
-                      <TableCell className="text-xs text-right">{pct(r.opportunities, r.total)}%</TableCell>
-                      <TableCell className="text-xs text-right">{r.avg_ai_score ?? "—"}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{r.opportunities}</TableCell>
+                      <TableCell className="text-right">{pct(r.opportunities, r.total)}%</TableCell>
+                      <TableCell className="text-right">{r.avg_ai_score ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -434,25 +343,25 @@ function AnalyticsSheet({ open, onClose }: { open: boolean; onClose: () => void 
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="text-xs">Provider</TableHead>
-                        <TableHead className="text-xs text-right">Oggi</TableHead>
-                        <TableHead className="text-xs text-right">30 giorni</TableHead>
-                        <TableHead className="text-xs text-right">Totale</TableHead>
+                        <TableHead>Provider</TableHead>
+                        <TableHead className="text-right">Oggi</TableHead>
+                        <TableHead className="text-right">30 giorni</TableHead>
+                        <TableHead className="text-right">Totale</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {usage.map((u) => (
                         <TableRow key={u.provider}>
-                          <TableCell className="text-xs font-medium">{u.provider}</TableCell>
-                          <TableCell className="text-xs text-right">{u.calls_today || 0}</TableCell>
-                          <TableCell className="text-xs text-right">{u.calls_30d || 0}</TableCell>
-                          <TableCell className="text-xs text-right">{u.calls_total}</TableCell>
+                          <TableCell className="font-medium">{u.provider}</TableCell>
+                          <TableCell className="text-right">{u.calls_today || 0}</TableCell>
+                          <TableCell className="text-right">{u.calls_30d || 0}</TableCell>
+                          <TableCell className="text-right">{u.calls_total}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
                   </Table>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-1.5">Le fonti interne (paginegialle/gmaps self-host) e il riuso dal DB proprietario non consumano API → costo ≈ 0.</p>
+                <p className="text-[11px] text-muted-foreground mt-1.5">Le fonti interne (paginegialle/gmaps self-host) e il riuso dal DB proprietario non consumano API → costo ≈ 0.</p>
               </div>
             )}
           </div>
@@ -503,12 +412,12 @@ function AutopilotForm({ cfg, motoreConfigurato }: { cfg: AutopilotCfg | null; m
       {/* Al 17/12/2026: nessun cron chiama lead-scraper-autopilot e internal_scraper_url
           non c'è. «Attivo» da solo non fa partire niente: lo diciamo. */}
       {(motoreConfigurato === false || !cfg?.last_run_at) && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <Avviso>
           <b>Oggi non gira.</b>{" "}
           {motoreConfigurato === false && <>Manca lo scraper self-host (<code>internal_scraper_url</code> nelle impostazioni di piattaforma). </>}
           {!cfg?.last_run_at && <>Non risulta nessun giro: serve un cron che chiami <code>lead-scraper-autopilot</code> (oggi non c'è). </>}
           Salvare «Attivo» non basta.
-        </div>
+        </Avviso>
       )}
       <div className="flex items-center justify-between rounded-lg border p-3">
         <div><div className="text-sm font-medium">Attivo</div><div className="text-[11px] text-muted-foreground">Abilita il ciclo notturno</div></div>
@@ -627,20 +536,20 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
           <div className="mt-5 space-y-3 text-sm">
             {result.vies?.valid && result.vies.name && (
               <div className="rounded-lg border bg-muted/40 p-3">
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-0.5">Ragione sociale (VIES)</div>
+                <div className="text-[11px] text-muted-foreground mb-0.5">Ragione sociale (VIES)</div>
                 <div className="font-medium">{result.vies.name}</div>
                 {result.vies.address && <div className="text-xs text-muted-foreground">{result.vies.address}</div>}
               </div>
             )}
             {result.partita_iva && (
               <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">P.IVA</div>
+                <div className="text-[11px] text-muted-foreground mb-1">P.IVA</div>
                 <button type="button" onClick={() => copy(result.partita_iva!)} className="flex items-center gap-1.5 hover:text-primary"><FileText className="h-3 w-3" />{result.partita_iva}</button>
               </div>
             )}
             {!!result.emails?.length && (
               <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Email</div>
+                <div className="text-[11px] text-muted-foreground mb-1">Email</div>
                 <div className="space-y-1">{result.emails.map((e) => (
                   <button key={e} type="button" onClick={() => copy(e)} className="flex w-full items-center gap-1.5 text-left hover:text-primary"><Mail className="h-3 w-3 shrink-0" />{e}</button>
                 ))}</div>
@@ -648,7 +557,7 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
             )}
             {!!result.phones?.length && (
               <div>
-                <div className="text-[11px] uppercase tracking-wide text-muted-foreground mb-1">Telefoni</div>
+                <div className="text-[11px] text-muted-foreground mb-1">Telefoni</div>
                 <div className="space-y-1">{result.phones.map((p) => (
                   <button key={p} type="button" onClick={() => copy(p)} className="flex w-full items-center gap-1.5 text-left hover:text-primary"><Phone className="h-3 w-3 shrink-0" />{p}</button>
                 ))}</div>
@@ -656,9 +565,9 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
             )}
             {(result.linkedin_url || result.facebook_url || result.instagram_url) && (
               <div className="flex items-center gap-3 pt-1">
-                {result.linkedin_url && <a href={result.linkedin_url} target="_blank" rel="noopener noreferrer" title="LinkedIn"><Linkedin className="h-4 w-4 text-[#0a66c2]" /></a>}
-                {result.facebook_url && <a href={result.facebook_url} target="_blank" rel="noopener noreferrer" title="Facebook"><Facebook className="h-4 w-4 text-[#1877f2]" /></a>}
-                {result.instagram_url && <a href={result.instagram_url} target="_blank" rel="noopener noreferrer" title="Instagram"><Instagram className="h-4 w-4 text-[#e1306c]" /></a>}
+                {result.linkedin_url && <a href={result.linkedin_url} target="_blank" rel="noopener noreferrer" title="LinkedIn"><Linkedin className="h-4 w-4 text-muted-foreground" /></a>}
+                {result.facebook_url && <a href={result.facebook_url} target="_blank" rel="noopener noreferrer" title="Facebook"><Facebook className="h-4 w-4 text-muted-foreground" /></a>}
+                {result.instagram_url && <a href={result.instagram_url} target="_blank" rel="noopener noreferrer" title="Instagram"><Instagram className="h-4 w-4 text-muted-foreground" /></a>}
               </div>
             )}
             {result.firmografici && Object.keys(result.firmografici).length > 0 && (() => {
@@ -675,14 +584,14 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
               if (f.company_size) rows.push({ label: "Dimensione", value: f.company_size });
               return (
                 <div className="rounded-lg border bg-muted/40 p-3">
-                  <div className="mb-2 flex items-center gap-1.5 text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <div className="mb-2 flex items-center gap-1.5 text-[11px] text-muted-foreground">
                     <Building2 className="h-3 w-3" /> Dati ufficiali (Registro Imprese)
                   </div>
                   {rows.length > 0 ? (
                     <div className="grid grid-cols-2 gap-x-3 gap-y-2">
                       {rows.map((r) => (
                         <div key={r.label}>
-                          <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{r.label}</div>
+                          <div className="text-[11px] text-muted-foreground">{r.label}</div>
                           <div className="text-sm font-medium">{r.value}</div>
                         </div>
                       ))}
@@ -692,15 +601,15 @@ function EnrichCompanySheet({ open, onClose }: { open: boolean; onClose: () => v
                   )}
                   {f.pec && (
                     <div className="mt-2 border-t pt-2">
-                      <div className="mb-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">PEC</div>
+                      <div className="mb-0.5 text-[11px] text-muted-foreground">PEC</div>
                       <button type="button" onClick={() => copy(f.pec!)} className="flex items-center gap-1.5 text-sm hover:text-primary">
                         <Mail className="h-3 w-3 shrink-0" />{f.pec}
                       </button>
                     </div>
                   )}
                   <details className="mt-2">
-                    <summary className="cursor-pointer text-[10px] uppercase tracking-wide text-muted-foreground">Tutti i campi</summary>
-                    <pre className="mt-1 whitespace-pre-wrap break-words text-[10px]">{JSON.stringify(result.firmografici, null, 2)}</pre>
+                    <summary className="cursor-pointer text-[11px] text-muted-foreground">Tutti i campi</summary>
+                    <pre className="mt-1 whitespace-pre-wrap break-words text-[11px]">{JSON.stringify(result.firmografici, null, 2)}</pre>
                   </details>
                 </div>
               );
@@ -804,6 +713,31 @@ function ImportCrmSheet({ open, onClose, onImported }: {
     </Sheet>
   );
 }
+
+/** Etichetta sopra, campo sotto. */
+function Campo({ nome, className, children }: { nome: string; className?: string; children: ReactNode }) {
+  return <label className={cn("block min-w-0 space-y-1", className)}><span className="block truncate text-xs font-medium text-muted-foreground" title={nome}>{nome}</span>{children}</label>;
+}
+
+function Interruttore({ nome, spiega, acceso, onCambia }: { nome: string; spiega?: string; acceso: boolean; onCambia: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2" title={spiega}>
+      <Switch checked={acceso} onCheckedChange={onCambia} aria-label={nome} />
+      <span>{nome}{spiega && acceso && <span className="ml-1.5 text-xs text-muted-foreground">{spiega}</span>}</span>
+    </label>
+  );
+}
+
+/** Un'azione in blocco sui lead. */
+function Comando({ icona: Icona, attesa, children, ...resto }: { icona: LucideIcon; attesa: boolean; children: ReactNode; disabled: boolean; onClick: () => void; title?: string }) {
+  return (
+    <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} {...resto}>
+      {attesa ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Icona aria-hidden="true" />} {children}
+    </Button>
+  );
+}
+
+const FILTRI_LEAD = [["email", "Con email"], ["hot", "Hot"], ["notCrm", "Non in CRM"], ["edil", "Solo edilizia"], ["conFatturato", "Con fatturato"]] as const;
 
 const ICP_DI_SERIE = "Impresa edile / studio tecnico in Italia, 5-50 dipendenti, gestisce cantieri, preventivi, DDT e fatture — cliente ideale per un gestionale cloud.";
 const CHIAVE_ICP = "lead-scraper:icp";
@@ -1623,685 +1557,366 @@ export default function AdminLeadScraper() {
   }
   if (!hasAccess) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <Search className="h-12 w-12 text-muted-foreground/40 mb-4" />
-        <h2 className="text-lg font-semibold text-muted-foreground">Accesso negato</h2>
-      </div>
+      <PaginaAzienda titolo="Lead Scraper" icona={Target}>
+        <p role="alert" className="py-12 text-center text-sm text-muted-foreground">Accesso negato</p>
+      </PaginaAzienda>
     );
   }
 
+  const ricercaAperta = searches.find((x) => x.id === currentSearchId);
+  const nomeFonte = (s: LeadSearch) => (s.source === "import" || s.query?.import ? "Import CSV" : SOURCES.find((x) => x.id === s.source)?.label ?? s.source);
+  const apriRicerca = (id: string | null) => { setCurrentSearchId(id); setSelected(new Set()); setRenderLimit(200); };
+  const eliminaRicerca = async (id: string) => {
+    if (await confirm({ title: "Eliminare la ricerca?", description: "Tutti i lead associati verranno rimossi.", confirmLabel: "Elimina", variant: "destructive" })) deleteSearchMutation.mutate(id);
+  };
+  const eliminaLead = async (r: LeadResult) => {
+    if (await confirm({ title: "Eliminare questo lead?", description: `"${r.business_name}" verrà rimosso da questa lista.`, confirmLabel: "Elimina", variant: "destructive" })) deleteLeadMutation.mutate(r.id);
+  };
+  const sopprimi = async () => {
+    if (await confirm({ title: "Aggiungere alla lista opt-out?", description: "Le email selezionate non verranno più contattate (GDPR).", confirmLabel: "Sopprimi", variant: "destructive" })) suppressMutation.mutate(selectedIds);
+  };
+  const statoOutreach = (r: LeadResult): StatoOutreachLead[] => {
+    const vero = r.crm_contact_id ? outreachVero.get(r.crm_contact_id) : null;
+    const o = outreachMap.get(r.id);
+    return [
+      ...(vero ? [{ testo: vero.testo, cls: vero.cls, spiega: "Stato nell'Outreach (arruolamenti del contatto)" }] : []),
+      ...(o ? [{
+        testo: o.replied ? "ha risposto" : o.clicked ? "ha cliccato" : o.opened ? "aperta" : "inviata",
+        cls: o.replied ? "text-emerald-700 dark:text-emerald-400" : o.clicked || o.opened ? "text-foreground" : "text-muted-foreground",
+        spiega: `${o.sends} invio/i`,
+      }] : []),
+    ];
+  };
+
+  const registro = source === "company_search";
+  const massivo = massive && source === "internal";
+  const sandbox = registro && openapiEnvQuery.data?.env !== "prod";
+  const stima = sandbox ? "gratis (Sandbox · dati di test)" : stimaCostoRicerca(source, parseInt(massivo ? massiveTarget : maxResults, 10) || 0).testo;
+  const googleOggi = source === "google_maps" ? providerUsageInline.find((p) => p.provider === "google_places")?.calls_today : null;
+  const esempi = registro ? ATECO_PRESETS.map((p) => ({ valore: p.code, testo: p.label })) : SECTOR_PRESETS.slice(0, 6).map((p) => ({ valore: p, testo: p }));
+  const filtriAttivi = Object.values(filterFlags).filter(Boolean).length + (hideSeen ? 1 : 0);
+  const nessuno = busy || selectedIds.length === 0;
+  const sullaVista = selectedIds.length || visibleResults.length;
+  const provider = (azione: string, Icona: LucideIcon, testo: string, muta: { mutate: (ids: string[]) => void }, spiega?: string) => (
+    <DropdownMenuItem disabled={!providerConfigurato(azione)} title={spiega} onClick={() => muta.mutate(selectedIds)}><Icona className="mr-2 h-3.5 w-3.5" /> {testo}</DropdownMenuItem>
+  );
+
   return (
-    <div className="space-y-6 p-1">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="rounded-xl bg-primary/10 p-2.5 shrink-0"><Target className="h-6 w-6 text-primary" /></div>
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold tracking-tight">Lead Scraper</h1>
-            <p className="text-sm text-muted-foreground">Genera liste di imprese edili da più fonti, qualificale con l'AI e portale nel CRM.</p>
+    <PaginaAzienda
+      titolo="Lead Scraper"
+      icona={Target}
+      azioni={<>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setAnalyticsOpen(true)}><BarChart3 aria-hidden="true" /> Analytics</Button>
+        <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setEnrichOpen(true)}><Sparkles aria-hidden="true" /> Arricchisci azienda</Button>
+      </>}
+      altre={[
+        { etichetta: "Importa CSV", icona: Upload, onSelect: () => fileInputRef.current?.click(), disabled: busy, gruppo: "Porta dentro una lista" },
+        { etichetta: "Arricchisci dal CRM", icona: Database, onSelect: () => setImportCrmOpen(true), disabled: busy, gruppo: "Porta dentro una lista" },
+        { etichetta: "Autopilot", icona: Bot, onSelect: () => setAutopilotOpen(true), gruppo: "Di notte" },
+      ]}
+    >
+      <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvFile} />
+
+      <Card>
+        <section
+          aria-label="Nuova ricerca"
+          className="grid grid-cols-2 gap-x-3 gap-y-2.5 p-3 lg:grid-cols-6 xl:grid-cols-[1.3fr_1.6fr_1fr_1fr_0.8fr_auto]"
+        >
+          <Campo nome="Fonte" className="max-sm:col-span-2 lg:col-span-2 xl:col-span-1">
+            <Select value={source} onValueChange={setSource}>
+              <SelectTrigger aria-label="Fonte" className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {SOURCES.map(({ id, label, icon: Icona, active }) => (
+                  <SelectItem key={id} value={id} disabled={!active}>
+                    <span className="inline-flex items-center gap-2">
+                      <Icona aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />{label}
+                      {!active && <span className="text-xs text-muted-foreground">presto</span>}
+                      {active && fonteConfigurata(id) === false && <span className="text-xs text-orange-700">da configurare</span>}
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Campo>
+          <Campo nome={registro ? "Codice ATECO, P.IVA o nome" : "Settore / attività"} className="max-sm:col-span-2 lg:col-span-2 xl:col-span-1">
+            <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={registro ? "es. 4332 · 01234567890 · Rossi Costruzioni" : "es. impresa edile"} className="h-9" />
+          </Campo>
+          <Campo nome={registro ? "Provincia (sigla)" : "Città"}>
+            <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder={registro ? "es. MI" : source === "osm" ? "Milano, Monza…" : "Milano"} className="h-9" />
+          </Campo>
+          <Campo nome="Regione/Prov.">
+            <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Lombardia" className="h-9" />
+          </Campo>
+          <Campo nome="Numero risultati">
+            <Select value={maxResults} onValueChange={setMaxResults}>
+              <SelectTrigger aria-label="Numero risultati" className="h-9"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {(source === "osm" ? ["20", "40", "60", "100", "200"] : ["20", "40", "60"]).map((n) => <SelectItem key={n} value={n}>{n} lead</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </Campo>
+          <Button size="sm" className="h-9 self-end" onClick={() => (massivo ? runMassive() : searchMutation.mutate())} disabled={busy || !keyword.trim() || fonteSenzaChiave}>
+            {searchMutation.isPending || jobId ? <Loader2 className="animate-spin" aria-hidden="true" /> : massivo ? <Zap aria-hidden="true" /> : <Search aria-hidden="true" />}
+            {massivo ? "Avvia scraping massivo" : "Cerca lead"}
+          </Button>
+
+          <div className="col-span-full flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px]">
+            <Interruttore nome="Estrai email dai siti" acceso={extractEmails} onCambia={setExtractEmails} />
+            <Interruttore nome="Pipeline automatica" spiega="Dopo la ricerca: arricchisce, valuta i segnali, qualifica con l'AI (a pagamento, un lotto ogni 40 lead) e filtra i già-clienti." acceso={autoPipeline} onCambia={setAutoPipeline} />
+            {source === "google_maps" && <Interruttore nome="Ricerca estesa (geo-grid >60)" acceso={gridMode} onCambia={setGridMode} />}
+            {source === "internal" && <Interruttore nome="Scraping massivo (migliaia, in background)" acceso={massive} onCambia={setMassive} />}
+            {massivo && (
+              <label className="flex items-center gap-2">Target
+                <Input type="number" value={massiveTarget} onChange={(e) => setMassiveTarget(e.target.value)} className="h-8 w-24 text-xs" min={1} max={20000} />
+                <span className="text-xs text-muted-foreground">aziende (job asincrono)</span>
+              </label>
+            )}
+            {registro && (
+              <label className="flex items-center gap-2">Ambiente openapi.it
+                <Select value={openapiEnvQuery.data?.env || "sandbox"} disabled={setOpenapiEnv.isPending} onValueChange={(e) => setOpenapiEnv.mutate(e as "sandbox" | "prod")}>
+                  <SelectTrigger aria-label="Ambiente openapi.it" className="h-8 w-auto gap-2 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="sandbox">Sandbox: test gratis con dati finti</SelectItem>
+                    <SelectItem value="prod">Produzione: dati reali (consuma il credito)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </label>
+            )}
+            {stima && <span className="text-muted-foreground xl:ml-auto">Stima costo: <span className="font-medium text-foreground">{stima}</span>{googleOggi != null && ` · Google oggi: ${googleOggi}/2000`}</span>}
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:flex-nowrap">
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setAnalyticsOpen(true)}>
-            <BarChart3 className="h-4 w-4" /> Analytics
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setAutopilotOpen(true)}>
-            <Bot className="h-4 w-4" /> Autopilot
-          </Button>
-          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setEnrichOpen(true)}>
-            <Sparkles className="h-4 w-4" /> Arricchisci azienda
-          </Button>
-        </div>
-      </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[300px_1fr]">
-        {/* ── Colonna sinistra: form + cronologia ── */}
-        <div className="space-y-4 min-w-0">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base flex items-center gap-2"><Search className="h-4 w-4" /> Nuova ricerca</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {/* Fonte */}
-              <div>
-                <Label className="text-xs">Fonte</Label>
-                <div className="grid grid-cols-3 gap-1.5 mt-1">
-                  {SOURCES.map((s) => {
-                    const Icon = s.icon;
-                    const isActive = source === s.id;
-                    const senzaChiave = s.active && fonteConfigurata(s.id) === false;
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        disabled={!s.active}
-                        onClick={() => s.active && setSource(s.id)}
-                        title={s.hint}
-                        className={`flex flex-col items-center gap-1 rounded-lg border p-2 text-[11px] transition-colors ${
-                          isActive ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground hover:bg-muted/50"
-                        } ${!s.active ? "opacity-40 cursor-not-allowed" : "cursor-pointer"}`}
-                      >
-                        <Icon className="h-4 w-4" />
-                        {s.label}
-                        {!s.active && <span className="text-[9px]">presto</span>}
-                        {senzaChiave && <span className="text-[9px] text-amber-700">da configurare</span>}
-                      </button>
-                    );
-                  })}
-                </div>
-                {fonteSenzaChiave && sourceInfo && (
-                  <p className="mt-1.5 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                    {sourceInfo.label} non ha la chiave: la ricerca non parte. {sourceInfo.hint}
-                  </p>
-                )}
-                {source === "company_search" && (
-                  <div className="mt-2 flex items-center justify-between rounded-lg border bg-muted/30 px-2.5 py-1.5">
-                    <span className="text-[11px] text-muted-foreground">Ambiente openapi.it</span>
-                    <div className="flex gap-1">
-                      {(["sandbox", "prod"] as const).map((e) => {
-                        const active = (openapiEnvQuery.data?.env || "sandbox") === e;
-                        return (
-                          <button key={e} type="button" disabled={setOpenapiEnv.isPending || active}
-                            onClick={() => setOpenapiEnv.mutate(e)}
-                            title={e === "sandbox" ? "Test gratis con dati finti" : "Dati reali (consuma il free-tier/credito)"}
-                            className={`rounded px-2 py-0.5 text-[10px] font-medium transition-colors ${active ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground hover:bg-muted"}`}>
-                            {e === "sandbox" ? "Sandbox" : "Produzione"}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
+          {fonteSenzaChiave && sourceInfo && <Avviso className="col-span-full">{sourceInfo.label} non ha la chiave: la ricerca non parte. {sourceInfo.hint}</Avviso>}
+          <div className="col-span-full grid gap-x-6 gap-y-2.5 border-t pt-2.5 xl:grid-cols-2">
+            <div className="min-w-0 space-y-1 text-xs text-muted-foreground">
+              <p className="flex flex-wrap gap-x-3 gap-y-1">
+                <span>Esempi:</span>
+                {esempi.map((x) => <button key={x.valore} type="button" onClick={() => setKeyword(x.valore)} className="text-primary hover:underline">{x.testo}</button>)}
+              </p>
+              {registro && keyword.trim() && <p className="text-foreground">{descriviRicercaRegistro(interpretaRicercaRegistro(keyword))}</p>}
+              {sourceInfo && !fonteSenzaChiave && <p>{sourceInfo.hint}</p>}
+              {source === "osm" && <p>Più città separate da virgola, oppure lascia vuota la città e metti solo la <b>provincia/regione</b> per cercare su tutta l'area.</p>}
+              {registro && <p>Dati ufficiali dal Registro Imprese (P.IVA, ATECO, PEC). Con la P.IVA trova quell'azienda; con l'ATECO filtra anche per provincia.</p>}
+            </div>
+            <Campo nome="Cliente ideale per l'AI (ICP): serve al punteggio 0-100">
+              <Textarea value={icp} onChange={(e) => setIcp(e.target.value)} rows={2} className="min-h-0 text-[13px]" />
+            </Campo>
+          </div>
+        </section>
+      </Card>
 
-              {/* Settore / keyword */}
-              <div>
-                <Label className="text-xs">{source === "company_search" ? "Codice ATECO, P.IVA o nome" : "Settore / attività"}</Label>
-                <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={source === "company_search" ? "es. 4332 · 01234567890 · Rossi Costruzioni" : "es. impresa edile"} className="mt-1" />
-                {source === "company_search" && keyword.trim() && (
-                  <p className="mt-1 text-[11px] text-foreground/80">→ {descriviRicercaRegistro(interpretaRicercaRegistro(keyword))}</p>
-                )}
-                <div className="flex flex-wrap gap-1 mt-1.5">
-                  {source === "company_search"
-                    ? ATECO_PRESETS.map((p) => (
-                      <button key={p.code} type="button" onClick={() => setKeyword(p.code)}
-                        className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-muted/70" title={p.label}>
-                        {p.label}
-                      </button>
-                    ))
-                    : SECTOR_PRESETS.slice(0, 6).map((p) => (
-                      <button key={p} type="button" onClick={() => setKeyword(p)}
-                        className="rounded-full bg-muted px-2 py-0.5 text-[10px] text-muted-foreground hover:bg-muted/70">
-                        {p}
-                      </button>
-                    ))}
-                </div>
-                {source === "company_search" && (
-                  <p className="text-[10px] text-muted-foreground mt-1">Dati ufficiali dal Registro Imprese (P.IVA, ATECO, PEC). Con la P.IVA trova quell'azienda; con l'ATECO filtra anche per provincia.</p>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label className="text-xs">{source === "company_search" ? "Provincia (sigla)" : "Città"}</Label>
-                  <Input value={city} onChange={(e) => setCity(e.target.value)} placeholder={source === "company_search" ? "es. MI" : source === "osm" ? "Milano, Monza…" : "Milano"} className="mt-1" />
-                </div>
-                <div>
-                  <Label className="text-xs">Regione/Prov.</Label>
-                  <Input value={region} onChange={(e) => setRegion(e.target.value)} placeholder="Lombardia" className="mt-1" />
-                </div>
-              </div>
-              {source === "osm" && (
-                <p className="text-[11px] text-muted-foreground -mt-1">
-                  Più città separate da virgola, oppure lascia vuota la città e metti solo la <b>provincia/regione</b> per cercare su tutta l'area.
-                </p>
-              )}
-
-              <div>
-                <Label className="text-xs">Numero risultati</Label>
-                <Select value={maxResults} onValueChange={setMaxResults}>
-                  <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {(source === "osm" ? ["20", "40", "60", "100", "200"] : ["20", "40", "60"]).map((n) => <SelectItem key={n} value={n}>{n} lead</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border p-2.5">
-                <div className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-xs">Estrai email dai siti</span>
-                </div>
-                <Switch checked={extractEmails} onCheckedChange={setExtractEmails} />
-              </div>
-
-              <div className="flex items-center justify-between rounded-lg border p-2.5">
-                <div className="flex items-center gap-2">
-                  <Zap className="h-4 w-4 text-amber-500" />
-                  <div>
-                    <span className="text-xs font-medium">Pipeline automatica</span>
-                    <p className="text-[10px] text-muted-foreground leading-tight">Dopo la ricerca: arricchisce, valuta i segnali, qualifica con l'AI (a pagamento, un lotto ogni 40 lead) e filtra i già-clienti.</p>
-                  </div>
-                </div>
-                <Switch checked={autoPipeline} onCheckedChange={setAutoPipeline} />
-              </div>
-
-              {source === "google_maps" && (
-                <div className="flex items-center justify-between rounded-lg border p-2.5">
-                  <div className="flex items-center gap-2">
-                    <Grid3x3 className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-xs">Ricerca estesa (geo-grid &gt;60)</span>
-                  </div>
-                  <Switch checked={gridMode} onCheckedChange={setGridMode} />
-                </div>
-              )}
-
-              {source === "internal" && (
-                <div className="rounded-lg border p-2.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <Zap className="h-4 w-4 text-orange-500" />
-                      <span className="text-xs">Scraping massivo (migliaia, in background)</span>
-                    </div>
-                    <Switch checked={massive} onCheckedChange={setMassive} />
-                  </div>
-                  {massive && (
-                    <div className="flex items-center gap-2">
-                      <Label className="text-[11px] text-muted-foreground">Target</Label>
-                      <Input type="number" value={massiveTarget} onChange={(e) => setMassiveTarget(e.target.value)} className="h-7 w-24 text-xs" min={1} max={20000} />
-                      <span className="text-[10px] text-muted-foreground">aziende (job asincrono)</span>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {(() => {
-                const isSandbox = source === "company_search" && openapiEnvQuery.data?.env !== "prod";
-                const n = massive && source === "internal" ? (parseInt(massiveTarget, 10) || 0) : (parseInt(maxResults, 10) || 0);
-                const stima = stimaCostoRicerca(source, n);
-                if (!stima.testo && !isSandbox) return null;
-                const googleToday = providerUsageInline.find((p) => p.provider === "google_places")?.calls_today;
-                return (
-                  <div className="rounded-md border bg-muted/30 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                    <span>Stima costo: </span>
-                    <span className="font-medium text-foreground">{isSandbox ? "gratis (Sandbox · dati di test)" : stima.testo}</span>
-                    {source === "google_maps" && googleToday != null && <span> · Google oggi: {googleToday}/2000</span>}
-                  </div>
-                );
-              })()}
-              <Button className="w-full gap-2"
-                onClick={() => (massive && source === "internal" ? runMassive() : searchMutation.mutate())}
-                disabled={busy || !keyword.trim() || fonteSenzaChiave}>
-                {searchMutation.isPending || jobId ? <Loader2 className="h-4 w-4 animate-spin" /> : (massive && source === "internal" ? <Zap className="h-4 w-4" /> : <Search className="h-4 w-4" />)}
-                {massive && source === "internal" ? "Avvia scraping massivo" : "Cerca lead"}
-              </Button>
-
-              <div className="flex items-center gap-2">
-                <div className="h-px flex-1 bg-border" /><span className="text-[10px] text-muted-foreground">oppure</span><div className="h-px flex-1 bg-border" />
-              </div>
-              <Button variant="outline" className="w-full gap-2" onClick={() => fileInputRef.current?.click()} disabled={busy}>
-                {importMutation.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                Importa CSV
-              </Button>
-              <Button variant="outline" className="w-full gap-2" onClick={() => setImportCrmOpen(true)} disabled={busy}
-                title="Aziende già nel sistema (es. con P.IVA ma senza email): importale, arricchiscile e riscrivi i dati nel CRM">
-                <Database className="h-4 w-4" /> Arricchisci dal CRM
-              </Button>
-              <input ref={fileInputRef} type="file" accept=".csv,text/csv" className="hidden" onChange={handleCsvFile} />
-            </CardContent>
-          </Card>
-
-          {/* ICP per qualificazione AI */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm flex items-center gap-2"><Sparkles className="h-4 w-4 text-primary" /> ICP per AI</CardTitle>
-              <CardDescription className="text-[11px]">Descrizione del cliente ideale usata per il punteggio 0-100.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Textarea value={icp} onChange={(e) => setIcp(e.target.value)} rows={4} className="text-xs" />
-            </CardContent>
-          </Card>
-
-          {/* Cronologia ricerche */}
-          {searches.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2"><CardTitle className="text-sm">Ricerche recenti</CardTitle></CardHeader>
-              <CardContent className="space-y-1 px-2">
+      {!currentSearchId ? (
+        searches.length === 0 ? (
+          <Riquadro titolo="Ricerche recenti" icona={Search} vuoto={<>
+            Avvia una ricerca per generare lead, per esempio «impresa edile» a Milano, oppure porta dentro una lista che hai già.
+            <span className="mt-2 flex flex-wrap justify-center gap-2">
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={busy} onClick={() => fileInputRef.current?.click()}><Upload aria-hidden="true" /> Importa CSV</Button>
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={busy} onClick={() => setImportCrmOpen(true)}><Database aria-hidden="true" /> Arricchisci dal CRM</Button>
+            </span>
+          </>} />
+        ) : (
+          <Riquadro titolo="Ricerche recenti" icona={Search} nota={`${searches.length}`} tabella>
+            <Table>
+              <TableHeader className="max-md:sr-only">
+                <TableRow>
+                  <TableHead>Ricerca</TableHead><TableHead>Fonte</TableHead><TableHead className="text-right">Lead</TableHead><TableHead>Quando</TableHead>
+                  <TableHead className="w-10"><span className="sr-only">Elimina</span></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {searches.map((s) => (
-                  <div
-                    key={s.id}
-                    className={`group flex items-center gap-2 rounded-lg px-2 py-1.5 cursor-pointer transition-colors ${
-                      currentSearchId === s.id ? "bg-primary/10" : "hover:bg-muted/50"
-                    }`}
-                    onClick={() => { setCurrentSearchId(s.id); setSelected(new Set()); setRenderLimit(200); }}
-                  >
-                    <MapPin className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-xs font-medium">{s.label || "Ricerca"}</p>
-                      <p className="text-[10px] text-muted-foreground">
-                        {s.results_count === 0 ? <span className="text-amber-700">nessun lead</span> : `${s.results_count} lead`} · {s.source === "import" || s.query?.import ? "Import CSV" : SOURCES.find((x) => x.id === s.source)?.label ?? s.source} · {formatRelativeTime(s.created_at)}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Elimina ricerca"
-                      className="opacity-60 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100"
-                      onClick={async (e) => {
-                        e.stopPropagation();
-                        if (await confirm({ title: "Eliminare la ricerca?", description: "Tutti i lead associati verranno rimossi.", confirmLabel: "Elimina", variant: "destructive" })) {
-                          deleteSearchMutation.mutate(s.id);
-                        }
-                      }}
-                    >
-                      <Trash2 className="h-3.5 w-3.5 text-muted-foreground hover:text-destructive" />
-                    </button>
-                  </div>
+                  <RigaScheda key={s.id} className="cursor-pointer" onClick={() => apriRicerca(s.id)}>
+                    <TableCell className="max-w-md truncate font-medium max-md:col-span-2" title={s.label ?? undefined}>
+                      <button type="button" className="max-w-full truncate text-left hover:text-primary hover:underline">{s.label || "Ricerca"}</button>
+                    </TableCell>
+                    <Dato nome="Fonte">{nomeFonte(s)}</Dato>
+                    <Dato nome="Lead" className={cn("text-right tabular-nums", s.results_count === 0 && "text-orange-700 dark:text-orange-400")}>{s.results_count === 0 ? "nessuno" : s.results_count}</Dato>
+                    <Dato nome="Quando">{formatRelativeTime(s.created_at)}</Dato>
+                    <TableCell className="!py-1 text-right" onClick={(e) => e.stopPropagation()}>
+                      <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Elimina la ricerca ${s.label ?? ""}`} onClick={() => void eliminaRicerca(s.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                    </TableCell>
+                  </RigaScheda>
                 ))}
-              </CardContent>
-            </Card>
-          )}
-        </div>
+              </TableBody>
+            </Table>
+          </Riquadro>
+        )
+      ) : <>
+        <NumeriPagina
+          titolo="Lead"
+          icona={Target}
+          inAttesa={resultsLoading && results.length === 0}
+          numeri={[
+            { nome: "Trovati", valore: funnel.total },
+            { nome: "Con telefono", valore: kpi.withPhone },
+            { nome: "Con email", valore: kpi.withEmail, spiega: "Anche PEC e ipotizzate" },
+            { nome: "Arruolabili", valore: kpi.arruolabili, spiega: "Email trovata o verificata, non PEC, non già clienti" },
+            { nome: "Arricchiti", valore: funnel.enriched },
+            { nome: "Qualificati", valore: funnel.qualified },
+            { nome: "Hot", valore: kpi.hot, spiega: "Secondo l'AI" },
+            ...(funnel.inviate ? [{ nome: "Inviate", valore: funnel.inviate }, { nome: "Aperte", valore: funnel.aperte }] : []),
+            { nome: "In CRM", valore: funnel.pushed },
+            { nome: "Opportunità", valore: funnel.opps },
+          ]}
+        />
 
-        {/* ── Colonna destra: risultati ── */}
-        <div className="space-y-4 min-w-0">
-          {/* KPI + barra azioni */}
-          {currentSearchId && (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0}
-                  onClick={() => deepEnrichMutation.mutate(selectedIds)}
-                  title="Sito → email, telefono, P.IVA, social, segnali d'intento (gratis)">
-                  {deepEnrichMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Wand2 className="h-3.5 w-3.5" />}
-                  Arricchisci{selectedIds.length ? ` (${selectedIds.length})` : ""}
+        <BarraElenco
+          label="Filtri dei lead"
+          classeFiltri={FILTRI_A_CAPO}
+          destra={<span className="text-xs tabular-nums text-muted-foreground">{visibleResults.length} lead{selectedIds.length > 0 && ` · ${selectedIds.length} selezionati`}</span>}
+          sotto={<div className="mt-2 flex flex-wrap items-center gap-1.5 border-t pt-2">
+            <Comando icona={Wand2} attesa={deepEnrichMutation.isPending} disabled={nessuno} onClick={() => deepEnrichMutation.mutate(selectedIds)} title="Sito → email, telefono, P.IVA, social, segnali d'intento (gratis)">
+              Arricchisci{selectedIds.length ? ` (${selectedIds.length})` : ""}
+            </Comando>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={nessuno}>
+                  {findEmailMutation.isPending || findLinkedinMutation.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Database aria-hidden="true" />} Trova altri dati <ChevronDown aria-hidden="true" />
                 </Button>
-                <Button size="sm" variant="outline" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0}
-                  onClick={() => findEmailMutation.mutate(selectedIds)}
-                  title="Email pattern nome.cognome@dominio + verifica MX">
-                  {findEmailMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-                  Trova email
-                </Button>
-                <Button size="sm" variant="outline" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0 || !providerConfigurato("find_linkedin")}
-                  onClick={() => findLinkedinMutation.mutate(selectedIds)}
-                  title={providerConfigurato("find_linkedin") ? "Trova il LinkedIn del decisore (Serper/CSE)" : "Manca la chiave: serper_api_key oppure google_cse_api_key + google_cse_cx"}>
-                  {findLinkedinMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Linkedin className="h-3.5 w-3.5" />}
-                  LinkedIn
-                </Button>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button size="sm" variant="outline" className="gap-1.5" disabled={busy || selectedIds.length === 0}>
-                      <Database className="h-3.5 w-3.5" /> Provider <ChevronDown className="h-3 w-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="start" className="w-56">
-                    <DropdownMenuLabel className="text-[11px]">Provider esterni{statoFontiQuery.data ? " · in grigio quelli senza chiave" : ""}</DropdownMenuLabel>
-                    <DropdownMenuItem disabled={!providerConfigurato("enrich_apollo")} onClick={() => enrichApolloMutation.mutate(selectedIds)}>
-                      <Rocket className="h-3.5 w-3.5 mr-2" /> Apollo — email decisore
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!providerConfigurato("enrich_pdl")} onClick={() => enrichPdlMutation.mutate(selectedIds)}>
-                      <Database className="h-3.5 w-3.5 mr-2" /> People Data Labs — email/tel
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!providerConfigurato("verify_email")} onClick={() => verifyEmailMutation.mutate(selectedIds)}>
-                      <BadgeCheck className="h-3.5 w-3.5 mr-2" /> Verifica email (deliverability)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!providerConfigurato("find_pec")} onClick={() => findPecMutation.mutate(selectedIds)}>
-                      <Mail className="h-3.5 w-3.5 mr-2 text-violet-600" /> Trova PEC (email certificata da P.IVA)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!providerConfigurato("enrich_registro")} onClick={() => enrichRegistroMutation.mutate(selectedIds)}>
-                      <Building2 className="h-3.5 w-3.5 mr-2 text-sky-600" /> Registro Imprese (ATECO, fatturato, dipendenti)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => validateVatMutation.mutate(selectedIds)}>
-                      <BadgeCheck className="h-3.5 w-3.5 mr-2 text-emerald-600" /> Valida P.IVA (VIES, gratis)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!providerConfigurato("enrich_linkedin_profile")} onClick={() => enrichLinkedinMutation.mutate(selectedIds)}>
-                      <Linkedin className="h-3.5 w-3.5 mr-2 text-[#0a66c2]" /> Dati persona da LinkedIn (Proxycurl)
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[11px]">Intento</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => buyingMutation.mutate(selectedIds)}>
-                      <Flame className="h-3.5 w-3.5 mr-2 text-orange-500" /> Buying signals (intento d'acquisto)
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => flagExistingMutation.mutate(selectedIds)}>
-                      <ShieldBan className="h-3.5 w-3.5 mr-2" /> Segnala già-clienti EiC
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-                <Button size="sm" className="gap-1.5 bg-orange-600 hover:bg-orange-700"
-                  disabled={busy || visibleResults.length === 0}
-                  onClick={() => lanciaAI("Pipeline AI", (ids) => void runPipeline(ids))}
-                  title="Tutto in uno: arricchisci → buying signals → qualifica AI → segnala già-clienti">
-                  {pipelineRunning ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Zap className="h-3.5 w-3.5" />}
-                  Pipeline AI ({selectedIds.length || visibleResults.length})
-                </Button>
-                <Button size="sm" variant="outline" className="gap-1.5" disabled={busy || visibleResults.length === 0}
-                  onClick={() => lanciaAI("Qualifica AI", (ids) => qualifyMutation.mutate(ids))}
-                  title="Punteggio AI 0-100 vs ICP">
-                  {qualifyMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Qualifica AI ({selectedIds.length || visibleResults.length})
-                </Button>
-                <Button size="sm" variant="outline" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0}
-                  onClick={() => outreachMutation.mutate(selectedIds)}
-                  title="Sintesi + frase di apertura personalizzata per email a freddo">
-                  {outreachMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MessageSquareQuote className="h-3.5 w-3.5" />}
-                  Messaggio AI
-                </Button>
-                <Input value={lista} onChange={(e) => setLista(e.target.value)}
-                  placeholder={listaDaRicerca(searches.find((x) => x.id === currentSearchId)?.label)}
-                  aria-label="Lista per l'Outreach"
-                  title="La lista (tag) in cui entrano i contatti salvati. Da Outreach › Lead & Liste la arruoli in una sequenza: è l'unica strada che spedisce dalle caselle riscaldate, col brand, i freni e la blocklist."
-                  className="h-8 w-44 text-xs" />
-                <Button size="sm" className="gap-1.5"
-                  disabled={busy || selectedIds.length === 0}
-                  title={`Salva nel CRM nella lista «${listaUsata}»`}
-                  onClick={() => pushMutation.mutate(selectedIds)}>
-                  {pushMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <UserPlus className="h-3.5 w-3.5" />}
-                  Salva nel CRM ({selectedIds.length})
-                </Button>
-                {/* Arruola la lista con la stessa strada di Outreach › Lead & Liste:
-                    caselle riscaldate, brand, freni, blocklist e opt-out. */}
-                <OutreachEnrollListDialog
-                  key={listaUsata}
-                  companyId={PLATFORM_ADMIN_COMPANY_ID}
-                  lista={{ nome: listaUsata, tag: listaUsata }}
-                  count={contattiLista.data?.totale ?? 0}
-                  contactable={contattiLista.data?.conEmail}
-                  etichetta={`Arruola in sequenza (${contattiLista.data?.totale ?? 0})`}
-                  disabilitato={busy || !contattiLista.data?.totale}
-                />
-                {crmLinkedIds.length > 0 && (
-                  <Button size="sm" variant="outline" className="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-300 dark:hover:bg-emerald-950"
-                    disabled={busy}
-                    onClick={() => syncCrmMutation.mutate(crmLinkedIds)}
-                    title="Riscrive nel contatto CRM collegato i campi vuoti riempiti dall'enrichment: email/PEC affidabili, telefono, P.IVA, sito, fatturato, ATECO nelle note. Mai sovrascritti i dati esistenti.">
-                    {syncCrmMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <BadgeCheck className="h-3.5 w-3.5" />}
-                    Aggiorna CRM ({crmLinkedIds.length})
-                  </Button>
-                )}
-                <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none">
-                  <Checkbox checked={createOpp} onCheckedChange={(v) => setCreateOpp(!!v)} /> + opportunità
-                </label>
-                <Button size="sm" variant="ghost" className="gap-1.5 text-muted-foreground"
-                  disabled={busy || selectedIds.length === 0}
-                  onClick={async () => {
-                    if (await confirm({ title: "Aggiungere alla lista opt-out?", description: "Le email selezionate non verranno più contattate (GDPR).", confirmLabel: "Sopprimi", variant: "destructive" })) {
-                      suppressMutation.mutate(selectedIds);
-                    }
-                  }}
-                  title="Aggiungi alla do-not-contact (GDPR)">
-                  {suppressMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ShieldBan className="h-3.5 w-3.5" />}
-                </Button>
-                {/* Export CSV (vista + completo) nascosti su mobile (feedback_no_mobile_export) */}
-                <Button size="sm" variant="ghost" className="gap-1.5 ml-auto hidden sm:inline-flex" onClick={exportCsv} disabled={results.length === 0}>
-                  <Download className="h-3.5 w-3.5" /> CSV {selectedIds.length ? `(${selectedIds.length})` : "vista"}
-                </Button>
-                <Button size="sm" variant="ghost" className="gap-1.5 hidden sm:inline-flex" onClick={exportCsvAll}
-                  disabled={!currentSearchId || exportingAll}
-                  title="Esporta TUTTI i lead della ricerca (anche oltre 2000) — paginazione dal DB">
-                  {exportingAll ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />} CSV completo
-                </Button>
-              </div>
-
-              {/* Barra di avanzamento operazioni a lotti */}
-              {progress && (
-                <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-muted-foreground"><span>{progress.label}…</span><span>{progress.done}/{progress.total}</span></div>
-                  <div className="h-1.5 w-full rounded bg-muted overflow-hidden">
-                    <div className="h-full bg-primary transition-all" style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} />
-                  </div>
-                </div>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-72">
+                <DropdownMenuItem title="Email pattern nome.cognome@dominio + verifica MX" onClick={() => findEmailMutation.mutate(selectedIds)}><Mail className="mr-2 h-3.5 w-3.5" /> Trova email</DropdownMenuItem>
+                {provider("find_linkedin", Linkedin, "LinkedIn del decisore (Serper/CSE)", findLinkedinMutation, providerConfigurato("find_linkedin") ? undefined : "Manca la chiave: serper_api_key oppure google_cse_api_key + google_cse_cx")}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs">Provider esterni{statoFontiQuery.data ? " · in grigio quelli senza chiave" : ""}</DropdownMenuLabel>
+                {provider("enrich_apollo", Rocket, "Apollo: email del decisore", enrichApolloMutation)}
+                {provider("enrich_pdl", Database, "People Data Labs: email e telefono", enrichPdlMutation)}
+                {provider("verify_email", BadgeCheck, "Verifica email (deliverability)", verifyEmailMutation)}
+                {provider("find_pec", Mail, "Trova PEC (email certificata da P.IVA)", findPecMutation)}
+                {provider("enrich_registro", Building2, "Registro Imprese (ATECO, fatturato, dipendenti)", enrichRegistroMutation)}
+                <DropdownMenuItem onClick={() => validateVatMutation.mutate(selectedIds)}><BadgeCheck className="mr-2 h-3.5 w-3.5" /> Valida P.IVA (VIES, gratis)</DropdownMenuItem>
+                {provider("enrich_linkedin_profile", Linkedin, "Dati persona da LinkedIn (Proxycurl)", enrichLinkedinMutation)}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel className="text-xs">Intento</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => buyingMutation.mutate(selectedIds)}><Flame className="mr-2 h-3.5 w-3.5" /> Buying signals (intento d'acquisto)</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => flagExistingMutation.mutate(selectedIds)}><ShieldBan className="mr-2 h-3.5 w-3.5" /> Segnala già-clienti EiC</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <Comando icona={Zap} attesa={pipelineRunning} disabled={busy || visibleResults.length === 0} onClick={() => lanciaAI("Pipeline AI", (ids) => void runPipeline(ids))} title="Tutto in uno: arricchisci → buying signals → qualifica AI → segnala già-clienti">
+              Pipeline AI ({sullaVista})
+            </Comando>
+            <Comando icona={Sparkles} attesa={qualifyMutation.isPending} disabled={busy || visibleResults.length === 0} onClick={() => lanciaAI("Qualifica AI", (ids) => qualifyMutation.mutate(ids))} title="Punteggio AI 0-100 rispetto al cliente ideale">
+              Qualifica AI ({sullaVista})
+            </Comando>
+            <Comando icona={MessageSquareQuote} attesa={outreachMutation.isPending} disabled={nessuno} onClick={() => outreachMutation.mutate(selectedIds)} title="Sintesi + frase di apertura personalizzata per email a freddo">
+              Messaggio AI
+            </Comando>
+            <span className="flex flex-wrap items-center gap-1.5">
+              <Input value={lista} onChange={(e) => setLista(e.target.value)}
+                placeholder={listaDaRicerca(ricercaAperta?.label)}
+                aria-label="Lista per l'Outreach"
+                title="La lista (tag) in cui entrano i contatti salvati. Da Outreach › Lead & Liste la arruoli in una sequenza: è l'unica strada che spedisce dalle caselle riscaldate, col brand, i freni e la blocklist."
+                className="h-8 w-44 text-xs" />
+              <label className="flex cursor-pointer select-none items-center gap-1.5 text-xs text-muted-foreground"><Checkbox checked={createOpp} onCheckedChange={(v) => setCreateOpp(!!v)} /> + opportunità</label>
+              <Comando icona={UserPlus} attesa={pushMutation.isPending} disabled={nessuno} onClick={() => pushMutation.mutate(selectedIds)} title={`Salva nel CRM nella lista «${listaUsata}»`}>Salva nel CRM ({selectedIds.length})</Comando>
+              {/* Arruola la lista con la stessa strada di Outreach › Lead & Liste:
+                  caselle riscaldate, brand, freni, blocklist e opt-out. */}
+              <OutreachEnrollListDialog
+                key={listaUsata}
+                companyId={PLATFORM_ADMIN_COMPANY_ID}
+                lista={{ nome: listaUsata, tag: listaUsata }}
+                count={contattiLista.data?.totale ?? 0}
+                contactable={contattiLista.data?.conEmail}
+                etichetta={`Arruola in sequenza (${contattiLista.data?.totale ?? 0})`}
+                disabilitato={busy || !contattiLista.data?.totale}
+              />
+              {crmLinkedIds.length > 0 && (
+                <Comando icona={BadgeCheck} attesa={syncCrmMutation.isPending} disabled={busy} onClick={() => syncCrmMutation.mutate(crmLinkedIds)} title="Riscrive nel contatto CRM collegato i campi vuoti riempiti dall'enrichment: email/PEC affidabili, telefono, P.IVA, sito, fatturato, ATECO nelle note. Mai sovrascritti i dati esistenti.">
+                  Aggiorna CRM ({crmLinkedIds.length})
+                </Comando>
               )}
-
-              {/* Funnel + copertura: prima quattro riquadri grandi per tre numeri */}
-              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground flex-wrap">
-                <span className="mr-1 inline-flex items-center gap-2 rounded-md border bg-card px-2 py-0.5">
-                  <span title="Con telefono"><Phone className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.withPhone}</b></span>
-                  <span title="Con email (anche PEC e ipotizzate) · arruolabili: email trovata o verificata, non PEC, non già clienti"><Mail className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.withEmail}</b>{kpi.withEmail !== kpi.arruolabili && <span> · <b className="text-foreground">{kpi.arruolabili}</b> arruolabili</span>}</span>
-                  <span title="Hot secondo l'AI"><Sparkles className="mr-0.5 inline h-3 w-3" /><b className="text-foreground">{kpi.hot}</b> hot</span>
-                </span>
-                {([["Trovati", funnel.total], ["Arricchiti", funnel.enriched], ["Qualificati", funnel.qualified], ...(funnel.inviate ? [["Inviate", funnel.inviate], ["Aperte", funnel.aperte]] as const : []), ["In CRM", funnel.pushed], ["Opportunità", funnel.opps]] as const).map(([l, v], i, arr) => (
-                  <span key={l} className="flex items-center gap-1.5">
-                    <span><span className="font-semibold text-foreground">{v}</span> {l}</span>
-                    {i < arr.length - 1 && <ChevronRight className="h-3 w-3 opacity-40" />}
-                  </span>
-                ))}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Altre azioni sui lead"><MoreHorizontal className="h-4 w-4" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuItem disabled={nessuno} onClick={() => void sopprimi()}><ShieldBan className="mr-2 h-3.5 w-3.5" /> Non contattare più (opt-out GDPR)</DropdownMenuItem>
+                  {/* Export CSV nascosti da telefono (feedback_no_mobile_export) */}
+                  <DropdownMenuSeparator className="hidden sm:block" />
+                  <DropdownMenuItem className="hidden sm:flex" disabled={results.length === 0} onClick={exportCsv}><Download className="mr-2 h-3.5 w-3.5" /> CSV {selectedIds.length ? `dei selezionati (${selectedIds.length})` : "della vista"}</DropdownMenuItem>
+                  <DropdownMenuItem className="hidden sm:flex" disabled={exportingAll} title="Tutti i lead della ricerca, anche oltre 2000" onClick={() => void exportCsvAll()}><Download className="mr-2 h-3.5 w-3.5" /> CSV completo</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </span>
+            {progress && (
+              <div role="status" className="w-full space-y-1 text-xs text-muted-foreground">
+                <div className="flex justify-between"><span>{progress.label}…</span><span className="tabular-nums">{progress.done}/{progress.total}</span></div>
+                <Progress value={progress.total ? (progress.done / progress.total) * 100 : 0} className="h-1.5" />
               </div>
+            )}
+          </div>}
+        >
+          <Select value={currentSearchId} onValueChange={(v) => apriRicerca(v === "tutte" ? null : v)}>
+            <SelectTrigger aria-label="Ricerca aperta" className="h-8 w-72 max-w-full shrink-0 text-xs"><SelectValue placeholder="Ricerca" /></SelectTrigger>
+            <SelectContent className="max-w-[92vw]">
+              <SelectItem value="tutte">Tutte le ricerche</SelectItem>
+              {searches.map((s) => <SelectItem key={s.id} value={s.id}>{s.label || "Ricerca"} ({s.results_count}) · {nomeFonte(s)} · {formatRelativeTime(s.created_at)}</SelectItem>)}
+              {!ricercaAperta && <SelectItem value={currentSearchId}>Ricerca aperta</SelectItem>}
+            </SelectContent>
+          </Select>
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="Elimina la ricerca aperta" onClick={() => void eliminaRicerca(currentSearchId)}><Trash2 className="h-3.5 w-3.5" /></Button>
+          <CampoRicerca etichetta="Filtra i lead" placeholder="Filtra…" valore={filterQ} onCambia={setFilterQ} rigaIntera />
+          <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+            <SelectTrigger aria-label="Ordina" className="h-8 w-44 shrink-0 text-xs"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ai">Ordina: AI score</SelectItem>
+              <SelectItem value="buying">Ordina: Intento d'acquisto</SelectItem>
+              <SelectItem value="intent">Ordina: Intento (fit)</SelectItem>
+              <SelectItem value="rating">Ordina: Rating</SelectItem>
+              <SelectItem value="fatturato">Ordina: Fatturato</SelectItem>
+              <SelectItem value="name">Ordina: Nome</SelectItem>
+            </SelectContent>
+          </Select>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "shrink-0")}><SlidersHorizontal aria-hidden="true" /> Filtri{filtriAttivi > 0 && ` (${filtriAttivi})`}</Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {FILTRI_LEAD.map(([k, nome]) => (
+                <DropdownMenuCheckboxItem key={k} checked={filterFlags[k]} onCheckedChange={(v) => setFilterFlags((f) => ({ ...f, [k]: !!v }))} onSelect={(e) => e.preventDefault()}>{nome}</DropdownMenuCheckboxItem>
+              ))}
+              {seenCount > 0 && <DropdownMenuCheckboxItem checked={hideSeen} onCheckedChange={(v) => setHideSeen(!!v)} onSelect={(e) => e.preventDefault()}>Nascondi i già visti ({seenCount})</DropdownMenuCheckboxItem>}
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "shrink-0")} onClick={() => selectWhere((r) => leadArruolabile(r) && !r.pushed_to_crm)}
+            title="Seleziona i lead non ancora nel CRM con un'email che l'Outreach può usare: trovata o verificata, non PEC, non già clienti">
+            Seleziona arruolabili
+          </Button>
+        </BarraElenco>
 
-              {/* Filtri + ordina + selezione smart + sequenza */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative">
-                  <SlidersHorizontal className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={filterQ} onChange={(e) => setFilterQ(e.target.value)} placeholder="Filtra…" className="h-8 w-40 pl-7 text-xs" />
-                </div>
-                <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
-                  <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ai">Ordina: AI score</SelectItem>
-                    <SelectItem value="buying">Ordina: Intento d'acquisto</SelectItem>
-                    <SelectItem value="intent">Ordina: Intento (fit)</SelectItem>
-                    <SelectItem value="rating">Ordina: Rating</SelectItem>
-                    <SelectItem value="fatturato">Ordina: Fatturato</SelectItem>
-                    <SelectItem value="name">Ordina: Nome</SelectItem>
-                  </SelectContent>
-                </Select>
-                {([["email", "Con email"], ["hot", "Hot"], ["notCrm", "Non in CRM"], ["edil", "Solo edilizia"], ["conFatturato", "Con fatturato"]] as const).map(([k, lbl]) => (
-                  <button key={k} type="button"
-                    onClick={() => setFilterFlags((f) => ({ ...f, [k]: !f[k] }))}
-                    className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${filterFlags[k] ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:bg-muted/50"}`}>
-                    {lbl}
-                  </button>
-                ))}
-                <Button size="sm" variant="ghost" className="h-7 text-[11px] text-muted-foreground" onClick={() => selectWhere((r) => leadArruolabile(r) && !r.pushed_to_crm)}
-                  title="Seleziona i lead non ancora nel CRM con un'email che l'Outreach può usare: trovata o verificata, non PEC, non già clienti">
-                  Sel. arruolabili
-                </Button>
-                {seenCount > 0 && (
-                  <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer select-none ml-auto">
-                    <EyeOff className="h-3.5 w-3.5" />
-                    <Checkbox checked={hideSeen} onCheckedChange={(v) => setHideSeen(!!v)} />
-                    Nascondi {seenCount} già visti
-                  </label>
-                )}
+        {results.length === 0 ? (
+          <Riquadro titolo={ricercaAperta?.label || "Lead"} icona={Target} inAttesa={resultsLoading} vuoto={resultsLoading ? undefined : "Nessun lead per questa ricerca."} />
+        ) : visibleResults.length === 0 ? (
+          <Riquadro titolo={ricercaAperta?.label || "Lead"} icona={Target} vuoto="Nessun lead con questi filtri." />
+        ) : (
+          <Card className="overflow-hidden [&_table]:text-[13px] [&_td]:px-3 [&_td]:py-2 [&_th]:px-3">
+            <TabellaLead
+              lead={visibleResults}
+              visibili={visibleResults.slice(0, renderLimit)}
+              scelti={selected}
+              onScegli={toggle}
+              tuttiScelti={allSelected}
+              onScegliTutti={toggleAll}
+              onApri={setDetailId}
+              onContatto={(id) => navigate(`/admin/marketing/contatti/${id}`)}
+              statoOutreach={statoOutreach}
+              azioni={{
+                converti: (r, createOpportunity) => rowConvertMutation.mutate({ id: r.id, createOpportunity }),
+                arricchisci: (r) => rowEnrichMutation.mutate(r.id),
+                elimina: (r) => void eliminaLead(r),
+                convertendo: rowConvertMutation.isPending,
+                arricchendo: rowEnrichMutation.isPending,
+              }}
+            />
+            {visibleResults.length > renderLimit && (
+              <div className="flex items-center justify-center gap-3 border-t py-2 text-xs text-muted-foreground">
+                <span>Mostrati {renderLimit} di {visibleResults.length}</span>
+                <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setRenderLimit((n) => n + 200)}>Mostra altri 200</Button>
+                <Button size="sm" variant="ghost" className={BOTTONE_SECONDARIO} onClick={() => setRenderLimit(visibleResults.length)}>Tutti</Button>
               </div>
-
-            </>
-          )}
-
-          {/* Tabella risultati */}
-          <Card>
-            <CardContent className="p-0">
-              {!currentSearchId ? (
-                <div className="flex flex-col items-center justify-center py-24 text-center">
-                  <Target className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                  <p className="text-sm font-medium text-muted-foreground">Avvia una ricerca per generare lead</p>
-                  <p className="text-xs text-muted-foreground/70 mt-1">es. "impresa edile" a Milano</p>
-                </div>
-              ) : resultsLoading && results.length === 0 ? (
-                <div className="flex items-center justify-center py-24"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-              ) : results.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-24 text-center">
-                  <Building2 className="h-12 w-12 text-muted-foreground/30 mb-3" />
-                  <p className="text-sm text-muted-foreground">Nessun lead per questa ricerca</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Seleziona tutti" /></TableHead>
-                        <TableHead className="text-xs">Azienda</TableHead>
-                        <TableHead className="text-xs">Città</TableHead>
-                        <TableHead className="text-xs">Telefono</TableHead>
-                        <TableHead className="text-xs">Email</TableHead>
-                        <TableHead className="text-xs">P.IVA · ATECO</TableHead>
-                        <TableHead className="text-xs text-right">Dimensione</TableHead>
-                        <TableHead className="text-xs text-right">Rating</TableHead>
-                        <TableHead className="text-xs text-center" title="AI = aderenza all'ICP · fiamma = fit · fulmine = intento d'acquisto">Punteggi</TableHead>
-                        <TableHead className="text-xs">Esito</TableHead>
-                        <TableHead className="w-10" />
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {visibleResults.slice(0, renderLimit).map((r) => {
-                        const o = outreachMap.get(r.id);
-                        const wa = normalizeItPhone(r.phone);
-                        const segnali = r.intent_signals ? Object.keys(r.intent_signals).filter((k) => r.intent_signals?.[k] && INTENT_LABELS[k]) : [];
-                        return (
-                        <TableRow key={r.id} className={`text-xs ${selected.has(r.id) ? "bg-primary/5" : ""}`}>
-                          <TableCell className="py-1.5"><Checkbox checked={selected.has(r.id)} onCheckedChange={() => toggle(r.id)} aria-label={`Seleziona ${r.business_name}`} /></TableCell>
-                          {/* Azienda: nome e segni distintivi; sito, social, segnali e icebreaker sotto, su una riga */}
-                          <TableCell className="max-w-[300px] py-1.5">
-                            <div className="flex items-center gap-1.5">
-                              <button type="button" onClick={() => setDetailId(r.id)} className="truncate text-left text-sm font-medium hover:text-primary hover:underline" title={r.business_name}>{r.business_name}</button>
-                              {r.seen_before && <Badge variant="outline" className="shrink-0 px-1 py-0 text-[9px] text-muted-foreground">già visto</Badge>}
-                              {r.is_existing_customer && <Badge variant="secondary" className="shrink-0 border-0 bg-rose-100 px-1 py-0 text-[9px] text-rose-700 dark:bg-rose-950 dark:text-rose-300">già cliente</Badge>}
-                            </div>
-                            <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
-                              {(r.contact_name || r.role) && <span className="truncate text-foreground/80">{r.contact_name}{r.role ? ` · ${r.role}` : ""}</span>}
-                              {r.website && <a href={r.website} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-0.5 text-primary hover:underline"><Globe className="h-3 w-3" />sito</a>}
-                              {r.linkedin_url && <a href={r.linkedin_url} target="_blank" rel="noopener noreferrer" title="LinkedIn" className="shrink-0"><Linkedin className="h-3 w-3 text-[#0a66c2]" /></a>}
-                              {r.facebook_url && <a href={r.facebook_url} target="_blank" rel="noopener noreferrer" title="Facebook" className="shrink-0"><Facebook className="h-3 w-3 text-[#1877f2]" /></a>}
-                              {r.instagram_url && <a href={r.instagram_url} target="_blank" rel="noopener noreferrer" title="Instagram" className="shrink-0"><Instagram className="h-3 w-3 text-[#e1306c]" /></a>}
-                              {segnali.map((k) => (
-                                <Badge key={k} variant="secondary" className={`${INTENT_LABELS[k].cls} shrink-0 border-0 px-1 py-0 text-[9px]`}>{INTENT_LABELS[k].label}</Badge>
-                              ))}
-                            </div>
-                            {r.ai_icebreaker && (
-                              <div className="flex items-center gap-1 text-[10px] text-foreground/70" title={r.ai_icebreaker}>
-                                <MessageSquareQuote className="h-3 w-3 shrink-0 text-primary" /><span className="truncate">{r.ai_icebreaker}</span>
-                              </div>
-                            )}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5">{r.city || <span className="text-muted-foreground/50">—</span>}</TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5">
-                            {r.phone ? (
-                              <span className="inline-flex items-center gap-1">
-                                <a href={`tel:${wa.e164 ?? r.phone}`} className="hover:underline">{r.phone}</a>
-                                {wa.isMobile && wa.e164 && <a href={`https://wa.me/${wa.e164.replace("+", "")}`} target="_blank" rel="noopener noreferrer" title="WhatsApp"><MessageCircle className="h-3.5 w-3.5 text-[#25d366]" /></a>}
-                              </span>
-                            ) : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="py-1.5">
-                            {r.email ? (
-                              <span className="inline-flex max-w-[220px] items-center gap-1">
-                                <span className="truncate" title={r.email}>{r.email}</span>
-                                {r.email_status && EMAIL_STATUS_LABELS[r.email_status] && (
-                                  <Badge variant="secondary" className={`${EMAIL_STATUS_LABELS[r.email_status].cls} shrink-0 border-0 px-1 py-0 text-[9px]`}>{EMAIL_STATUS_LABELS[r.email_status].label}</Badge>
-                                )}
-                              </span>
-                            ) : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5 text-muted-foreground">
-                            {r.partita_iva ? <span className="text-foreground">{r.partita_iva}</span> : "—"}
-                            {r.ateco && <span className="block text-[10px]" title={r.ateco_desc || ""}>ATECO {r.ateco}</span>}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5 text-right">
-                            {r.fatturato != null && <span className="block text-emerald-700 dark:text-emerald-400" title="fatturato (Registro Imprese)">{fmtFatturato(r.fatturato)}</span>}
-                            {(r.dipendenti != null || r.company_size) && <span className="block text-[10px] text-muted-foreground">{r.dipendenti ?? r.company_size} dip.{r.anno_fondazione ? ` · dal ${r.anno_fondazione}` : ""}</span>}
-                            {r.fatturato == null && r.dipendenti == null && !r.company_size && <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5 text-right">
-                            {r.rating != null ? (
-                              <span className="inline-flex items-center gap-0.5"><Star className="h-3 w-3 fill-amber-400 text-amber-400" />{r.rating}<span className="text-muted-foreground">({r.reviews_count || 0})</span></span>
-                            ) : <span className="text-muted-foreground/50">—</span>}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5 text-center">
-                            <div className="inline-flex items-center gap-1">
-                              {r.ai_score != null && <Badge variant="secondary" className={`${scoreColor(r.ai_score)} border-0 px-1.5`} title={r.ai_reason || "Aderenza all'ICP"}>AI {r.ai_score}</Badge>}
-                              {r.intent_score != null && <Badge variant="secondary" className={`${scoreColor(r.intent_score)} gap-0.5 border-0 px-1.5`} title="Fit (buon prospect per EiC)"><Flame className="h-2.5 w-2.5" />{r.intent_score}</Badge>}
-                              {r.buying_score != null && (
-                                <Badge variant="secondary" className={`${scoreColor(r.buying_score)} gap-0.5 border-0 px-1.5`} title={`Intento d'acquisto${r.buying_signals?.hiring ? " · sta assumendo" : ""}`}><Zap className="h-2.5 w-2.5" />{r.buying_score}</Badge>
-                              )}
-                              {r.ai_score == null && r.intent_score == null && r.buying_score == null && <span className="text-muted-foreground/50">—</span>}
-                            </div>
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap py-1.5">
-                            {r.pushed_to_crm ? (
-                              r.crm_contact_id ? (
-                                <button type="button" onClick={() => navigate(`/admin/marketing/contatti/${r.crm_contact_id}`)} title="Apri il contatto nel CRM" className="text-primary hover:underline">
-                                  nel CRM{r.crm_opportunity_id ? " · opp." : ""}
-                                </button>
-                              ) : <span>nel CRM</span>
-                            ) : o ? null : <span className="text-muted-foreground/50">—</span>}
-                            {r.crm_contact_id && outreachVero.get(r.crm_contact_id) && (() => {
-                              const st = outreachVero.get(r.crm_contact_id)!;
-                              return <span className={`block ${st.cls}`} title="Stato nell'Outreach (arruolamenti del contatto)"><Send className="mr-0.5 inline h-3 w-3" />{st.testo}</span>;
-                            })()}
-                            {o && (
-                              <span className={`block ${o.replied ? "text-emerald-600" : o.clicked ? "text-sky-600" : o.opened ? "text-violet-600" : "text-muted-foreground"}`} title={`${o.sends} invio/i`}>
-                                <Send className="mr-0.5 inline h-3 w-3" />{o.replied ? "ha risposto" : o.clicked ? "ha cliccato" : o.opened ? "aperta" : "inviata"}
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="py-1.5">
-                            <div className="flex items-center justify-end gap-1">
-                              <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon" className="h-7 w-7" aria-label="Azioni lead">
-                                    <MoreVertical className="h-4 w-4" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-56">
-                                  <DropdownMenuLabel className="text-[11px] truncate">{r.business_name}</DropdownMenuLabel>
-                                  <DropdownMenuItem disabled={r.pushed_to_crm || rowConvertMutation.isPending} onClick={() => rowConvertMutation.mutate({ id: r.id, createOpportunity: false })}>
-                                    <UserPlus className="h-3.5 w-3.5 mr-2" /> Converti in contatto
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem disabled={r.pushed_to_crm || rowConvertMutation.isPending} onClick={() => rowConvertMutation.mutate({ id: r.id, createOpportunity: true })}>
-                                    <Target className="h-3.5 w-3.5 mr-2" /> Converti in opportunità
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem disabled={rowEnrichMutation.isPending} onClick={() => rowEnrichMutation.mutate(r.id)}>
-                                    <Wand2 className="h-3.5 w-3.5 mr-2" /> Trova tutte le info
-                                  </DropdownMenuItem>
-                                  {r.website && (
-                                    <DropdownMenuItem onClick={() => window.open(r.website!.startsWith("http") ? r.website! : `https://${r.website}`, "_blank", "noopener")}>
-                                      <Globe className="h-3.5 w-3.5 mr-2" /> Apri sito
-                                    </DropdownMenuItem>
-                                  )}
-                                  {r.pushed_to_crm && r.crm_contact_id && (
-                                    <DropdownMenuItem onClick={() => navigate(`/admin/marketing/contatti/${r.crm_contact_id}`)}>
-                                      <ChevronRight className="h-3.5 w-3.5 mr-2" /> Apri nel CRM
-                                    </DropdownMenuItem>
-                                  )}
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    className="text-rose-600 focus:text-rose-600"
-                                    onClick={async () => {
-                                      if (await confirm({ title: "Eliminare questo lead?", description: `"${r.business_name}" verrà rimosso da questa lista.`, confirmLabel: "Elimina", variant: "destructive" })) {
-                                        deleteLeadMutation.mutate(r.id);
-                                      }
-                                    }}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5 mr-2" /> Elimina lead
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                  {visibleResults.length > renderLimit && (
-                    <div className="flex items-center justify-center gap-3 py-3 border-t text-xs text-muted-foreground">
-                      <span>Mostrati {renderLimit} di {visibleResults.length}</span>
-                      <Button size="sm" variant="outline" className="h-7" onClick={() => setRenderLimit((n) => n + 200)}>
-                        Mostra altri 200
-                      </Button>
-                      <Button size="sm" variant="ghost" className="h-7" onClick={() => setRenderLimit(visibleResults.length)}>
-                        Tutti
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
+            )}
           </Card>
-        </div>
-      </div>
+        )}
+      </>}
 
       <LeadDetailSheet
         key={detailLead?.id ?? "none"}
@@ -2323,6 +1938,6 @@ export default function AdminLeadScraper() {
           queryClient.invalidateQueries({ queryKey: ["lead-scraper", "searches"] });
         }}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

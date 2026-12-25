@@ -3,6 +3,7 @@
  * quelle create. È una rotta madre: cambiando scheda si ricarica soltanto il contenuto sotto, titolo
  * e barra restano fermi. Gli indirizzi delle quattro sono quelli di sempre.
  */
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -129,7 +130,14 @@ export default function CorniceCruscotti() {
 
   return (
     <div className="eic-workspace">
-      {conTestata && (
+      {conTestata && (isMobile ? (
+        <div className="mb-3"><TestataScheda titolo={t("Cruscotto")} icona={Gauge} altre={inModifica || aree.size === 0 ? undefined : [
+          ...(puoModificare ? [{ etichetta: t("Modifica"), icona: Pencil, onSelect: () => setIndirizzo((x) => { x.set("modifica", "1"); return x; }) }] : []),
+          ...(scrivania ? [] : [{ etichetta: t("Aggiorna i dati"), icona: RefreshCw, onSelect: (): void => { void queryClient.refetchQueries({ type: "active" }); } }]),
+          ...(idCreata && puoModificare ? [{ etichetta: t("Elimina"), icona: Trash2, onSelect: () => setDaEliminare(true) }] : []),
+          ...altre.map((d) => ({ etichetta: d.name, icona: LayoutDashboard, onSelect: () => vaiA(d.id), gruppo: t("Altre dashboard") })),
+        ]} /></div>
+      ) : (
         <header className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="eic-workspace-icon eic-icona-pagina"><Gauge aria-hidden="true" className="size-5" /></span>
@@ -140,13 +148,13 @@ export default function CorniceCruscotti() {
               <div ref={setPostoFiltri} className="contents" />
               {seguonoIlPeriodo(blocchi) && <SceltaPeriodo />}
               {puoModificare && (
-                <Button variant="outline" size="sm" className="h-8" onClick={() => setIndirizzo((x) => { x.set("modifica", "1"); return x; })}>
-                  <Pencil aria-hidden="true" className="h-4 w-4" />{t("Modifica")}
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={t("Modifica")} title={t("Modifica")} onClick={() => setIndirizzo((x) => { x.set("modifica", "1"); return x; })}>
+                  <Pencil aria-hidden="true" className="h-3.5 w-3.5" /><span className="max-lg:hidden">{t("Modifica")}</span>
                 </Button>
               )}
               {puoCreare && scrivania && (
-                <Button variant="outline" size="sm" className="h-8" onClick={() => setNuova(true)}>
-                  <Plus aria-hidden="true" className="h-4 w-4" />{t("Nuova")}
+                <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => setNuova(true)}>
+                  <Plus aria-hidden="true" className="h-3.5 w-3.5" />{t("Nuova")}
                 </Button>
               )}
               <DropdownMenu>
@@ -176,11 +184,17 @@ export default function CorniceCruscotti() {
             </div>
           )}
         </header>
-      )}
+      ))}
       <Tabs value={corrente} onValueChange={vaiA} className="space-y-3">
         {conTestata && !inModifica && schede.length > 1 && (
           <div ref={barra} className="eic-barra-fissa print:hidden">
-            <WorkspaceTabs label={t("Dashboard")} selected={corrente} items={schede} />
+            <WorkspaceTabs label={t("Dashboard")} selected={corrente} items={schede} onCambia={vaiA} />
+          </div>
+        )}
+        {isMobile && conTestata && !inModifica && aree.size > 0 && (
+          <div className="riga-accanto flex items-center empty:hidden">
+            <div ref={setPostoFiltri} className="contents" />
+            {seguonoIlPeriodo(blocchi) && <SceltaPeriodo />}
           </div>
         )}
         <TabsContent value={corrente} className="mt-0">

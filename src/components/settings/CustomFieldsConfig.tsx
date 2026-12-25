@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { compatibili, regole, type Regole } from "@/lib/custom-fields/anagrafica";
 import { useMemo, useRef, useState } from "react";
 import { TablePagination } from "@/components/ui/table-pagination";
@@ -1843,9 +1844,11 @@ export function CustomFieldsConfig() {
 
         {puoModificare && activeTab === "custom" && (
           <div className="flex shrink-0 items-center gap-2 pb-1">
-            <Button ref={aggiungiRef} size="sm" onClick={openCreateDialog} disabled={!companyId || isLoading || isError || busy} className="max-md:h-10">
-              <Plus className="h-4 w-4 mr-1.5" /> {tr("Aggiungi campo")}
-            </Button>
+            <NuovoInTestata dati={{ etichetta: tr("Aggiungi campo"), onClick: openCreateDialog, disabled: !companyId || isLoading || isError || busy }}>
+              <Button ref={aggiungiRef} size="sm" onClick={openCreateDialog} disabled={!companyId || isLoading || isError || busy} className="max-md:h-10">
+                <Plus className="h-4 w-4 mr-1.5" /> {tr("Aggiungi campo")}
+              </Button>
+            </NuovoInTestata>
           </div>
         )}
       </div>

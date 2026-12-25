@@ -28,7 +28,7 @@ export function SceltaPeriodo() {
         <Button variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" aria-label={t("Periodo: {nome}, {date}", { nome: t(nome), date })}>
           <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="font-semibold">{preset === "custom" ? date : t(nome)}</span>
-          {preset !== "custom" && <span className="font-normal text-muted-foreground max-sm:hidden">{date}</span>}
+          {preset !== "custom" && <span className="font-normal text-muted-foreground max-lg:hidden">{date}</span>}
           <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
         </Button>
       </PopoverTrigger>

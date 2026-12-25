@@ -31,7 +31,7 @@ export function AggiornamentiFaseCampo({ orderId, phaseId }: { orderId: string; 
   });
 
   return <details className="group/aggiornamenti" onToggle={event => setAperto(event.currentTarget.open)}>
-    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[13px] font-medium sm:min-h-8 [&::-webkit-details-marker]:hidden">
       <ChevronDown className="size-4 shrink-0 transition-transform group-open/aggiornamenti:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
       {t("Aggiornamenti dal cantiere")}
     </summary>

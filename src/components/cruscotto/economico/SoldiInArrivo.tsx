@@ -26,7 +26,7 @@ export function SoldiInArrivo({ colonne, attesa, nonLetto, onRiprova, url }: {
   url?: string;
 }) {
   const t = useT();
-  const tetto = Math.max(1, ...(colonne ?? []).flatMap((c) => [c.entrate, c.uscite]));
+  const tetto = Math.max(1, ...(colonne ?? []).flatMap((c) => [c.entrate ?? 0, c.uscite]));
   const vuoto = !!colonne && colonne.every((c) => c.entrate === 0 && c.uscite === 0);
   return (
     <Pannello
@@ -62,14 +62,15 @@ export function SoldiInArrivo({ colonne, attesa, nonLetto, onRiprova, url }: {
                   ))}
                 </span>
                 <span className="w-24 text-right">
-                  <span className={cn("block text-sm font-bold tabular-nums", c.resta < 0 ? "text-red-700 dark:text-red-400" : "text-foreground")}>
-                    {c.resta > 0 ? "+" : ""}{formatEuroRiquadro(c.resta)}
+                  <span className={cn("block text-sm font-bold tabular-nums", c.resta !== null && c.resta < 0 ? "text-red-700 dark:text-red-400" : "text-foreground")}>
+                    {c.resta !== null && c.resta > 0 ? "+" : ""}{formatEuroRiquadro(c.resta)}
                   </span>
                   {c.saldo !== null && <span className="block text-[11px] leading-tight text-muted-foreground">{t("in banca {importo}", { importo: formatEuroRiquadro(c.saldo) })}</span>}
                 </span>
               </li>
             ))}
           </ul>
+          {colonne.some((c) => c.entrate === null) && <p className="mt-1.5 text-xs text-muted-foreground">{t("Importi non visibili con i tuoi permessi")}</p>}
         </>
       )}
     </Pannello>

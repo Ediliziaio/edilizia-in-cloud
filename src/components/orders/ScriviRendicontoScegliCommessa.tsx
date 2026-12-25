@@ -91,8 +91,8 @@ export function ScriviRendicontoScegliCommessa({ className, daRapportini, onDaRa
 
   return (
     <>
-      <Button size="sm" className={cn(BOTTONE_NUOVO, className)} onClick={() => { setTrasporti(false); setSceltaAperta(true); }}>
-        <NotebookPen className="h-3.5 w-3.5" />{t("Scrivi rendiconto")}
+      <Button size="sm" className={cn(BOTTONE_NUOVO, className)} aria-label={t("Scrivi rendiconto")} onClick={() => { setTrasporti(false); setSceltaAperta(true); }}>
+        <NotebookPen className="h-3.5 w-3.5" /><span className="testo-intero">{t("Scrivi rendiconto")}</span><span className="testo-minimo">{t("Scrivi")}</span>
       </Button>
 
       <ScegliLavoroDocumento open={sceltaAperta} onOpenChange={setSceltaAperta} titolo={trasporti ? t("Scrivi rendiconto trasporti") : t("Scrivi rendiconto")} trasporti={trasporti} rendiconto contestoIniziale={contestoIniziale} onContinua={apriGiorno}>{tipo}</ScegliLavoroDocumento>

@@ -1,21 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
-  CardDescription,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-const statusLabels: Record<string, string> = {
-  sent: "Inviata",
-  delivered: "Consegnata",
-  queued: "In coda",
-  failed: "Fallita",
-  bounced: "Respinta",
-};
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
+import { STATI_EMAIL, emailNonArrivata } from "./etichette";
+
 export function CompanyDeliveryHistory({ companyId }: { companyId: string }) {
   const query = useQuery({
     queryKey: ["company-email-delivery-history", companyId],
@@ -30,65 +20,32 @@ export function CompanyDeliveryHistory({ companyId }: { companyId: string }) {
       return data ?? [];
     },
   });
+  const righe = query.data ?? [];
+  type Riga = (typeof righe)[number];
+  const stato = (r: Riga) => <span className={emailNonArrivata(r.status) ? "font-medium text-destructive" : undefined}>{STATI_EMAIL[r.status] ?? r.status}</span>;
+  const quando = (r: Riga) => (r.sent_at ? new Date(r.sent_at).toLocaleString("it-IT") : "Data non disponibile");
+  if (query.isError) {
+    return (
+      <AvvisoScheda tono="errore" azione={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => void query.refetch()}>Riprova</Button>}>
+        Impossibile caricare gli invii email.
+      </AvvisoScheda>
+    );
+  }
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">
-          Email inviate dalla piattaforma
-        </CardTitle>
-        <CardDescription>
-          Ultimi 20 invii, comprese email automatiche, inviti e messaggi di
-          servizio. Separati dalle comunicazioni annotate dall’operatore.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        {query.isLoading ? (
-          <p role="status">Caricamento invii…</p>
-        ) : query.isError ? (
-          <div role="alert">
-            <p>Impossibile caricare gli invii email.</p>
-            <Button variant="outline" onClick={() => void query.refetch()}>
-              Riprova
-            </Button>
-          </div>
-        ) : query.data?.length ? (
-          <ul className="divide-y">
-            {query.data.map((row) => (
-              <li
-                key={row.id}
-                className="flex flex-wrap items-center gap-3 py-3 text-sm"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="break-words font-medium">
-                    {row.subject || "Senza oggetto"}
-                  </p>
-                  <p className="break-all text-muted-foreground">
-                    {row.recipient}
-                  </p>
-                </div>
-                <Badge
-                  variant={
-                    row.status === "failed" || row.status === "bounced"
-                      ? "destructive"
-                      : "secondary"
-                  }
-                >
-                  {statusLabels[row.status] ?? row.status}
-                </Badge>
-                <time className="text-xs text-muted-foreground">
-                  {row.sent_at
-                    ? new Date(row.sent_at).toLocaleString("it-IT")
-                    : "Data non disponibile"}
-                </time>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Nessun invio email registrato.
-          </p>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Email inviate dalla piattaforma" nota="Ultimi 20 invii, comprese email automatiche, inviti e messaggi di servizio.">
+      {query.isLoading ? <SchedaInAttesa /> : righe.length ? (
+        <TabellaScheda righe={righe} chiave={(r) => r.id}
+          colonne={[
+            { nome: "Data", cella: quando },
+            { nome: "Oggetto", cella: (r) => r.subject || "Senza oggetto", classe: "max-w-md truncate font-medium max-lg:max-w-48", title: (r) => r.subject ?? undefined },
+            { nome: "Destinatario", cella: (r) => r.recipient, classe: "max-w-64 truncate max-lg:max-w-40", title: (r) => r.recipient },
+            { nome: "Stato", cella: stato },
+          ]}
+          telefono={(r) => <>
+            <p className="flex justify-between gap-2"><span className="truncate font-medium">{r.subject || "Senza oggetto"}</span><span className="shrink-0 text-xs">{stato(r)}</span></p>
+            <p className="break-all text-xs text-muted-foreground">{r.recipient} · {quando(r)}</p>
+          </>} />
+      ) : <p className="py-6 text-center text-sm text-muted-foreground">Nessun invio email registrato.</p>}
+    </Riquadro>
   );
 }

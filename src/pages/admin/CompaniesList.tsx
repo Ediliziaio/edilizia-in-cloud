@@ -3,7 +3,7 @@ import { ClientListViews, type ConteggiViste } from "@/components/admin/company/
 import { MenuColonne } from "@/components/admin/MenuColonne";
 import { VisteSalvate } from "@/components/admin/company/VisteSalvate";
 import { useAndamentoCanoni } from "@/hooks/superadmin/useAndamentoCanoni";
-import { changeClientView, clientDetailHref, clientView } from "@/lib/admin/clientNavigation";
+import { changeClientView, clientDetailHref, clientView, type ClientView } from "@/lib/admin/clientNavigation";
 import { decodeCompanyOrders, decodeCompanyAccess, loadCompanyUserCounts } from "@/lib/admin/companySecondaryReads";
 import { CompanyDeleteDialog } from "@/components/admin/company/CompanyDeleteDialog";
 import { requestCompanyDeletion, refreshAfterCompanyDeletion } from "@/lib/admin/companyDeletion";
@@ -17,7 +17,7 @@ import React, { useState, useMemo, useCallback } from "react";
 import { getSubdomainUrl } from "@/utils/subdomainNav";
 import { safeRedirect } from "@/utils/safeRedirect";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowUpDown, Building2, Plus, Search, LogIn, Download, ChevronDown, RefreshCw, AlertCircle, LayoutList, Kanban, ChevronLeft, ChevronRight, Filter } from "lucide-react";
+import { ArrowUpDown, Building2, Plus, LogIn, Download, ChevronDown, RefreshCw, AlertCircle, LayoutList, Kanban, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetFooter, SheetClose } from "@/components/ui/sheet";
 import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { escapeCsvCell } from "@/lib/csvExport";
@@ -35,7 +35,6 @@ import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DIVIDI_PER, leggiDividiPer } from "@/components/admin/company/pipelineGroups";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -57,11 +56,16 @@ import { CompanyTagsCell } from "@/components/admin/company/CompanyTagsCell";
 import { CompanyQuickActions } from "@/components/admin/company/CompanyQuickActions";
 import { CompanyExpandedRow } from "@/components/admin/company/CompanyExpandedRow";
 import { BulkActionsBar } from "@/components/admin/company/BulkActionsBar";
-import { CompanyActiveFilters } from "@/components/admin/company/CompanyActiveFilters";
 import { CompanySegmentFilters } from "@/components/admin/company/CompanySegmentFilters";
 import { EMPTY_FILTERS, applyFiltersToQuery, countActiveFilters, type CompanyFilters } from "@/hooks/superadmin/useCompanyFilters";
 import { getCompanyMonthlyRevenue, isRevenueEligibleCompany, getAdminRevenueState, applyPlanPriceOverride, ADMIN_REVENUE_COMPANY_SELECT, type AdminRevenueCompanyLike } from "@/lib/adminRevenue";
-import { AdminHeroHeader } from "@/components/admin/AdminHeroHeader";
+import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { FiltriAttivi } from "@/components/admin/FiltriAttivi";
+import { PULSANTE_BARRA } from "@/components/admin/vistePronteStile";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { toast } from "sonner";
 
@@ -69,8 +73,8 @@ const LastAccessBadge = ({ lastAccess }: { lastAccess: string | null }) => {
   if (!lastAccess) return <span className="text-xs text-muted-foreground">Mai</span>;
   if (!isValid(new Date(lastAccess))) return <span className="text-xs text-muted-foreground">Data non disponibile</span>;
   const days = differenceInDays(new Date(), new Date(lastAccess));
-  const color = days <= 7 ? "text-green-700 dark:text-green-400" : days <= 30 ? "text-yellow-700 dark:text-yellow-400" : "text-red-700 dark:text-red-400";
-  const dotColor = days <= 7 ? "bg-green-500" : days <= 30 ? "bg-yellow-500" : "bg-red-500";
+  const color = days <= 7 ? "text-green-700 dark:text-green-400" : days <= 30 ? "text-orange-700 dark:text-orange-300" : "text-red-700 dark:text-red-400";
+  const dotColor = days <= 7 ? "bg-green-500" : days <= 30 ? "bg-orange-500" : "bg-red-500";
   return (
     <div className="flex items-center gap-1.5 whitespace-nowrap" title={format(new Date(lastAccess), "d MMMM yyyy, HH:mm", { locale: it })}>
       <span className={`h-2 w-2 shrink-0 rounded-full ${dotColor}`} />
@@ -148,6 +152,9 @@ function csvCell(value: unknown): string {
 }
 
 const largo = (key: ColKey) => COLONNE_CLIENTI.find((c) => c.key === key)?.larghezza;
+
+/** Una tendina del pannello dei filtri: tutte larghe uguale. */
+const TENDINA = "h-9 w-full";
 
 /** Ordini della vista a colonne, dove non ci sono titoli da cliccare. */
 const ORDINI_COLONNE: { label: string; sort: SortKey | null; dir: SortDir }[] = [
@@ -939,7 +946,7 @@ export default function CompaniesList() {
   const { data: andamento } = useAndamentoCanoni(readEnabled && !scopeIds);
 
   /** Numeri di tutte le aziende per la testata: ognuno compare solo quando è certo. */
-  const numeriTestata = useMemo(() => {
+  const numeriTestata = useMemo((): NumeroPagina[] => {
     if (summaryError || summaryLoading) return [];
     const paganti = allCompaniesSummary.filter(c => isRevenueEligibleCompany(c as AdminRevenueCompanyLike));
     const canone = paganti.reduce((s, c) => s + getCompanyMonthlyRevenue(c as AdminRevenueCompanyLike), 0);
@@ -949,14 +956,21 @@ export default function CompaniesList() {
     const confronto = scopeIds ? "" : andamento?.dal
       ? ` Variazione dal ${format(new Date(`${andamento.dal}T00:00:00`), "dd/MM/yyyy")}, a prezzi di listino.`
       : " Il confronto col mese scorso compare quando ci sono 30 giorni di storico.";
+    const vista = clientView(searchParams);
+    // Un clic mostra quelle aziende, un secondo torna a tutte.
+    const apre = (id: ClientView) => ({ attivo: vista === id, onClick: () => { setSearchParams(p => changeClientView(p, vista === id ? "all" : id)); setCurrentPage(1); } });
     return [
+      { nome: "Aziende", valore: allCompaniesSummary.length.toLocaleString("it-IT"), ...apre("all") },
       { nome: "Canone al mese", valore: formatCurrency(canone), spiega: `Quello che entra davvero, senza regalati e piani gratuiti.${confronto}`, ...variazione(andamento?.canone, formatCurrency) },
-      { nome: "Pagano", valore: `${paganti.length} su ${allCompaniesSummary.length}`, spiega: `Aziende che pagano davvero.${confronto}`, ...variazione(andamento?.paganti, String) },
+      { nome: "Pagano", valore: String(paganti.length), spiega: `Aziende che pagano davvero.${confronto}`, ...variazione(andamento?.paganti, String), ...apre("paying") },
       { nome: "Canone medio", valore: paganti.length ? formatCurrency(canone / paganti.length) : "—", spiega: "Per ogni azienda che paga" },
+      ...(conteggiViste.trial == null ? [] : [{ nome: "In prova", valore: String(conteggiViste.trial), ...apre("trial") }]),
+      ...(conteggiViste.follow == null ? [] : [{ nome: "Da seguire", valore: String(conteggiViste.follow), tono: "attenzione" as const, spiega: "Attività a rischio o critica", ...apre("follow") }]),
+      ...(conteggiViste.no_payment == null ? [] : [{ nome: "Senza pagamento", valore: String(conteggiViste.no_payment), tono: "attenzione" as const, spiega: "Attive o in prova senza metodo di pagamento", ...apre("no_payment") }]),
       ...(splitCountsAvailable ? [{ nome: "Staff", valore: somma(allCompaniesSummary.map(c => userCounts[c.id] ?? 0)) }] : []),
       ...(ordersAvailable ? [{ nome: "Commesse", valore: somma(allCompaniesSummary.map(c => orderStats[c.id]?.count ?? 0)) }] : []),
     ];
-  }, [allCompaniesSummary, summaryError, summaryLoading, splitCountsAvailable, ordersAvailable, userCounts, orderStats, andamento, scopeIds]);
+  }, [allCompaniesSummary, summaryError, summaryLoading, splitCountsAvailable, ordersAvailable, userCounts, orderStats, andamento, scopeIds, conteggiViste, searchParams, setSearchParams]);
 
   const clearAllFilters = useCallback(() => {
     setSearchParams(new URLSearchParams(), { replace: true });
@@ -1160,13 +1174,11 @@ export default function CompaniesList() {
   if (!permissions.can_manage_companies) return <AccessDenied />;
   if (scopeIds?.length === 0) return <Card><CardContent className="p-8 text-sm text-muted-foreground">Il tuo accesso non include aziende.</CardContent></Card>;
 
+  const nuova = permissions.super_admin ? { etichetta: "Nuova azienda", breve: "Nuova", onClick: () => navigate("/admin/aziende/nuova") } : undefined;
+
   if (isError && !filtersError && !filtersLoading && !searchPending) {
     return (
-      <div className="space-y-4 md:space-y-6">
-        <div>
-          <h1 className="text-xl font-bold md:text-2xl">Clienti</h1>
-          <p className="text-muted-foreground">Gestisci le aziende registrate</p>
-        </div>
+      <PaginaAzienda titolo="Clienti" icona={Building2} nuovo={nuova}>
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Errore di caricamento</AlertTitle>
@@ -1178,245 +1190,179 @@ export default function CompaniesList() {
             </Button>
           </AlertDescription>
         </Alert>
-      </div>
+      </PaginaAzienda>
     );
   }
 
-  return (
-    <div className="space-y-3">
-      {/* ─── Hero header in stile Commesse (icona arancio + actions a destra) ─ */}
-      <AdminHeroHeader
-        icon={Building2}
-        title="Clienti"
-        compact
-        numeri={numeriTestata}
-        inlineBadge={
-          <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700">
-            {summaryError ? "Riepilogo non disponibile" : summaryLoading ? "Caricamento…" : `${allCompaniesSummary.length} ${allCompaniesSummary.length === 1 ? "azienda" : "aziende"}`}
-          </Badge>
-        }
-        actions={
-          permissions.super_admin && <Button asChild className="gap-2 bg-orange-500 hover:bg-orange-600 text-white">
-            <Link to="/admin/aziende/nuova">
-              <Plus className="h-4 w-4" />
-              Nuova Azienda
-            </Link>
-          </Button>
-        }
+  const filtriAttivi = altriFiltri.length;
+  // Le stesse tendine nel pannello del computer e in quello del telefono.
+  const filterSelects = (
+    <>
+      <Select value={groupFilter} onValueChange={v => { setFilter({ group: v }); }}>
+        <SelectTrigger aria-label="Gruppo aziendale" className={TENDINA}><SelectValue placeholder="Gruppo aziendale" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i gruppi</SelectItem>
+          {groups.map(g => <SelectItem key={g.name} value={g.name}>{g.name} · {g.companyIds.length} aziende</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={statusFilter} onValueChange={(v) => { setFilter({ status: v }); }}>
+        <SelectTrigger aria-label="Stato" className={TENDINA}><SelectValue placeholder="Stato" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti gli stati</SelectItem>
+          {Object.entries(STATUS_LABELS_MAP).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={sectorFilter} onValueChange={(v) => { setFilter({ sector: v }); }}>
+        <SelectTrigger aria-label="Settore" className={TENDINA}><SelectValue placeholder="Settore" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i settori</SelectItem>
+          {sectors.map((s) => (
+            <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={planFilter} onValueChange={(v) => { setFilter({ plan: v }); }}>
+        <SelectTrigger aria-label="Piano" className={TENDINA}><SelectValue placeholder="Piano" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i piani</SelectItem>
+          {uniquePlans.map((p) => (
+            <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Select value={tipoFilter} onValueChange={(v) => { setFilter({ tipo: v }); }}>
+        <SelectTrigger aria-label="Tipo" className={TENDINA}><SelectValue placeholder="Tipo" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutte le aziende</SelectItem>
+          <SelectItem value="diretta">Solo dirette</SelectItem>
+          <SelectItem value="rivenditore">Solo rivenditori</SelectItem>
+        </SelectContent>
+      </Select>
+      <Select value={healthFilter} onValueChange={(v) => { setFilter({ health: v }); }}>
+        <SelectTrigger aria-label="Attività" className={TENDINA}><SelectValue placeholder="Attività" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Attività: tutte</SelectItem>
+          {Object.entries(HEALTH_LABELS_MAP).map(([id, nome]) => <SelectItem key={id} value={id}>{nome}</SelectItem>)}
+        </SelectContent>
+      </Select>
+      <Select value={revenueFilter} onValueChange={(v) => { setFilter({ revenue: v === "all" ? null : v, noPayment: null }); }}>
+        <SelectTrigger aria-label="Tipo cliente" className={TENDINA} title="Filtra per tipo di rapporto economico"><SelectValue placeholder="Tipo cliente" /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="all">Tutti i tipi</SelectItem>
+          <SelectItem value="paying">Paganti</SelectItem>
+          <SelectItem value="complimentary">Regalate</SelectItem>
+          <SelectItem value="free_plan">Piano gratuito</SelectItem>
+          <SelectItem value="nopay">Non paganti (tutti)</SelectItem>
+          <SelectItem value="stripe_issue">Stripe non attivo</SelectItem>
+        </SelectContent>
+      </Select>
+      <CompanySegmentFilters
+        filters={segmentFilters}
+        onFiltersChange={(f) => { setSegmentFilters(f); setCurrentPage(1); }}
+        activeCount={segmentActiveCount}
       />
+    </>
+  );
+  const pulsanteFiltri = (
+    <Button type="button" variant="outline" className={PULSANTE_BARRA} aria-label={`Filtri aziende${filtriAttivi > 0 ? `, ${filtriAttivi} attivi` : ""}`}>
+      <SlidersHorizontal aria-hidden="true" />Filtri
+      {filtriAttivi > 0 && <span className="rounded-full bg-orange-600 px-1.5 text-[10px] font-semibold leading-4 text-white">{filtriAttivi}</span>}
+    </Button>
+  );
 
-      {/* Ricerca sempre visibile; i filtri aggiuntivi si aprono senza spostare l'elenco. */}
-      {(() => {
-        const activeFilterCount = altriFiltri.length;
+  const ordineAttuale = ORDINI_COLONNE.find(o => o.sort === sortKey && o.dir === sortDir) ?? ORDINI_COLONNE[0];
+  const nomeDivisione = DIVIDI_PER.find(d => d.id === dividiPer)!.label.toLowerCase();
+  const ordinePipeline = (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="outline" className={PULSANTE_BARRA} title="Scegli le colonne e l’ordine delle schede" aria-label={`Colonne per ${nomeDivisione}, ordine: ${ordineAttuale.label}`}>
+          <ArrowUpDown aria-hidden="true" />Per {nomeDivisione}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuLabel>Colonne per</DropdownMenuLabel>
+        {DIVIDI_PER.map(d => (
+          <DropdownMenuCheckboxItem key={d.id} checked={d.id === dividiPer} onCheckedChange={() => setFilter({ per: d.id === "stato" ? null : d.id })}>{d.label}</DropdownMenuCheckboxItem>
+        ))}
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Ordina le schede</DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        {ORDINI_COLONNE.map(o => (
+          <DropdownMenuCheckboxItem key={o.label} checked={o === ordineAttuale} onCheckedChange={() => setFilter({ sort: o.sort, dir: o.dir })}>{o.label}</DropdownMenuCheckboxItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 
-        // I 5 Select renderizzati identici sia in toolbar desktop che dentro lo Sheet mobile.
-        const filterSelects = (
-          <>
-            <Select value={groupFilter} onValueChange={v => { setFilter({ group: v }); }}>
-              <SelectTrigger aria-label="Gruppo aziendale" className="w-full sm:w-[200px]"><SelectValue placeholder="Gruppo aziendale" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i gruppi</SelectItem>
-                {groups.map(g => <SelectItem key={g.name} value={g.name}>{g.name} · {g.companyIds.length} aziende</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={(v) => { setFilter({ status: v }); }}>
-              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue placeholder="Stato" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti gli stati</SelectItem>
-                <SelectItem value="trial">In prova</SelectItem>
-                <SelectItem value="active">Attivo</SelectItem>
-                <SelectItem value="suspended">Sospeso</SelectItem>
-                <SelectItem value="expired">Scaduto</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={sectorFilter} onValueChange={(v) => { setFilter({ sector: v }); }}>
-              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Settore" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i settori</SelectItem>
-                {sectors.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={planFilter} onValueChange={(v) => { setFilter({ plan: v }); }}>
-              <SelectTrigger className="w-full sm:w-[140px]"><SelectValue placeholder="Piano" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i piani</SelectItem>
-                {uniquePlans.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Select value={tipoFilter} onValueChange={(v) => { setFilter({ tipo: v }); }}>
-              <SelectTrigger className="w-full sm:w-[150px]"><SelectValue placeholder="Tipo" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutte le aziende</SelectItem>
-                <SelectItem value="diretta">Solo dirette</SelectItem>
-                <SelectItem value="rivenditore">Solo rivenditori</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={healthFilter} onValueChange={(v) => { setFilter({ health: v }); }}>
-              <SelectTrigger className="w-full sm:w-[130px]"><SelectValue placeholder="Attività" /></SelectTrigger>
-              <SelectContent>
-                {/* "Tutti" da solo era ambiguo nel trigger chiuso (5 select in fila) */}
-                <SelectItem value="all">Attività: tutte</SelectItem>
-                <SelectItem value="healthy">In salute</SelectItem>
-                <SelectItem value="at_risk">A rischio</SelectItem>
-                <SelectItem value="critical">Critico</SelectItem>
-                <SelectItem value="attenzione">A rischio + critico</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
-              value={revenueFilter}
-              onValueChange={(v) => {
-                setFilter({ revenue: v === "all" ? null : v, noPayment: null });
-                          }}
-            >
-              <SelectTrigger className="w-full sm:w-[160px]" title="Filtra per tipo di rapporto economico"><SelectValue placeholder="Tipo cliente" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tutti i tipi</SelectItem>
-                <SelectItem value="paying">💰 Paganti</SelectItem>
-                <SelectItem value="complimentary">🎁 Regalate</SelectItem>
-                <SelectItem value="free_plan">🆓 Piano gratuito</SelectItem>
-                <SelectItem value="nopay">⚪ Non paganti (tutti)</SelectItem>
-                <SelectItem value="stripe_issue">⚠️ Stripe non attivo</SelectItem>
-              </SelectContent>
-            </Select>
-            <CompanySegmentFilters
-              filters={segmentFilters}
-              onFiltersChange={(f) => { setSegmentFilters(f); setCurrentPage(1); }}
-              activeCount={segmentActiveCount}
-            />
-          </>
-        );
+  const viste = (
+    <VisteElenco label="Vista dei clienti" valore={viewMode} onCambia={v => setFilter({ view: v === "pipeline" ? v : null })}
+      viste={[{ id: "list", nome: "Elenco", icona: LayoutList, aria: "Vista a elenco" }, { id: "pipeline", nome: "Pipeline", icona: Kanban, aria: "Vista a colonne" }]} />
+  );
 
-        const exportBtn = (
-          // Regola: niente export/download su mobile (feedback_no_mobile_export).
-          <Button variant="outline" className="hidden h-9 gap-1.5 px-2.5 sm:inline-flex" onClick={handleExportCSV} disabled={listBlocked || isFetching}
-            title={selectedIds.size > 0 ? `Esporta le ${selectedIds.size} selezionate` : "Esporta pagina"} aria-label={selectedIds.size > 0 ? `Esporta ${selectedIds.size}` : "Esporta pagina"}>
-            <Download className="h-4 w-4" />
-            {selectedIds.size > 0 && <span>{selectedIds.size}</span>}
-          </Button>
-        );
+  return (
+    <PaginaAzienda
+      titolo="Clienti"
+      icona={Building2}
+      nuovo={nuova}
+      // Da telefono le due viste stanno accanto al titolo: nella barra dei filtri prendevano una riga da sole.
+      azioni={isMobile ? viste : (
+        // Regola: niente export/download su mobile (feedback_no_mobile_export).
+        <Button variant="outline" className={BOTTONE_SECONDARIO} onClick={handleExportCSV} disabled={listBlocked || isFetching}
+          title={selectedIds.size > 0 ? `Esporta le ${selectedIds.size} selezionate` : "Esporta pagina"}>
+          <Download aria-hidden="true" />{selectedIds.size > 0 ? `Esporta ${selectedIds.size}` : "Esporta"}
+        </Button>
+      )}
+    >
+      <NumeriPagina titolo="Clienti" icona={Building2} numeri={numeriTestata} errore={!!summaryError} />
 
-        const columnsBtn = (
-          <MenuColonne colonne={COLONNE_CLIENTI.filter(({ key }) => key !== "owner" || permissions.super_admin)} scelta={colonne} />
-        );
-
-        const ordineAttuale = ORDINI_COLONNE.find(o => o.sort === sortKey && o.dir === sortDir) ?? ORDINI_COLONNE[0];
-        const nomeDivisione = DIVIDI_PER.find(d => d.id === dividiPer)!.label.toLowerCase();
-        const orderBtn = (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="h-9 gap-1.5 px-2.5" title="Scegli le colonne e l’ordine delle schede" aria-label={`Colonne per ${nomeDivisione}, ordine: ${ordineAttuale.label}`}>
-                <ArrowUpDown className="h-4 w-4" /><span className="max-sm:hidden">Per {nomeDivisione}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuLabel>Colonne per</DropdownMenuLabel>
-              {DIVIDI_PER.map(d => (
-                <DropdownMenuCheckboxItem key={d.id} checked={d.id === dividiPer} onCheckedChange={() => setFilter({ per: d.id === "stato" ? null : d.id })}>{d.label}</DropdownMenuCheckboxItem>
-              ))}
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>Ordina le schede</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              {ORDINI_COLONNE.map(o => (
-                <DropdownMenuCheckboxItem key={o.label} checked={o === ordineAttuale} onCheckedChange={() => setFilter({ sort: o.sort, dir: o.dir })}>{o.label}</DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        );
-
-        const viewToggle = (
-          <div className="flex border rounded-md shrink-0">
-            <Button variant="ghost" size="icon" className={cn("h-[34px] w-9", viewMode === "list" && "bg-blue-100 text-blue-900 hover:bg-blue-100 hover:text-blue-900 dark:bg-blue-950 dark:text-blue-100")} onClick={() => setFilter({ view: null })} title="Vista a elenco" aria-label="Vista a elenco" aria-pressed={viewMode === "list"}>
-              <LayoutList className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className={cn("h-[34px] w-9", viewMode === "pipeline" && "bg-blue-100 text-blue-900 hover:bg-blue-100 hover:text-blue-900 dark:bg-blue-950 dark:text-blue-100")} onClick={() => setFilter({ view: "pipeline" })} title="Vista a colonne" aria-label="Vista a colonne" aria-pressed={viewMode === "pipeline"}>
-              <Kanban className="h-4 w-4" />
-            </Button>
-          </div>
-        );
-
-        return (
-          <div className="flex flex-wrap items-center gap-2">
-            <ClientListViews params={searchParams} conteggi={conteggiViste} onChange={view => { setSearchParams(previous => changeClientView(previous, view)); setCurrentPage(1); }}>
-              <VisteSalvate viste={savedViews} params={searchParams} onApri={loadView} onSalva={saveCurrentView} onElimina={deleteView} />
-            </ClientListViews>
-            <div className="flex min-w-full flex-1 gap-2 sm:min-w-[400px]">
-              <div className="relative flex-1 min-w-0">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label="Cerca azienda per nome o email"
-                  placeholder={viewMode === "pipeline" ? "Cerca…" : "Cerca per nome o email..."}
-                  value={inputSearch}
-                  onChange={(e) => { setInputSearch(e.target.value); }}
-                  className="h-9 pl-10"
-                />
+      <BarraElenco
+        label="Ricerca e filtri clienti"
+        classeFiltri={FILTRI_A_CAPO}
+        destra={<>
+          {viewMode === "pipeline" ? ordinePipeline : (
+            <MenuColonne className="max-md:hidden" colonne={COLONNE_CLIENTI.filter(({ key }) => key !== "owner" || permissions.super_admin)} scelta={colonne} />
+          )}
+          {!isMobile && viste}
+        </>}
+        sotto={(filtriAttivi > 0 || inputSearch) && (
+          <FiltriAttivi
+            conteggio={listBlocked || isLoading ? "Risultati in aggiornamento" : summaryError || summaryLoading ? `${serverTotalCount} aziende nei risultati` : `${serverTotalCount} di ${allCompaniesSummary.length} aziende`}
+            filtri={altriFiltri.map(f => ({ chiave: f.key, testo: `${f.label}: ${f.value}`, togli: f.onClear }))}
+            onAzzera={clearAllFilters}
+          />
+        )}
+      >
+        <CampoRicerca rigaIntera etichetta="Cerca azienda per nome o email" placeholder="Cerca per nome o email…" valore={inputSearch} onCambia={setInputSearch} />
+        <ClientListViews params={searchParams} conteggi={conteggiViste} onChange={view => { setSearchParams(previous => changeClientView(previous, view)); setCurrentPage(1); }} />
+        <VisteSalvate viste={savedViews} params={searchParams} onApri={loadView} onSalva={saveCurrentView} onElimina={deleteView} />
+        {isMobile ? (
+          <Sheet>
+            <SheetTrigger asChild>{pulsanteFiltri}</SheetTrigger>
+            <SheetContent side="bottom" className="h-[85vh] flex flex-col">
+              <SheetHeader>
+                <SheetTitle>Filtri aziende</SheetTitle>
+              </SheetHeader>
+              <div className="flex-1 overflow-y-auto py-4 space-y-3">{filterSelects}</div>
+              <SheetFooter className="flex-row gap-2">
+                <Button variant="outline" className="flex-1" onClick={clearAllFilters}>Azzera filtri</Button>
+                <SheetClose asChild><Button className="flex-1">Mostra risultati</Button></SheetClose>
+              </SheetFooter>
+            </SheetContent>
+          </Sheet>
+        ) : (
+          <Popover>
+            <PopoverTrigger asChild>{pulsanteFiltri}</PopoverTrigger>
+            <PopoverContent align="start" className="w-[720px] max-w-[calc(100vw-2rem)] space-y-4">
+              <div className="text-sm font-semibold">Filtra le aziende</div>
+              <div className="grid max-h-[60vh] grid-cols-2 gap-3 overflow-y-auto p-0.5 md:grid-cols-3">{filterSelects}</div>
+              <div className="flex items-center justify-between border-t pt-3">
+                <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters} disabled={!hasActiveFilters}>Azzera ricerca e filtri</Button>
+                <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
               </div>
-
-              {/* MOBILE: bottone "Filtri" che apre Sheet, sostituisce gli 8 Select inline */}
-              <Sheet>
-                <SheetTrigger asChild>
-                  <Button variant="outline" className="h-9 sm:hidden gap-1 shrink-0" title="Filtri">
-                    <Filter className="h-4 w-4" />
-                    Filtri
-                    {activeFilterCount > 0 && (
-                      <Badge className="ml-0.5 h-5 min-w-[20px] px-1.5 text-[10px]" variant="default">
-                        {activeFilterCount}
-                      </Badge>
-                    )}
-                  </Button>
-                </SheetTrigger>
-                <SheetContent side="bottom" className="h-[85vh] flex flex-col">
-                  <SheetHeader>
-                    <SheetTitle>Filtri aziende</SheetTitle>
-                  </SheetHeader>
-                  <div className="flex-1 overflow-y-auto py-4 space-y-3">
-                    {filterSelects}
-                  </div>
-                  <SheetFooter className="flex-row gap-2">
-                    <Button
-                      variant="outline"
-                      className="flex-1"
-                      onClick={() => {
-                        clearAllFilters();
-                      }}
-                    >
-                      Reset filtri
-                    </Button>
-                    <SheetClose asChild>
-                      <Button className="flex-1">Applica</Button>
-                    </SheetClose>
-                  </SheetFooter>
-                </SheetContent>
-              </Sheet>
-
-              <div className="hidden sm:flex items-center gap-2">
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" className="h-9 gap-2 px-3" aria-label={`Filtri aziende${activeFilterCount > 0 ? `, ${activeFilterCount} attivi` : ""}`}>
-                      <Filter className="h-4 w-4" />Filtri
-                      {activeFilterCount > 0 && <Badge variant="secondary" className="ml-1">{activeFilterCount}</Badge>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-[720px] max-w-[calc(100vw-2rem)] space-y-4">
-                    <div className="text-sm font-semibold">Filtra le aziende</div>
-                    <div className="flex max-h-[60vh] flex-wrap gap-3 overflow-y-auto">{filterSelects}</div>
-                    <div className="flex items-center justify-between border-t pt-3">
-                      <Button type="button" variant="ghost" size="sm" onClick={clearAllFilters} disabled={!hasActiveFilters}>Azzera ricerca e filtri</Button>
-                      <PopoverClose asChild><Button type="button" size="sm">Mostra risultati</Button></PopoverClose>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-                {viewMode === "pipeline" ? null : <>{columnsBtn}{exportBtn}</>}
-              </div>
-              {viewMode === "pipeline" && orderBtn}
-              {viewToggle}
-            </div>
-          </div>
-        );
-      })()}
+            </PopoverContent>
+          </Popover>
+        )}
+      </BarraElenco>
 
       <CompanyReadNotice sources={secondarySources} legacyUsers={!usersError && !usersLoading && userCountsData.mode === "total-only"} />
       {/* Bulk Actions Bar */}
@@ -1427,15 +1373,6 @@ export default function CompaniesList() {
       />
 
       {permissions.bulk_actions && <AssignCompanyGroup companyIds={[...selectedIds]} />}
-
-      {(altriFiltri.length > 0 || inputSearch) && (
-        <CompanyActiveFilters
-          filters={altriFiltri}
-          totalCount={summaryError || summaryLoading ? null : allCompaniesSummary.length}
-          filteredCount={listBlocked || isLoading ? null : serverTotalCount}
-          onClearAll={clearAllFilters}
-        />
-      )}
 
       <p role="status" className="sr-only">
         {filtersError ? "Risultati non disponibili per i filtri selezionati" : isLoading || filtersLoading || searchPending
@@ -1744,6 +1681,6 @@ export default function CompaniesList() {
         </>
       )}
       {deletionTarget && <CompanyDeleteDialog key={deletionTarget.id} companyId={deletionTarget.id} companyName={deletionTarget.name} open onOpenChange={open => { if (!open) setDeletionTarget(null); }} onDelete={deleteSelectedCompany} />}
-    </div>
+    </PaginaAzienda>
   );
 }

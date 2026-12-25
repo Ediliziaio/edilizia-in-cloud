@@ -2,6 +2,7 @@
 // Il simulatore prima dell'acquisto: si scrive un'ipotesi e si vede subito se conviene,
 // la si salva, la si confronta con altre, e quando si decide «Diventa operazione».
 // Tablet e computer: tutto. Telefono: sola lettura delle ipotesi salvate.
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,7 +12,7 @@ import { ipotesiDaPiano } from "@/lib/orders/generali/simulatoreImport";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, Copy, Rocket, Save, Trash2 } from "lucide-react";
+import { ArrowLeft, Calculator, Copy, Rocket, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -162,7 +163,7 @@ function SoloLettura({ elenco, caricamento, apriId }: { elenco: IpotesiSalvata[]
   const [aperta, setAperta] = useState(apriId);
   return (
     <div className="space-y-3">
-      <Intestazione />
+      <TestataScheda titolo={t("Valuta un'operazione")} icona={Calculator} />
       <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">{t("Da telefono le ipotesi si guardano soltanto: per scriverle usa un tablet o un computer.")}</p>
       {caricamento && <Skeleton className="h-24 w-full" />}
       {!caricamento && elenco.length === 0 && <p className="text-sm text-muted-foreground">{t("Nessuna ipotesi salvata.")}</p>}

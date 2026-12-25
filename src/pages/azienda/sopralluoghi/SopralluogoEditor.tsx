@@ -10,6 +10,8 @@
  *
  * Auto-save con debounce 600ms su qualsiasi modifica.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { sameSurveyJson, mergeSurveyAreaEdit, unisciIntestazione } from "@/lib/surveys/autosave";
@@ -98,6 +100,7 @@ export default function SopralluogoEditor() {
 export type SurveyEditorHandle = { requestClose: (close: () => void) => void };
 export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack:()=>void;expectedOrderId?:string;embedded?:boolean}>(function SurveyEditorForm({id,onBack,expectedOrderId,embedded=false},ref) {
   const access = useSurveyAccess();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const {effectiveCompany}=useAuth();
   const qc = useQueryClient();
@@ -430,20 +433,33 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
     survey.status === "draft"       ? { stato: "in_progress", etichetta: tr("Inizia sopralluogo") }
   : survey.status === "in_progress" ? { stato: "completed",   etichetta: access.field ? tr("Consegna all’ufficio") : tr("Invia in revisione") }
   : null;
+  // Da telefono, nella pagina dell'ufficio: la testata di tutte le pagine; stato, salvataggio e passo restano in cima.
+  const daPagina = telefono && !embedded && !access.field;
+  const comandi = <>
+            <SurveyPdfTools detail={detail} companyName={effectiveCompany?.name || "Azienda"} references={references.data} disabled={unsaved||references.isPending}/>
+            {!access.field && <Button variant="outline" className="min-h-10 rounded-xl gap-2" onClick={()=>navigate(`/azienda/sopralluoghi/${id}/firma`)} disabled={unsaved}><FileSignature className="h-4 w-4"/>Firma</Button>}
+            {!access.field && <DocumentoDalRilievo detail={detail} disabled={unsaved} />}
+            {!access.field && <TecnicoDalCommerciale survey={survey} disabled={unsaved} />}
+            {!access.field && <Button variant="ghost" className="min-h-10 rounded-xl gap-2 text-blue-700" disabled={aiSummaryMut.isPending||unsaved} onClick={()=>aiSummaryMut.mutate()}>{aiSummaryMut.isPending?<Loader2 className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}Riassunto AI</Button>}
+            {!access.field && <NuovaAttivitaCollegata kind="surveys" id={id} className="min-h-10 rounded-xl max-sm:w-10" />}
+  </>;
   // Media a livello sopralluogo (né area né elemento): foto generali + audio generale.
   const generalMedia = media.filter((m) => !m.area_id && !m.element_id);
 
 
   return (
     <div className="pb-8">
+      {daPagina && <TestataScheda titolo={template.name} icona={ClipboardList} azioni={comandi}
+        indietro={{ etichetta: tr("Torna al riepilogo"), disabled: unsaved, onClick: onBack }}
+        altre={[{ etichetta: tr("Assegna"), icona: UserPlus, onSelect: () => setAssignDialogOpen(true) }]} />}
       {/* Sticky header */}
       <div className="sticky top-0 z-30 bg-background border-b">
         <div className="container mx-auto p-3 flex items-center gap-3 flex-wrap">
-          <Button variant="ghost" size="sm" onClick={onBack} disabled={unsaved} aria-label={tr("Torna al riepilogo")}>
+          {!daPagina && <Button variant="ghost" size="sm" onClick={onBack} disabled={unsaved} aria-label={tr("Torna al riepilogo")}>
             <ArrowLeft className="h-4 w-4" />
             <span className="ml-1 hidden sm:inline">{tr("Riepilogo")}</span>
-          </Button>
-          <div className="flex-1 min-w-0">
+          </Button>}
+          <div className={cn("flex-1 min-w-0", daPagina && "flex-none basis-full")}>
             <div className="flex items-center gap-2 flex-wrap">
               <span className="font-mono text-sm font-bold text-orange-700">{survey.code}</span>
               <TipoSopralluogoBadge tipo={(survey as { tipo?: string | null }).tipo} />
@@ -455,10 +471,10 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
               {autoSaveStatus === "error" && <span className="text-[10px] text-rose-600">{tr("Errore salvataggio")}</span>}
             </div>
             <p dir="auto" className="text-xs text-muted-foreground truncate">
-              {template.name} · {survey.address ?? tr("Indirizzo non specificato")}
+              {!daPagina && <>{template.name} · </>}{survey.address ?? tr("Indirizzo non specificato")}
             </p>
           </div>
-          {!access.field && <Button
+          {!access.field && !daPagina && <Button
             variant="outline" size="sm"
             onClick={() => setAssignDialogOpen(true)}
             className="gap-1.5 h-8"
@@ -492,13 +508,8 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
           </Select>}
         </div>
         <div className="px-3 pb-2">
-          <div className="mb-3 flex flex-wrap items-center gap-2">
-            <SurveyPdfTools detail={detail} companyName={effectiveCompany?.name || "Azienda"} references={references.data} disabled={unsaved||references.isPending}/>
-            {!access.field && <Button variant="outline" className="min-h-10 rounded-xl gap-2" onClick={()=>navigate(`/azienda/sopralluoghi/${id}/firma`)} disabled={unsaved}><FileSignature className="h-4 w-4"/>Firma</Button>}
-            {!access.field && <DocumentoDalRilievo detail={detail} disabled={unsaved} />}
-            {!access.field && <TecnicoDalCommerciale survey={survey} disabled={unsaved} />}
-            {!access.field && <Button variant="ghost" className="min-h-10 rounded-xl gap-2 text-blue-700" disabled={aiSummaryMut.isPending||unsaved} onClick={()=>aiSummaryMut.mutate()}>{aiSummaryMut.isPending?<Loader2 className="h-4 w-4 animate-spin"/>:<Sparkles className="h-4 w-4"/>}Riassunto AI</Button>}
-            {!access.field && <NuovaAttivitaCollegata kind="surveys" id={id} className="min-h-10 rounded-xl max-sm:w-10" />}
+          <div className="mb-3 flex flex-wrap items-center gap-2 empty:hidden">
+            {!daPagina && comandi}
             {unsaved&&<span className="text-xs text-orange-800">{tr("Attendi il salvataggio prima di esportare o uscire.")}</span>}
           </div>
           <div className="flex items-center gap-2">

@@ -22,7 +22,6 @@ import {
   PointerSensor, useSensor, useSensors, useDroppable, useDraggable,
 } from "@dnd-kit/core";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
@@ -111,25 +110,25 @@ function CardDestinatario({ d, trascinabile, onRimuovi, onApriChat, onOpportunit
       <div className="min-w-0 flex-1 px-2 py-1.5">
         <p className="truncate font-medium">{nomeDi(d)}</p>
         {d.marketing_contacts?.phone && (
-          <p className="truncate font-mono text-[10px] text-muted-foreground">{d.marketing_contacts.phone}</p>
+          <p className="truncate tabular-nums text-[11px] text-muted-foreground">{d.marketing_contacts.phone}</p>
         )}
         <div className="mt-0.5 flex items-center gap-1">
           {onApriChat && (
             <button type="button" onClick={onApriChat}
-              className="inline-flex items-center gap-0.5 text-[10px] text-emerald-700 underline-offset-2 hover:underline dark:text-emerald-400">
+              className="inline-flex items-center gap-0.5 text-[11px] underline-offset-2 hover:underline">
               <MessageCircle className="h-2.5 w-2.5" /> apri chat
             </button>
           )}
           {onOpportunita && (
             <button type="button" onClick={onOpportunita}
-              className="inline-flex items-center gap-0.5 text-[10px] text-sky-700 underline-offset-2 hover:underline dark:text-sky-400"
+              className="inline-flex items-center gap-0.5 text-[11px] underline-offset-2 hover:underline"
               title="Crea un'opportunità nel CRM per questo contatto">
               <Target className="h-2.5 w-2.5" /> opportunità
             </button>
           )}
           {onRimuovi && (
             <button type="button" onClick={onRimuovi}
-              className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground underline-offset-2 hover:text-red-600 hover:underline"
+              className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground underline-offset-2 hover:text-red-600 hover:underline"
               title="Togli dalla campagna (non riceverà il messaggio)">
               <Trash2 className="h-2.5 w-2.5" /> togli
             </button>
@@ -156,8 +155,8 @@ function Colonna({ col, righe, children }: {
       )}
     >
       <div className="mb-1.5 flex items-center justify-between px-1">
-        <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{col.label}</span>
-        <Badge variant="secondary" className="text-[10px] tabular-nums">{righe}</Badge>
+        <span className="text-[11px] font-semibold text-muted-foreground">{col.label}</span>
+        <span className="text-[11px] tabular-nums text-muted-foreground">{righe}</span>
       </div>
       <div className="min-h-0 flex-1 space-y-1.5 overflow-y-auto">{children}</div>
     </div>
@@ -344,8 +343,8 @@ export default function PipelineCampagna({ campagnaId, nome, aperta, onChiudi }:
               {i > 0 && <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/50" />}
               <div className="px-1.5">
                 <span className="text-base font-semibold tabular-nums">{f.n}</span>
-                {f.pct && <span className="ml-1 text-[11px] text-emerald-700 dark:text-emerald-400">{f.pct}</span>}
-                <span className="block text-[10px] leading-tight text-muted-foreground">{f.label}</span>
+                {f.pct && <span className="ml-1 text-[11px] text-muted-foreground">{f.pct}</span>}
+                <span className="block text-[11px] leading-tight text-muted-foreground">{f.label}</span>
               </div>
             </div>
           ))}
@@ -381,6 +380,7 @@ export default function PipelineCampagna({ campagnaId, nome, aperta, onChiudi }:
                             onClick={() => setEsito.mutate({ id: d.id, esito: null })}
                             className="absolute right-1 top-1 rounded p-0.5 text-muted-foreground/50 hover:bg-muted hover:text-foreground"
                             title="Togli la qualificazione (torna fra le risposte)"
+                            aria-label="Togli la qualificazione"
                           >
                             <X className="h-3 w-3" />
                           </button>
@@ -388,7 +388,7 @@ export default function PipelineCampagna({ campagnaId, nome, aperta, onChiudi }:
                       </div>
                     ))}
                     {righe.length === 0 && (
-                      <p className="px-1 py-3 text-center text-[10px] text-muted-foreground/60">
+                      <p className="px-1 py-3 text-center text-[11px] text-muted-foreground">
                         {col.tipo === "esito" ? "Trascina qui" : "—"}
                       </p>
                     )}

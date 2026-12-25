@@ -1,3 +1,4 @@
+import { TabellaASchede } from "@/components/common/TabellaASchede";
 import {
   periodoSal,
   imponibileFattura,
@@ -61,10 +62,10 @@ function Tabella({ titolo, colonne, children }: {
 }) {
   return (
     <div className="ce-tabella" role="region" aria-label={titolo} tabIndex={0}>
-      <table aria-label={titolo}>
+      <TabellaASchede aria-label={titolo}>
         <thead><tr>{colonne.map(nome => <th key={nome} scope="col">{nome}</th>)}</tr></thead>
         <tbody>{children}</tbody>
-      </table>
+      </TabellaASchede>
     </div>
   );
 }

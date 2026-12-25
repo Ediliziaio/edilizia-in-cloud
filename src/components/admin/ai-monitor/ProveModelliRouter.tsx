@@ -3,79 +3,36 @@
  * configurata, il lavoro di ogni modello e i segnali da guardare. I dati arrivano da
  * admin_ai_prove_modelli (solo super admin); le regole dei segnali stanno in lib/ai/proveModelli.
  */
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import {
-  AlertTriangle, ArrowRight, ChevronDown, ChevronRight, CircleAlert, Coins, Database, Gauge, Info, RefreshCw,
-  Repeat, Search, Zap,
-} from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina, type TonoNumero } from "@/components/admin/NumeriPagina";
+import { BarraElenco, VisteElenco } from "@/components/orders/BarraElenco";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import {
-  compitiFermi, nomeCompito, nomeModello, providerModello, segnaliDaGuardare,
+  compitiFermi, nomeCompito, nomeModello, segnaliDaGuardare,
   type CompitoAI, type Gravita, type ModelloDelCompito, type ProveModelli,
 } from "@/lib/ai/proveModelli";
 
 const PERIODI = [7, 30, 90] as const;
 
-const COLORE_PROVIDER: Record<string, string> = {
-  anthropic: "bg-orange-100 text-orange-800 border-orange-200",
-  openai: "bg-emerald-100 text-emerald-800 border-emerald-200",
-  google: "bg-blue-100 text-blue-800 border-blue-200",
-  deepseek: "bg-cyan-100 text-cyan-800 border-cyan-200",
-  "meta-llama": "bg-indigo-100 text-indigo-800 border-indigo-200",
-};
+const TONO_SEGNALE: Record<Gravita, TonoNumero> = { rosso: "critico", giallo: "attenzione", info: "neutro" };
 
-const STILE_SEGNALE: Record<Gravita, { icona: typeof AlertTriangle; classe: string }> = {
-  rosso: { icona: CircleAlert, classe: "border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200" },
-  giallo: { icona: AlertTriangle, classe: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200" },
-  info: { icona: Info, classe: "border-slate-200 bg-slate-50 text-slate-800 dark:border-slate-800 dark:bg-slate-900/40 dark:text-slate-200" },
-};
+const RUOLI: Record<ModelloDelCompito["ruolo"], string> = { principale: "Principale", riserva: "Riserva", fuori_catena: "Fuori catena" };
 
-const ETICHETTA_RUOLO: Record<ModelloDelCompito["ruolo"], { testo: string; classe: string }> = {
-  principale: { testo: "principale", classe: "bg-primary/10 text-primary" },
-  riserva: { testo: "riserva", classe: "bg-muted text-muted-foreground" },
-  fuori_catena: { testo: "fuori catena", classe: "bg-violet-100 text-violet-800" },
-};
-
-const usd = (v: number | null | undefined, cifre = 2) => (v == null ? "—" : `${Number(v).toFixed(cifre)} $`);
-const secondi = (ms: number | null | undefined) => (ms == null ? "—" : ms >= 1000 ? `${(ms / 1000).toFixed(1)} s` : `${ms} ms`);
+const usd = (v: number | null | undefined, cifre = 2) => (v == null ? "—" : `${Number(v).toFixed(cifre).replace(".", ",")} $`);
+const secondi = (ms: number | null | undefined) => (ms == null ? "—" : ms >= 1000 ? `${(ms / 1000).toFixed(1).replace(".", ",")} s` : `${ms} ms`);
 const intero = (v: number | null | undefined) => (v == null ? "—" : Math.round(v).toLocaleString("it-IT"));
 const quando = (iso: string) => new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-
-function ChipModello({ modello, attenuato }: { modello: string; attenuato?: boolean }) {
-  return (
-    <span className={cn("inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[11px]",
-      COLORE_PROVIDER[providerModello(modello)] ?? "bg-slate-100 text-slate-700 border-slate-200", attenuato && "opacity-60")}
-      title={modello}>
-      {nomeModello(modello)}
-    </span>
-  );
-}
-
-function Kpi({ icona: Icona, etichetta, valore, nota }: { icona: typeof Zap; etichetta: string; valore: string; nota?: string }) {
-  return (
-    <Card>
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-xs text-muted-foreground">{etichetta}</p>
-            <p className="mt-1 text-xl font-bold tabular-nums">{valore}</p>
-            {nota && <p className="mt-0.5 text-[11px] text-muted-foreground">{nota}</p>}
-          </div>
-          <Icona className="h-4 w-4 shrink-0 text-muted-foreground" />
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
 
 export function ProveModelliRouter() {
   const [giorni, setGiorni] = useState<(typeof PERIODI)[number]>(30);
@@ -108,121 +65,91 @@ export function ProveModelliRouter() {
   const vaiA = (k: string) => {
     setSoloAttivi(false); setCerca("");
     setAperti((s) => new Set(s).add(k));
-    requestAnimationFrame(() => document.getElementById(`compito-${k}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    // La stessa riga c'è due volte (elenco da telefono, tabella dal tablet): si va a quella che si vede.
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(`[data-riga="${CSS.escape(k)}"]`)].find((e) => e.offsetParent)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
 
-  if (error) {
-    return <Card><CardContent className="p-6 text-sm text-destructive">Non riesco a leggere le prove dei modelli: {(error as Error).message}</CardContent></Card>;
-  }
-
   const t = data?.totali;
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">Il traffico vero del router</h2>
-          <p className="text-sm text-muted-foreground">
-            Ogni chiamata AI che passa dal router, compito per compito: chi la fa, quanto costa, quanto ci mette, quante volte si ripiega.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="inline-flex rounded-md border p-0.5" role="radiogroup" aria-label="Periodo">
-            {PERIODI.map((g) => (
-              <button key={g} type="button" role="radio" aria-checked={giorni === g} onClick={() => setGiorni(g)}
-                className={cn("rounded px-2.5 py-1 text-xs font-medium", giorni === g ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>
-                {g} giorni
-              </button>
-            ))}
-          </div>
-          <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} aria-label="Aggiorna">
-            <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
-          </Button>
-        </div>
-      </div>
+  const errori = (c: CompitoAI) => c.modelli.reduce((s, m) => s + m.errori, 0);
+  const daRiserva = (c: CompitoAI) => c.modelli.reduce((s, m) => s + m.da_riserva, 0);
+  const quota = (c: CompitoAI) => {
+    const q = t?.costo ? (100 * c.costo) / t.costo : 0;
+    return q >= 0.5 ? `${Math.round(q)}%` : q > 0 ? "<1%" : "—";
+  };
 
-      {isLoading || !t ? (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-20" />)}</div>
-      ) : (
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          <Kpi icona={Coins} etichetta="Costo" valore={usd(t.costo)} nota={`${giorni} giorni, solo router`} />
-          <Kpi icona={Zap} etichetta="Chiamate" valore={intero(t.chiamate)} />
-          <Kpi icona={Coins} etichetta="Costo per chiamata" valore={t.chiamate ? usd((t.costo ?? 0) / t.chiamate, 4) : "—"} />
-          <Kpi icona={Database} etichetta="Dalla cache" valore={t.cache_pct == null ? "—" : `${t.cache_pct}%`} nota="dei token in ingresso" />
-          <Kpi icona={CircleAlert} etichetta="Errori" valore={t.chiamate ? `${((100 * t.errori) / t.chiamate).toFixed(1)}%` : "—"} nota={`${t.errori} chiamate fallite`} />
-          <Kpi icona={Repeat} etichetta="Dalla riserva" valore={intero(t.da_riserva)} nota="risposte non del principale" />
-        </div>
-      )}
+  return (
+    <>
+      <ComandiPagina azioni={<BottoneAggiorna inCorso={isFetching} onClick={() => void refetch()} />} />
+      {error ? <Avviso critico>Non riesco a leggere le prove dei modelli: {(error as Error).message}</Avviso> : <>
+      <NumeriPagina titolo="Traffico vero" inAttesa={isLoading}
+        destra={<VisteElenco<string> label="Periodo" valore={String(giorni)} onCambia={(g) => setGiorni(Number(g) as (typeof PERIODI)[number])} viste={PERIODI.map((g) => ({ id: String(g), nome: `${g} giorni` }))} />}
+        numeri={[
+          { nome: "Costo", valore: usd(t?.costo), spiega: "Solo le chiamate che passano dal router" },
+          { nome: "Chiamate", valore: intero(t?.chiamate) },
+          { nome: "Per chiamata", valore: t?.chiamate ? usd((t.costo ?? 0) / t.chiamate, 4) : "—" },
+          { nome: "Dalla cache", valore: t?.cache_pct == null ? "—" : `${String(t.cache_pct).replace(".", ",")}%`, spiega: "Quota dei token in ingresso già pronti" },
+          { nome: "Errori", valore: t?.chiamate ? `${((100 * t.errori) / t.chiamate).toFixed(1).replace(".", ",")}%` : "—", spiega: `${t?.errori ?? 0} chiamate fallite`, tono: t?.errori ? "attenzione" : "neutro" },
+          { nome: "Dalla riserva", valore: intero(t?.da_riserva), spiega: "Risposte date da un modello diverso dal principale" },
+        ]} />
 
       {data && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Da guardare {segnali.length > 0 && <span className="font-normal text-muted-foreground">({segnali.length})</span>}</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {segnali.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Niente di strano in questo periodo: nessun modello che fallisce, nessuna riserva usata spesso, nessun allarme aperto.</p>
-            ) : segnali.map((s, i) => {
-              const S = STILE_SEGNALE[s.gravita];
-              return (
-                <div key={i} className={cn("flex items-start gap-2 rounded-lg border px-3 py-2 text-sm", S.classe)}>
-                  <S.icona className="mt-0.5 h-4 w-4 shrink-0" />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{s.titolo}</p>
-                    <p className="break-words text-xs opacity-90">{s.dettaglio}</p>
+        <Riquadro titolo={<>Da guardare {segnali.length > 0 && <span className="font-normal text-muted-foreground">({segnali.length})</span>}</>} pieno={segnali.length > 0}>
+          {segnali.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Niente di strano in questo periodo: nessun modello che fallisce, nessuna riserva usata spesso, nessun allarme aperto.</p>
+          ) : (
+            <ul className="divide-y">
+              {segnali.map((s, i) => (
+                <li key={i} className="flex items-center gap-3 px-3 py-2 text-xs sm:px-4">
+                  <div className="min-w-0 flex-1 space-y-0.5 xl:flex xl:items-baseline xl:gap-3 xl:space-y-0">
+                    <Stato tono={TONO_SEGNALE[s.gravita]} className="whitespace-normal xl:shrink-0">{s.titolo}</Stato>
+                    <p className="min-w-0 break-words text-muted-foreground">{s.dettaglio}</p>
                   </div>
-                  {s.task_key && (
-                    <Button variant="ghost" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={() => vaiA(s.task_key!)}>
-                      Vedi <ArrowRight className="ml-1 h-3 w-3" />
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </CardContent>
-        </Card>
+                  {s.task_key && <Button variant="ghost" size="sm" className="h-6 shrink-0 px-2 text-xs" onClick={() => vaiA(s.task_key!)}>Vedi</Button>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Riquadro>
       )}
 
-      <Card>
-        <CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-base">Compiti e modelli</CardTitle>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative">
-              <Search className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Compito o modello…" className="h-8 w-56 pl-7 text-sm" />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch id="prove-solo-attivi" checked={soloAttivi} onCheckedChange={setSoloAttivi} />
-              <Label htmlFor="prove-solo-attivi" className="text-xs font-normal">Solo con chiamate</Label>
-            </div>
-          </div>
-        </CardHeader>
+      <BarraElenco label="Filtra i compiti">
+        <CampoRicerca etichetta="Cerca un compito o un modello" placeholder="Compito o modello…" valore={cerca} onCambia={setCerca} />
+        <div className="flex h-8 shrink-0 items-center gap-2">
+          <Switch id="prove-solo-attivi" checked={soloAttivi} onCheckedChange={setSoloAttivi} />
+          <Label htmlFor="prove-solo-attivi" className="text-xs font-normal">Solo con chiamate</Label>
+        </div>
+      </BarraElenco>
+      <Card className="overflow-hidden">
         <CardContent className="p-0">
           {isLoading ? (
             <div className="space-y-2 p-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
           ) : compiti.length === 0 ? (
             <p className="p-6 text-center text-sm text-muted-foreground">Nessun compito {cerca ? `per «${cerca}»` : "in questo periodo"}.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-sm">
-                <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">Compito</th>
-                    <th className="px-3 py-2 text-left font-medium">Catena configurata</th>
-                    <th className="px-3 py-2 text-right font-medium">Chiamate</th>
-                    <th className="px-3 py-2 text-right font-medium">Costo</th>
-                    <th className="px-3 py-2 text-right font-medium">Quota</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {compiti.map((c) => (
-                    <RigaCompito key={c.task_key} c={c} totale={t?.costo ?? 0} aperto={aperti.has(c.task_key)} onApri={() => apri(c.task_key)} />
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ElencoTabella
+              nome="Compiti e modelli"
+              righe={compiti}
+              chiave={(c) => c.task_key}
+              aperte={aperti}
+              onApri={apri}
+              onRiga={(c) => apri(c.task_key)}
+              colonne={[
+                { titolo: "Compito", cella: (c) => nomeCompito(c) },
+                { titolo: "Stato", cella: (c) => <Stato tono={c.configurato && c.abilitato ? "buono" : "spento"}>{!c.configurato ? "Senza configurazione" : c.abilitato ? "Attivo" : "Spento"}</Stato>, telefono: "destra" },
+                { titolo: "Modello", cella: (c) => c.principale ? <span title={c.principale}>{nomeModello(c.principale)}</span> : "Ripiego del router" },
+                { titolo: "Riserve", cella: (c) => c.riserve.map(nomeModello).join(", ") || "—", classe: "max-w-72 truncate", suggerimento: (c) => c.riserve.join(", ") },
+                { titolo: "Chiamate", numero: true, cella: (c) => intero(c.chiamate) },
+                { titolo: "Errori", numero: true, cella: (c) => errori(c) > 0 ? <span className="text-red-700">{errori(c)}</span> : 0 },
+                { titolo: "Dalla riserva", numero: true, cella: (c) => daRiserva(c) > 0 ? <span className="text-orange-700">{daRiserva(c)}</span> : 0 },
+                { titolo: "Costo", numero: true, cella: (c) => usd(c.costo) },
+                { titolo: "Quota", numero: true, cella: quota },
+                { titolo: "Codice", cella: (c) => c.task_key, classe: "text-xs text-muted-foreground", telefono: "no" },
+              ]}
+              dettaglio={(c) => c.modelli.length === 0 ? <p className="text-xs text-muted-foreground">Nessuna chiamata nel periodo.</p> : <ModelliDelCompito c={c} />}
+            />
           )}
           {soloAttivi && fermi.length > 0 && (
-            <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+            <p className="border-t px-3 py-2 text-xs text-muted-foreground sm:px-4">
               {fermi.length} compiti configurati non hanno fatto chiamate in {giorni} giorni.{" "}
               <button type="button" className="underline underline-offset-2" onClick={() => setSoloAttivi(false)}>Mostrali</button>
             </p>
@@ -231,135 +158,51 @@ export function ProveModelliRouter() {
       </Card>
 
       {data && data.diretti.length > 0 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Chiamate dirette ai provider <span className="font-normal text-muted-foreground">(fuori dal router)</span></CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[480px] text-sm">
-                <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
-                  <tr>
-                    <th className="px-3 py-2 text-left font-medium">Modello</th>
-                    <th className="px-3 py-2 text-right font-medium">Chiamate</th>
-                    <th className="px-3 py-2 text-right font-medium">Errori</th>
-                    <th className="px-3 py-2 text-right font-medium">Costo</th>
-                    <th className="px-3 py-2 text-right font-medium">Ultima</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.diretti.map((d) => (
-                    <tr key={`${d.provider}-${d.modello}`} className="border-b last:border-0">
-                      <td className="px-3 py-2"><ChipModello modello={d.modello} /></td>
-                      <td className="px-3 py-2 text-right tabular-nums">{intero(d.chiamate)}</td>
-                      <td className={cn("px-3 py-2 text-right tabular-nums", d.errori > 0 && "text-destructive")}>{intero(d.errori)}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">{usd(d.costo)}</td>
-                      <td className="px-3 py-2 text-right text-xs text-muted-foreground">{quando(d.ultima)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
+        <Riquadro titolo="Chiamate dirette ai fornitori" nota="Fuori dal router." pieno>
+          <ElencoTabella
+            nome="Chiamate dirette ai fornitori"
+            righe={data.diretti}
+            chiave={(d) => `${d.provider}-${d.modello}`}
+            colonne={[
+              { titolo: "Modello", cella: (d) => <span title={d.modello}>{nomeModello(d.modello)}</span> },
+              { titolo: "Fornitore", cella: (d) => d.provider },
+              { titolo: "Chiamate", numero: true, cella: (d) => intero(d.chiamate) },
+              { titolo: "Errori", numero: true, cella: (d) => d.errori > 0 ? <span className="text-red-700">{intero(d.errori)}</span> : 0 },
+              { titolo: "Costo", numero: true, cella: (d) => usd(d.costo) },
+              { titolo: "Ultima", cella: (d) => quando(d.ultima) },
+            ]}
+          />
+        </Riquadro>
       )}
-    </div>
+      </>}
+    </>
   );
 }
 
-function RigaCompito({ c, totale, aperto, onApri }: { c: CompitoAI; totale: number; aperto: boolean; onApri: () => void }) {
-  const errori = c.modelli.reduce((s, m) => s + m.errori, 0);
-  const daRiserva = c.modelli.reduce((s, m) => s + m.da_riserva, 0);
-  const quota = totale > 0 ? (100 * c.costo) / totale : 0;
+function ModelliDelCompito({ c }: { c: CompitoAI }) {
   return (
-    <Fragment>
-      <tr id={`compito-${c.task_key}`} className={cn("cursor-pointer border-b hover:bg-muted/40", aperto && "bg-muted/30")} onClick={onApri}>
-        <td className="px-3 py-2 align-top">
-          <div className="flex items-start gap-1.5">
-            {aperto ? <ChevronDown className="mt-0.5 h-4 w-4 shrink-0" /> : <ChevronRight className="mt-0.5 h-4 w-4 shrink-0" />}
-            <div className="min-w-0">
-              <p className="font-medium">{nomeCompito(c)}</p>
-              <p className="font-mono text-[11px] text-muted-foreground">{c.task_key}</p>
-              <div className="mt-1 flex flex-wrap gap-1">
-                {!c.configurato && <Badge variant="outline" className="text-[10px]">senza configurazione</Badge>}
-                {!c.abilitato && <Badge variant="outline" className="text-[10px]">spento</Badge>}
-                {errori > 0 && <Badge variant="outline" className="border-red-200 text-[10px] text-red-700">{errori} errori</Badge>}
-                {daRiserva > 0 && <Badge variant="outline" className="border-amber-200 text-[10px] text-amber-800">{daRiserva} dalla riserva</Badge>}
-              </div>
-            </div>
-          </div>
-        </td>
-        <td className="px-3 py-2 align-top">
-          {c.principale ? (
-            <div className="flex flex-wrap items-center gap-1">
-              <ChipModello modello={c.principale} />
-              {c.riserve.map((r) => (
-                <Fragment key={r}><ArrowRight className="h-3 w-3 text-muted-foreground" /><ChipModello modello={r} attenuato /></Fragment>
-              ))}
-            </div>
-          ) : <span className="text-xs text-muted-foreground">catena di ripiego del router</span>}
-        </td>
-        <td className="px-3 py-2 text-right align-top tabular-nums">{intero(c.chiamate)}</td>
-        <td className="px-3 py-2 text-right align-top tabular-nums">{usd(c.costo)}</td>
-        <td className="px-3 py-2 align-top">
-          <div className="flex items-center justify-end gap-2">
-            <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:block"><div className="h-full bg-primary" style={{ width: `${Math.min(100, quota)}%` }} /></div>
-            <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{quota >= 0.5 ? `${Math.round(quota)}%` : quota > 0 ? "<1%" : "—"}</span>
-          </div>
-        </td>
-      </tr>
-      {aperto && (
-        <tr className="border-b bg-muted/20">
-          <td colSpan={5} className="px-3 pb-3 pt-1">
-            {c.modelli.length === 0 ? (
-              <p className="py-2 text-xs text-muted-foreground">Nessuna chiamata nel periodo.</p>
-            ) : (
-              <table className="w-full text-xs">
-                <thead className="text-muted-foreground">
-                  <tr>
-                    <th className="py-1.5 pr-2 text-left font-medium">Modello</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Chiamate</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Errori</th>
-                    <th className="px-2 py-1.5 text-right font-medium" title="Risposte date al posto del principale">Da riserva</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Per chiamata</th>
-                    <th className="px-2 py-1.5 text-right font-medium" title="Metà delle risposte arriva entro / una su venti oltre">Tempo tipico / lento</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Cache</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Token in / out</th>
-                    <th className="px-2 py-1.5 text-right font-medium">Aziende</th>
-                    <th className="py-1.5 pl-2 text-right font-medium">Ultima</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {c.modelli.map((m) => (
-                    <Fragment key={m.modello}>
-                      <tr className="border-t border-border/60">
-                        <td className="py-1.5 pr-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <ChipModello modello={m.modello} />
-                            <span className={cn("rounded px-1.5 py-0.5 text-[10px]", ETICHETTA_RUOLO[m.ruolo].classe)}>{ETICHETTA_RUOLO[m.ruolo].testo}</span>
-                          </div>
-                        </td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{intero(m.chiamate)}</td>
-                        <td className={cn("px-2 py-1.5 text-right tabular-nums", m.errori > 0 && "font-medium text-destructive")}>{intero(m.errori)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{intero(m.da_riserva)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{usd(m.costo_medio, 4)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{secondi(m.p50_ms)} / {secondi(m.p95_ms)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{m.cache_pct == null ? "—" : `${m.cache_pct}%`}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{intero(m.token_in)} / {intero(m.token_out)}</td>
-                        <td className="px-2 py-1.5 text-right tabular-nums">{intero(m.aziende)}</td>
-                        <td className="py-1.5 pl-2 text-right text-muted-foreground">{quando(m.ultima)}</td>
-                      </tr>
-                      {m.ultimo_errore && (
-                        <tr><td colSpan={10} className="pb-1.5 text-[11px] text-destructive/80"><Gauge className="mr-1 inline h-3 w-3" />Ultimo errore: {m.ultimo_errore}</td></tr>
-                      )}
-                    </Fragment>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </td>
-        </tr>
-      )}
-    </Fragment>
+    <div className="overflow-hidden rounded-lg border bg-background">
+      <ElencoTabella
+        nome={`Modelli usati per ${nomeCompito(c)}`}
+        righe={c.modelli}
+        chiave={(m) => m.modello}
+        colonne={[
+          { titolo: "Modello", cella: (m) => <span title={m.modello}>{nomeModello(m.modello)}</span> },
+          { titolo: "Ruolo", cella: (m) => <Stato tono={m.ruolo === "fuori_catena" ? "attenzione" : m.ruolo === "principale" ? "neutro" : "spento"}>{RUOLI[m.ruolo]}</Stato>, telefono: "destra" },
+          { titolo: "Chiamate", numero: true, cella: (m) => intero(m.chiamate) },
+          { titolo: "Errori", numero: true, cella: (m) => m.errori > 0 ? <span className="text-red-700">{intero(m.errori)}</span> : 0 },
+          { titolo: "Da riserva", numero: true, cella: (m) => intero(m.da_riserva) },
+          { titolo: "Per chiamata", numero: true, cella: (m) => usd(m.costo_medio, 4) },
+          { titolo: "Tempo tipico", numero: true, cella: (m) => secondi(m.p50_ms) },
+          { titolo: "Tempo lento", numero: true, cella: (m) => secondi(m.p95_ms) },
+          { titolo: "Cache", numero: true, cella: (m) => m.cache_pct == null ? "—" : `${String(m.cache_pct).replace(".", ",")}%` },
+          { titolo: "Token in", numero: true, cella: (m) => intero(m.token_in) },
+          { titolo: "Token out", numero: true, cella: (m) => intero(m.token_out) },
+          { titolo: "Aziende", numero: true, cella: (m) => intero(m.aziende) },
+          { titolo: "Ultima", cella: (m) => quando(m.ultima) },
+          { titolo: "Ultimo errore", cella: (m) => m.ultimo_errore ? <span className="text-red-700"><TestoLungo testo={m.ultimo_errore} /></span> : "—" },
+        ]}
+      />
+    </div>
   );
 }

@@ -15,13 +15,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Archive, CheckCircle2, AlertTriangle, PlayCircle, Loader2 } from "lucide-react";
+import { PlayCircle, Loader2 } from "lucide-react";
 import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import { toast } from "sonner";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 
 interface EsitoTabella { tabella: string; nel_file?: number; ripristinate?: number; errore?: string; nota?: string }
 interface EsitoProva {
@@ -158,112 +159,89 @@ export function CompanyBackupCard({ companyId }: { companyId: string }) {
   // Una prova a blocchi per azienda alla volta: mentre una gira, le altre aspettano.
   const unaInCorso = file.some(staGirando);
 
-  return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base flex items-center gap-2">
-          <Archive className="h-4 w-4 text-muted-foreground" />
-          Backup
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {isLoading && <Skeleton className="h-16 w-full" />}
-        {error && <p className="text-sm text-destructive">{(error as Error).message}</p>}
-        {!isLoading && !error && file.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Nessun backup ancora. Il job gira la domenica alle 02:30 UTC per tutte le aziende attive.
-          </p>
+  const righe = file.map((f) => {
+    // L'esito di adesso, o quello dell'ultima prova rimasto scritto nel database.
+    const e = esiti[f.percorso] ?? f.ultima_prova?.esito;
+    const parti = f.percorso.split("/");
+    return { f, e, gira: staGirando(f), avanzamento: inCorso[f.percorso], nome: f.a_blocchi ? `${parti[parti.length - 2]} · a blocchi` : (parti.pop() ?? f.percorso) };
+  });
+  type Riga = (typeof righe)[number];
+  const quando = (d: string, forma = "d MMM HH:mm") => format(new Date(d), forma, { locale: it });
+  const contenuto = ({ f }: Riga) =>
+    !f.a_blocchi ? kb(f.dimensione) : (
+      <>{migliaia(f.righe)} righe in {f.tabelle ?? 0} tabelle · {f.completo ? <span className="text-emerald-700 dark:text-emerald-400">completo</span> : <span className="font-medium text-destructive">incompleto</span>}</>
+    );
+  const esitoProva = ({ f, e, gira, avanzamento: a }: Riga) => {
+    if (gira)
+      return a && a.passi > 0
+        ? `${migliaia(a.righe_versate)} righe versate su ${migliaia(a.righe_totali)} · blocco ${Math.min(a.passo, a.passi)} di ${a.passi}`
+        : "La prova è partita…";
+    if (!e) return <span className="text-muted-foreground">Mai provato</span>;
+    return (
+      <>
+        {e.integro === true && <span className="font-medium text-emerald-700 dark:text-emerald-400">Ripristinabile</span>}
+        {e.integro === false && <span className="font-medium text-destructive">{f.a_blocchi ? "Prova non passata" : "Incompleto"}</span>}
+        {typeof e.righe_nel_file === "number" && (
+          <span className="text-muted-foreground">
+            {" · "}{migliaia(e.righe_ripristinate)} righe rientrate su {migliaia(e.righe_nel_file)}, in {e.tabelle?.length ?? 0} tabelle
+            {e.esportato_il ? ` · esportato il ${quando(e.esportato_il)}` : ""}
+            {e.provata_il ? ` · provato il ${quando(e.provata_il)}` : ""}
+          </span>
         )}
-        {file.map((f) => {
-          // L'esito di adesso, o quello dell'ultima prova rimasto scritto nel database.
-          const e = esiti[f.percorso] ?? f.ultima_prova?.esito;
-          const gira = staGirando(f);
-          const avanzamento = inCorso[f.percorso];
-          const parti = f.percorso.split("/");
-          const nomeFile = f.a_blocchi ? `${parti[parti.length - 2]} · a blocchi` : (parti.pop() ?? f.percorso);
-          return (
-            <div key={f.percorso} className="border rounded-md p-3 space-y-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium truncate">{nomeFile}</p>
-                  <p className="text-[11px] text-muted-foreground">
-                    {f.a_blocchi
-                      ? `${migliaia(f.righe)} righe in ${f.tabelle ?? 0} tabelle`
-                      : kb(f.dimensione)}
-                    {f.creato_il ? ` · ${format(new Date(f.creato_il), "d MMM yyyy HH:mm")}` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {!gira && e?.integro === true && (
-                    <Badge className="gap-1 bg-emerald-600 hover:bg-emerald-600">
-                      <CheckCircle2 className="h-3 w-3" /> ripristinabile
-                    </Badge>
-                  )}
-                  {!gira && e && e.integro === false && (
-                    <Badge variant="destructive" className="gap-1">
-                      <AlertTriangle className="h-3 w-3" /> {f.a_blocchi ? "prova non passata" : "incompleto"}
-                    </Badge>
-                  )}
-                  {f.a_blocchi && f.completo && (
-                    <Badge variant="secondary" className="gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> completo
-                    </Badge>
-                  )}
-                  {f.a_blocchi && !f.completo && (
-                    <Badge variant="destructive" className="gap-1">
-                      <AlertTriangle className="h-3 w-3" /> incompleto
-                    </Badge>
-                  )}
-                  <Button size="sm" variant="outline" onClick={() => prova.mutate(f.percorso)}
-                          disabled={prova.isPending || gira || (f.a_blocchi === true && unaInCorso)}>
-                    {gira
-                      ? <Loader2 className="h-4 w-4 md:mr-1.5 animate-spin" />
-                      : <PlayCircle className="h-4 w-4 md:mr-1.5" />}
-                    <span className="hidden md:inline">{gira ? "Prova in corso" : "Prova ripristino"}</span>
-                  </Button>
-                </div>
-              </div>
-              {gira && (
-                <p className="text-[11px] text-muted-foreground">
-                  {avanzamento && avanzamento.passi > 0
-                    ? <>
-                        <span className="tabular-nums">{migliaia(avanzamento.righe_versate)}</span> righe versate su{" "}
-                        <span className="tabular-nums">{migliaia(avanzamento.righe_totali)}</span> · blocco{" "}
-                        <span className="tabular-nums">{Math.min(avanzamento.passo, avanzamento.passi)}</span> di{" "}
-                        <span className="tabular-nums">{avanzamento.passi}</span>
-                      </>
-                    : "La prova è partita…"}
-                  {" "}Può durare qualche minuto: si può lasciare la pagina, l'esito resta qui.
-                </p>
-              )}
-              {!gira && e && (
-                <div className="text-[11px] text-muted-foreground space-y-1">
-                  {e.error && <p className="text-destructive">{e.error}</p>}
-                  {typeof e.righe_nel_file === "number" && (
-                    <p>
-                      <span className="tabular-nums">{migliaia(e.righe_ripristinate)}</span> righe rientrate su{" "}
-                      <span className="tabular-nums">{migliaia(e.righe_nel_file)}</span>, in {e.tabelle?.length ?? 0} tabelle
-                      {e.esportato_il ? ` · esportato il ${format(new Date(e.esportato_il), "d MMM HH:mm")}` : ""}
-                      {e.provata_il ? ` · provato il ${format(new Date(e.provata_il), "d MMM HH:mm")}` : ""}
-                    </p>
-                  )}
-                  {(e.tabelle ?? []).filter((t) => t.errore || t.nota).map((t) => (
-                    <p key={t.tabella}>
-                      <span className="font-mono">{t.tabella}</span>: {t.errore ?? t.nota}
-                    </p>
-                  ))}
-                </div>
-              )}
+      </>
+    );
+  };
+  const bottone = ({ f, gira }: Riga) => (
+    <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => prova.mutate(f.percorso)}
+            disabled={prova.isPending || gira || (f.a_blocchi === true && unaInCorso)}>
+      {gira ? <Loader2 className="animate-spin" /> : <PlayCircle />}<span className="md:max-xl:sr-only">{gira ? "Prova in corso" : "Prova ripristino"}</span>
+    </Button>
+  );
+  const problemi = righe.filter(({ e, gira }) => !gira && e && (e.error || (e.tabelle ?? []).some((t) => t.errore || t.nota)));
+
+  return (
+    <Riquadro titolo="Backup" nota={file.length || undefined}>
+      {isLoading ? <SchedaInAttesa /> : error ? (
+        <AvvisoScheda tono="errore" className="m-3">{(error as Error).message}</AvvisoScheda>
+      ) : file.length === 0 ? (
+        <p className="p-3 text-sm text-muted-foreground">Nessun backup ancora. Il job gira la domenica alle 02:30 UTC per tutte le aziende attive.</p>
+      ) : (
+        <TabellaScheda
+          nome="Backup dell’azienda"
+          righe={righe}
+          chiave={({ f }) => f.percorso}
+          colonne={[
+            { nome: "File", cella: (r) => r.nome, title: (r) => r.f.percorso, classe: "max-w-[13rem] truncate font-medium xl:max-w-[24rem]" },
+            { nome: "Creato il", cella: ({ f }) => (f.creato_il ? quando(f.creato_il, "d MMM yyyy HH:mm") : "—"), classe: "tabular-nums" },
+            { nome: "Contenuto", cella: contenuto, classe: "whitespace-normal" },
+            { nome: "Prova di ripristino", cella: esitoProva, classe: "min-w-[15rem] whitespace-normal" },
+            { nome: "", cella: bottone, destra: true },
+          ]}
+          telefono={(r) => (
+            <div className="space-y-1">
+              <p className="truncate font-medium">{r.nome}</p>
+              <p className="text-xs text-muted-foreground">{contenuto(r)}{r.f.creato_il && ` · ${quando(r.f.creato_il, "d MMM yyyy HH:mm")}`}</p>
+              <p className="text-xs">{esitoProva(r)}</p>
+              {bottone(r)}
             </div>
-          );
-        })}
-        <p className="text-[11px] text-muted-foreground">
-          La prova non tocca i dati veri: ricrea le tabelle del file in uno schema a parte, le riempie,
-          conta, e lo butta via. Il ripristino reale vale solo per un'azienda già purgata e va fatto dal
-          database, tutto o niente. Le aziende grandi si salvano «a blocchi»: la loro prova rimette
-          dentro un blocco alla volta e dura qualche minuto.
-        </p>
-      </CardContent>
-    </Card>
+          )}
+        />
+      )}
+      {problemi.map(({ f, e, nome }) => (
+        <div key={f.percorso} className="space-y-0.5 border-t px-3 py-2 text-xs">
+          <p className="font-medium">{nome}</p>
+          {e?.error && <p className="text-destructive">{e.error}</p>}
+          {(e?.tabelle ?? []).filter((t) => t.errore || t.nota).map((t) => (
+            <p key={t.tabella} className="text-muted-foreground"><span className="font-medium">{t.tabella}</span>: {t.errore ?? t.nota}</p>
+          ))}
+        </div>
+      ))}
+      <p className="border-t px-3 py-2 text-xs text-muted-foreground">
+        {unaInCorso && "Una prova può durare qualche minuto: si può lasciare la pagina, l'esito resta qui. "}
+        La prova non tocca i dati veri: ricrea le tabelle del file in uno schema a parte, le riempie, conta, e lo butta via. Il ripristino
+        reale vale solo per un'azienda già purgata e va fatto dal database, tutto o niente. Le aziende grandi si salvano «a blocchi»: la loro
+        prova rimette dentro un blocco alla volta e dura qualche minuto.
+      </p>
+    </Riquadro>
   );
 }

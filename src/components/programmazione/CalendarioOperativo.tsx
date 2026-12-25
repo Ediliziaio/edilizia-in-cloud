@@ -1,13 +1,11 @@
-import {inizioMese} from "./dateCalendario";
 import { useCruscottoProgrammazione } from "@/hooks/useCruscottoProgrammazione";
 import { oreCruscotto } from "@/lib/programmazione/cruscotto";
 import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import {
   avvisi,
-  spostaGiorno,
   type Giornata,
   type PersonaGiorno,
   type SquadraGiorno,
@@ -74,7 +72,7 @@ function Disponibilita({
             key={d.giorno}
             className={cn(
               "rounded-md border bg-white p-2 text-xs",
-              d.capacita === 0 && "text-amber-900",
+              d.capacita === 0 && "text-orange-900",
               d.capacita != null &&
                 (d.previste ?? 0) > d.capacita &&
                 "border-red-300 text-red-800",
@@ -98,6 +96,7 @@ function Disponibilita({
 }
 export function CalendarioOperativo(p: {
   modo: "settimana" | "mese";
+  postoNumeri?: HTMLElement | null;
   giorni: Lettura[];
   oggi: string;
   companyId: string | null;
@@ -121,8 +120,6 @@ export function CalendarioOperativo(p: {
   const mese = p.modo === "mese";
   const dal = p.giorni[0].giorno,
     al = p.giorni[p.giorni.length - 1].giorno;
-  const cambia = (n: number) =>
-    p.cambia(mese ? inizioMese(dal, n) : spostaGiorno(dal, n * 7));
   const nomi = new Map(
     p.persone.map((x) => [x.id, (x.nome + " " + x.cognome).trim()]),
   );
@@ -246,49 +243,29 @@ export function CalendarioOperativo(p: {
       })
     : breve(dal) + " – " + breve(al) + " " + al.slice(0, 4);
   const celle = "grid grid-cols-7 gap-1 sm:gap-2";
+  const scoperte = righe.filter(senza).length;
+  const numeri = (
+    <p className="text-xs text-slate-600">
+      {righe.length} attività salvate ·{" "}
+      <span className={cn(scoperte > 0 && "font-semibold text-orange-700")}>
+        {scoperte} da assegnare
+      </span>{" "}
+      · {new Set(righe.flatMap((r) => r.intervento.persone)).size} persone ·{" "}
+      {conflitti.size} attività sovrapposte nel periodo
+    </p>
+  );
   return (
     <section
-      className="min-w-0 space-y-3 rounded-2xl border bg-white p-2 sm:p-4"
+      className="min-w-0 space-y-2.5 rounded-2xl border bg-white p-2 sm:p-3"
       aria-label={mese ? "Calendario mensile" : "Calendario settimanale"}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Periodo precedente"
-            disabled={p.occupato}
-            onClick={() => cambia(-1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <h2 className="text-center font-semibold capitalize">
-            {intestazione}
-          </h2>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label="Periodo successivo"
-            disabled={p.occupato}
-            onClick={() => cambia(1)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-        <Button
-          variant="outline"
-          disabled={p.occupato}
-          onClick={() => p.cambia(p.oggi)}
-        >
-          <CalendarDays className="mr-2" />
-          Oggi
-        </Button>
-      </div>
+      {/* Periodo e «Oggi» stanno nella barra di vetro: qui restano solo i filtri. */}
       <div className="flex flex-wrap items-center gap-2 text-sm">
+        <h2 className="sr-only">{intestazione}</h2>
         {!mese && (
           <select
             aria-label="Righe della settimana"
-            className="min-h-11 rounded-lg border px-3"
+            className="h-9 rounded-lg border bg-card px-2.5 text-xs font-medium"
             value={vista}
             onChange={(e) => gruppo(e.target.value as typeof vista)}
           >
@@ -298,7 +275,7 @@ export function CalendarioOperativo(p: {
           </select>
         )}
         <input
-          className="min-h-11 min-w-0 flex-1 rounded-lg border px-3 max-sm:order-last max-sm:basis-full"
+          className="h-9 min-w-0 flex-1 rounded-lg border bg-card px-3 text-sm max-sm:order-last max-sm:basis-full"
           type="search"
           aria-label="Cerca nel calendario"
           placeholder="Cantiere, persona o squadra"
@@ -306,7 +283,7 @@ export function CalendarioOperativo(p: {
           onChange={(e) => cerca(e.target.value)}
         />
         <button
-          className="min-h-11 rounded-lg border px-3 aria-pressed:bg-amber-100"
+          className="h-9 rounded-lg border bg-card px-3 text-xs font-medium hover:bg-muted aria-pressed:border-orange-300 aria-pressed:bg-orange-50 aria-pressed:text-orange-800 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-200"
           aria-pressed={scoperti}
           onClick={() => filtra(!scoperti)}
         >
@@ -314,12 +291,12 @@ export function CalendarioOperativo(p: {
         </button>
       </div>
       <details
-        className="rounded-lg border px-3 text-sm"
+        className="text-xs text-slate-600"
         onToggle={(e) => {
           if (!e.currentTarget.open) vedi("");
         }}
       >
-        <summary className="cursor-pointer py-3 font-medium">
+        <summary className="w-fit cursor-pointer rounded px-1 font-medium hover:text-slate-900">
           Ore e disponibilità per persona
         </summary>
         <select
@@ -349,11 +326,7 @@ export function CalendarioOperativo(p: {
             />
           )}
       </details>
-      <p className="text-xs text-slate-600">
-        {righe.length} attività salvate · {righe.filter(senza).length} da
-        assegnare · {new Set(righe.flatMap((r) => r.intervento.persone)).size}{" "}
-        persone · {conflitti.size} attività sovrapposte nel periodo
-      </p>
+      {p.postoNumeri ? createPortal(numeri, p.postoNumeri) : numeri}
       {p.giorni.some((g) => g.errore) && (
         <p role="alert">
           Alcune giornate non sono disponibili. Ricarica prima di modificare.
@@ -387,13 +360,13 @@ export function CalendarioOperativo(p: {
                     : undefined
                 }
                 className={cn(
-                  "min-h-16 rounded-lg border p-1 text-center text-sm hover:border-blue-500 sm:min-h-24 sm:p-2 sm:text-left",
+                  "min-h-16 rounded-lg border p-1 text-center text-sm hover:border-orange-300 sm:min-h-[4.5rem] sm:p-2 sm:text-left",
                   mancanti
-                    ? "border-amber-300 bg-amber-50"
+                    ? "border-orange-300 bg-orange-50 dark:border-orange-500/40 dark:bg-orange-500/15"
                     : lista.length
                       ? "bg-blue-50"
                       : "bg-slate-50",
-                  g.giorno === p.oggi && "ring-2 ring-blue-600",
+                  g.giorno === p.oggi && "ring-2 ring-orange-400",
                 )}
                 aria-label={
                   breve(g.giorno) +
@@ -414,7 +387,7 @@ export function CalendarioOperativo(p: {
                   </span>
                 </span>
                 {!!mancanti && (
-                  <span className="block text-xs font-medium text-amber-900">
+                  <span className="block text-xs font-medium text-orange-800 dark:text-orange-200">
                     ! {mancanti}
                     <span className="hidden lg:inline"> da assegnare</span>
                   </span>
@@ -465,9 +438,9 @@ export function CalendarioOperativo(p: {
           ) : (
             <p className="text-xs text-slate-600">
               {p.modifica
-                ? "Tocca una scheda per spostare una persona o copiare il lavoro. Puoi anche trascinare la scheda su un altro giorno. "
+                ? "Tocca un lavoro per copiarlo o spostare una persona, trascinalo per cambiargli giorno. "
                 : ""}
-              Apri una data per vedere la giornata.
+              Tocca una data per aprirla.
             </p>
           )}
           <div className="space-y-2">
@@ -597,7 +570,7 @@ export function CalendarioOperativo(p: {
                                     conflitti.has(r.chiave)
                                       ? "border-rose-200 bg-rose-50 text-rose-900"
                                       : senza(r)
-                                        ? "border-amber-300 bg-amber-50 text-amber-900"
+                                        ? "border-orange-300 bg-orange-50 text-orange-900"
                                         : "border-blue-100 bg-blue-50 text-blue-900",
                                   )}
                                 >

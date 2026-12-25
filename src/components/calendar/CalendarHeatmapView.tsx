@@ -301,7 +301,7 @@ export function CalendarHeatmapView({
         </div>
       ) : rows.length ? (
         <div className="max-h-[65vh] overflow-auto">
-          <table className="w-full min-w-max text-left text-xs">
+          <table className="tabella-libera w-full min-w-max text-left text-xs">
             <caption className="sr-only">
               {mode === "team"
                 ? t("Cantieri assegnati a ogni squadra per giorno")

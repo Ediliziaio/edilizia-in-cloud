@@ -4,6 +4,8 @@
 // resta in vista con la protezione delle modifiche non salvate, sezioni nell'ordine in cui si cercano e parole di tutti i
 // giorni. Il salvataggio UNISCE le impostazioni operative a quelle già nel database (vedi unisciImpostazioniOperative).
 
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { CustomerCareQueue } from "@/components/whatsapp/CustomerCareDesk";
 import { CustomerCarePanel } from "@/components/whatsapp/CustomerCarePanel";
 import { careMode, type CareMode } from "../../../../shared/whatsapp/customerCare";
@@ -17,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, ArrowLeft, Loader2, RefreshCw, Save } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Loader2, Phone, RefreshCw, Save } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AvvisoSolaLettura } from "@/components/common/AvvisoSolaLettura";
 import { useSettingsDraftGuard } from "@/hooks/useSettingsDraftGuard";
@@ -68,6 +70,7 @@ function TitoloSezione({ children }: { children: string }) {
 
 export default function WANumberDetailPage() {
   const t = useT();
+  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { base: waBase, isAdminContext } = useWhatsAppBase();
@@ -166,7 +169,9 @@ export default function WANumberDetailPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6 max-w-3xl mx-auto">
+    <div className="space-y-6 max-md:space-y-3 md:p-6 max-w-3xl mx-auto">
+      {telefono ? <TestataScheda titolo={number.display_name ?? number.numero} icona={Phone}
+        sotto={<><Badge variant="outline">{t(PURPOSE_LABELS[purpose])}</Badge><span className="font-mono">{number.numero}</span></>} /> : <>
       <div className="flex items-center gap-3">
         <Button variant="ghost" size="sm" onClick={() => navigate(`${waBase}?tab=numeri`)}>
           <ArrowLeft className="mr-2 h-4 w-4" />
@@ -181,6 +186,7 @@ export default function WANumberDetailPage() {
           <span className="font-mono">{number.numero}</span>
         </p>
       </div>
+      </>}
 
       {!isAdmin && <AvvisoSolaLettura>{t(SOLO_AMMINISTRATORI_WA)}</AvvisoSolaLettura>}
 

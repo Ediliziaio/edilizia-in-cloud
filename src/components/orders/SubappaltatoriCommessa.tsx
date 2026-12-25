@@ -91,7 +91,9 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
   const [costoAperto, setCostoAperto] = useState<string | null>(null);
   const [ricerca, setRicerca] = useState("");
   // Sotto i 1536 px il conto (per i subappalti è sempre «Subappalti») parte spento: si riaccende da «Colonne».
-  const stretto = useIsMobile(1536);
+  // Da telefono «Colonne» non c'è: ci sono tutte, e la tabella si trascina.
+  const telefono = useIsMobile();
+  const stretto = useIsMobile(1536) && !telefono;
   const conta = (chiave: StatoSubappalto) => righe.filter((r) => statoDi(r).chiave === chiave).length;
   const visibili = filtro ? righe.filter((r) => statoDi(r).chiave === filtro) : righe;
   const totali = totaliSubappalti(righe);
@@ -197,7 +199,8 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
             barra={<>
               <CercaCosti valore={ricerca} onCambia={setRicerca} segnaposto={t("Cerca ditta o contratto")} />
               {/* Con una ditta sola i filtri non filtrano niente. */}
-              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro} onScegli={setFiltro} voci={filtri} />}
+              {righe.length > 1 && <FiltriPillola etichetta={t("Ditte per stato")} attivo={filtro ?? "tutte"} onScegli={(c) => setFiltro(c === "tutte" ? null : c as typeof filtro)}
+                voci={[{ chiave: "tutte", etichetta: t("Tutte"), valore: righe.length, sempre: true }, ...filtri]} />}
             </>}
             vuoto={<p role="status" className="commessa-empty text-sm text-muted-foreground">{t("Nessun risultato")}</p>}
             onRiga={apriRiga} colonne={inserisciDopo(colonne, "conto_costo", colonneExtra)} />

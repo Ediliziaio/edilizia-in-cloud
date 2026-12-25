@@ -1,4 +1,5 @@
 import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
+import { SenzaMenuPiatto } from "@/components/ui/menu-piatto";
 import * as React from "react";
 import * as PopoverPrimitive from "@radix-ui/react-popover";
 
@@ -8,13 +9,18 @@ const Popover = PopoverPrimitive.Root;
 
 const PopoverClose = PopoverPrimitive.Close;
 
-const PopoverTrigger = PopoverPrimitive.Trigger;
+// `data-riquadro`: il menu «⋯» del telefono sa che questa voce apre un riquadro agganciato a lei, e resta aperto.
+const PopoverTrigger = React.forwardRef<
+  React.ElementRef<typeof PopoverPrimitive.Trigger>,
+  React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Trigger>
+>((props, ref) => <PopoverPrimitive.Trigger ref={ref} data-riquadro="" {...props} />);
+PopoverTrigger.displayName = PopoverPrimitive.Trigger.displayName;
 
 const PopoverContent = React.forwardRef<
   React.ElementRef<typeof PopoverPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof PopoverPrimitive.Content>
 >(({ className, align = "center", sideOffset = 4, ...props }, ref) => (
-  <PopoverPrimitive.Portal><CommercialPortalConcealment>
+  <PopoverPrimitive.Portal><CommercialPortalConcealment><SenzaMenuPiatto>
     <PopoverPrimitive.Content
       ref={ref}
       align={align}
@@ -25,7 +31,7 @@ const PopoverContent = React.forwardRef<
       )}
       {...props}
     />
-  </CommercialPortalConcealment></PopoverPrimitive.Portal>
+  </SenzaMenuPiatto></CommercialPortalConcealment></PopoverPrimitive.Portal>
 ));
 PopoverContent.displayName = PopoverPrimitive.Content.displayName;
 

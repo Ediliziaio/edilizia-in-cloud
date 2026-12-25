@@ -14,6 +14,7 @@ import { DEFAULT_TASK_STATUS_DEFINITIONS as statuses } from "@/lib/taskStatuses"
 type Riga = Record<string, unknown> & { id: string; updated_at: string };
 const db = vi.hoisted(() => ({ tasks: new Map<string, Record<string, unknown>>(), rpc: [] as unknown[], registro: [] as string[] }));
 const avvisi = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "io" }, effectiveCompany: { id: "a" } }) }));
 vi.mock("sonner", () => ({ toast: avvisi }));
 vi.mock("@/lib/taskActivityLog", () => ({ logTaskActivity: async (voce: { description: string }) => { db.registro.push(voce.description); } }));
 vi.mock("@/integrations/supabase/client", () => {

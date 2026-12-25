@@ -179,7 +179,7 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
       <BarraSezione>
         <FiltriSezione modi radio etichetta={tr("Periodo")} scelto={periodo} onScegli={setPeriodo}
           voci={[{ valore: "commessa", nome: tr("Tutta la commessa") }, { valore: "mese", nome: tr("Un mese") }]} />
-        {periodo === "mese" && <Input aria-label={tr("Mese")} type="month" className="h-9 w-40" value={mese} max={oggi.slice(0, 7)} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && setMese(e.target.value)} />}
+        {periodo === "mese" && <Input aria-label={tr("Mese")} type="month" className="h-9 w-40 sm:h-8 md:text-[13px]" value={mese} max={oggi.slice(0, 7)} onChange={(e) => /^\d{4}-\d{2}$/.test(e.target.value) && setMese(e.target.value)} />}
       </BarraSezione>
 
       {c.error ? (
@@ -195,13 +195,13 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
               <table className="w-full min-w-[640px] text-sm">
                 <thead className="text-left text-xs text-muted-foreground">
                   <tr className="border-b">
-                    <th className="py-2 pr-2 font-medium">{tr("Persona")}</th>
-                    <th className="py-2 pr-2 text-right font-medium">{tr("Giorni")}</th>
-                    <th className="py-2 pr-2 text-right font-medium">{tr("Ore")}</th>
-                    <th className="py-2 pr-2 font-medium">{tr("Da dove")}</th>
-                    <th className="py-2 pr-2 text-right font-medium">{tr("Timbrate")}</th>
-                    <th className="py-2 pr-2 font-medium">{tr("Ultimo giorno")}</th>
-                    <th className="py-2" aria-label={tr("Azioni")} />
+                    <th className="whitespace-nowrap px-2 py-2 font-medium">{tr("Persona")}</th>
+                    <th className="whitespace-nowrap px-2 py-2 text-right font-medium">{tr("Giorni")}</th>
+                    <th className="whitespace-nowrap px-2 py-2 text-right font-medium">{tr("Ore")}</th>
+                    <th className="whitespace-nowrap px-2 py-2 font-medium">{tr("Da dove")}</th>
+                    <th className="whitespace-nowrap px-2 py-2 text-right font-medium">{tr("Timbrate")}</th>
+                    <th className="whitespace-nowrap px-2 py-2 font-medium">{tr("Ultimo giorno")}</th>
+                    <th className="px-2 py-2" aria-label={tr("Azioni")} />
                   </tr>
                 </thead>
                 <tbody>
@@ -210,26 +210,26 @@ export function OreEPersone({ orderId, inizioLavori }: { orderId: string; inizio
                     const giorni = (c.data?.lines ?? []).filter((l) => l.employeeId === r.employeeId).sort((x, y) => y.day.localeCompare(x.day));
                     return (
                       <Fragment key={r.employeeId}>
-                        <tr className="border-b align-top">
-                          <td className="py-2 pr-2">
+                        <tr className="border-b align-middle hover:bg-muted/40">
+                          <td className="whitespace-nowrap px-2 py-2">
                             <button type="button" className="flex items-center gap-1 text-left font-medium" aria-expanded={espansa} onClick={() => setAperta(espansa ? null : r.employeeId)}>
                               {espansa ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}{r.nome}
                             </button>
                           </td>
-                          <td className="py-2 pr-2 text-right tabular-nums">{r.giorni}</td>
-                          <td className="py-2 pr-2 text-right font-semibold tabular-nums">{ore(r.ore)}</td>
-                          <td className="py-2 pr-2 text-xs text-muted-foreground">
+                          <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">{r.giorni}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-right font-semibold tabular-nums">{ore(r.ore)}</td>
+                          <td className="whitespace-nowrap px-2 py-2 text-xs text-muted-foreground">
                             {[r.oreRapportino > 0 && tr("rapportini {ore}", { ore: ore(r.oreRapportino) }), r.oreUfficio > 0 && tr("ufficio {ore}", { ore: ore(r.oreUfficio) })].filter(Boolean).join(" · ") || "—"}
                             {r.oreInAttesa > 0 && <span className="ml-1 font-semibold text-orange-800 dark:text-orange-300">{tr("{ore} in attesa", { ore: ore(r.oreInAttesa) })}</span>}
                           </td>
-                          <td className={`py-2 pr-2 text-right tabular-nums ${daGuardare(r) ? "font-semibold text-orange-800 dark:text-orange-300" : ""}`}>
+                          <td className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${daGuardare(r) ? "font-semibold text-orange-800 dark:text-orange-300" : ""}`}>
                             {timbrate.isLoading ? "…" : ore(r.oreTimbrate)}
                           </td>
-                          <td className="py-2 pr-2 tabular-nums">{dataIt(r.ultimoGiorno)}</td>
-                          <td className="py-2 text-right">{c.canEdit && <Button size="sm" variant="ghost" onClick={() => setInserisci({ persone: [r.employeeId] })}>{tr("+ ore")}</Button>}</td>
+                          <td className="whitespace-nowrap px-2 py-2 tabular-nums">{dataIt(r.ultimoGiorno)}</td>
+                          <td className="px-2 py-1.5 text-right">{c.canEdit && <Button size="sm" variant="outline" onClick={() => setInserisci({ persone: [r.employeeId] })}>{tr("+ ore")}</Button>}</td>
                         </tr>
                         {espansa && (
-                          <tr className="border-b bg-slate-50/60">
+                          <tr className="border-b bg-muted/40">
                             <td colSpan={7} className="px-2 py-2">
                               {giorni.length === 0 ? <p className="text-xs text-muted-foreground">{tr("Ha timbrato ma non ha ore registrate in questo periodo.")}</p> : (
                                 <ul className="space-y-1">

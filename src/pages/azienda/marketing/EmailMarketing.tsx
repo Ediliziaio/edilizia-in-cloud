@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { PLATFORM_ADMIN_COMPANY_ID } from "@/lib/adminConstants";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useSubscriptionLimits } from "@/hooks/useSubscriptionLimits";
@@ -63,13 +64,16 @@ const EmailMarketing = () => {
 
   return (
     <div className="eic-workspace">
+      {isMobile ? (
+        <div className="mb-3"><TestataScheda titolo={t("Email Marketing")} icona={Mail} /></div>
+      ) : (
       <header className="mb-3 flex min-w-0 items-center gap-2.5">
         <span className="eic-workspace-icon eic-icona-pagina"><Mail aria-hidden="true" className="size-5" /></span>
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{t("Email Marketing")}</h1>
-          <p className="text-[11px] text-muted-foreground sm:hidden">{t("le campagne si creano da computer o tablet")}</p>
         </div>
       </header>
+      )}
 
       <Tabs key={effectiveCompany?.id} value={schedaVisibile} onValueChange={handleTabChange} className="space-y-3">
         {/* Telefono: Campagne e Statistiche; i modelli si preparano dal computer.
@@ -79,8 +83,9 @@ const EmailMarketing = () => {
             { id: "campagne", label: t("Campagne"), icon: Send, disabled: !domainGate.allowed },
             ...(isMobile ? [] : [{ id: "modelli", label: t("Modelli"), icon: FileText }]),
             { id: "statistiche", label: t("Statistiche"), icon: BarChart3 },
-          ]} />
+          ]} onCambia={handleTabChange} />
         </div>
+        {isMobile && <p className="text-xs text-muted-foreground">{t("le campagne si creano da computer o tablet")}</p>}
 
         <ApiHealthBanner filter={["email_marketing"]} />
 

@@ -65,8 +65,8 @@ export function AndamentoAI({dati,giorni,costi=false,apri}:{dati:Dati;giorni:num
     </div>
     <div className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-xs">
       <button className="font-medium text-primary" aria-expanded={espanso} onClick={()=>espandi(!espanso)}>{t(espanso?"Chiudi dettaglio":"Dettaglio operazioni")}</button>
-      <span className="mr-auto text-muted-foreground">{t("Una conversazione può generare più operazioni. I costi delle due viste possono sovrapporsi.")}</span>
-      <Button variant="outline" size="sm" onClick={()=>scaricaDatiAI("andamento-ai-"+dati.fine,[["Data","Categoria","Operazioni","Spesa EUR"],...corrente.map(r=>[r.data,nome,r.operazioni,r.spesa])])}>{t("CSV giornaliero")}</Button>
+      <span className="min-w-0 flex-1 basis-60 text-muted-foreground">{t("Una conversazione può generare più operazioni. I costi delle due viste possono sovrapporsi.")}</span>
+      <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={()=>scaricaDatiAI("andamento-ai-"+dati.fine,[["Data","Categoria","Operazioni","Spesa EUR"],...corrente.map(r=>[r.data,nome,r.operazioni,r.spesa])])}>{t("CSV giornaliero")}</Button>
     </div>
     {espanso && <div className="max-h-64 overflow-auto border-t px-4">
       <table className="w-full text-right tabular-nums"><thead className="sticky top-0 bg-card"><tr><th className="py-2 text-left">{nome}</th><th>{t("Operazioni")}</th><th>{t("Spesa")}</th></tr></thead>

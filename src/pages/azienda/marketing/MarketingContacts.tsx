@@ -1635,7 +1635,7 @@ export default function MarketingContacts() {
 
           {/* Telefono e tablet (sotto i 1024px): ricerca e bottone dei filtri su una riga, come le altre pagine. */}
           <CercaConFiltri
-            className="lg:hidden"
+            className="md:hidden"
             valore={searchInput}
             onCambia={(v) => { setSearchInput(v); setPage(1); }}
             segnaposto={t("Cerca contatti")}
@@ -1687,9 +1687,9 @@ export default function MarketingContacts() {
             )}
           </PannelloFiltri>
 
-          {filtriInCorso && <div className="px-1 lg:hidden">{filtriInCorso}</div>}
+          {filtriInCorso && <div className="px-1 md:hidden">{filtriInCorso}</div>}
 
-          <div className="max-lg:hidden">
+          <div className="max-md:hidden">
           <BarraElenco
             label={t("Filtri")}
             sotto={filtriInCorso || undefined}
@@ -1762,7 +1762,7 @@ export default function MarketingContacts() {
 
           {/* Telefono e tablet: righe. A 820px la tabella del computer andava
               a capo su tre righe per nome e tagliava le colonne. */}
-          <div className="lg:hidden flex flex-col gap-2">
+          <div className="md:hidden flex flex-col gap-2">
             {isLoading ? (
               <div className="divide-y overflow-hidden rounded-lg border bg-card">
                 {Array.from({ length: 10 }).map((_, i) => (
@@ -1832,7 +1832,7 @@ export default function MarketingContacts() {
           </div>
 
           {/* Desktop: table */}
-          <div className={cn("hidden transition-opacity lg:block", isPlaceholderData && "opacity-50")} aria-busy={isFetching}>
+          <div className={cn("hidden transition-opacity md:block", isPlaceholderData && "opacity-50")} aria-busy={isFetching}>
           {isLoading ? (
             <div className="divide-y rounded-lg border">
               {Array.from({ length: 8 }).map((_, i) => (

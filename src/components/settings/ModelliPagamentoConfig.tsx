@@ -1,4 +1,5 @@
 // src/components/settings/ModelliPagamentoConfig.tsx
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { UniformSelect } from "@/components/ui/uniform-select";
 import { useState, type ReactNode } from "react";
 import {
@@ -163,10 +164,12 @@ export default function ModelliPagamentoConfig({
           descrizione={t("Con la stella scegli quello con cui partono le commesse nuove. Le commesse già fatte non cambiano.")}
           azione={
             puoAgire ? (
-              <Button size="sm" onClick={() => setBozza(bozzaPagamentoVuota())}>
-                <Plus className="mr-1 h-4 w-4" />
-                {t("Nuovo modello")}
-              </Button>
+              <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaPagamentoVuota()) }}>
+                <Button size="sm" onClick={() => setBozza(bozzaPagamentoVuota())}>
+                  <Plus className="mr-1 h-4 w-4" />
+                  {t("Nuovo modello")}
+                </Button>
+              </NuovoInTestata>
             ) : undefined
           }
           evidenziata={evidenziata}

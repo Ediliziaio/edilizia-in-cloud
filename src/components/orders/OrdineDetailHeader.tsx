@@ -1,3 +1,4 @@
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import "./commessa-workspace.css";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -18,15 +19,32 @@ interface OrdineDetailHeaderProps {
   onModifica: () => void;
   /** Le altre voci (registro, PDF, duplica, elimina) stanno in «Altre azioni». */
   canEdit?: boolean;
-  /**
-   * Telefono (06/10/2026): le icone delle azioni rapide (attività, documenti,
-   * altro) accanto ai dati della commessa, invece di una fila a parte.
-   */
+  /** Telefono (24/12/2026): tutte le azioni rapide stanno nel «⋯» della testata, come nelle altre pagine. */
   azioniTelefono?: ReactNode;
+  /** Telefono: il «+» in fondo alla testata. Chi non può creare attività trova «Modifica». */
+  onNuovaAttivita?: () => void;
   /** Computer e tablet (23/12/2026): «Completa al 40 %» e le azioni rapide stanno qui, accanto a «Modifica»,
    *  invece di occupare una riga ciascuna sotto la testata. */
   completezza?: ReactNode;
   azioni?: ReactNode;
+}
+
+/**
+ * Da telefono codice, cliente e data stanno sotto la barra delle schede: nella testata la spingerebbero più in basso
+ * che nelle altre pagine.
+ */
+export function DatiCommessaTelefono({ orderCode, nomeCliente, referente, orderType, dataCreazione }: Pick<OrdineDetailHeaderProps, "orderCode" | "nomeCliente" | "referente" | "orderType" | "dataCreazione">) {
+  const t = useT();
+  const creata = new Date(dataCreazione);
+  return (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs text-muted-foreground">
+      <span className="font-mono font-semibold">{orderCode}</span>
+      {orderType === "appaltatore_lavoro" && <span className="inline-flex items-center gap-1 rounded-full bg-orange-100 px-2 font-semibold text-orange-800 dark:bg-orange-500/15 dark:text-orange-300"><HardHat className="h-3 w-3" aria-hidden="true" />{t("Lavoro per appaltatore")}</span>}
+      <span dir="auto" className="min-w-0 break-words font-medium text-foreground">{nomeCliente}</span>
+      {referente?.trim() && referente.trim() !== nomeCliente.trim() && <span>{t("Referente: {nome}", { nome: referente })}</span>}
+      {!Number.isNaN(creata.getTime()) && <span>{format(creata, "dd MMM yyyy", { locale: dateFnsCampo() })}</span>}
+    </p>
+  );
 }
 
 export function OrdineDetailHeader({
@@ -39,6 +57,7 @@ export function OrdineDetailHeader({
   onModifica,
   canEdit = true,
   azioniTelefono,
+  onNuovaAttivita,
   completezza,
   azioni,
 }: OrdineDetailHeaderProps) {
@@ -46,10 +65,15 @@ export function OrdineDetailHeader({
   const t = useT();
   const isAppaltatoreLavoro = orderType === "appaltatore_lavoro";
   const navigate = useNavigate();
+  if (isMobile) return (
+    <header className="commessa-detail-header pb-1">
+      <TestataScheda titolo={<span dir="auto">{descrizione || t("Commessa senza descrizione")}</span>} icona={ClipboardList} azioni={azioniTelefono}
+        nuovo={onNuovaAttivita ? { etichetta: t("Nuova attività"), onClick: onNuovaAttivita } : canEdit ? { etichetta: t("Modifica commessa"), icona: Pencil, onClick: onModifica } : undefined} />
+    </header>
+  );
   return (
     <header className="commessa-detail-header pb-1">
-      {/* Breadcrumb (mobile no: la freccia indietro dell'app c'è già, e il
-          codice sta nella riga sotto il titolo) */}
+      {/* Breadcrumb */}
       <div className="hidden sm:flex items-center gap-1 text-xs text-slate-500 mb-2 flex-wrap">
         <span
           className="cursor-pointer hover:text-orange-500 font-medium"
@@ -78,22 +102,19 @@ export function OrdineDetailHeader({
             <h1 dir="auto" className="commessa-heading-title">
               {descrizione || t("Commessa senza descrizione")}
             </h1>
-            {/* Da telefono codice e cliente dividono la riga con le icone: una fila in meno. */}
             <div className="mt-0.5 flex items-center gap-2">
               <p className="min-w-0 flex-1 break-words text-xs text-slate-500 sm:text-sm">
-                <span className="sm:hidden font-mono font-semibold text-slate-600">{orderCode} · </span>
-                <span className="max-sm:hidden">{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
+                <span>{(() => { try { return format(new Date(dataCreazione), "dd MMM yyyy", { locale: dateFnsCampo() }); } catch { return "—"; } })()} · </span>
                 <span dir="auto" className="font-medium text-slate-700">{nomeCliente}</span>
               </p>
-              {isMobile && azioniTelefono && <div className="flex shrink-0 items-center gap-1.5">{azioniTelefono}</div>}
             </div>
             {referente?.trim() && referente.trim() !== nomeCliente.trim() && <p className="mt-1 text-xs text-slate-500">{t("Referente: {nome}", { nome: referente })}</p>}
           </div>
         </div>
-        {!isMobile && <div className="commessa-page-actions">
+        <div className="commessa-page-actions">
           {completezza}
           {/* Modifica resta nella testata desktop, con i permessi esistenti. */}
-          {canEdit && !isMobile && (
+          {canEdit && (
             <Button
               variant="outline"
               size="sm"
@@ -106,7 +127,7 @@ export function OrdineDetailHeader({
             </Button>
           )}
           {azioni}
-        </div>}
+        </div>
       </div>
     </header>
   );

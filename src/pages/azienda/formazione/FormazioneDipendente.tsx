@@ -43,7 +43,8 @@ import { Progress } from "@/components/ui/progress";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
-import { RICERCA_BARRA } from "@/components/orders/TestataScheda";
+import { RICERCA_BARRA, TestataScheda } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   avanzamentoCorso,
   chiaveModuliSpuntati,
@@ -149,6 +150,7 @@ function ctaLabel(progress: number): string {
 
 export default function FormazioneDipendente() {
   const t = useT();
+  const telefono = useIsMobile();
   const { effectiveCompany, user } = useAuth();
   const companyId = effectiveCompany?.id ?? null;
   const userId = user?.id ?? null;
@@ -294,10 +296,11 @@ export default function FormazioneDipendente() {
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 max-sm:space-y-3">
+      {telefono && <TestataScheda titolo={t("La mia formazione")} icona={BookOpen} />}
       <header className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-bold max-sm:w-full max-sm:text-lg">{t("La mia formazione")}</h1>
+        {!telefono && <h1 className="mr-auto text-xl font-bold">{t("La mia formazione")}</h1>}
         {published.length > 0 && (
-          <div className={cn(RICERCA_BARRA, "max-sm:w-full")}>
+          <div className={cn(RICERCA_BARRA, "max-md:w-full")}>
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
             <Input
               value={search}

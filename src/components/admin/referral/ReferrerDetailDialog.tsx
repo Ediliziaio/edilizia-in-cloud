@@ -3,9 +3,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { formatCurrency, formatDateShort, formatDateTime } from "@/lib/formatters";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,6 +54,16 @@ function toValidTime(value: string | null | undefined) {
   if (!value) return 0;
   const time = new Date(value).getTime();
   return Number.isNaN(time) ? 0 : time;
+}
+
+function Dati({ voci }: { voci: [string, string | null | undefined][] }) {
+  return (
+    <dl className="space-y-1.5 text-xs">
+      {voci.map(([nome, valore]) => (
+        <div key={nome} className="flex justify-between gap-3"><dt className="shrink-0 text-muted-foreground">{nome}</dt><dd className="min-w-0 break-words text-right">{valore || "—"}</dd></div>
+      ))}
+    </dl>
+  );
 }
 
 export function ReferrerDetailDialog({
@@ -121,6 +134,8 @@ export function ReferrerDetailDialog({
 
   if (!referrer) return null;
 
+  const vuoto = (testo: string) => <p className="py-8 text-center text-sm text-muted-foreground">{testo}</p>;
+
   const payoutDetails = getReferralPayoutDetails(referrer.payout_details);
   const bankStatus = getBankVerificationStatus(payoutDetails);
   const contractStatus = getContractApprovalStatus(payoutDetails, referrer.has_accepted_terms);
@@ -131,42 +146,37 @@ export function ReferrerDetailDialog({
       date: event.created_at,
       title: `Evento: ${event.event_type}`,
       description: event.referral_code ? `Codice ${event.referral_code}` : "Evento referral",
-      tone: "secondary" as const,
     })),
     ...clicks.map((click) => ({
       id: `click-${click.id}`,
       date: click.created_at,
       title: click.converted ? "Click convertito" : "Click referral",
       description: [click.utm_source, click.utm_campaign, click.landing_page].filter(Boolean).join(" · ") || click.referral_code,
-      tone: click.converted ? "default" as const : "secondary" as const,
     })),
     ...referralCompanies.map((company) => ({
       id: `company-${company.id}`,
       date: company.referred_at,
       title: company.is_active ? "Azienda attiva attribuita" : "Azienda attribuita",
       description: company.company?.name || company.company_id,
-      tone: company.is_active ? "default" as const : "outline" as const,
     })),
     ...ledger.map((entry) => ({
       id: `ledger-${entry.id}`,
       date: entry.calculated_at,
       title: `Commissione ${entry.status || "calcolata"}`,
       description: `${entry.period_month}/${entry.period_year} · ${formatCurrency(Number(entry.commission_amount || 0))}`,
-      tone: entry.status === "paid" ? "default" as const : "outline" as const,
     })),
     ...payouts.map((payout) => ({
       id: `payout-${payout.id}`,
       date: payout.paid_at || payout.created_at,
       title: `Payout ${payout.status || "registrato"}`,
       description: formatCurrency(Number(payout.amount || 0)),
-      tone: payout.status === "paid" ? "default" as const : "outline" as const,
     })),
     ...fraudLogs.map((log) => ({
       id: `fraud-${log.id}`,
       date: log.detected_at,
       title: `Anomalia: ${log.fraud_type}`,
       description: "Verifica richiesta prima del payout",
-      tone: "destructive" as const,
+      critico: true,
     })),
   ]
     .sort((a, b) => toValidTime(b.date) - toValidTime(a.date))
@@ -185,110 +195,58 @@ export function ReferrerDetailDialog({
 
         <Tabs defaultValue="companies" className="mt-2">
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 md:grid-cols-5">
-            <TabsTrigger value="companies">Aziende Portate ({referralCompanies.length})</TabsTrigger>
-            <TabsTrigger value="payouts">Storico Pagamenti ({payouts.length})</TabsTrigger>
-            <TabsTrigger value="compliance">Compliance</TabsTrigger>
-            <TabsTrigger value="timeline">Timeline ({timeline.length})</TabsTrigger>
+            <TabsTrigger value="companies">Aziende portate ({referralCompanies.length})</TabsTrigger>
+            <TabsTrigger value="payouts">Pagamenti ({payouts.length})</TabsTrigger>
+            <TabsTrigger value="compliance">Conto e contratto</TabsTrigger>
+            <TabsTrigger value="timeline">Cronologia ({timeline.length})</TabsTrigger>
             <TabsTrigger value="ledger">Commissioni ({ledger.length})</TabsTrigger>
           </TabsList>
 
           <TabsContent value="companies">
-            {referralCompanies.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">Nessuna azienda portata</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Azienda</TableHead>
-                    <TableHead>Data</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead className="text-right">MRR</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {referralCompanies.map((rc) => (
-                    <TableRow key={rc.id}>
-                      <TableCell className="font-medium">{rc.company?.name || "—"}</TableCell>
-                      <TableCell>{formatDateShort(rc.referred_at)}</TableCell>
-                      <TableCell>
-                        <Badge variant={rc.is_active ? "default" : "secondary"}>
-                          {rc.is_active ? "Attiva" : "Inattiva"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {rc.plan ? formatCurrency(rc.plan.price_monthly) : "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            {referralCompanies.length === 0 ? vuoto("Nessuna azienda portata") : (
+              <Card className="overflow-hidden"><ElencoTabella nome="Aziende portate" righe={referralCompanies} chiave={(rc) => rc.id} colonne={[
+                { titolo: "Azienda", cella: (rc) => rc.company?.name || "—" },
+                { titolo: "Data", cella: (rc) => formatDateShort(rc.referred_at) },
+                { titolo: "Stato", telefono: "destra", cella: (rc) => <Stato tono={rc.is_active ? "buono" : "spento"}>{rc.is_active ? "Attiva" : "Inattiva"}</Stato> },
+                { titolo: "MRR", numero: true, cella: (rc) => (rc.plan ? formatCurrency(rc.plan.price_monthly) : "—") },
+              ]} /></Card>
             )}
           </TabsContent>
 
           <TabsContent value="payouts">
-            {payouts.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">Nessun pagamento registrato</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Importo</TableHead>
-                    <TableHead>Periodo</TableHead>
-                    <TableHead>Metodo</TableHead>
-                    <TableHead>Data</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {payouts.map((p) => {
-                    const method = p.payment_method || "-";
-                    return (
-                      <TableRow key={p.id}>
-                        <TableCell className="font-medium">{formatCurrency(p.amount)}</TableCell>
-                        <TableCell>
-                          {formatDateShort(p.period_start)} — {formatDateShort(p.period_end)}
-                        </TableCell>
-                        <TableCell>{methodLabels[method] || method}</TableCell>
-                        <TableCell>{formatDateShort(p.paid_at || p.created_at)}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+            {payouts.length === 0 ? vuoto("Nessun pagamento registrato") : (
+              <Card className="overflow-hidden"><ElencoTabella nome="Storico pagamenti" righe={payouts} chiave={(p) => p.id} colonne={[
+                { titolo: "Periodo", cella: (p) => `${formatDateShort(p.period_start)} — ${formatDateShort(p.period_end)}` },
+                { titolo: "Importo", numero: true, telefono: "destra", cella: (p) => formatCurrency(p.amount) },
+                { titolo: "Metodo", cella: (p) => methodLabels[p.payment_method || ""] || p.payment_method || "—" },
+                { titolo: "Data", cella: (p) => formatDateShort(p.paid_at || p.created_at) },
+              ]} /></Card>
             )}
           </TabsContent>
 
           <TabsContent value="compliance">
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-lg border p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">Verifica conto corrente</h3>
-                    <p className="text-sm text-muted-foreground">IBAN, intestatario e dati fiscali per payout.</p>
-                  </div>
-                  <Badge variant={bankStatus === "verified" ? "default" : bankStatus === "rejected" ? "destructive" : "secondary"}>
-                    {bankVerificationLabel(bankStatus)}
-                  </Badge>
-                </div>
-                <div className="mt-4 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">IBAN</span><span className="font-mono">{payoutDetails.iban || "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Intestatario</span><span>{payoutDetails.account_holder || "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Banca</span><span>{payoutDetails.bank || "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Codice fiscale</span><span>{payoutDetails.fiscal_code || "—"}</span></div>
-                </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Riquadro titolo="Verifica conto corrente" nota="IBAN, intestatario e dati fiscali per i pagamenti."
+                azioni={<Stato tono={bankStatus === "verified" ? "buono" : bankStatus === "rejected" ? "critico" : "attenzione"}>{bankVerificationLabel(bankStatus)}</Stato>}>
+                <Dati voci={[
+                  ["IBAN", payoutDetails.iban],
+                  ["Intestatario", payoutDetails.account_holder],
+                  ["Banca", payoutDetails.bank],
+                  ["Codice fiscale", payoutDetails.fiscal_code],
+                ]} />
                 {payoutDetails.bank_verification?.rejection_reason && (
-                  <p className="mt-3 rounded-md bg-destructive/10 p-2 text-sm text-destructive">{payoutDetails.bank_verification.rejection_reason}</p>
+                  <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{payoutDetails.bank_verification.rejection_reason}</p>
                 )}
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
-                    size="sm"
+                    size="sm" variant="outline" className={BOTTONE_SECONDARIO}
                     onClick={() => complianceMutation.mutate({ target: "bank", status: "verified" })}
                     disabled={complianceMutation.isPending || !payoutDetails.iban || !payoutDetails.account_holder}
                   >
                     Approva conto
                   </Button>
                   <Button
-                    size="sm"
-                    variant="outline"
+                    size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "text-destructive")}
                     onClick={() => {
                       const reason = window.prompt("Motivo respingimento conto:");
                       if (reason?.trim()) complianceMutation.mutate({ target: "bank", status: "rejected", reason });
@@ -298,38 +256,29 @@ export function ReferrerDetailDialog({
                     Respingi
                   </Button>
                 </div>
-              </div>
+              </Riquadro>
 
-              <div className="rounded-lg border p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-semibold">Contratto partner</h3>
-                    <p className="text-sm text-muted-foreground">Firma digitale e approvazione legale.</p>
-                  </div>
-                  <Badge variant={contractStatus === "approved" ? "default" : contractStatus === "rejected" ? "destructive" : "secondary"}>
-                    {contractApprovalLabel(contractStatus)}
-                  </Badge>
-                </div>
-                <div className="mt-4 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Firmatario</span><span>{payoutDetails.contract?.signed_name || "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Versione</span><span>{payoutDetails.contract?.version || "—"}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">Firmato il</span><span>{formatDateTime(payoutDetails.contract?.signed_at || "")}</span></div>
-                  <div className="flex justify-between gap-3"><span className="text-muted-foreground">IP firma</span><span>{payoutDetails.contract?.ip_address || "—"}</span></div>
-                </div>
+              <Riquadro titolo="Contratto partner" nota="Firma digitale e approvazione legale."
+                azioni={<Stato tono={contractStatus === "approved" ? "buono" : contractStatus === "rejected" ? "critico" : "attenzione"}>{contractApprovalLabel(contractStatus)}</Stato>}>
+                <Dati voci={[
+                  ["Firmatario", payoutDetails.contract?.signed_name],
+                  ["Versione", payoutDetails.contract?.version],
+                  ["Firmato il", formatDateTime(payoutDetails.contract?.signed_at || "")],
+                  ["IP firma", payoutDetails.contract?.ip_address],
+                ]} />
                 {payoutDetails.contract?.rejection_reason && (
-                  <p className="mt-3 rounded-md bg-destructive/10 p-2 text-sm text-destructive">{payoutDetails.contract.rejection_reason}</p>
+                  <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{payoutDetails.contract.rejection_reason}</p>
                 )}
-                <div className="mt-4 flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Button
-                    size="sm"
+                    size="sm" variant="outline" className={BOTTONE_SECONDARIO}
                     onClick={() => complianceMutation.mutate({ target: "contract", status: "approved" })}
                     disabled={complianceMutation.isPending || contractStatus === "missing"}
                   >
                     Approva contratto
                   </Button>
                   <Button
-                    size="sm"
-                    variant="outline"
+                    size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "text-destructive")}
                     onClick={() => {
                       const reason = window.prompt("Motivo respingimento contratto:");
                       if (reason?.trim()) complianceMutation.mutate({ target: "contract", status: "rejected", reason });
@@ -339,61 +288,29 @@ export function ReferrerDetailDialog({
                     Respingi
                   </Button>
                 </div>
-              </div>
+              </Riquadro>
             </div>
           </TabsContent>
 
           <TabsContent value="timeline">
-            {timeline.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">Nessun evento disponibile</div>
-            ) : (
-              <div className="space-y-3 py-2">
-                {timeline.map((item) => (
-                  <div key={item.id} className="flex gap-3 rounded-lg border p-3">
-                    <div className="mt-1 h-2.5 w-2.5 rounded-full bg-primary" />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-sm font-medium">{item.title}</p>
-                        <Badge variant={item.tone}>{formatDateTime(item.date || "")}</Badge>
-                      </div>
-                      <p className="mt-1 break-words text-xs text-muted-foreground">{item.description}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
+            {timeline.length === 0 ? vuoto("Nessun evento disponibile") : (
+              <Card className="overflow-hidden"><ElencoTabella nome="Cronologia" righe={timeline} chiave={(v) => v.id} colonne={[
+                { titolo: "Evento", cella: (v) => <span className={cn("critico" in v && "text-destructive")}>{v.title}</span> },
+                { titolo: "Dettaglio", telefono: "intera", classe: "max-w-xs truncate", suggerimento: (v) => v.description, cella: (v) => <span className="text-muted-foreground">{v.description}</span> },
+                { titolo: "Quando", cella: (v) => formatDateTime(v.date || "") },
+              ]} /></Card>
             )}
           </TabsContent>
 
           <TabsContent value="ledger">
-            {ledger.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground">Nessuna commissione a ledger</div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Periodo</TableHead>
-                    <TableHead>Piano</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Stato</TableHead>
-                    <TableHead className="text-right">Importo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {ledger.map((entry) => (
-                    <TableRow key={entry.id}>
-                      <TableCell>{entry.period_month}/{entry.period_year}</TableCell>
-                      <TableCell>{entry.subscription_plan_name || "—"}</TableCell>
-                      <TableCell>{entry.commission_type || "—"}</TableCell>
-                      <TableCell>
-                        <Badge variant={entry.status === "paid" ? "default" : "outline"}>
-                          {entry.status || "calcolata"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">{formatCurrency(Number(entry.commission_amount || 0))}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            {ledger.length === 0 ? vuoto("Nessuna commissione registrata") : (
+              <Card className="overflow-hidden"><ElencoTabella nome="Commissioni" righe={ledger} chiave={(v) => v.id} colonne={[
+                { titolo: "Periodo", cella: (v) => `${v.period_month}/${v.period_year}` },
+                { titolo: "Piano", cella: (v) => v.subscription_plan_name || "—" },
+                { titolo: "Tipo", cella: (v) => v.commission_type || "—" },
+                { titolo: "Stato", telefono: "destra", cella: (v) => <Stato tono={v.status === "paid" ? "buono" : "neutro"}>{v.status || "calcolata"}</Stato> },
+                { titolo: "Importo", numero: true, cella: (v) => formatCurrency(Number(v.commission_amount || 0)) },
+              ]} /></Card>
             )}
           </TabsContent>
         </Tabs>

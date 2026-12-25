@@ -116,7 +116,8 @@ Deno.serve(async (req) => {
     });
 
     if (!delivery.ok) return errorResponse("Email non inviata: verifica il servizio email e riprova",502,corsH);
-    return jsonResponse({ success: true, token: firmaToken, email_inviata_a: customerEmail },200,corsH);
+    // Il link apre il documento col prezzo, e a inviarlo può essere chi gli importi non li vede: parte solo nell'email (24/12/2026).
+    return jsonResponse({ success: true, email_inviata_a: customerEmail },200,corsH);
   } catch (err: any) {
     if (err instanceof Response) return err;
     console.error("[invia-odv]", err);

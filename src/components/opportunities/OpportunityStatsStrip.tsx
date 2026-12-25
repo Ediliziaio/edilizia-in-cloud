@@ -132,6 +132,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
             <div className="min-w-0 text-left">
               <p className="text-sm font-bold leading-tight text-foreground truncate">
                 {fmt(value, isCurrency)}
+                {winRateHint && <span className="ml-1 text-[10px] font-medium text-green-700 sm:hidden dark:text-green-400">{winRateHint}</span>}
               </p>
               {/* Le note («senza stima», percentuale di vinte) sulla riga dell'etichetta: prima erano una
                   terza riga e alzavano tutti i riquadri a 49px (25/11/2026). */}
@@ -141,7 +142,7 @@ export function OpportunityStatsStrip({ riepilogo, filtroAttivo, onFiltro, stati
                   <span className="text-amber-600 dark:text-amber-400"> · {t("{n} senza stima", { n: stats.unscored ?? 0 })}</span>
                 )}
                 {winRateHint && (
-                  <span className="text-green-600 dark:text-green-400"> · {winRateHint}</span>
+                  <span className="text-green-600 max-sm:hidden dark:text-green-400"> · {winRateHint}</span>
                 )}
               </p>
             </div>

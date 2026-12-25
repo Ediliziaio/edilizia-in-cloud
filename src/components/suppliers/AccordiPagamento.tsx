@@ -104,7 +104,7 @@ function Ridatazione({
 
   if (!aperta)
     return (
-      <Button size="sm" variant="outline" onClick={() => setAperta(true)}>
+      <Button size="sm" variant="outline" className="max-sm:h-auto max-sm:min-h-8 max-sm:max-w-full max-sm:whitespace-normal max-sm:py-1 max-sm:text-left" onClick={() => setAperta(true)}>
         <CalendarClock className="mr-1.5 h-4 w-4" />
         Rate senza scadenza: vedi cosa cambierebbe
       </Button>

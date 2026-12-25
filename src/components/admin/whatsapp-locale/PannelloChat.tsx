@@ -13,7 +13,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -160,7 +159,7 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
   const chiusa = stato === "chiusa";
 
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-3">
+    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3">
       {/* Chi e' — prima di rispondere serve sapere con chi si parla */}
       {ctx?.contatto && (
         <div className="space-y-1.5 rounded-md border p-2.5">
@@ -178,16 +177,12 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
             </p>
           )}
           {ctx.contatto.optout_whatsapp && (
-            <Badge variant="destructive" className="gap-1 text-[10px]">
-              <Ban className="h-3 w-3" /> Ha chiesto di non essere ricontattato
-            </Badge>
+            <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+              <Ban className="h-3 w-3 shrink-0" /> Ha chiesto di non essere ricontattato
+            </p>
           )}
           {(ctx.contatto.tags ?? []).length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {(ctx.contatto.tags ?? []).slice(0, 4).map((t) => (
-                <Badge key={t} variant="outline" className="text-[10px]">{t}</Badge>
-              ))}
-            </div>
+            <p className="text-xs text-muted-foreground">{(ctx.contatto.tags ?? []).slice(0, 4).join(", ")}</p>
           )}
           <Button asChild size="sm" variant="ghost" className="h-6 w-full justify-start px-1 text-xs">
             <Link to={`/admin/marketing/contatti/${ctx.contatto.id}`}>
@@ -201,13 +196,13 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
           non e' come rispondere a chi ha scritto per primo. */}
       {(ctx?.campagne?.length ?? 0) > 0 && (
         <div className="space-y-1.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
             <Megaphone className="h-3 w-3" /> Contattato da campagna
           </p>
           {ctx!.campagne.slice(0, 3).map((c, i) => (
             <div key={i} className="rounded-md border bg-muted/40 px-2 py-1.5 text-xs">
               <p className="truncate font-medium">{c.nome}</p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 {c.risposto_at ? "ha risposto" : c.primo_inviato_at ? "contattato, senza risposta" : "in coda"}
               </p>
             </div>
@@ -217,7 +212,7 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
 
       {/* Opportunita': il motivo per cui questa conversazione esiste */}
       <div className="space-y-1.5">
-        <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
           <Target className="h-3 w-3" /> Opportunità
         </p>
         {(ctx?.opportunita?.length ?? 0) === 0 ? (
@@ -229,7 +224,7 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
                 <span className="truncate font-medium">{o.name}</span>
                 {o.value ? <span className="shrink-0 tabular-nums">{EURO.format(o.value)}</span> : null}
               </span>
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-[11px] text-muted-foreground">
                 {o.stage || o.status}
                 {o.expected_close_date && ` · chiusura ${new Date(o.expected_close_date).toLocaleDateString("it-IT")}`}
               </span>
@@ -240,12 +235,12 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
 
       {/* Stato */}
       <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Stato</p>
+        <p className="text-[11px] font-medium text-muted-foreground">Stato</p>
         {chiusa ? (
           <div className="space-y-2">
-            <Badge variant="secondary" className="gap-1">
+            <p className="flex items-center gap-1 text-xs">
               <CheckCircle2 className="h-3 w-3" /> Conversazione chiusa
-            </Badge>
+            </p>
             <Button size="sm" variant="outline" className="w-full" disabled={salvaStato.isPending}
               onClick={() => salvaStato.mutate({ stato: "aperta", chiusa_at: null, chiusa_da: null })}>
               <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Riapri
@@ -262,7 +257,7 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
 
       {/* Assegnazione */}
       <div className="space-y-2">
-        <p className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">Chi la segue</p>
+        <p className="text-[11px] font-medium text-muted-foreground">Chi la segue</p>
         <Select
           value={assegnatoA ?? "nessuno"}
           onValueChange={(v) => salvaStato.mutate({ assegnato_a: v === "nessuno" ? null : v })}
@@ -285,10 +280,10 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
 
       {/* Note interne */}
       <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <p className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
           <StickyNote className="h-3 w-3" /> Note interne
         </p>
-        <p className="text-[10px] text-muted-foreground">Non vengono mai inviate al contatto.</p>
+        <p className="text-[11px] text-muted-foreground">Non vengono mai inviate al contatto.</p>
         <Textarea
           value={nuovaNota}
           onChange={(e) => setNuovaNota(e.target.value.slice(0, 2000))}
@@ -296,7 +291,7 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
           rows={2}
           className="resize-none text-xs"
         />
-        <Button size="sm" className="h-7 text-xs" disabled={!nuovaNota.trim() || aggiungiNota.isPending}
+        <Button size="sm" variant="outline" className="h-7 text-xs" disabled={!nuovaNota.trim() || aggiungiNota.isPending}
           onClick={() => aggiungiNota.mutate()}>
           {aggiungiNota.isPending ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
           Aggiungi nota
@@ -308,9 +303,9 @@ export default function PannelloChat({ chatId, stato, assegnatoA, onCambiato }: 
             <p className="text-xs text-muted-foreground">Nessuna nota.</p>
           ) : (
             note.map((n) => (
-              <div key={n.id} className="rounded-md border bg-amber-50 px-2.5 py-2 text-xs dark:bg-amber-950/30">
+              <div key={n.id} className="rounded-md border bg-muted/40 px-2.5 py-2 text-xs">
                 <p className="whitespace-pre-wrap break-words">{n.testo}</p>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   {[n.profiles?.first_name, n.profiles?.last_name].filter(Boolean).join(" ") || "—"} · {quando(n.created_at)}
                 </p>
               </div>
