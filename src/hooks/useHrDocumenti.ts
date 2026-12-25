@@ -36,29 +36,36 @@ export function useHrDocumenti(profiloId: string | null | undefined,includiArchi
   });
 }
 
+interface QuadroDocumenti { conteggi: Map<string, { scaduti: number; inScadenza: number }>; tipi: Map<string, Set<string>> }
+const soloConteggi = (q: QuadroDocumenti) => q.conteggi, soloTipi = (q: QuadroDocumenti) => q.tipi;
 /** Conteggi scadenze (scaduti / in scadenza) per profilo, per tutta l'azienda → badge lista. */
-export function useHrScadenzeCounts() {
+export const useHrScadenzeCounts = () => useQuadroDocumenti(soloConteggi);
+/** Che documenti ha ogni persona, dalla stessa lettura dei conteggi: serve a dire chi non ne ha uno obbligatorio. */
+export const useHrTipiDocumento = () => useQuadroDocumenti(soloTipi);
+function useQuadroDocumenti<T>(select: (q: QuadroDocumenti) => T) {
   const companyId = useEffectiveCompanyId();
   return useQuery({
     queryKey: ["hr-scadenze-counts", companyId],
     enabled: !!companyId,
-    queryFn: async ({ signal }) => {
+    select,
+    queryFn: async ({ signal }): Promise<QuadroDocumenti> => {
       const data = await readAllPages((from, to) => supabase
         .from("hr_documenti")
         .select("id, hr_profilo_id, categoria, titolo, data_scadenza, alert_giorni_prima")
-        .eq("company_id", companyId!)
-        .not("data_scadenza", "is", null).order("id").range(from, to).abortSignal(signal));
+        .eq("company_id", companyId!).order("id").range(from, to).abortSignal(signal));
       const map = new Map<string, { scaduti: number; inScadenza: number }>();
       const merged=unisciDocumenti((data??[]) as unknown as HrDocumento[],await leggiRegistroDocumentiAzienda(companyId!));
       const stati = statiDocumenti(merged);
+      const tipi = new Map<string, Set<string>>();
       for (const d of merged) {
+        tipi.set(d.hr_profilo_id, (tipi.get(d.hr_profilo_id) ?? new Set<string>()).add(d.categoria));
         const stato = stati.get(d.id)!.stato;
         if (stato !== "scaduto" && stato !== "in_scadenza") continue;
         const cur = map.get(d.hr_profilo_id) ?? { scaduti: 0, inScadenza: 0 };
         if (stato === "scaduto") cur.scaduti++; else cur.inScadenza++;
         map.set(d.hr_profilo_id, cur);
       }
-      return map;
+      return { conteggi: map, tipi };
     },
     staleTime: 2 * 60 * 1000,
   });

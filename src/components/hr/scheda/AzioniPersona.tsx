@@ -20,6 +20,7 @@ import { datiDaCodiceFiscale, pulisciProfilo, TIPI_CONTRATTO } from "@/lib/perso
 import { profiloAttivoAllaData } from "@/lib/personale/statoContratto";
 import { codiceFiscaleValido } from "@/lib/preventivatore/datiFiscaliCliente";
 import type { HrProfilo } from "@/types/hr";
+import type { HrDocumentoCategoria } from "@/types/hrDocumenti";
 import { Campo, GrigliaCampi } from "./CampiScheda";
 import { DocumentiNuovaPersona } from "./DocumentiNuovaPersona";
 
@@ -98,7 +99,7 @@ export function CompilaMancantiDialog({ p, tutti, mancanti, onClose }: { p: HrPr
   );
 }
 
-export function CaricaDocumentiDialog({ p, onClose }: { p: HrProfilo; onClose: () => void }) {
+export function CaricaDocumentiDialog({ p, proposta, onClose }: { p: HrProfilo; proposta?: HrDocumentoCategoria; onClose: () => void }) {
   const t = useT();
   const qc = useQueryClient();
   const [documenti, setDocumenti] = useState<DocumentoDaCaricare[]>([]);
@@ -121,7 +122,7 @@ export function CaricaDocumentiDialog({ p, onClose }: { p: HrProfilo; onClose: (
           <DialogTitle>{t("Carica documenti")}</DialogTitle>
           <DialogDescription>{`${p.nome ?? ""} ${p.cognome ?? ""}`.trim()}</DialogDescription>
         </DialogHeader>
-        <fieldset disabled={invio} className="min-w-0"><DocumentiNuovaPersona documenti={documenti} onCambia={setDocumenti} /></fieldset>
+        <fieldset disabled={invio} className="min-w-0"><DocumentiNuovaPersona proposta={proposta} documenti={documenti} onCambia={setDocumenti} /></fieldset>
         <DialogFooter className="gap-2 sm:space-x-0">
           <Button type="button" variant="outline" disabled={invio} onClick={onClose}>{t("Annulla")}</Button>
           <Button type="button" disabled={invio || !documenti.length} onClick={() => void carica()}>{invio ? t("Salvataggio...") : t("Salva")}</Button>

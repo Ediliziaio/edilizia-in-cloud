@@ -212,7 +212,7 @@ describe("chi nell'app nomina il bucket hr-documenti", () => {
       "src/pages/azienda/personale/tabs/TabCandidati.tsx",
     ]);
     const pagina = leggi("src/pages/azienda/personale/PersonaPage.tsx");
-    expect(pagina).toContain('onCarica={puoModificare ? () => setFinestra("carica") : undefined}');
+    expect(pagina).toContain('onCarica={puoModificare ? () => setFinestra({ carica: null }) : undefined}');
     expect(pagina).toContain("onApriFile={onCarica ? (id) => void apriFile(id) : undefined}");
     expect(pagina.match(/getHrFileUrl\(/g)).toHaveLength(1);
     // L'importatore dei contratti si apre solo a chi può modificare le persone, e il database lo chiede comunque.

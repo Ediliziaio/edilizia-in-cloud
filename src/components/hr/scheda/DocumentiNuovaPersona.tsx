@@ -14,14 +14,15 @@ import { cn } from "@/lib/utils";
 import { CATEGORIA_DOC, type HrDocumentoCategoria } from "@/types/hrDocumenti";
 import { SezioneScheda } from "./CampiScheda";
 
-export function DocumentiNuovaPersona({ documenti, onCambia }: { documenti: DocumentoDaCaricare[]; onCambia: Dispatch<SetStateAction<DocumentoDaCaricare[]>> }) {
+export function DocumentiNuovaPersona({ documenti, onCambia, proposta }: { /** Il tipo da dare ai file di cui il nome non dice niente. */ proposta?: HrDocumentoCategoria; documenti: DocumentoDaCaricare[]; onCambia: Dispatch<SetStateAction<DocumentoDaCaricare[]>> }) {
   const t = useT();
   const scelta = useRef<HTMLInputElement>(null);
   const [sopra, setSopra] = useState(false);
+  const tipoDi = (nome: string) => { const c = categoriaDalNome(nome); return c === "altro" && proposta ? proposta : c; };
   const aggiungi = async (files: File[]) => {
     const nuovi: DocumentoDaCaricare[] = [];
     for (const f of files) {
-      try { const file = preparaFilePersonale(f, true); await verificaLeggibilitaPersonale(file); nuovi.push({ id: crypto.randomUUID(), file, categoria: categoriaDalNome(file.name), data_scadenza: "" }); }
+      try { const file = preparaFilePersonale(f, true); await verificaLeggibilitaPersonale(file); nuovi.push({ id: crypto.randomUUID(), file, categoria: tipoDi(file.name), data_scadenza: "" }); }
       catch (e) { toast.error(`${f.name}: ${messaggioErrore(e, t("Errore"))}`); }
     }
     if (nuovi.length) onCambia((prima) => [...prima, ...nuovi]);

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PersonaPage from "@/pages/azienda/personale/PersonaPage";
 
 const TUTTO = { isAdmin: true, isLoading: false, solaLettura: false, canViewPersone: true, canEditPersone: true, canViewOperai: true, canViewOrders: true, canViewMezzi: true, canViewBilling: true, canViewCosts: true };
-const m = vi.hoisted(() => ({ p: {} as Record<string, unknown>, scheda: vi.fn(), operaio: vi.fn(), salva: vi.fn(), apri: vi.fn(), carica: vi.fn(), nuova: vi.fn(), registra: vi.fn(), richiesti: [] as string[], richieste: [] as unknown[] }));
+const m = vi.hoisted(() => ({ p: {} as Record<string, unknown>, scheda: vi.fn(), operaio: vi.fn(), salva: vi.fn(), apri: vi.fn(), carica: vi.fn(), nuova: vi.fn(), registra: vi.fn(), stampa: vi.fn(), richiesti: [] as string[], richieste: [] as unknown[] }));
 const persona = (id: string, nome: string, altro: Record<string, unknown> = {}) => ({ id, company_id: "az", nome, cognome: "Bianchi", attivo: true, tipo_contratto: "indeterminato", mansione: "Impiegata", reparto: "Ufficio", ...altro });
 const PERSONE = [
   persona("a", "Anna", { responsabile_id: "b", iban: "IT60X0542811101000000123456", email_privata: "anna@casa.invalid", codice_fiscale: "BNCNNA80A41H501X", ore_settimanali: 40 }),
@@ -17,9 +17,11 @@ vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: PERS
 vi.mock("@/hooks/useRichieste", () => ({ useRichieste: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/lib/campo/apriDocumento", () => ({ apriDocumentoDopoAttesa: m.apri }));
 vi.mock("@/lib/personale/documentiNuovaPersona", () => ({ caricaDocumentiPersona: m.carica }));
-vi.mock("@/components/hr/scheda/DocumentiNuovaPersona", () => ({ DocumentiNuovaPersona: ({ onCambia }: { onCambia: (d: unknown[]) => void }) => <button type="button" onClick={() => onCambia([{ id: "x", file: new File(["a"], "patente.pdf"), categoria: "patente", data_scadenza: "" }])}>scegli</button> }));
+vi.mock("@/components/hr/scheda/DocumentiNuovaPersona", () => ({ DocumentiNuovaPersona: ({ onCambia, proposta }: { onCambia: (d: unknown[]) => void; proposta?: string }) => <button data-proposta={proposta} type="button" onClick={() => onCambia([{ id: "x", file: new File(["a"], "patente.pdf"), categoria: "patente", data_scadenza: "" }])}>scegli</button> }));
 vi.mock("@/components/personale/richieste/NuovaRichiestaDialog", () => ({ NuovaRichiestaDialog: (props: Record<string, unknown>) => { m.nuova(props); return <p>finestra assenza</p>; } }));
 vi.mock("@/components/personale/RegistraPresenzaDialog", () => ({ RegistraPresenzaDialog: (props: Record<string, unknown>) => { m.registra(props); return <p>finestra presenza</p>; } }));
+vi.mock("@/components/hr/scheda/StoriaPersona", () => ({ StoriaPersona: ({ vede }: { vede: { costi: boolean } }) => <p>storia {vede.costi ? "con" : "senza"} costi</p> }));
+vi.mock("@/lib/personale/scaricaSchedaPersona", () => ({ scaricaSchedaPersona: m.stampa }));
 vi.mock("@/hooks/useAttesiOggi", () => ({ useAttesiOggi: () => ({ persone: [] as unknown[] }) }));
 vi.mock("@/hooks/useDatiRichiesti", () => ({ useDatiRichiesti: () => ({ richiesti: m.richiesti }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
@@ -35,8 +37,8 @@ vi.mock("@/components/manodopera/CalendarioPresenze", () => ({ CalendarioPresenz
 vi.mock("@/components/manodopera/LinkAccessoDialog", () => ({ LinkAccessoDialog: (): null => null }));
 vi.mock("@/components/manodopera/PeriodiOperaio", () => ({ PeriodiOperaio: (): null => null }));
 
-const monta = (id = "a") => render(
-  <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/azienda/personale/persone/${id}`]}>
+const monta = (id = "a", state?: unknown) => render(
+  <QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[{ pathname: `/azienda/personale/persone/${id}`, state }]}>
     <Routes><Route path="/azienda/personale/persone/:id" element={<PersonaPage />} /></Routes>
   </MemoryRouter></QueryClientProvider>);
 
@@ -64,7 +66,7 @@ describe("la pagina di una persona", () => {
   it("chi guarda soltanto non riceve dati privati, saldi, cedolini né costi", () => {
     m.p = { ...TUTTO, isAdmin: false, canEditPersone: false, canViewOperai: false, canViewBilling: false, canViewCosts: false, canViewMezzi: false };
     monta();
-    for (const x of ["saldi ferie", "cedolini", "anna@casa.invalid", "•••• 3456", "BNCNNA80A41H501X", "Costo orario", "Modifica", "Apri", "Carica", "Nuova assenza", "correggi", "Da sistemare:"]) expect(screen.queryByText(x)).toBeNull();
+    for (const x of ["saldi ferie", "cedolini", "anna@casa.invalid", "•••• 3456", "BNCNNA80A41H501X", "Costo orario", "Modifica", "Apri", "Carica", "Nuova assenza", "correggi", "Da sistemare:", "Scheda PDF", "storia con costi", "storia senza costi"]) expect(screen.queryByText(x)).toBeNull();
     expect(screen.getByText("presenze ufficio")).toBeInTheDocument();
     expect(m.scheda).not.toHaveBeenCalled();
     // Il documento si legge ma il file non si apre.
@@ -121,6 +123,35 @@ describe("la pagina di una persona", () => {
     expect(screen.getByRole("button", { name: "Persona precedente" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Persona successiva" }));
     expect(screen.getByRole("heading", { name: "Luca Bianchi" })).toBeInTheDocument();
+  });
+
+  it("dall'elenco filtrato le frecce restano dentro il filtro", () => {
+    monta("b", { daElenco: true, fila: ["b"] });
+    expect(screen.queryByRole("button", { name: "Persona successiva" })).toBeNull();
+    cleanup();
+    monta("b", { daElenco: true, fila: ["b", "a"] });
+    fireEvent.click(screen.getByRole("button", { name: "Persona successiva" }));
+    expect(screen.getByRole("heading", { name: "Anna Bianchi" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Persona successiva" })).toBeDisabled();
+  });
+
+  it("un documento obbligatorio mai caricato si dice in alto e si carica da lì", () => {
+    m.richiesti = ["doc:documento_identita", "doc:contratto", "doc:durc"];
+    monta();
+    // Il DURC si chiede solo a chi ha partita IVA.
+    expect(screen.queryByRole("button", { name: "Carica: DURC" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Carica: Contratto" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Carica: Documento d'identità" }));
+    expect(screen.getByRole("button", { name: "scegli" })).toHaveAttribute("data-proposta", "documento_identita");
+  });
+
+  it("la scheda si stampa con l'elenco di ciò che manca; i costi nella storia solo a chi li vede", async () => {
+    m.richiesti = ["doc:contratto"];
+    m.p = { ...TUTTO, canViewCosts: false };
+    monta();
+    expect(screen.getByText("storia senza costi")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Scheda PDF" }));
+    await waitFor(() => expect(m.stampa).toHaveBeenCalledWith(expect.objectContaining({ id: "a" }), expect.any(Array), undefined, ["Contratto"]));
   });
 
   it("una persona che non c'è si dice, con la via del ritorno", () => {

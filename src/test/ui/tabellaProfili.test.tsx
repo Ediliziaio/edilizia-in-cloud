@@ -20,13 +20,13 @@ vi.mock("@/hooks/useEffectiveCompanyId", () => ({ useEffectiveCompanyId: () => "
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => m.p }));
 vi.mock("@/hooks/useOrganigramma", () => ({ useAllHrProfili: () => ({ data: PROFILI, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ data: [] as unknown[] }) }));
-vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }) }));
+vi.mock("@/hooks/useHrDocumenti", () => ({ useHrScadenzeCounts: () => ({ data: new Map([["a", { scaduti: 2, inScadenza: 0 }]]), isError: false }), useHrTipiDocumento: () => ({ data: new Map([["a", new Set(["documento_identita"])]]) }) }));
 vi.mock("@/components/hr/HrProfiloSheet", () => ({ HrProfiloSheet: (props: Record<string, unknown>): null => { m.scheda(props); return null; } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: m.rpc, functions: { invoke: m.invoke } } }));
 
-const Dove = () => <span data-testid="dove">{useLocation().pathname}</span>;
-const monta = () => {
-  const albero = () => <MemoryRouter><QueryClientProvider client={qc}><TabProfili /><Dove /></QueryClientProvider></MemoryRouter>;
+const Dove = () => { const l = useLocation(); return <span data-testid="dove" data-fila={(l.state as { fila?: string[] } | null)?.fila?.join()}>{l.pathname}</span>; };
+const monta = (filtro?: string) => {
+  const albero = () => <MemoryRouter><QueryClientProvider client={qc}><TabProfili filtroIniziale={filtro} /><Dove /></QueryClientProvider></MemoryRouter>;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const vista = render(albero());
   return { ridisegna: () => vista.rerender(albero()) };
@@ -112,6 +112,15 @@ describe("Personale → Profili a tabella", () => {
     expect(screen.queryByRole("columnheader", { name: "WhatsApp" })).toBeNull();
     expect(m.invoke).not.toHaveBeenCalled();
     expect(m.rpc.mock.calls.map((c) => c[0] as string)).not.toContain("programmazione_persone_extra");
+  });
+
+  it("«Senza documenti obbligatori» mostra solo chi non li ha, e le frecce della pagina seguono quell'elenco", async () => {
+    monta("senzaDocumenti");
+    // Ad Anna basta il documento d'identità (non è di cantiere); Carlo non è più attivo.
+    expect(screen.getByText("Senza documenti obbligatori (1)")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Apri profilo di Anna Bianchi" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Apri profilo di Luca Verdi" }));
+    expect(screen.getByTestId("dove")).toHaveAttribute("data-fila", "b");
   });
 
   it("cliccando la testa si ordina", async () => {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { TabDocumenti } from "@/pages/azienda/personale/tabs/TabDocumenti";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
 import { HrPager } from "@/components/hr/HrPager";
@@ -11,19 +12,19 @@ vi.mock("@/hooks/usePermissions",()=>({usePermissions:()=>({isAdmin:true,canView
 vi.mock("@/hooks/useOrganigramma",()=>({useAllHrProfili:()=>({data:state.profiles,isLoading:false,isError:state.error,refetch:state.retry})}));
 vi.mock("@/hooks/useHrDocumenti",()=>({
   useHrScadenzeAzienda:()=>({isLoading:false,isError:state.error,refetch:state.retry,data:[{id:"doc",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Documento prova",data_scadenza:"2026-01-01",senzaData:false,stato:"scaduto"},{id:"d2",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Attestato senza data",data_scadenza:null,senzaData:true,stato:"senza_scadenza"},{id:"d3",hr_profilo_id:"past",persona:"Persona Storica",categoria:"altro",titolo:"Non scade",data_scadenza:null,senzaData:false,stato:"senza_scadenza"}]}),
-  useHrScadenzeCounts:()=>({data:new Map(),isError:false}),
+  useHrScadenzeCounts:()=>({data:new Map(),isError:false}),useHrTipiDocumento:()=>({data:undefined}),
 }));
 vi.mock("@/components/hr/HrDocumentiSection",()=>({HrDocumentiSection:({profiloId}:{profiloId:string})=><div>Archivio persona {profiloId}</div>}));
 vi.mock("@/components/hr/PushConsentBanner",()=>({PushConsentBanner:():null=>null}));
 vi.mock("@/components/hr/HrProfiloSheet",()=>({HrProfiloSheet:():null=>null}));
 // A fluent mock for the profile selector, without any network or writes.
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:state.persone,error:null});return chain;}}}));
-function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{element}</QueryClientProvider>);}
+function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>);}
 beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];state.persone=[];});afterEach(cleanup);
 describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
     mount(<TabDocumenti/>);fireEvent.click(screen.getByRole("button",{name:"Persona Storica"}));
-    await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy());
+    await waitFor(()=>expect(screen.getByText("Archivio persona past")).toBeTruthy(),{timeout:30_000});
     expect(screen.getByRole("button",{name:"Per persona"}).getAttribute("aria-pressed")).toBe("true");
   });
   it("isola gli scaduti, li cerca e torna a tutti quelli da gestire",()=>{

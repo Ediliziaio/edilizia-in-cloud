@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useMyHrProfilo, useMyTodayTimbrature, useTimbra } from "@/hooks/useTimbratura";
 import { useGPS } from "@/hooks/useGPS";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { LogIn, LogOut, Coffee, Play, MapPin, Loader2, Clock, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
+import { minutiTimbrati } from "@/lib/personale/minutiTimbrati";
 import type { TimbraturaTipo } from "@/types/hr";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -42,6 +43,9 @@ export default function TimbraturaKiosk() {
   const { data: timbrature = [], isLoading: loadingTimb } = useMyTodayTimbrature(profilo?.id);
   const gps = useGPS(companyId);
   const timbraMutation = useTimbra();
+  // Il GPS può impiegare secondi: due tocchi non devono fare due timbrature.
+  const invio = useRef(false);
+  const [inCorso, setInCorso] = useState(false);
 
   // Determine state from today's timbrature
   const lastTimbratura = timbrature[timbrature.length - 1];
@@ -55,69 +59,53 @@ export default function TimbraturaKiosk() {
 
   const firstEntry = timbrature.find((t) => t.tipo === "entrata");
 
-  // Calculate worked hours
-  const [workedMinutes, setWorkedMinutes] = useState(0);
+  // Mentre si lavora l'ora avanza ogni minuto; a giornata chiusa i tratti sono finiti e il totale resta fermo.
+  const [adesso, setAdesso] = useState(() => Date.now());
   useEffect(() => {
-    if (!firstEntry || state === "not_clocked") return;
-    const calc = () => {
-      const start = new Date(firstEntry.timestamp).getTime();
-      const now = Date.now();
-      // Subtract pause time
-      let pauseMs = 0;
-      for (let i = 0; i < timbrature.length; i++) {
-        const t = timbrature[i];
-        if (t.tipo === "pausa_inizio" || t.tipo === "inizio_pausa") {
-          const end = timbrature.slice(i + 1).find(
-            (x) => x.tipo === "pausa_fine" || x.tipo === "fine_pausa"
-          );
-          if (end) {
-            pauseMs += new Date(end.timestamp).getTime() - new Date(t.timestamp).getTime();
-          } else if (state === "on_break") {
-            pauseMs += now - new Date(t.timestamp).getTime();
-          }
-        }
-      }
-      setWorkedMinutes(Math.max(0, Math.floor((now - start - pauseMs) / 60000)));
-    };
-    calc();
-    const interval = setInterval(calc, 60000);
+    if (state === "not_clocked") return;
+    const interval = setInterval(() => setAdesso(Date.now()), 60000);
     return () => clearInterval(interval);
-  }, [firstEntry, timbrature, state]);
+  }, [timbrature.length, state]);
 
   const handleTimbra = async (tipo: TimbraturaTipo) => {
     if (!profilo || !companyId) return;
 
-    // Request GPS
-    await gps.requestPosition();
+    if (invio.current) return;
+    invio.current = true;
+    setInCorso(true);
+    try {
+      // La posizione di adesso, non quella dell'ultimo disegno: prima la prima timbratura partiva sempre senza.
+      const letta = await gps.requestPosition();
+      const posizione = letta?.status === "success" ? letta : null;
+      await timbraMutation.mutateAsync({
+        companyId,
+        profiloId: profilo.id,
+        tipo,
+        gps: letta,
+      });
 
-    await timbraMutation.mutateAsync({
-      companyId,
-      profiloId: profilo.id,
-      tipo,
-      gps: gps.status === "success" ? gps : null,
-    });
+      // Feedback
+      const labels: Record<string, string> = {
+        entrata: tr("Entrata registrata"),
+        uscita: tr("Uscita registrata"),
+        pausa_inizio: tr("Pausa iniziata"),
+        inizio_pausa: tr("Pausa iniziata"),
+        pausa_fine: tr("Pausa terminata"),
+        fine_pausa: tr("Pausa terminata"),
+      };
+      toast.success(labels[tipo] || tr("Timbratura registrata"), {
+        description: posizione?.in_sede
+          ? posizione.sede_nome
+          : posizione
+          ? tr("Posizione fuori sede")
+          : undefined,
+      });
 
-    // Feedback
-    const labels: Record<string, string> = {
-      entrata: tr("Entrata registrata"),
-      uscita: tr("Uscita registrata"),
-      pausa_inizio: tr("Pausa iniziata"),
-      inizio_pausa: tr("Pausa iniziata"),
-      pausa_fine: tr("Pausa terminata"),
-      fine_pausa: tr("Pausa terminata"),
-    };
-    toast.success(labels[tipo] || tr("Timbratura registrata"), {
-      description: gps.in_sede
-        ? gps.sede_nome
-        : gps.status === "success"
-        ? tr("Posizione fuori sede")
-        : undefined,
-    });
-
-    if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
+      if ("vibrate" in navigator) navigator.vibrate([100, 50, 100]);
+    } catch { /* il messaggio lo mostra la timbratura */ } finally { invio.current = false; setInCorso(false); }
   };
 
-  const minuti = !firstEntry || state === "not_clocked" ? 0 : workedMinutes;
+  const minuti = minutiTimbrati(timbrature, adesso);
   const hoursStr = `${Math.floor(minuti / 60)}h ${minuti % 60}m`;
 
   if (loadingProfilo || loadingTimb) {
@@ -186,9 +174,9 @@ export default function TimbraturaKiosk() {
                 className="h-24 w-full text-xl [&_svg]:size-7"
                 size="lg"
                 onClick={() => handleTimbra("entrata")}
-                disabled={timbraMutation.isPending}
+                disabled={inCorso}
               >
-                {timbraMutation.isPending ? (
+                {inCorso ? (
                   <Loader2 className="h-6 w-6 mr-2 animate-spin" />
                 ) : (
                   <LogIn className="h-6 w-6 mr-2" />
@@ -218,7 +206,7 @@ export default function TimbraturaKiosk() {
                   variant="destructive"
                   className="col-span-2 h-24 w-full text-xl [&_svg]:size-7"
                   onClick={() => handleTimbra("uscita")}
-                  disabled={timbraMutation.isPending}
+                  disabled={inCorso}
                 >
                   <LogOut className="h-5 w-5 mr-2" />
                   {tr("Timbra Uscita")}
@@ -227,7 +215,7 @@ export default function TimbraturaKiosk() {
                   variant="outline"
                   className="col-span-2 h-16 w-full text-lg [&_svg]:size-6"
                   onClick={() => handleTimbra("pausa_inizio")}
-                  disabled={timbraMutation.isPending}
+                  disabled={inCorso}
                 >
                   <Coffee className="h-5 w-5 mr-2" />
                   {tr("Inizia Pausa")}
@@ -254,7 +242,7 @@ export default function TimbraturaKiosk() {
               <Button
                 className="h-24 w-full text-xl [&_svg]:size-7"
                 onClick={() => handleTimbra("pausa_fine")}
-                disabled={timbraMutation.isPending}
+                disabled={inCorso}
               >
                 <Play className="h-5 w-5 mr-2" />
                 {tr("Fine Pausa — Riprendi")}

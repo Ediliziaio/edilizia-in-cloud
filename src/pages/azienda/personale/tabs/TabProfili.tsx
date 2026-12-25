@@ -12,6 +12,7 @@ import { statoBreve, type PersonaOggi } from "@/lib/personale/attesiOggi";
 import { oggiRoma, usePersoneSenzaCosto, useSquadre } from "@/hooks/useOperai";
 import { CONTRATTO_LABELS } from "@/lib/hr/etichetteContratto";
 import { datiMancanti } from "@/lib/personale/datiMancanti";
+import { documentiMancanti } from "@/lib/personale/documentiRichiesti";
 import { useDatiRichiesti } from "@/hooks/useDatiRichiesti";
 import { useRegolePersonale } from "@/hooks/useRegolePersonale";
 import { contrattoInScadenza, contrattoSenzaFine, saldoSottoZero, senzaOrario } from "@/lib/personale/regolePersonale";
@@ -21,7 +22,7 @@ import { useStatiAppOperai, StatoAppOperaio, type AccessoOperaio } from "@/compo
 import { lazy, Suspense, useState, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAllHrProfili } from "@/hooks/useOrganigramma";
-import { useHrScadenzeCounts } from "@/hooks/useHrDocumenti";
+import { useHrScadenzeCounts, useHrTipiDocumento } from "@/hooks/useHrDocumenti";
 import type { HrProfilo } from "@/types/hr";
 import { HrProfiloSheet } from "@/components/hr/HrProfiloSheet";
 import { Card, CardContent } from "@/components/ui/card";
@@ -49,7 +50,7 @@ const HrAnagraficheControllo = lazy(() => import("@/components/personale/HrAnagr
 
 const PER_PAGINA = 50;
 
-const FILTRI = ["tutti", "attivi", "cessati", "senzaAssunzione", "senzaCosto", "incomplete", "contratti", "contrattiSenzaFine", "saldi", "senzaOrario", "senzaSede"] as const;
+const FILTRI = ["tutti", "attivi", "cessati", "senzaAssunzione", "senzaCosto", "incomplete", "senzaDocumenti", "contratti", "contrattiSenzaFine", "saldi", "senzaOrario", "senzaSede"] as const;
 type FiltroStato = (typeof FILTRI)[number];
 
 /** Ricerca e filtri, ricordati nella voce di cronologia dell'elenco. */
@@ -69,6 +70,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const prima = (luogo.state as { elencoPersone?: StatoElenco } | null)?.elencoPersone;
   const { data: profili = [], isLoading, isError, refetch } = useAllHrProfili();
   const { data: scadCounts, isError: errorScadenze, refetch: retryScadenze } = useHrScadenzeCounts();
+  const { data: tipiDocumento } = useHrTipiDocumento();
   const permissions = usePermissions();
   /* Chi entra nel gestionale e chi è solo una scheda: l'elenco dello staff è
      la stessa fonte usata ovunque per «chi è un utente dell'azienda». */
@@ -110,6 +112,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const controlli = useMemo(() => {
     const oggi = oggiRoma();
     const c = [
+      // Chi non ha nessun documento non è nell'elenco letto: gli mancano tutti.
+      { value: "senzaDocumenti" as const, label: t("Senza documenti obbligatori"), prova: (p: HrProfilo) => !!tipiDocumento && documentiMancanti(p, tipiDocumento.get(p.id) ?? new Set(), richiesti).length > 0 },
       { value: "contratti" as const, label: t("Contratti in scadenza"), prova: (p: HrProfilo) => contrattoInScadenza(p, oggi, preavviso) },
       { value: "contrattiSenzaFine" as const, label: t("Contratti a termine senza la data di fine"), prova: contrattoSenzaFine },
       { value: "saldi" as const, label: t("Ferie, permessi o ROL sotto zero"), prova: saldoSottoZero },
@@ -117,7 +121,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
       { value: "senzaSede" as const, label: t("Senza sede"), prova: (p: HrProfilo) => !!p.attivo && !p.sede_id },
     ];
     return c.map((x) => ({ ...x, n: profili.filter(x.prova).length }));
-  }, [profili, preavviso, t]);
+  }, [profili, preavviso, t, tipiDocumento, richiesti]);
   const controlliVisibili = controlli.filter((x) => x.n > 0 || x.value === filterStato);
   const [richiestiOpen, setRichiestiOpen] = useState(false);
   const gestisceWa = !!companyId && !!permissions.isAdmin && canEdit;
@@ -201,7 +205,7 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
   const apriPagina = (p: HrProfilo) => {
     const elencoPersone: StatoElenco = { paging, search, stato: filterStato, accesso: filterAccesso, reparto: filterReparto };
     navigate(`${luogo.pathname}${luogo.search}`, { replace: true, state: { elencoPersone } });
-    navigate(`/azienda/personale/persone/${p.id}`, { state: { daElenco: true } });
+    navigate(`/azienda/personale/persone/${p.id}`, { state: { daElenco: true, fila: colonne.ordina(filtered).map((x) => x.id) } });
   };
   const apriCosto = (p: HrProfilo) => { setSuCosto(true); setSelectedProfilo(p); setSheetOpen(true); };
   const apriWhatsApp = (p: HrProfilo | null) => { setWaProfilo(p); setWaOpen(true); };
@@ -278,8 +282,8 @@ export function TabProfili({ profiloIniziale, rimuoviProfiloIniziale, filtroIniz
         {filterStato === "senzaCosto" && <PersoneSenzaCosto />}
         {(filterStato === "incomplete" || filterStato === "senzaAssunzione") && <DatiConsulente conCellulare={filterStato === "incomplete" && richiesti.includes("telefono")} />}
         {filterStato === "senzaOrario" && <AssegnaOrario />}
-        {filterStato === "incomplete" && canEdit && regolaDati.disponibile && (
-          <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setRichiestiOpen(true)}>{t("Scegli i dati richiesti")}</Button>
+        {(filterStato === "incomplete" || filterStato === "senzaDocumenti") && canEdit && regolaDati.disponibile && (
+          <Button variant="outline" size="sm" className="h-8 px-2.5 text-xs" onClick={() => setRichiestiOpen(true)}>{t("Scegli dati e documenti richiesti")}</Button>
         )}
         {/* Sul telefono i riquadri in alto non ci sono: «Dai l'app» sta col filtro di chi non entra. */}
         {filterAccesso === "senza" && daDareApp.length > 0 && <Button size="sm" className="h-8 gap-1.5 px-2.5 text-xs sm:hidden" onClick={() => setAppOpen(true)}>
