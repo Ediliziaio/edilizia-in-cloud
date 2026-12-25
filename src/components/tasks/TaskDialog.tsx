@@ -7,7 +7,7 @@ import { TaskLinks } from "@/components/attivita/TaskLinks";
 import type { Extra } from "@/components/attivita/TaskDocuments";
 import { useUfficiAttivi } from "@/hooks/useUffici";
 import type { TablesInsert } from "@/integrations/supabase/types";
-import { useMemo, useState, useRef, useId } from "react";
+import { useEffect, useMemo, useState, useRef, useId } from "react";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import {
 
@@ -62,9 +62,11 @@ import {
   CalendarClock,
   Package,
   Receipt,
+  HardHat,
 } from "lucide-react";
 import { TaskTemplatePicker } from "./TaskTemplatePicker";
 import { TaskOrderLink } from "./TaskOrderLink";
+import { CollegaAttivitaPicker, type CollegamentoAttivita } from "./CollegaAttivitaPicker";
 import { addDays, format, parseISO } from "date-fns";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
@@ -409,6 +411,9 @@ function TaskEditor({
   const [category, setCategory] = useState(
     task?.category || defaultCategory || "generale",
   );
+  const [cliente, setCliente] = useState<CollegamentoAttivita | null>(null);
+  const conCliente = leggera && !task?.contact_id && !task?.opportunity_id && !defaultContactId && !defaultOpportunityId &&
+    (canViewMarketingContacts || canViewMarketingOpportunities);
   const [estimatedHours, setEstimatedHours] = useState(
     task?.estimated_hours?.toString() ?? "",
   );
@@ -645,7 +650,8 @@ function TaskEditor({
   const scadenza = dueDate ? format(dueDate, "yyyy-MM-dd") : "";
   const dateSbagliate = !!inizio && !!scadenza && scadenza < inizio;
 
-  const handleSave = async () => {
+  /** `ancora`: salva e lascia la scheda aperta per la prossima. */
+  const handleSave = async (ancora = false) => {
     if (savingRef.current) return;
     if (!title.trim()) {
       toast.error(t("Inserisci un titolo"));
@@ -847,7 +853,14 @@ function TaskEditor({
         invalidateOfficeWorkspace(taskQueryClient, previousOrderId);
       }
       onSaved();
-      onOpenChange(false);
+      if (ancora) {
+        // Persona, date, commessa e priorità restano: di solito la prossima è dello stesso lavoro.
+        setTitle(""); setNotes(""); setInitialChecklistItems([]); setChecklistDraft("");
+        // Ore, ripetizione e documenti erano di quella appena creata.
+        setEstimatedHours(""); setIsRecurring(false); setRecurrenceRule("none"); setRecurrenceEndDate(undefined);
+        setSecondary({ planned_start: secondary.planned_start, ...(defaultLinks?.length ? { linked_documents: defaultLinks } : {}) });
+        setCreate((n) => n + 1);
+      } else onOpenChange(false);
     } catch (e: any) {
       toast.error(t("Errore"), { description: e.message });
     } finally {
@@ -855,6 +868,9 @@ function TaskEditor({
       setSaving(false);
     }
   };
+  // A ogni salvataggio che lascia aperta la scheda il cursore torna sul titolo, quando i campi sono di nuovo attivi.
+  const [create, setCreate] = useState(0);
+  useEffect(() => { if (create && !saving) document.getElementById("title")?.focus(); }, [create, saving]);
 
   // Titolo o testo già scritti non si buttano via con un Esc o un tocco fuori.
   const chiudi = async () => {
@@ -912,6 +928,7 @@ function TaskEditor({
 
   const commessa = (canViewOrders || task?.order_id || defaultOrderId) && (
                 <TaskOrderLink
+                  compatto={leggera}
                   companyId={companyId}
                   value={orderId}
                   onChange={setOrderId}
@@ -1226,6 +1243,24 @@ function TaskEditor({
             </div>}
           </div>
         </div>
+        {commessa && <div className="task-prop order-8">
+          <span><HardHat size={16} aria-hidden />{t("Commessa")}</span>
+          {/* Da una commessa il nome è già noto: si scrive subito, senza rileggerla. */}
+          {defaultOrderId && contesto
+            ? <p className="task-create-data min-w-0 rounded-xl border bg-muted/50 text-sm" title={contesto}><span className="truncate">{contesto}</span></p>
+            : commessa}
+        </div>}
+        {/* Chi arriva dalla scheda di un cliente o di un'opportunità ce l'ha già: allora si cambia dalle altre opzioni. */}
+        {conCliente && <div className="task-prop order-8">
+          <Label htmlFor={`${fieldId}-cliente`}><User size={16} aria-hidden />{t("Cliente")}</Label>
+          <CollegaAttivitaPicker id={`${fieldId}-cliente`} companyId={companyId} valore={cliente} disabled={saving || officeReadOnly}
+            allowContacts={canViewMarketingContacts} allowOpportunities={canViewMarketingOpportunities}
+            onChange={(scelto) => {
+              setCliente(scelto);
+              setContactId(scelto?.tipo === "contatto" ? scelto.id : "");
+              setOpportunityId(scelto?.tipo === "opportunita" ? scelto.id : "");
+            }} />
+        </div>}
         <div className="task-prop order-8">
           <Label htmlFor={`${fieldId}-start`}><CalendarClock size={16} aria-hidden />{t("Inizio")}</Label>
           <div className="min-w-0">
@@ -1290,7 +1325,6 @@ function TaskEditor({
       <div className="task-create-resto">
         {checklist}
         <div className="task-lines min-w-0 empty:hidden">
-          {!contesto && commessa}
           {companyId && !officeReadOnly && <TaskLinks company={companyId} patch={secondary} change={setSecondary} />}
         </div>
         <button
@@ -1308,7 +1342,7 @@ function TaskEditor({
             <Label htmlFor={`${fieldId}-status`}>{t("Stato iniziale")}</Label>
             {sceltaStato}
           </div>}
-          {collegamentiCrm}
+          {!conCliente && collegamentiCrm}
         </div>}
         {erroreElenchi}
       </div>
@@ -1851,13 +1885,16 @@ function TaskEditor({
             )}
             <Button
               variant="outline"
+              className={leggera ? "max-sm:hidden" : undefined}
               onClick={() => void chiudi()}
               disabled={saving}
             >
               {t("Annulla")}
             </Button>
+            {leggera && <Button variant="outline" className="max-sm:!flex-[1.35] max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" onClick={() => void handleSave(true)} disabled={saving || officeReadOnly || !title.trim()}
+              title={t("Salva questa e ne apri subito un’altra")}>{t("Crea e aggiungi un’altra")}</Button>}
             <Button
-              onClick={handleSave}
+              onClick={() => void handleSave()}
               disabled={saving || officeReadOnly || !title.trim()}
             >
               {saving

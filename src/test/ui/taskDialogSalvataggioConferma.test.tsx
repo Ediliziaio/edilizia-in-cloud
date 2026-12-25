@@ -222,9 +222,12 @@ it("dalle schede crea con la finestra leggera: chi, quando e commessa in vista, 
     expect(screen.getByRole("combobox", { name: nome }), nome).toBeInTheDocument();
   // Niente esempio al posto del titolo: era enorme e sembrava un testo già scritto.
   expect(screen.getByLabelText("Titolo *")).not.toHaveAttribute("placeholder");
-  // Senza aree si dice dove crearle, invece di un menu con una scelta sola.
+  // Senza aree lo si dice, con la strada per crearle, solo a chi apre il campo.
   expect(screen.queryByRole("combobox", { name: "Area / Ufficio" })).toBeNull();
-  expect(screen.getByText(/Nessuna area attiva disponibile/)).toBeInTheDocument();
+  expect(screen.queryByText(/Nessuna area attiva disponibile/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Area / Ufficio" }));
+  expect(await screen.findByText(/Nessuna area attiva disponibile/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Area / Ufficio" }));
   fireEvent.change(screen.getByLabelText("Titolo *"), { target: { value: "Controllo" } });
   fireEvent.click(screen.getByRole("button", { name: "Crea attività" }));
   await waitFor(() => expect(state.insert).toHaveBeenCalledWith(expect.objectContaining({ title: "Controllo", assigned_to: "me" })));
@@ -233,7 +236,8 @@ it("dalle schede crea con la finestra leggera: chi, quando e commessa in vista, 
 it("dalla commessa la nomina sotto il titolo e salva area, scadenza e voce della lista rimasta nel campo", async () => {
   state.uffici = [{ id: "tecnico", nome: "Ufficio tecnico", attivo: true, membri: ["me"] }];
   render(<MemoryRouter><TaskDialog workspace open contesto="DEMO-01 · Cliente Demo" defaultOrderId="order-demo" defaultAssignedTo="altro" onSaved={vi.fn()} onOpenChange={vi.fn()} /></MemoryRouter>);
-  expect(screen.getByText("DEMO-01 · Cliente Demo")).toBeInTheDocument();
+  // Sotto il titolo e nel campo «Commessa»: già scelta, in vista, e non si cambia per sbaglio.
+  expect(screen.getAllByText("DEMO-01 · Cliente Demo")).toHaveLength(2);
   expect(screen.queryByRole("combobox", { name: "Commessa" })).toBeNull();
   fireEvent.keyDown(screen.getByRole("combobox", { name: "Area / Ufficio" }), { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: "Ufficio tecnico" }));
@@ -246,6 +250,22 @@ it("dalla commessa la nomina sotto il titolo e salva area, scadenza e voce della
     title: "Ordinare il gres", order_id: "order-demo", ufficio_id: "tecnico", assigned_to: null, due_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
   })));
   await waitFor(() => expect(state.insert).toHaveBeenCalledWith([expect.objectContaining({ title: "Chiedere i campioni" })]));
+});
+
+it("«Crea e aggiungi un’altra» salva, svuota il titolo e resta aperta con la stessa commessa", async () => {
+  const close = vi.fn(), saved = vi.fn();
+  render(<MemoryRouter><TaskDialog workspace open defaultOrderId="order-demo" defaultAssignedTo="me" onSaved={saved} onOpenChange={close} /></MemoryRouter>);
+  const titolo = screen.getByLabelText("Titolo *");
+  fireEvent.change(titolo, { target: { value: "Prima" } });
+  fireEvent.click(screen.getByRole("button", { name: "Crea e aggiungi un’altra" }));
+  await waitFor(() => expect(titolo).toHaveValue(""));
+  await waitFor(() => expect(titolo).toHaveFocus());
+  expect(saved).toHaveBeenCalledTimes(1);
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.change(titolo, { target: { value: "Seconda" } });
+  fireEvent.keyDown(titolo, { key: "Enter" });
+  await waitFor(() => expect(state.insert).toHaveBeenLastCalledWith(expect.objectContaining({ title: "Seconda", order_id: "order-demo" })));
+  await waitFor(() => expect(close).toHaveBeenCalledWith(false));
 });
 
 it("chiudere con un titolo scritto chiede conferma; da vuota si chiude subito", async () => {

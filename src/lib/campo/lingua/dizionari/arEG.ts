@@ -83855,5 +83855,7 @@ const dizionario: Dizionario = {
   "Cedolini non compresi": "قسائم الرواتب غير مشمولة",
   "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "لم يتم تحميلها، أو أن صلاحياتك لا تعرضها: قد تكون تكلفة الموظفين غير مكتملة والربح أعلى من الحقيقي.",
   "1 commessa aperta nel {anno}": "مشروع واحد مفتوح في {anno}",
+  "Crea e aggiungi un’altra": "اعمل وضيف واحدة تانية",
+  "Salva questa e ne apri subito un’altra": "بيحفظ دي ويفتح واحدة تانية على طول",
 };
 export default dizionario;

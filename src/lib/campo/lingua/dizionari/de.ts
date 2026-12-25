@@ -83855,5 +83855,7 @@ const dizionario: Dizionario = {
   "Cedolini non compresi": "Lohnabrechnungen nicht enthalten",
   "Non sono caricati, o i tuoi permessi non li mostrano: il costo del personale può essere incompleto e l'utile più alto del vero.": "Sie sind nicht hochgeladen oder deine Berechtigungen zeigen sie nicht: Die Personalkosten können unvollständig und der Gewinn höher als in Wirklichkeit sein.",
   "1 commessa aperta nel {anno}": "1 Auftrag eröffnet {anno}",
+  "Crea e aggiungi un’altra": "Erstellen und weitere",
+  "Salva questa e ne apri subito un’altra": "Speichert diese und öffnet sofort eine neue",
 };
 export default dizionario;

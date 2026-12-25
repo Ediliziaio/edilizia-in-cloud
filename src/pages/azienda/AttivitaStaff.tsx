@@ -110,7 +110,7 @@ import { TASK_CATEGORY_OPTIONS as CATEGORY_OPTIONS } from "@/lib/taskCategories"
 import { PRIORITY_CONFIG, PRIORITY_ORDER, prioritaNota } from "@/lib/taskPriorities";
 import { DashboardAgenda } from "@/components/attivita/DashboardAgenda";
 import { useUfficiAttivi } from "@/hooks/useUffici";
-import { TaskAssignmentFields } from "@/components/tasks/TaskAssignmentFields";
+import { SenzaAree, TaskAssignmentFields } from "@/components/tasks/TaskAssignmentFields";
 import { taskAssignment } from "@/lib/attivita/taskAssignment";
 import { noteBody, withNoteBody } from "@/lib/attivita/noteFields";
 import { TaskOrderLink } from "@/components/tasks/TaskOrderLink";
@@ -506,6 +506,9 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
     onError: () => toast.error(tr("Attività modificata o non più disponibile. Ricarica prima di riprovare.")),
     onSettled: () => { taskSaveRef.current=false; },
   });
+  // Quante ne sono state create senza chiudere: a ogni salvataggio il cursore torna sul titolo.
+  const [create, setCreate] = useState(0);
+  useEffect(() => { if (create) document.getElementById("task-title")?.focus(); }, [create]);
   const [moveTo,setMoveTo]=useState("");
   const moveTask=useMutation({ meta: { avvisoProprio: true },
     mutationFn:async () => {
@@ -569,7 +572,8 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
   const voiceDraft = () => document.querySelector<HTMLElement>(".task-workspace-body [data-nota-vocale]");
   const start = (extra.planned_start !== undefined ? extra.planned_start : record.data?.planned_start)?.slice(0, 10) ?? "";
   const wrongDates = !!start && !!formDueDate && start > formDueDate;
-  const handleSave = () => {
+  /** `ancora`: la scheda resta aperta per la prossima, con persona, date e commessa di quella appena creata. */
+  const handleSave = (ancora = false) => {
     if (readOnlyDialog || mutationBusy || taskSaveRef.current) return;
     if (!formTitle.trim()) { toast.error(tr("Inserisci un titolo")); return; }
     if (formTitle.trim().length > 250) { toast.error(tr("Il titolo può contenere al massimo 250 caratteri")); return; }
@@ -592,7 +596,10 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
       if (formStatus !== editingTask.status) Object.assign(updates, buildTaskStatusUpdate(formStatus, taskStatuses));
       updateTask.mutate(updates, { onSuccess: () => { external?.onSaved?.(); setDialogOpen(false); } });
     } else {
-      createTask.mutate({ extra:{...extra,...related},internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), status: formStatus, priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => setDialogOpen(false) });
+      createTask.mutate({ extra:{...extra,...related},internal_project_id: internal, order_id: formOrder || undefined, ufficio_id: formOffice || undefined, title: formTitle.trim(), notes: formNotes.trim(), status: formStatus, priority: formPriority, due_date: formDueDate || undefined, category: formCategory, assigned_to: formOffice ? formAssignedTo || undefined : isAdmin ? formAssignedTo : undefined, collegamento: formCollegamento }, { onSuccess: () => {
+        if (!ancora) { setDialogOpen(false); return; }
+        setFormTitle(""); setFormNotes(""); setExtra({}); setRelated({}); setCreate(n => n + 1);
+      } });
     }
   };
   const taskBase = platform ? "/admin/attivita" : "/azienda/attivita";
@@ -663,17 +670,17 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
   </div>;
   const priorityOptions = PRIORITA.map(value => ({ value, label:
     <span className="flex items-center gap-2"><Flag size={15} aria-hidden fill="currentColor" className={FLAG_TONE[value]} />{tr(PRIORITY_CONFIG[value].label)}</span> }));
-  const linkHint = [formOrder && formOrder === editingTask?.order_id && editingTask.order?.order_code, formCollegamento?.etichetta].filter(Boolean).join(" · ");
+  const linkHint = [formOrder && formOrder === editingTask?.order_id && editingTask.order?.order_code, editingTask && formCollegamento?.etichetta].filter(Boolean).join(" · ");
 
   const notesField = <div className="space-y-1.5">
     <Label className="sr-only" htmlFor="task-notes">{tr("Descrizione")} · {tr("Note")}</Label>
     <Textarea id="task-notes" placeholder={readOnlyDialog ? tr("Nessuna descrizione") : tr("Aggiungi dettagli, link, note...")} value={noteBody(formNotes)} onChange={e => setFormNotes(withNoteBody(formNotes, e.target.value))} rows={2}
       className="resize-none border-transparent bg-transparent px-2 shadow-none hover:border-input disabled:cursor-default disabled:opacity-100" />
   </div>;
-  const categoryField = <div className={editingTask ? "task-line" : "task-pill"}>
+  const categoryField = <div className={editingTask ? "task-line" : "task-pill task-pill-mezza"}>
     <Label className={editingTask ? undefined : "sr-only"} htmlFor="task-category">{editingTask && <CircleDot size={15} aria-hidden className="task-line-icon" />}{tr("Categoria")}</Label>
     <OfficeSelect id="task-category" label={tr("Categoria")} value={formCategory} onValueChange={setFormCategory}
-      options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: editingTask ? tr(c.label) : <span className="flex items-center gap-2"><CircleDot size={14} aria-hidden className="text-muted-foreground" />{c.value === "altro" && tr("Categoria") + " · "}{tr(c.label)}</span> }))} />
+      options={CATEGORY_OPTIONS.map(c => ({ value: c.value, label: editingTask ? tr(c.label) : <span className="flex items-center gap-2"><Tag size={14} aria-hidden className="shrink-0 text-muted-foreground" />{c.value === "altro" ? tr("Categoria") : tr(c.label)}</span> }))} />
   </div>;
   const assignment = <TaskAssignmentFields offices={availableOffices}
               people={[
@@ -688,6 +695,10 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
               canAssignOthers={isAdmin} loading={offices.isLoading} error={offices.isError}
               onRetry={() => { void offices.refetch(); }} />;
 
+  const scegliCommessa = (order: string) => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); };
+  const sceltaCliente = <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} vuoto={editingTask ? undefined : tr("Cliente")} icona={!editingTask}
+    allowContacts={isAdmin || canViewMarketingContacts} allowOpportunities={isAdmin || canViewMarketingOpportunities} onChange={setFormCollegamento} />;
+
   const dialog = (
       <TaskWorkspaceDialog create open={dialogOpen} editing={!!editingTask} expanded={dialogExpanded} chat={collaboration} closed={panelClosed}
         onOpenChange={next => { if (!next) closeDialog(); }}>
@@ -701,7 +712,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
               <button type="button" disabled={position===filteredTasks.length-1||mutationBusy} className="grid size-8 place-items-center rounded-lg hover:bg-muted disabled:opacity-30" aria-label={tr("Attività successiva")} title={`${position+1} / ${filteredTasks.length}`} onClick={()=>stepTask(1)}><ArrowDown size={16} aria-hidden /></button>
               <span className="px-1 text-xs tabular-nums">{position+1}/{filteredTasks.length}</span>
             </div>}
-            <div className="me-auto min-w-0 text-[13px] text-muted-foreground">
+            <div className="me-auto min-w-0 max-sm:flex-1 max-sm:basis-0 max-sm:truncate text-[13px] text-muted-foreground">
               {tr("Attività")}
               {(editingTask.order?.order_code || formCollegamento?.etichetta) && <> <span aria-hidden>/</span> <span className="font-medium text-foreground">{editingTask.order?.order_code || formCollegamento?.etichetta}</span></>}
               {collaboration && <strong className="mt-1 block break-words text-sm text-foreground lg:hidden">{formTitle}</strong>}
@@ -772,14 +783,21 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
                   : quickDates}
               </div>
               {/* Lo stato si chiede solo quando la si crea da una colonna della bacheca. */}
-              {formStatus !== initialStatus && <div className="task-pill">
+              {formStatus !== initialStatus && <div className="task-pill task-pill-stato">
                 <Label className="sr-only" htmlFor="task-status">{tr("Stato")}</Label>
                 <OfficeSelect id="task-status" label={tr("Stato")} value={formStatus} onValueChange={setFormStatus} options={taskStatuses.filter(v => v.stage !== "blocked").map(v => ({ value: v.value, label: tr(v.label) }))} />
               </div>}
-              <div className="task-pill">
+              <div className="task-pill task-pill-mezza">
                 <Label className="sr-only" htmlFor="task-priority">{tr("Priorità")}</Label>
                 <OfficeSelect id="task-priority" label={tr("Priorità")} value={formPriority} onValueChange={setFormPriority} options={priorityOptions} />
               </div>
+              {canViewOrders && canLinkOrder && <div className="task-pill task-pill-commessa">
+                <TaskOrderLink compatto companyId={companyId} value={formOrder} onChange={scegliCommessa} />
+              </div>}
+              {(isAdmin || canViewMarketingContacts || canViewMarketingOpportunities) && <div className="task-pill task-pill-cliente">
+                <Label className="sr-only" htmlFor="task-link">{tr("Cliente / Opportunità")}</Label>
+                {sceltaCliente}
+              </div>}
               {categoryField}
             </div>}
             </fieldset>
@@ -839,12 +857,16 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
             <TaskSection icon={CalendarClock} title={tr("Pianificazione")} hint={planHint} onInvalidCapture={e => { e.currentTarget.open = true; }}>
               {companyId&&dialogOpen&&<Suspense fallback={null}><TaskContext key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id} patch={extra} change={setExtra} due={formDueDate} hideStart={!!editingTask}/></Suspense>}
             </TaskSection>
-            <TaskSection open={!editingTask && !!(internal || formOrder || formCollegamento)} icon={Link2} title={tr("Collegamenti e organizzazione")} hint={linkHint}>
+            <TaskSection open={!editingTask && !!internal} icon={Link2} title={tr("Collegamenti e organizzazione")} hint={linkHint}>
             <section className="task-lines" aria-label={tr("Collegamenti e organizzazione")}>
               {isAdmin && companyId && user && !formOrder && dialogOpen && <Suspense fallback={null}><ProjectPicker companyId={companyId} userId={user.id} taskId={editingTask?.id} value={internal} onChange={setInternal}/></Suspense>}
-              {canViewOrders && <div>
+              {/* Nella scheda nuova commessa e cliente stanno in alto, con persona e scadenza. */}
+              {!editingTask && !availableOffices.length && offices.isSuccess && <div className="task-line">
+                <Label>{tr("Area / Ufficio")}</Label><SenzaAree gestisci={isAdmin && !platform} />
+              </div>}
+              {editingTask && canViewOrders && <div>
                 <TaskOrderLink companyId={companyId} value={formOrder} fixed={!!editingTask?.order_id}
-                  disabled={!canLinkOrder} onChange={order => { setFormOrder(order); if (order && formCategory === "altro") setFormCategory("ordini"); }} />
+                  disabled={!canLinkOrder} onChange={scegliCommessa} />
                 {isAdmin && editingTask?.order_id && editingTask.activity_scope==="ufficio" && !readOnlyDialog &&
                   <details key={editingTask.id} className="px-3 pb-3 text-xs">
                     <summary className="cursor-pointer text-primary">{tr("Sposta in un’altra commessa")}</summary>
@@ -861,9 +883,9 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
               </div>}
             {/* Senza questo campo l'attività nasceva slegata: non si vedeva né
                 nella scheda del cliente né in quella dell'opportunità. */}
-            <div className="task-line">
+            {editingTask && <div className="task-line">
               <Label htmlFor="task-link"><UserIcon size={15} aria-hidden className="task-line-icon" />{tr("Cliente / Opportunità")}</Label>
-              <CollegaAttivitaPicker id="task-link" companyId={companyId} valore={formCollegamento} allowContacts={isAdmin || canViewMarketingContacts} allowOpportunities={isAdmin || canViewMarketingOpportunities} onChange={setFormCollegamento} />
+              {sceltaCliente}
               {formCollegamento?.tipo === "opportunita" && canViewMarketingOpportunities && (
                 <Link to={linkOpportunita(crmBase, formCollegamento.id)} onClick={e => leaveTo(e, linkOpportunita(crmBase, formCollegamento.id))} className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
                   <ExternalLink className="h-3 w-3" />
@@ -876,7 +898,7 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
                   {tr("Apri il contatto")}
                 </Link>
               )}
-            </div>
+            </div>}
               {editingTask && categoryField}
               {companyId && !platform && dialogOpen && <TaskCorrelationPicker key={editingTask?.id??"new"} company={companyId} taskId={editingTask?.id}
                 patch={related} onChange={setRelated} disabled={readOnlyDialog || mutationBusy}>
@@ -905,7 +927,10 @@ function useTaskEditor({filteredTasks, taskStatuses, ricorda, busy, external}: E
           <DialogFooter className="gap-2">
             {dirty && !readOnlyDialog && <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground max-sm:!basis-full sm:me-auto">
               <span aria-hidden className="size-1.5 rounded-full bg-orange-500" />{tr("Modifiche non salvate")}</p>}
-            <Button type="button" variant="outline" disabled={mutationBusy} onClick={closeDialog}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
+            <Button type="button" variant="outline" disabled={mutationBusy} className={editingTask ? undefined : "max-sm:hidden"} onClick={closeDialog}>{readOnlyDialog ? tr("Chiudi") : tr("Annulla")}</Button>
+            {/* Non è un invio del modulo: Invio sul titolo deve premere «Crea attività», non il primo pulsante che trova. */}
+            {!editingTask && !readOnlyDialog && <Button type="button" variant="outline" onClick={() => handleSave(true)} className="max-sm:!flex-[1.35] max-sm:whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title={tr("Salva questa e ne apri subito un’altra")}
+              disabled={!formTitle.trim() || mutationBusy || offices.isLoading || offices.isError}>{tr("Crea e aggiungi un’altra")}</Button>}
             {!readOnlyDialog && <Button type="submit" className={editingTask ? undefined : "bg-eic-orange-deep text-white hover:bg-orange-700"} aria-keyshortcuts="Control+Enter Meta+Enter" title="Ctrl / ⌘ + Invio" form="attivita-modulo" disabled={!formTitle.trim() || mutationBusy || (!editingTask && (offices.isLoading || offices.isError))}>
               {(createTask.isPending || updateTask.isPending) && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
               {editingTask ? tr("Salva modifiche") : tr("Crea attività")}
@@ -939,14 +964,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
   const quickAddRef = useRef<HTMLInputElement>(null);
   const elencoRef = useRef<HTMLDivElement>(null);
   const isMobile = useIsMobile();
-  // Mobile: la riga «Aggiungi attività…» non sta fissa sopra la lista, la apre
-  // «Nuova» in testata e si richiude quando resta vuota.
-  const [aggiuntaAperta, setAggiuntaAperta] = useState(false);
-  const apriAggiunta = () => {
-    // flushSync: il focus deve partire dentro il tocco, se no iOS non apre la tastiera.
-    flushSync(() => setAggiuntaAperta(true));
-    quickAddRef.current?.focus();
-  };
   const [priorityFilter, setPriorityFilter] = useViewPreference<string>("agenda.priority", "all", undefined, initial?.priorityFilter);
   const [searchQuery, setSearchQuery] = useState(initial?.searchQuery ?? "");
   const [taskToDelete, setTaskToDelete] = useState<{ id: string; updated_at?: string } | null>(null);
@@ -1176,10 +1193,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     createTask.mutate({
       requestId, ufficio_id: selectedOffice?.id, title: intent.title,
       priority: intent.priority, category: "altro", due_date: quickDate || undefined, assigned_to: defaultAssignee,
-    }, {onSuccess: () => {
-      draft.clear(requestId);
-      if (isMobile) setAggiuntaAperta(false);
-    }});
+    }, {onSuccess: () => draft.clear(requestId)});
   };
 
   // La stessa avanzata di stato della Regia: rispetta revisione e attività in attesa.
@@ -1449,7 +1463,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
     <Plus aria-hidden className="size-4 shrink-0 text-muted-foreground" />
     <input ref={quickAddRef} aria-label={tr("Titolo della nuova attività rapida")} placeholder={solaLettura ? tr("Sei in sola lettura") : tr("Aggiungi attività…")} value={quickAddTitle}
       disabled={solaLettura || mutationBusy}
-      onBlur={() => { if (isMobile && !quickAddTitle.trim()) setAggiuntaAperta(false); }}
       onChange={e => setQuickAddTitle(e.target.value)}
       onKeyDown={e => { if (e.key === "Enter" && !e.nativeEvent.isComposing && !createTask.isPending) handleQuickAdd(); if (e.key === "Escape") { setQuickAddTitle(""); quickAddRef.current?.blur(); } }}
       className="h-9 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
@@ -1497,9 +1510,15 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
       </Suspense> : <div data-testid="dashboard-task-manager" className="space-y-3" role="region" aria-label={tr("Gestione delle attività")}>
           {/* Il nome della pagina è già sulla linguetta qui sopra. */}
           <h2 className="sr-only">{tr("Le mie attività")}</h2>
-          {/* Computer: apre la scheda completa. Telefono: il «+» apre la riga di aggiunta veloce (titolo e invio). */}
-          <NuovaAttivita crea={() => openCreate(calendarDate || undefined)} creaDaTelefono={apriAggiunta} spento={solaLettura || mutationBusy} perche={creaTitle} />
-          <BarraAttivita ricerca={<RicercaAttivita valore={searchQuery} cambia={setSearchQuery}>
+          {/* Computer e telefono: la stessa scheda, col cursore già sul titolo. */}
+          <NuovaAttivita crea={() => {
+            // flushSync: il focus deve partire dentro il tocco, se no iOS non apre la tastiera.
+            flushSync(() => openCreate(calendarDate || undefined));
+            document.getElementById("task-title")?.focus();
+          }} spento={solaLettura || mutationBusy} perche={creaTitle} />
+          <BarraAttivita pillole={<PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={calendarDate ? undefined : filter}
+              scegli={chiave => { onCalendarDateClear?.(); setFilter(chiave); setSelectedIds(new Set()); }} />}
+            ricerca={<RicercaAttivita valore={searchQuery} cambia={setSearchQuery}>
               {comandi && <TaskCommands soloTasti className="min-h-6 rounded border-0 bg-muted px-1.5 text-[11px] text-muted-foreground max-sm:hidden" rows={allTasks} open={openEdit}
                 describe={r=>[getAssigneeName(r),r.order?.order_code].filter(Boolean).join(" · ")}
                 create={solaLettura||mutationBusy?undefined:text=>{const parsed=quickIntent(text,format(today,"yyyy-MM-dd"));openCreate(parsed.due||undefined);setFormTitle(parsed.title);setFormPriority(parsed.priority)}}/>}
@@ -1508,33 +1527,44 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             <div className="flex min-w-0 items-center gap-2 max-sm:hidden">
               <select aria-label={tr("Filtro priorità")} value={priorityFilter}
                 onChange={e => setPriorityFilter(e.target.value)}
-                className={cn(tendina, "h-8 min-w-0 rounded-md border bg-background px-2 text-xs", priorityFilter !== "all" && filtroScelto)}>
+                className={cn(tendina, "barra-in-piu h-8 min-w-0 rounded-md border bg-background px-2 text-xs", priorityFilter !== "all" && filtroScelto)}>
                 <option value="all">{tr("Priorità")} · {tr("Tutte")}</option>
                 {PRIORITA.map(key => <option key={key} value={key}>{tr(PRIORITY_CONFIG[key].label)}</option>)}
               </select>
-              <Select value={areaView} onValueChange={setAreaView}>
+              <div className="barra-in-piu min-w-0"><Select value={areaView} onValueChange={setAreaView}>
                 <SelectTrigger aria-label={tr("Ambito attività")} className={cn("h-8 w-auto min-w-0 max-w-[170px] gap-1 text-xs [&>span]:truncate", areaView !== "all" && filtroScelto)}><SelectValue /></SelectTrigger>
                 <SelectContent><SelectItem value="all">{tr("Mie e delle mie aree")}</SelectItem><SelectItem value="direct">{tr("Assegnate a me")}</SelectItem><SelectItem value="personal">{tr("Senza area")}</SelectItem>
                   {mieAree.map(o => <SelectItem key={o.id} value={o.id}>{o.nome}</SelectItem>)}
                 </SelectContent>
-              </Select>
+              </Select></div>
               {/* Raggruppare è la scelta che cambia di più l'elenco: sta in vista, non in un menu. */}
               <select aria-label={tr("Raggruppa per")} value={groupBy} onChange={e => { setGroupBy(e.target.value as GroupBy); setCollapsedGroups(new Set()); }}
                 className={cn(tendina, "h-8 min-w-0 max-w-[170px] rounded-md border bg-background px-2 text-xs", groupBy !== "none" && filtroScelto)}>
                 {GRUPPI_SCELTA(groupBy).map(g => <option key={g.value} value={g.value}>{tr(g.label)}</option>)}
               </select>
-              {/* Ordine e selezione multipla si usano di rado. Il pallino dice che l'ordine non è quello di base. */}
+              {/* Tutti i filtri in un posto; il colore dice che qualcosa non è quello di base. */}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="relative h-8 w-8 shrink-0 p-0" aria-label={tr("Opzioni della lista")} title={tr("Opzioni della lista")}>
-                    <SlidersHorizontal className="h-4 w-4" />
-                    {ordering !== "priority" && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />}
+                  <Button variant="outline" size="sm" className={cn("h-8 shrink-0 gap-1.5 px-2.5 text-xs", (ordering !== "priority" || priorityFilter !== "all" || areaView !== "all") && filtroScelto)} title={tr("Opzioni della lista")}>
+                    <SlidersHorizontal aria-hidden className="size-3.5" />{tr("Filtri")}
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuContent align="end" className="max-h-[min(36rem,var(--radix-dropdown-menu-content-available-height))] w-64 overflow-y-auto">
                   <DropdownMenuItem onClick={() => setSelectionMode(v => { if (v) setSelectedIds(new Set()); return !v; })}>
                     <ListChecks className="me-2 size-4" />{selectionMode ? tr("Esci dalla selezione") : tr("Seleziona più attività")}
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">{tr("Priorità")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={priorityFilter} onValueChange={setPriorityFilter}>
+                    <DropdownMenuRadioItem value="all">{tr("Tutte")}</DropdownMenuRadioItem>
+                    {PRIORITA.map(key => <DropdownMenuRadioItem key={key} value={key}>{tr(PRIORITY_CONFIG[key].label)}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="text-xs text-muted-foreground">{tr("Ambito attività")}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={areaView} onValueChange={setAreaView}>
+                    {[["all", tr("Mie e delle mie aree")], ["direct", tr("Assegnate a me")], ["personal", tr("Senza area")], ...mieAree.map(o => [o.id, o.nome])]
+                      .map(([value, label]) => <DropdownMenuRadioItem key={value} value={value}>{label}</DropdownMenuRadioItem>)}
+                  </DropdownMenuRadioGroup>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel className="text-xs text-muted-foreground">{tr("Ordina per")}</DropdownMenuLabel>
                   <DropdownMenuRadioGroup value={ordering.replace(/^-/, "")} onValueChange={setOrdering}>
@@ -1548,9 +1578,6 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
               {(filtroDiverso || areaView !== "all" || priorityFilter !== "all") && <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-primary" aria-hidden />}
             </Button>
           </BarraAttivita>
-
-          <PilloleQuando etichetta="Quando" pillole={pilloleQuando(conta)} scelta={calendarDate ? undefined : filter}
-            scegli={chiave => { onCalendarDateClear?.(); setFilter(chiave); setSelectedIds(new Set()); }} />
 
           {(searchQuery.trim() || priorityFilter !== "all" || areaView !== "all" || calendarDate) && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
@@ -1603,8 +1630,8 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
             <ElencoInArrivo nudo={table} />
           ) : (
             <div className="space-y-4">
-              {/* Aggiunta veloce: in tabella è la prima riga; sul telefono compare col «+». */}
-              {!table && (aggiuntaAperta || quickAddTitle) && <div className="rounded-lg border">{aggiuntaRapida}</div>}
+              {/* Aggiunta veloce: in tabella è la prima riga; sul telefono si apre la scheda col «+», qui resta solo un testo iniziato. */}
+              {!table && quickAddTitle && <div className="rounded-lg border">{aggiuntaRapida}</div>}
               {/* Solo la tabella scorre da sé, sotto la sua testata; da telefono scorre la pagina. */}
               <div ref={elencoRef} className={table ? "task-rows max-h-[max(560px,calc(100dvh-15rem))] overflow-y-auto" : "scroll-mt-20 space-y-4"} aria-label={tr("Elenco attività")}>
               {table && tableHead}
@@ -1858,15 +1885,12 @@ export function TabAttivita({ openTeam, teamContent }: {
           onClick={() => setMobileAgenda(v => !v)}><CalendarDays aria-hidden/><span className="max-sm:hidden">{tr("Calendario")}</span></Button>
       </>} />}
       </div>
-      {/* Una riga che dice cosa si sta guardando; a destra, solo in «Le mie», quello che aspetta una risposta. */}
-      <div className="flex min-h-7 flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:min-h-0">
-        <p className="text-xs text-muted-foreground">{tr(AMBITI.find(([key]) => key === ambito)![3])}</p>
-        {vista === "agenda" && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="ms-auto flex flex-wrap items-center gap-1.5 empty:hidden max-sm:ms-0">
-          <DocumentiDaConfermareBox compatto />
-          <ScadenzeDittaBox compatto />
-          <CantieriTecniciLink compatto />
-        </div>}
-      </div>
+      {/* Solo in «Le mie» e solo quando c'è qualcosa: quello che aspetta una risposta. */}
+      {vista === "agenda" && effectiveCompany?.id !== PLATFORM_ADMIN_COMPANY_ID && <div className="flex flex-wrap items-center gap-1.5 empty:hidden">
+        <DocumentiDaConfermareBox compatto />
+        <ScadenzeDittaBox compatto />
+        <CantieriTecniciLink compatto />
+      </div>}
       {ambito === "team" ? teamContent : <BarraDellaPagina.Provider value={barra}>
       {/* La timbratura è nella barra in alto (TimbraHeaderButton), raggiungibile
           da ogni pagina, non più qui nel corpo di Attività. */}
