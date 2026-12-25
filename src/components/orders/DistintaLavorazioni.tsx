@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { CercaSezione, FiltriSezione } from "./SezioneCommessa";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
@@ -173,12 +174,7 @@ export function BarraAndamento({ a, sintesi = false }: { a: Andamento; sintesi?:
 }
 
 function Stat({ etichetta, children, nota }: { etichetta: string; children: ReactNode; nota?: ReactNode }) {
-  return (
-    <div className="min-w-0 shrink-0 max-md:hidden">
-      <dt className="whitespace-nowrap text-xs text-muted-foreground">{etichetta}</dt>
-      <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-primary">{children}{nota && <span className="block text-[11px] font-normal text-amber-800 dark:text-amber-200">{nota}</span>}</dd>
-    </div>
-  );
+  return <Dato className="max-md:hidden" nome={etichetta} valore={children} nota={nota} />;
 }
 
 interface Props {
@@ -762,11 +758,7 @@ export function DistintaLavorazioni({
       </Dialog>}
       {!soloOrganizza && <>
       {/* Una striscia sola (23/12/2026): prima l'avanzamento aveva un riquadro suo dentro il riquadro, alto il doppio. */}
-      <dl className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2 rounded-xl border bg-card px-3 py-2">
-        {andamento && <div className="min-w-[min(100%,15rem)] flex-1 lg:max-w-[21rem]">
-          <dt className="sr-only">{tr("Avanzamento")}</dt>
-          <dd><BarraAndamento a={andamento} sintesi /></dd>
-        </div>}
+      <FasciaNumeri prima={andamento ? <div className="min-w-[13rem] lg:w-[19rem]"><BarraAndamento a={andamento} sintesi /></div> : undefined}>
         {vedeVenduto && <Stat etichetta={tr("Imponibile")} nota={daRipartire > 0.5 && vendutoFasi > 0 ? tr("{importo} da ripartire", { importo: formatCurrency(daRipartire) }) : undefined}>{formatCurrency(venduto)}</Stat>}
         {vedeVenduto && iva && <Stat etichetta={tr("Con IVA {aliquota}%", { aliquota: aliquota.toLocaleString(intlCampo()) })}>{formatCurrency(conIvaTot.totale)}</Stat>}
         {vedeCosti && <Stat etichetta={tr("Previsto")} nota={economia.senzaCosto ? tr(economia.senzaCosto === 1 ? "{n} voce senza costo" : "{n} voci senza costo", { n: economia.senzaCosto }) : undefined}>{economia.previsto > 0 ? formatCurrency(economia.previsto) : "—"}</Stat>}
@@ -775,12 +767,10 @@ export function DistintaLavorazioni({
           : tr("+ {importo} senza fase", { importo: formatCurrency(consuntivoSenzaFase) })) : undefined}>{formatCurrency(economia.consuntivo)}</Stat>}
         {vedeMargini && vedeVenduto && vedeCosti && <Stat etichetta={tr("Margine previsto")}>{margine === null ? "—" : `${margine}%`}</Stat>}
         {vedeVenduto && vedeCosti && iva && daVersare && (
-          <div className="shrink-0 max-md:hidden" title={`${tr("Vendite {importo}", { importo: formatCurrency(Math.max(iva.debito_previsto, iva.debito_fatturato)) })} · ${tr("credito acquisti {importo}", { importo: formatCurrency(iva.credito_fatture + iva.credito_previsto_costi + iva.credito_previsto_ditte) })}${iva.reverse_charge_imponibile > 0 ? ` · ${tr("reverse charge {importo}", { importo: formatCurrency(iva.reverse_charge_imponibile) })}` : ""}`}>
-            <dt className="whitespace-nowrap text-xs text-muted-foreground">{daVersare.verso === "credito" ? tr("IVA a credito") : tr("IVA da versare")}</dt>
-            <dd className="whitespace-nowrap text-sm font-semibold tabular-nums text-primary">{daVersare.verso === "pari" ? "—" : formatCurrency(daVersare.importo)}</dd>
-          </div>
+          <Dato className="max-md:hidden" nome={daVersare.verso === "credito" ? tr("IVA a credito") : tr("IVA da versare")} valore={daVersare.verso === "pari" ? "—" : formatCurrency(daVersare.importo)}
+            spiega={`${tr("Vendite {importo}", { importo: formatCurrency(Math.max(iva.debito_previsto, iva.debito_fatturato)) })} · ${tr("credito acquisti {importo}", { importo: formatCurrency(iva.credito_fatture + iva.credito_previsto_costi + iva.credito_previsto_ditte) })}${iva.reverse_charge_imponibile > 0 ? ` · ${tr("reverse charge {importo}", { importo: formatCurrency(iva.reverse_charge_imponibile) })}` : ""}`} />
         )}
-      </dl>
+      </FasciaNumeri>
 
       <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
       {/* Una riga di comandi e una di filtri (24/12/2026). Le fasi stanno in una tendina, come in Articoli: l'elenco di

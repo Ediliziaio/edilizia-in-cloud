@@ -36,10 +36,10 @@ describe("Il margine, organizzato", () => {
   it("i quattro numeri che contano stanno in riquadri, ognuno con la sua etichetta", () => {
     apri();
     const margine = screen.getByRole("region", { name: "Margine a ritroso" });
-    expect(within(margine).getByText("Spesa massima").nextSibling).toHaveTextContent("3.033,45");
-    expect(within(margine).getByText("Costi di oggi").nextSibling).toHaveTextContent("3.381,00");
-    expect(within(margine).getByText("Margine reale").nextSibling).toHaveTextContent("22%");
-    expect(within(margine).getByText("Prezzo minimo").nextSibling).toHaveTextContent("5.892,60");
+    expect(within(margine).getByText("Spesa massima").closest(".dato")).toHaveTextContent("3.033,45");
+    expect(within(margine).getByText("Costi di oggi").closest(".dato")).toHaveTextContent("3.381,00");
+    expect(within(margine).getByText("Margine reale").closest(".dato")).toHaveTextContent("22%");
+    expect(within(margine).getByText("Prezzo minimo").closest(".dato")).toHaveTextContent("5.892,60");
   });
 
   it("dove tagliare è una tabella: voce, capitolo, costo, peso e taglio nelle loro colonne", () => {
@@ -83,7 +83,7 @@ describe("I tempi, organizzati", () => {
     apri();
     fireEvent.change(screen.getByLabelText("Inizio lavori"), { target: { value: "2026-11-09" } });
     const tempi = screen.getByRole("region", { name: "Tempi e personale" });
-    expect(within(tempi).getByText("Fine prevista").nextSibling?.textContent).toMatch(/\/11\/2026/);
+    expect(within(tempi).getByText("Fine prevista").closest(".dato")?.textContent).toMatch(/\/11\/2026/);
     expect(within(within(tempi).getByRole("table")).getAllByRole("columnheader").map((th) => th.textContent)).toContain("Fine");
   });
 });

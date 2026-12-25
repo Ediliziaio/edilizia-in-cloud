@@ -14,7 +14,7 @@ export function WhatsAppStatsBar() {
   if (isLoading) {
     return (
       <FasciaNumeri label={t("Caricamento del riepilogo WhatsApp")}>
-        {[t("numeri attivi"), t("messaggi"), t("azioni"), t("spesa di oggi")].map((nome) => <Dato key={nome} nome={nome} valore={null} inAttesa />)}
+        {[t("numeri attivi"), t("messaggi"), t("azioni"), t("dell'AI · spesa di oggi").split("·").pop()!.trim()].map((nome) => <Dato key={nome} nome={nome} valore={null} inAttesa />)}
       </FasciaNumeri>
     );
   }

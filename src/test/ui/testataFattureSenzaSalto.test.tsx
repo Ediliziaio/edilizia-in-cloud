@@ -43,7 +43,7 @@ describe("i sei numeri mentre arrivano", () => {
     render(<RiepilogoFatture mesi={mesiVuoti(2026)} meseScelto={null} caricamento isMobile testi={TESTI_RICEVUTE} />);
     const sezione = screen.getByLabelText("Numeri delle fatture");
     expect(sezione.textContent?.match(/…/g)).toHaveLength(3);
-    expect(screen.getByText("pagato")).toBeTruthy();
+    expect(screen.getByText("Pagato")).toBeTruthy();
   });
 
   it("finito il caricamento, un'azienda senza fatture non vede niente", () => {

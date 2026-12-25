@@ -2,6 +2,7 @@ import { useMemo,useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search,Columns3,List,SlidersHorizontal,ChartNoAxesCombined,X,Plus,ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Dato,FasciaNumeri } from '@/components/shared/FasciaNumeri';
 import { Input } from '@/components/ui/input';
 import { useWorkspace } from '../WorkspaceContext';
 import { EditorDialog,Empty } from '../components';
@@ -53,15 +54,15 @@ export function OpportunitiesPage({scope='lavorazione'}:{scope?:OpportunityScope
  const known=tenders.filter(t=>Number(t.base_amount)>0);
  const total=known.reduce((sum,t)=>sum+Math.round(Number(t.base_amount)*100),0)/100;
  const saved=new Set(data.preferences.filter(p=>p.state==='saved').map(p=>p.tender_id));
- const stats=[{label:scope==='disponibili'?'Da valutare':working?'Gare attive':'Archiviate',value:String(tenders.length),color:'#4285d0'},
-  {label:known.length===tenders.length?'Valore a base di gara':`Base nota · ${known.length} su ${tenders.length}`,value:known.length?money(total):'—',color:'#9a6dcc'},
-  {label:archived?'Esiti registrati':'In scadenza · 7 giorni',value:String(archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='esito').length:soon),color:'#d99026'},
-  {label:scope==='disponibili'?'Salvate':archived?'Scadute · mai avviate':'Verifiche aperte',value:String(scope==='disponibili'?tenders.filter(t=>saved.has(t.id)).length:archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='scaduta').length:checks),color:'#d26150'}];
+ const stats=[{label:scope==='disponibili'?'Da valutare':working?'Gare attive':'Archiviate',value:String(tenders.length)},
+  {label:known.length===tenders.length?'Valore a base di gara':`Base nota · ${known.length} su ${tenders.length}`,value:known.length?money(total):'—'},
+  {label:archived?'Esiti registrati':'In scadenza · 7 giorni',value:String(archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='esito').length:soon)},
+  {label:scope==='disponibili'?'Salvate':archived?'Scadute · mai avviate':'Verifiche aperte',value:String(scope==='disponibili'?tenders.filter(t=>saved.has(t.id)).length:archived?tenders.filter(t=>archiveStatus(t,participations.get(t.id))==='scaduta').length:checks)}];
  const emptyHref=archived?'/azienda/gare':'/azienda/gare/cerca';
  const emptyAction=archived?'Le mie gare':'Cerca gare';
 
  return <div className="ga-portfolio-page">
-  <div className="ga-portfolio-stats" aria-label="Riepilogo delle gare filtrate">{stats.map(stat=><div key={stat.label} style={{borderLeftColor:stat.color}}><strong>{stat.value}</strong><span>{stat.label}</span></div>)}</div>
+  <FasciaNumeri label="Riepilogo delle gare filtrate">{stats.map(stat=><Dato key={stat.label} nome={stat.label} valore={stat.value}/>)}</FasciaNumeri>
   {working&&<TodayActions compact/>}
   <div className="ga-portfolio-toolbar">
    {working?<div className="ga-portfolio-views" role="group" aria-label="Vista gare">

@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Link } from "react-router-dom";
 import { useContractCosts } from "@/hooks/useContractCosts";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -19,11 +20,11 @@ export function ContractCosts({ contractId, financeConfirmed }: { contractId: st
     <CardContent className="space-y-4 text-sm">
       {q.isPending ? <p role="status">{t("Caricamento costi del contratto…")}</p> : q.isError || !q.data ?
         <p role="alert">{t("Impossibile verificare tutti i costi. Nessun totale parziale viene mostrato. Riprova con Aggiorna costi.")}</p> : <>
-        <dl className="grid grid-cols-1 gap-4 rounded-lg bg-muted/40 p-3 sm:grid-cols-3">
-          <Metric label={t("Costi registrati sul contratto")} amount={q.data.contract.actual.costs} />
-          <Metric label={t("Costi dei {n} interventi", { n: q.data.interventions.length })} amount={q.data.interventionCosts} />
-          <Metric label={t("Totale consolidato dei costi registrati")} amount={q.data.costs} />
-        </dl>
+        <FasciaNumeri>
+          <Dato nome={t("Costi registrati sul contratto")} valore={formatCurrency(q.data.contract.actual.costs)} />
+          <Dato nome={t("Costi dei {n} interventi", { n: q.data.interventions.length })} valore={formatCurrency(q.data.interventionCosts)} />
+          <Dato nome={t("Totale consolidato dei costi registrati")} valore={formatCurrency(q.data.costs)} />
+        </FasciaNumeri>
         <p>{t("Il totale comprende il contratto e gli interventi accessibili al tuo ruolo, inclusi quelli conclusi. Ogni costo resta nella scheda di origine e viene sommato una sola volta; i totali aziendali mantengono le registrazioni originali.")}</p>
         <p className="text-muted-foreground">{t("Aggiornamento automatico ogni 30 secondi e al ritorno nella finestra. I costi provvisori inclusi nei costi registrati richiedono verifica; rapportini da approvare e stime dei mezzi non sono costi effettivi.")}</p>
         {(q.data.missingWarehouseCosts > 0 || q.data.pendingMileage > 0) && <p role="status" className="rounded border border-amber-300 p-3">{t("Dati da completare: {magazzino} prelievi di magazzino con costo mancante o provvisorio; {km} rimborsi chilometrici da approvare.", { magazzino: q.data.missingWarehouseCosts, km: q.data.pendingMileage })}</p>}

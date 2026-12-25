@@ -24,7 +24,7 @@ const mostra = (extra: Partial<React.ComponentProps<typeof DistintaLavorazioni>>
     chiDi={chiDi} squadre={[{ id: "s1", nome: "Squadra A" }]} persone={[{ id: "p1", nome: "Mario" }]} ditte={[]} puoSquadre assegnaInCorso={false}
     vedeVenduto vedeCosti vedeMargini puoModificare oggi="2026-11-04" {...azioni} {...extra} />,
 );
-const riepilogo = () => screen.getByText("Avanzamento", { selector: "dt" }).closest("dl")!;
+const riepilogo = () => screen.getByText("Imponibile", { selector: ".dato-nome *" }).closest<HTMLElement>(".fascia-dati")!;
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 describe("Tabella delle lavorazioni", () => {
@@ -221,7 +221,7 @@ describe("Tabella delle lavorazioni", () => {
     mostra({ iva });
     expect(riepilogo()).toHaveTextContent("1.000,00");
     expect(riepilogo()).toHaveTextContent("1.100,00");
-    expect(screen.getByText("IVA da versare").nextSibling).toHaveTextContent("70,00");
+    expect(screen.getByText("IVA da versare").closest(".dato")).toHaveTextContent("70,00");
   });
   it("il venduto delle righe si legge imponibile o con IVA", () => {
     mostra({ iva });

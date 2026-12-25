@@ -54,8 +54,6 @@
 .gare-app .ga-discovery-result-card h3 { font-size: 14px; line-height: 1.45; font-weight: 700; }
 .gare-app .ga-discovery-result-card>p { font-size: 12px; color: var(--ga-caption); }
 .gare-app :is(.ga-discovery-result-data>span,.ga-discovery-result-card footer,.ga-discovery-recorded-stage) { font-size: 12px; }
-.gare-app .ga-portfolio-stats>div { padding: 8px 10px; }
-.gare-app .ga-portfolio-stats span { font-size: 12px; line-height: 1.35; }
 .gare-app .ga-portfolio-toolbar { padding: 8px; gap: 8px; }
 .gare-app :is(.ga-portfolio-views>button,.ga-portfolio-toolbar>select,.ga-portfolio-search input,.ga-portfolio-filters>summary,.ga-portfolio-summary-button) { min-height: 36px; height: auto; font-size: 12px; }
 .gare-app .ga-crm-lane h3>button { font-size: 13px; font-weight: 700; }

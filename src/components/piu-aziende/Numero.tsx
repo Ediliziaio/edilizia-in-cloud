@@ -1,4 +1,4 @@
-import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { variazione } from "@/lib/periodoReport";
 
 /** Riquadro con un numero e, quando c'è, il confronto col periodo prima. */

@@ -7,7 +7,7 @@
 import { useLayoutEffect, useRef, useState, type ElementType, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Info } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import "@/styles/fascia-dati.css";
@@ -111,19 +111,19 @@ export interface DatoProps {
 }
 
 const testo = (x: ReactNode) => (typeof x === "string" || typeof x === "number" ? String(x) : "");
-/** Uno zero non chiede niente: resta blu anche dove di solito si interviene. */
-const nullo = (v: ReactNode) => v === 0 || /^[-−]?0(,0+)?(\s*(€|%))?$/.test(testo(v).trim());
+/** Uno zero non chiede niente: resta blu anche dove di solito si interviene. Uno 0% invece è un risultato, e il tono lo decide la pagina. */
+const nullo = (v: ReactNode) => v === 0 || /^[-−]?0(,0+)?(\s*€)?$/.test(testo(v).trim());
 
 function Nota({ nome, children }: { nome: string; children: ReactNode }) {
   const t = useT();
   const [aperta, setAperta] = useState(false);
   return (
-    <Tooltip open={aperta} onOpenChange={setAperta}>
+    <TooltipProvider><Tooltip open={aperta} onOpenChange={setAperta}>
       <TooltipTrigger asChild>
         <button type="button" onClick={() => setAperta((a) => !a)} aria-label={t("Note su {titolo}", { titolo: nome })} className="dato-info tap-compact"><Info aria-hidden="true" /></button>
       </TooltipTrigger>
       <TooltipContent side="top" className="max-w-72 text-xs font-normal leading-5">{children}</TooltipContent>
-    </Tooltip>
+    </Tooltip></TooltipProvider>
   );
 }
 
@@ -145,7 +145,8 @@ export function Dato({ nome, valore, spiega, info, extra, dettaglio, nota, tono,
         : <><span>{valore}</span>{extra && <span className="dato-extra">{extra}</span>}{dettaglio && <span className="dato-extra" data-solo-largo="">{dettaglio}</span>}</>}
     </span>
     {nota && <span className="dato-nota" title={testo(nota) || undefined}>{nota}</span>}
-    {spiega && <span className="sr-only">{spiega}</span>}
+    {/* Già scritta nella nota: detta una volta sola. */}
+    {spiega && !(testo(spiega) && testo(spiega) === testo(nota)) && <span className="sr-only">{spiega}</span>}
   </>;
   if (onClick) return (
     <button {...comuni} type="button" onClick={onClick} aria-pressed={attivo === undefined ? undefined : attivo} disabled={!!inAttesa}

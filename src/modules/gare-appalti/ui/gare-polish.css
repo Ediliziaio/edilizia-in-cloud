@@ -51,11 +51,6 @@
 .gare-app .ga-review-summary { font-size: 13px; }
 .gare-app .ga-review-summary strong { font-weight: 750; }
 .gare-app .ga-review-note>summary,.gare-app .ga-details-help>summary { font-size: 12px; color: #4f6682; }
-.gare-app .ga-metric-value { letter-spacing: -.03em; font-weight: 750; }
-.gare-app .ga-metric-label { font-size: 12px; font-weight: 650; }
-.gare-app .ga-metric-note { font-size: 11px; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-label { font-size: 11.5px; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-note { font-size: 11.5px; }
 .gare-app th { font-size: 10.5px; letter-spacing: .065em; }
 .gare-app .ga-chart-note { font-size: 11px; line-height: 1.55; }
 .gare-app .ga-legend button,.gare-app .ga-text-action { font-size: 12px; }
@@ -160,11 +155,6 @@
 .gare-app .ga-hub-summary h2 { font-size: 20px; line-height: 1.35; letter-spacing: -.025em; }
 .gare-app .ga-hub-eyebrow { margin-bottom: 3px; font-size: 9px; }
 .gare-app .ga-hub-description { margin-top: 3px; font-size: 12px; line-height: 1.5; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) { padding: 10px 15px 13px; gap: 8px; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric { gap: 4px; padding: 10px 12px; border-radius: 8px; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-value { font-size: 25px; line-height: 1.15; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-icon { padding: 4px; }
-.gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-label { align-items: center; }
 .gare-app .ga-fold-panel { margin-top: 10px; border: 1px solid #dfe6ef; border-radius: 10px; background: #fff; min-width: 0; }
 .gare-app .ga-fold-panel>summary { display: flex; align-items: center; gap: 8px 12px; padding: 11px 14px; cursor: pointer; list-style: none; color: #3b5270; font-size: 13px; font-weight: 650; min-height: 44px; }
 .gare-app .ga-fold-panel>summary::-webkit-details-marker { display: none; }
@@ -222,9 +212,6 @@
 @media(max-width:760px) {
  .gare-app .ga-hub-summary-heading { padding: 12px 12px 0; }
  .gare-app .ga-hub-summary h2 { font-size: 18px; }
- .gare-app :is(.ga-hub-metrics,.ga-tender-metrics) { padding: 10px 12px 12px; }
- .gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric { padding: 9px; }
- .gare-app :is(.ga-hub-metrics,.ga-tender-metrics) .ga-metric-value { font-size: 22px; }
  .gare-app .ga-panel-body { padding: 12px; }
  .gare-app .ga-fold-panel>summary { flex-wrap: wrap; padding: 10px 12px; }
  .gare-app .ga-fold-panel>summary small { font-size: 11px; }

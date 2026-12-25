@@ -1,3 +1,4 @@
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { memo, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -99,10 +100,10 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   if (total === 0) return null;
 
   const items = [
-    { label: t("In salute"), count: counts.healthy, icon: CheckCircle, bgClass: 'bg-emerald-50 dark:bg-emerald-950/20', iconClass: 'text-emerald-600', valueClass: 'text-emerald-700 dark:text-emerald-400' },
-    { label: t("A rischio"), count: counts.at_risk, icon: AlertTriangle, bgClass: 'bg-amber-50 dark:bg-amber-950/20', iconClass: 'text-amber-600', valueClass: 'text-amber-700 dark:text-amber-400' },
-    { label: t("Critici"), count: counts.critical, icon: XCircle, bgClass: 'bg-red-50 dark:bg-red-950/20', iconClass: 'text-red-600', valueClass: 'text-red-700 dark:text-red-400' },
-    { label: t("Da recuperare"), count: counts.dead, icon: Skull, bgClass: 'bg-slate-100 dark:bg-slate-900/30', iconClass: 'text-slate-500', valueClass: 'text-slate-700 dark:text-slate-400' },
+    { label: t("In salute"), count: counts.healthy, icon: CheckCircle, tono: undefined },
+    { label: t("A rischio"), count: counts.at_risk, icon: AlertTriangle, tono: 'fare' as const },
+    { label: t("Critici"), count: counts.critical, icon: XCircle, tono: 'urgente' as const },
+    { label: t("Da recuperare"), count: counts.dead, icon: Skull, tono: undefined },
   ];
 
   // 14/11/2026: da computer una ciambella con la quota di ogni stato accanto ai
@@ -111,14 +112,9 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
   const daSistemare = counts.critical + counts.dead;
   return (
     <>
-    <div className="grid grid-cols-4 gap-1.5 sm:hidden">
-      {items.map((item) => (
-        <div key={item.label} className={`flex flex-col items-center rounded-lg px-1 py-2 ${item.bgClass}`}>
-          <span className={`text-lg font-bold leading-tight ${item.valueClass}`}>{item.count}</span>
-          <span className="whitespace-nowrap text-[11px] text-muted-foreground max-[379px]:whitespace-normal max-[379px]:text-center max-[379px]:leading-tight">{item.label}</span>
-        </div>
-      ))}
-    </div>
+    <FasciaNumeri className="sm:hidden">
+      {items.map((item) => <Dato key={item.label} nome={item.label} valore={item.count} tono={item.tono} />)}
+    </FasciaNumeri>
     <div className="grid gap-4 rounded-2xl border bg-card p-4 shadow-sm max-sm:hidden lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
       <div>
         <p className="text-sm font-semibold text-foreground">{t("Salute delle trattative aperte")}</p>
@@ -134,19 +130,9 @@ export const DealHealthOverview = memo(function DealHealthOverview({ companyId, 
           fette={items.map((item, i) => ({ nome: item.label, valore: item.count, colore: COLORI[i] }))}
         />
       </div>
-      <div className="grid grid-cols-2 content-center gap-3 md:grid-cols-4 lg:grid-cols-2">
-        {items.map((item) => (
-          <div key={item.label} className={`flex items-center gap-3 rounded-xl p-3 ${item.bgClass}`}>
-            <item.icon className={`h-5 w-5 shrink-0 ${item.iconClass}`} />
-            <div className="min-w-0">
-              <p className={`text-2xl font-bold leading-none tabular-nums ${item.valueClass}`}>{item.count}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {item.label} · {Math.round((item.count / total) * 100)}%
-              </p>
-            </div>
-          </div>
-        ))}
-      </div>
+      <FasciaNumeri className="self-center">
+        {items.map((item) => <Dato key={item.label} icona={item.icon} nome={item.label} valore={item.count} extra={`${Math.round((item.count / total) * 100)}%`} tono={item.tono} />)}
+      </FasciaNumeri>
     </div>
     </>
   );

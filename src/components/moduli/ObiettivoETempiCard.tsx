@@ -9,6 +9,7 @@
  * Costi e margine li vede solo chi ha il permesso: la scheda non compare per gli altri. Le stime di tempo sono
  * ipotesi, e lo dice la scheda: le assunzioni sono sempre a vista e modificabili.
  */
+import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Gauge, Timer } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,15 +55,7 @@ function Campo({ id, label, value, onChange, suffisso, className, tipo }: {
 function Riquadro({ etichetta, valore, nota, tono = "neutro" }: {
   etichetta: string; valore: string; nota?: string; tono?: "neutro" | "buono" | "attenzione";
 }) {
-  return (
-    <div className={cn("min-w-0 rounded-lg border px-3 py-2",
-      tono === "buono" && "border-emerald-200 bg-emerald-50/60", tono === "attenzione" && "border-amber-200 bg-amber-50/60")}>
-      <p className="truncate text-[11px] text-muted-foreground">{etichetta}</p>
-      <p className={cn("text-base font-semibold tabular-nums",
-        tono === "buono" && "text-emerald-800", tono === "attenzione" && "text-amber-800")}>{valore}</p>
-      {nota && <p className="truncate text-[11px] text-muted-foreground">{nota}</p>}
-    </div>
-  );
+  return <Dato nome={etichetta} valore={valore} nota={nota} tono={tono === "attenzione" ? "fare" : undefined} />;
 }
 
 /** Una tabella vera: intestazioni allineate alle colonne, numeri a destra, la riga di oggi in evidenza. */
@@ -201,7 +194,7 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
           )}
           {(esito.stato === "ok" || esito.stato === "sforo") && (
             <div className="space-y-3" role="status">
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <FasciaNumeri>
                 <Riquadro etichetta={t("Spesa massima")} valore={formatCurrency(esito.tettoCosto)} nota={t("per il {margine}% su {prezzoIvato}", { margine: margine.replace(".", ","), prezzoIvato: formatCurrency(esito.prezzoIvato) })} />
                 <Riquadro etichetta={t("Costi di oggi")} valore={formatCurrency(esito.costoAttuale)}
                   nota={esito.stato === "ok" ? t("{valore} di spazio", { valore: formatCurrency(Math.abs(esito.scarto)) }) : t("sfori di {scarto}", { scarto: formatCurrency(esito.scarto) })}
@@ -209,7 +202,7 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
                 <Riquadro etichetta={t("Margine reale")} valore={pct(esito.margineAlPrezzoPct)}
                   nota={t("a questo prezzo · obiettivo {margine}%", { margine: margine.replace(".", ",") })} tono={esito.margineAlPrezzoPct >= num(margine) ? "buono" : "attenzione"} />
                 <Riquadro etichetta={t("Prezzo minimo")} valore={formatCurrency(esito.prezzoMinimoIvato)} nota={t("IVA incl. per il {margine}%", { margine: margine.replace(".", ",") })} />
-              </div>
+              </FasciaNumeri>
               <p className={cn("rounded-lg p-3 text-sm", esito.stato === "ok" ? "bg-emerald-50 text-emerald-950" : "bg-amber-50 text-amber-950")}>
                 {esito.stato === "ok" ? (
                   <>{t("Ci stai dentro: a {prezzoIvato} (netto {prezzoNetto}) resti sotto il tetto di spesa con {valore} di spazio.", { prezzoIvato: formatCurrency(esito.prezzoIvato), prezzoNetto: formatCurrency(esito.prezzoNetto), valore: formatCurrency(Math.abs(esito.scarto)) })}</>
@@ -281,13 +274,13 @@ export function ObiettivoETempiCard({ righe, base }: Props) {
           {tempi.stato === "senza_manodopera" && <p className="text-sm" role="status">{t("Le voci non hanno costo di manodopera: non posso stimare le ore.")}</p>}
           {tempi.stato === "ok" && (
             <div className="space-y-3" role="status">
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <FasciaNumeri>
                 <Riquadro etichetta={t("Ore-persona")} valore={`${ore(tempi.orePersona)} h`} />
                 <Riquadro etichetta={t(assunzioni.operai === 1 ? "Giorni con {n} operaio" : "Giorni con {n} operai", { n: assunzioni.operai })} valore={t(tempi.giorniLavorativi === 1 ? "{n} giorno" : "{n} giorni", { n: tempi.giorniLavorativi })} nota={t("lavorativi")} />
                 <Riquadro etichetta={t("Settimane")} valore={tempi.settimane.toLocaleString(intlCampo())} />
                 <Riquadro etichetta={t("Fine prevista")} valore={inizio ? dataIt(dataFine(inizio, tempi.giorniLavorativi, ASSUNZIONI_TEMPI_PREDEFINITE.giorniSettimana)) : "—"}
                   nota={inizio ? t("festivi e ferie esclusi") : t("scegli l'inizio lavori")} />
-              </div>
+              </FasciaNumeri>
               {tempi.operaiPerTarget && (
                 <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-950">
                   {t(tempi.operaiPerTarget.giorni === 1 ? "Per chiudere in {n} giorno servono" : "Per chiudere in {n} giorni servono", { n: tempi.operaiPerTarget.giorni })} <strong>{t(tempi.operaiPerTarget.operai === 1 ? "{n} operaio" : "{n} operai", { n: tempi.operaiPerTarget.operai })}</strong>.

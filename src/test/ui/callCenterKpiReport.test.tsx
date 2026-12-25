@@ -3,7 +3,7 @@
  * colore di giudizio; la riga del team è sui totali.
  */
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import { CallCenterKPISection } from "@/components/reporting/callcenter/CallCenterKPISection";
 import { OperatoriRanking } from "@/components/reporting/callcenter/OperatoriRanking";
@@ -50,7 +50,7 @@ const fermo = operatore({ operatore_id: "c", nome_operatore: "Carla Ferma", lead
 
 /** La scheda che contiene un titolo. */
 function scheda(titolo: string) {
-  return screen.getByText(titolo).closest("div.rounded-lg, div[class*='shadow-sm']") as HTMLElement;
+  return screen.getByText(titolo).closest(".dato") as HTMLElement;
 }
 
 describe("callCenterKpi a schermo: schede del report", () => {
@@ -59,24 +59,24 @@ describe("callCenterKpi a schermo: schede del report", () => {
     const showUp = scheda("Show-Up Rate");
     expect(within(showUp).getByText("—")).toBeInTheDocument();
     expect(within(showUp).queryByText("0%")).toBeNull();
-    expect(showUp.className).not.toContain("red");
-    expect(showUp.className).toContain("blue");
+    expect(showUp).not.toHaveAttribute("data-tono");
 
     const contatto = scheda("Contatto sui lead lavorati");
     expect(within(contatto).getByText("—")).toBeInTheDocument();
-    expect(contatto.className).not.toContain("red");
+    expect(contatto).not.toHaveAttribute("data-tono");
 
     // Zero lavorati su 5 assegnati è uno zero vero: resta rosso.
     const lavorati = scheda("Lead Lavorati");
     expect(within(lavorati).getByText("0%")).toBeInTheDocument();
-    expect(lavorati.className).toContain("red");
+    expect(lavorati).toHaveAttribute("data-tono", "urgente");
   });
 
   it("il contatto dice su cosa è calcolato e dà anche quello sui lead", () => {
     render(<CallCenterKPISection kpi={anna} isLoading={false} />);
     const contatto = scheda("Contatto sui lead lavorati");
     expect(within(contatto).getByText("50%")).toBeInTheDocument();
-    expect(within(contatto).getByText(/90 contattati su 180 lavorati · 45% dei lead assegnati/)).toBeInTheDocument();
+    fireEvent.click(within(contatto).getByRole("button", { name: /^Note su/ }));
+    expect(screen.getAllByText(/90 contattati su 180 lavorati · 45% dei lead assegnati/).length).toBeGreaterThan(0);
     expect(screen.queryByText("Tasso di Contatto")).toBeNull();
   });
 
@@ -136,7 +136,7 @@ describe("callCenterKpi a schermo: insight, trend e campagne", () => {
     const testo = container.textContent ?? "";
     expect(testo).not.toContain("(0%)"); // «Lead chiamati 0 (0%)» senza lead era falso
     expect(testo).not.toContain("0 min");
-    expect(testo).toContain("Speed to lead—");
-    expect(testo).toContain("% App. su lead—");
+    expect(testo).toContain("Speed to lead —");
+    expect(testo).toContain("% App. su lead —");
   });
 });
