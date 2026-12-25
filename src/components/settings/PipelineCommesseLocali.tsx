@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors } from "@dnd-kit/core";
@@ -74,6 +75,10 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
     }
   }
 
+  const nuovaPipeline = () => {
+    if (confermaUscita()) apri({ id: crypto.randomUUID(), nome: "", fasi: [nuovaFase("Contratto Firmato"), nuovaFase("In corso"), nuovaFase("Completata")] });
+  };
+
   return <div className="space-y-4">
     <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-3">
       <label className="text-sm font-medium" htmlFor="pipeline-impostazioni">{t("Pipeline commesse")}</label>
@@ -83,9 +88,9 @@ export function PipelineCommesseLocali({ azienda }: { azienda: string }) {
         {!principale && !pipeline.length && <option value="">{t("Seleziona una pipeline")}</option>}
         {pipeline.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
       </UniformSelect>
-      {modifica && <Button size="sm" variant="outline" disabled={!modificabile} onClick={() => {
-        if (confermaUscita()) apri({ id: crypto.randomUUID(), nome: "", fasi: [nuovaFase("Contratto Firmato"), nuovaFase("In corso"), nuovaFase("Completata")] });
-      }}><Plus className="mr-1 size-4" />{t("Nuova pipeline")}</Button>}
+      {modifica && <NuovoInTestata dati={{ etichetta: t("Nuova pipeline"), onClick: nuovaPipeline, disabled: !modificabile }}>
+        <Button size="sm" variant="outline" disabled={!modificabile} onClick={nuovaPipeline}><Plus className="mr-1 size-4" />{t("Nuova pipeline")}</Button>
+      </NuovoInTestata>}
       {(corrente || principale) && <Link className="text-sm text-primary hover:underline"
         to={`/azienda/ordini?view=pipeline&pipeline=${corrente?.id ?? PIPELINE_PRINCIPALE}`}>{t("Apri nelle commesse")}</Link>}
     </div>

@@ -55,7 +55,7 @@ export function ScegliPeriodo({ preset, anno, annoVista, dal, al, onPeriodo, onD
   return (
     <Popover open={aperto} onOpenChange={setAperto}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" className={cn("h-8 gap-1.5 px-2.5 text-sm font-semibold max-lg:h-10", className)}
+        <Button type="button" variant="outline" className={cn("h-8 gap-1.5 px-2.5 text-sm font-semibold max-md:h-10 md:max-lg:text-xs", className)}
           aria-label={t("Scegli il periodo: {periodo}", { periodo: etichetta })}>
           <CalendarDays aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />{etichetta}<ChevronDown aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
         </Button>

@@ -1,126 +1,40 @@
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-const hubSource = readFileSync(
-  resolve(process.cwd(), "src/pages/admin/ai/AdminAIHub.tsx"),
-  "utf8",
-);
-const contextSource = readFileSync(
-  resolve(
-    process.cwd(),
-    "src/components/admin/ai-shared/AIHubNestedContext.tsx",
-  ),
-  "utf8",
-);
-const operateSource = readFileSync(
-  resolve(process.cwd(), "src/pages/admin/ai/AIOperatePage.tsx"),
-  "utf8",
-);
-const monitorSource = readFileSync(
-  resolve(process.cwd(), "src/pages/admin/ai/AIMonitorPage.tsx"),
-  "utf8",
-);
-const configSource = readFileSync(
-  resolve(process.cwd(), "src/pages/admin/ai/AIConfigPage.tsx"),
-  "utf8",
-);
-const memorySource = readFileSync(
-  resolve(process.cwd(), "src/pages/admin/ai/AdminAIMemoryPage.tsx"),
-  "utf8",
-);
+const leggi = (file: string) => readFileSync(`${process.cwd()}/src/pages/admin/ai/${file}.tsx`, "utf8");
+const hub = leggi("AdminAIHub");
+const sezioni = { operate: leggi("AIOperatePage"), monitor: leggi("AIMonitorPage"), config: leggi("AIConfigPage"), memoria: leggi("AdminAIMemoryPage") };
 
-describe("AdminAIHub — nested context fix", () => {
-  describe("AIHubNestedContext", () => {
-    it("esporta provider + hook", () => {
-      expect(contextSource).toContain("export function AIHubNestedProvider");
-      expect(contextSource).toContain("export function useAIHubNested");
-    });
-
-    it("expose isNested + navigateToSection", () => {
-      expect(contextSource).toContain("isNested: boolean");
-      expect(contextSource).toContain("navigateToSection?:");
-    });
-
-    it("default fuori dal provider → isNested=false", () => {
-      expect(contextSource).toMatch(/createContext.*?\{\s*isNested: false/s);
-    });
+describe("AdminAIHub: una testata sola, sezioni e sotto-sezioni nell'indirizzo", () => {
+  it("titolo e schede li mette solo la pagina contenitore", () => {
+    expect(hub).toContain('<PaginaAzienda titolo="Intelligenza Artificiale"');
+    for (const sezione of Object.values(sezioni)) {
+      expect(sezione).not.toContain("<PaginaAzienda");
+      expect(sezione).not.toMatch(/<h1|AIPageHeader|p-4 md:p-6/);
+    }
   });
 
-  describe("AdminAIHub wraps sub-pages con provider", () => {
-    it("wrappa il content con AIHubNestedProvider", () => {
-      expect(hubSource).toContain("AIHubNestedProvider");
-      expect(hubSource).toContain('navigateToSection={handleTabChange}');
-    });
-
-    it("disambigua le 3 'Memoria' nominandole diversamente", () => {
-      // Outer section: "Memoria Clienti"
-      expect(hubSource).toContain('label: "Memoria Clienti"');
-      // Inner Operate sub-tab: "Memoria Admin"
-      expect(operateSource).toContain('label: "Memoria Admin"');
-    });
+  it("le memorie hanno nomi diversi: clienti nella scheda, del team nella sotto-sezione", () => {
+    expect(hub).toContain('label: "Memoria Clienti"');
+    expect(sezioni.operate).toContain('label: "Memoria"');
   });
 
-  describe("Sub-pagine rispettano isNested", () => {
-    it("AIOperatePage nasconde AIPageHeader quando nested", () => {
-      expect(operateSource).toContain("const { isNested, navigateToSection } = useAIHubNested()");
-      expect(operateSource).toContain("{!isNested && (\n        <AIPageHeader");
-    });
-
-    it("AIMonitorPage nasconde AIPageHeader quando nested", () => {
-      expect(monitorSource).toContain("useAIHubNested");
-      expect(monitorSource).toMatch(/!isNested && \(\s*<AIPageHeader/);
-    });
-
-    it("AIConfigPage nasconde AIPageHeader quando nested", () => {
-      expect(configSource).toContain("useAIHubNested");
-      expect(configSource).toMatch(/!isNested && \(\s*<AIPageHeader/);
-    });
-
-    it("AdminAIMemoryPage nasconde h1 + icon header quando nested", () => {
-      expect(memorySource).toContain("useAIHubNested");
-      expect(memorySource).toMatch(/!isNested && \(\s*<div className="flex items-start gap-3">/);
-    });
-
-    it("ogni sub-pagina rimuove padding outer quando nested", () => {
-      // p-4 md:p-6 max-w-* viene applicato SOLO se !isNested
-      [operateSource, monitorSource, configSource].forEach((src) => {
-        expect(src).toMatch(/className=\{isNested \? "" : "p-4 md:p-6/);
-      });
-    });
+  it("la scheda sta in «section», la sotto-sezione in «tab», e cambiando scheda «tab» si azzera", () => {
+    expect(hub).toContain('searchParams.get("section")');
+    expect(hub).toMatch(/next\.set\("section", tab\)[\s\S]+next\.delete\("tab"\)/);
+    for (const nome of ["operate", "monitor", "config"] as const) {
+      expect(sezioni[nome]).toContain('searchParams.get("tab")');
+      expect(sezioni[nome]).toContain('params.set("tab", v)');
+      expect(sezioni[nome]).toContain("value={activeTab}");
+      expect(sezioni[nome]).toContain("onValueChange={handleTabChange}");
+    }
   });
 
-  describe("AIConfigPage tab state in URL", () => {
-    it("usa useSearchParams invece di defaultValue", () => {
-      expect(configSource).toContain("useSearchParams");
-      // No più defaultValue="routing"
-      expect(configSource).not.toContain('defaultValue="routing"');
-      // Ora usa value + onValueChange
-      expect(configSource).toContain("value={activeTab}");
-      expect(configSource).toContain("onValueChange={handleTabChange}");
-    });
-
-    it("sync URL ↔ state via useEffect", () => {
-      expect(configSource).toMatch(
-        /useEffect\(\(\) => \{[\s\S]+?searchParams\.get\("tab"\)[\s\S]+?setActiveTab\(t\)/,
-      );
-    });
-  });
-
-  describe("Quick switch section senza redirect quando nested", () => {
-    it("AIOperatePage espone bottoni navigateToSection invece di Link legacy", () => {
-      expect(operateSource).toContain('onClick={() => navigateToSection("config")}');
-      expect(operateSource).toContain('onClick={() => navigateToSection("monitor")}');
-    });
-
-    it("AIMonitorPage idem", () => {
-      expect(monitorSource).toContain('onClick={() => navigateToSection("config")}');
-      expect(monitorSource).toContain('onClick={() => navigateToSection("operate")}');
-    });
-
-    it("AIConfigPage idem", () => {
-      expect(configSource).toContain('onClick={() => navigateToSection("monitor")}');
-      expect(configSource).toContain('onClick={() => navigateToSection("operate")}');
-    });
+  it("i rimandi tra le sezioni restano dentro /admin/ai", () => {
+    for (const nome of ["operate", "monitor", "config"] as const) {
+      const rimandi = [...sezioni[nome].matchAll(/to: "([^"]+)"/g)].map((m) => m[1]);
+      expect(rimandi.length).toBeGreaterThan(0);
+      for (const to of rimandi) expect(to).toMatch(/^\/admin\/ai\?(section=(monitor|config)&)?tab=[a-z-]+$/);
+    }
   });
 });

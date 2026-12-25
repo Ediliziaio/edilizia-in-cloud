@@ -21,6 +21,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { type VariationContext } from "./VariationEditor";
 import type { VariationDraft } from "@/lib/orders/variationDraft";
 import { variationEventDate } from "@/lib/orders/pendingVariationDocument";
+import { linkFirmaAttivo } from "@/lib/orders/statiVariante";
 import { dettagliImpresa } from "@/lib/orders/variationDocumentContext";
 import { caricaDatiSocietari, righeSocietarie } from "../../../supabase/functions/_shared/datiSocietari";
 import { useCompanyAnagraficaForTemplate } from "@/hooks/useCompanyAnagraficaForTemplate";
@@ -56,14 +57,10 @@ const STATUS_CONFIG: Record<string, { label: string; tono: TonoStato }> = {
   annullato: { label: "Annullata", tono: "grigio" },
 };
 
-/** Niente da dire: in tabella un trattino, sul telefono la riga della scheda sparisce (cost-workspace.css). */
-const VUOTO = <span data-vuoto className="text-muted-foreground">—</span>;
-
-/** Il link di firma si può ancora usare: non revocato e non scaduto (30 giorni se la scadenza non è scritta). */
-function linkAttivo(odv: WorkflowVariation): boolean {
-  const scadenza = odv.link_expires_at ? Date.parse(odv.link_expires_at) : Date.parse(odv.created_at ?? "") + 30 * 86400000;
-  return odv.status === "in_attesa" && !!odv.firma_token && !odv.link_revoked_at && scadenza > Date.now();
-}
+/** Niente da dire: un trattino. */
+const VUOTO = <span className="text-muted-foreground">—</span>;
+/** L'importo c'è ma chi guarda non lo può vedere: un trattino, mai «0,00 €». */
+const NASCOSTO = <span className="text-muted-foreground">—</span>;
 
 export function OdVSection({ onArea, onFase, orderId, companyId, context: contestoCommessa = {}, onOpenDocuments, importa, bozzaIniziale, onBozzaChiusa, vista }: OdVSectionProps) {
   const t = useT();
@@ -87,18 +84,19 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
   const [invioEmailLoading, setInvioEmailLoading] = useState<string | null>(null);
 
   const { data: odvList = [], isLoading, isError, refetch } = useOrderVariations(orderId, companyId);
-  // Total approved variazioni
-  const totaleApprovato = odvList
-    .filter(o => o.status === "approvato")
-    .reduce((sum, o) => sum + Number(o.impatto_economico || 0), 0);
+  // Il totale si scrive solo se arrivano tutti gli importi: chi non li può vedere li riceve vuoti, e vuoto non è zero (24/12/2026).
+  const vedeImporti = permissions.canViewOrderAmounts !== false;
+  const somma = (varianti: typeof odvList) => !vedeImporti || varianti.some(o => o.impatto_economico === null) ? null
+    : varianti.reduce((totale, o) => totale + Number(o.impatto_economico || 0), 0);
+  const totaleApprovato = somma(odvList.filter(o => o.status === "approvato"));
   // Riepilogo in testa: da dove si parte, cosa è approvato, cosa aspetta la firma, dove si arriva.
   const [cerca, setCerca] = useState("");
   const [filtro, setFiltro] = useState("tutti");
   const inAttesa = odvList.filter(o => o.status === "in_attesa");
-  const totaleInAttesa = inAttesa.reduce((sum, o) => sum + Number(o.impatto_economico || 0), 0);
+  const totaleInAttesa = somma(inAttesa);
   const giorniApprovati = odvList.filter(o => o.status === "approvato").reduce((sum, o) => sum + Number(o.impatto_giorni || 0), 0);
   const contrattoAggiornato = typeof context.currentNet === "number" ? context.currentNet : null;
-  const contrattoIniziale = contrattoAggiornato != null ? contrattoAggiornato - totaleApprovato : null;
+  const contrattoIniziale = contrattoAggiornato != null && totaleApprovato != null ? contrattoAggiornato - totaleApprovato : null;
 
   const copyFirmaLink = async (token: string) => {
     const url = `${window.location.origin}/firma-odv/${token}`;
@@ -178,10 +176,11 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
     { titolo: t("Variante"), principale: true, cella: odv => (
       <div className="min-w-0">
         <p className="font-medium sm:truncate" title={odv.titolo}><span className="mr-1.5 text-xs font-normal tabular-nums text-muted-foreground">#{odv.numero_odv}</span>{odv.titolo}</p>
-        <p className="truncate text-xs font-normal text-muted-foreground" title={odv.descrizione}>{odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione}</p>
       </div>
     ) },
-    { titolo: t("Importo"), destra: true, cella: odv => <span className="font-medium">{formatCurrency(odv.impatto_economico)}</span> },
+    { titolo: t("Motivo"), soloSePiena: true, cella: odv => { const testo = odv.richiesto_da ? t("Richiesto da: {nome}", { nome: odv.richiesto_da }) : odv.descrizione;
+      return testo ? <span className="block text-xs max-w-[13rem] truncate text-muted-foreground" title={odv.descrizione ?? undefined}>{testo}</span> : VUOTO; } },
+    { titolo: t("Importo"), destra: true, cella: odv => odv.impatto_economico === null ? NASCOSTO : <span className="font-medium">{formatCurrency(odv.impatto_economico)}</span> },
     { titolo: t("Giorni"), destra: true, cella: odv => (odv.impatto_giorni > 0 ? `+${odv.impatto_giorni}` : VUOTO) },
     { titolo: t("Stato"), cella: odv => {
       const cfg = STATUS_CONFIG[odv.status] || STATUS_CONFIG.in_attesa;
@@ -189,7 +188,7 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       // La data sta nella pillola: scritta sotto ripeteva «Approvata» e alzava la riga.
       const chiusa = quando && (odv.status === "approvato" || odv.status === "rifiutato");
       return <div><StatoPill tono={cfg.tono}>{chiusa ? `${t(cfg.label)} ${quando}` : t(cfg.label)}</StatoPill>
-        {odv.status === "in_attesa" && odv.firma_token && !linkAttivo(odv) && <p className="mt-0.5 text-xs text-orange-800 dark:text-orange-300">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
+        {odv.status === "in_attesa" && odv.firma_token && !linkFirmaAttivo(odv) && <p className="mt-0.5 text-xs text-orange-800 dark:text-orange-300">{odv.link_revoked_at ? t("Link revocato") : t("Link scaduto o non valido")}</p>}
         {quando && !chiusa && <p className="mt-0.5 text-xs text-muted-foreground">{t("Elaborato")} {quando}</p>}</div>;
     } },
     // Che fine ha fatto in cantiere: prima stava ammucchiato sotto lo stato (22/12/2026).
@@ -197,24 +196,25 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
       if (odv.status === "in_attesa") return <span className="text-xs text-muted-foreground" title={t("Quando il cliente accetta diventa una fase delle Lavorazioni")}>{t("dopo la firma")}</span>;
       if (odv.status !== "approvato" || Number(odv.impatto_economico) < 0) return VUOTO;
       const fase = fasiDaVarianti.data?.get(odv.id);
-      if (!fase) return fasiDaVarianti.isSuccess && permissions.canEditOrders
+      // Senza l'importo non si sa se è una riduzione, che lavori non ne crea: la fase la crea chi lo vede.
+      if (!fase) return fasiDaVarianti.isSuccess && permissions.canEditOrders && odv.impatto_economico !== null
         ? <Button variant="outline" size="sm" className="commessa-azione" disabled={creaFase.isPending} onClick={() => creaFase.mutate(odv.id)} title={t("Crea la fase nelle Lavorazioni")}>
           {creaFase.isPending && creaFase.variables === odv.id ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : null}{t("Crea la fase")}</Button>
         : VUOTO;
       return <div className="min-w-0">
         {onFase
-          ? <button type="button" className="commessa-troncato font-medium text-primary hover:underline max-sm:ml-auto" title={t("Apri fase")} onClick={() => onFase(fase.id)}>{fase.name}</button>
-          : <span className="commessa-troncato max-sm:ml-auto" title={t("Nelle Lavorazioni: {fase}", { fase: fase.name })}>{fase.name}</span>}
+          ? <button type="button" className="commessa-troncato font-medium text-primary hover:underline" title={t("Apri fase")} onClick={() => onFase(fase.id)}>{fase.name}</button>
+          : <span className="commessa-troncato" title={t("Nelle Lavorazioni: {fase}", { fase: fase.name })}>{fase.name}</span>}
         <p className="text-xs text-muted-foreground">{fase.status === "completata" ? t("Fase completata") : fase.status === "in_corso" ? t("Fase in corso") : t("Fase da iniziare")} · {fase.status === "completata" ? 100 : fase.percentuale}%</p>
         {onArea && <SalExtra order={orderId} company={companyId} extra={odv.id} fatture={permissions.canViewBilling} apri={onArea}/>}
       </div>;
     } },
     // Un comando in vista, quello del momento; il resto nel menu (22/12/2026: prima erano fino a sei in fila).
     { titolo: t("Azioni"), intestazione: <span className="sr-only">{t("Azioni")}</span>, destra: true, senzaEtichetta: true, cella: odv => {
-      const conLink = permissions.canEditOrders && linkAttivo(odv);
+      const conLink = permissions.canEditOrders && linkFirmaAttivo(odv);
       return (
         <div className="flex flex-wrap items-center justify-end gap-1 sm:flex-nowrap">
-          {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && <PendingVariationPdf compatto variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}
+          {permissions.canEditOrders && odv.status === "in_attesa" && !odv.current_document_id && odv.impatto_economico !== null && <PendingVariationPdf compatto variation={odv} orderId={orderId} companyId={companyId} context={context} onOpenDocuments={onOpenDocuments} />}
           {permissions.canEditOrders && <Button variant="outline" size="sm" className="commessa-azione" aria-label={odv.status === "bozza" ? undefined : t("Documento e approvazione")} title={odv.status === "bozza" ? undefined : t("Documento e approvazione")}
             onClick={() => setEditing({id:odv.id,existing:true})}>{odv.status === "bozza" ? t("Riprendi bozza") : t("Documento")}</Button>}
           <DropdownMenu>
@@ -266,10 +266,10 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
         numeri={pronto ? (
           <NumeriCosti etichetta={t("Riepilogo varianti")} voci={[
             { titolo: t("Contratto iniziale"), valore: contrattoIniziale == null ? "—" : contrattoIniziale },
-            { titolo: t("Varianti approvate ({n})", { n: approvate.length }), valore: `${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`,
-              tono: totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined,
+            { titolo: t("Varianti approvate ({n})", { n: approvate.length }), valore: totaleApprovato === null ? "—" : `${totaleApprovato > 0 ? "+" : ""}${formatCurrency(totaleApprovato)}`,
+              tono: totaleApprovato === null ? undefined : totaleApprovato < 0 ? "rosso" : totaleApprovato > 0 ? "verde" : undefined,
               nota: giorniApprovati > 0 ? t("+{n} giorni dichiarati", { n: giorniApprovati }) : undefined },
-            { titolo: t("In attesa di firma ({n})", { n: inAttesa.length }), valore: totaleInAttesa, tono: inAttesa.length > 0 ? "ambra" : undefined,
+            { titolo: t("In attesa di firma ({n})", { n: inAttesa.length }), valore: totaleInAttesa ?? "—", tono: inAttesa.length > 0 && totaleInAttesa !== null ? "ambra" : undefined,
               nota: inAttesa.length > 0 ? t("non ancora nel contratto") : undefined },
             { titolo: t("Contratto aggiornato"), valore: contrattoAggiornato == null ? "—" : contrattoAggiornato, nota: t("iniziale + approvate, IVA esclusa") },
           ]} />
@@ -288,10 +288,10 @@ export function OdVSection({ onArea, onFase, orderId, companyId, context: contes
             {fasiDaVarianti.isError && <p role="alert" className="mb-2 text-sm">{t("Avanzamento delle fasi non disponibile.")} <Button size="sm" variant="outline" onClick={()=>void fasiDaVarianti.refetch()}>{t("Riprova")}</Button></p>}
             <TabellaCommessa etichetta={t("Varianti della commessa")} colonne={colonne} righe={visibili} chiave={odv => odv.id}
               barra={<>
+                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
                 <FiltriPillola etichetta={t("Filtra le varianti per stato")} attivo={filtro} onScegli={(k) => setFiltro(k ?? "tutti")}
                   voci={stati.map(([id, nome]) => ({ chiave: id, etichetta: t(nome), sempre: id === "tutti", avviso: id === "in_attesa",
                     valore: (odvList as WorkflowVariation[]).filter(o => corrisponde(o, id)).length }))} />
-                <CercaSezione valore={cerca} onCambia={setCerca} etichetta={t("Cerca varianti")} suggerimento={t("Numero, titolo, fase o richiedente")} />
               </>}
               vuoto={<EmptyRow action={<Button variant="link" size="sm" onClick={()=>{setCerca("");setFiltro("tutti");}}>{t("Azzera filtri")}</Button>}>{t("Nessuna corrispondenza.")}</EmptyRow>} />
           </div>

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -30,14 +30,16 @@ describe("Prove modelli: il traffico del router", () => {
   it("mostra totali, segnali, compiti e il dettaglio dei modelli", async () => {
     m.rpc.mockResolvedValue({ data: dati, error: null });
     render(<QueryClientProvider client={new QueryClient()}><ProveModelliRouter /></QueryClientProvider>);
-    expect(await screen.findByText("6.46 $", { selector: "p" })).toBeInTheDocument();
+    // La cifra sta nella fascia dei numeri; l'elenco sotto c'è due volte (tabella, e righe compatte da telefono).
+    await waitFor(() => expect(screen.getByTitle("Solo le chiamate che passano dal router")).toHaveTextContent("6,46 $"));
     expect(m.rpc).toHaveBeenCalledWith("admin_ai_prove_modelli", { p_giorni: 30 });
     expect(screen.getByText("gemini-2.5-pro fallisce in «planimetria_genera»")).toBeInTheDocument();
     // Il compito fermo è nascosto, ma lo si dice.
     expect(screen.queryByText("Template tetti")).not.toBeInTheDocument();
     expect(screen.getByText(/1 compiti configurati non hanno fatto chiamate/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByText("planimetria_genera")[0]);
-    expect(screen.getByText(/Ultimo errore: google\/gemini-2.5-pro: Signal timed out\./)).toBeInTheDocument();
-    expect(screen.getByText("whisper-1")).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader", { name: "Ultimo errore" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("google/gemini-2.5-pro: Signal timed out.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("whisper-1").length).toBeGreaterThan(0);
   });
 });

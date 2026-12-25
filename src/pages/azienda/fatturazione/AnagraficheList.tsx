@@ -1,8 +1,10 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { AccantoPagina, ComandiPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { useState, useMemo } from "react";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateShort } from "@/lib/formatters";
 import { useNavigate } from "react-router-dom";
 import { useAnagraficheNative } from "@/hooks/useAnagraficheNative";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -108,6 +110,7 @@ export default function AnagraficheList({
 // ─── Anagrafiche Table (existing) ──────────────────────────────
 
 function AnagraficheTable() {
+  const telefono = useIsMobile();
   const t = useT();
   const navigate = useNavigate();
   const [tipoTab, setTipoTab] = useState<TipoTab>("tutti");
@@ -227,6 +230,16 @@ function AnagraficheTable() {
         <div className="text-center py-12 text-muted-foreground">
           {t("Nessuna anagrafica trovata")}
         </div>
+      ) : telefono ? (
+        <ElencoTelefono etichetta={t("Clienti fiscali")}>
+          {filtered.slice(currentPage * 30, currentPage * 30 + 30).map((a) => (
+            <RigaElenco key={a.id} href={`/azienda/documenti/anagrafiche/${a.id}`} spenta={!a.attivo}
+              titolo={a.ragione_sociale ?? `${a.nome ?? ""} ${a.cognome ?? ""}`.trim()}
+              nota={note(a.partita_iva, etichettaTipoCliente(a.tipo_cliente), a.ultima_fattura_at && `${t("Ultima fattura")} ${formatDateShort(a.ultima_fattura_at.substring(0, 10))}`)}
+              valore={formatCurrency(a.fatturato_totale ?? 0)}
+              stato={a.attivo ? t("{n} fatture", { n: a.numero_fatture ?? 0 }) : <StatoRiga>{t("Inattivo")}</StatoRiga>} />
+          ))}
+        </ElencoTelefono>
       ) : (
         <Card>
           <CardContent className="p-0 overflow-x-auto">

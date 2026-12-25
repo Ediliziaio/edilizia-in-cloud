@@ -204,7 +204,7 @@ describe("Hub fatture per chi fattura con un altro programma", () => {
   it("la vista DDT mantiene le sue colonne e azioni", () => {
     s.documenti = [{ ...importata, origine: "nativa", tipo: "ddt", numero: "DDT-1" }];
     monta("/azienda/documenti?tipo=ddt");
-    for (const col of ["Stato", "Data / Numero", "Fattura Collegata", "Importo"]) expect(screen.getByRole("columnheader", { name: col })).toBeInTheDocument();
+    for (const col of ["Stato", "Numero", "Data", "Fattura Collegata", "Importo"]) expect(screen.getByRole("columnheader", { name: col })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "SDI" })).not.toBeInTheDocument();
   });
 

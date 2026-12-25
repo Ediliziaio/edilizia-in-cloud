@@ -14,7 +14,7 @@ function MiniCopertina({ tipo, colore, coloreSecondario, font }: { tipo: StileCo
   const laterale = tipo === "colonna";
   // Come nel PDF: sopratitolo, filetto e striscia a sinistra usano il secondario, schiarito sui fondi scuri.
   const evidenza = scura ? coloriCopertina(tema, {}).evidenza : tema.inchiostroSecondario;
-  return <span aria-hidden="true" className="relative mx-auto mb-1 block aspect-[.707] w-full max-w-[58px] overflow-hidden rounded-sm border shadow-sm"
+  return <span aria-hidden="true" className="foglio-bianco relative mx-auto mb-1 block aspect-[.707] w-full max-w-[58px] overflow-hidden rounded-sm border shadow-sm"
     style={{ background: scura ? colore : tipo === "editoriale" || tipo === "cornice" ? "#FAF8F4" : "#FFFFFF", color: scura ? "#FFFFFF" : "#172033", fontFamily: font }}>
     {tipo === "piena" && <span className="absolute inset-0 opacity-10" style={{ backgroundImage: "linear-gradient(#fff 1px, transparent 1px), linear-gradient(90deg, #fff 1px, transparent 1px)", backgroundSize: "12px 12px" }} />}
     {tipo === "editoriale" && <span className="absolute right-0 top-0 h-[28%] w-[26%]" style={{ background: colore }} />}

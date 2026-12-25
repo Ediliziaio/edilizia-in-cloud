@@ -13,7 +13,8 @@ import { ordinaElementiTabella } from "@/lib/tabelle/ordinaElementiTabella";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useColonneTabella, type TraduciPreferenza } from "@/hooks/useColonneTabella";
 import type { ColonnaTabella } from "@/lib/tabelle/colonneTabella";
-import { BOTTONE_SECONDARIO, BOTTONE_NUOVO } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, BOTTONE_NUOVO, TestataScheda } from "@/components/orders/TestataScheda";
+import { BarraElenco } from "@/components/orders/BarraElenco";
 import { terminiLocaliConIndice, corrispondeTestoPronto, terminiRicercaRicevute, testoRicercaRicevute, type TestoRicerca } from "@/lib/fatturazione/ricercaRicevute";
 import { leggiXmlRicevuta, scaricaOriginaleRicevuta } from "@/lib/fatturazione/originaleRicevuta";
 import { useState, useMemo, useCallback, useDeferredValue, type ComponentProps, type ReactNode } from "react";
@@ -129,6 +130,7 @@ import {
   Building2,
   Tags,
   Plus,
+  FileDown,
 } from "lucide-react";
 import { NavyStatCard } from "@/components/costi/KpiCard";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -1413,22 +1415,7 @@ export default function FattureRicevutePage() {
 
   // ─── Render ─────────────────────────────────────────────
 
-  return (
-    <div className="space-y-3">
-      {/* Fatture che risultano pagate mentre i soldi non risultano usciti (26/11/2026):
-          finché restano così il pagamento vero non si può riconciliare. */}
-      <PagamentiSegnatiDaSistemare companyId={companyId ?? undefined} />
-      {/* Testata come le altre pagine di Finanza (25/11/2026): titolo a 20px; in vista solo la
-          classificazione AI (quando serve), l'importazione e il «Nuovo»; tipi dei fornitori ed
-          esportazioni nel «⋯». Prima erano cinque bottoni da 40px. Mobile: solo il titolo e il «Nuovo». */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* Senza sottotitolo: «Fatture passive ricevute dal Sistema di
-            Interscambio» ripeteva il titolo con altre parole. */}
-        <div>
-          <h1 className="text-xl font-bold text-foreground max-sm:text-lg">{tr("Fatture Ricevute")}</h1>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
-          {companyId && saldi && storni && permessiCosti.canViewBilling && permessiCosti.canViewCosts &&
+  const verificaPartite = companyId && saldi && storni && permessiCosti.canViewBilling && permessiCosti.canViewCosts &&
             permessiCosti.canViewTesoreria && permessiCosti.canViewBankBalances && permessiCosti.canViewPrimaNota && (
             <VerificaPartite key={companyId + annoFilter} company={companyId} anno={annoFilter}
               debiti={fatture.flatMap(f => {
@@ -1448,8 +1435,31 @@ export default function FattureRicevutePage() {
                 if (notaDaCollegare(f) && !permessiCosti.solaLettura) setCollegaNota(f);
                 else void handleViewFattura(f);
               }} />
-          )}
-          <div className="flex flex-wrap items-center justify-end gap-1.5 max-sm:hidden">
+          );
+
+  return (
+    <div className="space-y-3">
+      {/* Fatture che risultano pagate mentre i soldi non risultano usciti (26/11/2026):
+          finché restano così il pagamento vero non si può riconciliare. */}
+      <PagamentiSegnatiDaSistemare companyId={companyId ?? undefined} />
+      {/* Testata come le altre pagine di Finanza (25/11/2026): titolo a 20px; in vista solo la
+          classificazione AI (quando serve), l'importazione e il «Nuovo»; tipi dei fornitori ed
+          esportazioni nel «⋯». Prima erano cinque bottoni da 40px. Mobile: la testata di tutte le pagine. */}
+      {isMobile ? (
+        <TestataScheda titolo={tr("Fatture Ricevute")} icona={FileDown} azioni={verificaPartite}
+          altre={[{ etichetta: tr("Tipi dei fornitori"), icona: Tags, href: "/azienda/documenti/tipi-fornitori" }]}
+          nuovo={!!companyId && permessiCosti.canViewCosts && !permessiCosti.solaLettura && { etichetta: tr("Nuovo costo senza fattura"), onClick: () => setModuloUscitaAperto(true) }} />
+      ) : (
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Senza sottotitolo: «Fatture passive ricevute dal Sistema di
+            Interscambio» ripeteva il titolo con altre parole. */}
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="eic-workspace-icon eic-icona-pagina max-md:hidden"><FileDown aria-hidden="true" className="size-5" /></span>
+          <h1 className="text-xl font-bold leading-tight tracking-tight max-sm:text-lg">{tr("Fatture Ricevute")}</h1>
+        </div>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+          {verificaPartite}
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
           {puoClassificare && kpi.daClassificare > 0 && (
             <Button
               variant="outline"
@@ -1515,6 +1525,7 @@ export default function FattureRicevutePage() {
           )}
         </div>
       </div>
+      )}
 
       {/* Mobile: una riga con il problema; la spiegazione e il bottone (che
           porta a un collegamento da fare al computer) restano al desktop.
@@ -1621,10 +1632,10 @@ export default function FattureRicevutePage() {
 
       {/* Filtri: chip rapidi con il conteggio, poi ricerca e tendine. */}
       <div className="space-y-3 max-sm:hidden">
-        <div className="flex flex-wrap items-center gap-2">
+        <BarraElenco label={tr("Filtri")} destra={<SceltaColonne colonne={sceltaColonne} compatto />}>
           <CampoRicercaRicevute valore={searchQuery} onCambia={setSearchQuery} />
           <Select value={annoFilter} onValueChange={setAnnoFilter}>
-            <SelectTrigger className="h-8 w-[120px] text-xs" aria-label={tr("Anno")}>
+            <SelectTrigger className="h-8 w-auto max-w-[180px] shrink-0 gap-1 text-xs" aria-label={tr("Anno")}>
               <SelectValue placeholder={tr("Anno")} />
             </SelectTrigger>
             <SelectContent>
@@ -1721,7 +1732,7 @@ export default function FattureRicevutePage() {
           </Popover>
           {(protocolliCantiere.visibile || cartella !== "all") && (
             <Select value={cartella} onValueChange={v=>filtriUrl.imposta("cartella", v)}>
-              <SelectTrigger aria-label="Protocollo cantiere" className="w-full sm:w-56"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Protocollo cantiere" className="h-8 w-auto max-w-56 shrink-0 gap-1 text-xs"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Tutti i protocolli</SelectItem>
                 <SelectItem value={CARTELLA_SG}>{protocolliCantiere.sgSigla} · Spese generali</SelectItem>
@@ -1732,8 +1743,7 @@ export default function FattureRicevutePage() {
           {companyId && <NumeraProtocolliCommesse companyId={companyId} protocolli={protocolliCantiere} />}
           {companyId && <NumeraProtocolliRicevute companyId={companyId} protocolli={protocolli}
             anni={[...new Set(fatture.map(f => Number((f.data_ricezione_sdi ?? f.data_fattura ?? "").slice(0, 4))).filter(a => a > 2000))]} />}
-          <span className="max-sm:hidden"><SceltaColonne colonne={sceltaColonne} /></span>
-        </div>
+        </BarraElenco>
         {/* La striscia dei mesi è di un anno: con «tutti gli anni» non c'è. */}
         {strisciaVisibile && mesi && (
           <div id="striscia-mesi-ricevute">
@@ -1746,8 +1756,9 @@ export default function FattureRicevutePage() {
             />
           </div>
         )}
-        {/* Cosa c'è da fare: a zero non serve vederlo. */}
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Cosa c'è da fare: a zero non serve vederlo. Su tablet le pillole stanno su una riga e si trascinano. */}
+        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 max-lg:flex-nowrap max-lg:overflow-x-auto max-lg:whitespace-nowrap max-lg:scrollbar-none max-lg:[&>*]:shrink-0">
           <ChipFiltro attivo={filtriAttivi === 0} onClick={azzeraFiltri} conteggio={fatture.length}>
             {tr("Tutte")}
           </ChipFiltro>
@@ -1783,16 +1794,17 @@ export default function FattureRicevutePage() {
           )}
           <button className="text-xs font-medium text-primary" aria-expanded={mostraControlli} onClick={() => setMostraControlli(!mostraControlli)}>{tr("Controlli")}</button>
           {gruppo && <ChipFiltro attivo onClick={() => filtriUrl.imposta("controllo","all")}>{tr(vociControllo[gruppo])} ×</ChipFiltro>}
+        </div>
           {/* Cose da sistemare che non sono filtri dell'elenco: pulsanti compatti che aprono una
               finestra, non fasce sopra la tabella (16/11/2026). I numeri mancanti nelle emesse
               stanno nella pagina delle emesse. */}
           {companyId && permessiCosti.canViewCosts && (
-            <span className="ml-auto flex items-center gap-2 max-md:hidden">
+            <span className="flex shrink-0 items-center gap-2 max-md:hidden">
               <FattureDaAssegnare onApri={setRiepilogoId} onCollega={setDaAssegnare} companyId={companyId} puoModificare={!permessiCosti.solaLettura} variante="pillola" />
               <UsciteSenzaFattura fatture={fatture} periodo={annoFilter} moduloAperto={moduloUscitaAperto} onModuloChange={setModuloUscitaAperto} companyId={companyId} puoModificare={!permessiCosti.solaLettura} variante="pillola" />
             </span>
           )}
-          {!erroreFatture && <p className={cn("text-xs tabular-nums text-muted-foreground", !(companyId && permessiCosti.canViewCosts) && "ml-auto")}>
+          {!erroreFatture && <p className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
             {tr("{n} di {totale}", { n: filtered.length, totale: fatture.length })}
           </p>}
         </div>
@@ -1875,7 +1887,7 @@ export default function FattureRicevutePage() {
         )}
         {/* Mobile: una riga per fattura (fornitore, numero · data, totale e
             stato); si apre un riquadro dal basso. Via la tabella a dieci colonne. */}
-        <div className="divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
+        <div className="elenco-telefono divide-y divide-border overflow-hidden rounded-lg border bg-card sm:hidden">
           {/* 40 righe, poi «Mostra altre»: con tutte in pagina era alta 19.000px (23/11/2026). */}
           {filtered.slice(0, quanteTelefono).map((f) => (
             <div key={f.id} className="flex items-center">
@@ -1976,7 +1988,7 @@ export default function FattureRicevutePage() {
                       setRiepilogoId(f.id);
                     }
                   }}
-                  className={`cursor-pointer [&>td]:py-1.5 ${ricevutaDaLeggere(f) ? "bg-blue-50/50 dark:bg-blue-950/20" : ""}`}
+                  className="cursor-pointer [&>td]:py-1.5"
                 >
                   {puoInBlocco && (
                     <TableCell className="w-8 pr-0">

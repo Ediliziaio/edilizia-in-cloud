@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -173,9 +174,11 @@ export default function SettingsApiKeys() {
             <> · <span className="text-muted-foreground">{revokedKeys.length === 1 ? t("1 revocata") : t("{n} revocate", { n: revokedKeys.length })}</span></>
           )}
         </p>
-        <Button onClick={() => setFormOpen(true)} className="gap-2 h-9" size="sm" disabled={!puoCreare}>
-          <Plus className="h-4 w-4" /> {t("Nuova chiave")}
-        </Button>
+        <NuovoInTestata dati={{ etichetta: t("Nuova chiave"), onClick: () => setFormOpen(true), disabled: !puoCreare }}>
+          <Button onClick={() => setFormOpen(true)} className="gap-2 h-9" size="sm" disabled={!puoCreare}>
+            <Plus className="h-4 w-4" /> {t("Nuova chiave")}
+          </Button>
+        </NuovoInTestata>
       </div>
 
       <Tabs

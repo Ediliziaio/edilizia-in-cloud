@@ -20,17 +20,21 @@ const SEZIONI = [
   { id: "per-me", nome: "Le tue notifiche", icona: UserRound },
 ] as const;
 
-export function ImpostazioniProgrammazione() {
+type Apertura = { aperto?: boolean; onAperto?: (aperto: boolean) => void };
+
+/** Con `onAperto` la finestra la apre la pagina (voce di menu); senza, mostra il suo pulsante. */
+export function ImpostazioniProgrammazione(p: Apertura = {}) {
   const companyId = useEffectiveCompanyId();
-  return <ImpostazioniPerAzienda key={companyId ?? "nessuna-azienda"} />;
+  return <ImpostazioniPerAzienda key={companyId ?? "nessuna-azienda"} {...p} />;
 }
 
-function ImpostazioniPerAzienda() {
-  const [open, setOpen] = useState(false);
+function ImpostazioniPerAzienda({ aperto, onAperto }: Apertura) {
+  const [suo, setSuo] = useState(false);
+  const open = aperto ?? suo, setOpen = onAperto ?? setSuo;
   const dati = useProgrammazioneImpostazioni(open);
   const cfg = dati.query.data;
   return <>
-    <Button variant="outline" size="sm" aria-label="Impostazioni" className="max-sm:px-2" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4 sm:mr-2" /><span className="max-sm:hidden">Impostazioni</span></Button>
+    {!onAperto && <Button variant="outline" size="icon" aria-label="Impostazioni" title="Impostazioni della programmazione" className="h-8 w-8" onClick={() => setOpen(true)}><Settings2 className="h-4 w-4" aria-hidden="true" /></Button>}
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[92vh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         <DialogHeader className="border-b px-5 py-4 text-left">
@@ -120,7 +124,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
         {SEZIONI.map(s => <button key={s.id} type="button" onClick={() => vai(s.id)} aria-current={attiva === s.id ? "true" : undefined} className={cn("flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left", attiva === s.id ? "bg-background shadow-sm ring-1 ring-border" : "text-muted-foreground hover:bg-background/60")}>
           <s.icona className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1"><span className={cn("block text-sm", attiva === s.id && "font-medium text-foreground")}>{s.nome}</span><span className="block truncate text-[11px] text-muted-foreground">{stato[s.id]}</span></span>
-          {modificata[s.id] && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" title="Modifiche non salvate" aria-label="Modifiche non salvate" />}
+          {modificata[s.id] && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-orange-500" title="Modifiche non salvate" aria-label="Modifiche non salvate" />}
         </button>)}
         {ro && <p className="px-2.5 pt-3 text-xs text-muted-foreground">Sola lettura: le impostazioni aziendali le cambia chi gestisce la programmazione.</p>}
       </nav>
@@ -202,7 +206,7 @@ function FormImpostazioni({ cfg, dati }: { cfg: ConfigurazioneProgrammazione; da
       </div>
     </div>
     {cfg.modificabile && <div className="flex items-center justify-between gap-2 border-t bg-background px-4 py-3">
-      <span className={cn("text-xs", sporco ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{sporco ? "Modifiche non salvate" : "Tutto salvato"}</span>
+      <span className={cn("text-xs", sporco ? "font-medium text-orange-700 dark:text-orange-400" : "text-muted-foreground")}>{sporco ? "Modifiche non salvate" : "Tutto salvato"}</span>
       <Button disabled={dati.salva.isPending} onClick={salva}>Salva impostazioni</Button>
     </div>}
   </div>;

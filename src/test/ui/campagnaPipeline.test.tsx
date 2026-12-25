@@ -94,14 +94,14 @@ describe("Pipeline di una campagna", () => {
     fireEvent.click(screen.getByRole("button", { name: /Email 1/ }));
     expect(screen.getByText("ricevuta · la 2ª parte al giorno 4")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /7 da richiamare/ }));
-    expect(screen.getByText("vogliono saperne di più", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("vogliono saperne di più")).toBeInTheDocument();
   });
 
   it("rimbalzi oltre il 3% degli invii: avviso con il pulsante per vedere chi", () => {
     disegna(<CampagnaPipeline companyId="c" campagna={campagna({ messaggi_inviati: 400 })} stima={null} />);
     expect(screen.getByText(/Rimbalzi al 4% degli invii/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Vedi chi" }));
-    expect(screen.getByText("indirizzo inesistente o rifiutato", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("indirizzo inesistente o rifiutato")).toBeInTheDocument();
   });
 
   it("rimbalzi sotto la soglia: nessun avviso", () => {
@@ -127,8 +127,8 @@ describe("Pipeline di una campagna", () => {
   });
 });
 
-describe("Schede delle campagne", () => {
-  it("dicono come sta andando e segnalano i rimbalzi alti", () => {
+describe("Scelta della campagna", () => {
+  it("dice come sta andando quella scelta e segnala i rimbalzi alti, anche delle altre", () => {
     disegna(
       <CampagnaSelettore
         campagne={[campagna(), campagna({ sequence_id: "s2", nome: "Marketing Edile · Serramenti", rimbalzati: 25, messaggi_inviati: 755, contattati: 475, risposte: 7 })]}
@@ -136,10 +136,9 @@ describe("Schede delle campagne", () => {
         onCambia={() => {}}
       />,
     );
-    const [c, serramenti] = screen.getAllByRole("radio");
-    expect(within(c).getByText(/\(3,3%\)/)).toBeInTheDocument();
-    // 16 rimbalzi veri su 621 invii: sotto il 3%, niente badge.
-    expect(within(c).queryByText(/rimbalzi/)).not.toBeInTheDocument();
-    expect(within(serramenti).getByText(/rimbalzi 3,3%/)).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Campagna" })).toHaveTextContent("ThermoDMR · Flusso C");
+    expect(screen.getByText("390 di 4.737 contattati · 13 risposte (3,3%)")).toBeInTheDocument();
+    // 16 rimbalzi veri su 621 invii: sotto il 3%, quella campagna non si segnala.
+    expect(screen.getByText(/Rimbalzi alti/)).toHaveTextContent("Rimbalzi alti: Marketing Edile · Serramenti (3,3%)");
   });
 });

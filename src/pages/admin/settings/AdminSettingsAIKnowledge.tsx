@@ -1,24 +1,20 @@
-/**
- * AdminSettingsAIKnowledge — Gestione Knowledge Base universale Silvio.
- *
- * Funzionalità:
- *   - Lista documenti universali raggruppati per categoria
- *   - Aggiungi nuovo doc (titolo, categoria, contenuto) — auto-embed
- *   - Edit / Delete doc
- *   - Re-seed corpus base
- */
-
+/** I documenti che Silvio consulta per tutte le aziende (`ai_brain_documents`, ambito «universal»). */
 import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/card";
+import { ElencoTabella, TestoLungo } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -27,9 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import {
-  BookOpen, Plus, RefreshCw, Pencil, Trash2, Sparkles, FileText, Search,
-} from "lucide-react";
+import { Pencil, RefreshCw, Trash2 } from "lucide-react";
 
 interface BrainDoc {
   id: string;
@@ -110,10 +104,11 @@ export default function AdminSettingsAIKnowledge() {
   const qc = useQueryClient();
   const confirm = useConfirm();
   const [search, setSearch] = useState("");
+  const [categoria, setCategoria] = useState("all");
   const [editing, setEditing] = useState<BrainDoc | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const { data: docs, isLoading } = useQuery({
+  const { data: docs, isLoading, error } = useQuery({
     queryKey: ["admin_brain_universal_docs"],
     queryFn: async () => {
       const { data, error } = await supabase
@@ -127,27 +122,17 @@ export default function AdminSettingsAIKnowledge() {
     },
   });
 
-  const filtered = useMemo(() => {
-    return (docs ?? []).filter(d => {
-      if (!search) return true;
-      const q = search.toLowerCase();
-      return (
-        d.title?.toLowerCase().includes(q) ||
-        d.category?.toLowerCase().includes(q) ||
-        d.content.toLowerCase().includes(q)
-      );
-    });
-  }, [docs, search]);
+  const visti = useMemo(() => {
+    const q = search.toLowerCase();
+    return (docs ?? []).filter((d) => (categoria === "all" || (d.category ?? "uncategorized") === categoria)
+      && (!q || [d.title, d.category, d.content].some((t) => t?.toLowerCase().includes(q))));
+  }, [docs, search, categoria]);
 
-  const grouped = useMemo(() => {
-    const map = new Map<string, BrainDoc[]>();
-    for (const d of filtered) {
-      const cat = d.category ?? "uncategorized";
-      if (!map.has(cat)) map.set(cat, []);
-      map.get(cat)!.push(d);
-    }
-    return Array.from(map.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-  }, [filtered]);
+  const categorie = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const d of docs ?? []) n.set(d.category ?? "uncategorized", (n.get(d.category ?? "uncategorized") ?? 0) + 1);
+    return [...n].sort(([a], [b]) => a.localeCompare(b));
+  }, [docs]);
 
   const reseedMut = useMutation({
     mutationFn: async () => {
@@ -158,7 +143,7 @@ export default function AdminSettingsAIKnowledge() {
     onSuccess: (result) => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const r = result as any;
-      toast.success(`Re-seed completato: ${r.ingested}/${r.total_corpus} doc indicizzati`);
+      toast.success(`Documenti di base ricaricati: ${r.ingested} su ${r.total_corpus}`);
       qc.invalidateQueries({ queryKey: ["admin_brain_universal_docs"] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -177,124 +162,65 @@ export default function AdminSettingsAIKnowledge() {
   });
 
   return (
-    <div className="space-y-5">
-      <Alert>
-        <BookOpen className="h-4 w-4" />
-        <AlertDescription>
-          <strong>Knowledge Base Universale</strong> — Documenti condivisi tra tutte le aziende.
-          Quando un imprenditore chiede info su normative, fiscale, vendita o cashflow, Silvio cerca
-          qui. Aggiungi documenti per renderlo sempre più SUPER.
-        </AlertDescription>
-      </Alert>
+    <>
+      <ComandiPagina
+        altre={[{ etichetta: reseedMut.isPending ? "Ricarico…" : "Ricarica i documenti di base", icona: RefreshCw, onSelect: () => reseedMut.mutate(), disabled: reseedMut.isPending }]}
+        nuovo={{ etichetta: "Nuovo documento", breve: "Nuovo", onClick: () => setCreating(true) }}
+      />
+      {error && <Avviso critico>Non riesco a leggere i documenti: {(error as Error).message}</Avviso>}
+      {reseedMut.isPending && <Avviso>Ricarico i documenti di base: può volerci qualche minuto.</Avviso>}
+      <NumeriPagina inAttesa={isLoading} numeri={[
+        { nome: "Documenti", valore: docs?.length ?? "—" },
+        { nome: "Categorie", valore: categorie.length },
+        { nome: "Norme e fisco", valore: (docs ?? []).filter((d) => NORMATIVE_CATEGORIES.has(d.category ?? "")).length },
+        { nome: "Gestione e vendite", valore: (docs ?? []).filter((d) => BUSINESS_CATEGORIES.has(d.category ?? "")).length },
+      ]} />
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Documenti totali</CardDescription></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{docs?.length ?? "—"}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Categorie attive</CardDescription></CardHeader>
-          <CardContent><div className="text-2xl font-bold">{grouped.length}</div></CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Sicurezza & Normativa</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {(docs ?? []).filter(d => NORMATIVE_CATEGORIES.has(d.category ?? "")).length}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2"><CardDescription>Business Knowledge</CardDescription></CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {(docs ?? []).filter(d => BUSINESS_CATEGORIES.has(d.category ?? "")).length}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="relative flex-1 max-w-md">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Cerca nel testo o titolo…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
-          />
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="outline"
-            onClick={() => reseedMut.mutate()}
-            disabled={reseedMut.isPending}
-            className="gap-2"
-          >
-            <RefreshCw className={reseedMut.isPending ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
-            Re-seed corpus base
-          </Button>
-          <Button onClick={() => setCreating(true)} className="gap-2">
-            <Plus className="h-4 w-4" /> Nuovo documento
-          </Button>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24" />)}
-        </div>
-      ) : grouped.length === 0 ? (
-        <Alert>
-          <Sparkles className="h-4 w-4" />
-          <AlertDescription>
-            Nessun documento universale ancora. Esegui il <strong>re-seed corpus base</strong> per partire.
-          </AlertDescription>
-        </Alert>
-      ) : (
-        <div className="space-y-5">
-          {grouped.map(([cat, items]) => (
-            <div key={cat}>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-                {CATEGORY_LABELS[cat] ?? cat} <span className="text-xs">({items.length})</span>
-              </h3>
-              <div className="space-y-2">
-                {items.map(doc => (
-                  <Card key={doc.id} className="hover:shadow-sm transition">
-                    <CardContent className="p-3 flex items-start gap-3">
-                      <div className="rounded-md ring-1 ring-violet-200 bg-violet-50 p-2 shrink-0">
-                        <FileText className="h-4 w-4 text-violet-700" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="text-sm font-semibold truncate">{doc.title ?? "Senza titolo"}</h4>
-                          <Badge variant="outline" className="text-[10px]">{doc.source_type}</Badge>
-                        </div>
-                        <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{doc.content.slice(0, 220)}</p>
-                        <div className="text-[10px] text-muted-foreground mt-1">
-                          {doc.content.length.toLocaleString()} char · ~{Math.round(doc.content.length / 4).toLocaleString()} token
-                        </div>
-                      </div>
-                      <div className="flex gap-1 shrink-0">
-                        <Button size="icon" variant="ghost" className="h-7 w-7" onClick={() => setEditing(doc)} title="Modifica">
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="icon" variant="ghost" className="h-7 w-7"
-                          onClick={async () => { if (await confirm({ title: `Eliminare "${doc.title}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteMut.mutate(doc.id); }}
-                          title="Elimina"
-                        >
-                          <Trash2 className="h-3.5 w-3.5 text-rose-600" />
-                        </Button>
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <BarraElenco label="Filtra i documenti" classeFiltri={FILTRI_A_CAPO} destra={!isLoading && <p className="flex h-8 items-center text-xs text-muted-foreground">{visti.length}{visti.length !== docs?.length ? ` di ${docs?.length ?? 0}` : ""} documenti</p>}>
+        <CampoRicerca rigaIntera etichetta="Cerca nei documenti" placeholder="Titolo o testo…" valore={search} onCambia={setSearch} />
+        <Select value={categoria} onValueChange={setCategoria}>
+          <SelectTrigger aria-label="Categoria" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutte le categorie</SelectItem>
+            {categorie.map(([c, n]) => <SelectItem key={c} value={c}>{CATEGORY_LABELS[c] ?? c} ({n})</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-4">{Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : visti.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{error ? "Elenco non disponibile." : docs?.length ? "Nessun documento con questi filtri." : "Nessun documento ancora: per partire, da «Altre azioni» ricarica i documenti di base."}</p>
+          ) : (
+            <ElencoTabella
+              nome="Documenti per tutte le aziende"
+              righe={visti}
+              chiave={(d) => d.id}
+              colonne={[
+                { titolo: "Titolo", cella: (d) => d.title ?? "Senza titolo", classe: "max-w-80 truncate xl:max-w-md", suggerimento: (d) => d.title },
+                { titolo: "Categoria", cella: (d) => CATEGORY_LABELS[d.category ?? "uncategorized"] ?? d.category },
+                { titolo: "Testo", cella: (d) => <TestoLungo testo={d.content} className="md:max-w-56 xl:max-w-sm" />, telefono: "intera" },
+                { titolo: "Caratteri", numero: true, cella: (d) => d.content.length.toLocaleString("it-IT") },
+                { titolo: "Token", numero: true, cella: (d) => Math.round(d.content.length / 4).toLocaleString("it-IT") },
+                { titolo: "Origine", cella: (d) => d.source_type },
+                { titolo: "Aggiornato", cella: (d) => new Date(d.ingested_at).toLocaleDateString("it-IT") },
+              ]}
+              comandi={(doc) => (
+                <>
+                  <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Modifica ${doc.title}`} onClick={() => setEditing(doc)}><Pencil className="h-3.5 w-3.5" /></Button>
+                  <Button
+                    size="icon" variant="ghost" className="h-7 w-7 text-destructive" aria-label={`Elimina ${doc.title}`}
+                    onClick={async () => { if (await confirm({ title: `Eliminare "${doc.title}"?`, confirmLabel: "Elimina", variant: "destructive" })) deleteMut.mutate(doc.id); }}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </>
+              )}
+            />
+          )}
+        </CardContent>
+      </Card>
 
       {(creating || editing) && (
         <DocEditDialog
@@ -302,11 +228,9 @@ export default function AdminSettingsAIKnowledge() {
           onClose={() => { setEditing(null); setCreating(false); }}
         />
       )}
-    </div>
+    </>
   );
 }
-
-// ════════════════════════════════════════════════════════════════════════════
 
 function DocEditDialog({ doc, onClose }: { doc: BrainDoc | null; onClose: () => void }) {
   const qc = useQueryClient();
@@ -375,9 +299,9 @@ function DocEditDialog({ doc, onClose }: { doc: BrainDoc | null; onClose: () => 
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isNew ? "Nuovo documento universale" : "Modifica documento"}</DialogTitle>
+          <DialogTitle>{isNew ? "Nuovo documento" : "Modifica documento"}</DialogTitle>
           <DialogDescription>
-            Verrà indicizzato con embedding + reso disponibile a Silvio per tutte le aziende.
+            Silvio lo userà nelle risposte a tutte le aziende.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
@@ -397,23 +321,23 @@ function DocEditDialog({ doc, onClose }: { doc: BrainDoc | null; onClose: () => 
             </Select>
           </div>
           <div>
-            <Label>Contenuto (max 8000 char per chunk)</Label>
+            <Label>Testo</Label>
             <Textarea
               rows={16}
               value={content}
               onChange={(e) => setContent(e.target.value)}
               className="font-mono text-xs"
-              placeholder="Inserisci il contenuto del documento. Sarà splittato in chunk + embedded automaticamente."
+              placeholder="Scrivi o incolla il testo: viene diviso da solo in brani di 8.000 caratteri al massimo."
             />
             <p className="text-xs text-muted-foreground mt-1">
-              {content.length.toLocaleString()} char • ~{Math.round(content.length / 4).toLocaleString()} token
+              {content.length.toLocaleString("it-IT")} caratteri, circa {Math.round(content.length / 4).toLocaleString("it-IT")} token
             </p>
           </div>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Annulla</Button>
           <Button onClick={() => saveMut.mutate()} disabled={saveMut.isPending}>
-            {saveMut.isPending ? "Salvo & embed…" : "Salva e indicizza"}
+            {saveMut.isPending ? "Salvo…" : "Salva"}
           </Button>
         </DialogFooter>
       </DialogContent>

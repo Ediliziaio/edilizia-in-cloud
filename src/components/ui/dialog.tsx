@@ -1,4 +1,5 @@
 import { CommercialPortalConcealment } from "@/lib/commercial/visibility";
+import { SenzaMenuPiatto } from "@/components/ui/menu-piatto";
 import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
@@ -13,7 +14,7 @@ const Dialog = DialogPrimitive.Root;
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
-const DialogPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof DialogPrimitive.Portal>) => <DialogPrimitive.Portal {...props}><CommercialPortalConcealment>{children}</CommercialPortalConcealment></DialogPrimitive.Portal>;
+const DialogPortal = ({children,...props}:React.ComponentPropsWithoutRef<typeof DialogPrimitive.Portal>) => <DialogPrimitive.Portal {...props}><CommercialPortalConcealment><SenzaMenuPiatto>{children}</SenzaMenuPiatto></CommercialPortalConcealment></DialogPrimitive.Portal>;
 
 const DialogClose = DialogPrimitive.Close;
 

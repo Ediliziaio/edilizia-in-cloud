@@ -75,8 +75,8 @@ export function EsportaRapportiniExcel({ orderId, rapportini, comeElenco }: Prop
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="h-9">
-          <Download className="mr-1.5 h-4 w-4" />{t("Esporta Excel")}
+        <Button type="button" variant="outline" size="sm" className="h-9 sm:max-lg:w-9 sm:max-lg:px-0" title={t("Esporta Excel")}>
+          <Download className="mr-1.5 h-4 w-4 shrink-0 sm:max-lg:mr-0" /><span className="sm:max-lg:sr-only">{t("Esporta Excel")}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(24rem,calc(100vw-2rem))] space-y-2">

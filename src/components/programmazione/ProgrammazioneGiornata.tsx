@@ -4,7 +4,11 @@ import {SpostaLavori} from "./SpostaLavori";
 import { usePannelli } from "./usePannelli";
 import { BordoPannello,PannelliGiornata } from "./PannelliGiornata";
 import { useIsMobile } from "@/hooks/use-mobile";
-import {AzioniGiornata} from "./AzioniGiornata";
+import { NumeriGiornata, PreparaGiornata, type VocePrepara } from "./AzioniGiornata";
+import { ElencoControlli } from "./ElencoControlli";
+import { BarraProgrammazione, BarraProgrammazioneTelefono, RigaVista, SceltaGiorno, VoceBarra, type ModoVista } from "./BarraProgrammazione";
+import { inizioMese } from "./dateCalendario";
+import { BOTTONE_SECONDARIO, MenuAltre, TestataScheda, type VoceAltre } from "@/components/orders/TestataScheda";
 import {suggerisciCambio,sostituisci} from "@/lib/programmazione/sostituzioni";
 /**
  * Programmazione della giornata (Commesse → Programmazione, 26/11/2026).
@@ -25,18 +29,16 @@ import {
   type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Copy, FileText, HardHat, LayoutGrid, Map as MapIcon, MapPin, MoreHorizontal, Plus,
+  AlertTriangle, Bell, List, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Copy, FileText, HardHat, LayoutGrid, MapPin, Plus,
   ShieldAlert, UserRound, Undo2, Redo2, Wand2, Printer, MessageCircle, Package, ShoppingCart, ArrowRight, CalendarClock,
-  Building2, Award, Phone, ClipboardList, KanbanSquare,
-  RotateCcw, Ruler, Search, Send, Truck, Users, Wrench, X,
+  Building2, Award, Phone, ClipboardList,
+  PenLine, Mic, RotateCcw, Ruler, Search, Send, SlidersHorizontal, Truck, Users, Wrench, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+
 import { cn } from "@/lib/utils";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 import { oggiRoma } from "@/hooks/useOperai";
@@ -96,16 +98,27 @@ import {ControlloPubblicazione} from "./ControlloPubblicazione";
 import {controlliPubblicazione} from "@/lib/programmazione/controlliPubblicazione";
 const ImportaGiornata = lazy(()=>import("./ImportaGiornata"));
 const BloccoNote = lazyWithRetry(() => import("./BloccoNote"));
+/** Le quattro voci della barra. «Giorno» e i due periodi si guardano in più modi: stanno nella riga sotto (25/12/2026). */
+type Voce = "giorno" | "settimana" | "mese" | "tutti_cantieri";
 type Vista = "settimana" | "mese" | "note" | "ibrida" | "lavagna" | "giorno" | "persone" | "mappa" | "tutti_cantieri" | "periodo" | "riepilogo";
 
-function etichettaGiorno(giorno: string): string {
+function etichettaGiorno(giorno: string, breve = false): string {
   const oggi = oggiRoma();
   const [y, m, d] = giorno.split("-").map(Number);
-  const data = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  const data = new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("it-IT", { weekday: breve ? "short" : "long", day: "numeric", month: breve ? "short" : "long", timeZone: "UTC" });
   if (giorno === oggi) return `Oggi, ${data}`;
   if (giorno === spostaGiorno(oggi, 1)) return `Domani, ${data}`;
   if (giorno === spostaGiorno(oggi, -1)) return `Ieri, ${data}`;
   return data.charAt(0).toUpperCase() + data.slice(1);
+}
+
+/** «21 – 27 dicembre» o «Dicembre 2026»: nelle viste settimana e mese la barra dice il periodo che si guarda. */
+function etichettaPeriodo(giorno: string, passo: "settimana" | "mese"): string {
+  const d = new Date(`${giorno}T12:00:00Z`), it = (x: Date, o: Intl.DateTimeFormatOptions) => x.toLocaleDateString("it-IT", { ...o, timeZone: "UTC" });
+  if (passo === "mese") { const m = it(d, { month: "long", year: "numeric" }); return m.charAt(0).toUpperCase() + m.slice(1); }
+  const dal = new Date(d); dal.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
+  const al = new Date(dal); al.setUTCDate(dal.getUTCDate() + 6);
+  return `${it(dal, dal.getUTCMonth() === al.getUTCMonth() ? { day: "numeric" } : { day: "numeric", month: "short" })} – ${it(al, { day: "numeric", month: dal.getUTCMonth() === al.getUTCMonth() ? "long" : "short" })}`;
 }
 
 export default function ProgrammazioneGiornata() {
@@ -205,14 +218,22 @@ export default function ProgrammazioneGiornata() {
   const assenti = useMemo(() => new Set(persone.filter((p) => p.assenza).map((p) => p.id)), [persone]);
   const senzaDocumenti = useMemo(() => new Set(persone.filter((p) => documentiScaduti(p, giorno)).map((p) => p.id)), [persone, giorno]);
   const vistaRichiesta = parametri.get("vista_programmazione");
-  const vista: Vista = ([...(config ? ["note","ibrida","settimana","mese"] : []),"lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"] as string[]).includes(vistaRichiesta ?? "") ? vistaRichiesta as Vista : config?.vista ?? "lavagna";
-  const setVista = (nuova: Vista, data=giorno) => setParametri(prima => {
+  const vistaAperta = (["note", "ibrida"].includes(vistaRichiesta ?? "") ? !!config : ["settimana", "mese", "lavagna", "giorno", "persone", "mappa", "tutti_cantieri", "periodo", "riepilogo"].includes(vistaRichiesta ?? "")) ? vistaRichiesta as Vista : null;
+  /** Dove si arriva aprendo un giorno: chi parte da una giornata vuota trova gli appunti sopra le schede. */
+  const vistaSchede: Vista = config && origine === "manuale" ? "ibrida" : "lavagna";
+  const predefinita = config?.vista ?? "lavagna";
+  const vista: Vista = vistaAperta ?? (predefinita === "lavagna" ? vistaSchede : predefinita);
+  // Elenco e ore di un periodo valgono per la settimana o per il mese: quale, lo dice l'indirizzo.
+  const passo: "giorno" | "settimana" | "mese" = vista === "settimana" || vista === "mese" ? vista
+    : vista === "periodo" || vista === "riepilogo" ? (parametri.get("passo_programmazione") === "mese" ? "mese" : "settimana") : "giorno";
+  const setVista = (nuova: Vista, data=giorno, ogni: "settimana" | "mese" = passo === "mese" ? "mese" : "settimana") => setParametri(prima => {
     const p = new URLSearchParams(prima);
     p.set("vista_programmazione", nuova);
+    if (nuova === "periodo" || nuova === "riepilogo") p.set("passo_programmazione", ogni); else p.delete("passo_programmazione");
     if(config)p.set("giorno",data);
     return p;
   });
-  const conNote = !!config && (vista === "note" || vista === "ibrida" || (vista === "lavagna" && origine === "manuale"));
+  const conNote = !!config && (vista === "note" || vista === "ibrida");
   const inserisciNota = useRef<((nome: string) => void) | null>(null);
   const vistaDellaGiornata = ["note","ibrida","lavagna", "giorno", "persone", "mappa"].includes(vista);
   const puoAggiungere = modificabile && ["lavagna", "ibrida", "note", "giorno"].includes(vista);
@@ -235,10 +256,9 @@ export default function ProgrammazioneGiornata() {
   });
   const ambitoProntezzaConfermato = ordiniDaMostrare.length > 0 || ordiniProntezza.length === 0 && snapshotCorrente;
 
-  const [periodoRiepilogo, setPeriodoRiepilogo] = useState<"settimana" | "mese">("settimana");
   const inizioSettimana = spostaGiorno(giorno, -((new Date(`${giorno}T12:00:00Z`).getUTCDay() + 6) % 7));
-  const inizioRiepilogo = periodoRiepilogo === "mese" ? `${giorno.slice(0, 7)}-01` : inizioSettimana;
-  const fineRiepilogo = periodoRiepilogo === "mese" ? new Date(Date.UTC(Number(giorno.slice(0, 4)), Number(giorno.slice(5, 7)), 0, 12)).toISOString().slice(0, 10) : spostaGiorno(inizioRiepilogo, 6);
+  const inizioRiepilogo = passo === "mese" ? `${giorno.slice(0, 7)}-01` : inizioSettimana;
+  const fineRiepilogo = passo === "mese" ? new Date(Date.UTC(Number(giorno.slice(0, 4)), Number(giorno.slice(5, 7)), 0, 12)).toISOString().slice(0, 10) : spostaGiorno(inizioRiepilogo, 6);
   const [filtroAnomalia, setFiltroAnomalia] = useState("");
   const [comandoPeriodo, setComandoPeriodo] = useState<ComandoPeriodo>();
   const [apriIncarichi, setApriIncarichi] = useState(0);
@@ -267,6 +287,10 @@ export default function ProgrammazioneGiornata() {
   const [portaDomani, setPortaDomani] = useState(false);
   const [nuovoAperto, setNuovoAperto] = useState(false);
   const [importa,apriImporta]=useState(false);
+  const [impostazioni, setImpostazioni] = useState(false);
+  const [postoNumeri, setPostoNumeri] = useState<HTMLDivElement | null>(null);
+  const [ultimaDelGiorno, setUltimaDelGiorno] = useState<Vista>(vistaDellaGiornata ? vista : vistaSchede);
+  if (vistaDellaGiornata && ultimaDelGiorno !== vista) setUltimaDelGiorno(vista);
   const [copiaSett, setCopiaSett] = useState(false);
   const [ambitoPicker, setAmbitoPicker] = useState(pickerScope);
   if (ambitoPicker !== pickerScope) { setAmbitoPicker(pickerScope); setNuovoAperto(false); setScelto(null); }
@@ -280,9 +304,9 @@ export default function ProgrammazioneGiornata() {
   const comandiPannelli = <PannelliGiornata visibili={pannelli} cambia={cambiaPannelli} id={idPannelli}/>;
   const colonne = pannelli.risorse
     ? pannelli.date
-      ? "md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[var(--date,10rem)_minmax(0,1fr)_var(--risorse,17rem)]"
-      : "md:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_var(--risorse,17rem)]"
-    : pannelli.date ? "lg:grid-cols-[var(--date,10rem)_minmax(0,1fr)]" : "";
+      ? "md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[var(--date,9.5rem)_minmax(0,1fr)_var(--risorse,18rem)]"
+      : "md:grid-cols-[minmax(0,1fr)_17rem] lg:grid-cols-[minmax(0,1fr)_var(--risorse,18rem)]"
+    : pannelli.date ? "lg:grid-cols-[var(--date,9.5rem)_minmax(0,1fr)]" : "";
   const [appenaAggiunto, setAppenaAggiunto] = useState<string | null>(null);
   // L'anello arancione serve a trovare la scheda appena nata, non a restare acceso.
   useEffect(() => {
@@ -574,7 +598,7 @@ export default function ProgrammazioneGiornata() {
   const [nuovaPersona, setNuovaPersona] = useState(false);
   /** La scheda di riepilogo del lavoro (Dettagli); da lì «Modifica intervento» apre la scheda di modifica. */
   const [schedaId, setSchedaId] = useState<string | null>(null);
-  const apri = (id: string) => { setVista("lavagna"); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setSchedaId(id); };
+  const apri = (id: string) => { if (!lavagnaVisibile) setVista(vistaSchede); setStaccati((s) => new Set(s).add(id)); setAppenaAggiunto(id); setSchedaId(id); };
   /** Gli avvisi dei controlli che si sistemano qui stesso: un bottone invece del link alla stessa pagina. */
   const azioneProntezza = (orderId: string, motivo: MotivoProntezza): AzioneMotivo | null => {
     if (motivo.codice === "programma_cambiato") return { etichetta: "Rivaluta", esegui: () => void letturaProntezza.refetch() };
@@ -585,7 +609,7 @@ export default function ProgrammazioneGiornata() {
     const lavoro = giornata?.interventi.find(i => i.orderId === orderId);
     if (!lavoro) return null;
     const squadra = motivo.codice === "piano_vuoto" || motivo.codice === "piano_mancano";
-    return { etichetta: squadra ? "Assegna squadra" : "Sistema", esegui: () => { setVista("lavagna"); setSchedaId(lavoro.id); } };
+    return { etichetta: squadra ? "Assegna squadra" : "Sistema", esegui: () => { if (!lavagnaVisibile) setVista(vistaSchede); setSchedaId(lavoro.id); } };
   };
   const meteoDi = (i: Intervento) => { const pt = puntoDi(i); return pt ? meteo.get(chiaveMeteo(pt)) : undefined; };
   /** Chiusa o annullata dopo averla messa in giornata. Nei giorni passati non si dice: allora il cantiere era aperto. */
@@ -720,138 +744,134 @@ export default function ProgrammazioneGiornata() {
   // Si contano chi esce (operai e tecnici) più chi dell'ufficio è stato messo in un intervento.
   const impegnate = persone.filter((p) => !p.assenza && (quanti.persone.get(p.id) ?? 0) > 0).length;
   const disponibili = persone.filter((p) => !p.assenza && (p.ruolo !== "altro" || (quanti.persone.get(p.id) ?? 0) > 0)).length;
-  const avvisiSeri = elencoAvvisi.filter((a) => a.tipo !== "vuoto").length;
   // Dove si deve ancora mettere qualcuno, e dove invece è a posto.
   const visibili = (giornata?.interventi ?? []).filter((i) => !agganciate.has(i.id));
   const senzaNessuno = (i: Intervento) => i.persone.length === 0 && !(i.esterni?.length);
-  const scoperti = visibili.filter(senzaNessuno);
-  const vuoti = elencoAvvisi.filter((a) => a.tipo === "vuoto").length;
 
   const rapida=!!config && ["lavagna","note","ibrida","persone"].includes(vista) && !!giornata && !caricamento;
-  const verifiche=config && giornata && (rapida||controllo===scopeCondivisione) ? controlliPubblicazione(giornata,elencoAvvisi,mostrate.personaDi,mostrate.mezzoDi,puntoDi,prontezza.byOrder):[];
+  const verifiche=giornata && !caricamento && vistaDellaGiornata ? controlliPubblicazione(giornata,elencoAvvisi,mostrate.personaDi,mostrate.mezzoDi,puntoDi,prontezza.byOrder):[];
   const cambio=config && giornata && controllo===scopeCondivisione && giornataVerificabile && !config.nascosti?.includes("suggerimenti") ? suggerisciCambio({
     giornata,persone,senzaDocumenti,puntoDi,squadraDi:new Map(persone.map(p=>[p.id,squadraDellaPersona.get(p.id)?.id??null]))
   },elencoAvvisi):undefined;
+  // Finché le commesse non sono verificate «verifiche incomplete» è un'attesa, non una cosa da sistemare.
+  const daSistemare = prontezza.isPending ? verifiche.filter(c => !c.testo.endsWith("Verifiche di cantiere incomplete")) : verifiche;
+  const propostaDaSalvare = !!config && !!giornata && !caricamento && dati.propostaAttiva && giornata.interventi.length > 0;
+  const voce: Voce = vista === "tutti_cantieri" ? "tutti_cantieri" : passo;
+  const conStato = !["tutti_cantieri", "periodo", "riepilogo", "settimana", "mese"].includes(vista);
+  // «Salvata» e «Pubblicata» stanno accanto al titolo; quando c'è da fare qualcosa il messaggio prende una riga sua.
+  const statoInTestata = dati.caricamento || (dati.nelDatabase && !dati.erroreServer && dati.server?.esiste === false && (dati.salvataggio === "salvato" || dati.salvataggio === "in_corso")) || (dati.nelDatabase && !dati.erroreServer && dati.salvataggio !== "conflitto" && dati.salvataggio !== "errore" && !cosaManca(dati).manca
+    && !(dati.server?.stato === "pubblicata" && dati.server.modificata_dopo));
+  const stato = (breve: boolean) => <StatoGiornata breve={breve} dati={dati} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />;
+  const etichettaPubblica = dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : config ? <><span className="max-lg:hidden">Controlla e pubblica</span><span className="lg:hidden">Pubblica</span></> : "Pubblica";
+  const lavori = giornata?.interventi.length ?? 0;
+  const scriviNota = (tipo: "scrivi" | "detta") => { setScelto(null); richiediNota({ tipo, giorno, ambito: pickerScope }); if (!conNote) setVista("note"); };
+  const annullaRifai = [
+    { etichetta: "Annulla (Ctrl+Z)", icona: Undo2, disabled: !modificabile || !dati.puoAnnullare, onSelect: dati.annulla },
+    { etichetta: "Rifai (Ctrl+Shift+Z)", icona: Redo2, disabled: !modificabile || !dati.puoRifare, onSelect: dati.rifai },
+  ];
+  /** Copiare, ripetere, spostare e scrivere: un menu solo, uguale in tutte le viste del giorno. */
+  const vociPrepara: VocePrepara[] = [
+    ...(config && modificabile ? [
+      { nome: "Scrivi gli appunti", gruppo: "Scrivi", icona: PenLine, portaIlCursore: true, esegui: () => scriviNota("scrivi") },
+      { nome: "Detta a voce", gruppo: "Scrivi", icona: Mic, portaIlCursore: true, esegui: () => scriviNota("detta") },
+    ] : []),
+    { nome: "Riempi i buchi", gruppo: "Assegna", icona: Wand2, spento: !modificabile || !giornata, esegui: () => giornata && setRiempi(proponiRiempimento({
+      giornata, persone, senzaDocumenti, puntoDi, verificaTrasferimenti:!!config,
+      squadraDi: new Map(persone.map((p) => [p.id, squadraDellaPersona.get(p.id)?.id ?? null])),
+    })) },
+    { nome: "Riparti dalle squadre", gruppo: "Assegna", icona: RotateCcw, spento: !modificabile || origine !== "automatica", esegui: () => dati.ricominciaDallaProposta() },
+    { nome: "Assegna incarichi continuativi", gruppo: "Assegna", icona: Users, spento: !permessi.canEditOrders || permessi.solaLettura, esegui: () => { setVista("tutti_cantieri"); setApriIncarichi(n => n + 1); } },
+    { nome: !config ? "Copia il giorno prima" : giorno === domaniR ? "Copia oggi su domani…" : "Copia da un altro giorno…", gruppo: "Copia e ripeti", icona: Copy, spento: !modificabile, esegui: () => void copiaIeri() },
+    { nome: "Copia la settimana…", gruppo: "Copia e ripeti", icona: CalendarDays, spento: !modificabile || !dati.nelDatabase, esegui: () => setCopiaSett(true) },
+    { nome: "Ripeti nei prossimi giorni…", gruppo: "Copia e ripeti", icona: CalendarRange, spento: !lavori, esegui: () => setRipeti(true) },
+    { nome: "Porta al giorno dopo…", gruppo: "Sposta", icona: ArrowRight, spento: !lavori, esegui: () => setPortaDomani(true) },
+    ...(config ? [{ nome: "Sposta lavori in un altro giorno…", gruppo: "Sposta", icona: CalendarClock, spento: !modificabile || !lavori, esegui: () => spostaInGiorno("", prossimi[0]) }] : []),
+    { nome: "Svuota persone e mezzi", gruppo: "Sposta", icona: X, spento: !modificabile || !lavori, esegui: () => cambia((g) => ({ ...g, interventi: g.interventi.map((i): Intervento => ({ ...i, persone: [], capoId: null, mezzi: [] })) })) },
+  ];
+  const vociAltre: VoceAltre[] = [
+    ...(vistaDellaGiornata ? [
+      { etichetta: "Messaggi per chi non ha l'app", gruppo: "Giornata", icona: MessageCircle, disabled: !puoCondividere || !lavori, onSelect: () => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "messaggi" }); } },
+      { etichetta: "Stampa la giornata", gruppo: "Giornata", icona: Printer, disabled: !puoCondividere || !lavori, onSelect: () => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); } },
+      { etichetta: "Vedi nel calendario", gruppo: "Giornata", icona: CalendarDays, onSelect: () => {
+        // Il Calendario ricorda il giorno per azienda e utente (useDataMappaCalendario): lo si porta lì.
+        qc.setQueryData(["memoria-mappa", "giorno:lavori", `${companyId ?? ""}:${user?.id ?? ""}`], new Date(`${giorno}T12:00:00`));
+        naviga("/azienda/calendario?view=day");
+      } },
+    ] : []),
+    ...(permessi.canViewSettingsOrders ? [{ etichetta: "Modalità di lavoro", gruppo: "Impostazioni", icona: SlidersHorizontal, onSelect: () => naviga("/azienda/impostazioni/programmazione-operativa") }] : []),
+    { etichetta: "Promemoria, avvisi e ruoli", gruppo: "Impostazioni", icona: Bell, onSelect: () => setImpostazioni(true) },
+  ];
+  const riepilogoEMessaggio = <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className={BOTTONE_SECONDARIO} disabled={!puoCondividere || !lavori} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle aria-hidden="true" /><span className="max-lg:hidden">Riepilogo e messaggio</span><span className="lg:hidden">Messaggio</span></Button>;
+  // «Giorno» riapre il modo in cui lo si guardava; da settimana a mese resta aperto lo stesso modo.
+  const vaiA = (v: Voce) => {
+    if (v === voce) return;
+    if (v === "tutti_cantieri") setVista(v);
+    else if (v === "giorno") setVista(ultimaDelGiorno);
+    else if (vista === "periodo" || vista === "riepilogo") setVista(vista, giorno, v);
+    else setVista(v);
+  };
+  const VOCI = [{ id: "giorno", label: "Giorno" }, { id: "settimana", label: "Settimana" }, { id: "mese", label: "Mese" }, { id: "tutti_cantieri", label: "Incarichi" }] as const;
+  const modi: ModoVista<string>[] = passo !== "giorno" ? [
+    { id: passo, nome: "Calendario", icona: CalendarDays },
+    { id: "periodo", nome: "Elenco", icona: List },
+    { id: "riepilogo", nome: "Ore e verifiche", icona: ClipboardList },
+  ] : [
+    { id: "lavagna", nome: "Schede", icona: LayoutGrid },
+    ...(config ? [{ id: "note", nome: "Scrittura", icona: PenLine }] : []),
+    { id: "giorno", nome: "Orari", icona: CalendarClock },
+    { id: "persone", nome: "Persone", icona: UserRound },
+    { id: "mappa", nome: "Mappa", icona: MapPin },
+  ];
+  const sceltaGiorno = <SceltaGiorno giorno={giorno} etichetta={passo === "giorno" ? etichettaGiorno(giorno) : etichettaPeriodo(giorno, passo)} breve={passo === "giorno" ? etichettaGiorno(giorno, true) : etichettaPeriodo(giorno, passo)} passo={passo} oggi={oggiR} domani={spostaGiorno(oggiR, 1)} onGiorno={setGiorno}
+            prefisso={vista === "tutti_cantieri" ? "Giorno da preparare:" : undefined}
+            onPrima={() => passo === "mese" ? setGiorno(inizioMese(giorno, -1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? -7 : -1))}
+            onDopo={() => passo === "mese" ? setGiorno(inizioMese(giorno, 1)) : setGiorno((g) => spostaGiorno(g, passo === "settimana" ? 7 : 1))} />;
   return (
     <DndContext sensors={sensori} onDragStart={inizio} onDragEnd={fine} onDragCancel={() => setTrascinato(null)}>
-      <div className="space-y-2">
-        {config&&<nav aria-label="Viste della programmazione" className="flex gap-1 rounded-xl border bg-white p-1 max-sm:overflow-x-auto sm:flex-wrap">
-        {([["lavagna","Giorno"],["settimana","Settimana"],["mese","Mese"],["mappa","Mappa"],["persone","Persone"],["tutti_cantieri","Cantieri"],["riepilogo","Riepilogo"],["giorno","Orari"]] as const).map(([v,nome])=>
-        <button key={v} className="min-h-11 sm:min-h-8 shrink-0 rounded-lg px-3 text-xs font-medium text-slate-700 hover:bg-slate-100 aria-pressed:bg-orange-50 aria-pressed:text-orange-700 dark:aria-pressed:bg-orange-500/15 dark:aria-pressed:text-orange-300 sm:px-4 sm:text-sm" aria-pressed={vista===v || (v==="lavagna" && conNote)} onClick={()=>setVista(v)}>{nome}</button>)}
-        {!rapida&&modificabile&&<><button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"scrivi",giorno,ambito:pickerScope});setVista("note")}}>Scrivi</button>
-        <button className="min-h-11 rounded-lg bg-blue-50 text-sm text-blue-800 sm:px-4" onClick={()=>{richiediNota({tipo:"detta",giorno,ambito:pickerScope});setVista("note")}}>Detta</button></>}
-        {lavagnaVisibile && !mobile && comandiPannelli}
-        </nav>}
-        {rapida&&giornata&&<AzioniGiornata g={giornata} oggi={oggiR} persone={persone} sposta={()=>spostaInGiorno("",prossimi[0])} problemi={verifiche.length} modifica={modificabile} pronta={dati.nelDatabase} selezione={!!scelto||!!trascinato} vista={vista}
-          cambiaData={setGiorno} importa={()=>apriImporta(true)} settimana={()=>setCopiaSett(true)} ripeti={()=>setRipeti(true)} pubblica={()=>void pubblica()}
-          apri={tipo=>{
-            setScelto(null);
-            if(tipo==="scrivi"||tipo==="detta"){
-              richiediNota({tipo,giorno,ambito:pickerScope});
-              if(!conNote)setVista("note");
-            }else{
-              richiediNota(undefined);
-              if (conNote && tipo === "lavagna") {
-                document.getElementById("programma-schede")?.scrollIntoView?.({block:"nearest"});
-                return;
-              }
-              setVista(tipo);
-              requestAnimationFrame(()=>document.getElementById("programma-contenuto")?.scrollIntoView?.({block:"start"}));
-            }
-          }}/>}
-        {rapida&&modificabile&&previsioni.size>0&&<button type="button" className="flex w-full flex-wrap items-center justify-between gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-left text-sm text-sky-900"
-          onClick={()=>spostaInGiorno("",prossimi[0],true)}>
-          <span>Meteo da verificare · {previsioni.size} {previsioni.size===1?"lavoro":"lavori"}</span><strong>Valuta rinvio →</strong>
-        </button>}
-        {dati.erroreConfig && !config && <p role="alert" className="rounded-md border p-2 text-sm">Preferenze aziendali non disponibili. È aperta la lavagna standard. Verifica le schede proposte prima di salvare.</p>}
-        {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
-        <div className={rapida ? "flex flex-wrap items-center justify-between gap-1" : "contents"}>
-        <details key={rapida?"rapida":"classica"} open={!rapida} className={rapida?"open:w-full open:rounded-xl open:bg-white":"contents"}>
-        <summary className={rapida?"cursor-pointer px-1 py-0.5 text-xs font-medium text-slate-600":"hidden"}>Altre viste, calendario e strumenti</summary>
-        <section aria-label="Programmazione" className="relative rounded-2xl border border-slate-200 bg-white">
-          <div className="flex flex-wrap items-center gap-1 px-2 py-2 sm:gap-2 sm:px-4">
-            <h1 className="mr-4 text-lg font-semibold tracking-tight text-slate-950 max-sm:sr-only">Programmazione</h1>
-            <div role="tablist" aria-label="Vista" className="flex flex-wrap items-center gap-1" onKeyDown={e => {
-              const viste = ["lavagna", "mappa"] as const;
-              const pulsanti = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-              const corrente = pulsanti.indexOf(document.activeElement as HTMLButtonElement);
-              if (corrente < 0 || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-              e.preventDefault(); e.stopPropagation();
-              const prossimo = e.key === "Home" ? 0 : e.key === "End" ? viste.length - 1 : (corrente + (e.key === "ArrowRight" ? 1 : -1) + viste.length) % viste.length;
-              setVista(viste[prossimo]); pulsanti[prossimo]?.focus();
-            }}>
-              {([["lavagna", "Pianifica", KanbanSquare], ["mappa", "Mappa", MapIcon]] as const).map(([v, etichetta, Icona], indice) => (
-                <button key={v} type="button" role="tab" aria-selected={vista === v} tabIndex={vista === v || indice === 0 && !["lavagna", "mappa"].includes(vista) ? 0 : -1} onClick={() => setVista(v)}
-                  className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-lg px-3 text-sm font-medium", vista === v ? "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200" : "text-slate-500 hover:bg-white hover:text-slate-800")}>
-                  <Icona className="h-4 w-4" aria-hidden="true" />{etichetta}
-                </button>
-              ))}
-            </div>
-            {config && <Button size="sm" variant={vista==="note"?"scelta":"outline"} aria-pressed={vista==="note"} onClick={()=>setVista("note")}>Scrittura libera</Button>}
-            <DropdownMenu><DropdownMenuTrigger asChild><Button size="sm" variant="ghost" className="h-9 text-sm" aria-label="Altre viste"><span className={cn(["lavagna", "mappa", "tutti_cantieri"].includes(vista) && "max-sm:sr-only")}>{vista === "giorno" ? "Orari" : vista === "persone" ? "Persone" : vista === "periodo" ? "Periodo" : vista === "riepilogo" ? "Riepilogo" : "Altre viste"}</span><MoreHorizontal className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button></DropdownMenuTrigger><DropdownMenuContent>
-              {config && <DropdownMenuItem onSelect={()=>setVista("ibrida")}>Scrittura e schede</DropdownMenuItem>}
-              <DropdownMenuItem onSelect={() => setVista("giorno")}><CalendarClock className="mr-2 h-4 w-4"/>Orari</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setVista("persone")}><UserRound className="mr-2 h-4 w-4"/>Persone nella giornata</DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => setVista("periodo")}><CalendarRange className="mr-2 h-4 w-4"/>Periodo</DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setVista("riepilogo")}><LayoutGrid className="mr-2 h-4 w-4"/>Riepilogo</DropdownMenuItem>
-            </DropdownMenuContent></DropdownMenu>
-            <Button type="button" size="sm" variant="ghost" aria-pressed={vista === "tutti_cantieri"} onClick={() => setVista("tutti_cantieri")}
-              aria-label="Cantieri e incarichi" className={cn("ml-auto min-h-9 gap-1.5 max-sm:px-2", vista === "tutti_cantieri" && "bg-white text-slate-950 shadow-sm ring-1 ring-slate-200")}>
-              <Building2 className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Cantieri e incarichi</span>
-            </Button>
-            {permessi.canViewSettingsOrders && <Button variant="outline" size="sm" onClick={()=>naviga("/azienda/impostazioni/programmazione-operativa")}>Modalità di lavoro</Button>}
-            <Suspense fallback={null}><ImpostazioniProgrammazione /></Suspense>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 px-2 py-2 sm:gap-3 sm:px-4">
-          <div className="flex flex-wrap items-center gap-1">
-            {vista === "tutti_cantieri" && <span className="mr-1 text-xs text-muted-foreground">Giorno da preparare:</span>}
-            {vista === "periodo" && <span className="mr-1 text-xs text-muted-foreground">Periodo dalla data:</span>}
-            {vista === "riepilogo" && <span className="mr-1 text-xs text-muted-foreground">Riferimento riepilogo:</span>}
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno prima" onClick={() => setGiorno((g) => spostaGiorno(g, -1))}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <label className="relative flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 hover:bg-slate-50">
-              <CalendarDays className="h-4 w-4 text-orange-500" aria-hidden="true" />
-              <span className="text-sm font-semibold text-slate-900">{etichettaGiorno(giorno)}</span>
-              <input
-                type="date"
-                aria-label="Scegli il giorno"
-                value={giorno}
-                onChange={(e) => e.target.value && setGiorno(e.target.value)}
-                className="absolute inset-0 cursor-pointer opacity-0"
-              />
-            </label>
-            <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Giorno dopo" onClick={() => setGiorno((g) => spostaGiorno(g, 1))}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-            <div className="ml-1 hidden items-center gap-1 sm:flex">
-              {[0, 1].map((n) => {
-                const g = spostaGiorno(oggiRoma(), n);
-                return (
-                  <button key={n} type="button" onClick={() => setGiorno(g)}
-                    className={cn("rounded-md px-2 py-1 text-xs font-medium", giorno === g ? "bg-orange-50 text-orange-700 ring-1 ring-orange-200" : "text-slate-500 hover:bg-slate-100")}>
-                    {n === 0 ? "Oggi" : "Domani"}
-                  </button>
-                );
-              })}
+      <div className="eic-workspace eic-pagina space-y-3">
+        {mobile ? (
+          <TestataScheda titolo="Programmazione" icona={CalendarRange}
+            azioni={vistaDellaGiornata ? riepilogoEMessaggio : undefined}
+            altre={[...(vistaDellaGiornata ? annullaRifai : []), ...vociAltre]}
+            nuovo={vistaDellaGiornata ? { etichetta: typeof etichettaPubblica === "string" ? etichettaPubblica : "Controlla e pubblica", icona: Send, disabled: !modificabile || dati.pubblicando, onClick: () => void pubblica() } : undefined} />
+        ) : (
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="eic-workspace-icon eic-icona-pagina"><CalendarRange aria-hidden="true" className="size-5" /></span>
+            <div className="min-w-0">
+              <h1 className="min-w-0 text-xl font-bold leading-tight tracking-tight max-sm:text-lg max-sm:leading-tight">Programmazione</h1>
             </div>
           </div>
-
-          {vistaDellaGiornata && avvisiSeri > 0 && <span className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{avvisiSeri} da controllare</span>}
-          {vistaDellaGiornata && <details className="relative text-sm text-slate-600 max-sm:hidden">
-          <summary className="cursor-pointer rounded-lg px-3 py-2 hover:bg-slate-50">Riepilogo giornata</summary>
-          <div className="absolute left-0 top-full z-30 mt-2 flex w-72 flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
-            <span><strong className="tabular-nums text-slate-900">{giornata?.interventi.length ?? "…"}</strong> interventi</span>
-            <span><strong className="tabular-nums text-slate-900">{impegnate}</strong> su {disponibili} persone impegnate</span>
-            {vuoti > 0 && <span className="text-amber-700"><strong className="tabular-nums">{vuoti}</strong> senza nessuno</span>}
-            {avvisiSeri > 0 && (
-              <span className="inline-flex items-center gap-1 text-rose-700"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /><strong className="tabular-nums">{avvisiSeri}</strong> da controllare</span>
-            )}
+          {conStato && statoInTestata && stato(true)}
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-1.5">
+            {vistaDellaGiornata && <>
+            <span className="flex items-center">
+              {annullaRifai.map(({ etichetta, icona: Icona, disabled, onSelect }) => <Button key={etichetta} variant="ghost" size="icon" className="h-8 w-8" aria-label={etichetta} title={etichetta} disabled={disabled} onClick={onSelect}><Icona className="h-4 w-4" /></Button>)}
+            </span>
+            {riepilogoEMessaggio}
+            <Button size="sm" className="h-8 gap-1.5 px-3 text-xs font-semibold" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
+              <Send className="h-3.5 w-3.5" aria-hidden="true" /> {etichettaPubblica}
+            </Button>
+            </>}
+            <MenuAltre etichetta="Altre azioni" voci={vociAltre} />
+          </div>
+        </header>
+        )}
+        <Suspense fallback={null}><ImpostazioniProgrammazione aperto={impostazioni} onAperto={setImpostazioni} /></Suspense>
+        {mobile ? <BarraProgrammazioneTelefono vista={voce} viste={VOCI} giorno={sceltaGiorno} onVista={(v) => vaiA(v as Voce)} /> : <BarraProgrammazione vista={voce}
+          viste={<nav aria-label="Viste della programmazione" className="flex items-center gap-1">
+            {VOCI.map(({ id, label }) => <VoceBarra key={id} scelta={voce === id} aria-pressed={voce === id} onClick={() => vaiA(id)}>{label}</VoceBarra>)}
+          </nav>}
+          giorno={sceltaGiorno}
+        />}
+        {conStato && (mobile || !statoInTestata) && stato(mobile && statoInTestata)}
+        {vista === "tutti_cantieri" ? <p className="text-xs text-muted-foreground">Il giorno serve solo per preparare interventi giornalieri.</p>
+        : <RigaVista modi={modi} scelto={conNote ? "note" : vista} onModo={(m) => setVista(m as Vista)} etichetta={passo === "giorno" ? "Come vedere il giorno" : passo === "mese" ? "Come vedere il mese" : "Come vedere la settimana"}>
+          {!vistaDellaGiornata ? <div ref={setPostoNumeri} className="contents" /> : <>
+            {giornata && <span className="flex items-center"><NumeriGiornata g={giornata} persone={persone} apri={(v) => setVista(v === "lavagna" ? vistaSchede : v)} /></span>}
             {sera && (
-              <span className="inline-flex items-center gap-2 rounded-full bg-slate-50 px-2 py-0.5 ring-1 ring-slate-200" title="Timbrature e rapportini per assegnazione: chi compare in più interventi viene contato per ciascuno." aria-label="Rilevazioni per assegnazione persona-intervento">
-                <span className="font-semibold text-slate-600">{giorno === oggiRoma() ? "Adesso" : "Com'è andata"}</span>
-                <span className="text-[9px] text-slate-400">per assegnazione</span>
+              <span className="inline-flex h-8 items-center gap-2 rounded-lg bg-slate-50 px-2 text-xs ring-1 ring-inset ring-slate-200 max-sm:hidden" title="Timbrature e rapportini per assegnazione: chi compare in più interventi viene contato per ciascuno." aria-label="Rilevazioni per assegnazione persona-intervento">
+                <span className="font-semibold text-slate-600">{giorno === oggiR ? "Adesso" : "Com'è andata"}</span>
                 {(Object.keys(sera.conteggio) as EsitoSera[]).filter((k) => sera.conteggio[k] > 0).map((k) => (
                   <span key={k} className="inline-flex items-center gap-1" title={TONO_SERA[k].testo}>
                     <span className={cn("h-2 w-2 rounded-full", TONO_SERA[k].classe)} aria-hidden="true" />
@@ -862,97 +882,36 @@ export default function ProgrammazioneGiornata() {
                 <span className="inline-flex items-center gap-0.5" title="Rapportini arrivati"><FileText className="h-3 w-3" aria-hidden="true" />{sera.rapportini}/{sera.confrontate}</span>
               </span>
             )}
-          </div></details>}
-
-          {vista === "tutti_cantieri" && <p className="text-xs text-muted-foreground sm:ml-auto">Usato solo per preparare interventi giornalieri.</p>}
-          <div className="flex items-center gap-1.5 max-sm:w-full sm:ml-auto sm:flex-wrap">
-            {vistaDellaGiornata && <>
-            <details className="relative">
-            <summary aria-label="Strumenti" className="flex min-h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-sm text-slate-600 hover:bg-slate-50 [&::-webkit-details-marker]:hidden"><Wrench className="h-4 w-4" aria-hidden="true" /><span className="max-sm:hidden">Strumenti</span></summary>
-            <div className="absolute top-full z-30 mt-2 flex w-72 flex-wrap max-sm:left-0 sm:right-0 items-center gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-lg">
-            <span className="flex items-center">
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Annulla (Ctrl+Z)" title="Annulla (Ctrl+Z)" disabled={!modificabile || !dati.puoAnnullare} onClick={dati.annulla}><Undo2 className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="Rifai (Ctrl+Shift+Z)" title="Rifai (Ctrl+Shift+Z)" disabled={!modificabile || !dati.puoRifare} onClick={dati.rifai}><Redo2 className="h-4 w-4" /></Button>
-            </span>
-            <Button variant="outline" size="sm" className="h-8 gap-1.5" title="Riempi i buchi" aria-label="Riempi i buchi" disabled={!modificabile || !giornata} onClick={() => giornata && setRiempi(proponiRiempimento({
-              giornata, persone, senzaDocumenti, puntoDi, verificaTrasferimenti:!!config,
-              squadraDi: new Map(persone.map((p) => [p.id, squadraDellaPersona.get(p.id)?.id ?? null])),
-            }))}>
-              <Wand2 className="h-3.5 w-3.5" /> <span className="hidden lg:inline">Riempi i buchi</span>
-            </Button>
-            {vista !== "lavagna" && !conNote && <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
+            <ProntezzaPanel key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} compact inLinea
+              daSistemare={{ numero: daSistemare.length, bloccanti: daSistemare.filter(c => c.blocco).length, elenco: <ElencoControlli controlli={daSistemare} giornata={giornata} apri={apri} /> }}
+              orders={ordiniDaMostrare} byOrder={prontezza.byOrder} isPending={prontezza.isPending} error={prontezza.error} scopeConfirmed={ambitoProntezzaConfermato}
+              onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />
+            <PreparaGiornata voci={vociPrepara} />
+            {lavagnaVisibile ? comandiPannelli : <NuovoIntervento key={pickerScope} persone={persone} mezzi={mezzi} presenti={giornata?.interventi ?? []} onCommessa={aggiungiCommessa} onLibero={aggiungiLibero} merce={dati.merce} commessaDi={commessaDi} aperto={nuovoAperto} onAperto={setNuovoAperto}
               giorno={giorno} puoCreareCommessa={modificabile} modificabile={modificabile && !!giornata && !caricamento && !errore} onCommessaCreata={aggiungiCommessaCreata} />}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="icon" className="h-8 w-8" aria-label="Altre azioni"><MoreHorizontal className="h-4 w-4" /></Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem disabled={!permessi.canEditOrders || permessi.solaLettura} onSelect={() => { setVista("tutti_cantieri"); setApriIncarichi(n => n + 1); }}>
-                  <Users className="mr-2 h-4 w-4" /> Assegna incarichi continuativi
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => void copiaIeri()}>
-                  <Copy className="mr-2 h-4 w-4" /> {config?"Copia ieri o importa da una data…":"Copia il giorno prima"}
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!giornata?.interventi.length} onSelect={() => setRipeti(true)}>
-                  <CalendarRange className="mr-2 h-4 w-4" /> Ripeti nei prossimi giorni…
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!modificabile || !dati.nelDatabase} onSelect={() => setCopiaSett(true)}>
-                  <Copy className="mr-2 h-4 w-4" /> Copia la settimana…
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={origine !== "automatica"} onSelect={() => dati.ricominciaDallaProposta()}>
-                  <RotateCcw className="mr-2 h-4 w-4" /> Riparti dalle squadre
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => cambia((g) => ({ ...g, interventi: g.interventi.map((i): Intervento => ({ ...i, persone: [], capoId: null, mezzi: [] })) }))}>
-                  <X className="mr-2 h-4 w-4" /> Svuota persone e mezzi
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem disabled={!giornata?.interventi.length} onSelect={() => setPortaDomani(true)}>
-                  <ArrowRight className="mr-2 h-4 w-4" /> Porta al giorno dopo…
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!puoCondividere || !giornata?.interventi.length} onSelect={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "messaggi" }); }}>
-                  <MessageCircle className="mr-2 h-4 w-4" /> Messaggi per chi non ha l'app
-                </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => {
-                  // Il Calendario ricorda il giorno per azienda e utente (useDataMappaCalendario): lo si porta lì.
-                  qc.setQueryData(["memoria-mappa", "giorno:lavori", `${companyId ?? ""}:${user?.id ?? ""}`], new Date(`${giorno}T12:00:00`));
-                  naviga("/azienda/calendario?view=day");
-                }}>
-                  <CalendarDays className="mr-2 h-4 w-4" /> Vedi nel calendario
-                </DropdownMenuItem>
-                <DropdownMenuItem disabled={!puoCondividere || !giornata?.interventi.length} onSelect={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}>
-                  <Printer className="mr-2 h-4 w-4" /> Stampa la giornata
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-            </div></details>
-            <Button variant="outline" size="sm" aria-label="Riepilogo e messaggio" className="min-h-10 gap-2" disabled={!puoCondividere || !giornata?.interventi.length} onClick={() => { if (puoCondividere) setCondivisione({ scope: scopeCondivisione, modo: "riepilogo" }); }}><MessageCircle className="h-4 w-4" aria-hidden="true" /><span className="sm:hidden">Messaggio</span><span className="max-sm:hidden">Riepilogo e messaggio</span></Button>
-            <Button size="sm" className="h-10 gap-2 px-4 max-sm:flex-1" disabled={!modificabile || dati.pubblicando} onClick={() => void pubblica()}>
-              <Send className="h-3.5 w-3.5" /> {dati.pubblicando ? "Pubblico…" : dati.server?.stato === "pubblicata" && !dati.server.modificata_dopo ? "Pubblicata" : "Pubblica"}
-            </Button>
-            </>}
-          </div>
-          </div>
-        </section></details>
-        {!["tutti_cantieri", "periodo", "riepilogo","settimana","mese"].includes(vista) && <StatoGiornata dati={dati} onTieniLaMia={() => void dati.tieniLaMia().then(() => toast.success("La tua versione è salvata"), (e: unknown) => toast.error("Non riesco a salvare la tua versione", { description: (e as { message?: string })?.message }))} />}
-        </div>
-
+          </>}
+        </RigaVista>}
+        {rapida&&modificabile&&previsioni.size>0&&<button type="button" className="flex w-full flex-wrap items-center justify-between gap-1 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-left text-sm text-sky-900"
+          onClick={()=>spostaInGiorno("",prossimi[0],true)}>
+          <span>Meteo da verificare · {previsioni.size} {previsioni.size===1?"lavoro":"lavori"}</span><strong>Valuta rinvio →</strong>
+        </button>}
+        {dati.erroreConfig && !config && <p role="alert" className="rounded-md border p-2 text-sm">Preferenze aziendali non disponibili. È aperta la lavagna standard. Verifica le schede proposte prima di salvare.</p>}
+        {fasiAssistenze.isError && <div role="alert" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">Non riesco a caricare le lavorazioni delle assistenze. La giornata resta disponibile. <button type="button" className="underline" onClick={() => void fasiAssistenze.refetch()}>Riprova</button></div>}
         {vistaDellaGiornata && promemoria === "prepara" && (
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>È sera e domani non è ancora preparato.</span>
-            <button type="button" onClick={() => setGiorno(domaniR)} className="rounded-md border border-amber-300 px-2.5 py-1 font-semibold text-amber-800 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-500/15">Prepara domani</button>
+            <button type="button" onClick={() => setGiorno(domaniR)} className="shrink-0 whitespace-nowrap rounded-md border border-orange-300 px-2.5 py-1 font-semibold text-orange-800 hover:bg-orange-100 dark:text-orange-300 dark:hover:bg-orange-500/15">Prepara domani</button>
           </div>
         )}
         {vistaDellaGiornata && promemoria === "pubblica" && (
-          <div className="flex items-center justify-between gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200">
+          <div className="flex items-center justify-between gap-2 rounded-lg bg-orange-50 px-3 py-1.5 text-xs text-orange-900 ring-1 ring-orange-200">
             <span>{dati.server?.esiste === false ? "Per domani c'è solo una proposta, non ancora salvata: gli operai non la vedono." : "Domani è pronto ma non è pubblicato: gli operai non lo vedono ancora."}</span>
-            <button type="button" onClick={() => void pubblica()} className="rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
+            <button type="button" onClick={() => void pubblica()} className="shrink-0 rounded-md bg-orange-500 px-2.5 py-1 font-semibold text-white hover:bg-orange-600">Pubblica ora</button>
           </div>
         )}
 
         {fontiFerme.length > 0 && (
-          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-amber-700">
+          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-orange-700">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
               Non riesco a leggere {elencoFonti(fontiFerme)}: quello che vedi può essere incompleto o non aggiornato.{" "}
@@ -963,13 +922,13 @@ export default function ProgrammazioneGiornata() {
         {/* Senza questo le lavorazioni sparivano e la pagina taceva: «non ce ne sono»
             e «non riesco a leggerle» sembravano la stessa cosa. */}
         {fasiQ.error && (
-          <p role="status" className="flex items-center gap-1.5 px-1 text-[11px] text-amber-700">
+          <p role="status" className="flex items-center gap-1.5 px-1 text-[11px] text-orange-700">
             <AlertTriangle className="h-3 w-3" aria-hidden="true" />
             Non riesco a leggere le lavorazioni delle commesse: le schede le mostrano vuote.
           </p>
         )}
         {vistaDellaGiornata && cantieriFuori && (
-          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-amber-700">
+          <p role="status" className="flex items-start gap-1.5 px-1 text-[11px] text-orange-700">
             <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
               {testoCantieriFuori(cantieriFuori.quanti)}{" "}
@@ -977,7 +936,10 @@ export default function ProgrammazioneGiornata() {
             </span>
           </p>
         )}
-        {vistaDellaGiornata && cantieriConclusi.length > 0 && <p className="px-1 text-[11px] text-slate-500">{testoConclusi(cantieriConclusi)}</p>}
+        {vistaDellaGiornata && (cantieriConclusi.length > 0 || propostaDaSalvare) && <p className="flex flex-wrap gap-x-3 px-1 text-[11px] text-slate-500">
+          {propostaDaSalvare && <span>Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</span>}
+          {cantieriConclusi.length > 0 && <span>{testoConclusi(cantieriConclusi)}</span>}
+        </p>}
 
         {/* Sul telefono era una pastiglia tonda sopra il menu in basso: il testo
             ci girava dentro e copriva i pulsanti. Qui è una barra piena, alzata
@@ -1035,9 +997,6 @@ export default function ProgrammazioneGiornata() {
           pronta={giornataVerificabile&&!prontezza.isPending} verifica={dati.verificaAltriGiorni} nomeDi={nomePersona}
           apri={id=>{controlla(null);apri(id)}} chiudi={()=>controlla(null)}
           conferma={comunica=>{controlla(null);void pubblica(true,comunica)}}/>}
-        {vistaDellaGiornata && (!rapida || ordiniDaMostrare.length > 0 || prontezza.error != null) && <ProntezzaPanel key={`${companyId ?? "nessuna"}:${giorno}`} companyId={companyId} giorno={giorno} compact
-          orders={ordiniDaMostrare} byOrder={prontezza.byOrder} isPending={prontezza.isPending} error={prontezza.error} scopeConfirmed={ambitoProntezzaConfermato}
-          onRefresh={() => letturaProntezza.refetch()} onApri={id => naviga(`/azienda/ordini/${id}?giorno=${giorno}`)} azioneDi={azioneProntezza} />}
 
         {rapida&&<div id="programma-contenuto" className="scroll-mt-24"/>}
         {vista === "tutti_cantieri" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento cantieri…</p>}>
@@ -1045,23 +1004,19 @@ export default function ProgrammazioneGiornata() {
             if (!giornata || !permessi.canEditOrders || permessi.solaLettura) { toast.error("La giornata non è disponibile per la modifica."); return; }
             try {
               const preparata = preparaCantieri(giornata, cantieri, personeScelte, assenti);
-              cambia(() => preparata); setVista("lavagna");
+              cambia(() => preparata); setVista(vistaSchede);
               toast.success(`${cantieri.length} cantieri preparati nella giornata`, { description: "Controlla orari e disponibilità prima di pubblicare. Puoi annullare con Ctrl+Z." });
             } catch (e) { toast.error(e instanceof Error ? e.message : "Non riesco a preparare la giornata."); }
           }} />
         </Suspense>}
         {vista === "riepilogo" && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento riepilogo…</p>}>
-          <div role="group" aria-label="Periodo del riepilogo" className="mb-4 flex gap-2">
-            <Button size="sm" variant={periodoRiepilogo === "settimana" ? "scelta" : "outline"} aria-pressed={periodoRiepilogo === "settimana"} onClick={() => setPeriodoRiepilogo("settimana")}>Settimana della data</Button>
-            <Button size="sm" variant={periodoRiepilogo === "mese" ? "scelta" : "outline"} aria-pressed={periodoRiepilogo === "mese"} onClick={() => setPeriodoRiepilogo("mese")}>Mese della data</Button>
-          </div>
           <CruscottoProgrammazione key={companyId ?? "nessuna"} companyId={companyId} dal={inizioRiepilogo} al={fineRiepilogo} filtroAnomalia={filtroAnomalia}
-            onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
+            onApriGiorno={g => { setGiorno(g); setVista(vistaSchede,g); }} onApriCantiere={id => naviga(`/azienda/commesse/${id}`)} />
         </Suspense>}
         {(vista === "periodo"||vista==="settimana"||vista==="mese") && <Suspense fallback={<p role="status" className="p-8 text-center text-sm text-muted-foreground">Caricamento periodo…</p>}>
-          <ProgrammazionePeriodo key={JSON.stringify([pickerScope,giorno,vista])} modo={vista==="periodo"?undefined:vista} cambiaData={setGiorno} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
+          <ProgrammazionePeriodo key={JSON.stringify([pickerScope,giorno,vista,passo])} modo={vista==="periodo"?undefined:vista} passo={passo==="mese"?"mese":"settimana"} postoNumeri={postoNumeri} cambiaData={setGiorno} companyId={companyId} giorno={giorno} nelDatabase={dati.nelDatabase} persone={persone} squadraDellaPersona={squadraDellaPersona}
             comando={vista==="periodo"?comandoPeriodo:undefined} onComandoConsumato={() => setComandoPeriodo(attuale => attuale?.id === comandoPeriodo?.id ? undefined : attuale)}
-            onApriGiorno={g => { setGiorno(g); setVista("lavagna",g); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} chiusure={chiusure} />
+            onApriGiorno={g => { setGiorno(g); setVista(vistaSchede,g); }} onVerificaGiorni={dati.verificaAltriGiorni} onSalvaGiorni={dati.salvaAltriGiorni} chiusure={chiusure} />
         </Suspense>}
         {vista === "persone" && giornata && (
           <VistaPersone companyId={companyId} giornata={giornata} persone={[...mostrate.personaDi.values()]} squadraDellaPersona={squadraDellaPersona} puntoDi={puntoDi} onApri={apri} />
@@ -1076,24 +1031,21 @@ export default function ProgrammazioneGiornata() {
           </Suspense>
         )}
 
-        {vistaDellaGiornata && usciteMancanti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+        {vistaDellaGiornata && usciteMancanti.length > 0 && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-950">
           <span>{usciteMancanti.length} {usciteMancanti.length === 1 ? "assistenza o sopralluogo non ancora nella giornata" : "assistenze o sopralluoghi non ancora nella giornata"}. Le assegnazioni già preparate restano conservate.</span>
           <Button size="sm" variant="outline" disabled={!modificabile} onClick={() => cambia((g) => aggiungiUsciteMancanti(g, usciteMancanti))}>Aggiungi alla giornata</Button>
         </div>}
         {config && vistaDellaGiornata && giornata && !caricamento && <>
-          {dati.propostaAttiva && giornata.interventi.length > 0 &&
-            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">Proposta da calendario e squadre. Alla prima modifica salverai tutte le schede visibili nella bozza.</p>}
           {origine === "ibrida" && !config.nascosti?.includes("suggerimenti") && modificabile && <details className="rounded-lg border p-3 text-sm">
             <summary className="cursor-pointer font-medium">Suggerimenti per la giornata</summary>
             {dati.suggerimenti.filter(i => !giornata.interventi.some(x => x.tipo === i.tipo && (i.fonteId ? x.fonteId === i.fonteId : x.orderId === i.orderId))).map(i =>
               <Button key={i.id} className="m-1" variant="outline" onClick={() => cambia(g => g.interventi.some(x=>x.id===i.id) ? g : {...g,interventi:[...g.interventi,i]})}>+ {i.titolo}</Button>)}
           </details>}
         </>}
-        {lavagnaVisibile && (mobile || !config) && comandiPannelli}
         {lavagnaVisibile && (
           <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-3",colonne)}>
             <div id={idPannelli+"-date"} hidden={!pannelli.date}
-              className="order-1 min-w-0 md:col-span-full lg:col-span-1 lg:sticky lg:top-[var(--altezza-azioni,8px)]">
+              className="order-1 min-w-0 md:col-span-full lg:col-span-1 lg:sticky lg:top-[4.25rem]">
               <BordoPannello sinistro/>
               <BinarioGiorni visibile={pannelli.date} giorno={giorno} onGiorno={setGiorno} companyId={companyId} nelDatabase={dati.nelDatabase} automatico={origine === "automatica"} attuale={config && dati.propostaAttiva ? null : giornata} trascinaCarta={trascinato?.kind === "carta"} />
             </div>
@@ -1115,11 +1067,6 @@ export default function ProgrammazioneGiornata() {
                 <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => void copiaIeri()}><Copy className="h-3.5 w-3.5" aria-hidden="true" />{config?"Importa da una data":"Copia il giorno prima"}</Button>
                 {origine === "automatica" && <Button size="sm" variant="outline" className="gap-1.5 bg-white" onClick={() => dati.ricominciaDallaProposta()}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Proponi dalle squadre</Button>}
               </>}
-              riepilogo={giornata && !caricamento ? <>
-                <span className="tabular-nums">{visibili.length}</span> {visibili.length === 1 ? "cantiere" : "cantieri"} · <span className="tabular-nums">{impegnate}</span> su {disponibili} persone impegnate
-                {scoperti.length > 0 && <span className="text-amber-700"> · {scoperti.length} senza squadra</span>}
-                {avvisiSeri > 0 && <span className="text-amber-700"> · {avvisiSeri} da controllare</span>}
-              </> : "Caricamento…"}
               avvisiDi={(id) => elencoAvvisi.filter((a) => "interventoId" in a ? a.interventoId === id : a.interventi.includes(id))}
               fasiDi={(i) => fasiVisibiliPerIntervento(i, i.orderId ? fasiPerCommessa.get(i.orderId) ?? [] : [], fasiAssistenze.data ?? [])}
               merceDi={(i) => (i.orderId ? mercePerCommessa.get(i.orderId) ?? [] : [])}
@@ -1166,7 +1113,7 @@ export default function ProgrammazioneGiornata() {
             />
             </div>
             <div id={idPannelli+"-risorse"} hidden={!pannelli.risorse}
-              className="order-2 min-w-0 rounded-2xl border border-slate-200 bg-white px-3 md:sticky md:top-2 lg:top-[var(--altezza-azioni,8px)] md:order-3">
+              className="order-2 min-w-0 rounded-2xl border border-slate-200 bg-white px-3 md:sticky md:top-[6.75rem] xl:top-[4.25rem] md:order-3">
               <BordoPannello/>
               <Elenco interventi={giornata?.interventi}
                 modificabile={modificabile}
@@ -1186,18 +1133,17 @@ export default function ProgrammazioneGiornata() {
           </div>
         )}
 
-        {vista === "giorno" && <div className="grid items-start gap-6 md:grid-cols-[17.5rem_minmax(0,1fr)]">
+        {vista === "giorno" && <div className="grid items-start gap-3 md:grid-cols-[17.5rem_minmax(0,1fr)]">
           {/* Su telefono prima gli interventi: l'elenco di chi c'è è lungo una
               schermata intera e li spingeva tutti sotto la piega. Si apre quando
               serve, e si richiude da solo appena si sceglie qualcuno. */}
           <div>
             <button type="button" aria-expanded={elencoAperto} onClick={() => setElencoAperto((v) => !v)}
-              className="mb-2 flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm md:hidden">
+              className={cn("flex w-full items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-semibold text-slate-700 md:hidden", elencoAperto && "mb-2")}>
               <span className="inline-flex items-center gap-1.5"><Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" /> Chi c'è oggi</span>
               <span className="font-normal text-slate-400">{impegnate} su {disponibili} impegnate · {elencoAperto ? "chiudi" : "apri"}</span>
             </button>
-            <div className={cn(elencoAperto ? "block" : "hidden", "md:block")}>
-              <BordoPannello/>
+            <div className={cn(elencoAperto ? "block" : "hidden", "rounded-2xl border bg-card p-3 md:block")}>
               <Elenco interventi={giornata?.interventi}
                 modificabile={modificabile}
                 persone={persone}
@@ -1338,12 +1284,29 @@ function nomeDi(d: Trascinato, personaDi: Map<string, PersonaGiorno>, mezzoDi: M
 /** «Riprova» in coda a una frase: si tocca bene col dito ma non alza la riga. */
 const AZIONE_IN_RIGA = "-my-2 whitespace-nowrap py-2 font-semibold underline disabled:no-underline disabled:opacity-60";
 
+type DatiStato = Pick<ReturnType<typeof useBozzaGiornata>, "caricamento" | "nelDatabase" | "salvataggio" | "erroreSalvataggio" | "server" | "erroreServer" | "giornata" | "daBozza" | "modificata" | "usciteNonLette" | "rilettura" | "ricarica" | "riprova" | "rileggi">;
+
+/** Che cosa di quello che si vede non è ancora nel database: `null` se c'è tutto. */
+function cosaManca(dati: Pick<DatiStato, "server" | "giornata" | "daBozza" | "modificata" | "usciteNonLette">) {
+  const { server } = dati;
+  const aSchermo = dati.giornata?.interventi.length ?? 0;
+  // Preparata solo in parte («fisso fino a fine lavori», o una fonte ferma): il resto a schermo è la proposta.
+  const conProposta = server?.completa === false && !dati.modificata && aSchermo > (server.interventi?.length ?? 0);
+  const manca = server?.esiste === false ? `${aSchermo === 0 ? "Giornata vuota" : dati.daBozza ? "Bozza di questo browser" : "Proposta"}, non ancora salvata`
+    : conProposta ? "Preparata in parte: il resto è una proposta, non ancora salvata"
+    : server?.completa === false && dati.usciteNonLette ? "Salvata, ma incompleta: mancano sopralluoghi o assistenze"
+    : null;
+  return { manca, conProposta };
+}
+
 /**
  * Dice «Giornata salvata» solo quando il database ha tutto quello che si vede. Fino al 24/12/2026 lo diceva anche
  * di una proposta mai salvata, e di una giornata completata a schermo con lavori che il database non aveva.
  */
-export function StatoGiornata({ dati, onTieniLaMia }: {
-  dati: Pick<ReturnType<typeof useBozzaGiornata>, "caricamento" | "nelDatabase" | "salvataggio" | "erroreSalvataggio" | "server" | "erroreServer" | "giornata" | "daBozza" | "modificata" | "usciteNonLette" | "rilettura" | "ricarica" | "riprova" | "rileggi">;
+export function StatoGiornata({ breve = false, dati, onTieniLaMia }: {
+  /** Accanto al titolo: due parole, il resto nel suggerimento. */
+  breve?: boolean;
+  dati: DatiStato;
   onTieniLaMia?: () => void;
 }) {
   const { server, salvataggio, erroreSalvataggio, nelDatabase } = dati;
@@ -1367,14 +1330,17 @@ export function StatoGiornata({ dati, onTieniLaMia }: {
       </p>
     );
   }
-  const aSchermo = dati.giornata?.interventi.length ?? 0;
-  // Preparata solo in parte («fisso fino a fine lavori», o una fonte ferma): il resto a schermo è la proposta.
-  const conProposta = server?.completa === false && !dati.modificata && aSchermo > (server.interventi?.length ?? 0);
-  const manca = server?.esiste === false ? `${aSchermo === 0 ? "Giornata vuota" : dati.daBozza ? "Bozza di questo browser" : "Proposta"}, non ancora salvata`
-    : conProposta ? "Preparata in parte: il resto è una proposta, non ancora salvata"
-    : server?.completa === false && dati.usciteNonLette ? "Salvata, ma incompleta: mancano sopralluoghi o assistenze"
-    : null;
+  const { manca, conProposta } = cosaManca(dati);
   const ora = server?.pubblicata_at ? new Date(server.pubblicata_at).toLocaleString("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : null;
+  if (breve) {
+    const pubblicata = server?.stato === "pubblicata", daSalvare = manca && salvataggio !== "in_corso";
+    return (
+      <p className={cn("flex items-center gap-1.5 whitespace-nowrap text-xs", daSalvare ? "text-orange-700 dark:text-orange-300" : "text-slate-500")} title={manca ?? (pubblicata ? "Gli operai la vedono nell'app" : "Salvata per tutto l'ufficio")}>
+        <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-orange-400" : manca ? "bg-orange-400" : "bg-emerald-500")} aria-hidden="true" />
+        {salvataggio === "in_corso" ? "Salvo…" : manca ?? (pubblicata ? `Pubblicata${ora ? ` il ${ora}` : ""}` : "Giornata salvata")}
+      </p>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px]">
       {salvataggio === "conflitto" ? (
@@ -1389,14 +1355,14 @@ export function StatoGiornata({ dati, onTieniLaMia }: {
           {(!erroreSalvataggio || riprovabile(erroreSalvataggio)) && <button type="button" onClick={() => void dati.riprova()} className={AZIONE_IN_RIGA}>{erroreSalvataggio ? "Riprova ora" : "Salva ora"}</button>}
         </span>
       ) : (
-        <span className={cn("inline-flex items-center gap-1.5", manca && salvataggio !== "in_corso" ? "text-amber-700" : "text-slate-500")}>
-          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-amber-400" : manca ? "bg-amber-400" : "bg-emerald-500")} aria-hidden="true" />
+        <span className={cn("inline-flex items-center gap-1.5", manca && salvataggio !== "in_corso" ? "text-orange-700" : "text-slate-500")}>
+          <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", salvataggio === "in_corso" ? "animate-pulse bg-orange-400" : manca ? "bg-orange-400" : "bg-emerald-500")} aria-hidden="true" />
           {salvataggio === "in_corso" ? "Salvo…" : manca ?? <span>Giornata salvata<span className="max-sm:hidden"> per tutto l'ufficio</span></span>}
         </span>
       )}
       {server?.stato === "pubblicata" && (
         server.modificata_dopo
-          ? <span className="font-medium text-amber-700">Cambiata dopo la pubblicazione: nell'app gli operai vedono ancora quella{ora ? ` del ${ora}` : " pubblicata"}. Ripubblica per aggiornarla.</span>
+          ? <span className="font-medium text-orange-700">Cambiata dopo la pubblicazione: nell'app gli operai vedono ancora quella{ora ? ` del ${ora}` : " pubblicata"}. Ripubblica per aggiornarla.</span>
           : <span className="text-emerald-700">Pubblicata{ora ? ` il ${ora}` : ""}{conProposta ? ": gli operai vedono solo la parte salvata" : <span className="max-sm:hidden">: gli operai la vedono nell'app</span>}</span>
       )}
     </div>
@@ -1466,13 +1432,13 @@ export function Elenco({ interventi, modificabile, persone, squadre, mezzi, quan
     return (
       <li key={p.id}>
         <Trascinabile disabled={!modificabile} dato={{ kind: "persona", id: p.id, da: null }} scelto={èScelto("persona", p.id)} onScegli={() => onScegli({ kind: "persona", id: p.id, da: null })}
-          className="flex min-h-11 items-center gap-2 rounded-lg px-2 py-2 hover:bg-slate-50">
+          className="flex min-h-10 items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-slate-50">
           <Avatar p={p} />
           <span className="min-w-0 flex-1">
-            <span className="flex items-center gap-1 text-sm font-medium leading-snug text-slate-800">
-              <span className="break-words">{p.nome} {p.cognome}</span>
+            <span className="flex items-center gap-1 text-[13px] font-medium leading-snug text-slate-800">
+              <span className="truncate" title={`${p.nome} ${p.cognome}`}>{p.nome} {p.cognome}</span>
               {senzaDocumenti.has(p.id) && <ShieldAlert className="h-3 w-3 shrink-0 text-rose-500" aria-label="Documenti scaduti" />}
-              {p.daCompletare && !senzaDocumenti.has(p.id) && <ShieldAlert className="h-3 w-3 shrink-0 text-amber-500" aria-label="Scheda da completare" />}
+              {p.daCompletare && !senzaDocumenti.has(p.id) && <ShieldAlert className="h-3 w-3 shrink-0 text-orange-500" aria-label="Scheda da completare" />}
               {p.haApp === false && <Phone className="h-2.5 w-2.5 shrink-0 text-slate-300" aria-label="Senza app: avvisalo con un messaggio" />}
               {!!p.abilitazioni?.length && (
                 <span title={p.abilitazioni.map((k) => ABILITAZIONI.find((a) => a.chiave === k)?.nome ?? k).join(", ")}>
@@ -1480,10 +1446,10 @@ export function Elenco({ interventi, modificabile, persone, squadre, mezzi, quan
                 </span>
               )}
             </span>
-            {n>0 && turni.has(p.id) && <span className="block text-xs text-blue-700">{etichettaTurno(turni.get(p.id))}</span>}
-            {sotto && <span className="block truncate text-xs text-slate-400">{sotto}</span>}
+            {n>0 && turni.has(p.id) && <span className="block truncate text-[11px] leading-tight text-blue-700">{etichettaTurno(turni.get(p.id))}</span>}
+            {sotto && <span className="block truncate text-[11px] leading-tight text-slate-500">{sotto}</span>}
           </span>
-          {" "}<span className={cn("shrink-0 rounded-md px-1.5 py-1 text-[11px] font-medium tabular-nums", n ? "bg-blue-50 text-blue-800" : "bg-emerald-50 text-emerald-800")} title="Assegnazioni nel piano, non disponibilità verificata">{n ? n + (n === 1 ? " intervento" : " interventi") : "Da assegnare"}</span>
+          {" "}<span className={cn("shrink-0 text-[11px] font-medium tabular-nums", n ? "rounded-md bg-blue-50 px-1.5 py-0.5 text-blue-800" : "text-emerald-700 dark:text-emerald-300")} title="Assegnazioni nel piano, non disponibilità verificata">{n ? n + (n === 1 ? " intervento" : " interventi") : "Da assegnare"}</span>
         </Trascinabile>
       </li>
     );
@@ -1491,30 +1457,32 @@ export function Elenco({ interventi, modificabile, persone, squadre, mezzi, quan
 
   return (
     <Zona id={ZONA_ELENCO} attiva={trascinando}
-      className="h-fit max-h-64 overflow-y-auto bg-white py-2 md:sticky md:top-2 md:max-h-[calc(100vh-7rem)] lg:max-h-[calc(100dvh-var(--altezza-azioni,8px)-5rem)] md:pr-1">
+      className="h-fit max-h-64 overflow-y-auto bg-white py-2 md:max-h-[calc(100dvh-12rem)] md:pr-1">
       <div className="md:sticky md:top-0 z-10 bg-white pb-2 pt-2 -mt-2 border-b border-slate-100">
-      <div className="mb-2 flex items-center justify-between gap-2"><h2 className="text-sm font-semibold text-slate-900">Persone e mezzi</h2>
-        {onNuovaPersona && <button type="button" onClick={onNuovaPersona} className="inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs font-medium text-orange-700 hover:bg-orange-50"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Persona non in elenco</button>}</div>
+      <div className="mb-2 flex h-7 items-center justify-between gap-2"><h2 className="whitespace-nowrap text-sm font-semibold text-slate-900">Persone e mezzi</h2>
+        {onNuovaPersona && <button type="button" onClick={onNuovaPersona} aria-label="Persona non in elenco" title="Persona non in elenco" className="inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50 dark:text-orange-300 dark:hover:bg-orange-500/15"><Plus className="h-3.5 w-3.5" aria-hidden="true" />Persona</button>}</div>
       <div className="mb-2"><p className="sr-only">{modificabile ? "Tocca una risorsa, poi scegli l’intervento." : "Risorse previste nella giornata."}</p></div>
-      <div role="group" aria-label="Tipo di risorsa" className="mb-3 grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-white p-1 dark:border-white/15 dark:bg-white/5">
-        {(["persone", "mezzi"] as const).map(tipo => <button key={tipo} type="button" aria-pressed={categoria === tipo} onClick={() => setCategoria(tipo)} className={cn("inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-2 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", categoria === tipo ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}>
+      <div role="group" aria-label="Tipo di risorsa" className="mb-2 grid grid-cols-2 gap-0.5 rounded-lg bg-muted/50 p-0.5">
+        {(["persone", "mezzi"] as const).map(tipo => <button key={tipo} type="button" aria-pressed={categoria === tipo} onClick={() => setCategoria(tipo)} className={cn("inline-flex h-8 items-center justify-center gap-1.5 rounded-md border px-2 text-[13px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400", categoria === tipo ? "border-orange-100 bg-orange-50 font-semibold text-[color:var(--blu)] dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-white" : "border-transparent text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10")}>
           {tipo === "persone" ? <Users className="h-4 w-4" aria-hidden="true" /> : <Truck className="h-4 w-4" aria-hidden="true" />}{tipo === "persone" ? "Persone" : "Mezzi"}
         </button>)}
       </div>
       <div className="relative">
         <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" aria-hidden="true" />
-        <Input id="cerca-programmazione" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Nome, ruolo o mezzo…" className="min-h-10 pl-8 pr-8 text-sm" aria-label="Cerca persona, squadra o mezzo" />
-        {cerca && <button type="button" className="absolute right-0 top-0 h-10 w-8 text-lg text-slate-500" aria-label="Cancella ricerca risorse" onClick={()=>{
+        <Input id="cerca-programmazione" value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Nome, ruolo o mezzo…" className="h-9 min-h-0 pl-8 pr-8 text-sm" aria-label="Cerca persona, squadra o mezzo" />
+        {cerca && <button type="button" className="absolute right-0 top-0 h-9 min-h-0 w-8 text-lg text-slate-500" aria-label="Cancella ricerca risorse" onClick={()=>{
           setCerca("");
           document.getElementById("cerca-programmazione")?.focus();
         }}>×</button>}
       </div>
-      <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 px-0.5 text-sm text-slate-500">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-slate-600">
         <input type="checkbox" checked={soloLiberi} onChange={(e) => {setSoloLiberi(e.target.checked);filtra(false)}} className="h-3 w-3 accent-orange-500" />
-        Non ancora assegnati
+        <span aria-hidden="true">Non assegnati</span><span className="sr-only">Non ancora assegnati</span>
       </label>
+      {interventi && <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-slate-600"><input className="h-3 w-3 accent-orange-500" type="checkbox" checked={fascia} onChange={e=>{filtra(e.target.checked);setSoloLiberi(false)}}/>Liberi nella fascia</label>}
+      </div>
       {interventi && <>
-        <label className="mt-1 flex items-center gap-1.5 px-0.5 text-sm text-slate-600"><input className="h-3 w-3 accent-orange-500" type="checkbox" checked={fascia} onChange={e=>{filtra(e.target.checked);setSoloLiberi(false)}}/>Liberi nella fascia</label>
         {fascia&&<div className="mt-2 grid grid-cols-2 gap-1 rounded-lg bg-orange-50 p-2 text-xs">
           <input type="time" aria-label="Liberi dalle" value={da} onChange={e=>dalle(e.target.value)} className="min-w-0 rounded border p-1"/>
           <input type="time" aria-label="Liberi fino alle" value={a} onChange={e=>alle(e.target.value)} className="min-w-0 rounded border p-1"/>
@@ -1720,7 +1688,7 @@ export function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabas
               <span className="capitalize">{etichetta(g)}</span>
               {nonLetti.includes(g) ? <span className="ml-auto text-[10px] text-rose-700">non letto</span>
                 : !lette[g] ? <span className="ml-auto text-[10px]">…</span>
-                : giaPronti.includes(g) && <span className="ml-auto text-[10px] text-amber-700">già preparato</span>}
+                : giaPronti.includes(g) && <span className="ml-auto text-[10px] text-orange-700">già preparato</span>}
             </label>
           ))}
         </div>
@@ -1737,7 +1705,7 @@ export function RipetiGiorni({ aperto, onChiudi, giornata, companyId, nelDatabas
           </p>
         )}
         {sovrascritti.length > 0 && (
-          <p className="rounded-md bg-amber-50 px-2 py-1.5 text-[11px] text-amber-800">
+          <p className="rounded-md bg-orange-50 px-2 py-1.5 text-[11px] text-orange-800">
             {sovrascritti.length === 1 ? "Un giorno è già preparato e verrà sostituito." : `${sovrascritti.length} giorni sono già preparati e verranno sostituiti.`}
           </p>
         )}
@@ -1833,14 +1801,14 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, companyId, com
                 <span className="w-24 capitalize">{breve(g)}</span>
                 <ArrowRight className="h-3 w-3 text-slate-400" aria-hidden="true" />
                 <span className="w-24 capitalize">{breve(arrivo)}</span>
-                <span className={cn("ml-auto text-right", copia ? (giaPronti.has(arrivo) ? "text-amber-700" : "text-slate-700") : "text-slate-400")}>{caricamento ? "…" : stato}</span>
+                <span className={cn("ml-auto text-right", copia ? (giaPronti.has(arrivo) ? "text-orange-700" : "text-slate-700") : "text-slate-400")}>{caricamento ? "…" : stato}</span>
               </li>
             );
           })}
         </ul>
         {!caricamento && agenda.length > 0 && <p className="text-[11px] text-slate-500">{uscitaResta(agenda)}.</p>}
         {giaPronti.size > 0 && (
-          <label className="flex items-center gap-2 rounded-md bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+          <label className="flex items-center gap-2 rounded-md bg-orange-50 px-2.5 py-2 text-xs text-orange-900">
             <input type="checkbox" className="accent-orange-500" checked={sostituisci} onChange={(e) => setSostituisci(e.target.checked)} />
             Sostituisci {giaPronti.size === 1 ? "il giorno già preparato" : `i ${giaPronti.size} giorni già preparati`}
           </label>
@@ -1862,7 +1830,7 @@ function CopiaSettimana({ onChiudi, giorno, attuale, leggiGiorno, companyId, com
 function StatoCantiereNelGiorno({ c, giorno }: { c: CommessaGiorno; giorno: string }) {
   const breve = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
   if (c.chiusa) return <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold text-slate-700">Chiusa</span>;
-  if (c.al && c.al < giorno) return <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800" title="La data di fine lavori è già passata">Lavori finiti il {breve(c.al)}</span>;
+  if (c.al && c.al < giorno) return <span className="rounded-full bg-orange-100 px-2 py-0.5 text-[10px] font-semibold text-orange-800" title="La data di fine lavori è già passata">Lavori finiti il {breve(c.al)}</span>;
   if (c.dal && c.dal > giorno) return <span className="rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-semibold text-sky-800">Inizia il {breve(c.dal)}</span>;
   const g = giornoDelCantiere(giorno, c.dal ?? null, c.al ?? null);
   if (g && g.n > 0) return <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{testoGiornoCantiere(g)}</span>;
@@ -2013,13 +1981,13 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
   return (
     <Popover open={modificabile && aperto} onOpenChange={v => { if (!modificabile) return; if (v) apri(); else chiudi(); }}>
       <PopoverTrigger asChild>
-        <Button ref={bottone} disabled={!modificabile} variant="outline" size="sm" className={cn("min-h-10 scroll-mt-20 gap-2 text-sm", (soloCantieri || triggerLabel === "Aggiungi alla giornata") && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100")} title={triggerLabel === "Nuovo intervento" ? "Nuovo intervento (N)" : triggerLabel} aria-label={triggerLabel}>{soloCantieri ? <Building2 className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{triggerLabel}</Button>
+        <Button ref={bottone} disabled={!modificabile} variant="outline" size="sm" className={cn("h-8 scroll-mt-20 gap-1.5 px-2.5 text-xs font-semibold", (soloCantieri || triggerLabel === "Aggiungi alla giornata") && "border-orange-200 bg-orange-50 text-orange-800 hover:border-orange-300 hover:bg-orange-100")} title={triggerLabel === "Nuovo intervento" ? "Nuovo intervento (N)" : triggerLabel} aria-label={triggerLabel}>{soloCantieri ? <Building2 className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}{triggerLabel === "Aggiungi alla giornata" ? <span>Aggiungi<span className="max-sm:hidden"> alla giornata</span></span> : triggerLabel}</Button>
       </PopoverTrigger>
       {/* Su uno schermo basso il modulo è più alto del popover: senza lo
           scorrimento il pulsante finisce fuori e non si riesce a premerlo. */}
       <PopoverContent ref={contenutoPopover} align="end" collisionPadding={8} className="max-h-[var(--radix-popover-content-available-height)] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto p-3">
         {preparazione && <>
-          {preparazione.tipo === "commessa" && preparazione.creata && <p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Cantiere creato. Ora prepara l’intervento. Tornare indietro o chiudere non elimina la commessa creata.</p>}
+          {preparazione.tipo === "commessa" && preparazione.creata && <p role="status" className="mb-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-900">Cantiere creato. Ora prepara l’intervento. Tornare indietro o chiudere non elimina la commessa creata.</p>}
           <PreparaIntervento key={preparazione.intervento.id} intervento={preparazione.intervento} giorno={giorno} persone={persone} mezzi={mezzi} presenti={presenti} onConferma={confermaPreparazione} onIndietro={() => { ripristinaScelta.current = true; setPreparazione(null); }} />
         </>}
         <div ref={sceltaPrecedente} hidden={!!preparazione}>
@@ -2091,7 +2059,7 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
         <p className="mt-3 text-xs font-medium text-slate-500">Scegli il tipo · orari e note nel passaggio successivo</p>
         {daRitirare.length > 0 && (
           <div className="mt-1.5 border-t border-slate-100 pt-1.5">
-            <p className="px-1 text-xs font-medium text-amber-800">Ritiri pronti in magazzino</p>
+            <p className="px-1 text-xs font-medium text-orange-800">Ritiri pronti in magazzino</p>
             {daRitirare.map((m) => {
               const c = m.orderId ? commessaDi?.get(m.orderId) : undefined;
               return (
@@ -2100,8 +2068,8 @@ function NuovoIntervento({ onCommessa, onLibero, merce = [], commessaDi, aperto:
                     titolo: `Ritiro merce ${m.fornitore ?? m.numero}`, codice: m.numero, orderId: m.orderId, indirizzo: m.magazzinoIndirizzo ?? m.magazzino,
                     note: `In magazzino ${m.magazzino}${c ? `, poi al cantiere ${c.cliente ?? c.codice ?? ""}` : ""}`,
                   })}
-                  className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
-                  <Package className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />
+                  className="mt-1 flex min-h-11 w-full items-center gap-2 rounded-md px-2 py-2 text-left hover:bg-orange-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400">
+                  <Package className="h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block break-words text-sm text-slate-800">{m.fornitore ?? "Fornitore"} · {m.numero}</span>
                     <span className="block break-words text-xs text-slate-500">{m.magazzino}{c ? ` → ${c.cliente ?? c.codice}` : ""}</span>
@@ -2157,7 +2125,7 @@ function SquadreRecenti({company,g,visibili,persone,cambia}:{company:string;g:Gi
           return p?[p.nome,p.cognome,p.assenza || (occupati.has(id)?"(già assegnato)":"")].join(" ").trim():"Fuori elenco";
         }).join(", ")}</p>
       </div>
-      <button type="button" className="rounded-md bg-orange-50 p-2 text-orange-800 disabled:text-slate-500" disabled={!ids.length}
+      <button type="button" className="rounded-md bg-orange-50 px-2.5 py-1.5 text-xs font-medium text-orange-800 disabled:text-slate-500" disabled={!ids.length}
         onClick={()=>cambia(v=>{
           if(v.giorno!==g.giorno || v.interventi.some(x=>x.persone.some(id=>ids.includes(id)))) return v;
           return {...v,interventi:v.interventi.map(x=>x.id===i.id&&x.orderId===i.orderId&&!x.persone.length&&!x.esterni?.length?
@@ -2166,7 +2134,7 @@ function SquadreRecenti({company,g,visibili,persone,cambia}:{company:string;g:Gi
     </div>;
   }).filter(Boolean);
   return <details onToggle={e=>apri(e.currentTarget.open)} className="rounded-lg border bg-white px-3 text-sm text-slate-700">
-    <summary className="cursor-pointer py-2">Squadre degli ultimi 7 giorni</summary>
+    <summary className="cursor-pointer py-1.5 text-xs font-medium">Squadre degli ultimi 7 giorni</summary>
     {giorni.some(d=>d.errore)?<p>Storico incompleto. Riprova riaprendo il pannello.</p>:giorni.some(d=>d.caricamento)?<p>Caricamento…</p>:proposte.length?proposte:<p className="pb-2">Nessuna squadra recente per queste commesse.</p>}
   </details>;
 }

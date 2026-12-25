@@ -147,11 +147,11 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
       {/* Il titolo sta già sul bottone che apre il calendario. */}
       <h2 className="sr-only">{t("Calendario")}</h2>
       <div className="flex items-center gap-1">
-        <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label={t("Vista dell’agenda")}>{(["giorno", "settimana", "mese"] as const).map(v => <button type="button" key={v} aria-pressed={view === v} className={cn("tap-compact rounded-md px-2.5 py-1 text-xs capitalize", focusRing, view === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} onClick={() => setView(v)}>{t(v)}</button>)}</div>
-        <Button size="icon" variant="ghost" className="ms-auto size-8 shrink-0" aria-label={t("Periodo precedente")} onClick={() => navigate(-1)}><ChevronLeft className="size-4 rtl:rotate-180" /></Button>
-        <Button size="sm" variant="ghost" className="h-8 shrink-0 px-2 text-xs" onClick={() => select(new Date())}>{t("Oggi")}</Button>
-        <Button size="icon" variant="ghost" className="size-8 shrink-0" aria-label={t("Periodo successivo")} onClick={() => navigate(1)}><ChevronRight className="size-4 rtl:rotate-180" /></Button>
-        {azienda && p.canViewCalendar && <Button asChild size="icon" variant="ghost" className="size-8 shrink-0 text-muted-foreground"><Link to="/azienda/calendario" aria-label={t("Calendario lavori")} title={t("Calendario lavori")}><ExternalLink className="size-3.5" /></Link></Button>}
+        <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label={t("Vista dell’agenda")}>{(["giorno", "settimana", "mese"] as const).map(v => <button type="button" key={v} aria-pressed={view === v} className={cn("tap-compact rounded-md px-2 py-1 text-xs capitalize", focusRing, view === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} onClick={() => setView(v)}>{t(v)}</button>)}</div>
+        <Button size="icon" variant="ghost" className="ms-auto size-7 shrink-0" aria-label={t("Periodo precedente")} onClick={() => navigate(-1)}><ChevronLeft className="size-4 rtl:rotate-180" /></Button>
+        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-1.5 text-xs" onClick={() => select(new Date())}>{t("Oggi")}</Button>
+        <Button size="icon" variant="ghost" className="size-7 shrink-0" aria-label={t("Periodo successivo")} onClick={() => navigate(1)}><ChevronRight className="size-4 rtl:rotate-180" /></Button>
+        {azienda && p.canViewCalendar && <Button asChild size="icon" variant="ghost" className="size-7 shrink-0 text-muted-foreground"><Link to="/azienda/calendario" aria-label={t("Calendario lavori")} title={t("Calendario lavori")}><ExternalLink className="size-3.5" /></Link></Button>}
       </div>
       <div className="flex min-h-7 items-center justify-between gap-2">
         <p className="min-w-0 truncate text-sm font-semibold" aria-live="polite">{view === "giorno" ? <button type="button" onClick={() => select(anchor)} className={cn("inline-block rounded-sm first-letter:uppercase", focusRing)}>{label}</button> : <span className="inline-block first-letter:uppercase">{label}</span>}</p>
@@ -177,10 +177,10 @@ export function DashboardAgenda({ onTaskDrop, tasks, tasksLoading, tasksError, o
           </button>
         })}
       </div>}
-      <div role="group" aria-label={t("Fonti dell’agenda")} className="flex flex-wrap items-center gap-x-3 gap-y-1">{visible.map(layer => {
+      <div role="group" aria-label={t("Fonti dell’agenda")} className="flex flex-wrap items-center gap-x-2.5 gap-y-1">{visible.map(layer => {
         const attiva = layers.has(layer);
         return <button type="button" key={layer} aria-pressed={attiva} aria-label={t(AGENDA_LAYERS[layer].label)} title={t(AGENDA_LAYERS[layer].label)} onClick={() => toggle(layer)}
-          className={cn("tap-compact inline-flex min-h-6 items-center gap-1.5 rounded text-[11px] hover:text-foreground", focusRing, attiva ? "text-foreground" : "text-muted-foreground line-through opacity-70")}>
+          className={cn("tap-compact inline-flex min-h-6 items-center gap-1 rounded text-[11px] hover:text-foreground", focusRing, attiva ? "text-foreground" : "text-muted-foreground line-through opacity-70")}>
           <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", attiva ? AGENDA_LAYERS[layer].dot : "bg-muted-foreground/40")} />{t(FONTI[layer])}</button>;
       })}
       <details className="group/info ms-auto text-xs text-muted-foreground open:ms-0 open:basis-full"><summary aria-label={t("Da dove arrivano questi eventi?")} title={t("Da dove arrivano questi eventi?")} className={cn("tap-compact grid size-6 cursor-pointer list-none place-items-center rounded hover:text-foreground group-open/info:ms-auto [&::-webkit-details-marker]:hidden", focusRing)}><Info className="size-3.5" /></summary><div className="mt-1 space-y-1.5 rounded-lg bg-muted/50 p-2.5"><p>{t("I tuoi impegni e le tue scadenze. Seleziona un giorno per filtrare le tue attività.")}</p><p>{t("Qui vedi le attività e gli appuntamenti assegnati a te, insieme alle tue assenze approvate. Vale anche se sei amministratore.")}</p><p>{t("Le mie commesse comprende le commesse di cui sei responsabile e quelle assegnate a te tramite squadre o fasi di lavoro. Le date sono quelle della commessa; le pose indicano gli intervalli programmati.")}</p><p>{t("Le chiusure aziendali sono comuni a tutti. Le priorità del team sono separate e visibili con il permesso di vedere le attività del team.")}</p>{azienda && p.canViewScadenzario && <p>{scadenzarioPrima}<Link to="/azienda/scadenzario" className="font-medium text-primary underline">{t("scadenzario aziendale")}</Link>{scadenzarioDopo}</p>}</div></details></div>

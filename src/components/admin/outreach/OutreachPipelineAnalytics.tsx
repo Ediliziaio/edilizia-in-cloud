@@ -1,18 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Trophy, Briefcase, TrendingUp, Euro, Timer, Target, Download } from "lucide-react";
+import { TrendingUp, Download } from "lucide-react";
+import { Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import { exportToCSV } from "@/lib/csvExport";
 
 /**
- * Analytics pipeline — win rate, valore aperto, forecast pesato (value*probability),
- * valore vinto, velocità media (giorni a chiusura). Su marketing_opportunities
- * (esistente). Colma il gap analytics segnalato nell'audit pipeline.
- *
- * Linguaggio visivo allineato al cockpit (OutreachAnalytics): card con header a
- * chip, KPI a tile con label uppercase + icona colorata e numero grande tabellare,
- * stile Instantly/Smartlead. Solo presentazione, nessun cambio dati/query.
+ * Opportunità nate dall'outreach — win rate, valore aperto, forecast pesato (value*probability),
+ * valore vinto, velocità media (giorni a chiusura).
  */
 
 interface Opp {
@@ -21,8 +18,6 @@ interface Opp {
 }
 
 const eur = (n: number) => new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(Math.round(n));
-
-type Tone = "default" | "good" | "accent";
 
 export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) {
   const q = useQuery({
@@ -61,13 +56,13 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
 
   const err = !!q.error;
   const loading = q.isLoading;
-  const cards: { icon: typeof Trophy; label: string; value: string; hint: string; tone: Tone }[] = [
-    { icon: Trophy, label: "Win rate", value: err ? "—" : winRate == null ? "—" : `${winRate}%`, hint: closedTotal > 0 ? `${won.length}/${closedTotal} chiuse vinte` : "ancora nessuna chiusa", tone: "good" },
-    { icon: Briefcase, label: "Opp. aperte", value: err ? "—" : String(open.length), hint: "in pipeline", tone: "default" },
-    { icon: Euro, label: "Valore pipeline", value: err || senzaValore ? "—" : eur(openValue), hint: senzaValore ? "nessun valore inserito" : "aperto, lordo", tone: "accent" },
-    { icon: TrendingUp, label: "Forecast pesato", value: err || senzaValore ? "—" : eur(forecast), hint: "valore × probabilità", tone: "good" },
-    { icon: Target, label: "Valore vinto", value: err || senzaValore ? "—" : eur(wonValue), hint: `${won.length} ${won.length === 1 ? "vinta" : "vinte"}`, tone: "good" },
-    { icon: Timer, label: "Velocità media", value: err ? "—" : avgDays == null ? "—" : `${avgDays}g`, hint: "giorni a chiusura", tone: "default" },
+  const cards: { label: string; value: string; hint: string }[] = [
+    { label: "Win rate", value: err ? "—" : winRate == null ? "—" : `${winRate}%`, hint: closedTotal > 0 ? `${won.length}/${closedTotal} chiuse vinte` : "ancora nessuna chiusa" },
+    { label: "Opp. aperte", value: err ? "—" : String(open.length), hint: "in pipeline" },
+    { label: "Valore pipeline", value: err || senzaValore ? "—" : eur(openValue), hint: senzaValore ? "nessun valore inserito" : "aperto, lordo" },
+    { label: "Forecast pesato", value: err || senzaValore ? "—" : eur(forecast), hint: "valore × probabilità" },
+    { label: "Valore vinto", value: err || senzaValore ? "—" : eur(wonValue), hint: `${won.length} ${won.length === 1 ? "vinta" : "vinte"}` },
+    { label: "Velocità media", value: err ? "—" : avgDays == null ? "—" : `${avgDays}g`, hint: "giorni a chiusura" },
   ];
 
   // Esporta i KPI mostrati come CSV lato client (nessuna nuova query). exportToCSV
@@ -85,49 +80,20 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
   const hasData = !err && opps.length > 0;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b border-border pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
-            <TrendingUp className="h-4 w-4 text-primary" />
-          </span>
-          Opportunità dall'outreach
-        </CardTitle>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 gap-1.5 hidden sm:inline-flex"
-          onClick={handleExport}
-          disabled={!hasData}
-          title={hasData ? "Scarica i KPI come file CSV" : "Nessun dato da esportare"}
-        >
-          <Download className="h-3.5 w-3.5" /> Esporta CSV
-        </Button>
-      </CardHeader>
-      <CardContent className="pt-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {cards.map((c) => {
-            const Icon = c.icon;
-            const color = c.tone === "good" ? "text-emerald-600" : c.tone === "accent" ? "text-primary" : "text-foreground";
-            const iconWrap = c.tone === "good"
-              ? "bg-emerald-50 text-emerald-600"
-              : c.tone === "accent"
-                ? "bg-primary/10 text-primary"
-                : "bg-muted text-muted-foreground";
-            return (
-              <div key={c.label} className="rounded-lg border border-border bg-card p-2.5">
-                <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  <span className={`flex h-6 w-6 items-center justify-center rounded-md ${iconWrap}`}>
-                    <Icon className="h-3.5 w-3.5" />
-                  </span>
-                  {c.label}
-                </div>
-                <div className={`mt-1 text-xl font-bold tabular-nums ${loading ? "text-muted-foreground/40" : color}`}>{loading ? "…" : c.value}</div>
-                <div className="text-[11px] text-muted-foreground">{c.hint}</div>
-              </div>
-            );
-          })}
-        </div>
+    <Riquadro titolo="Opportunità dall'outreach" icona={TrendingUp} destra={
+      <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={handleExport} disabled={!hasData} title={hasData ? "Scarica i KPI come file CSV" : "Nessun dato da esportare"}>
+        <Download aria-hidden="true" /> Esporta CSV
+      </Button>
+    }>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3">
+        {cards.map((c) => (
+          <div key={c.label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{c.label}</dt>
+            <dd className={cn("text-base font-semibold leading-tight tabular-nums", loading && "text-muted-foreground/40")}>{loading ? "…" : c.value}</dd>
+            <dd className="text-xs text-muted-foreground">{c.hint}</dd>
+          </div>
+        ))}
+      </dl>
         {!err && !loading && (senzaValore || senzaResponsabile > 0 || senzaAzione > 0) && open.length > 0 && (
           <p className="mt-3 text-xs text-muted-foreground">
             Da sistemare sulle {open.length} aperte:
@@ -145,7 +111,6 @@ export function OutreachPipelineAnalytics({ companyId }: { companyId: string }) 
             Nessuna opportunità ancora in pipeline: i KPI (win rate, forecast, velocità) si popolano appena converti i primi lead in opportunità.
           </p>
         )}
-      </CardContent>
-    </Card>
+    </Riquadro>
   );
 }

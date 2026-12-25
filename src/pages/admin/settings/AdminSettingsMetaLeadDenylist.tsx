@@ -7,9 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -17,10 +15,12 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "sonner";
-import { Plus, Trash2, Filter, Loader2, Ban, CheckCircle2, Info } from "lucide-react";
+import { Plus, Trash2, Filter, Loader2 } from "lucide-react";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
 
@@ -123,97 +123,49 @@ export default function AdminSettingsMetaLeadDenylist() {
   const canAdd = newPattern.trim().length >= 3;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Filtro Lead Meta</h1>
-        <p className="text-muted-foreground">
-          Campagne Facebook/Instagram Lead Ads da NON importare nel CRM (es. campagne di
-          reclutamento venditori). Un lead è scartato se nome campagna, adset o annuncio
-          contiene uno di questi pattern.
-        </p>
-      </div>
+    <PaginaAzienda titolo="Filtro Lead Meta" icona={Filter}>
+      <p className="text-xs text-muted-foreground">
+        Campagne Facebook/Instagram Lead Ads da NON importare nel CRM (es. campagne di reclutamento venditori). Un lead è
+        scartato se nome campagna, adset o annuncio contiene uno di questi pattern. Il confronto è per sottostringa, senza
+        distinzione maiuscole/minuscole. La modifica è attiva sui prossimi lead entro pochi minuti (webhook e recupero storico).
+      </p>
 
-      {/* KPI */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-start gap-3 p-4">
-            <div className="shrink-0 rounded-lg bg-primary/10 p-2 text-primary">
-              <Filter className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Pattern totali</p>
-              <p className="mt-0.5 text-xl font-bold leading-tight">{stats.total}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-start gap-3 p-4">
-            <div className="shrink-0 rounded-lg bg-emerald-100 p-2 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-              <Ban className="h-4 w-4" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Attivi</p>
-              <p className="mt-0.5 text-xl font-bold leading-tight">{stats.active}</p>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">applicati all'import</p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <NumeriPagina titolo="Pattern esclusi dall'import" icona={Filter} numeri={[
+        { nome: "Totali", valore: stats.total },
+        { nome: "Attivi", valore: stats.active, spiega: "Applicati all'import" },
+      ]} />
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            Pattern esclusi dall'import
-          </CardTitle>
-          <CardDescription>
-            Il confronto è per sottostringa, senza distinzione maiuscole/minuscole. La modifica
-            è attiva sui prossimi lead entro pochi minuti (webhook e recupero storico).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Alert>
-            <Info className="h-4 w-4" />
-            <AlertDescription>
-              Usa parole chiave brevi e specifiche del reclutamento (es. <code>venditor</code>,{" "}
-              <code>candidat</code>, <code>lavora con noi</code>). Evita pattern generici che
-              potrebbero combaciare con campagne clienti reali.
-            </AlertDescription>
-          </Alert>
-
+        <CardContent className="space-y-2 p-3">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (canAdd) addMutation.mutate();
             }}
-            className="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr_auto]"
+            className="grid grid-cols-1 items-end gap-2 sm:grid-cols-[1fr_1fr_auto]"
           >
             <div className="space-y-1">
-              <Label>Pattern (parola chiave)</Label>
-              <Input
-                value={newPattern}
-                onChange={(e) => setNewPattern(e.target.value)}
-                placeholder="es. venditor"
-              />
+              <Label htmlFor="pattern-nuovo" className="text-xs">Pattern (parola chiave)</Label>
+              <Input id="pattern-nuovo" className="h-8 text-xs" value={newPattern} onChange={(e) => setNewPattern(e.target.value)} placeholder="es. venditor" />
             </div>
             <div className="space-y-1">
-              <Label>Etichetta (opzionale)</Label>
-              <Input
-                value={newLabel}
-                onChange={(e) => setNewLabel(e.target.value)}
-                placeholder="es. Reclutamento venditori"
-              />
+              <Label htmlFor="pattern-etichetta" className="text-xs">Etichetta (opzionale)</Label>
+              <Input id="pattern-etichetta" className="h-8 text-xs" value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="es. Reclutamento venditori" />
             </div>
-            <Button type="submit" disabled={!canAdd || addMutation.isPending}>
-              {addMutation.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="mr-1 h-4 w-4" />
-              )}
+            <Button type="submit" size="sm" className="h-8" disabled={!canAdd || addMutation.isPending}>
+              {addMutation.isPending ? <Loader2 className="animate-spin" /> : <Plus />}
               Aggiungi
             </Button>
           </form>
+          <p className="text-xs text-muted-foreground">
+            Usa parole chiave brevi e specifiche del reclutamento (es. <code>venditor</code>, <code>candidat</code>,{" "}
+            <code>lavora con noi</code>). Evita pattern generici che potrebbero combaciare con campagne clienti reali.
+          </p>
+        </CardContent>
+      </Card>
 
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
             <div className="flex justify-center py-8">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -224,29 +176,28 @@ export default function AdminSettingsMetaLeadDenylist() {
                 <TableRow>
                   <TableHead>Pattern</TableHead>
                   <TableHead>Etichetta</TableHead>
-                  <TableHead className="w-24">Attivo</TableHead>
+                  <TableHead>Attivo</TableHead>
                   <TableHead>Aggiunto il</TableHead>
-                  <TableHead className="w-12" />
+                  <TableHead><span className="sr-only">Rimuovi</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {rows.map((item) => (
-                  <TableRow key={item.id} className={item.is_active ? "" : "opacity-60"}>
-                    <TableCell>
-                      <Badge variant="outline" className="font-mono">{item.pattern}</Badge>
-                    </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">{item.label || "—"}</TableCell>
+                  <TableRow key={item.id} className={cn("whitespace-nowrap", !item.is_active && "text-muted-foreground")}>
+                    <TableCell className="font-mono text-xs">{item.pattern}</TableCell>
+                    <TableCell className="max-w-80 truncate text-muted-foreground" title={item.label ?? undefined}>{item.label || "—"}</TableCell>
                     <TableCell>
                       <Switch
                         checked={item.is_active}
                         onCheckedChange={(v) => toggleMutation.mutate({ id: item.id, is_active: v })}
+                        aria-label={item.is_active ? `Disattiva ${item.pattern}` : `Attiva ${item.pattern}`}
                       />
                     </TableCell>
-                    <TableCell className="text-sm text-muted-foreground">
+                    <TableCell className="tabular-nums text-muted-foreground">
                       {format(new Date(item.created_at), "dd/MM/yyyy HH:mm", { locale: it })}
                     </TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(item)}>
+                    <TableCell className="py-1 text-right">
+                      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Rimuovi ${item.pattern}`} onClick={() => setDeleteTarget(item)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </TableCell>
@@ -255,11 +206,7 @@ export default function AdminSettingsMetaLeadDenylist() {
               </TableBody>
             </Table>
           ) : (
-            <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-muted-foreground/50" />
-              Nessun pattern. Con la lista vuota l'import applica comunque i pattern di reclutamento
-              di default (fallback nel codice dell'edge).
-            </div>
+            <StatoVuoto icona={Filter} titolo="Nessun pattern" testo="Con la lista vuota l'import applica comunque i pattern di reclutamento di default (fallback nel codice dell'edge)." />
           )}
         </CardContent>
       </Card>
@@ -289,6 +236,6 @@ export default function AdminSettingsMetaLeadDenylist() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </PaginaAzienda>
   );
 }

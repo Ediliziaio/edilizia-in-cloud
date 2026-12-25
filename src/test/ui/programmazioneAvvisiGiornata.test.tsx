@@ -197,7 +197,7 @@ describe("il promemoria della sera", () => {
 describe("porta al giorno dopo", () => {
   const porta = async () => {
     pagina();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Altre azioni", hidden: true }), { key: "Enter" });
+    fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/, hidden: true }), { key: "Enter" });
     fireEvent.click(await screen.findByRole("menuitem", { name: "Porta al giorno dopo…" }));
     fireEvent.click(await screen.findByRole("button", { name: /^Porta 2 a/ }));
   };

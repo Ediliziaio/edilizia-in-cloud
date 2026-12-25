@@ -53,8 +53,8 @@ export function ProponiModulo() {
             : t("Parti dal modello «{nome}» e adattalo: nulla cambia finché non salvi.", { nome: primo.nome })}
         </p>
       </div>
-      <div className="flex items-center gap-1.5">
-        <Button asChild size="sm" variant="outline" className="h-8 text-xs">
+      <div className="flex items-center gap-1.5 max-md:w-full max-md:flex-wrap">
+        <Button asChild size="sm" variant="outline" className="h-8 text-xs max-md:h-auto max-md:min-h-8 max-md:max-w-full max-md:whitespace-normal max-md:py-1.5">
           <Link to={`${PAGINA}?modello=${encodeURIComponent(primo.codice)}#campi-propri`}>
             {t("Guarda il modello {nome}", { nome: primo.nome })}
           </Link>

@@ -114,7 +114,7 @@ function AnteprimaVeloceBase({ dati, vista = "cliente", evidenzia, className, de
 
       {haRighe ? (
         <div className="mt-1">
-          <table className="w-full table-fixed border-collapse">
+          <table className="tabella-libera w-full table-fixed border-collapse">
             <caption className="sr-only">{t("Voci del preventivo")}</caption>
             <colgroup>
               <col />

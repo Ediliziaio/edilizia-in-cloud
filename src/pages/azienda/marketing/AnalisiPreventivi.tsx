@@ -462,7 +462,7 @@ export function Dashboard({
     sent.length > 0 && t("Valore offerte") + " · " + intero(euroTot(sent)),
     stats.countForecast > 0 && t("Previsione ponderata") + " · " + intero(stats.forecast),
   ].filter(Boolean);
-  const cella = "hidden whitespace-nowrap px-2 py-2 text-right tabular-nums sm:table-cell";
+  const cella = "whitespace-nowrap px-2 py-2 text-right tabular-nums";
   const testa = "px-2 py-1.5 font-medium";
 
   return (
@@ -729,24 +729,24 @@ export function Dashboard({
               )}
             </div>
             {byGroup.length ? (
-              <div className="max-h-96 overflow-y-auto">
+              <div className="max-h-96 overflow-auto">
                 <table className="w-full text-xs">
                   <thead className="text-left text-[11px] text-muted-foreground">
                     <tr>
                       <th className={testa}>{t(GRUPPI[group])}</th>
-                      <th className={cn(testa, "hidden text-right sm:table-cell")}>
+                      <th className={cn(testa, "text-right")}>
                         {t(motivo ? "Persi" : "Preventivi")}
                       </th>
                       {!motivo && (
                         <>
-                          <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Vinti")}</th>
-                          <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Conversione")}</th>
+                          <th className={cn(testa, "text-right")}>{t("Vinti")}</th>
+                          <th className={cn(testa, "text-right")}>{t("Conversione")}</th>
                           {showMargins && (
-                            <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Margine")}</th>
+                            <th className={cn(testa, "text-right")}>{t("Margine")}</th>
                           )}
-                          <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Sconto")}</th>
+                          <th className={cn(testa, "text-right")}>{t("Sconto")}</th>
                           {group === "venditore" && showMargins && (
-                            <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Provv.")}</th>
+                            <th className={cn(testa, "text-right")}>{t("Provv.")}</th>
                           )}
                         </>
                       )}
@@ -764,21 +764,6 @@ export function Dashboard({
                           <button type="button" className={cn("rounded text-left font-semibold", fuoco)}>
                             {label(g.name)}
                           </button>
-                          <span className="block text-[11px] text-muted-foreground sm:hidden">
-                            {g.items.length}
-                            {!motivo && (
-                              <>
-                                {" "}
-                                · {t("Vinti")} {g.won.length} · {pct(g.conversion)}
-                                {showMargins && g.margin != null && (
-                                  <>
-                                    {" "}
-                                    · {t("Margine")} {pct(g.margin)}
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </span>
                         </td>
                         <td className={cella}>{g.items.length}</td>
                         {!motivo && (
@@ -830,7 +815,7 @@ export function Dashboard({
               {t("{n} preventivi", { n: focus?.items.length ?? 0 })} · {eur(euroTot(focus?.items ?? []))}
             </DialogDescription>
           </DialogHeader>
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div className="min-h-0 flex-1 overflow-auto">
             {focus && focus.items.length === 0 && (
               <p className="py-3 text-xs text-muted-foreground">{t("Nessun risultato con i filtri attuali")}</p>
             )}
@@ -839,15 +824,15 @@ export function Dashboard({
                 <thead className="sticky top-0 bg-background text-left text-[11px] text-muted-foreground">
                   <tr>
                     <th className={testa}>{t("Numero")}</th>
-                    <th className={cn(testa, "hidden sm:table-cell")}>{t("Stato")}</th>
-                    <th className={cn(testa, "hidden sm:table-cell")}>{t("Commerciale")}</th>
-                    {showCosts && <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Costo")}</th>}
+                    <th className={testa}>{t("Stato")}</th>
+                    <th className={testa}>{t("Commerciale")}</th>
+                    {showCosts && <th className={cn(testa, "text-right")}>{t("Costo")}</th>}
                     {showMargins && (
-                      <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Margine")}</th>
+                      <th className={cn(testa, "text-right")}>{t("Margine")}</th>
                     )}
-                    <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Sconto")}</th>
+                    <th className={cn(testa, "text-right")}>{t("Sconto")}</th>
                     {showMargins && (
-                      <th className={cn(testa, "hidden text-right sm:table-cell")}>{t("Provv.")}</th>
+                      <th className={cn(testa, "text-right")}>{t("Provv.")}</th>
                     )}
                     <th className={cn(testa, "text-right")}>{t("Totale")}</th>
                   </tr>
@@ -879,17 +864,8 @@ export function Dashboard({
                           <span className="block text-[11px] text-muted-foreground">
                             {human(tipo(r) || t("Non specificato"))}
                           </span>
-                          <span className="block text-[11px] text-muted-foreground sm:hidden">
-                            {etichetta}
-                            {showMargins && margine(r) != null && (
-                              <>
-                                {" "}
-                                · {t("Margine")} {pct(margine(r))}
-                              </>
-                            )}
-                          </span>
                         </td>
-                        <td className="hidden px-2 py-2 sm:table-cell">
+                        <td className="px-2 py-2">
                           {etichetta}
                           {r.approval_status && r.approval_status !== "not_required" && (
                             <span className="block text-[11px] text-muted-foreground">
@@ -897,7 +873,7 @@ export function Dashboard({
                             </span>
                           )}
                         </td>
-                        <td className="hidden px-2 py-2 sm:table-cell">{owner(r.salesperson_id)}</td>
+                        <td className="px-2 py-2">{owner(r.salesperson_id)}</td>
                         {showCosts && <td className={cella}>{money(r.totale_costo_interno)}</td>}
                         {showMargins && <td className={cella}>{pct(margine(r))}</td>}
                         <td className={cella}>{pct(r.discount_percent)}</td>

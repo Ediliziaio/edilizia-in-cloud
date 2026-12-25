@@ -1,4 +1,5 @@
 // src/components/settings/ModelliFasiConfig.tsx
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { Copy, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -69,7 +70,9 @@ export default function ModelliFasiConfig({ evidenziata = false }: { evidenziata
         id="modelli"
         titolo={t("Modelli di fasi")}
         descrizione={t("Li trovi nella commessa, in Lavorazioni → Aggiungi fasi. Cambiare un modello non tocca le commesse già avviate.")}
-        azione={puoAgire ? <Button size="sm" onClick={() => setBozza(bozzaVuota())}><Plus className="mr-1 h-4 w-4" />{t("Nuovo modello")}</Button> : undefined}
+        azione={puoAgire ? <NuovoInTestata dati={{ etichetta: t("Nuovo modello"), onClick: () => setBozza(bozzaVuota()) }}>
+          <Button size="sm" onClick={() => setBozza(bozzaVuota())}><Plus className="mr-1 h-4 w-4" />{t("Nuovo modello")}</Button>
+        </NuovoInTestata> : undefined}
         evidenziata={evidenziata}
       >
         <div className="space-y-2 px-4 py-3">

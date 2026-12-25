@@ -25,7 +25,10 @@ import { nomeProvincia, nomeRegione, trovaProvincia } from "@/lib/crm/provinceIt
 import { diametroBolla, raggruppa } from "@/lib/crm/mappaCrm";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -44,6 +47,9 @@ const heatLayer = (L as any).heatLayer as (latlngs: Array<[number, number, numbe
 
 /** Sotto questa soglia di punti nel riquadro → pin dettagliati; sopra → cluster. */
 const POINT_THRESHOLD = 800;
+
+/** Un comando acceso nella barra. */
+const SCELTO = "border-orange-300 bg-orange-50 text-orange-800 hover:bg-orange-100 dark:bg-orange-500/10 dark:text-orange-200";
 
 /** Distanza minima in pixel fra due bolle: più del diametro massimo, così non si coprono. */
 const DISTANZA_BOLLE = 52;
@@ -615,114 +621,97 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
   );
 
   return (
-    <div className="space-y-2">
-      <Card>
-        <CardContent className="space-y-2 p-2">
+    <div className="space-y-3">
+      <BarraElenco label="Mappa" classeFiltri="max-sm:flex-wrap"
+        destra={
+          <Select value={livello} onValueChange={(v) => cambiaLivello(v as Livello)}>
+            <SelectTrigger aria-label="Cosa mostrare sulla mappa" className={cn(TENDINA_STATO_BARRA, "sm:w-56")}><SelectValue /></SelectTrigger>
+            <SelectContent>{LIVELLI.map((l) => <SelectItem key={l.v} value={l.v}>{l.nome} ({quanti(l.v)?.toLocaleString("it-IT", { useGrouping: "always" }) ?? "…"})</SelectItem>)}</SelectContent>
+          </Select>
+        }
+        sotto={showAdv && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex max-w-full overflow-x-auto rounded-lg bg-muted p-0.5" role="group" aria-label="Cosa mostrare sulla mappa">
-              {LIVELLI.map((l) => (
-                <button key={l.v} type="button" aria-pressed={livello === l.v} onClick={() => cambiaLivello(l.v)}
-                  className={"shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm " + (livello === l.v ? "bg-background font-semibold shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-                  {l.nome} <span className="tabular-nums text-muted-foreground">{quanti(l.v)?.toLocaleString("it-IT", { useGrouping: "always" }) ?? "…"}</span>
-                </button>
-              ))}
-            </div>
-            <div className="relative min-w-[180px] flex-1">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input className="h-9 pl-8" aria-label="Cerca sulla mappa" placeholder={inRubrica && !pointMode ? "Cerca un'azienda nella rubrica…" : "Cerca nome, città, telefono…"} value={search}
-                onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) setPannello("elenco"); }} />
-            </div>
-            <div className="flex items-center gap-1.5">
-              <Button size="sm" variant={showAdv ? "default" : "outline"} className="h-9" onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv}>
-                <Filter className="mr-1.5 h-4 w-4" aria-hidden="true" /> Filtri{activeAdv > 0 && ` · ${activeAdv}`}
-              </Button>
-              <Button size="sm" variant={selectMode ? "default" : "outline"} className="h-9" onClick={() => setSelectMode((v) => !v)} disabled={!pointMode} aria-pressed={selectMode}
-                title={pointMode ? "Trascina un rettangolo sulla mappa" : "Avvicinati finché compaiono i singoli nomi"}>
-                <Crosshair className="mr-1.5 h-4 w-4" aria-hidden="true" /> {selectMode ? "Fine" : "Seleziona"}
-              </Button>
-              <Button size="icon" variant={heatMode ? "default" : "outline"} className="h-9 w-9" onClick={() => setHeatMode((v) => !v)} aria-pressed={heatMode} aria-label="Mostra la densità" title="Mostra la densità">
-                <Flame className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <Button size="icon" variant="outline" className="h-9 w-9" onClick={refreshMap} disabled={isFetching} aria-label="Aggiorna la mappa" title="Aggiorna la mappa">
-                <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
-
-          {showAdv && (
-            <div className="border-t pt-2">
-              {pointMode ? (
-              <div className="flex flex-wrap items-center gap-2">
+            {pointMode ? (
+              <>
                 <Select value={provincia} onValueChange={setProvincia}>
-                  <SelectTrigger className={`h-9 w-44 ${selCls(provincia)}`}><SelectValue placeholder="Provincia" /></SelectTrigger>
+                  <SelectTrigger aria-label="Provincia" className={`h-8 w-40 text-xs ${selCls(provincia)}`}><SelectValue placeholder="Provincia" /></SelectTrigger>
                   <SelectContent><SelectItem value="tutte">Tutte le province</SelectItem>{province.map((p) => <SelectItem key={p} value={p}>{nomeProvincia(p)}</SelectItem>)}</SelectContent>
                 </Select>
                 <Select value={regione} onValueChange={setRegione}>
-                  <SelectTrigger className={`h-9 w-44 ${selCls(regione)}`}><SelectValue placeholder="Regione" /></SelectTrigger>
+                  <SelectTrigger aria-label="Regione" className={`h-8 w-40 text-xs ${selCls(regione)}`}><SelectValue placeholder="Regione" /></SelectTrigger>
                   <SelectContent><SelectItem value="tutte">Tutte le regioni</SelectItem>{regioni.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent>
                 </Select>
                 <Select value={categoria} onValueChange={setCategoria}>
-                  <SelectTrigger className={`h-9 w-44 ${selCls(categoria)}`}><SelectValue placeholder="Categoria" /></SelectTrigger>
+                  <SelectTrigger aria-label="Categoria" className={`h-8 w-40 text-xs ${selCls(categoria)}`}><SelectValue placeholder="Categoria" /></SelectTrigger>
                   <SelectContent><SelectItem value="tutte">Tutte le categorie</SelectItem>{categorie.map((c) => <SelectItem key={c} value={c}>{cap(c)}</SelectItem>)}</SelectContent>
                 </Select>
                 {temperature.length > 0 && (
                   <Select value={temperatura} onValueChange={setTemperatura}>
-                    <SelectTrigger className={`h-9 w-40 ${selCls(temperatura)}`}><SelectValue placeholder="Temperatura" /></SelectTrigger>
+                    <SelectTrigger aria-label="Temperatura" className={`h-8 w-40 text-xs ${selCls(temperatura)}`}><SelectValue placeholder="Temperatura" /></SelectTrigger>
                     <SelectContent><SelectItem value="tutte">Ogni temperatura</SelectItem>{temperature.map((t) => <SelectItem key={t} value={t}>{cap(t)}</SelectItem>)}</SelectContent>
                   </Select>
                 )}
                 {stati.length > 0 && (
                   <Select value={stato} onValueChange={setStato}>
-                    <SelectTrigger className={`h-9 w-40 ${selCls(stato)}`}><SelectValue placeholder="Stato" /></SelectTrigger>
+                    <SelectTrigger aria-label="Stato" className={`h-8 w-40 text-xs ${selCls(stato)}`}><SelectValue placeholder="Stato" /></SelectTrigger>
                     <SelectContent><SelectItem value="tutti">Ogni stato</SelectItem>{stati.map((s) => <SelectItem key={s} value={s}>{cap(s)}</SelectItem>)}</SelectContent>
                   </Select>
                 )}
                 <Select value={fattMin} onValueChange={setFattMin}>
-                  <SelectTrigger className={`h-9 w-44 ${selCls(fattMin)}`}><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label="Fatturato" className={`h-8 w-40 text-xs ${selCls(fattMin)}`}><SelectValue /></SelectTrigger>
                   <SelectContent>{FATT_OPTS.map((o) => <SelectItem key={o.v} value={o.v}>{o.label}</SelectItem>)}</SelectContent>
                 </Select>
-                <label className={`flex h-9 cursor-pointer select-none items-center gap-2 rounded-md border px-3 text-sm ${soloEmail ? "border-orange-300 bg-orange-50 text-orange-800" : "bg-background"}`}>
-                  <Checkbox checked={soloEmail} onCheckedChange={(v) => setSoloEmail(v === true)} /> Solo con email
-                </label>
-                <label className={`flex h-9 cursor-pointer select-none items-center gap-2 rounded-md border px-3 text-sm ${soloContattabili ? "border-orange-300 bg-orange-50 text-orange-800" : "bg-background"}`}>
-                  <Checkbox checked={soloContattabili} onCheckedChange={(v) => setSoloContattabili(v === true)} /> Solo contattabili
-                </label>
-                <label className={`flex h-9 cursor-pointer select-none items-center gap-2 rounded-md border px-3 text-sm ${soloEsatti ? "border-orange-300 bg-orange-50 text-orange-800" : "bg-background"}`} title="Mostra solo le aziende geolocalizzate all'indirizzo civico esatto">
-                  <Checkbox checked={soloEsatti} onCheckedChange={(v) => setSoloEsatti(v === true)} /> Solo indirizzo esatto
-                </label>
-              </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">I filtri della rubrica valgono sui singoli nomi: avvicinati finché nel riquadro ce ne sono al massimo {POINT_THRESHOLD}.</p>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {activeAdv > 0 && <Button variant="ghost" size="sm" className="h-8" onClick={resetFilters}><Eraser className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> Azzera i filtri</Button>}
-                <Button variant="ghost" size="sm" className="h-8" onClick={() => geocodeBatch.mutate()} disabled={geocodeBatch.isPending} title="Cerca le coordinate della via per 40 indirizzi alla volta">
-                  {geocodeBatch.isPending ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Navigation className="mr-1 h-3.5 w-3.5" aria-hidden="true" />} Trova le vie esatte (40 alla volta)
-                </Button>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                {([
+                  ["Solo con email", soloEmail, setSoloEmail, undefined],
+                  ["Solo contattabili", soloContattabili, setSoloContattabili, undefined],
+                  ["Solo indirizzo esatto", soloEsatti, setSoloEsatti, "Mostra solo le aziende geolocalizzate all'indirizzo civico esatto"],
+                ] as const).map(([nome, scelto, cambia, spiega]) => (
+                  <label key={nome} title={spiega} className="flex h-8 cursor-pointer select-none items-center gap-2 px-1 text-xs">
+                    <Checkbox checked={scelto} onCheckedChange={(v) => cambia(v === true)} /> {nome}
+                  </label>
+                ))}
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">I filtri della rubrica valgono sui singoli nomi: avvicinati finché nel riquadro ce ne sono al massimo {POINT_THRESHOLD}.</p>
+            )}
+            {activeAdv > 0 && <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={resetFilters}><Eraser aria-hidden="true" /> Azzera i filtri</Button>}
+            <Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => geocodeBatch.mutate()} disabled={geocodeBatch.isPending} title="Cerca le coordinate della via per 40 indirizzi alla volta">
+              {geocodeBatch.isPending ? <Loader2 className="animate-spin" aria-hidden="true" /> : <Navigation aria-hidden="true" />} Trova le vie esatte (40 alla volta)
+            </Button>
+          </div>
+        )}>
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input className="h-8 pl-8 text-xs" aria-label="Cerca sulla mappa" placeholder={inRubrica && !pointMode ? "Cerca un'azienda nella rubrica…" : "Cerca nome, città, telefono…"} value={search}
+            onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) setPannello("elenco"); }} />
+        </div>
+        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, (showAdv || activeAdv > 0) && SCELTO)} onClick={() => setShowAdv((v) => !v)} aria-expanded={showAdv}>
+          <Filter aria-hidden="true" /> Filtri{activeAdv > 0 && ` (${activeAdv})`}
+        </Button>
+        <Button size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, selectMode && SCELTO)} onClick={() => setSelectMode((v) => !v)} disabled={!pointMode} aria-pressed={selectMode}
+          title={pointMode ? "Trascina un rettangolo sulla mappa" : "Avvicinati finché compaiono i singoli nomi"}>
+          <Crosshair aria-hidden="true" /> {selectMode ? "Fine" : "Seleziona"}
+        </Button>
+        <Button size="icon" variant="outline" className={cn("h-8 w-8 shrink-0", heatMode && SCELTO)} onClick={() => setHeatMode((v) => !v)} aria-pressed={heatMode} aria-label="Mostra la densità" title="Mostra la densità">
+          <Flame className="h-4 w-4" aria-hidden="true" />
+        </Button>
+        <Button size="icon" variant="outline" className="h-8 w-8 shrink-0" onClick={refreshMap} disabled={isFetching} aria-label="Aggiorna la mappa" title="Aggiorna la mappa">
+          <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} aria-hidden="true" />
+        </Button>
+      </BarraElenco>
 
       {selectedIds.size > 0 && (
-        <Card className="border-orange-200 bg-orange-50">
-          <CardContent className="flex flex-wrap items-center gap-2 p-2">
-            <span className="px-1 text-sm font-semibold text-orange-900">{selectedPoints.length === 1 ? "1 selezionata" : `${selectedPoints.length} selezionate`}</span>
-            <Button size="sm" variant="outline" onClick={exportCsv}><Download className="mr-1.5 h-4 w-4" aria-hidden="true" /> CSV</Button>
-            {livello !== "clienti" && livello !== "trattative" && (
-              <Button size="sm" onClick={() => { setPipelineId(""); setOppOpen(true); }} disabled={!selProspectIds.length}>
-                <Target className="mr-1.5 h-4 w-4" aria-hidden="true" /> Crea trattative
-              </Button>
-            )}
-            {livello !== "clienti" && (
-              <Button size="sm" onClick={() => setEnrollOpen(true)} disabled={!selProspectIds.length}>
-                <Send className="mr-1.5 h-4 w-4" aria-hidden="true" /> Aggiungi a sequenza
-              </Button>
-            )}
-            <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setSelectedIds(new Set())}><X className="mr-1 h-4 w-4" aria-hidden="true" /> Svuota</Button>
-          </CardContent>
-        </Card>
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 dark:border-orange-900 dark:bg-orange-950/40">
+          <span className="text-xs font-semibold text-orange-800 dark:text-orange-200" role="status">{selectedPoints.length === 1 ? "1 selezionata" : `${selectedPoints.length} selezionate`}</span>
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={exportCsv}><Download aria-hidden="true" /> CSV</Button>
+          {livello !== "clienti" && livello !== "trattative" && (
+            <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => { setPipelineId(""); setOppOpen(true); }} disabled={!selProspectIds.length}><Target aria-hidden="true" /> Crea trattative</Button>
+          )}
+          {livello !== "clienti" && (
+            <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => setEnrollOpen(true)} disabled={!selProspectIds.length}><Send aria-hidden="true" /> Aggiungi a sequenza</Button>
+          )}
+          <Button size="sm" variant="ghost" className={cn(BOTTONE_SECONDARIO, "ml-auto")} onClick={() => setSelectedIds(new Set())}><X aria-hidden="true" /> Svuota</Button>
+        </div>
       )}
 
       <Card className="grid overflow-hidden lg:h-[calc(100dvh-22rem)] lg:min-h-[540px] lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -749,7 +738,7 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
           )}
           {isError && (
             <div role="alert" className="absolute inset-0 z-[1000] flex flex-col items-center justify-center gap-3 bg-background/85 text-muted-foreground">
-              <AlertTriangle className="h-6 w-6 text-amber-500" aria-hidden="true" />
+              <AlertTriangle className="h-6 w-6 text-orange-600" aria-hidden="true" />
               <span className="text-sm">Non riesco a caricare la mappa.</span>
               <Button variant="outline" size="sm" onClick={refreshMap}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" /> Riprova</Button>
             </div>
@@ -792,7 +781,7 @@ export function CrmMapTab({ companyId }: { companyId: string }) {
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">{p.nome}</span>
                         <span className="block truncate text-xs text-muted-foreground">{[p.citta || (p.provincia && nomeProvincia(p.provincia)), p.stato].filter(Boolean).join(" · ")}</span>
-                        {p.nota && <span className={"block truncate text-xs " + (p.urgente ? "font-medium text-amber-700 dark:text-amber-400" : "text-muted-foreground")}>{p.nota}</span>}
+                        {p.nota && <span className={"block truncate text-xs " + (p.urgente ? "font-medium text-orange-700 dark:text-orange-300" : "text-muted-foreground")}>{p.nota}</span>}
                       </span>
                     </button>
                   ))}

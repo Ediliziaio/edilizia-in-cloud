@@ -12,7 +12,7 @@ import { descrizioneModello, eur, giornoAnno, importoContratto, meseAnno, oggiLo
 
 const STATO: Record<string, { l: string; c: string }> = {
   attivo: { l: "Attivo", c: "text-emerald-700 dark:text-emerald-400" },
-  pausa: { l: "In pausa", c: "text-amber-700 dark:text-amber-400" },
+  pausa: { l: "In pausa", c: "text-orange-700 dark:text-orange-400" },
   cessato: { l: "Chiuso", c: "text-muted-foreground" },
 };
 
@@ -93,7 +93,7 @@ export function SchedaClienteServizi<T extends ContrattoRiga>({ cliente, onClose
                     <div className="min-w-0 flex-1">
                       <h3 className="truncate text-sm font-semibold">{linea?.nome ?? "Servizio non trovato"}</h3>
                       <p className="text-xs text-muted-foreground">
-                        <span className={cn("font-medium", s?.c)}>{s?.l ?? r.stato}</span> · {descrizioneModello(r)}{r.data_inizio ? ` · dal ${meseAnno(r.data_inizio)}` : ""}{r.scadenza && r.stato !== "cessato" && <> · <span className={cn(giorni != null && "font-medium", giorni != null && (giorni < 0 ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-400"))}>{giorni != null ? testoScadenza(r.scadenza, giorni) : `${r.scadenza < oggi ? "scaduto" : "scade"} il ${giornoAnno(r.scadenza)}`}</span></>}{r.commerciale ? ` · venduto da ${r.commerciale}` : ""}
+                        <span className={cn("font-medium", s?.c)}>{s?.l ?? r.stato}</span> · {descrizioneModello(r)}{r.data_inizio ? ` · dal ${meseAnno(r.data_inizio)}` : ""}{r.scadenza && r.stato !== "cessato" && <> · <span className={cn(giorni != null && "font-medium", giorni != null && (giorni < 0 ? "text-red-700 dark:text-red-300" : "text-orange-700 dark:text-orange-400"))}>{giorni != null ? testoScadenza(r.scadenza, giorni) : `${r.scadenza < oggi ? "scaduto" : "scade"} il ${giornoAnno(r.scadenza)}`}</span></>}{r.commerciale ? ` · venduto da ${r.commerciale}` : ""}
                       </p>
                       {r.note && <p className="mt-0.5 whitespace-pre-line text-xs text-muted-foreground">{r.note}</p>}
                     </div>

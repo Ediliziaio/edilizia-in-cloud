@@ -44,7 +44,7 @@ const PAGAMENTI: Record<string, string> = {
 };
 const PRIORITA = {
   high: "border-red-300 bg-red-50 text-red-900 hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-100",
-  medium: "border-amber-300 bg-amber-50 text-amber-950 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100",
+  medium: "border-orange-300 bg-orange-50 text-orange-950 hover:bg-orange-100 dark:border-orange-800 dark:bg-orange-950 dark:text-orange-100",
   low: "border-sky-300 bg-sky-50 text-sky-950 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-100",
 };
 const FATTORI: Record<string, string> = { Login: "Accessi", Ordini: "Commesse", Team: "Squadra", Engagement: "Uso costante" };
@@ -73,7 +73,7 @@ function Uso({ usati, limite }: { usati: number | null; limite: number | null | 
   const testo = limite === -1 ? "Illimitati" : limite === 0 ? "0 · bloccati" : limite == null ? "Limite non specificato" : limite.toLocaleString("it-IT");
   const quota = usati !== null && limite != null && limite > 0 ? usati / limite : 0;
   return (
-    <span className={quota >= 0.9 ? "text-red-700 dark:text-red-400" : quota >= 0.7 ? "text-amber-800 dark:text-amber-300" : undefined}>
+    <span className={quota >= 0.9 ? "text-red-700 dark:text-red-400" : quota >= 0.7 ? "text-orange-800 dark:text-orange-300" : undefined}>
       {usati?.toLocaleString("it-IT") ?? "N/D"} <span className="text-xs font-normal opacity-80">/ {testo}</span>
     </span>
   );
@@ -191,7 +191,7 @@ export const CompanyExpandedRow = memo(function CompanyExpandedRow({
 
         <Persone azienda={company.id} staff={staffCount} clienti={portalCount} />
 
-        <Riquadri titolo="Contatti e fatturazione" colore="border-t-amber-500" lato={<Link className={LINK} to={scheda("dettagli")}>{mancano.length ? "Completa" : "Modifica"}</Link>}>
+        <Riquadri titolo="Contatti e fatturazione" colore="border-t-orange-500" lato={<Link className={LINK} to={scheda("dettagli")}>{mancano.length ? "Completa" : "Modifica"}</Link>}>
           {anagrafica.isLoading ? <p className="text-xs text-muted-foreground">Carico i contatti…</p>
             : anagrafica.error ? <p className="text-xs text-muted-foreground">Contatti non disponibili. <button type="button" className={LINK} onClick={() => void anagrafica.refetch()}>Riprova</button></p>
             : (
@@ -200,7 +200,7 @@ export const CompanyExpandedRow = memo(function CompanyExpandedRow({
                 {contatti.map(v => <Voce key={v.nome} nome={v.nome}><span title={v.valore!}>{v.valore}</span></Voce>)}
               </dl>
             )}
-          {mancano.length > 0 && <p className="mt-1.5 rounded bg-amber-50 px-2 py-1 text-xs text-amber-950 dark:bg-amber-950 dark:text-amber-100"><span className="font-semibold">Mancano:</span> {mancano.join(", ")}</p>}
+          {mancano.length > 0 && <p className="mt-1.5 rounded bg-orange-50 px-2 py-1 text-xs text-orange-950 dark:bg-orange-950 dark:text-orange-100"><span className="font-semibold">Mancano:</span> {mancano.join(", ")}</p>}
         </Riquadri>
       </div>
 

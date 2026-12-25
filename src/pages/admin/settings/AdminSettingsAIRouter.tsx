@@ -1,41 +1,30 @@
 /**
- * AdminSettingsAIRouter — Configurazione SuperAdmin per AI Router via OpenRouter.
- *
- * Sezioni:
- *   1. API Key OpenRouter (input + test connessione)
- *   2. Tabella task → modello (config primary + fallback chain)
- *   3. Stima costi mensile basata su usage storico
- *   4. Quick stats: chiamate, tokens, costo, % fallback
- *
- * Solo super_admin (RLS gia' protegge ai_router_config).
+ * Modelli: quale modello usa ogni compito dell'AI e quali prendono il suo posto (`ai_router_config`), la chiave
+ * OpenRouter e i numeri degli ultimi 30 giorni. Solo super admin (RLS su `ai_router_config`).
  */
-
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
-import {
-  Key, Zap, AlertTriangle, CheckCircle2, RefreshCw,
-  TrendingDown, DollarSign, Activity, Pencil, ExternalLink, Eye, EyeOff,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Eye, EyeOff, Pencil, Plus, RefreshCw, X } from "lucide-react";
 
 interface RouterConfig {
   id: string;
@@ -58,37 +47,30 @@ const CATEGORY_LABEL: Record<string, string> = {
   classification: "Classificazione",
 };
 
-const CATEGORY_COLOR: Record<string, string> = {
-  extraction:     "bg-blue-50 text-blue-700",
-  generation:     "bg-violet-50 text-violet-700",
-  analysis:       "bg-amber-50 text-amber-700",
-  classification: "bg-emerald-50 text-emerald-700",
-};
-
 // Modelli OpenRouter consigliati raggruppati per fascia
 const RECOMMENDED_MODELS = [
   {
-    group: "💰 Economico (< $0.50/1M)",
+    group: "Economici (meno di 0,50 $ per milione di token)",
     models: [
-      { id: "deepseek/deepseek-chat-v3.1",       label: "DeepSeek V3.1 — $0.27/1M", cost: 0.27 },
-      { id: "meta-llama/llama-3.3-70b-instruct", label: "Llama 3.3 70B — $0.38/1M", cost: 0.38 },
-      { id: "google/gemini-flash-1.5-8b",        label: "Gemini Flash 1.5 8B — $0.04/1M", cost: 0.04 },
+      { id: "deepseek/deepseek-chat-v3.1",       label: "DeepSeek V3.1", cost: 0.27 },
+      { id: "meta-llama/llama-3.3-70b-instruct", label: "Llama 3.3 70B", cost: 0.38 },
+      { id: "google/gemini-flash-1.5-8b",        label: "Gemini Flash 1.5 8B", cost: 0.04 },
     ],
   },
   {
-    group: "⚖️ Bilanciato ($0.50–$2/1M)",
+    group: "Bilanciati (da 0,50 a 2 $)",
     models: [
-      { id: "openai/gpt-4o-mini",          label: "GPT-4o-mini — $0.60/1M",      cost: 0.60 },
-      { id: "anthropic/claude-haiku-4.5",  label: "Claude Haiku 4.5 — $1.00/1M", cost: 1.00 },
-      { id: "google/gemini-flash-1.5",     label: "Gemini Flash 1.5 — $0.30/1M", cost: 0.30 },
+      { id: "openai/gpt-4o-mini",          label: "GPT-4o-mini",      cost: 0.60 },
+      { id: "anthropic/claude-haiku-4.5",  label: "Claude Haiku 4.5", cost: 1.00 },
+      { id: "google/gemini-flash-1.5",     label: "Gemini Flash 1.5", cost: 0.30 },
     ],
   },
   {
-    group: "🧠 Premium ($2+/1M)",
+    group: "I migliori (oltre 2 $)",
     models: [
-      { id: "anthropic/claude-sonnet-4.5", label: "Claude Sonnet 4.5 — $3/1M",  cost: 3.00 },
-      { id: "openai/gpt-4o",               label: "GPT-4o — $5/1M",              cost: 5.00 },
-      { id: "anthropic/claude-opus-4.7",   label: "Claude Opus 4.7 — $15/1M",   cost: 15.00 },
+      { id: "anthropic/claude-sonnet-4.5", label: "Claude Sonnet 4.5", cost: 3.00 },
+      { id: "openai/gpt-4o",               label: "GPT-4o",            cost: 5.00 },
+      { id: "anthropic/claude-opus-4.7",   label: "Claude Opus 4.7",   cost: 15.00 },
     ],
   },
   // "openrouter/auto" e' stato tolto dall'elenco il 2026-09-03: sembrava una
@@ -98,11 +80,16 @@ const RECOMMENDED_MODELS = [
   // configurazione: meglio non offrirlo.
 ];
 
-const ALL_MODELS = RECOMMENDED_MODELS.flatMap((g) => g.models);
+const CONSIGLIATI = new Set(RECOMMENDED_MODELS.flatMap((g) => g.models.map((m) => m.id)));
+
+const dollari = (v: number) => `${v.toFixed(2).replace(".", ",")} $`;
 
 export default function AdminSettingsAIRouter() {
   const queryClient = useQueryClient();
   const [showKey, setShowKey] = useState(false);
+  const [cambiaChiave, setCambiaChiave] = useState(false);
+  const [cerca, setCerca] = useState("");
+  const [categoria, setCategoria] = useState("all");
   const [editTask, setEditTask] = useState<RouterConfig | null>(null);
 
   // ── API Key OpenRouter (gestita via platform_settings) ───────────────
@@ -140,7 +127,7 @@ export default function AdminSettingsAIRouter() {
           throw new Error(`Chiave non valida (HTTP ${res.status})`);
         }
         const info = await res.json();
-        toast.success(`Chiave valida — Limite: $${info.data?.limit ?? "?"} · Usato: $${(info.data?.usage ?? 0).toFixed(4)}`);
+        toast.success(`Chiave valida. Limite ${info.data?.limit ?? "?"} $, usati ${(info.data?.usage ?? 0).toFixed(4).replace(".", ",")} $`);
       }
       // Marca come "configurata" via platform_settings
       await supabase.from("platform_settings").upsert(
@@ -153,8 +140,9 @@ export default function AdminSettingsAIRouter() {
     },
     onSuccess: () => {
       setNewApiKey("");
+      setCambiaChiave(false);
       queryClient.invalidateQueries({ queryKey: ["openrouter-api-key-status"] });
-      toast.success("Configurazione salvata. Ricorda di settare il secret OPENROUTER_API_KEY su Supabase per attivare le edge functions.");
+      toast.success("Chiave salvata. Ora mettila anche tra i segreti di Supabase, col nome OPENROUTER_API_KEY.");
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -200,211 +188,115 @@ export default function AdminSettingsAIRouter() {
     },
   });
 
+  const quanti = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const c of configs ?? []) n.set(c.category, (n.get(c.category) ?? 0) + 1);
+    return n;
+  }, [configs]);
+  const testo = cerca.trim().toLowerCase();
+  const visti = (configs ?? []).filter((c) => (categoria === "all" || c.category === categoria)
+    && (!testo || [c.task_label, c.task_key, c.primary_model, ...(c.fallback_models ?? [])].some((t) => t.toLowerCase().includes(testo))));
+  const token = stats?.total_tokens ?? 0;
+  const chiaveMancante = apiKeySettings && !apiKeySettings.keySet;
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Zap className="h-6 w-6 text-primary" />
-          AI Router · OpenRouter
-        </h1>
-        <p className="text-muted-foreground">
-          Routing intelligente verso il modello AI piu' economico per ogni task. Una API key, 200+ modelli.
-        </p>
-      </div>
+    <>
+      <NumeriPagina titolo="Ultimi 30 giorni" numeri={[
+        { nome: "Chiamate", valore: stats?.total_calls.toLocaleString("it-IT") ?? "—" },
+        { nome: "Costo", valore: stats ? dollari(stats.total_cost) : "—" },
+        { nome: "Token", valore: !token ? "—" : token > 1_000_000 ? `${(token / 1_000_000).toFixed(2).replace(".", ",")} milioni` : `${(token / 1000).toFixed(1).replace(".", ",")} mila` },
+        { nome: "Dalla riserva", valore: stats ? `${(stats.fallback_rate * 100).toFixed(1).replace(".", ",")}%` : "—", tono: stats && stats.fallback_rate > 0.05 ? "attenzione" : "neutro", spiega: "Risposte date da un modello diverso dal principale" },
+      ]} />
 
-      {/* ── KPI cards ──────────────────────────────────────────── */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <KpiCard
-          icon={<Activity className="h-4 w-4" />}
-          label="Chiamate (30gg)"
-          value={stats?.total_calls.toLocaleString("it-IT") ?? "—"}
-          tone="blue"
-        />
-        <KpiCard
-          icon={<DollarSign className="h-4 w-4" />}
-          label="Costo totale (30gg)"
-          value={stats ? `$${stats.total_cost.toFixed(2)}` : "—"}
-          tone="emerald"
-        />
-        <KpiCard
-          icon={<TrendingDown className="h-4 w-4" />}
-          label="Token totali"
-          value={
-            stats?.total_tokens
-              ? stats.total_tokens > 1_000_000
-                ? `${(stats.total_tokens / 1_000_000).toFixed(2)}M`
-                : (stats.total_tokens / 1000).toFixed(1) + "K"
-              : "—"
-          }
-          tone="violet"
-        />
-        <KpiCard
-          icon={<RefreshCw className="h-4 w-4" />}
-          label="Tasso fallback"
-          value={stats ? `${(stats.fallback_rate * 100).toFixed(1)}%` : "—"}
-          tone={stats && stats.fallback_rate > 0.05 ? "amber" : "emerald"}
-        />
-      </div>
-
-      {/* ── API Key ─────────────────────────────────────────────── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Key className="h-4 w-4" /> Chiave API OpenRouter
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {apiKeySettings?.keySet ? (
-            <Alert className="border-emerald-300 bg-emerald-50">
-              <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-              <AlertDescription className="text-emerald-900">
-                <strong>Chiave configurata.</strong> Le edge functions usano OpenRouter per il routing.
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <Alert className="border-amber-300 bg-amber-50">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <AlertDescription className="text-amber-900">
-                <strong>Chiave non configurata.</strong> Le edge functions usano i provider direttamente
-                (OpenAI/Anthropic) con costi maggiori.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          <div className="flex items-end gap-2">
-            <div className="flex-1">
-              <Label className="text-xs">Inserisci nuova chiave OpenRouter</Label>
-              <div className="relative">
+      <Riquadro
+        titolo="Chiave OpenRouter"
+        nota={!apiKeySettings ? undefined : apiKeySettings.keySet
+          ? <><Stato tono="buono">Configurata</Stato>: le funzioni del server chiamano i modelli tramite OpenRouter.</>
+          : <><Stato tono="attenzione">Non configurata</Stato>: le funzioni chiamano direttamente OpenAI e Anthropic, e costa di più.</>}
+        azioni={!chiaveMancante && <Button variant="outline" size="sm" className="h-8 text-xs" aria-expanded={cambiaChiave} onClick={() => setCambiaChiave(!cambiaChiave)}>{cambiaChiave ? "Chiudi" : "Cambia chiave"}</Button>}
+      >
+        {(cambiaChiave || chiaveMancante) && <>
+          <div className="space-y-1.5">
+            <Label htmlFor="chiave-openrouter" className="text-xs">Nuova chiave</Label>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 max-w-xl flex-[1_1_16rem]">
                 <Input
+                  id="chiave-openrouter"
                   type={showKey ? "text" : "password"}
                   placeholder="sk-or-v1-..."
                   value={newApiKey}
                   onChange={(e) => setNewApiKey(e.target.value)}
+                  className="h-9 pr-9"
                 />
                 <button
                   type="button"
+                  aria-label={showKey ? "Nascondi la chiave" : "Mostra la chiave"}
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground"
                   onClick={() => setShowKey((v) => !v)}
                 >
                   {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
-              <p className="mt-1 text-[11px] text-muted-foreground">
-                Crea la chiave su{" "}
-                <a
-                  href="https://openrouter.ai/keys"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-0.5 text-primary underline"
-                >
-                  openrouter.ai/keys <ExternalLink className="h-3 w-3" />
-                </a>
-                . Verra' validata chiamando OpenRouter prima di salvare.
-              </p>
+              <Button
+                variant="outline"
+                className="h-9"
+                onClick={() => saveApiKey.mutate(newApiKey)}
+                disabled={!newApiKey || saveApiKey.isPending}
+              >
+                {saveApiKey.isPending && <RefreshCw className="mr-1.5 h-4 w-4 animate-spin" />}
+                Controlla e salva
+              </Button>
             </div>
-            <Button
-              onClick={() => saveApiKey.mutate(newApiKey)}
-              disabled={!newApiKey || saveApiKey.isPending}
-            >
-              {saveApiKey.isPending && <RefreshCw className="mr-1.5 h-4 w-4 animate-spin" />}
-              Valida & Salva
-            </Button>
+            <p className="text-xs text-muted-foreground">
+              Si crea su <a href="https://openrouter.ai/keys" target="_blank" rel="noreferrer" className="font-medium text-foreground underline underline-offset-2">openrouter.ai/keys</a>. Prima di salvarla la proviamo.
+            </p>
           </div>
+          <Avviso>
+            Dopo averla salvata qui, la chiave va messa anche tra i segreti di Supabase col nome OPENROUTER_API_KEY (Project Settings, Edge Functions, Secrets): senza, le funzioni non la usano.
+          </Avviso>
+        </>}
+      </Riquadro>
 
-          <Alert className="border-blue-300 bg-blue-50/50">
-            <AlertTriangle className="h-4 w-4 text-blue-700" />
-            <AlertDescription className="text-blue-900 text-xs">
-              <strong>Importante:</strong> dopo aver validato la chiave qui, devi anche
-              configurarla come secret <code className="rounded bg-blue-100 px-1">OPENROUTER_API_KEY</code> su
-              Supabase (dashboard → Project Settings → Edge Functions → Secrets) per
-              far funzionare le edge functions.
-            </AlertDescription>
-          </Alert>
-        </CardContent>
-      </Card>
-
-      {/* ── Tabella task → modello ─────────────────────────────── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Mapping task → modello</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            Per ogni operazione AI del sistema scegli il modello primary + catena fallback.
-            Modelli economici (DeepSeek, Llama) per estrazioni, Claude/GPT-4 per task complessi.
-          </p>
-        </CardHeader>
-        <CardContent>
+      <BarraElenco label="Filtra i compiti" classeFiltri={FILTRI_A_CAPO} destra={configs && <p className="flex h-8 items-center text-xs text-muted-foreground">{visti.length}{visti.length !== configs.length ? ` di ${configs.length}` : ""} compiti</p>}>
+        <CampoRicerca rigaIntera etichetta="Cerca un compito o un modello" placeholder="Compito o modello…" valore={cerca} onCambia={setCerca} />
+        <Select value={categoria} onValueChange={setCategoria}>
+          <SelectTrigger aria-label="Categoria" className={TENDINA_STATO_BARRA}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutte le categorie</SelectItem>
+            {[...quanti].map(([c, n]) => <SelectItem key={c} value={c}>{CATEGORY_LABEL[c] ?? c} ({n})</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </BarraElenco>
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
           {isLoading ? (
-            <Skeleton className="h-64" />
+            <div className="space-y-2 p-4">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
+          ) : visti.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">{configs?.length ? "Nessun compito con questi filtri." : "Nessun compito configurato."}</p>
           ) : (
-            <div className="overflow-x-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Task</TableHead>
-                    <TableHead>Categoria</TableHead>
-                    <TableHead>Primary Model</TableHead>
-                    <TableHead>Fallback chain</TableHead>
-                    <TableHead className="text-right">Costo/1M</TableHead>
-                    <TableHead className="w-12 text-center">Attivo</TableHead>
-                    <TableHead className="w-12"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(configs ?? []).map((c) => (
-                    <TableRow key={c.id}>
-                      <TableCell>
-                        <div>
-                          <p className="font-medium">{c.task_label}</p>
-                          <p className="font-mono text-[10px] text-muted-foreground">{c.task_key}</p>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="outline" className={cn("text-[10px]", CATEGORY_COLOR[c.category])}>
-                          {CATEGORY_LABEL[c.category] ?? c.category}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-xs">{c.primary_model}</TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {c.fallback_models?.length > 0 ? (
-                            c.fallback_models.map((m, i) => (
-                              <Badge key={i} variant="outline" className="font-mono text-[10px]">
-                                {m}
-                              </Badge>
-                            ))
-                          ) : (
-                            <span className="text-xs text-muted-foreground italic">—</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">
-                        {c.estimated_cost_per_million != null
-                          ? `$${Number(c.estimated_cost_per_million).toFixed(2)}`
-                          : "—"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <TaskEnabledSwitch config={c} />
-                      </TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7"
-                          onClick={() => setEditTask(c)}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <ElencoTabella
+              nome="Modello di ogni compito"
+              righe={visti}
+              chiave={(c) => c.id}
+              colonne={[
+                { titolo: "Compito", cella: (c) => c.task_label, classe: "max-w-72 truncate", suggerimento: (c) => c.task_description ?? c.task_label },
+                { titolo: "Categoria", cella: (c) => CATEGORY_LABEL[c.category] ?? c.category },
+                { titolo: "Modello", cella: (c) => c.primary_model },
+                { titolo: "Riserve", cella: (c) => c.fallback_models?.length ? c.fallback_models.join(", ") : "—", classe: "max-w-72 truncate", suggerimento: (c) => c.fallback_models?.join(", ") },
+                { titolo: "Per milione", numero: true, cella: (c) => c.estimated_cost_per_million != null ? dollari(Number(c.estimated_cost_per_million)) : "—" },
+                { titolo: "Attivo", cella: (c) => <TaskEnabledSwitch config={c} />, telefono: "destra" },
+                { titolo: "Codice", cella: (c) => c.task_key, classe: "text-xs text-muted-foreground", telefono: "no" },
+              ]}
+              comandi={(c) => (
+                <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={`Modifica ${c.task_label}`} onClick={() => setEditTask(c)}>
+                  <Pencil className="h-3.5 w-3.5" />
+                </Button>
+              )}
+            />
           )}
         </CardContent>
       </Card>
 
-      {/* ── Edit Dialog ────────────────────────────────────────── */}
       {editTask && (
         <EditTaskDialog
           task={editTask}
@@ -415,34 +307,7 @@ export default function AdminSettingsAIRouter() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-// ── Componenti helper ─────────────────────────────────────────────────────
-
-function KpiCard({
-  icon, label, value, tone,
-}: {
-  icon: React.ReactNode; label: string; value: string;
-  tone: "blue" | "emerald" | "violet" | "amber";
-}) {
-  const palette: Record<typeof tone, string> = {
-    blue:    "bg-blue-50",
-    emerald: "bg-emerald-50",
-    violet:  "bg-violet-50",
-    amber:   "bg-amber-50",
-  };
-  return (
-    <Card className={cn("border-0", palette[tone])}>
-      <CardContent className="p-3">
-        <div className="flex items-center gap-2 text-muted-foreground">
-          {icon}
-          <p className="text-[10px] uppercase tracking-wide">{label}</p>
-        </div>
-        <p className="mt-1 text-xl font-bold tabular-nums">{value}</p>
-      </CardContent>
-    </Card>
+    </>
   );
 }
 
@@ -462,6 +327,7 @@ function TaskEnabledSwitch({ config }: { config: RouterConfig }) {
   });
   return (
     <Switch
+      aria-label={`${config.task_label}: attivo`}
       checked={config.enabled}
       onCheckedChange={(v) => toggle.mutate(v)}
       disabled={toggle.isPending}
@@ -523,7 +389,7 @@ function EditTaskDialog({
         .eq("id", task.id);
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("Config salvata"); onSaved(); },
+    onSuccess: () => { toast.success("Modelli salvati"); onSaved(); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -536,46 +402,37 @@ function EditTaskDialog({
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Modifica · {task.task_label}</DialogTitle>
+          <DialogTitle>{task.task_label}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
-          <div>
-            <Label className="text-xs">Primary model</Label>
-            <ModelSelect value={primary} onChange={setPrimary} />
-            <p className="mt-1 text-[11px] text-muted-foreground">
-              Modello tentato per primo. Sceglilo cost-optimized per il task.
-            </p>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Modello principale</Label>
+            <ModelSelect nome="Modello principale" value={primary} onChange={setPrimary} />
+            <p className="text-xs text-muted-foreground">Si prova per primo.</p>
           </div>
 
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <Label className="text-xs">Fallback chain ({fallbacks.length})</Label>
-              <Button variant="outline" size="sm" onClick={addFallback}>
-                + Aggiungi fallback
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label className="text-xs">Riserve ({fallbacks.length})</Label>
+              <Button variant="outline" size="sm" className="h-8 text-xs" onClick={addFallback}>
+                <Plus className="mr-1 h-3.5 w-3.5" />Aggiungi riserva
               </Button>
             </div>
-            <div className="space-y-2">
-              {fallbacks.map((m, i) => (
-                <div key={i} className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground w-4">{i + 1}.</span>
-                  <ModelSelect value={m} onChange={(v) => updateFallback(i, v)} />
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8"
-                    onClick={() => removeFallback(i)}
-                  >
-                    ✕
-                  </Button>
-                </div>
-              ))}
-              {fallbacks.length === 0 && (
-                <p className="rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground">
-                  Nessun fallback. Se primary fallisce, il task fallisce.
-                </p>
-              )}
-            </div>
+            {fallbacks.map((m, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <span className="w-4 text-xs text-muted-foreground">{i + 1}.</span>
+                <ModelSelect nome={`Riserva ${i + 1}`} value={m} onChange={(v) => updateFallback(i, v)} />
+                <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label={`Togli la riserva ${i + 1}`} onClick={() => removeFallback(i)}>
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ))}
+            {fallbacks.length === 0 && (
+              <p className="rounded-md border border-dashed p-2 text-center text-xs text-muted-foreground">
+                Nessuna riserva: se il modello principale non risponde, il compito fallisce.
+              </p>
+            )}
           </div>
         </div>
 
@@ -591,24 +448,18 @@ function EditTaskDialog({
   );
 }
 
-function ModelSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+function ModelSelect({ nome, value, onChange }: { nome: string; value: string; onChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger>
-        <SelectValue />
-      </SelectTrigger>
+      <SelectTrigger aria-label={nome} className="min-w-0"><SelectValue /></SelectTrigger>
       <SelectContent>
+        {/* Un modello impostato altrove può non essere tra i consigliati: senza questa voce la tendina resta vuota. */}
+        {value && !CONSIGLIATI.has(value) && <SelectItem value={value}>{value}</SelectItem>}
         {RECOMMENDED_MODELS.map((g) => (
-          <div key={g.group}>
-            <p className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              {g.group}
-            </p>
-            {g.models.map((m) => (
-              <SelectItem key={m.id} value={m.id}>
-                <span className="font-mono text-xs">{m.label}</span>
-              </SelectItem>
-            ))}
-          </div>
+          <SelectGroup key={g.group}>
+            <SelectLabel className="text-xs font-normal text-muted-foreground">{g.group}</SelectLabel>
+            {g.models.map((m) => <SelectItem key={m.id} value={m.id}>{m.label}, {dollari(m.cost)}</SelectItem>)}
+          </SelectGroup>
         ))}
       </SelectContent>
     </Select>

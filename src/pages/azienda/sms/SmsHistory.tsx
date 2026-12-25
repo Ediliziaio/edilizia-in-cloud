@@ -129,7 +129,7 @@ export function SmsHistory() {
             </div>
 
             {/* Rows — telefono: numero, testo, data e stato su una riga */}
-            <div className="divide-y md:hidden">
+            <div className="elenco-telefono divide-y md:hidden">
               {messages.map((msg) => (
                 <RigaMobile
                   key={msg.id}

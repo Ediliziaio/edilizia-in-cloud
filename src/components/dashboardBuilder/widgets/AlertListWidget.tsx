@@ -96,14 +96,14 @@ export function AlertListWidget({ widget, resolved }: Props) {
   const error = resolved?.status === "error" ? resolved.error : null;
   const rows: BreakdownRow[] =
     resolved?.status === "ok" ? resolved.breakdown ?? [] : [];
-  const totalValue = resolved?.status === "ok" ? resolved.value ?? 0 : 0;
+  const totalValue = resolved?.status === "ok" ? resolved.value ?? null : 0;
   const max = rows.reduce((acc, r) => Math.max(acc, r.value ?? 0), 0);
 
   // Modalità "sintesi" quando non c'è breakdown ma sì un valore singolo.
   const summaryMode = rows.length === 0 && resolved?.status === "ok";
   const summaryTone: WidgetTone =
     cfg.tone ??
-    (cfg.target == null
+    (cfg.target == null || totalValue === null
       ? "info"
       : totalValue >= cfg.target
         ? "success"

@@ -71,7 +71,7 @@ function isProfileTab(tab: string | null): tab is ProfileTab {
   return PROFILE_TABS.includes(tab as ProfileTab);
 }
 
-export default function MioProfilo() {
+export default function MioProfilo({ schedeInTestata }: { /** Le schede le disegna la pagina sopra (area superadmin): qui restano solo i contenuti. */ schedeInTestata?: boolean } = {}) {
   const t = useT();
   const { user, role, refreshAuth, effectiveCompany, profile: authProfile } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -492,7 +492,7 @@ export default function MioProfilo() {
       <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleAvatarChange} />
 
       {/* ── Header con avatar ── */}
-      <div className="flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3">
+      {(!schedeInTestata || activeTab === "profilo") && <div className="flex items-center gap-4 mb-6 sm:gap-5 max-sm:mb-3 max-sm:gap-3">
         <div className="relative group">
           <Avatar className="h-20 w-20 ring-4 ring-primary/10 max-sm:h-14 max-sm:w-14 max-sm:ring-2">
             <AvatarImage src={avatarUrl ?? undefined} />
@@ -535,7 +535,7 @@ export default function MioProfilo() {
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* ── Tabs ── */}
       <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
@@ -545,7 +545,7 @@ export default function MioProfilo() {
         {/* Mobile: le schede visibili riempiono la riga. Calendari ed Email si collegano dal computer (sotto i
             768 px sono nascoste, come il contenuto); Notifiche c'è solo fuori dall'ufficio (campo e team della
             piattaforma), dove non esiste la pagina Notifiche. */}
-        <div className="relative mb-6 max-sm:mb-3">
+        {!schedeInTestata && <div className="relative mb-6 max-sm:mb-3">
           <div className="-mx-1 overflow-x-auto overscroll-x-contain px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-sm:mx-0 max-sm:px-0">
             <TabsList className={`inline-flex h-auto min-w-max w-max justify-start gap-0.5 sm:gap-1 bg-muted/50 text-foreground/75 p-1 max-sm:grid max-sm:w-full max-sm:min-w-0 ${nelCampo || schedaNotifiche ? "max-sm:grid-cols-4" : "max-sm:grid-cols-3"}`}>
               <TabsTrigger value="profilo" className="h-9 shrink-0 gap-1 sm:gap-1.5 whitespace-nowrap px-2 sm:px-3 text-xs sm:text-sm">
@@ -572,7 +572,7 @@ export default function MioProfilo() {
             </TabsList>
           </div>
 
-        </div>
+        </div>}
 
         {/* ════════════ TAB PROFILO ════════════ */}
         {/* Gli assistenti AI (Claude, ChatGPT) si collegano solo da Integrazioni: qui non ci sono (22/12/2026). */}

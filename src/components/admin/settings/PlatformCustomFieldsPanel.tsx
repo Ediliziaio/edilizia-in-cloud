@@ -1,13 +1,18 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Check, Copy, Loader2, Lock, Plus, Search, Trash2, UserRound, Variable, X,
+  Check, Copy, Loader2, Lock, Trash2, UserRound, Variable, X,
 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
-import { Badge } from "@/components/ui/badge";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
+import { ComandiScheda } from "@/components/admin/settings/SchedaAperta";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
@@ -20,7 +25,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   BUILTIN_FIELDS,
   FIELD_TYPES,
-  FOLDER_COLORS,
   FOLDER_LABELS,
   GROUP_OPTIONS,
   OBJECT_NAME_MAP,
@@ -59,23 +63,8 @@ const CUSTOM_ADMIN_OBJECTS = ADMIN_OBJECTS.filter(
   (item) => item.value !== "user" && item.value !== "recipient",
 );
 
-// Tono dei badge per folder — centralizzato in una mappa per DRY
-const FOLDER_TONES: Record<string, string> = {
-  user:      "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300",
-  recipient: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/40 dark:text-cyan-300",
-  platform:  "bg-slate-100 text-slate-800 dark:bg-slate-900/40 dark:text-slate-300",
-  admin:     "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300",
-  company:   "bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300",
-  plan:      "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300",
-  billing:   "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300",
-  partner:   "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
-  support:   "bg-pink-100 text-pink-800 dark:bg-pink-900/40 dark:text-pink-300",
-  sales:     "bg-teal-100 text-teal-800 dark:bg-teal-900/40 dark:text-teal-300",
-};
-
-function folderBadgeClass(folder: string): string {
-  return FOLDER_COLORS[folder] ?? FOLDER_TONES[folder] ?? "bg-muted text-muted-foreground";
-}
+// `UnifiedField` lo pretende per la pagina dell'azienda; qui l'oggetto è testo in colonna, senza colore.
+const SENZA_COLORE = "bg-muted text-muted-foreground";
 
 // Helper preset factory — DRY rispetto al precedente duplicato
 function makeAccessUserField(id: string, name: string, varKey: string): UnifiedField {
@@ -84,7 +73,7 @@ function makeAccessUserField(id: string, name: string, varKey: string): UnifiedF
     name,
     object: "Utente destinatario",
     folder: "user",
-    folderColor: FOLDER_TONES.user,
+    folderColor: SENZA_COLORE,
     uniqueKey: `{{ ${varKey} }}`,
     createdAt: "2024-01-01",
     isSystem: true,
@@ -98,7 +87,7 @@ function makeRecipientField(id: string, name: string, varKey: string): UnifiedFi
     name,
     object: "Destinatario email",
     folder: "recipient",
-    folderColor: FOLDER_TONES.recipient,
+    folderColor: SENZA_COLORE,
     uniqueKey: `{{ ${varKey} }}`,
     createdAt: "2024-01-01",
     isSystem: true,
@@ -135,7 +124,7 @@ function makeAdminPreset(
     name,
     object: ADMIN_OBJECT_LABEL[namespace] ?? namespace,
     folder: namespace,
-    folderColor: FOLDER_TONES[namespace] ?? "bg-muted text-muted-foreground",
+    folderColor: SENZA_COLORE,
     uniqueKey: `{{ ${namespace}.${key} }}`,
     createdAt: "2024-01-01",
     isSystem: true,
@@ -304,7 +293,7 @@ export function PlatformCustomFieldsPanel() {
       name: field.name,
       object: fieldObjectLabel(field.namespace),
       folder: field.folder,
-      folderColor: folderBadgeClass(field.folder),
+      folderColor: SENZA_COLORE,
       uniqueKey: `{{ ${field.namespace}.${toSnakeCase(field.name)} }}`,
       createdAt: field.createdAt,
       isSystem: false,
@@ -447,108 +436,39 @@ export function PlatformCustomFieldsPanel() {
   const isInitialLoad = fieldsQuery.isLoading && customFields.length === 0;
 
   return (
-    <div className="space-y-4">
-      {/* ── KPI Cards ────────────────────────────────────────────────── */}
-      <div className="grid gap-3 md:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => setGroupBy("user")}
-          className={cn(
-            "rounded-md border p-4 text-left transition-colors hover:bg-blue-50/60",
-            groupBy === "user"
-              ? "border-blue-300 bg-blue-50 ring-1 ring-blue-300"
-              : "border-blue-200 bg-blue-50",
-          )}
-          aria-pressed={groupBy === "user"}
-        >
-          <p className="text-xs text-blue-700">Utente che riceve accesso</p>
-          <p className="text-2xl font-semibold text-blue-950">{ACCESS_USER_FIELD_PRESETS.length}</p>
-        </button>
-        <button
-          type="button"
-          onClick={() => setGroupBy("all")}
-          className={cn(
-            "rounded-md border p-4 text-left transition-colors hover:bg-muted/40",
-            groupBy === "all" ? "ring-1 ring-primary/40 bg-muted/30" : "",
-          )}
-          aria-pressed={groupBy === "all"}
-        >
-          <p className="text-xs text-muted-foreground">Campi sistema azienda</p>
-          <p className="text-2xl font-semibold">{BUILTIN_FIELDS.length}</p>
-        </button>
-        <button
-          type="button"
-          onClick={() => setGroupBy(ADMIN_SYSTEM_GROUP)}
-          className={cn(
-            "rounded-md border p-4 text-left transition-colors hover:bg-muted/40",
-            groupBy === ADMIN_SYSTEM_GROUP ? "ring-1 ring-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/20" : "",
-          )}
-          aria-pressed={groupBy === ADMIN_SYSTEM_GROUP}
-        >
-          <p className="text-xs text-muted-foreground">Campi sistema admin</p>
-          <p className="text-2xl font-semibold">{ADMIN_FIELD_PRESETS.length}</p>
-        </button>
-        <div className="rounded-md border p-4">
-          <p className="text-xs text-muted-foreground">Campi admin creati</p>
-          <p className="text-2xl font-semibold">{customFields.length}</p>
-        </div>
-      </div>
+    <div className="space-y-3">
+      <ComandiScheda nuovo={{ etichetta: "Aggiungi campo admin", breve: "Aggiungi", onClick: () => setDialogOpen(true), disabled: fieldsQuery.isError }} />
+      <NumeriPagina titolo="Campi" icona={Variable} numeri={[
+        { nome: "Utente che riceve accesso", valore: ACCESS_USER_FIELD_PRESETS.length, onClick: () => setGroupBy("user"), attivo: groupBy === "user" },
+        { nome: "Campi sistema azienda", valore: BUILTIN_FIELDS.length, onClick: () => setGroupBy("all"), attivo: groupBy === "all" },
+        { nome: "Campi sistema admin", valore: ADMIN_FIELD_PRESETS.length, onClick: () => setGroupBy(ADMIN_SYSTEM_GROUP), attivo: groupBy === ADMIN_SYSTEM_GROUP },
+        { nome: "Campi admin creati", valore: customFields.length },
+      ]} />
 
-      {/* ── Toolbar ──────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="relative w-full md:max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Cerca campo, oggetto o variabile (es. user.email)"
-            className="pl-8 pr-8"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded hover:bg-muted text-muted-foreground"
-              aria-label="Pulisci ricerca"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={groupBy} onValueChange={setGroupBy}>
-            <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="Raggruppa per" />
-            </SelectTrigger>
-            <SelectContent>
-              {[
-                ...GROUP_OPTIONS,
-                { value: ADMIN_SYSTEM_GROUP, label: `Tutti i campi admin (${ADMIN_FIELD_PRESETS.length})` },
-                ...ADMIN_OBJECTS.filter((item) => !GROUP_OPTIONS.some((group) => group.value === item.value)),
-              ].map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {hasActiveFilters && (
-            <Button variant="ghost" size="sm" onClick={handleClearFilters} className="h-9 gap-1 text-xs">
-              <X className="h-3 w-3" /> Pulisci filtri
-            </Button>
-          )}
-          <Button onClick={() => setDialogOpen(true)} disabled={fieldsQuery.isError}>
-            <Plus className="mr-2 h-4 w-4" />
-            Aggiungi campo admin
+      <BarraElenco label="Cerca e filtra i campi">
+        <CampoRicerca etichetta="Cerca campo, oggetto o variabile" placeholder="Cerca campo, oggetto o variabile (es. user.email)" valore={search} onCambia={setSearch} />
+        <Select value={groupBy} onValueChange={setGroupBy}>
+          <SelectTrigger aria-label="Gruppo" className={TENDINA_STATO_BARRA}><SelectValue placeholder="Raggruppa per" /></SelectTrigger>
+          <SelectContent>
+            {[
+              ...GROUP_OPTIONS,
+              { value: ADMIN_SYSTEM_GROUP, label: `Tutti i campi admin (${ADMIN_FIELD_PRESETS.length})` },
+              ...ADMIN_OBJECTS.filter((item) => !GROUP_OPTIONS.some((group) => group.value === item.value)),
+            ].map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        {hasActiveFilters && (
+          <Button variant="ghost" size="sm" onClick={handleClearFilters} className="h-8 gap-1 px-2 text-xs">
+            <X className="h-3 w-3" /> Pulisci filtri
           </Button>
-        </div>
-      </div>
+        )}
+      </BarraElenco>
 
       {/* ── Tabella ──────────────────────────────────────────────────── */}
-      <div className="rounded-md border">
+      <Card className="overflow-hidden"><CardContent className="p-0">
         <Table>
           <TableHeader>
-            <TableRow className="bg-muted/40">
+            <TableRow>
               <TableHead>Campo</TableHead>
               <TableHead>Oggetto</TableHead>
               <TableHead>Cartella</TableHead>
@@ -595,12 +515,12 @@ export function PlatformCustomFieldsPanel() {
                 const cleanKey = field.uniqueKey.trim();
                 const isCopied = copiedKey === cleanKey;
                 return (
-                  <TableRow key={field.id} className="group">
+                  <TableRow key={field.id} className="group whitespace-nowrap">
                     <TableCell>
                       <div className="flex items-center gap-2">
                         {field.isSystem ? (
                           field.folder === "user" || field.folder === "recipient" ? (
-                            <UserRound className="h-3.5 w-3.5 text-blue-600" />
+                            <UserRound className="h-3.5 w-3.5 text-muted-foreground" />
                           ) : (
                             <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label="Campo di sistema" />
                           )
@@ -611,11 +531,7 @@ export function PlatformCustomFieldsPanel() {
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{field.object}</TableCell>
-                    <TableCell>
-                      <Badge variant="secondary" className={field.folderColor}>
-                        {FOLDER_LABELS[field.folder] ?? fieldObjectLabel(field.folder)}
-                      </Badge>
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{FOLDER_LABELS[field.folder] ?? fieldObjectLabel(field.folder)}</TableCell>
                     <TableCell className="text-muted-foreground">{field.fieldType ?? "text"}</TableCell>
                     <TableCell>
                       <button
@@ -623,14 +539,14 @@ export function PlatformCustomFieldsPanel() {
                         onClick={() => copyKey(cleanKey)}
                         className={cn(
                           "inline-flex items-center gap-2 rounded px-2 py-1 font-mono text-xs transition-colors",
-                          isCopied ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300" : "bg-muted hover:bg-muted/70",
+                          isCopied ? "bg-orange-50 text-orange-800 dark:bg-orange-950/30 dark:text-orange-300" : "bg-muted hover:bg-muted/70",
                         )}
                         aria-label={`Copia variabile ${cleanKey}`}
                         title={`Copia ${cleanKey} negli appunti`}
                       >
                         {field.uniqueKey}
                         {isCopied
-                          ? <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ? <Check className="h-3.5 w-3.5" />
                           : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
                       </button>
                     </TableCell>
@@ -655,7 +571,7 @@ export function PlatformCustomFieldsPanel() {
             )}
           </TableBody>
         </Table>
-      </div>
+      </CardContent></Card>
 
       {/* ── Dialog Aggiungi Campo ────────────────────────────────────── */}
       <Dialog open={dialogOpen} onOpenChange={(o) => {
@@ -715,7 +631,7 @@ export function PlatformCustomFieldsPanel() {
                   </p>
                 )}
                 {validationError && (
-                  <p className="text-xs text-destructive">⚠️ {validationError}</p>
+                  <p className="text-xs text-destructive">{validationError}</p>
                 )}
               </div>
             </div>
@@ -758,7 +674,7 @@ export function PlatformCustomFieldsPanel() {
               Stai per eliminare il campo <strong>{deleteTarget?.name}</strong>{" "}
               (<code>{deleteTarget?.uniqueKey}</code>).
               <br /><br />
-              ⚠️ <strong>Attenzione</strong>: i template email che già usano questa variabile
+              <strong>Attenzione</strong>: i template email che già usano questa variabile
               continueranno a contenerla, ma <strong>non verrà più sostituita</strong> con un valore
               al momento dell'invio. Verifica i template prima di procedere.
               <br /><br />

@@ -82,19 +82,19 @@ export function NuovaPersonaVeloce({ aperto, onChiudi, persone, interventi, inte
             </p>
           )}
           {simili.length > 0 && (
-            <div className="rounded-lg bg-amber-50 p-3 ring-1 ring-amber-200" role="status">
-              <p className="text-sm font-medium text-amber-900">Forse c'è già:</p>
+            <div className="rounded-lg bg-orange-50 p-3 ring-1 ring-orange-200" role="status">
+              <p className="text-sm font-medium text-orange-900">Forse c'è già:</p>
               <ul className="mt-1 space-y-1">
                 {simili.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                    <span>{p.nome} {p.cognome}{p.mansione ? <span className="text-amber-800/70"> · {p.mansione}</span> : null}{p.telefono ? <span className="text-amber-800/70"> · {p.telefono}</span> : null}</span>
+                    <span>{p.nome} {p.cognome}{p.mansione ? <span className="text-orange-800/70"> · {p.mansione}</span> : null}{p.telefono ? <span className="text-orange-800/70"> · {p.telefono}</span> : null}</span>
                     <Button size="sm" variant="outline" className="h-7 bg-white" onClick={() => { onMetti(p.id, dove || null); onChiudi(); }}>Usa questa</Button>
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          <p className="flex items-start gap-2 text-xs text-slate-500"><ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden="true" />Finché non completi la scheda (contratto, documenti di sicurezza, idoneità, formazione) la giornata mostra l'avviso.</p>
+          <p className="flex items-start gap-2 text-xs text-slate-500"><ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-orange-600" aria-hidden="true" />Finché non completi la scheda (contratto, documenti di sicurezza, idoneità, formazione) la giornata mostra l'avviso.</p>
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onChiudi}>Annulla</Button>

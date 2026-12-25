@@ -73,6 +73,10 @@ const mostra = (indirizzo = "/admin/utenti") => render(
 const ultimaRichiesta = () => qa.filters.mock.calls.at(-1)![0] as AdminUsersFilters;
 const apri = (nome = "Anna Neri") => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Apri scheda di ${nome}`) }));
 
+const apriViste = () => fireEvent.keyDown(screen.getByRole("button", { name: /^Vista utenti/ }), { key: "Enter" });
+const vociVista = () => { apriViste(); return screen.getAllByRole("menuitemcheckbox").map((v) => v.textContent); };
+const scegliVista = (nome: string) => { apriViste(); fireEvent.click(screen.getByRole("menuitemcheckbox", { name: new RegExp(`^${nome}`) })); };
+
 beforeAll(() => {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   Element.prototype.scrollIntoView = () => {};
@@ -89,7 +93,7 @@ describe("Utenti: stato nell'indirizzo", () => {
     mostra(`/admin/utenti?q=anna&vista=attivi&azienda=${AZIENDA}&ruolo=company_admin&pagina=2`);
     expect(ultimaRichiesta()).toMatchObject({ search: "anna", stato: "attivi", companyId: AZIENDA, role: "company_admin", page: 1 });
     expect(screen.getByRole("textbox", { name: "Cerca utenti" })).toHaveValue("anna");
-    expect(screen.getByRole("button", { name: "Attivi" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Vista utenti: Attivi" })).toBeInTheDocument();
     expect(screen.getByText("Mostro 51–100 di 120 utenti")).toBeInTheDocument();
   });
   it("indietro e avanti ripristinano il filtro precedente", () => {
@@ -113,7 +117,7 @@ describe("Utenti: stato nell'indirizzo", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca utenti" }), { target: { value: "neri" } });
     // Mentre si scrive le righe vecchie non sono azionabili.
     expect(screen.queryByRole("button", { name: /Apri scheda/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Attivi/ }));
+    scegliVista("Attivi");
     act(() => { vi.advanceTimersByTime(500); });
     expect(parametri().get("q")).toBe("neri");
     expect(parametri().get("vista")).toBe("attivi");
@@ -134,11 +138,13 @@ describe("Utenti: stato nell'indirizzo", () => {
     expect(screen.getByRole("button", { name: "Mai entrati 7" })).toBeInTheDocument();
     cleanup();
     mostra("/admin/utenti?q=anna");
-    expect(screen.getByRole("button", { name: "Bloccati" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Bloccati/ })).not.toBeInTheDocument();
+    expect(vociVista()).toContain("Bloccati");
     cleanup();
     qa.countsError = true;
     mostra();
-    expect(screen.getByRole("button", { name: "Bloccati" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Bloccati/ })).not.toBeInTheDocument();
+    expect(vociVista()).toContain("Bloccati");
   });
 });
 

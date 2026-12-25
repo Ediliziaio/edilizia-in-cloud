@@ -8,12 +8,17 @@ import { escapeCsvCell } from "@/lib/csvExport";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Loader2, Download } from "lucide-react";
+import { BarChart3, Loader2, Download } from "lucide-react";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
 import { format, parseISO, subMonths } from "date-fns";
 import { toast } from "sonner";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
+
+/** Sugli assi l'importo per esteso si tagliava («00000»): 300.000 si legge «300.000», 1.250.000 «1,3 Mln». */
+const importoBreve = (v: number) => new Intl.NumberFormat("it-IT", { notation: Math.abs(v) >= 1_000_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
 
 /**
  * Fetches ALL invoices for reporting by paginating through results.
@@ -32,6 +37,7 @@ function useAllDocumentiForReport() {
 
 export default function ReportFatturazione() {
   const t = useT();
+  const telefono = useIsMobile();
   const { data: docs = [], isLoading, isError, refetch } = useAllDocumentiForReport();
   const registrate = useMemo(() => docs.filter(documentoNelRegistro), [docs]);
   const importate = registrate.filter(d => d.origine === "importata").length;
@@ -118,19 +124,22 @@ export default function ReportFatturazione() {
   }
   if (isError) return <div className="space-y-4 p-6"><div role="alert">{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div><VerificaCollisioniFatture /></div>;
 
-  return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("Report Fatturazione")}</h1>
-          <p className="text-muted-foreground">{t("{n} documenti emessi, di cui {importate} importati. Bozze escluse e note di credito sottratte.", { n: registrate.length, importate: String(importate ?? "") })}</p>
-        </div>
-        <div className="flex gap-2">
+  const conteggio = t("{n} documenti emessi, di cui {importate} importati. Bozze escluse e note di credito sottratte.", { n: registrate.length, importate: String(importate ?? "") });
+  const esporta = (
           <Button variant="outline" size="sm" onClick={handleExportCSV}>
             <Download className="h-4 w-4 mr-1" /> {t("Registro IVA CSV")}
           </Button>
+  );
+
+  return (
+    <div className="space-y-6 max-md:space-y-3">
+      {telefono ? <><TestataScheda titolo={t("Report Fatturazione")} icona={BarChart3} azioni={esporta} /><p className="text-xs text-muted-foreground">{conteggio}</p></> : <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{t("Report Fatturazione")}</h1>
+          <p className="text-muted-foreground">{conteggio}</p>
         </div>
-      </div>
+        <div className="flex gap-2">{esporta}</div>
+      </div>}
       <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">{t("Fatturato al netto dell’IVA. Gli incassi registrati sono raggruppati per mese di emissione della fattura, non per data del pagamento.")}{importate > 0 && ` ${t("L’XML non certifica gli incassi: lo storico dei pagamenti importati va verificato separatamente.")}`}</p>
 
       {/* Fatturato mensile */}
@@ -140,10 +149,10 @@ export default function ReportFatturazione() {
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={monthlyData}>
               <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-              <XAxis dataKey="mese" className="text-xs" />
-              <YAxis className="text-xs" />
+              <XAxis dataKey="mese" tick={{ fontSize: 12 }} interval="preserveStartEnd" minTickGap={14} />
+              <YAxis tick={{ fontSize: 12 }} width={56} tickFormatter={importoBreve} />
               <Tooltip formatter={(v: number) => formatCurrency(v)} />
-              <Legend />
+              <Legend verticalAlign="top" height={46} wrapperStyle={{ fontSize: 12 }} />
               <Area type="monotone" dataKey="fatturato" name="Fatturato (netto IVA)" fill="hsl(var(--primary) / 0.2)" stroke="hsl(var(--primary))" />
               <Area type="monotone" dataKey="incassato" name="Incassi registrati (IVA inclusa)" fill="hsl(142 76% 36% / 0.2)" stroke="hsl(142, 76%, 36%)" />
             </AreaChart>
@@ -159,8 +168,8 @@ export default function ReportFatturazione() {
             <ResponsiveContainer width="100%" height={300}>
               <BarChart data={topClients} layout="vertical">
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis type="number" className="text-xs" />
-                <YAxis dataKey="name" type="category" width={120} className="text-xs" />
+                <XAxis type="number" tick={{ fontSize: 12 }} minTickGap={14} tickFormatter={importoBreve} />
+                <YAxis dataKey="name" type="category" width={120} interval={0} tick={{ fontSize: 12 }} />
                 <Tooltip formatter={(v: number) => formatCurrency(v)} />
                 <Bar dataKey="fatturato" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
               </BarChart>

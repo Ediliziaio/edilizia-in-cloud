@@ -132,6 +132,8 @@ export function OrderEconomicsSummary({
   // La voce di un costo la decide il suo conto (scelta dell'azienda, poi di serie), non più solo il fornitore.
   const direttiPerVoce = useCostiDirettiPerVoce(orderId, true);
   const permessi = usePermissions();
+  // Senza «Venduto e importi» contratto e varianti non arrivano: si mostra «—», non 0,00 €.
+  const importiRiservati = permessi.canViewOrderAmounts === false;
   const scarto = scartoDiretti(actual.directCosts, direttiPerVoce.data);
   const maturato = useQuery({
     queryKey: ["company-costs", "sal-incluso", orderId, scarto],
@@ -316,7 +318,7 @@ export function OrderEconomicsSummary({
       const html = htmlContoEconomico({ ...dossier, conto: contoStampa }, { ragione_sociale: azienda?.name ?? "", logo_url: azienda?.logo_url ?? null },
         { previsione: quality.canShowMargin && permessi.canViewCosts && permessi.canViewOrderAmounts ? previsioneMostrata.current : undefined,
           strutturaPerCategoria: storico?.voci, origineBudget, esclusi: structure.data?.storico?.esclusi,
-          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta });
+          impegnoAcquisti: impegno, verificaPersonale: controlloPersonale, baseSal: salConfermato, mostraMargini: !!confronto && impegno === 0, mostraIncassi: permessi.canViewOrderAmounts && !cassaIncerta, importiRiservati });
       setDocumento({ html, nome: `conto-economico-${dossier.ordine.codice ?? orderId.slice(0, 8)}` });
     } catch (e) {
       console.error("[conto economico] documento non preparato:", e);
@@ -621,7 +623,7 @@ export function OrderEconomicsSummary({
             dettagliTotali={{
               ricavi: <>
                 <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
-                  <span>{t("Contratto iniziale")} <strong>{formatCurrency(actual.baseRevenue)}</strong></span>
+                  <span>{t("Contratto iniziale")} <strong>{importiRiservati ? "—" : formatCurrency(actual.baseRevenue)}</strong></span>
                   <span>{t("SAL confermato")} <strong>{salConfermato == null ? "—" : formatCurrency(salConfermato)}</strong></span>
                 </div>
                 {actual.approvedVariations !== 0 && (
@@ -753,7 +755,7 @@ export function OrderEconomicsSummary({
               ),
             }}
             impegniOda={ordiniPerVoce.impegno} subappaltiDaMaturare={subappaltiDaMaturare}
-            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} dettagli={dettagliVoci} />}
+            maturatoStimato={salConfermato === undefined} mostraMargini={quality.canShowMargin} ricaviRiservati={importiRiservati} dettagli={dettagliVoci} />}
         </div>
       </CardContent>
     </Card>

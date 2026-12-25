@@ -1,41 +1,27 @@
 import { useConfirm } from "@/components/ui/confirm-dialog";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import {
-  Card, CardContent, CardDescription, CardHeader, CardTitle,
-} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  CreditCard, Clock, Pause, Play, Loader2, RefreshCw, CalendarPlus,
-  ExternalLink, AlertTriangle, Sparkles, TrendingUp, Gift,
-} from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CreditCard, Pause, Play, Loader2, CalendarPlus, ExternalLink, AlertTriangle, Gift } from "lucide-react";
 import { format, differenceInDays } from "date-fns";
 import { it } from "date-fns/locale";
 import { formatCurrency } from "@/lib/formatters";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Company, CompanyStatus } from "@/types/auth";
 import { statusConfig } from "@/lib/companyUtils";
-import { eventTypeLabels, eventTypeIcons } from "@/lib/adminConstants";
+import { eventTypeLabels } from "@/lib/adminConstants";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { AvvisoScheda } from "./AvvisoScheda";
+import { ElencoDati, Riquadro, TabellaScheda } from "./Riquadro";
 import { PaymentMethodCard } from "./PaymentMethodCard";
-import {
-  getEffectivePaymentStatus, getEffectiveMRR, PAYMENT_STATUS_META,
-} from "@/lib/paymentStatus";
+import { getEffectivePaymentStatus, getEffectiveMRR, PAYMENT_STATUS_META } from "@/lib/paymentStatus";
 import { useCompanyPlanPriceOverride } from "@/hooks/useCompanyPlanPriceOverride";
 import { cn } from "@/lib/utils";
 
@@ -143,326 +129,133 @@ export function CompanySubscriptionTab({
     ? `https://dashboard.stripe.com/customers/${company.stripe_customer_id}`
     : null;
 
+  const giorno = (d: string) => format(new Date(d), "dd/MM/yyyy", { locale: it });
+  const statoAzienda = (s: string) => statusConfig[s as CompanyStatus]?.label || s;
+  const cambioStato = (l: SubscriptionLogRow) =>
+    l.old_status && l.new_status && l.old_status !== l.new_status ? `${statoAzienda(l.old_status)} → ${statoAzienda(l.new_status)}` : "";
+  const quando = (l: SubscriptionLogRow) => format(new Date(l.created_at), "dd/MM/yy HH:mm");
+  const evento = (l: SubscriptionLogRow) => eventTypeLabels[l.event_type] || l.event_type;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      {/* Banner stato pagamento — visibilità immediata */}
-      {(effectiveStatus === "comped" || effectiveStatus === "unconfigured") && (
-        <Alert
-          className={cn(
-            "lg:col-span-2 border-l-4",
-            effectiveStatus === "comped"
-              ? "border-l-violet-500 bg-violet-50/50 dark:bg-violet-950/20"
-              : "border-l-amber-500 bg-amber-50/50 dark:bg-amber-950/20",
-          )}
-        >
-          {effectiveStatus === "comped" ? (
-            <Sparkles className="h-4 w-4 text-violet-600" />
-          ) : (
-            <AlertTriangle className="h-4 w-4 text-amber-600" />
-          )}
-          <AlertDescription>
-            <div className="flex items-center gap-2 flex-wrap">
-              <strong>
-                {effectiveStatus === "comped"
-                  ? "Azienda regalata"
-                  : "Metodo di pagamento mancante"}
-              </strong>
-              <Badge
-                variant="outline"
-                className={cn("text-[10px] h-4 px-1.5", paymentMeta.className)}
-              >
-                {paymentMeta.shortLabel}
-              </Badge>
-              <span className="text-xs text-muted-foreground">
-                {effectiveStatus === "comped"
-                  ? `MRR escluso (listino ${formatCurrency(nominalMrr)}/mese)`
-                  : "Configura metodo di pagamento qui sotto"}
-              </span>
-            </div>
-          </AlertDescription>
-        </Alert>
+    <div className="space-y-3">
+      {effectiveStatus === "comped" && (
+        <AvvisoScheda><strong>Azienda regalata</strong> — MRR escluso (listino {formatCurrency(nominalMrr)}/mese)</AvvisoScheda>
       )}
-
-      {/* Trial scadenza ravvicinata */}
+      {effectiveStatus === "unconfigured" && (
+        <AvvisoScheda tono="attenzione"><strong>Metodo di pagamento mancante</strong> — Configura metodo di pagamento qui sotto</AvvisoScheda>
+      )}
       {trialDaysLeft !== null && trialDaysLeft <= 7 && trialDaysLeft >= 0 && (
-        <Alert
-          variant={trialDaysLeft <= 3 ? "destructive" : "default"}
-          className="lg:col-span-2"
-        >
-          <Clock className="h-4 w-4" />
-          <AlertDescription>
-            <strong>
-              {trialDaysLeft === 0
-                ? "Trial scade oggi"
-                : `Trial scade tra ${trialDaysLeft} giorn${trialDaysLeft === 1 ? "o" : "i"}`}
-            </strong>
-            {" — "}{format(new Date(company.trial_ends_at!), "EEEE dd MMMM", { locale: it })}.
-            Considera upgrade o estensione.
-          </AlertDescription>
-        </Alert>
+        <AvvisoScheda tono={trialDaysLeft <= 3 ? "errore" : "attenzione"}>
+          <strong>{trialDaysLeft === 0 ? "Trial scade oggi" : `Trial scade tra ${trialDaysLeft} giorn${trialDaysLeft === 1 ? "o" : "i"}`}</strong>
+          {" — "}{format(new Date(company.trial_ends_at!), "EEEE dd MMMM", { locale: it })}. Considera upgrade o estensione.
+        </AvvisoScheda>
       )}
 
-      {/* Stato abbonamento */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between flex-wrap gap-2">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-5 w-5" />
-                Stato Abbonamento
-              </CardTitle>
-              <CardDescription>Gestisci lo stato e il piano</CardDescription>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Badge variant={statusCfg.variant}>{statusCfg.label}</Badge>
-              <TooltipProvider delayDuration={150}>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Badge
-                      variant="outline"
-                      className={cn("text-[10px] cursor-help", paymentMeta.className)}
-                    >
-                      {effectiveStatus === "comped" && (
-                        <Sparkles className="h-2.5 w-2.5 mr-1" />
-                      )}
-                      {paymentMeta.shortLabel}
-                    </Badge>
-                  </TooltipTrigger>
-                  <TooltipContent className="max-w-xs text-xs">
-                    {paymentMeta.description}
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex justify-between py-2 border-b text-sm">
-            <span className="text-muted-foreground">Piano</span>
-            <span className="font-medium">{currentPlan?.name || "Nessun piano"}</span>
-          </div>
-          {companyStatus === "trial" && company.trial_ends_at && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Scadenza Trial</span>
-              <span className="font-medium">{format(new Date(company.trial_ends_at), "dd/MM/yyyy", { locale: it })}</span>
-            </div>
-          )}
-          {currentPlan && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Prezzo listino</span>
-              <span className="font-medium">{formatCurrency(currentPlan.price_monthly)}/mese</span>
-            </div>
-          )}
-          {currentPlan && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground flex items-center gap-1">
-                <TrendingUp className="h-3 w-3" />
-                MRR effettivo
-              </span>
-              <span
-                className={cn(
-                  "font-semibold",
-                  isPaying ? "text-emerald-600" : "text-muted-foreground",
-                )}
-              >
-                {formatCurrency(effectiveMrr)}/mese
-                {!isPaying && nominalMrr > 0 && (
-                  <span className="ml-1 text-[10px] text-muted-foreground italic">
-                    (escluso)
-                  </span>
-                )}
-              </span>
-            </div>
-          )}
-          {trialDaysLeft !== null && trialDaysLeft >= 0 && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Trial — giorni rimanenti</span>
-              <span
-                className={cn(
-                  "font-medium",
-                  trialDaysLeft <= 3
-                    ? "text-destructive"
-                    : trialDaysLeft <= 7
-                      ? "text-amber-600"
-                      : "",
-                )}
-              >
-                {trialDaysLeft} giorn{trialDaysLeft === 1 ? "o" : "i"}
-              </span>
-            </div>
-          )}
-          {trialExtensions > 0 && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Estensioni trial</span>
-              <Badge variant="outline" className="text-xs">
-                {trialExtensions} {trialExtensions === 1 ? "volta" : "volte"}
-              </Badge>
-            </div>
-          )}
-          {company.stripe_customer_id && (
-            <div className="flex justify-between py-2 border-b text-sm items-center gap-2">
-              <span className="text-muted-foreground">Stripe ID</span>
-              <div className="flex items-center gap-1 min-w-0">
-                <span className="font-medium font-mono text-xs truncate max-w-[140px]">
-                  {company.stripe_customer_id}
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Riquadro titolo="Stato Abbonamento">
+          <div className="space-y-2 p-3">
+            <ElencoDati className="border-b" dati={[
+              ["Stato", statusCfg.label],
+              ["Pagamento", <span key="p" className="cursor-help" title={paymentMeta.description}>{paymentMeta.label}</span>],
+              ["Piano", currentPlan?.name || "Nessun piano"],
+              companyStatus === "trial" && !!company.trial_ends_at && ["Scadenza Trial", giorno(company.trial_ends_at)],
+              currentPlan && ["Prezzo listino", `${formatCurrency(currentPlan.price_monthly)}/mese`],
+              currentPlan && ["MRR effettivo", (
+                <span key="m" className={cn("tabular-nums", isPaying ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
+                  {formatCurrency(effectiveMrr)}/mese{!isPaying && nominalMrr > 0 && " (escluso)"}
                 </span>
-                {stripeUrl && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
-                    asChild
-                    title="Apri in Stripe Dashboard"
-                  >
-                    <a href={stripeUrl} target="_blank" rel="noopener noreferrer">
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  </Button>
-                )}
-              </div>
+              )],
+              trialDaysLeft !== null && trialDaysLeft >= 0 && ["Trial — giorni rimanenti", (
+                <span key="t" className={cn(trialDaysLeft <= 3 ? "text-destructive" : trialDaysLeft <= 7 && "text-orange-700 dark:text-orange-300")}>
+                  {trialDaysLeft} giorn{trialDaysLeft === 1 ? "o" : "i"}
+                </span>
+              )],
+              trialExtensions > 0 && ["Estensioni trial", `${trialExtensions} ${trialExtensions === 1 ? "volta" : "volte"}`],
+              !!company.stripe_customer_id && ["Stripe ID", stripeUrl ? (
+                <a key="s" href={stripeUrl} target="_blank" rel="noopener noreferrer" title="Apri in Stripe Dashboard" className="inline-flex max-w-full items-center gap-1 hover:underline">
+                  <span className="truncate">{company.stripe_customer_id}</span><ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+              ) : company.stripe_customer_id],
+              !!company.stripe_subscription_status && ["Stato Stripe", (
+                <span key="ss" className={cn(!["active", "trialing", "none"].includes(company.stripe_subscription_status) && "text-destructive")}>{company.stripe_subscription_status === "none" ? "Nessun abbonamento" : company.stripe_subscription_status}</span>
+              )],
+              !!company.dunning_status && company.dunning_status !== "none" && ["Stato Dunning", (
+                <span key="d" className={company.dunning_status === "critical" ? "text-destructive" : "text-orange-700 dark:text-orange-300"}>
+                  {company.dunning_status} — {company.payment_failure_count || 0} fallimenti
+                </span>
+              )],
+              !!currentSubscription?.current_period_start && ["Inizio periodo", giorno(currentSubscription.current_period_start)],
+              !!currentSubscription?.current_period_end && ["Fine periodo", giorno(currentSubscription.current_period_end)],
+            ]} />
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={onChangePlan}><CreditCard />Cambia piano</Button>
+              <GiftPlanButton
+                companyId={company.id}
+                companyName={company.name}
+                currentPlanName={currentPlan?.name ?? null}
+                currentPlanId={company.subscription_plan_id ?? null}
+                isCurrentlyComped={effectiveStatus === "comped"}
+                stripeAttivo={["active", "trialing", "past_due"].includes(String(company.stripe_subscription_status ?? ""))}
+              />
+              {companyStatus !== "suspended" ? (
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isUpdatingStatus} onClick={async () => { if (await confirm({ title: `Sospendere ${company.name}?`, description: "L’azienda perderà temporaneamente l’accesso alla piattaforma. Potrai riattivarla da questa pagina.", confirmLabel: "Sospendi azienda", variant: "destructive" })) onSuspend(); }}>
+                  {isUpdatingStatus ? <Loader2 className="animate-spin" /> : <Pause />}Sospendi
+                </Button>
+              ) : (
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isUpdatingStatus} onClick={onReactivate}>
+                  {isUpdatingStatus ? <Loader2 className="animate-spin" /> : <Play />}Riattiva
+                </Button>
+              )}
+              {(companyStatus === "trial" || companyStatus === "expired") && (
+                <ExtendTrialButton onExtendTrial={onExtendTrial} isExtendingTrial={isExtendingTrial} />
+              )}
             </div>
-          )}
-          {company.stripe_subscription_status && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Stato Stripe</span>
-              <Badge
-                variant={
-                  company.stripe_subscription_status === "active"
-                    ? "default"
-                    : company.stripe_subscription_status === "trialing"
-                      ? "secondary"
-                      : "destructive"
-                }
-                className="text-xs"
-              >
-                {company.stripe_subscription_status}
-              </Badge>
-            </div>
-          )}
-          {company.dunning_status && company.dunning_status !== "none" && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Stato Dunning</span>
-              <Badge variant={company.dunning_status === "critical" ? "destructive" : "secondary"}>
-                {company.dunning_status} — {company.payment_failure_count || 0} fallimenti
-              </Badge>
-            </div>
-          )}
-          {currentSubscription?.current_period_start && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Inizio periodo</span>
-              <span className="font-medium">{format(new Date(currentSubscription.current_period_start), "dd/MM/yyyy", { locale: it })}</span>
-            </div>
-          )}
-          {currentSubscription?.current_period_end && (
-            <div className="flex justify-between py-2 border-b text-sm">
-              <span className="text-muted-foreground">Fine periodo</span>
-              <span className="font-medium">{format(new Date(currentSubscription.current_period_end), "dd/MM/yyyy", { locale: it })}</span>
-            </div>
-          )}
-          <div className="flex flex-wrap gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={onChangePlan}>
-              <CreditCard className="h-3 w-3 mr-1" />Cambia piano
-            </Button>
-            <GiftPlanButton
-              companyId={company.id}
-              companyName={company.name}
-              currentPlanName={currentPlan?.name ?? null}
-              currentPlanId={company.subscription_plan_id ?? null}
-              isCurrentlyComped={effectiveStatus === "comped"}
-              stripeAttivo={["active", "trialing", "past_due"].includes(String(company.stripe_subscription_status ?? ""))}
-            />
-            {companyStatus !== "suspended" ? (
-              <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={async () => { if (await confirm({ title: `Sospendere ${company.name}?`, description: "L’azienda perderà temporaneamente l’accesso alla piattaforma. Potrai riattivarla da questa pagina.", confirmLabel: "Sospendi azienda", variant: "destructive" })) onSuspend(); }}>
-                {isUpdatingStatus ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Pause className="h-3 w-3 mr-1" />}Sospendi
-              </Button>
-            ) : (
-              <Button variant="outline" size="sm" disabled={isUpdatingStatus} onClick={onReactivate}>
-                {isUpdatingStatus ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <Play className="h-3 w-3 mr-1" />}Riattiva
-              </Button>
-            )}
-            {(companyStatus === "trial" || companyStatus === "expired") && (
-              <ExtendTrialButton onExtendTrial={onExtendTrial} isExtendingTrial={isExtendingTrial} />
-            )}
           </div>
-        </CardContent>
-      </Card>
+        </Riquadro>
 
-      {/* Metodo di Pagamento */}
-      <PaymentMethodCard
-        company={company}
-        onSave={onUpdatePaymentMethod}
-        isSaving={isSavingPaymentMethod}
-        onGenerateCheckout={onGenerateCheckout}
-        isGeneratingCheckout={isGeneratingCheckout}
-        checkoutUrl={checkoutUrl}
-      />
-
-      {/* v8.6.55 — CTA pacchetto custom: setup rapido feature à la carte
-          con preset bundle riutilizzabili e calcolo totale mensile. */}
-      <div className="rounded-lg border border-orange-200 bg-gradient-to-r from-orange-50/60 to-amber-50/40 dark:from-orange-950/20 dark:to-amber-950/10 p-4 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="h-9 w-9 rounded-lg bg-orange-100 dark:bg-orange-900/30 flex items-center justify-center shrink-0">
-            <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 text-orange-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 3v18M3 12h18"/></svg>
-          </div>
-          <div className="min-w-0">
-            <p className="font-semibold text-sm">Pacchetto custom à la carte</p>
-            <p className="text-xs text-muted-foreground">
-              Crea una configurazione su misura: scegli le feature da abilitare, preset rapidi e calcolo prezzo totale.
-            </p>
-          </div>
+        <div className="space-y-3">
+          {/* La chiave ricarica i campi quando si passa a un'altra azienda. */}
+          <PaymentMethodCard
+            key={company.id}
+            company={company}
+            onSave={onUpdatePaymentMethod}
+            isSaving={isSavingPaymentMethod}
+            onGenerateCheckout={onGenerateCheckout}
+            isGeneratingCheckout={isGeneratingCheckout}
+            checkoutUrl={checkoutUrl}
+          />
+          <AvvisoScheda azione={
+            <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} asChild><a href={`/admin/companies/${company.id}/pacchetto-custom`}>Apri configuratore</a></Button>
+          }>
+            <strong>Pacchetto custom à la carte</strong> — una configurazione su misura: scegli le feature da abilitare, preset rapidi e calcolo prezzo totale.
+          </AvvisoScheda>
         </div>
-        <a
-          href={`/admin/companies/${company.id}/pacchetto-custom`}
-          className="inline-flex items-center gap-1.5 rounded-md bg-orange-600 hover:bg-orange-700 text-white text-sm font-medium px-3 py-2 shadow-sm transition-colors"
-        >
-          Apri configuratore →
-        </a>
       </div>
 
-      {/* Storico */}
-      <Card className="lg:col-span-2">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            Storico Abbonamento
-          </CardTitle>
-          <CardDescription>Ultimi eventi</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {!subscriptionLogs || subscriptionLogs.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">Nessun evento registrato</p>
-          ) : (
-            <div className="space-y-4">
-              {subscriptionLogs.map((log) => {
-                const planInfo = log.subscription_plans as { name: string } | null;
-                const IconComp = eventTypeIcons[log.event_type] || RefreshCw;
-                return (
-                  <div key={log.id} className="flex items-start gap-3 text-sm">
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0 mt-0.5">
-                      <IconComp className="h-4 w-4 text-muted-foreground" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="font-medium">
-                        {eventTypeLabels[log.event_type] || log.event_type}
-                        {planInfo && <span className="text-muted-foreground"> — {planInfo.name}</span>}
-                      </p>
-                      {log.notes && <p className="text-muted-foreground truncate">{log.notes}</p>}
-                      {log.old_status && log.new_status && log.old_status !== log.new_status && (
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {statusConfig[log.old_status as CompanyStatus]?.label || log.old_status} → {statusConfig[log.new_status as CompanyStatus]?.label || log.new_status}
-                        </p>
-                      )}
-                    </div>
-                    <span className="text-xs text-muted-foreground shrink-0">
-                      {format(new Date(log.created_at), "dd/MM/yy HH:mm")}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <Riquadro titolo="Storico Abbonamento" nota="Ultimi eventi">
+        {!subscriptionLogs || subscriptionLogs.length === 0 ? (
+          <p className="px-3 py-3 text-sm text-muted-foreground">Nessun evento registrato</p>
+        ) : (
+          <TabellaScheda
+            righe={subscriptionLogs}
+            chiave={(l) => l.id}
+            colonne={[
+              { nome: "Evento", cella: evento, classe: "font-medium" },
+              { nome: "Piano", cella: (l) => l.subscription_plans?.name || "—" },
+              { nome: "Stato", cella: (l) => cambioStato(l) || "—" },
+              { nome: "Note", cella: (l) => l.notes || "—", classe: "max-w-[12rem] truncate text-muted-foreground xl:max-w-[32rem]", title: (l) => l.notes ?? undefined },
+              { nome: "Quando", cella: quando, destra: true },
+            ]}
+            telefono={(l) => (
+              <>
+                <div className="flex justify-between gap-2"><span className="font-medium">{evento(l)}{l.subscription_plans && ` — ${l.subscription_plans.name}`}</span><span className="shrink-0 text-xs text-muted-foreground">{quando(l)}</span></div>
+                {l.notes && <p className="text-xs text-muted-foreground">{l.notes}</p>}
+                {cambioStato(l) && <p className="text-xs text-muted-foreground">{cambioStato(l)}</p>}
+              </>
+            )}
+          />
+        )}
+      </Riquadro>
     </div>
   );
 }
@@ -473,8 +266,8 @@ function ExtendTrialButton({ onExtendTrial, isExtendingTrial }: { onExtendTrial:
 
   return (
     <>
-      <Button variant="outline" size="sm" disabled={isExtendingTrial} onClick={() => setOpen(true)}>
-        {isExtendingTrial ? <Loader2 className="h-3 w-3 mr-1 animate-spin" /> : <CalendarPlus className="h-3 w-3 mr-1" />}
+      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isExtendingTrial} onClick={() => setOpen(true)}>
+        {isExtendingTrial ? <Loader2 className="animate-spin" /> : <CalendarPlus />}
         Estendi Trial
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
@@ -492,8 +285,8 @@ function ExtendTrialButton({ onExtendTrial, isExtendingTrial }: { onExtendTrial:
               ))}
             </div>
             <div>
-              <Label>Giorni personalizzati</Label>
-              <Input type="number" min={1} max={365} value={days} onChange={(e) => setDays(Number(e.target.value))} />
+              <Label htmlFor="giorni-trial">Giorni personalizzati</Label>
+              <Input id="giorni-trial" type="number" min={1} max={365} value={days} onChange={(e) => setDays(Number(e.target.value))} />
             </div>
           </div>
           <DialogFooter>
@@ -548,16 +341,8 @@ function GiftPlanButton({
   const [reason, setReason] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
 
-  // Sync su apertura dialog: prefilla con piano corrente (utile se l'utente
-  // regala più volte di seguito — senza questo lo state restava al valore
-  // della prima apertura). Reason e expiresAt invece partono sempre vuoti.
-  useEffect(() => {
-    if (open) {
-      setSelectedPlanId(currentPlanId ?? "");
-      setReason("");
-      setExpiresAt("");
-    }
-  }, [open, currentPlanId]);
+  // A ogni apertura si riparte dal piano corrente, con motivo e scadenza vuoti.
+  const apri = () => { setSelectedPlanId(currentPlanId ?? ""); setReason(""); setExpiresAt(""); setOpen(true); };
 
   // Plans fetch lazy: solo quando il dialog si apre
   const { data: plans = [], isLoading: plansLoading } = useQuery({
@@ -621,25 +406,16 @@ function GiftPlanButton({
       toast.error("Impossibile regalare il piano", { description: e.message }),
   });
 
-  const expiryDate = expiresAt ? new Date(expiresAt) : null;
-  const expiryInvalid = expiryDate ? expiryDate.getTime() <= Date.now() : false;
+  const expiryInvalid = !!expiresAt && expiresAt <= new Date().toISOString().slice(0, 10);
 
   return (
     <>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-        className="border-violet-300 text-violet-700 hover:bg-violet-50 hover:text-violet-800 dark:border-violet-800 dark:text-violet-300 dark:hover:bg-violet-950"
-      >
-        <Gift className="h-3 w-3 mr-1" />
-        Regala piano
-      </Button>
+      <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={apri}><Gift />Regala piano</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Gift className="h-5 w-5 text-violet-600" />
+              <Gift className="h-5 w-5 text-primary" />
               Regala un piano a {companyName}
             </DialogTitle>
             <DialogDescription>
@@ -648,13 +424,9 @@ function GiftPlanButton({
             </DialogDescription>
           </DialogHeader>
 
-          {/* Banner spiegazione */}
-          <div className="rounded-lg border border-violet-200 dark:border-violet-900 bg-violet-50 dark:bg-violet-950/30 p-3 space-y-1 text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-violet-900 dark:text-violet-100">
-              <Sparkles className="h-3.5 w-3.5" />
-              Cosa succede:
-            </div>
-            <ul className="text-violet-800/80 dark:text-violet-200/80 space-y-0.5 list-disc pl-5">
+          <div className="space-y-1 rounded-lg border px-3 py-2 text-xs">
+            <p className="font-semibold">Cosa succede:</p>
+            <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
               <li>Il piano scelto viene assegnato all'azienda (accesso completo)</li>
               <li>Metodo pagamento: <strong>Regalata</strong> (no Stripe)</li>
               <li>Status: <strong>Attiva</strong> (riattiva se sospesa)</li>
@@ -669,13 +441,9 @@ function GiftPlanButton({
             </div>
           ) : plans.length === 0 ? (
             // Edge case: nessun piano attivo configurato sulla piattaforma
-            <Alert variant="destructive">
-              <AlertTriangle className="h-4 w-4" />
-              <AlertDescription>
-                Nessun piano attivo configurato. Crea almeno un piano in{" "}
-                <strong>/admin/piani</strong> prima di regalare.
-              </AlertDescription>
-            </Alert>
+            <AvvisoScheda tono="errore">
+              Nessun piano attivo configurato. Crea almeno un piano in <strong>/admin/piani</strong> prima di regalare.
+            </AvvisoScheda>
           ) : (
             <div className="space-y-3">
               <div className="space-y-1.5">
@@ -700,7 +468,7 @@ function GiftPlanButton({
                   </SelectContent>
                 </Select>
                 {currentPlanName && (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Piano attuale: <strong>{currentPlanName}</strong>
                   </p>
                 )}
@@ -731,7 +499,7 @@ function GiftPlanButton({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className="h-6 text-[10px] px-2"
+                      className="h-7 px-2 text-xs"
                       onClick={() => setReason(preset)}
                     >
                       {preset}
@@ -749,12 +517,12 @@ function GiftPlanButton({
                   onChange={(e) => setExpiresAt(e.target.value)}
                   min={new Date().toLocaleDateString("en-CA")}
                 />
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Se compilata, è una nota informativa: dovrai gestire manualmente
                   la riattivazione del pagamento alla scadenza.
                 </p>
                 {expiryInvalid && (
-                  <p className="text-[11px] text-destructive flex items-center gap-1">
+                  <p className="text-xs text-destructive flex items-center gap-1">
                     <AlertTriangle className="h-3 w-3" />
                     La scadenza non può essere nel passato
                   </p>
@@ -762,23 +530,16 @@ function GiftPlanButton({
               </div>
 
               {stripeAttivo && (
-                <Alert variant="destructive">
-                  <AlertTriangle className="h-4 w-4" />
-                  <AlertDescription className="text-xs">
-                    L'azienda ha un abbonamento Stripe ancora attivo: regalando il piano Stripe
-                    continuerebbe ad addebitare. Prima annulla l'abbonamento (Stripe o «Cambia piano»).
-                  </AlertDescription>
-                </Alert>
+                <AvvisoScheda tono="errore" className="text-xs">
+                  L'azienda ha un abbonamento Stripe ancora attivo: regalando il piano Stripe
+                  continuerebbe ad addebitare. Prima annulla l'abbonamento (Stripe o «Cambia piano»).
+                </AvvisoScheda>
               )}
 
               {isCurrentlyComped && (
-                <Alert>
-                  <Sparkles className="h-4 w-4" />
-                  <AlertDescription className="text-xs">
-                    Questa azienda è <strong>già regalata</strong>. Procedendo,
-                    aggiornerai il piano e la nota di regalo.
-                  </AlertDescription>
-                </Alert>
+                <AvvisoScheda className="text-xs">
+                  Questa azienda è <strong>già regalata</strong>. Procedendo, aggiornerai il piano e la nota di regalo.
+                </AvvisoScheda>
               )}
             </div>
           )}
@@ -796,7 +557,6 @@ function GiftPlanButton({
                 expiryInvalid ||
                 giftMutation.isPending
               }
-              className="bg-violet-600 hover:bg-violet-700 text-white"
             >
               {giftMutation.isPending ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />

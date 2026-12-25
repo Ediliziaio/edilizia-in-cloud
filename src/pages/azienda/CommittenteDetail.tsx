@@ -547,6 +547,8 @@ export default function CommittenteDetail() {
   };
   const sezioniConNumeri = SEZIONI.map((s) => ({ ...s, conteggio: conteggi[s.key] }));
 
+  const domandaSilvio = `Analizza il committente ${nome}: contratti e listino, lavori in corso, rendiconti da fare, fatture da incassare e ritenute a garanzia. Cosa devo sapere?`;
+
   const menuCommittente = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -910,12 +912,19 @@ export default function CommittenteDetail() {
           iniziali={iniziali}
           coloreAvatar="bg-gradient-to-br from-slate-800 to-slate-500"
           nome={nome}
-          accantoAlNome={
-            <>
-              <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">{tr("Committente")}</Badge>
-              {menuCommittente}
-            </>
-          }
+          tipo={<Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">{tr("Committente")}</Badge>}
+          menu={menuCommittente}
+          azioniTelefono={<ChiediASilvio ask={domandaSilvio} />}
+          nuovoTelefono={(puoPreventivi || puoCreareLavori || puoModificare) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button aria-label={tr("Crea per questo committente")} /></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {puoModificare && <DropdownMenuItem onSelect={nuovoContratto}><FileSignature className="mr-2 h-3.5 w-3.5" />{tr("Nuovo contratto")}</DropdownMenuItem>}
+                {puoPreventivi && <DropdownMenuItem onSelect={nuovoPreventivo}><FilePen className="mr-2 h-3.5 w-3.5" />{tr("Nuovo preventivo")}</DropdownMenuItem>}
+                {puoCreareLavori && <DropdownMenuItem onSelect={nuovoLavoro}><ClipboardList className="mr-2 h-3.5 w-3.5" />{tr("Nuovo lavoro")}</DropdownMenuItem>}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           contatti={
             <>
               {referente && <span>{tr("Referente:")} <span className="font-medium text-foreground">{referente}</span></span>}
@@ -944,7 +953,7 @@ export default function CommittenteDetail() {
                   soloIcona
                   size="icon"
                   className="h-9 w-9"
-                  ask={`Analizza il committente ${nome}: contratti e listino, lavori in corso, rendiconti da fare, fatture da incassare e ritenute a garanzia. Cosa devo sapere?`}
+                  ask={domandaSilvio}
                 />
               </IconaScheda>
               <AzioniContattoScheda
@@ -965,7 +974,6 @@ export default function CommittenteDetail() {
 
         <AzioniContattoSchedaMobile telefono={c.phone} email={email} onEmail={apriEmail} onAppuntamento={apriAppuntamento} />
 
-        <div className="mt-1.5 flex gap-1.5 md:hidden">{pulsantiCrea}</div>
 
         <div className="mt-2 grid grid-cols-2 gap-2 md:hidden">
           {numeri.map((n) => (

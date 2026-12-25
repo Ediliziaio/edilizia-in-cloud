@@ -19,7 +19,7 @@ describe("riepilogo commesse scelto dall'azienda", () => {
   it("scarta valori sconosciuti e doppioni, al massimo quattro", () => {
     const s = sceltaDaRiga({ riquadri: ["margine", "boh", "margine", "aperte", "costi", "venduto", "in_ritardo"], grafico_serie: ["x"], grafico_vista: "numero", grafico_forma: "barre" });
     expect(s.riquadri).toEqual(["margine", "aperte", "costi", "venduto"]);
-    expect(s.graficoSerie).toEqual(["venduto", "incassato"]);
+    expect(s.graficoSerie).toEqual(SCELTA_PREDEFINITA.graficoSerie);
     expect(s).toMatchObject({ graficoVista: "numero", graficoForma: "barre" });
   });
 

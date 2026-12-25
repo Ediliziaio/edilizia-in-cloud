@@ -86,7 +86,7 @@ export function NotaRapida({ azienda, note, ultima }: {
     <div className="min-w-0 flex-1 basis-60 space-y-1.5">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="flex min-w-0 items-center gap-1.5">
-          <StickyNote aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+          <StickyNote aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-orange-700 dark:text-orange-300" />
           {ultima ? <>
             <span className="truncate" title={ultima.content}>{ultima.content}</span>
             <span className="shrink-0 text-muted-foreground">{ultima.authorName}, {format(new Date(ultima.created_at), "d MMM yyyy", { locale: it })}</span>

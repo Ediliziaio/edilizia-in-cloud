@@ -71,6 +71,7 @@ import { OrderAttachments } from "@/components/orders/OrderAttachments";
 import { PendingFilesUpload, type PendingFile } from "@/components/orders/PendingFilesUpload";
 import { useCartelleDocumenti } from "@/hooks/useCartelleDocumenti";
 import { cartellaDelFileInCoda, percorsoDocumento } from "@/lib/commesse/documentiCommessa";
+import { ambitoFileInCoda } from "@/lib/commesse/ambitoDocumento";
 import { riduciFile } from "@/lib/commesse/riduciFoto";
 import { caricaMiniatura } from "@/lib/commesse/miniatura";
 import { SalespersonSelect } from "@/components/salespeople/SalespersonSelect";
@@ -137,7 +138,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
   const { user, effectiveCompany } = useAuth();
   const { vertical } = useVertical();
   const queryClient = useQueryClient();
-  const { onlyAssignedWork: onlyAssigned, canViewCosts } = usePermissions();
+  const permessi = usePermissions();
+  const { onlyAssignedWork: onlyAssigned, canViewCosts } = permessi;
   const { canCreateOrder, isScopriPlan, currentPlan, remainingOrders } = useSubscriptionLimits();
   const track = useTrack();
 
@@ -1656,6 +1658,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               .upload(filePath, file, { contentType: file.type || undefined });
             if (uploadError) throw uploadError;
             const miniatura = await caricaMiniatura("order-attachments", filePath, file);
+            const cartellaId = cartellaDelFileInCoda(pf, cartelleDocumenti);
 
             const { error: dbError } = await supabase
               .from("order_attachments")
@@ -1667,7 +1670,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                 file_size: file.size,
                 uploaded_by: user!.id,
                 visible_to_customer: pf.visibleToCustomer,
-                folder_id: cartellaDelFileInCoda(pf, cartelleDocumenti),
+                folder_id: cartellaId,
+                access_scope: ambitoFileInCoda(pf, cartellaId, cartelleDocumenti, permessi),
                 thumb_path: miniatura,
               } as never);
             if (dbError) {

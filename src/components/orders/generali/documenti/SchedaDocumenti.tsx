@@ -370,6 +370,7 @@ function TabellaRequisiti({ righe, dove, titoloDove, generaleId, descrivi, apriV
           {dove && <div className="truncate text-[11px] text-muted-foreground md:hidden">{descrivi(c.orderId)}</div>}
           {primo && <button type="button" className="block max-w-full truncate text-left text-[11px] text-primary hover:underline md:hidden"
             onClick={() => apriOriginale(primo)}>{primo.file_name}</button>}
+          {c.scadenza && <div className="text-[11px] tabular-nums text-muted-foreground md:hidden">{t("scade il {data}", { data: data(c.scadenza) })}</div>}
         </td>,
         dove: <td className="hidden md:table-cell">{c.orderId === generaleId
           ? <span className="text-xs text-muted-foreground" title={descrivi(c.orderId)}>{t("Tutta l'operazione")}</span>
@@ -425,6 +426,7 @@ function TabellaOriginali({ righe, dove, titoloDove, generaleId, vuoto, descrivi
           </button>
           <span className="block truncate pl-6 text-[11px] text-muted-foreground md:hidden">
             {[dove ? descrivi(a.order_id) : null, nomeCartella(a)].filter(Boolean).join(" · ")}
+            <span className="sm:hidden">{(dove || nomeCartella(a)) && " · "}{data(a.created_at.slice(0, 10))}</span>
           </span>
         </td>,
         dove: <td className="hidden md:table-cell">{a.order_id === generaleId

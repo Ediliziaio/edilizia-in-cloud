@@ -1,6 +1,6 @@
 import { it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { AzioniGiornata } from "@/components/programmazione/AzioniGiornata";
+import { NumeriGiornata, PreparaGiornata } from "@/components/programmazione/AzioniGiornata";
 import {
   avvisi,
   type Giornata,
@@ -101,37 +101,22 @@ it("separa le eccezioni dalla commessa, domani è relativo alla data odierna", (
   expect(r[0].dubbi.join()).toContain("2026-12-14");
   expect(r[1].includi || r[2].includi).toBe(false);
 });
-it("conta una sola volta le persone e mantiene separate copia, voce e pubblicazione", () => {
-  const apri = vi.fn(),
-    importa = vi.fn(),
-    pubblica = vi.fn(),
-    cambiaData = vi.fn();
-  const props = {
-    g,
-    persone,
-    oggi: "2026-12-13",
-    problemi: 1,
-    modifica: true,
-    pronta: true,
-    selezione: false,
-    vista: "lavagna",
-    cambiaData,
-    apri,
-    importa,
-    settimana: vi.fn(),
-    ripeti: vi.fn(),
-    pubblica,
-  };
-  const { rerender } = render(<AzioniGiornata {...props} />);
-  expect(screen.getByText("2 su 5")).toBeTruthy();
-  fireEvent.click(screen.getByText("Copia oggi su domani"));
-  fireEvent.click(screen.getByText("Scrivi"));
-  fireEvent.click(screen.getByLabelText("Data successiva"));
-  expect(cambiaData).toHaveBeenCalledWith("2026-12-15");
-  expect(apri).toHaveBeenCalledWith("scrivi");
-  expect(importa).toHaveBeenCalledOnce();
-  expect(pubblica).not.toHaveBeenCalled();
-  rerender(<AzioniGiornata {...props} modifica={false} />);
-  expect(screen.queryByText("Pubblica")).toBeNull();
-  expect(screen.queryByText("Scrivi")).toBeNull();
+it("conta una sola volta le persone e dai numeri si arriva a chi le mette al lavoro", () => {
+  const apri = vi.fn();
+  render(<NumeriGiornata g={g} persone={persone} apri={apri} />);
+  fireEvent.click(screen.getByRole("button", { name: /^2 su 5\s*persone/ }));
+  expect(apri).toHaveBeenCalledWith("persone");
+});
+it("«Prepara la giornata» raccoglie i comandi per gruppo e spegne quelli che non si possono usare", async () => {
+  const scrivi = vi.fn(), copia = vi.fn();
+  render(<PreparaGiornata voci={[
+    { nome: "Scrivi gli appunti", gruppo: "Scrivi", icona: "span", esegui: scrivi },
+    { nome: "Copia la settimana…", gruppo: "Copia e ripeti", icona: "span", esegui: copia, spento: true },
+  ]} />);
+  fireEvent.keyDown(screen.getByRole("button", { name: /^Prepara/ }), { key: "Enter" });
+  expect(await screen.findByRole("menuitem", { name: "Copia la settimana…" })).toHaveAttribute("aria-disabled", "true");
+  expect(screen.getByText("Copia e ripeti")).toBeTruthy();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Scrivi gli appunti" }));
+  expect(scrivi).toHaveBeenCalledOnce();
+  expect(copia).not.toHaveBeenCalled();
 });

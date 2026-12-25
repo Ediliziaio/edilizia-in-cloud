@@ -216,7 +216,7 @@ export function CalendarTeamWeekView({
       </div>
       {visible.length ? (
         <div className="max-h-[65vh] overflow-auto">
-          <table className="w-full min-w-[1000px] table-fixed text-left text-xs">
+          <table className="tabella-libera w-full min-w-[1140px] table-fixed text-left text-xs">
             <caption className="sr-only">
               {t("Lavorazioni assegnate alle risorse, giorno per giorno")}
             </caption>

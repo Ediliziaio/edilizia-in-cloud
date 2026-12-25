@@ -10,6 +10,8 @@ import { AlertTriangle, CalendarClock, CalendarX2, ChevronLeft, ChevronRight, Lo
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
 import { cn } from "@/lib/utils";
 import { CasellaMese } from "./CasellaMese";
 import { IncassoPiuMesiDialog } from "./IncassoPiuMesiDialog";
@@ -106,7 +108,7 @@ export function RegistroPagamenti<T extends ContrattoRiga>({ contratti, incassi,
   if (isLoading) return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>;
   if (isError) return (
     <div className="flex flex-col items-center gap-3 rounded-xl border py-14 text-center">
-      <AlertTriangle className="h-9 w-9 text-amber-500/60" />
+      <AlertTriangle className="h-9 w-9 text-orange-500/60" />
       <p className="text-sm text-muted-foreground">Non riesco a leggere contratti e incassi.</p>
       <Button variant="outline" size="sm" onClick={onRiprova}>Riprova</Button>
     </div>
@@ -115,14 +117,14 @@ export function RegistroPagamenti<T extends ContrattoRiga>({ contratti, incassi,
     <div className="flex flex-col items-center gap-3 rounded-xl border px-4 py-14 text-center">
       <Users className="h-9 w-9 text-muted-foreground/40" />
       <p className="max-w-md text-sm text-muted-foreground">Ancora nessun contratto. Nascono da un'opportunità vinta nel CRM, oppure li crei da qui.</p>
-      <Button onClick={onNuovo} className="gap-2"><Plus className="h-4 w-4" /> Nuovo contratto</Button>
+      <Button variant="outline" size="sm" onClick={onNuovo}><Plus className="h-4 w-4" /> Nuovo contratto</Button>
     </div>
   );
 
   const gg = (n: number) => `${n} ${n === 1 ? "giorno" : "giorni"}`;
   const parole = (p: Promessa) => `${p.mancata ? "promesso il" : "paga il"} ${giornoMese(p.data)}`;
   const tinta = (p: Promessa) => (p.mancata ? "font-semibold text-red-700 dark:text-red-300" : "font-medium text-primary");
-  const tintaScadenza = (giorni: number) => cn("font-medium", giorni < 0 ? "text-red-700 dark:text-red-300" : "text-amber-700 dark:text-amber-400");
+  const tintaScadenza = (giorni: number) => cn("font-medium", giorni < 0 ? "text-red-700 dark:text-red-300" : "text-orange-700 dark:text-orange-300");
   const daReg = (n: number) => `${n} ${n === 1 ? "mese" : "mesi"} da registrare`;
   const serviziDi = (c: ClienteRegistro<T>) => [...new Set(c.righe.map((r) => r.product_line_id))].map((id) => perServizio.get(id));
   const casella = (c: ClienteRegistro<T>, k: (typeof righe)[number]["caselle"][number]) => (
@@ -131,38 +133,38 @@ export function RegistroPagamenti<T extends ContrattoRiga>({ contratti, incassi,
 
   return (
     <div className="space-y-3">
-      {nonAggiornato && <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-lg bg-amber-100 px-3 py-1.5 text-sm text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">Non riesco ad aggiornare: questi numeri possono essere vecchi. <button type="button" className="font-medium underline" onClick={onRiprova}>Riprova</button></p>}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex w-full gap-1 overflow-x-auto sm:w-auto">
-          {([["tutti", "Tutti"], ["debito", "Da incassare"], ["sollecitare", "Da sollecitare"], ["mancanti", "Da registrare"], ["scadenza", "In scadenza"], ["fermi", "Fermi"]] as const)
-            // Le scadenze si propongono solo quando ce n'è una.
-            .filter(([v]) => v !== "scadenza" || filtro === v || visibili.some((c) => passa(c, v))).map(([v, l]) => (
-            <button key={v} type="button" aria-pressed={filtro === v} title={v === "sollecitare" ? "Promessa non mantenuta, o in ritardo e non sentiti da almeno 7 giorni" : v === "scadenza" ? "Contratti che scadono entro 30 giorni o già scaduti" : undefined} onClick={() => setFiltro(v)}
-              className={cn("shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors sm:px-3 sm:text-sm", v === "fermi" && filtro !== v && "max-sm:hidden", filtro === v ? "border-primary/30 bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:text-foreground")}>
-              {l} <span className="tabular-nums opacity-70">{visibili.filter((c) => passa(c, v)).length}</span>
-            </button>
-          ))}
+      {nonAggiornato && <p role="status" className="flex flex-wrap items-center gap-x-2 rounded-lg border border-orange-200 bg-orange-50 px-3 py-1.5 text-sm text-orange-800 dark:border-orange-900 dark:bg-orange-500/20 dark:text-orange-200">Non riesco ad aggiornare: questi numeri possono essere vecchi. <button type="button" className="font-medium underline" onClick={onRiprova}>Riprova</button></p>}
+      <BarraElenco label="Ricerca e filtri" classeFiltri="max-sm:flex-wrap">
+        <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
+          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca cliente…" aria-label="Cerca cliente, servizio o commerciale" className="h-8 pl-8 text-xs" />
         </div>
-        <div className="flex w-full gap-2 xl:ml-auto xl:w-auto">
-        <div className="relative min-w-0 flex-1 xl:w-36 xl:flex-none min-[1400px]:w-60">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={cerca} onChange={(e) => setCerca(e.target.value)} placeholder="Cerca cliente…" aria-label="Cerca cliente, servizio o commerciale" className="h-8 pl-8" />
-        </div>
+        <Select value={filtro} onValueChange={(v) => setFiltro(v as Filtro)}>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:flex-1")} aria-label="Situazione del cliente"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {([["tutti", "Tutti"], ["debito", "Da incassare"], ["sollecitare", "Da sollecitare"], ["mancanti", "Da registrare"], ["scadenza", "In scadenza"], ["fermi", "Fermi"]] as const)
+              // Le scadenze si propongono solo quando ce n'è una.
+              .filter(([v]) => v !== "scadenza" || filtro === v || visibili.some((c) => passa(c, v))).map(([v, l]) => (
+              <SelectItem key={v} value={v} title={v === "sollecitare" ? "Promessa non mantenuta, o in ritardo e non sentiti da almeno 7 giorni" : v === "scadenza" ? "Contratti che scadono entro 30 giorni o già scaduti" : undefined}>
+                {l} ({visibili.filter((c) => passa(c, v)).length})
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Select value={servizio} onValueChange={setServizio}>
-          <SelectTrigger className="h-8 w-36 sm:w-44 xl:w-40 min-[1400px]:w-44" aria-label="Servizio"><SelectValue /></SelectTrigger>
+          <SelectTrigger className={cn(TENDINA_STATO_BARRA, "max-sm:w-auto max-sm:flex-1")} aria-label="Servizio"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="tutti">Tutti i servizi</SelectItem>
             {servizi.map((s) => <SelectItem key={s.id} value={s.id}>{s.nome}</SelectItem>)}
           </SelectContent>
         </Select>
-        </div>
-      </div>
+      </BarraElenco>
 
       {righe.length === 0 ? (
         <p className="rounded-xl border py-12 text-center text-sm text-muted-foreground">{filtro === "debito" && !cerca && servizio === "tutti" ? "Hanno pagato tutti: niente da incassare." : filtro === "mancanti" && !cerca && servizio === "tutti" ? "Tutti i mesi sono registrati." : filtro === "sollecitare" && !cerca && servizio === "tutti" ? "Oggi non c'è nessuno da sollecitare." : filtro === "scadenza" && !cerca && servizio === "tutti" ? "Nessun contratto in scadenza." : "Nessun cliente corrisponde ai filtri."}</p>
       ) : <>
         {/* Da telefono: una riga per cliente; i mesi e il pagamento stanno nella scheda. */}
-        <ul className="divide-y rounded-xl border bg-card lg:hidden">
+        <ul className="divide-y rounded-xl border bg-card md:hidden">
           {righe.map(({ c, caselle }) => (
             <li key={c.id}>
               <button type="button" onClick={() => setApertoId(c.id)} className={cn("flex w-full items-center gap-3 px-3 py-2.5 text-left", c.attivi === 0 && c.conto.daIncassare === 0 && "opacity-60")}>
@@ -191,7 +193,7 @@ export function RegistroPagamenti<T extends ContrattoRiga>({ contratti, incassi,
           ))}
         </ul>
 
-        <div className="hidden overflow-x-auto rounded-xl border bg-card lg:block">
+        <div className="hidden overflow-x-auto rounded-xl border bg-card md:block">
           <table className="w-full min-w-[46rem] xl:min-w-[58rem] table-fixed border-separate border-spacing-0">
             <colgroup><col className="w-56 xl:w-80" />{mesi.map((m) => <col key={m} />)}<col className="w-32 xl:w-48 min-[1400px]:w-60" /></colgroup>
             <thead>

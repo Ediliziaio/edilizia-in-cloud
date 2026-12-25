@@ -5,22 +5,7 @@ import { useForm } from "react-hook-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import {
-  Building2,
-  ArrowLeft,
-  Loader2,
-  Eye,
-  EyeOff,
-  Copy,
-  ListChecks,
-  Receipt,
-  MapPin,
-  UserCog,
-  HandCoins,
-  CreditCard,
-  Info,
-  Mail,
-} from "lucide-react";
+import { Building2, ArrowLeft, Loader2, Eye, EyeOff, Copy, ListChecks, Receipt, MapPin, UserCog, HandCoins, CreditCard, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -29,46 +14,18 @@ import { Label } from "@/components/ui/label";
 import { CampoIndirizzo } from "@/components/shared/CampoIndirizzo";
 import { riempiCampi } from "@/lib/indirizzi/ricercaIndirizzi";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Form,
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { getOrderStatusTemplate } from "@/lib/orderStatusTemplates";
 import { sectors } from "@/lib/companyUtils";
 import type { CompanySector } from "@/types/auth";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
 import { AccessDenied } from "@/components/admin/AccessDenied";
-import { cn } from "@/lib/utils";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { testoGrezzoErrore } from "@/lib/messaggioErrore";
 
 /* -------------------------------------------------------------------------- */
@@ -166,6 +123,15 @@ const welcomeEmailMessages: Record<AdminCredentials["welcomeEmailStatus"], strin
   skipped: "Invio dell’email di benvenuto disattivato. Puoi comunicare tu le credenziali.",
   failed: "Invio dell’email di benvenuto non riuscito. Puoi comunicare tu le credenziali.",
 };
+
+function TitoloSezione({ icon: Icon, title, optional }: { icon: typeof Building2; title: string; optional?: boolean }) {
+  return (
+    <h2 className="flex items-center gap-2 text-sm font-semibold">
+      <Icon className="h-4 w-4 text-muted-foreground" />{title}
+      {optional && <span className="text-xs font-normal text-muted-foreground">opzionale</span>}
+    </h2>
+  );
+}
 
 export default function CreateCompany() {
   const navigate = useNavigate();
@@ -461,68 +427,16 @@ export default function CreateCompany() {
   /*  Render                                                              */
   /* -------------------------------------------------------------------- */
 
-  const SectionHeader = ({
-    icon: Icon,
-    title,
-    optional,
-  }: {
-    icon: typeof Building2;
-    title: string;
-    optional?: boolean;
-  }) => (
-    <div className="flex items-center gap-2 pb-1">
-      <Icon className="h-4 w-4 text-muted-foreground" />
-      <h3 className="font-medium text-sm uppercase tracking-wide text-muted-foreground">
-        {title}
-      </h3>
-      {optional && (
-        <Badge variant="outline" className="text-[10px] font-normal h-5">
-          opzionale
-        </Badge>
-      )}
-    </div>
-  );
-
   return (
-    <div className="space-y-6">
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => navigate("/admin/aziende")}
-          disabled={isSubmitting}
-          aria-label="Torna alla lista aziende"
-        >
-          <ArrowLeft className="h-5 w-5" />
-        </Button>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold truncate">Nuova Azienda</h1>
-          <p className="text-muted-foreground text-sm">
-            Crea l'azienda, l'admin, gli stati ordine e collega piano e referrer.
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        {/* ── Form ───────────────────────────────────────────────────── */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
-              Dati Azienda
-            </CardTitle>
-            <CardDescription>
-              Tutti i campi richiesti sono contrassegnati. Gli altri sono opzionali.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+    <PaginaAzienda titolo="Nuova Azienda" icona={Building2}
+      azioni={<Button variant="ghost" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/aziende")} disabled={isSubmitting} aria-label="Torna alla lista aziende"><ArrowLeft />Aziende</Button>}>
+      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px] xl:grid-cols-[minmax(0,1fr)_360px]">
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8" noValidate>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-3 [&_label]:text-xs" noValidate>
                 {/* Informazioni base */}
-                <section className="space-y-4">
-                  <SectionHeader icon={Building2} title="Informazioni Azienda" />
-
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={Building2} title="Informazioni Azienda" />
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   <FormField
                     control={form.control}
                     name="companyName"
@@ -595,15 +509,16 @@ export default function CreateCompany() {
                       </FormItem>
                     )}
                   />
-                </section>
+                  </div>
+                </CardContent></Card>
 
                 {/* Piano & Referrer */}
-                <section className="space-y-4">
-                  <SectionHeader icon={CreditCard} title="Piano & Referrer" optional />
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={CreditCard} title="Piano & Referrer" optional />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Piano</label>
+                      <label className="font-medium">Piano</label>
                       <Select value={selectedPlanId} onValueChange={setSelectedPlanId}>
                         <SelectTrigger>
                           <SelectValue placeholder="Senza piano · prova di 14 giorni" />
@@ -631,7 +546,7 @@ export default function CreateCompany() {
                     </div>
 
                     <div className="space-y-2">
-                      <label className="text-sm font-medium">Referrer</label>
+                      <label className="font-medium">Referrer</label>
                       <Select value={selectedReferrerId} onValueChange={setSelectedReferrerId}>
                         <SelectTrigger>
                           <SelectValue placeholder="Nessun referrer" />
@@ -650,12 +565,12 @@ export default function CreateCompany() {
                       </p>
                     </div>
                   </div>
-                </section>
+                </CardContent></Card>
 
                 {/* Dati fiscali */}
-                <section className="space-y-4">
-                  <SectionHeader icon={Receipt} title="Dati Fiscali" optional />
-
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={Receipt} title="Dati Fiscali" optional />
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   <FormField
                     control={form.control}
                     name="businessName"
@@ -670,7 +585,6 @@ export default function CreateCompany() {
                     )}
                   />
 
-                  <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="vatNumber"
@@ -705,9 +619,6 @@ export default function CreateCompany() {
                         </FormItem>
                       )}
                     />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="pec"
@@ -745,9 +656,6 @@ export default function CreateCompany() {
                         </FormItem>
                       )}
                     />
-                  </div>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
                     <FormField
                       control={form.control}
                       name="phone"
@@ -786,17 +694,17 @@ export default function CreateCompany() {
                       )}
                     />
                   </div>
-                </section>
+                </CardContent></Card>
 
                 {/* Sede legale */}
-                <section className="space-y-4">
-                  <SectionHeader icon={MapPin} title="Sede Legale" optional />
-
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={MapPin} title="Sede Legale" optional />
+                  <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_7rem]">
                   <FormField
                     control={form.control}
                     name="legalAddress"
                     render={({ field }) => (
-                      <FormItem>
+                      <FormItem className="sm:col-span-3 xl:col-span-1">
                         <FormLabel>Indirizzo</FormLabel>
                         <FormControl>
                           <CampoIndirizzo
@@ -813,7 +721,6 @@ export default function CreateCompany() {
                       </FormItem>
                     )}
                   />
-                  <div className="grid gap-4 sm:grid-cols-3">
                     <FormField
                       control={form.control}
                       name="legalCity"
@@ -875,12 +782,12 @@ export default function CreateCompany() {
                       )}
                     />
                   </div>
-                </section>
+                </CardContent></Card>
 
                 {/* Sede operativa */}
-                <section className="space-y-4">
+                <Card><CardContent className="space-y-3 p-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <SectionHeader icon={MapPin} title="Sede Operativa" optional />
+                    <TitoloSezione icon={MapPin} title="Sede Operativa" optional />
                     <div className="flex items-center gap-2">
                       <Checkbox
                         id="sameAsLegal"
@@ -896,12 +803,12 @@ export default function CreateCompany() {
                     </div>
                   </div>
                   {!sameAsLegal && (
-                    <>
+                    <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_6rem_7rem]">
                       <FormField
                         control={form.control}
                         name="operationalAddress"
                         render={({ field }) => (
-                          <FormItem>
+                          <FormItem className="sm:col-span-3 xl:col-span-1">
                             <FormLabel>Indirizzo</FormLabel>
                             <FormControl>
                               <CampoIndirizzo
@@ -918,7 +825,6 @@ export default function CreateCompany() {
                           </FormItem>
                         )}
                       />
-                      <div className="grid gap-4 sm:grid-cols-3">
                         <FormField
                           control={form.control}
                           name="operationalCity"
@@ -975,23 +881,14 @@ export default function CreateCompany() {
                             </FormItem>
                           )}
                         />
-                      </div>
-                    </>
+                    </div>
                   )}
-                </section>
+                </CardContent></Card>
 
                 {/* Admin */}
-                <section className="space-y-4">
-                  <SectionHeader icon={UserCog} title="Amministratore Azienda" />
-
-                  <Alert className="bg-muted/50">
-                    <Info className="h-4 w-4" />
-                    <AlertDescription className="text-xs">
-                      La password viene generata quando crei l’azienda. Puoi copiarla dalla conferma.
-                    </AlertDescription>
-                  </Alert>
-
-                  <div className="grid gap-4 sm:grid-cols-2">
+                <Card><CardContent className="space-y-3 p-3">
+                  <TitoloSezione icon={UserCog} title="Amministratore Azienda" />
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <FormField
                       control={form.control}
                       name="adminFirstName"
@@ -1022,7 +919,6 @@ export default function CreateCompany() {
                         </FormItem>
                       )}
                     />
-                  </div>
                   <FormField
                     control={form.control}
                     name="adminEmail"
@@ -1044,9 +940,12 @@ export default function CreateCompany() {
                       </FormItem>
                     )}
                   />
-                </section>
+                  </div>
+                  <p className="text-xs text-muted-foreground">La password viene generata quando crei l’azienda. Puoi copiarla dalla conferma.</p>
+                </CardContent></Card>
 
-                <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end pt-2 border-t">
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-end">
+                  <p className="text-xs text-muted-foreground sm:mr-auto">I campi con <span className="text-destructive">*</span> sono obbligatori.</p>
                   <Button
                     type="button"
                     variant="outline"
@@ -1067,19 +966,12 @@ export default function CreateCompany() {
                 </div>
               </form>
             </Form>
-          </CardContent>
-        </Card>
 
         {/* ── Preview & Recap ────────────────────────────────────────── */}
-        <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
+        <div className="space-y-3 lg:sticky lg:top-3">
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <HandCoins className="h-4 w-4" />
-                Cosa succederà
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="text-sm space-y-2 text-muted-foreground">
+            <CardContent className="space-y-2 p-3 text-sm text-muted-foreground">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground"><HandCoins className="h-4 w-4 text-muted-foreground" />Cosa succederà</h2>
               <ul className="list-disc list-inside space-y-1">
                 <li>Creazione record azienda + dati fiscali</li>
                 <li>Creazione utente admin (email confermata)</li>
@@ -1103,13 +995,8 @@ export default function CreateCompany() {
           {/* Le email che partono davvero (vedi create-company e system-emails-tick):
               prima partiva anche una «copia dei termini accettati» falsa. */}
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Mail className="h-4 w-4" />
-                Email al cliente
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
+            <CardContent className="space-y-2 p-3 text-sm">
+              <h2 className="flex items-center gap-2 text-sm font-semibold"><Mail className="h-4 w-4 text-muted-foreground" />Email al cliente</h2>
               <label className="flex items-start gap-2.5 cursor-pointer">
                 <Checkbox checked={inviaBenvenuto} onCheckedChange={(v) => setInviaBenvenuto(v === true)} className="mt-0.5" />
                 <span>
@@ -1119,55 +1006,32 @@ export default function CreateCompany() {
                   </span>
                 </span>
               </label>
-              <div className="rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">Dopo 48 ore</span>, solo se non ha ancora creato il primo cantiere:
                 «Manca poco per partire», una volta sola. Nessun'altra email parte dalla creazione.
-              </div>
+              </p>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ListChecks className="h-4 w-4" />
-                Anteprima Stati Ordine
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {statusTemplate.length > 0
-                  ? `${statusTemplate.length} stati per «${watchedSector}»`
-                  : "Seleziona un settore"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+            <CardContent className="p-3">
+              <h2 className="flex items-center gap-2 text-sm font-semibold">
+                <ListChecks className="h-4 w-4 text-muted-foreground" />Anteprima Stati Ordine
+                {statusTemplate.length > 0 && <span className="text-xs font-normal text-muted-foreground">{statusTemplate.length} stati per «{watchedSector}»</span>}
+              </h2>
               {statusTemplate.length > 0 ? (
-                <div className="space-y-2">
+                <ol className="mt-1 divide-y">
                   {statusTemplate.map((status, index) => (
-                    <div
-                      key={status.name}
-                      className={cn(
-                        "flex items-center gap-3 p-2.5 rounded-lg border bg-card",
-                        status.is_support_phase && "border-dashed",
-                      )}
-                    >
-                      <div
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-white text-xs font-medium shrink-0"
-                        style={{ backgroundColor: status.color }}
-                      >
-                        {index + 1}
-                      </div>
-                      <span className="font-medium text-sm truncate flex-1">{status.name}</span>
-                      {status.is_support_phase && (
-                        <Badge variant="outline" className="text-[10px] font-normal h-5 shrink-0">
-                          supporto
-                        </Badge>
-                      )}
-                    </div>
+                    <li key={status.name} className="flex items-center gap-2 py-1.5 text-sm">
+                      <span className="w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{index + 1}</span>
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: status.color }} aria-hidden="true" />
+                      <span className="min-w-0 flex-1 truncate">{status.name}</span>
+                      {status.is_support_phase && <span className="shrink-0 text-xs text-muted-foreground">supporto</span>}
+                    </li>
                   ))}
-                </div>
+                </ol>
               ) : (
-                <div className="text-center py-6 text-muted-foreground text-sm">
-                  Seleziona un settore per vedere gli stati ordine predefiniti.
-                </div>
+                <p className="mt-1 text-sm text-muted-foreground">Seleziona un settore per vedere gli stati ordine predefiniti.</p>
               )}
             </CardContent>
           </Card>
@@ -1226,6 +1090,6 @@ export default function CreateCompany() {
           </DialogContent>
         )}
       </Dialog>
-    </div>
+    </PaginaAzienda>
   );
 }

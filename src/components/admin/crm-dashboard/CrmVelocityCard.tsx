@@ -9,10 +9,11 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { leggiTutteLeRighe } from "@/lib/impostazioni/usoTag";
-import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Layers, Loader2 } from "lucide-react";
+import { Layers } from "lucide-react";
+import { Riquadro } from "./Riquadro";
 
 const GIORNO = 86_400_000;
 
@@ -78,56 +79,41 @@ export function CrmVelocityCard({ companyId }: { companyId: string }) {
   const vuote = opzioni.filter((o) => o.n === 0);
 
   return (
-    <Card>
-      <CardContent className="p-4 sm:p-5">
-        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold">
-          <Layers className="h-4 w-4" aria-hidden="true" /> Stadi della pipeline
-          {sel && (
-            <Select value={sel} onValueChange={setScelta}>
-              <SelectTrigger className="ml-auto h-8 w-auto max-w-full gap-1 text-xs font-normal" aria-label="Pipeline"><SelectValue /></SelectTrigger>
-              <SelectContent>{[...usate, ...vuote].map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} · {p.n}</SelectItem>)}</SelectContent>
-            </Select>
-          )}
-        </div>
-        {q.isLoading ? (
-          <div role="status" className="flex items-center justify-center py-8 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" aria-label="Carico gli stadi" /></div>
-        ) : q.isError ? (
-          <div role="alert" className="py-6 text-center text-sm text-muted-foreground">
-            Non riesco a leggere gli stadi. <Button variant="outline" size="sm" className="ml-2" onClick={() => q.refetch()}>Riprova</Button>
-          </div>
-        ) : righe.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nessuno stadio in questa pipeline.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-[13px]">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="pb-2 font-medium">Stadio</th>
-                  <th className="w-[34%] pb-2 font-medium">Aperte</th>
-                  <th className="pb-2 pl-3 text-right font-medium">Ferme</th>
-                  <th className="pb-2 pl-3 text-right font-medium">Giorni medi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {righe.map((r) => (
-                  <tr key={r.id} className={"border-b last:border-0" + (r.n === 0 ? " text-muted-foreground" : "")}>
-                    <td className="py-1.5 pr-3">{r.nome}</td>
-                    <td className="py-1.5">
-                      <span className="flex items-center gap-2">
-                        <span className="w-7 shrink-0 text-right font-medium tabular-nums">{r.n}</span>
-                        {r.n > 0 && <span className="h-2 rounded-sm bg-primary" style={{ width: `${Math.max(2, (r.n / massimo) * 80)}%` }} />}
-                      </span>
-                    </td>
-                    <td className={"py-1.5 pl-3 text-right tabular-nums" + (r.ferme ? " font-semibold text-orange-700 dark:text-orange-400" : "")} title={r.soglia ? `Ferme da più di ${r.soglia} giorni` : undefined}>{r.ferme || "—"}</td>
-                    <td className="py-1.5 pl-3 text-right tabular-nums">{r.giorni == null ? "—" : Math.round(r.giorni)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="pt-2 text-xs text-muted-foreground">{aperte} trattative aperte, oggi. «Ferme»: oltre la soglia dello stadio. I giorni medi contano tutto lo storico.</p>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <Riquadro titolo="Stadi della pipeline" icona={Layers} tabella inAttesa={q.isLoading}
+      errore={q.isError && <>Non riesco a leggere gli stadi. <Button variant="outline" size="sm" className="ml-2" onClick={() => q.refetch()}>Riprova</Button></>}
+      vuoto={righe.length === 0 && "Nessuno stadio in questa pipeline."}
+      destra={sel && (
+        <Select value={sel} onValueChange={setScelta}>
+          <SelectTrigger className="h-8 w-auto max-w-full gap-1 text-xs" aria-label="Pipeline"><SelectValue /></SelectTrigger>
+          <SelectContent>{[...usate, ...vuote].map((p) => <SelectItem key={p.id} value={p.id}>{p.nome} · {p.n}</SelectItem>)}</SelectContent>
+        </Select>
+      )}
+      piede={<>{aperte} trattative aperte, oggi. «Ferme»: oltre la soglia dello stadio. I giorni medi contano tutto lo storico.</>}>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Stadio</TableHead>
+            <TableHead className="w-[34%]">Aperte</TableHead>
+            <TableHead className="text-right">Ferme</TableHead>
+            <TableHead className="text-right">Giorni medi</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {righe.map((r) => (
+            <TableRow key={r.id} className={r.n === 0 ? "text-muted-foreground" : undefined}>
+              <TableCell>{r.nome}</TableCell>
+              <TableCell>
+                <span className="flex items-center gap-2">
+                  <span className="w-7 shrink-0 text-right font-medium tabular-nums">{r.n}</span>
+                  {r.n > 0 && <span className="h-1.5 rounded-sm bg-primary" style={{ width: `${Math.max(2, (r.n / massimo) * 80)}%` }} />}
+                </span>
+              </TableCell>
+              <TableCell className={"text-right tabular-nums" + (r.ferme ? " font-semibold text-orange-700 dark:text-orange-300" : "")} title={r.soglia ? `Ferme da più di ${r.soglia} giorni` : undefined}>{r.ferme || "—"}</TableCell>
+              <TableCell className="text-right tabular-nums">{r.giorni == null ? "—" : Math.round(r.giorni)}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Riquadro>
   );
 }

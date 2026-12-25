@@ -2,29 +2,32 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  AlertCircle, Ban, Building2, Calculator, ChevronRight, Clock, KeyRound,
-  MoreHorizontal, Pencil, Play, RefreshCw, Search, Users, X,
-} from "lucide-react";
+import { Ban, Building2, Calculator, KeyRound, MoreHorizontal, Pencil, Play, Users, X } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessControlDialog } from "@/components/admin/AccessControlDialog";
 import { AccessDenied } from "@/components/admin/AccessDenied";
 import { CommercialistiAnalytics } from "@/components/admin/commercialisti/CommercialistiAnalytics";
+import { ElencoTabella, type ColonnaElenco } from "@/components/admin/ai-shared/ElencoTabella";
+import { Avviso, Riquadro, Stato } from "@/components/admin/ai-shared/Pezzi";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { CampoRicerca, FILTRI_A_CAPO } from "@/components/admin/CampoRicerca";
+import { DettaglioRiga, SCHEDA_ELENCO } from "@/components/admin/DettaglioRiga";
 import { EditEntityDialog } from "@/components/admin/EditEntityDialog";
-import { IntestazioneArea } from "@/components/admin/fatturato/AreaUI";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
 import { LastAccessBadge } from "@/components/admin/LastAccessBadge";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import type { TonoNumero } from "@/components/admin/NumeriPagina";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO, TENDINA_STATO_BARRA } from "@/components/orders/TestataScheda";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import {
   AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { latestActivity, useAdminActivity, type ActivityEntry } from "@/hooks/useAdminActivity";
@@ -47,6 +50,7 @@ const MEMBRO_LABEL: Record<string, string> = { active: "Attivo", invited: "Invit
 const RUOLO_LABEL: Record<string, string> = {
   owner: "Titolare", admin: "Amministratore", collaborator: "Collaboratore", viewer: "Solo lettura",
 };
+const TONO_STATO: Record<string, TonoNumero> = { active: "buono", invited: "attenzione", pending_contract: "attenzione", suspended: "critico", archived: "spento" };
 const MODALITA_LABEL = new Map<string, string>(ACCESS_MODE_OPTIONS.map(m => [m.value, m.label]));
 const FILTRI_STUDIO = [["active", "Attivi"], ["pending_contract", "Contratto in attesa"], ["suspended", "Sospesi"], ["archived", "Archiviati"]];
 const FILTRI_DELEGA = [["active", "Attive"], ["invited", "Inviti in attesa"], ["suspended", "Sospese"], ["none", "Senza deleghe"]];
@@ -144,12 +148,12 @@ function senzaAccessiRecenti(attivita: ActivityEntry | undefined, now: number) {
   return ultima ? Date.parse(ultima) <= now - 30 * GIORNO_MS : !!attivita.created_at;
 }
 
-function Filtro({ label, value, options, onChange }: {
-  label: string; value: string; options: string[][]; onChange: (value: string) => void;
+function Filtro({ label, value, options, onChange, disabled, suggerimento }: {
+  label: string; value: string; options: string[][]; onChange: (value: string) => void; disabled?: boolean; suggerimento?: string;
 }) {
   return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="h-9 min-w-0" aria-label={label}><SelectValue /></SelectTrigger>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
+      <SelectTrigger className={TENDINA_STATO_BARRA} aria-label={label} title={suggerimento}><SelectValue /></SelectTrigger>
       <SelectContent>
         {options.map(([id, text]) => <SelectItem key={id} value={id}>{text}</SelectItem>)}
       </SelectContent>
@@ -157,7 +161,18 @@ function Filtro({ label, value, options, onChange }: {
   );
 }
 
-const COLONNE_STUDIO = "grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(6.5rem,.65fr)] xl:grid-cols-[minmax(0,1.65fr)_minmax(6.5rem,.65fr)_minmax(8rem,.8fr)_minmax(8.25rem,.75fr)]";
+const COLONNE_DELEGHE: ColonnaElenco<Delega>[] = [
+  { titolo: "Azienda", cella: (d) => <Link to={`/admin/aziende/${d.company_id}`} className="font-medium hover:underline">{d.company_name ?? "Azienda"}</Link> },
+  { titolo: "Accesso", cella: (d) => MODALITA_LABEL.get(d.access_mode) ?? d.access_mode },
+  { titolo: "Stato azienda", cella: (d) => companyStatusLabelIt(d.company_status) },
+  { titolo: "Delega", telefono: "destra", cella: (d) => <Stato tono={TONO_STATO[d.status]}>{DELEGA_LABEL[d.status] ?? d.status}</Stato> },
+];
+const COLONNE_MEMBRI: ColonnaElenco<Membro>[] = [
+  { titolo: "Nome", cella: (m) => m.name ?? m.email ?? "Membro" },
+  { titolo: "Ruolo", cella: (m) => RUOLO_LABEL[m.role] ?? m.role },
+  { titolo: "Email", telefono: "intera", cella: (m) => (m.name && m.email) || "—" },
+  { titolo: "Stato", telefono: "destra", cella: (m) => <Stato tono={TONO_STATO[m.status]}>{MEMBRO_LABEL[m.status] ?? m.status}</Stato> },
+];
 
 function DatiStudio({ studio }: { studio: Studio }) {
   const dati = [
@@ -176,8 +191,8 @@ function DatiStudio({ studio }: { studio: Studio }) {
   );
 
   return (
-    <div className="space-y-3 border-t bg-muted/25 p-3 sm:p-4">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-card px-3 py-3 sm:grid-cols-3 lg:grid-cols-4">
+    <DettaglioRiga>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border bg-card p-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
         {dati.map(([label, value]) => (
           <div key={label} className="min-w-0">
             <dt className="text-xs text-muted-foreground">{label}</dt>
@@ -185,65 +200,20 @@ function DatiStudio({ studio }: { studio: Studio }) {
           </div>
         ))}
       </dl>
-      <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-        <section className="min-w-0 rounded-lg border bg-card" aria-label="Deleghe aziendali">
-          <h3 className="flex items-center gap-2 border-b px-3 py-2.5 text-sm font-semibold">
-            <Building2 className="size-4 text-muted-foreground" aria-hidden="true" /> Deleghe aziendali
-            <span className="text-xs font-normal text-muted-foreground">{deleghe.length}</span>
-          </h3>
-          {!deleghe.length ? <p className="px-3 py-4 text-sm text-muted-foreground">
-            L’azienda può invitare lo studio da Impostazioni → Persone e accessi → Commercialista.
-          </p> : (
-            <ul className="divide-y">
-              {deleghe.map(delega => (
-                <li key={delega.id}>
-                  <Link to={`/admin/aziende/${delega.company_id}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2.5 hover:bg-muted/50">
-                    <div className="min-w-0">
-                      <p className="break-words text-sm font-medium">{delega.company_name ?? "Azienda"}</p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {MODALITA_LABEL.get(delega.access_mode) ?? delega.access_mode} · Stato azienda {companyStatusLabelIt(delega.company_status)}
-                      </p>
-                    </div>
-                    <span className="flex shrink-0 items-center gap-1.5">
-                      <Badge variant={delega.status === "active" ? "secondary" : "outline"}
-                        className={delega.status === "invited" ? "text-amber-700 dark:text-amber-400" : undefined}>
-                        {DELEGA_LABEL[delega.status] ?? delega.status}
-                      </Badge>
-                      <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+      <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <section className="min-w-0" aria-label="Deleghe aziendali">
+          <Riquadro titolo={`Deleghe aziendali (${deleghe.length})`} icona={Building2} pieno
+            nota={!deleghe.length && "L’azienda può invitare lo studio da Impostazioni → Persone e accessi → Commercialista."}>
+            {deleghe.length > 0 && <ElencoTabella nome="Deleghe aziendali" colonne={COLONNE_DELEGHE} righe={deleghe} chiave={(d) => d.id} />}
+          </Riquadro>
         </section>
-
-        <section className="min-w-0 rounded-lg border bg-card" aria-label="Membri dello studio">
-          <h3 className="flex items-center gap-2 border-b px-3 py-2.5 text-sm font-semibold">
-            <Users className="size-4 text-muted-foreground" aria-hidden="true" /> Membri dello studio
-            <span className="text-xs font-normal text-muted-foreground">{studio.members.length}</span>
-          </h3>
-          {!studio.members.length ? <p className="px-3 py-4 text-sm text-muted-foreground">Nessun membro associato.</p> : (
-            <ul className="divide-y">
-              {studio.members.map(membro => (
-                <li key={membro.user_id} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                  <div className="min-w-0 break-words">
-                    <p className="text-sm font-medium">{membro.name ?? membro.email ?? "Membro"}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {RUOLO_LABEL[membro.role] ?? membro.role}{membro.name && membro.email ? ` · ${membro.email}` : ""}
-                    </p>
-                  </div>
-                  <Badge variant={membro.status === "active" ? "secondary" : "outline"} className="shrink-0">
-                    {MEMBRO_LABEL[membro.status] ?? membro.status}
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
+        <section className="min-w-0" aria-label="Membri dello studio">
+          <Riquadro titolo={`Membri dello studio (${studio.members.length})`} icona={Users} pieno nota={!studio.members.length && "Nessun membro associato."}>
+            {studio.members.length > 0 && <ElencoTabella nome="Membri dello studio" colonne={COLONNE_MEMBRI} righe={studio.members} chiave={(m) => m.user_id} />}
+          </Riquadro>
         </section>
       </div>
-    </div>
+    </DettaglioRiga>
   );
 }
 
@@ -251,7 +221,6 @@ export default function CommercialistiDashboard() {
   const { permissions } = useSuperAdminPermissions();
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const [expanded, setExpanded] = useState<string | null>(null);
   const [statusTarget, setStatusTarget] = useState<Studio | null>(null);
   const [accessTarget, setAccessTarget] = useState<Studio | null>(null);
   const [editTarget, setEditTarget] = useState<Studio | null>(null);
@@ -329,30 +298,57 @@ export default function CommercialistiDashboard() {
 
   if (!permissions.can_manage_companies) return <AccessDenied />;
 
-  return (
-    <div className="max-w-[1600px] min-w-0 space-y-4">
-      <IntestazioneArea icona={Calculator} titolo="Commercialisti" spiegazione="Studi, deleghe aziendali e accessi al portale."
-        azioni={<Button variant="outline" size="sm" onClick={aggiorna} disabled={query.isFetching} aria-label="Aggiorna studi">
-          <RefreshCw className={`size-4 ${query.isFetching ? "motion-safe:animate-spin" : ""}`} aria-hidden="true" />
-          <span className="hidden sm:inline">Aggiorna</span>
-        </Button>} />
+  const quante = (n: number, tono: TonoNumero) => (n ? <Stato tono={tono}>{n}</Stato> : "—");
+  const colonne: ColonnaElenco<Studio>[] = [
+    { titolo: "Studio", classe: "max-w-72 truncate", suggerimento: (s) => s.name, cella: (s) => s.name },
+    { titolo: "Email", telefono: "intera", classe: "max-w-64 truncate text-muted-foreground", suggerimento: (s) => s.email ?? s.owner_email, cella: (s) => s.email ?? s.owner_email ?? "—" },
+    { titolo: "Stato", telefono: "destra", cella: (s) => <Stato tono={TONO_STATO[s.status]}>{STUDIO_LABEL[s.status] ?? s.status}</Stato> },
+    { titolo: "Deleghe attive", numero: true, cella: (s) => s.deleghe_attive },
+    { titolo: "Inviti", numero: true, cella: (s) => quante(s.inviti, "attenzione") },
+    { titolo: "Sospese", numero: true, cella: (s) => quante(s.deleghe_sospese, "spento") },
+    { titolo: "Ultimo accesso titolare", cella: (studio) => {
+      const datoAttivita = attivitaTitolare(studio, attivita.activity);
+      const ultimoAccesso = latestActivity(datoAttivita);
+      return ultimoAccesso || datoAttivita?.created_at || (studio.owner_user_id && attivita.isLoading)
+        ? <LastAccessBadge lastSeen={ultimoAccesso} nowMs={now} loading={attivita.isLoading} />
+        : <span className="text-xs text-muted-foreground">{studio.owner_user_id ? "Accesso non disponibile" : "Titolare non associato"}</span>;
+    } },
+  ];
 
+  const comandi = (studio: Studio) => (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Azioni per ${studio.name}`}>
+          <MoreHorizontal className="size-4" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={() => setEditTarget(studio)}>
+          <Pencil className="mr-2 size-4" /> Modifica anagrafica
+        </DropdownMenuItem>
+        {permissions.super_admin && (
+          <DropdownMenuItem disabled={!studio.owner_email} onSelect={() => setAccessTarget(studio)}>
+            <KeyRound className="mr-2 size-4" /> Gestisci accesso titolare
+          </DropdownMenuItem>
+        )}
+        {(studio.status === "active" || studio.status === "suspended") && <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => setStatusTarget(studio)} className={studio.status === "active" ? "text-destructive" : undefined}>
+            {studio.status === "active" ? <><Ban className="mr-2 size-4" /> Sospendi studio</> : <><Play className="mr-2 size-4" /> Riattiva studio</>}
+          </DropdownMenuItem>
+        </>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
+  return (
+    <PaginaAzienda titolo="Commercialisti" icona={Calculator} azioni={<BottoneAggiorna onClick={aggiorna} inCorso={query.isFetching} />}>
       {query.isError && (
-        <Alert variant="destructive">
-          <AlertCircle className="size-4" />
-          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-            <span>Impossibile aggiornare studi, deleghe e membri.</span>
-            <Button variant="outline" size="sm" onClick={aggiorna}>Riprova</Button>
-          </AlertDescription>
-        </Alert>
+        <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={aggiorna}>Riprova</Button>}>Impossibile aggiornare studi, deleghe e membri.</Avviso>
       )}
       {query.isLoading && <Skeleton className="h-40 w-full" />}
       {query.isSuccess && !studi.length && (
-        <Card className="p-8 text-center">
-          <Calculator className="mx-auto mb-2 size-6 text-muted-foreground" aria-hidden="true" />
-          <p className="font-medium">Nessuno studio registrato</p>
-          <p className="mt-1 text-sm text-muted-foreground">Gli studi possono registrarsi o ricevere un invito da un’azienda.</p>
-        </Card>
+        <Card><StatoVuoto icona={Calculator} titolo="Nessuno studio registrato" testo="Gli studi possono registrarsi o ricevere un invito da un’azienda." /></Card>
       )}
 
       {studi.length > 0 && <>
@@ -360,117 +356,31 @@ export default function CommercialistiDashboard() {
           onAttivi={() => impostaFiltro("stato", stato === "active" ? "tutti" : "active", "tutti")}
           onInviti={() => impostaFiltro("delega", delega === "invited" ? "tutte" : "invited", "tutte")} />
 
-        <Card className="min-w-0">
-          <div className="space-y-3 p-3 sm:p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-baseline gap-x-2">
-                <h2 className="font-semibold">Elenco studi</h2>
-                <p className="text-xs text-muted-foreground" aria-live="polite">{filtrati.length} di {studi.length}</p>
-              </div>
-              {permissions.super_admin && (
-                <Button variant={inattivi ? "secondary" : "outline"} size="sm" aria-pressed={inattivi}
-                  disabled={attivita.isLoading || attivita.isError}
-                  onClick={() => impostaFiltro("accessi", inattivi ? "" : "inattivi")}
-                  title="Titolari senza accessi negli ultimi 30 giorni o mai entrati">
-                  <Clock className="size-4" aria-hidden="true" /> Inattivi o mai entrati
-                  {!attivita.isLoading && !attivita.isError && <span className="tabular-nums text-muted-foreground">{quantiInattivi}</span>}
-                </Button>
-              )}
-            </div>
-            <div className="grid grid-cols-2 items-center gap-2 lg:grid-cols-[minmax(12rem,1fr)_repeat(3,minmax(8rem,.42fr))_auto]">
-              <div className="relative col-span-2 lg:col-span-1">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                <Input type="search" aria-label="Cerca studi e aziende" value={cerca}
-                  onChange={event => impostaFiltro("q", event.target.value)}
-                  placeholder="Studio, email, P.IVA o azienda" className="h-9 pl-8" />
-              </div>
-              <Filtro label="Stato dello studio" value={stato} options={[["tutti", "Tutti gli studi"], ...FILTRI_STUDIO]}
-                onChange={value => impostaFiltro("stato", value, "tutti")} />
-              <Filtro label="Stato delle deleghe" value={delega} options={[["tutte", "Tutte le deleghe"], ...FILTRI_DELEGA]}
-                onChange={value => impostaFiltro("delega", value, "tutte")} />
-              <Filtro label="Ordina studi" value={ordine} options={ORDINI}
-                onChange={value => impostaFiltro("ordine", value, "recenti")} />
-              <Button variant="ghost" size="sm" className="justify-self-end" disabled={!filtriAttivi} onClick={azzeraFiltri}>
-                <X className="size-4" aria-hidden="true" /> Azzera filtri
-              </Button>
-            </div>
-            {attivita.isError && <p role="status" className="text-xs text-muted-foreground">Dati sull’ultimo accesso al momento indisponibili.</p>}
-          </div>
-
-          {!filtrati.length ? (
-            <p className="border-t p-6 text-center text-sm text-muted-foreground">Nessuno studio corrisponde ai filtri.</p>
-          ) : (
-            <>
-              <div aria-hidden="true" className={`${COLONNE_STUDIO} hidden border-y bg-muted/45 py-2 pl-8 pr-[3.25rem] text-xs font-medium text-muted-foreground xl:grid`}>
-                <span>Studio e contatto</span><span>Stato</span><span>Deleghe</span><span>Ultimo accesso titolare</span>
-              </div>
-              <ul className="divide-y max-xl:border-t">
-                {filtrati.map(studio => {
-                  const aperto = expanded === studio.id;
-                  const datoAttivita = attivitaTitolare(studio, attivita.activity);
-                  const ultimoAccesso = latestActivity(datoAttivita);
-                  const dettagliId = `studio-${studio.id}`;
-                  const statoModificabile = studio.status === "active" || studio.status === "suspended";
-                  return (
-                    <li key={studio.id}>
-                      <div className="flex items-center gap-1 px-2 hover:bg-muted/30 sm:px-3">
-                        <button type="button" aria-expanded={aperto} aria-controls={dettagliId}
-                          aria-label={`${aperto ? "Chiudi" : "Apri"} dettaglio ${studio.name}`}
-                          onClick={() => setExpanded(aperto ? null : studio.id)}
-                          className="flex min-w-0 flex-1 items-start gap-1.5 rounded-md py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:items-center">
-                          <ChevronRight aria-hidden="true" className={`mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform sm:mt-0 ${aperto ? "rotate-90" : ""}`} />
-                          <span className={`${COLONNE_STUDIO} flex-1`}>
-                            <span className="min-w-0">
-                              <span className="block break-words text-sm font-semibold">{studio.name}</span>
-                              {(studio.email || studio.owner_email) && <span className="block truncate text-xs text-muted-foreground">{studio.email ?? studio.owner_email}</span>}
-                            </span>
-                            <Badge variant={studio.status === "suspended" ? "destructive" : studio.status === "active" ? "secondary" : "outline"}
-                              className="w-fit whitespace-normal">{STUDIO_LABEL[studio.status] ?? studio.status}</Badge>
-                            <span className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
-                              <span className="font-medium text-foreground">{studio.deleghe_attive} {studio.deleghe_attive === 1 ? "attiva" : "attive"}</span>
-                              {studio.inviti > 0 && <span className="text-amber-700 dark:text-amber-400">{studio.inviti} {studio.inviti === 1 ? "invito" : "inviti"}</span>}
-                              {studio.deleghe_sospese > 0 && <span>{studio.deleghe_sospese} {studio.deleghe_sospese === 1 ? "sospesa" : "sospese"}</span>}
-                            </span>
-                            <span className="min-w-0">
-                              {ultimoAccesso || datoAttivita?.created_at || (studio.owner_user_id && attivita.isLoading)
-                                ? <LastAccessBadge lastSeen={ultimoAccesso} nowMs={now} loading={attivita.isLoading} />
-                                : <span className="text-xs text-muted-foreground">{studio.owner_user_id ? "Accesso non disponibile" : "Titolare non associato"}</span>}
-                            </span>
-                          </span>
-                        </button>
-                        <DropdownMenu modal={false}>
-                          <DropdownMenuTrigger asChild>
-                            <Button size="icon" variant="ghost" className="size-9 shrink-0" aria-label={`Azioni per ${studio.name}`}>
-                              <MoreHorizontal className="size-4" aria-hidden="true" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onSelect={() => setEditTarget(studio)}>
-                              <Pencil className="mr-2 size-4" /> Modifica anagrafica
-                            </DropdownMenuItem>
-                            {permissions.super_admin && (
-                              <DropdownMenuItem disabled={!studio.owner_email} onSelect={() => setAccessTarget(studio)}>
-                                <KeyRound className="mr-2 size-4" /> Gestisci accesso titolare
-                              </DropdownMenuItem>
-                            )}
-                            {statoModificabile && <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem onSelect={() => setStatusTarget(studio)} className={studio.status === "active" ? "text-destructive" : undefined}>
-                                {studio.status === "active" ? <><Ban className="mr-2 size-4" /> Sospendi studio</> : <><Play className="mr-2 size-4" /> Riattiva studio</>}
-                              </DropdownMenuItem>
-                            </>}
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </div>
-                      <div id={dettagliId} hidden={!aperto}>
-                        {aperto && <DatiStudio studio={studio} />}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
+        <BarraElenco label="Filtri degli studi" classeFiltri={FILTRI_A_CAPO}
+          sotto={<div className="mt-2 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+            <p aria-live="polite">{filtrati.length} di {studi.length} studi</p>
+            {attivita.isError && <p role="status">Dati sull’ultimo accesso al momento indisponibili.</p>}
+          </div>}>
+          <CampoRicerca etichetta="Cerca studi e aziende" placeholder="Studio, email, P.IVA o azienda" valore={cerca} onCambia={value => impostaFiltro("q", value)} rigaIntera />
+          <Filtro label="Stato dello studio" value={stato} options={[["tutti", "Tutti gli studi"], ...FILTRI_STUDIO]}
+            onChange={value => impostaFiltro("stato", value, "tutti")} />
+          <Filtro label="Stato delle deleghe" value={delega} options={[["tutte", "Tutte le deleghe"], ...FILTRI_DELEGA]}
+            onChange={value => impostaFiltro("delega", value, "tutte")} />
+          {permissions.super_admin && (
+            <Filtro label="Accessi del titolare" value={inattivi ? "inattivi" : "tutti"} disabled={attivita.isLoading || attivita.isError}
+              suggerimento="Titolari senza accessi negli ultimi 30 giorni o mai entrati"
+              options={[["tutti", "Tutti gli accessi"], ["inattivi", `Inattivi o mai entrati${attivita.isLoading || attivita.isError ? "" : ` (${quantiInattivi})`}`]]}
+              onChange={value => impostaFiltro("accessi", value, "tutti")} />
           )}
+          <Filtro label="Ordina studi" value={ordine} options={ORDINI}
+            onChange={value => impostaFiltro("ordine", value, "recenti")} />
+          {filtriAttivi && <Button variant="ghost" size="sm" className="h-8 shrink-0 px-2 text-xs" onClick={azzeraFiltri}><X className="size-3.5" aria-hidden="true" />Azzera filtri</Button>}
+        </BarraElenco>
+
+        <Card className={SCHEDA_ELENCO}>
+          {filtrati.length
+            ? <ElencoTabella nome="Elenco studi" colonne={colonne} righe={filtrati} chiave={(s) => s.id} comandi={comandi} dettaglio={(s) => <DatiStudio studio={s} />} />
+            : <p className="p-6 text-center text-sm text-muted-foreground">Nessuno studio corrisponde ai filtri.</p>}
         </Card>
       </>}
 
@@ -523,6 +433,6 @@ export default function CommercialistiDashboard() {
           await qc.invalidateQueries({ queryKey: CHIAVE_STUDI });
         }}
       />
-    </div>
+    </PaginaAzienda>
   );
 }

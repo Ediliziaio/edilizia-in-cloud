@@ -343,7 +343,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
       </div>
 
       {/* Tipo + Priorità affiancati */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3 max-[379px]:grid-cols-1">
         <div className="space-y-2">
           <Label htmlFor={`${fieldId}-tipo`}>{tr("Tipo")}</Label>
           <Select value={tipo} onValueChange={setTipo}>
@@ -376,7 +376,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
           <Label className="text-sm font-semibold">{tr("Assegnazione e pianificazione (opzionale)")}</Label>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-[379px]:grid-cols-1">
           <div className="space-y-1.5">
             <Label htmlFor={`${fieldId}-tecnicoId`} className="text-xs">{tr("Assegna a un operaio")}</Label>
             <Select value={tecnicoId || "__none__"} onValueChange={(v) => setTecnicoId(v === "__none__" ? "" : v)}>
@@ -403,7 +403,7 @@ export function NuovoTicketForm({ initial, variant = "page", onCreated, onPendin
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <div className="space-y-1.5">
             <Label htmlFor={`${fieldId}-dataInterventoPrevista`} className="text-xs">{tr("Data e ora prevista")}</Label>
             <Input id={`${fieldId}-dataInterventoPrevista`} type="datetime-local" value={dataInterventoPrevista} onChange={(e) => setDataInterventoPrevista(e.target.value)} />

@@ -26,8 +26,8 @@
 .sal-draft-overview > [data-rettifica="true"] strong { color: hsl(var(--destructive)); }
 
 .sal-contract-gap { border-left: 3px solid hsl(var(--border)); padding: 4px 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
-.sal-contract-gap[data-avviso] { border-left-color: hsl(38 92% 50%); color: hsl(32 90% 30%); }
-.dark .sal-contract-gap[data-avviso] { color: hsl(38 92% 62%); }
+.sal-contract-gap[data-avviso] { border-left-color: hsl(24 95% 53%); color: hsl(15 79% 34%); }
+.dark .sal-contract-gap[data-avviso] { color: hsl(31 97% 72%); }
 
 .sal-payment-settings { display: grid; gap: 12px; padding: 12px; border: 1px solid hsl(var(--border)); border-radius: 8px; }
 .sal-payment-settings > h3 { font-size: 13px; font-weight: 600; }
@@ -76,8 +76,8 @@
 .sal-draft-dialog .sal-phase-table input[aria-invalid="true"], .sal-draft-dialog .sal-payment-settings input[aria-invalid="true"] { border-color: hsl(var(--destructive)); }
 .sal-draft-dialog .sal-subphase-row small.sal-illegibile { color: hsl(var(--destructive)); font-size: 11px; }
 .sal-draft-dialog .sal-phase-nav-item .sal-illegibile { color: hsl(var(--destructive)); font-weight: 500; }
-.sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(32 90% 30%); font-size: 11px; }
-.dark .sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(38 92% 62%); }
+.sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(15 79% 34%); font-size: 11px; }
+.dark .sal-draft-dialog .sal-subphase-row small.sal-oltre { color: hsl(31 97% 72%); }
 
 /* La percentuale del SAL prima sta sulla riga dei campi, che nella fase sono allineati in alto. */
 @media (min-width: 640px) {

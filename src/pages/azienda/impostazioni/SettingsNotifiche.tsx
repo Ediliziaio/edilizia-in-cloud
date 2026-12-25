@@ -325,7 +325,7 @@ export default function SettingsNotifiche({ soloPersonali = false }: { soloPerso
       <fieldset disabled={saveMut.isPending} className="m-0 min-w-0 space-y-4 border-0 p-0 max-sm:space-y-3">
         <div className="settings-save-bar sticky top-2 z-20 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border bg-card/95 px-3 py-2 shadow-sm backdrop-blur">
           <p className="text-xs text-muted-foreground max-sm:hidden">{t("Orari di silenzio e canali si salvano con il pulsante.")}</p>
-          <div className="ml-auto flex items-center gap-3">
+          <div className="ml-auto flex items-center gap-3 max-sm:flex-wrap max-sm:justify-end max-sm:gap-2">
             <StatoSalvataggio modificato={dirty} inCorso={saveMut.isPending} />
             <Button size="sm" onClick={() => saveMut.mutate()} disabled={saveMut.isPending || !dirty} className="gap-2">
               <Save className="h-4 w-4" />

@@ -1,3 +1,4 @@
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { ruoliPerProfili } from "@/lib/auth/ruoliPerProfili";
 import { jsonPayload } from "@/lib/jsonPayload";
 import { useMemo, useState } from "react";
@@ -1186,9 +1187,11 @@ export function UsersConfig() {
           onApriFiltri={() => setFiltriMobileAperti(true)}
         />
         {canManageUsers && (
-          <Button size="icon" className="tap-compact h-9 w-9 shrink-0" onClick={() => setCreateDialogOpen(true)} aria-label={tr("Nuovo utente")}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-          </Button>
+          <NuovoInTestata dati={{ etichetta: tr("Nuovo utente"), onClick: () => setCreateDialogOpen(true) }}>
+            <Button size="icon" className="tap-compact h-9 w-9 shrink-0" onClick={() => setCreateDialogOpen(true)} aria-label={tr("Nuovo utente")}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </NuovoInTestata>
         )}
       </div>
 

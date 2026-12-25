@@ -4,12 +4,16 @@
  * attive. Una riga per brand: con 91 caselle una scheda ciascuna rendeva la
  * pagina alta tredici schermi. L'elenco completo si apre dalla riga.
  */
+import { Fragment, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ChevronRight, Route } from "lucide-react";
+import { ChevronRight, Inbox, Route } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Avviso, Dato, RigaScheda, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { cn } from "@/lib/utils";
 import { Progress } from "@/components/ui/progress";
 import { capacitaPool, inviateOggi, tettoOggi, type CasellaCapacita } from "./capacitaOutreach";
 import { useCampagneRiepilogo } from "./campagne/useCampagneOutreach";
@@ -32,6 +36,7 @@ function problemi(c: Casella): string[] {
 }
 
 export function OutreachPilotPulse({ companyId }: { companyId: string }) {
+  const [aperto, setAperto] = useState<string | null>(null);
   const riepilogo = useCampagneRiepilogo(companyId);
   const q = useQuery({
     queryKey: ["outreach-pilot-pulse", companyId],
@@ -50,14 +55,9 @@ export function OutreachPilotPulse({ companyId }: { companyId: string }) {
     },
   });
 
-  if (q.isPending) return <div className="h-40 animate-pulse rounded-xl border border-border bg-card" />;
+  if (q.isPending) return <div className="h-24 animate-pulse rounded-xl border bg-card" />;
   if (q.isError) {
-    return (
-      <Card><CardContent role="alert" className="flex flex-wrap items-center gap-3 p-4 text-sm">
-        Caselle momentaneamente indisponibili.
-        <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Riprova</Button>
-      </CardContent></Card>
-    );
+    return <Avviso ruolo="alert" azione={<Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={() => void q.refetch()}>Riprova</Button>}>Caselle momentaneamente indisponibili.</Avviso>;
   }
   const { caselle, domini, brand } = q.data;
   const gruppi = [...brand, { id: "", name: "Senza brand", status: "active" }]
@@ -67,63 +67,84 @@ export function OutreachPilotPulse({ companyId }: { companyId: string }) {
   if (gruppi.length === 0 && campagne.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader className="px-4 py-3 sm:px-5">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Route className="h-4 w-4 text-primary" aria-hidden="true" /> Caselle e campagne attive
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3 px-0 pb-3">
-        <ul className="divide-y border-y">
-          {gruppi.map((b) => {
-            const fermo = b.status === "paused" || b.status === "archived";
-            const cap = capacitaPool(b.caselle, domini);
-            const inviate = b.caselle.reduce((s, c) => s + inviateOggi(c), 0);
-            const malate = b.caselle.filter((c) => problemi(c).length > 0);
-            return (
-              <li key={b.id || "senza"}>
-                <details className="group px-4 py-2.5 sm:px-5">
-                  <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 text-sm [&::-webkit-details-marker]:hidden">
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate font-medium">{b.name}</span>
-                    {fermo && <span className="text-xs text-muted-foreground">brand in pausa</span>}
-                    {malate.length > 0 && <span className="text-xs font-medium text-amber-700 dark:text-amber-400">{malate.length} da controllare</span>}
-                    <span className="text-xs text-muted-foreground">{b.caselle.length} {b.caselle.length === 1 ? "casella" : "caselle"}</span>
-                    <span className="text-xs tabular-nums text-muted-foreground"><strong className="text-foreground">{numero(inviate)}</strong> su {numero(cap)} oggi</span>
-                  </summary>
-                  <ul className="mt-2 max-h-80 divide-y overflow-y-auto border-t text-xs sm:ml-7">
-                    {[...b.caselle].sort((x, y) => problemi(y).length - problemi(x).length).map((c) => {
-                      const p = problemi(c);
-                      return (
-                        <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5">
-                          <span className="min-w-0 flex-1 basis-48 truncate" title={c.email}>{c.email}</span>
-                          {p.length > 0 && <span className="font-medium text-amber-700 dark:text-amber-400">{p.join(" · ")}</span>}
-                          <span className="text-muted-foreground">riscaldamento, giorno {c.warmup_day}</span>
-                          <span className="w-12 text-right tabular-nums">{inviateOggi(c)}/{tettoOggi(c)}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </details>
-              </li>
-            );
-          })}
-        </ul>
-        {campagne.length > 0 && (
-          <div className="space-y-2 px-4 sm:px-5">
-            {campagne.map((c) => (
-              <div key={c.sequence_id} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="min-w-0 flex-1 basis-48 truncate font-medium" title={c.nome}>{c.nome}</span>
-                <Progress value={c.iscritti ? (c.contattati / c.iscritti) * 100 : 0} className="h-1.5 w-24" />
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {numero(c.contattati)} di {numero(c.iscritti)} contattati · {numero(c.risposte)} {c.risposte === 1 ? "risposta" : "risposte"}
-                </span>
-              </div>
-            ))}
-            <Link to="/admin/marketing?tab=pipeline" className="inline-block text-xs font-medium text-primary hover:underline">Vedi a che email è ogni contatto</Link>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <div className={cn("grid items-start gap-3", gruppi.length > 0 && campagne.length > 0 && "xl:grid-cols-2")}>
+      {gruppi.length > 0 && (
+        <Riquadro titolo="Caselle attive" icona={Inbox} tabella>
+          <Table>
+            <TableHeader className="max-md:sr-only">
+              <TableRow>
+                <TableHead>Brand</TableHead><TableHead className="text-right">Caselle</TableHead><TableHead className="text-right">Da controllare</TableHead><TableHead className="text-right">Inviate oggi</TableHead><TableHead className="text-right">Possibili oggi</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {gruppi.map((b) => {
+                const id = b.id || "senza";
+                const fermo = b.status === "paused" || b.status === "archived";
+                const malate = b.caselle.filter((c) => problemi(c).length > 0);
+                const isOpen = aperto === id;
+                return (
+                  <Fragment key={id}>
+                    <RigaScheda className="cursor-pointer" onClick={() => setAperto(isOpen ? null : id)}>
+                      <TableCell className="max-md:col-span-2">
+                        <button type="button" aria-expanded={isOpen} className="inline-flex max-w-full items-center gap-1.5 font-medium" onClick={(e) => { e.stopPropagation(); setAperto(isOpen ? null : id); }}>
+                          <ChevronRight className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-90")} aria-hidden="true" />
+                          <span className="truncate">{b.name}</span>{fermo && <span className="text-xs font-normal text-muted-foreground">brand in pausa</span>}
+                        </button>
+                      </TableCell>
+                      <Dato nome="Caselle" className="text-right tabular-nums">{b.caselle.length}</Dato>
+                      <Dato nome="Da controllare" className={cn("text-right tabular-nums", malate.length > 0 && "font-medium text-orange-700 dark:text-orange-300")}>{malate.length || "—"}</Dato>
+                      <Dato nome="Inviate oggi" className="text-right font-medium tabular-nums">{numero(b.caselle.reduce((s, c) => s + inviateOggi(c), 0))}</Dato>
+                      <Dato nome="Possibili oggi" className="text-right tabular-nums">{numero(capacitaPool(b.caselle, domini))}</Dato>
+                    </RigaScheda>
+                    {isOpen && (
+                      <TableRow className="bg-muted/20 hover:bg-muted/20">
+                        <TableCell colSpan={5} className="!p-0">
+                          <ul className="max-h-80 divide-y overflow-y-auto text-xs">
+                            {[...b.caselle].sort((x, y) => problemi(y).length - problemi(x).length).map((c) => {
+                              const p = problemi(c);
+                              return (
+                                <li key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 pl-9 pr-3">
+                                  <span className="min-w-0 flex-1 basis-48 truncate" title={c.email}>{c.email}</span>
+                                  {p.length > 0 && <span className="font-medium text-orange-700 dark:text-orange-300">{p.join(" · ")}</span>}
+                                  <span className="text-muted-foreground">riscaldamento, giorno {c.warmup_day}</span>
+                                  <span className="w-12 text-right tabular-nums">{inviateOggi(c)}/{tettoOggi(c)}</span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </Fragment>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Riquadro>
+      )}
+      {campagne.length > 0 && (
+        <Riquadro titolo="Campagne attive" icona={Route} tabella destra={<>
+          <Link to="/admin/marketing?tab=pipeline" className="text-xs font-medium text-primary hover:underline">Vedi a che email è ogni contatto</Link>
+          <Link to="/admin/marketing?tab=statistiche" className="text-xs font-medium text-primary hover:underline" title="Risposte, rendimento per email e invii in programma, campagna per campagna">Statistiche</Link>
+        </>}>
+          <Table>
+            <TableHeader className="max-md:sr-only">
+              <TableRow><TableHead>Campagna</TableHead><TableHead className="text-right">Contattati</TableHead><TableHead className="text-right">Iscritti</TableHead><TableHead>Avanzamento</TableHead><TableHead className="text-right">Risposte</TableHead></TableRow>
+            </TableHeader>
+            <TableBody>
+              {campagne.map((c) => (
+                <RigaScheda key={c.sequence_id}>
+                  <TableCell className="max-w-72 truncate font-medium max-md:col-span-2" title={c.nome}>{c.nome}</TableCell>
+                  <Dato nome="Contattati" className="text-right tabular-nums">{numero(c.contattati)}</Dato>
+                  <Dato nome="Iscritti" className="text-right tabular-nums">{numero(c.iscritti)}</Dato>
+                  <TableCell className="max-md:self-center"><Progress value={c.iscritti ? (c.contattati / c.iscritti) * 100 : 0} className="h-1.5 w-24" /></TableCell>
+                  <Dato nome="Risposte" className="text-right tabular-nums">{numero(c.risposte)}</Dato>
+                </RigaScheda>
+              ))}
+            </TableBody>
+          </Table>
+        </Riquadro>
+      )}
+    </div>
   );
 }

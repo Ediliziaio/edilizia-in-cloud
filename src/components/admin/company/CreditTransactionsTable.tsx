@@ -1,50 +1,20 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { escapeCsvCell } from "@/lib/csvExport";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import {
-  Receipt,
-  ArrowDown,
-  ArrowUp,
-  ChevronLeft,
-  ChevronRight,
-  Download,
-  Search,
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-} from "lucide-react";
+import { Receipt, Download, Search } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { BarraElenco, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { PagineScheda, Riquadro, SchedaInAttesa, TabellaScheda } from "./Riquadro";
 
 /**
  * Storico unificato transazioni crediti per una singola azienda.
@@ -84,14 +54,6 @@ const TYPE_LABELS: Record<CreditType, string> = {
   whatsapp: "WhatsApp",
   render: "Render AI",
   sms: "SMS",
-};
-
-const TYPE_BADGE: Record<UnifiedRow["credit_type"], string> = {
-  ai: "bg-purple-100 text-purple-700 border-purple-200",
-  email: "bg-blue-100 text-blue-700 border-blue-200",
-  whatsapp: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  render: "bg-amber-100 text-amber-700 border-amber-200",
-  sms: "bg-sky-100 text-sky-700 border-sky-200",
 };
 
 interface Props {
@@ -340,293 +302,89 @@ export function CreditTransactionsTable({ companyId }: Props) {
 
   const k = kpis.data;
 
+  // Render si conta in crediti interi, non in euro.
+  const valore = (r: UnifiedRow, n: number) => (r.credit_type === "render" ? String(n) : formatCurrency(n));
+  const quando = (r: UnifiedRow) => format(new Date(r.created_at), "dd/MM/yy HH:mm", { locale: it });
+  const importo = (r: UnifiedRow) => (
+    <span className={r.direction === "out" ? "text-destructive" : "text-emerald-700 dark:text-emerald-400"}>{r.direction === "out" ? "-" : "+"}{valore(r, r.amount)}</span>
+  );
+  const saldo = (r: UnifiedRow) => (r.balance_after != null ? valore(r, r.balance_after) : "—");
+
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <CardTitle className="flex items-center gap-2">
-              <Receipt className="h-5 w-5" />
-              Storico Transazioni Crediti
-            </CardTitle>
-            <CardDescription>
-              Movimenti Email, AI, WhatsApp e SMS in euro; Render in crediti. I
-              totali monetari escludono i crediti Render.
-            </CardDescription>
-          </div>
+    <section id="storico-crediti" aria-label="Storico transazioni crediti" className="scroll-mt-32 space-y-3">
+      {!kpis.isLoading && k && (
+        <NumeriPagina titolo="Movimenti nel periodo" icona={Receipt} numeri={[
+          { nome: "Entrate", valore: formatCurrency(k.totalIn), dettaglio: `${k.countIn} movimenti` },
+          { nome: "Uscite", valore: formatCurrency(k.totalOut), dettaglio: `${k.countOut} movimenti` },
+          { nome: "Saldo netto", valore: `${k.net > 0 ? "+" : ""}${formatCurrency(k.net)}`, tono: k.net < 0 ? "critico" : "neutro", dettaglio: "solo wallet EUR", spiega: "I totali monetari escludono i crediti Render" },
+          { nome: "Totale", valore: (k.totalRows ?? 0).toLocaleString("it-IT"), dettaglio: "transazioni nel periodo" },
+        ]} />
+      )}
+      <BarraElenco label="Filtri transazioni" destra={
+        <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:hidden")} onClick={handleExportCsv} disabled={exporting || total === 0}>
+          <Download />{exporting ? "Export..." : "CSV"}
+        </Button>
+      }>
+        <div className={RICERCA_ELENCO}>
+          <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input aria-label="Cerca nelle transazioni" placeholder="Cerca descrizione o tipo..." value={search} onChange={(e) => setSearch(e.target.value)} className="h-8 pl-8 text-xs" />
         </div>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {/* KPI strip totali periodo */}
-        {!kpis.isLoading && k && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-            <div className="rounded-lg border p-3">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <TrendingUp className="h-3 w-3 text-emerald-600" />
-                Entrate
-              </div>
-              <p className="text-lg font-bold text-emerald-600 mt-0.5">
-                {formatCurrency(k.totalIn)}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                {k.countIn} movimenti
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <TrendingDown className="h-3 w-3 text-destructive" />
-                Uscite
-              </div>
-              <p className="text-lg font-bold text-destructive mt-0.5">
-                {formatCurrency(k.totalOut)}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                {k.countOut} movimenti
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Wallet className="h-3 w-3" />
-                Saldo netto
-              </div>
-              <p
-                className={cn(
-                  "text-lg font-bold mt-0.5",
-                  k.net > 0
-                    ? "text-emerald-600"
-                    : k.net < 0
-                      ? "text-destructive"
-                      : "",
-                )}
-              >
-                {k.net > 0 ? "+" : ""}
-                {formatCurrency(k.net)}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                solo wallet EUR
-              </p>
-            </div>
-            <div className="rounded-lg border p-3">
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                <Receipt className="h-3 w-3" />
-                Totale
-              </div>
-              <p className="text-lg font-bold mt-0.5">
-                {(k.totalRows ?? 0).toLocaleString("it-IT")}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                transazioni nel periodo
-              </p>
-            </div>
+        <Select value={type} onValueChange={(v) => { setType(v as CreditType); setPage(0); }}>
+          <SelectTrigger aria-label="Wallet" className="h-8 w-32 shrink-0 text-xs max-sm:w-28"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {(Object.keys(TYPE_LABELS) as CreditType[]).map((t) => <SelectItem key={t} value={t}>{TYPE_LABELS[t]}</SelectItem>)}
+          </SelectContent>
+        </Select>
+        <Select value={dateRange} onValueChange={(v) => { setDateRange(v as DateRange); setPage(0); }}>
+          <SelectTrigger aria-label="Periodo" className="h-8 w-36 shrink-0 text-xs max-sm:w-32"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="7d">Ultimi 7 giorni</SelectItem>
+            <SelectItem value="30d">Ultimi 30 giorni</SelectItem>
+            <SelectItem value="90d">Ultimi 90 giorni</SelectItem>
+            <SelectItem value="all">Tutto lo storico</SelectItem>
+            <SelectItem value="custom">Personalizzato</SelectItem>
+          </SelectContent>
+        </Select>
+        {dateRange === "custom" && (
+          <div className="flex items-center gap-1">
+            <Input aria-label="Dal" type="date" value={customFrom} onChange={(e) => { setCustomFrom(e.target.value); setPage(0); }} className="h-8 w-32 text-xs" max={customTo || undefined} />
+            <span className="text-xs text-muted-foreground">→</span>
+            <Input aria-label="Al" type="date" value={customTo} onChange={(e) => { setCustomTo(e.target.value); setPage(0); }} className="h-8 w-32 text-xs" min={customFrom || undefined} />
           </div>
         )}
-
-        {/* Toolbar: filtri + search + export */}
-        <div className="flex items-center gap-2 flex-wrap">
-          <div className="relative flex-1 min-w-[180px] max-w-xs">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-            <Input
-              placeholder="Cerca descrizione o tipo..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-8 h-8 text-xs"
-            />
-          </div>
-
-          <Select
-            value={type}
-            onValueChange={(v) => {
-              setType(v as CreditType);
-              setPage(0);
-            }}
-          >
-            <SelectTrigger className="w-[140px] h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(Object.keys(TYPE_LABELS) as CreditType[]).map((t) => (
-                <SelectItem key={t} value={t}>
-                  {TYPE_LABELS[t]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={dateRange}
-            onValueChange={(v) => {
-              setDateRange(v as DateRange);
-              setPage(0);
-            }}
-          >
-            <SelectTrigger className="w-[140px] h-8 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="7d">Ultimi 7 giorni</SelectItem>
-              <SelectItem value="30d">Ultimi 30 giorni</SelectItem>
-              <SelectItem value="90d">Ultimi 90 giorni</SelectItem>
-              <SelectItem value="all">Tutto lo storico</SelectItem>
-              <SelectItem value="custom">Personalizzato</SelectItem>
-            </SelectContent>
-          </Select>
-
-          {dateRange === "custom" && (
-            <div className="flex items-center gap-1">
-              <Input
-                type="date"
-                value={customFrom}
-                onChange={(e) => {
-                  setCustomFrom(e.target.value);
-                  setPage(0);
-                }}
-                className="w-32 h-8 text-xs"
-                max={customTo || undefined}
-              />
-              <span className="text-xs text-muted-foreground">→</span>
-              <Input
-                type="date"
-                value={customTo}
-                onChange={(e) => {
-                  setCustomTo(e.target.value);
-                  setPage(0);
-                }}
-                className="w-32 h-8 text-xs"
-                min={customFrom || undefined}
-              />
-            </div>
-          )}
-
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 ml-auto hidden sm:inline-flex"
-            onClick={handleExportCsv}
-            disabled={exporting || total === 0}
-          >
-            <Download className="h-3.5 w-3.5 mr-1.5" />
-            {exporting ? "Export..." : "CSV"}
-          </Button>
-        </div>
-
-        {isLoading ? (
-          <Skeleton className="h-[300px] w-full" />
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">
+      </BarraElenco>
+      <Riquadro titolo="Storico Transazioni Crediti" nota="Render in crediti, gli altri in euro">
+        {isLoading ? <SchedaInAttesa /> : rows.length === 0 ? (
+          <p className="p-3 text-sm text-muted-foreground">
             {search
               ? `Nessuna transazione corrisponde a "${search}"`
               : `Nessuna transazione crediti${type !== "all" ? ` per ${TYPE_LABELS[type]}` : ""} nel periodo selezionato`}
           </p>
         ) : (
           <>
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="whitespace-nowrap">Data</TableHead>
-                    <TableHead>Wallet</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead className="text-right">Importo</TableHead>
-                    <TableHead className="text-right">Saldo dopo</TableHead>
-                    <TableHead>Descrizione</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {rows.map((row) => {
-                    const isOut = row.direction === "out";
-                    // Render e SMS = wallet a unità intere, non euro
-                    const isIntegerWallet = row.credit_type === "render";
-                    const amountLabel = isIntegerWallet
-                      ? `${isOut ? "-" : "+"}${row.amount}`
-                      : `${isOut ? "-" : "+"}${formatCurrency(row.amount)}`;
-                    const balanceLabel =
-                      row.balance_after != null
-                        ? isIntegerWallet
-                          ? String(row.balance_after)
-                          : formatCurrency(row.balance_after)
-                        : "—";
-
-                    return (
-                      <TableRow key={`${row.credit_type}-${row.id}`}>
-                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                          {format(new Date(row.created_at), "dd/MM/yy HH:mm", {
-                            locale: it,
-                          })}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={TYPE_BADGE[row.credit_type]}
-                          >
-                            {TYPE_LABELS[row.credit_type as CreditType]}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-xs">
-                          <div className="flex items-center gap-1">
-                            {isOut ? (
-                              <ArrowDown className="h-3 w-3 text-red-500" />
-                            ) : (
-                              <ArrowUp className="h-3 w-3 text-green-500" />
-                            )}
-                            <span className="font-mono">{row.type}</span>
-                          </div>
-                        </TableCell>
-                        <TableCell
-                          className={`text-right font-mono text-sm ${
-                            isOut ? "text-red-600" : "text-green-600"
-                          }`}
-                        >
-                          {amountLabel}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-xs text-muted-foreground">
-                          {balanceLabel}
-                        </TableCell>
-                        <TableCell
-                          className="text-sm max-w-[260px] truncate"
-                          title={row.description ?? undefined}
-                        >
-                          {row.description || (
-                            <span className="text-muted-foreground italic">
-                              —
-                            </span>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-
-            <div className="flex items-center justify-between text-sm text-muted-foreground">
-              <span>
-                {search
-                  ? `${rows.length} di ${total} (filtrate)`
-                  : `${total} transazioni`}{" "}
-                · Pagina {page + 1} di {totalPages}
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                >
-                  <ChevronLeft className="h-3 w-3" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page >= totalPages - 1}
-                  onClick={() => setPage((p) => p + 1)}
-                >
-                  <ChevronRight className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
+            <TabellaScheda
+              nome="Transazioni crediti"
+              righe={rows}
+              chiave={(r) => `${r.credit_type}-${r.id}`}
+              colonne={[
+                { nome: "Data", cella: quando, classe: "text-muted-foreground tabular-nums" },
+                { nome: "Wallet", cella: (r) => TYPE_LABELS[r.credit_type] },
+                { nome: "Tipo", cella: (r) => r.type },
+                { nome: "Importo", cella: importo, destra: true, classe: "font-medium" },
+                { nome: "Saldo dopo", cella: saldo, destra: true, classe: "text-muted-foreground" },
+                { nome: "Descrizione", cella: (r) => r.description || "—", title: (r) => r.description ?? undefined, classe: "max-w-[14rem] truncate xl:max-w-[32rem]" },
+              ]}
+              telefono={(r) => (
+                <>
+                  <p className="flex justify-between gap-2 font-medium"><span className="min-w-0 truncate">{TYPE_LABELS[r.credit_type]} · {r.type}</span><span className="shrink-0 tabular-nums">{importo(r)}</span></p>
+                  <p className="text-xs text-muted-foreground">{quando(r)} · saldo dopo {saldo(r)}{r.description && ` · ${r.description}`}</p>
+                </>
+              )}
+            />
+            <PagineScheda testo={search ? `${rows.length} di ${total} (filtrate)` : `${total} transazioni`} pagina={page} pagine={totalPages} onCambia={setPage} />
           </>
         )}
-      </CardContent>
-    </Card>
+      </Riquadro>
+    </section>
   );
 }

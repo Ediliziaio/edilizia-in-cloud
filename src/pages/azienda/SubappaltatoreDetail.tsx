@@ -1,3 +1,5 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { NuovaAttivitaCollegata } from "@/components/attivita/NuovaAttivitaCollegata";
 import { useSubappaltoRealtime } from "@/hooks/useSubappaltoRealtime";
 import { ScadenzeFascicoloDitta } from "@/components/subappaltatori/ScadenzeFascicoloDitta";
@@ -53,7 +55,7 @@ import {
 } from '@/components/ui/alert';
 import {
   ArrowLeft, HardHat, FileText, Euro, Loader2, Plus, AlertTriangle, ExternalLink,
-  Upload, Trash2, Link2, FileArchive, Phone,
+  Upload, Trash2, Link2, FileArchive, Pencil, Phone,
 } from 'lucide-react';
 import { DATA_MASSIMA, dataPlausibile } from '@/lib/dataPlausibile';
 import type {
@@ -134,6 +136,7 @@ function isMissingCampoLinkColumn(error: unknown) {
 
 export default function SubappaltatoreDetail() {
   const t = useT();
+  const schermoTelefono = useIsMobile();
   const schedaCommessa = useContext(ContestoSchedaCommessa);
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -942,9 +945,15 @@ export default function SubappaltatoreDetail() {
   const economico=permessi.canViewSubappaltatoriAmministrazione && permessi.canViewCosts;
   return (
     <div className={`${schedaCommessa ? 'space-y-3' : 'space-y-4'} max-sm:space-y-3`}>
-      {/* Header. Mobile: senza riquadro e senza la seconda freccia (c'è quella
-          della barra in alto); dati fiscali e app cantiere stanno in «Dati». */}
-      <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 ${schedaCommessa ? 'py-3' : 'py-5'} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
+      {/* Da telefono la testata è quella di tutte le pagine; dentro la commessa resta il titolo piccolo. */}
+      {schermoTelefono && !schedaCommessa ? <TestataScheda titolo={sub.ragione_sociale} icona={HardHat}
+        indietro={{ etichetta: t("Torna indietro"), onClick: () => navigate('/azienda/manodopera?tab=subappaltatori') }}
+        nuovo={{ etichetta: t("Modifica dati"), icona: Pencil, onClick: openAnagraficaDialog }}
+        altre={[
+          ...(sub.telefono ? [{ etichetta: t("Chiama"), icona: Phone, href: `tel:${sub.telefono}` }] : []),
+          { etichetta: t("Documenti e sicurezza"), icona: FileText, onSelect: () => setTabAttiva("documenti") },
+        ]}
+        azioni={<NuovaAttivitaCollegata kind="subappaltatori_sicurezza" id={id} />} /> : <div className={`rounded-2xl border border-primary/15 bg-gradient-to-r from-primary/[0.08] via-card to-card px-4 shadow-sm sm:px-6 ${schedaCommessa ? 'py-3' : 'py-5'} max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none`}>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between max-sm:gap-2">
           <div className="flex min-w-0 items-start gap-3">
         {!schedaCommessa && <Button variant="ghost" size="icon" className="max-sm:hidden" onClick={() => navigate('/azienda/manodopera?tab=subappaltatori')}>
@@ -970,10 +979,12 @@ export default function SubappaltatoreDetail() {
             </Button>
           </div>
         </div>
-      </div>
+      </div>}
 
-      <Tabs value={tabAttiva === 'contratto' ? 'lavori' : tabAttiva} onValueChange={setTabAttiva} activationMode="manual">
-        <PercorsiSubappaltatore mostraListino={!!permessi.canViewCosts} />
+      <Tabs value={tabAttiva === 'contratto' ? 'lavori' : tabAttiva} onValueChange={setTabAttiva} activationMode="manual" className={schermoTelefono && !schedaCommessa ? "eic-workspace" : undefined}>
+        <PercorsiSubappaltatore mostraListino={!!permessi.canViewCosts} barra={schermoTelefono && !schedaCommessa ? { aperta: tabAttiva === 'contratto' ? 'lavori' : tabAttiva, onCambia: setTabAttiva } : undefined} />
+        {schermoTelefono && !schedaCommessa && <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{sub.tipo_lavori ?? t("Subappaltatore")}
+          <button type="button" className="inline-flex min-h-10 items-center" onClick={()=>setTabAttiva("documenti")}>{notaDurc?<Badge className="bg-amber-100 text-amber-950 hover:bg-amber-200">{notaDurc}</Badge>:<DurcBadge scadenza={effectiveDurc} hasDoc={hasDurcDoc} />}</button></p>}
         {prezziPendenti && tabAttiva!=="listino" && <Button variant="outline" onClick={()=>setTabAttiva("listino")}>{t("Prezzi non salvati · Torna al listino")}</Button>}
 
         {/* ─── Tab 1: Anagrafica ─────────────────────────────────────────────── */}
@@ -1009,7 +1020,7 @@ export default function SubappaltatoreDetail() {
                         : t("Collega questa anagrafica agli account app cantiere per evitare doppioni.")}
                     </p>
                   </div>
-                  {hasAppCantiere && permessi.isAdmin && <Button size="sm" variant="outline" onClick={()=>navigate("/azienda/impostazioni/persone?tab=subappaltatori&ditta="+encodeURIComponent(sub.campo_subappaltatore_id||appCantiere?.id))}>{t("Gestisci accesso")}</Button>}
+                  {hasAppCantiere && permessi.isAdmin && <Button size="sm" variant="outline" className="shrink-0" onClick={()=>navigate("/azienda/impostazioni/persone?tab=subappaltatori&ditta="+encodeURIComponent(sub.campo_subappaltatore_id||appCantiere?.id))}>{t("Gestisci accesso")}</Button>}
                   {!hasAppCantiere && (
                     <Button
                       variant="outline"

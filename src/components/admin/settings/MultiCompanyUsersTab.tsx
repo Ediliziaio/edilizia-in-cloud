@@ -2,26 +2,29 @@ import { useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { invokeAdminFunction } from "@/lib/admin/invokeAdminFunction";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { BarraElenco } from "@/components/orders/BarraElenco";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Plus, Trash2, KeyRound, Loader2, Building, Users, X, UserPlus,
-  AlertCircle, RefreshCw, Search,
-} from "lucide-react";
+import { Plus, Trash2, KeyRound, Loader2, Users, X, Search } from "lucide-react";
 import { toast } from "sonner";
-import { format, formatDistanceToNow } from "date-fns";
+import { format } from "date-fns";
 import { it } from "date-fns/locale";
 import { useSuperAdminPermissions } from "@/hooks/useSuperAdminPermissions";
-import { cn } from "@/lib/utils";
 import { logAdminAuditAction } from "@/lib/admin/auditLog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ConfirmWithPasswordDialog } from "@/components/admin/ConfirmWithPasswordDialog";
+import { AvvisoArancio } from "./AvvisoArancio";
+import { LetturaFallita } from "./LetturaFallita";
+import { Iniziali, UltimoAccesso } from "./PezziTeam";
+import { CampoRicerca } from "@/components/admin/CampoRicerca";
 import ResetPasswordDialog from "./ResetPasswordDialog";
 import CreateMultiCompanyUserDialog from "./CreateMultiCompanyUserDialog";
 import AddCompanyAccessForm from "./AddCompanyAccessForm";
@@ -56,22 +59,7 @@ const ACCESS_ROLE_OPTIONS = [
   { value: "call_center", label: "Call Center" },
 ] as const;
 
-// Avatar palette deterministica — utenti distinguibili a colpo d'occhio
-const AVATAR_COLORS = [
-  "bg-rose-500", "bg-blue-500", "bg-emerald-500", "bg-amber-500",
-  "bg-violet-500", "bg-cyan-500", "bg-pink-500", "bg-teal-500",
-  "bg-indigo-500", "bg-orange-500",
-];
-
-function avatarColor(seed: string): string {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
-  return AVATAR_COLORS[Math.abs(hash) % AVATAR_COLORS.length];
-}
-
-function getInitials(first: string, last: string) {
-  return `${first?.[0] || ""}${last?.[0] || ""}`.toUpperCase();
-}
+const nomeDi = (u: MultiCompanyUser) => `${u.first_name} ${u.last_name}`;
 
 export default function MultiCompanyUsersTab() {
   const { permissions: saPermissions } = useSuperAdminPermissions();
@@ -274,299 +262,149 @@ export default function MultiCompanyUsersTab() {
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const renderLastActivity = (u: MultiCompanyUser) => {
-    if (!u.last_login_at) return <span className="text-xs text-muted-foreground italic">Mai connesso</span>;
-    try {
-      const dist = formatDistanceToNow(new Date(u.last_login_at), { addSuffix: true, locale: it });
-      const days = (Date.now() - new Date(u.last_login_at).getTime()) / 86_400_000;
-      const stale = days > 30;
-      return (
-        <span className={cn("text-xs", stale ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")}>
-          {stale && "⚠️ "}{dist}
-        </span>
-      );
-    } catch {
-      return null;
-    }
-  };
+  // Da telefono il dettaglio sta dentro la riga: un tocco qui (anche nelle tendine) non deve richiuderla.
+  const accessi = activeUser && (
+    <div onClick={(e) => e.stopPropagation()} className="max-w-2xl space-y-2 whitespace-normal pb-1 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-medium">Aziende accessibili ({activeUser.accesses.length})</p>
+        {activeUser.accesses.length > 1 && (
+          <div className="flex w-64 max-w-full"><CampoRicerca etichetta="Filtra azienda o ruolo…" valore={accessSearch} onCambia={setAccessSearch} /></div>
+        )}
+      </div>
 
-  return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-3 flex-wrap">
-          <div>
-            <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5" /> Utenti Multi-Azienda</CardTitle>
-            <CardDescription>Consulenti e partner con accesso a più aziende</CardDescription>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => refetch()}
-              disabled={isFetching}
-              title="Ricarica lista"
-            >
-              <RefreshCw className={cn("h-4 w-4", isFetching && "animate-spin")} />
-            </Button>
-            {saPermissions.can_manage_admins && (
-              <Button onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" /> Nuovo Utente
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
-          ) : isError ? (
-            <div className="flex flex-col items-center justify-center py-10 gap-3 text-muted-foreground">
-              <AlertCircle className="h-8 w-8 text-destructive" />
-              <p className="text-sm">Errore nel caricamento degli utenti.</p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Riprova
-              </Button>
-            </div>
-          ) : users.length === 0 ? (
-            <div className="text-center py-10">
-              <Users className="h-12 w-12 mx-auto text-muted-foreground/50 mb-3" />
-              <p className="text-muted-foreground font-medium">Nessun utente multi-azienda configurato</p>
-              <p className="text-sm text-muted-foreground mt-1 mb-4">
-                Crea un utente che può accedere a più aziende contemporaneamente
-              </p>
-              {saPermissions.can_manage_admins && (
-                <Button onClick={() => setCreateOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" /> Crea il primo utente
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4 min-h-[400px]">
-              {/* ─── Left: User list with search ─────────────────────── */}
-              <div className="lg:col-span-2 space-y-3">
-                <div className="relative">
-                  <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={userSearch}
-                    onChange={(e) => setUserSearch(e.target.value)}
-                    placeholder="Cerca per nome o email…"
-                    className="pl-8 h-9 text-sm"
-                  />
-                  {userSearch && (
-                    <button
-                      type="button"
-                      onClick={() => setUserSearch("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded hover:bg-muted"
-                      aria-label="Pulisci ricerca"
+      {activeUser.accesses.length === 0 ? (
+        <AvvisoArancio>Questo utente non ha accessi configurati. Aggiungine almeno uno.</AvvisoArancio>
+      ) : filteredAccesses.length === 0 ? (
+        <p className="py-2 text-muted-foreground">Nessuna azienda corrisponde a &quot;{accessSearch}&quot;</p>
+      ) : (
+        <ul aria-label={`Aziende di ${nomeDi(activeUser)}`} className="max-h-[320px] divide-y overflow-y-auto rounded-lg border bg-background">
+          {filteredAccesses.map((a) => {
+            const isRemoving = removingCompanyIds.has(a.company_id);
+            const isUpdatingRole = updatingRoleCompanyIds.has(a.company_id);
+            const azienda = a.companies?.name || "Azienda non disponibile";
+            return (
+              <li key={a.id} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                <span className="min-w-0 flex-1 truncate text-sm" title={azienda}>{azienda}</span>
+                {saPermissions.can_manage_admins ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Select
+                      value={a.access_role}
+                      onValueChange={(v) => {
+                        if (v !== a.access_role) {
+                          updateRoleMutation.mutate({
+                            userId: activeUser.id,
+                            companyId: a.company_id,
+                            newRole: v,
+                          });
+                        }
+                      }}
+                      disabled={isUpdatingRole || isRemoving}
                     >
-                      <X className="h-3.5 w-3.5 text-muted-foreground" />
-                    </button>
-                  )}
-                </div>
-                <ScrollArea className="h-[420px]">
-                  <div className="space-y-1 pr-2">
-                    {filteredUsers.length === 0 ? (
-                      <EmptyState
-                        icon={Search}
-                        size="sm"
-                        title={<>Nessun utente corrisponde a &quot;{userSearch}&quot;</>}
-                        action={{
-                          label: "Pulisci ricerca",
-                          onClick: () => setUserSearch(""),
-                          icon: X,
-                          variant: "ghost",
-                        }}
-                      />
-                    ) : (
-                      filteredUsers.map((u) => (
-                        <button
-                          key={u.id}
-                          onClick={() => { setSelectedUser(u); setAccessSearch(""); }}
-                          className={cn(
-                            "w-full flex items-center gap-3 p-3 rounded-lg text-left transition-colors hover:bg-muted/50",
-                            activeUser?.id === u.id && "bg-muted border border-border shadow-sm"
-                          )}
-                        >
-                          <Avatar className="h-9 w-9">
-                            <AvatarFallback className={cn("text-xs text-white", avatarColor(u.id))}>
-                              {getInitials(u.first_name, u.last_name)}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm truncate">{u.first_name} {u.last_name}</p>
-                            <p className="text-xs text-muted-foreground truncate">{u.email}</p>
-                            <div className="mt-0.5">{renderLastActivity(u)}</div>
-                          </div>
-                          <Badge
-                            variant={u.accesses.length === 0 ? "destructive" : "secondary"}
-                            className="text-xs shrink-0"
-                            title={u.accesses.length === 0 ? "Utente senza accessi — anomalia" : `${u.accesses.length} aziende accessibili`}
-                          >
-                            {u.accesses.length} az.
-                          </Badge>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </ScrollArea>
-              </div>
-
-              {/* ─── Right: Detail panel ─────────────────────── */}
-              <div className="lg:col-span-3 border rounded-lg p-4">
-                {activeUser ? (
-                  <div className="space-y-4">
-                    {/* Header */}
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <Avatar className="h-11 w-11 shrink-0">
-                          <AvatarFallback className={cn("text-white", avatarColor(activeUser.id))}>
-                            {getInitials(activeUser.first_name, activeUser.last_name)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="min-w-0">
-                          <h3 className="font-semibold truncate">{activeUser.first_name} {activeUser.last_name}</h3>
-                          <p className="text-sm text-muted-foreground truncate">{activeUser.email}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Creato il {format(new Date(activeUser.created_at), "dd MMM yyyy", { locale: it })}
-                            {" · Ultimo accesso "}
-                            {activeUser.last_login_at
-                              ? formatDistanceToNow(new Date(activeUser.last_login_at), { addSuffix: true, locale: it })
-                              : "mai"}
-                          </p>
-                        </div>
-                      </div>
-                      {saPermissions.can_manage_admins && (
-                        <div className="flex gap-1 shrink-0">
-                          <Button variant="ghost" size="icon" onClick={() => setResetTarget(activeUser)} title="Reset password">
-                            <KeyRound className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(activeUser)} className="text-destructive hover:text-destructive" title="Elimina utente">
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Company accesses */}
-                    <div>
-                      <div className="flex items-center justify-between gap-2 mb-2">
-                        <p className="text-sm font-medium">
-                          Aziende accessibili ({activeUser.accesses.length})
-                        </p>
-                        {activeUser.accesses.length > 1 && (
-                          <div className="relative w-48">
-                            <Search className="absolute left-2 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                              value={accessSearch}
-                              onChange={(e) => setAccessSearch(e.target.value)}
-                              placeholder="Filtra azienda o ruolo…"
-                              className="pl-7 h-7 text-xs"
-                            />
-                          </div>
-                        )}
-                      </div>
-
-                      {activeUser.accesses.length === 0 ? (
-                        <div className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
-                          ⚠️ Questo utente non ha accessi configurati. Aggiungine almeno uno.
-                        </div>
-                      ) : filteredAccesses.length === 0 ? (
-                        <p className="text-xs text-muted-foreground italic px-2 py-3">
-                          Nessuna azienda corrisponde a "{accessSearch}"
-                        </p>
-                      ) : (
-                        <ScrollArea className="max-h-[280px]">
-                          <div className="space-y-2 pr-2">
-                            {filteredAccesses.map((a) => {
-                              const isRemoving = removingCompanyIds.has(a.company_id);
-                              const isUpdatingRole = updatingRoleCompanyIds.has(a.company_id);
-                              return (
-                                <div key={a.id} className="flex items-center justify-between gap-2 border rounded-lg p-3 hover:bg-muted/30 transition-colors">
-                                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                                    <Building className="h-4 w-4 text-muted-foreground shrink-0" />
-                                    <p className="text-sm font-medium truncate flex-1">
-                                      {a.companies?.name || "Azienda non disponibile"}
-                                    </p>
-                                  </div>
-                                  {saPermissions.can_manage_admins ? (
-                                    <div className="flex items-center gap-1 shrink-0">
-                                      <Select
-                                        value={a.access_role}
-                                        onValueChange={(v) => {
-                                          if (v !== a.access_role) {
-                                            updateRoleMutation.mutate({
-                                              userId: activeUser.id,
-                                              companyId: a.company_id,
-                                              newRole: v,
-                                            });
-                                          }
-                                        }}
-                                        disabled={isUpdatingRole || isRemoving}
-                                      >
-                                        <SelectTrigger
-                                          className="h-7 text-xs w-[130px]"
-                                          aria-label={`Ruolo per ${a.companies?.name ?? ""}`}
-                                        >
-                                          {isUpdatingRole ? (
-                                            <Loader2 className="h-3 w-3 animate-spin" />
-                                          ) : (
-                                            <SelectValue />
-                                          )}
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                          {ACCESS_ROLE_OPTIONS.map((r) => (
-                                            <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
-                                          ))}
-                                        </SelectContent>
-                                      </Select>
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        className="text-destructive hover:text-destructive shrink-0 h-7 w-7"
-                                        onClick={() => setRemoveAccessTarget({
-                                          userId: activeUser.id,
-                                          userName: `${activeUser.first_name} ${activeUser.last_name}`,
-                                          companyId: a.company_id,
-                                          companyName: a.companies?.name ?? "questa azienda",
-                                        })}
-                                        disabled={isRemoving}
-                                        title={`Rimuovi accesso a ${a.companies?.name ?? ""}`}
-                                      >
-                                        {isRemoving
-                                          ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                          : <X className="h-3.5 w-3.5" />}
-                                      </Button>
-                                    </div>
-                                  ) : (
-                                    <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
-                                      {ACCESS_ROLE_LABELS[a.access_role] ?? a.access_role}
-                                    </Badge>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </ScrollArea>
-                      )}
-
-                      {saPermissions.can_manage_admins && (
-                        <AddCompanyAccessForm
-                          userId={activeUser.id}
-                          existingCompanyIds={activeUser.accesses.map((a) => a.company_id)}
-                        />
-                      )}
-                    </div>
+                      <SelectTrigger className="h-8 w-32 text-xs" aria-label={`Ruolo per ${a.companies?.name ?? ""}`}>
+                        {isUpdatingRole ? <Loader2 className="h-3 w-3 animate-spin" /> : <SelectValue />}
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ACCESS_ROLE_OPTIONS.map((r) => (
+                          <SelectItem key={r.value} value={r.value}>{r.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                      onClick={() => setRemoveAccessTarget({
+                        userId: activeUser.id,
+                        userName: nomeDi(activeUser),
+                        companyId: a.company_id,
+                        companyName: a.companies?.name ?? "questa azienda",
+                      })}
+                      disabled={isRemoving}
+                      title={`Rimuovi accesso a ${a.companies?.name ?? ""}`}
+                      aria-label={`Rimuovi accesso a ${a.companies?.name ?? ""}`}
+                    >
+                      {isRemoving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <X className="h-3.5 w-3.5" />}
+                    </Button>
                   </div>
                 ) : (
-                  <div className="flex flex-col items-center justify-center h-full text-center py-12">
-                    <UserPlus className="h-10 w-10 text-muted-foreground/40 mb-3" />
-                    <p className="text-sm text-muted-foreground">Seleziona un utente per vedere i dettagli</p>
-                    <p className="text-xs text-muted-foreground/70 mt-1">
-                      {users.length} utenti totali · {users.reduce((s, u) => s + u.accesses.length, 0)} accessi configurati
-                    </p>
-                  </div>
+                  <span className="shrink-0 text-muted-foreground">{ACCESS_ROLE_LABELS[a.access_role] ?? a.access_role}</span>
                 )}
-              </div>
-            </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {saPermissions.can_manage_admins && (
+        <AddCompanyAccessForm
+          userId={activeUser.id}
+          existingCompanyIds={activeUser.accesses.map((a) => a.company_id)}
+        />
+      )}
+    </div>
+  );
+  const apri = (u: MultiCompanyUser) => { setSelectedUser(activeUser?.id === u.id ? null : u); setAccessSearch(""); };
+
+  return (
+    <div className="space-y-3">
+      <ComandiPagina
+        azioni={<BottoneAggiorna onClick={() => void refetch()} inCorso={isFetching} />}
+        nuovo={saPermissions.can_manage_admins ? { etichetta: "Nuovo Utente", breve: "Nuovo", onClick: () => setCreateOpen(true) } : undefined} />
+
+      {!isLoading && !isError && users.length > 0 && (
+        <BarraElenco label="Cerca gli utenti multi-azienda"
+          destra={<span className="text-xs tabular-nums text-muted-foreground">
+            {filteredUsers.length !== users.length && `${filteredUsers.length} di `}{users.length} {users.length === 1 ? "utente" : "utenti"} · {users.reduce((s, u) => s + u.accesses.length, 0)} accessi configurati
+          </span>}>
+          <CampoRicerca etichetta="Cerca per nome, email o azienda…" valore={userSearch} onCambia={setUserSearch} />
+        </BarraElenco>
+      )}
+
+      <Card className="overflow-hidden">
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="space-y-2 p-3">{[1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : isError ? (
+            <LetturaFallita testo="Errore nel caricamento degli utenti." onRiprova={() => void refetch()} />
+          ) : users.length === 0 ? (
+            <StatoVuoto icona={Users} titolo="Nessun utente multi-azienda configurato"
+              testo="Crea un utente che può accedere a più aziende contemporaneamente"
+              azione={saPermissions.can_manage_admins && (
+                <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Crea il primo utente</Button>
+              )} />
+          ) : filteredUsers.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              size="sm"
+              title={<>Nessun utente corrisponde a &quot;{userSearch}&quot;</>}
+              action={{ label: "Pulisci ricerca", onClick: () => setUserSearch(""), icon: X, variant: "ghost" }}
+            />
+          ) : (
+            <ElencoTabella nome="Utenti multi-azienda" righe={filteredUsers} chiave={(u) => u.id}
+              onRiga={apri} onApri={(id) => { const u = users.find((x) => x.id === id); if (u) apri(u); }}
+              aperte={new Set(activeUser ? [activeUser.id] : [])}
+              dettaglio={(u) => u.id === activeUser?.id ? accessi : <></>}
+              comandi={(u) => saPermissions.can_manage_admins && (
+                <>
+                  <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setResetTarget(u)} title="Reset password" aria-label={`Reset password di ${nomeDi(u)}`}>
+                    <KeyRound className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setDeleteTarget(u)} title="Elimina utente" aria-label={`Elimina ${nomeDi(u)}`}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </>
+              )}
+              colonne={[
+                { titolo: "Nome", cella: (u) => <span className="flex items-center gap-2"><Iniziali nome={u.first_name} cognome={u.last_name} />{nomeDi(u)}</span> },
+                { titolo: "Email", cella: (u) => u.email, classe: "max-w-72 truncate text-muted-foreground", suggerimento: (u) => u.email, telefono: "intera" },
+                {
+                  titolo: "Aziende",
+                  numero: true,
+                  cella: (u) => u.accesses.length || <span className="font-medium text-orange-700 dark:text-orange-300" title="Utente senza accessi — anomalia">0</span>,
+                },
+                { titolo: "Ultimo accesso", cella: (u) => <UltimoAccesso quando={u.last_login_at} mai="Mai connesso" /> },
+                { titolo: "Creato il", cella: (u) => format(new Date(u.created_at), "dd MMM yyyy", { locale: it }), classe: "tabular-nums text-muted-foreground" },
+              ]} />
           )}
         </CardContent>
       </Card>

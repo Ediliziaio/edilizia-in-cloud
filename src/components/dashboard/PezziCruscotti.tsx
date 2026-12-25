@@ -165,7 +165,7 @@ export function DaGuardare({ voci, vuoto, attesa }: { voci: readonly RigaDaGuard
           >
             <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", PUNTO[v.gravita])} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold leading-snug text-foreground">{v.titolo}</span>
+              <span className="block truncate text-sm font-semibold leading-snug text-foreground max-md:whitespace-normal">{v.titolo}</span>
               {v.dettaglio && <span className="block truncate text-xs leading-4 text-muted-foreground">{v.dettaglio}</span>}
             </span>
             <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground/60" />

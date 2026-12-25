@@ -58,7 +58,7 @@ export function OrderUsciteCard({ orderId, canViewCosts = false }: { orderId: st
             <Truck className="h-3 w-3" aria-hidden /> {"ragione_sociale" in u.vettore ? u.vettore.ragione_sociale : t("vettore")}
           </span>
         )}
-        {u.note && <p className="commessa-troncato mt-0.5 text-xs font-normal text-muted-foreground max-sm:hidden" title={u.note}>{u.note}</p>}
+        {u.note && <p className="commessa-troncato mt-0.5 text-xs font-normal text-muted-foreground" title={u.note}>{u.note}</p>}
       </div>
     ) },
     { titolo: t("Data"), cella: (u) => new Date(u.data).toLocaleDateString(intlCampo()) },

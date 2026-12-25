@@ -1,9 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Card, CardContent } from "@/components/ui/card";
+import { BottoneAggiorna } from "@/components/admin/BottoneAggiorna";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { ElencoTabella } from "@/components/admin/ai-shared/ElencoTabella";
+import { StatoVuoto } from "@/components/admin/fatturato/AreaUI";
+import { ComandiPagina } from "@/components/shared/PaginaAzienda";
+import { ServerCog } from "lucide-react";
 
 interface Metriche {
   totalCalls: number; totalErrors: number; totalPaymentBlocks: number; avgLatency: number;
@@ -32,21 +36,27 @@ export function MetricheFunzioni() {
   </div>;
   if (!q.data) return <p role="status" className="p-4 text-sm text-muted-foreground">Carico le metriche delle ultime 24 ore…</p>;
   const m = q.data;
-  return <div className="space-y-4">
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Chiamate (24h)</p><p className="text-xl font-bold">{m.totalCalls.toLocaleString("it-IT")}</p></CardContent></Card>
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Risposte non riuscite</p><p className="text-xl font-bold">{m.totalErrors.toLocaleString("it-IT")}</p>
-        <p className="text-xs text-muted-foreground">Di cui {m.totalPaymentBlocks.toLocaleString("it-IT")} blocchi per pagamento o credito.</p>
-      </CardContent></Card>
-      <Card><CardContent className="p-4"><p className="text-xs text-muted-foreground">Latenza media</p><p className="text-xl font-bold">{m.avgLatency.toLocaleString("it-IT")} ms</p></CardContent></Card>
-    </div>
-    <p className="text-xs text-muted-foreground">Totali di tutte le chiamate misurate nelle ultime 24 ore. I blocchi per pagamento o credito richiedono uno sblocco dell'azienda.</p>
-    <Card><CardHeader><CardTitle className="text-sm">Funzioni con latenza maggiore</CardTitle></CardHeader><CardContent className="p-0">
-      <Table><TableHeader><TableRow><TableHead>Funzione</TableHead><TableHead className="text-right">Chiamate</TableHead><TableHead className="text-right">Risposte non riuscite</TableHead><TableHead className="text-right">Latenza media</TableHead></TableRow></TableHeader>
-        <TableBody>{m.byFunction.length === 0 ? <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">Nessun dato nelle ultime 24 ore</TableCell></TableRow> : m.byFunction.map(f =>
-          <TableRow key={f.name}><TableCell className="font-mono text-xs">{f.name}</TableCell><TableCell className="text-right">{f.calls.toLocaleString("it-IT")}</TableCell><TableCell className="text-right">{f.errors.toLocaleString("it-IT")}</TableCell><TableCell className="text-right"><Badge variant={f.avgLatency > 2000 ? "destructive" : "outline"}>{f.avgLatency.toLocaleString("it-IT")} ms</Badge></TableCell></TableRow>
-        )}</TableBody>
-      </Table>
+  const n = (v: number) => v.toLocaleString("it-IT");
+  return <div className="space-y-3">
+    <ComandiPagina azioni={<BottoneAggiorna onClick={() => void q.refetch()} inCorso={q.isFetching} />} />
+    <NumeriPagina titolo="Funzioni server" icona={ServerCog} numeri={[
+      { nome: "Chiamate (24h)", valore: n(m.totalCalls) },
+      { nome: "Risposte non riuscite", valore: n(m.totalErrors) },
+      { nome: "Blocchi per pagamento o credito", valore: n(m.totalPaymentBlocks) },
+      { nome: "Latenza media", valore: `${n(m.avgLatency)} ms` },
+    ]} />
+    <p className="text-xs text-muted-foreground">
+      Totali di tutte le chiamate misurate nelle ultime 24 ore. I blocchi per pagamento o credito sono compresi nelle risposte non riuscite e richiedono uno sblocco dell'azienda.
+    </p>
+    <Card className="overflow-hidden"><CardContent className="p-0">
+      {m.byFunction.length === 0
+        ? <StatoVuoto icona={ServerCog} titolo="Nessun dato nelle ultime 24 ore" />
+        : <ElencoTabella nome="Funzioni con latenza maggiore" righe={m.byFunction} chiave={(f) => f.name} colonne={[
+          { titolo: "Funzioni con latenza maggiore", cella: (f) => f.name, classe: "font-mono text-xs" },
+          { titolo: "Chiamate", cella: (f) => n(f.calls), numero: true },
+          { titolo: "Risposte non riuscite", cella: (f) => n(f.errors), numero: true },
+          { titolo: "Latenza media", cella: (f) => <span className={f.avgLatency > 2000 ? "font-medium text-destructive" : undefined}>{n(f.avgLatency)} ms</span>, numero: true },
+        ]} />}
     </CardContent></Card>
   </div>;
 }

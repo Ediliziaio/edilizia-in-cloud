@@ -559,6 +559,14 @@ describe("popup e registro dei movimenti", () => {
   });
 });
 
+/** L'esportazione sta nel menu «Altre azioni» della testata. */
+async function esportaDalMenu() {
+  fireEvent.keyDown(await screen.findByRole("button", { name: "Altre azioni" }), { key: "Enter" });
+  const voce = await screen.findByRole("menuitem", { name: /Esporta risultati/ });
+  await waitFor(() => expect(voce).not.toHaveAttribute("aria-disabled"));
+  fireEvent.click(voce);
+}
+
 describe("Esportazione movimenti", () => {
   it("mantiene gli identificativi e distingue il nome bancario da una deduzione", async () => {
     const rows = [movement, { ...movement, id: "tx2", debtor_name: null, description: "Bonifico *ALFA SRL SALDO FT 1" }];
@@ -568,9 +576,7 @@ describe("Esportazione movimenti", () => {
     const url = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
     try {
       view(<TransactionsFeed companyId="company" />);
-      const button = await screen.findByRole("button", { name: /Esporta risultati/ });
-      await waitFor(() => expect(button).toBeEnabled());
-      fireEvent.click(button);
+      await esportaDalMenu();
       await waitFor(() => expect(click).toHaveBeenCalledOnce());
       const file = url.mock.calls[0][0] as Blob;
       const csv = await new Promise<string>((resolve, reject) => {
@@ -594,9 +600,7 @@ describe("Esportazione movimenti", () => {
       return { rows: [movement], count: 1 };
     });
     const page = view(<TransactionsFeed companyId="company" />);
-    const button = await screen.findByRole("button", { name: /Esporta risultati/ });
-    await waitFor(() => expect(button).toBeEnabled());
-    fireEvent.click(button);
+    await esportaDalMenu();
     expect(mock.rpc).toHaveBeenCalledWith("bank_movimenti_elenco", expect.anything());
     page.unmount();
     mock.rpc.mockClear();

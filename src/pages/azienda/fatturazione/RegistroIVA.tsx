@@ -142,6 +142,9 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
     projectionRows = filtered.length - documentedRows,
     pages = Math.max(1, Math.ceil(filtered.length / 50)),
     current = Math.min(page, pages - 1);
+  // Colonne che servono solo a una parte dei documenti: compaiono quando c'è qualcosa da scriverci.
+  const conRicezione = filtered.some((r) => r.side === "acquisti");
+  const conDetraibile = filtered.some((r) => r.deductible !== undefined);
   // Vendite e acquisti insieme non si sommano: una è IVA a debito, l'altra a credito.
   const ivaDeiRisultati = side === "tutti"
     ? (["vendite", "acquisti"] as const).map((s) => `${tr(s)} ${tr(money(fiscalTotals(filtered.filter((r) => r.side === s)).tax))}`).join(", ")
@@ -470,12 +473,19 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
           <thead className="bg-slate-50">
             <tr>
               {[
-                "Documento / controparte",
-                "Protocollo / sezionale",
-                "Data / periodo",
+                "Documento",
+                "Controparte",
+                "Protocollo",
+                "Sezionale",
+                "Registrazione",
+                "Data",
+                "Periodo",
+                ...(conRicezione ? ["Ricezione"] : []),
                 "Imponibile",
                 "IVA",
-                "Aliquota / natura",
+                ...(conDetraibile ? ["IVA detraibile"] : []),
+                "Aliquota",
+                "Natura",
                 "Verifica",
               ].map((h) => (
                 <th key={h} className="p-3 font-medium">
@@ -495,35 +505,20 @@ function RegistroContent({ onApriLiquidazione }: { onApriLiquidazione?: () => vo
                     date={r.date}
                     origin={r.origin}
                   />
-                  <p className="text-xs text-muted-foreground">
-                    {r.counterparty}
-                  </p>
                 </td>
-                <td className="p-3 whitespace-nowrap">{r.synthetic ? <span className="text-xs text-muted-foreground">{tr("Proiezione RC")}</span> : <><AssegnaProtocolliIva righe={[r]} lato={r.side} registri={registri} singolo /><p className="text-xs text-muted-foreground">{r.section}{r.registrationDate ? ` · ${fiscalDate(r.registrationDate)}` : ""}</p></>}</td>
-                <td className="p-3 whitespace-nowrap">
-                  {fiscalDate(r.date)}
-                  {r.periodDate !== r.date && (
-                    <p className="text-xs text-muted-foreground">{tr("Periodo {periodDate}", { periodDate: String(fiscalDate(r.periodDate) ?? "") })}</p>
-                  )}
-                  {r.side === "acquisti" && (
-                    <p className="text-xs text-muted-foreground">
-                      {fiscalReceivedLabel(r)}
-                    </p>
-                  )}
-                </td>
-                <td className="p-3 whitespace-nowrap">{tr(money(r.base))}</td>
-                <td className="p-3 whitespace-nowrap">
-                  {tr(money(r.tax))}
-                  {r.deductible !== undefined && <p className="text-xs text-amber-700">{tr("Detraibile {deductible}%", { deductible: String(r.deductible ?? "") })}</p>}
-                </td>
-                <td className="p-3">
-                  {r.rate === null ? tr("Da verificare") : r.rate + "%"}
-                  <p className="text-xs text-muted-foreground">
-                    {r.nature || "—"}
-                    {r.exigibility === "S" ? ` ${tr("· Split payment")}` : ""}
-                  </p>
-                </td>
-                <td className="max-w-xs p-3 text-xs text-muted-foreground">
+                <td className="p-3">{r.counterparty}</td>
+                <td className="px-3 py-1">{r.synthetic ? <span className="text-xs text-muted-foreground">{tr("Proiezione RC")}</span> : <AssegnaProtocolliIva righe={[r]} lato={r.side} registri={registri} singolo />}</td>
+                <td className="p-3 text-muted-foreground">{r.synthetic ? "—" : r.section || "—"}</td>
+                <td className="p-3 text-muted-foreground">{!r.synthetic && r.registrationDate ? fiscalDate(r.registrationDate) : "—"}</td>
+                <td className="p-3">{fiscalDate(r.date)}</td>
+                <td className="p-3 text-muted-foreground">{r.periodDate !== r.date ? fiscalDate(r.periodDate) : "—"}</td>
+                {conRicezione && <td className="p-3 text-xs text-muted-foreground">{r.side === "acquisti" ? fiscalReceivedLabel(r).replace(/^Ricezione /, "") : "—"}</td>}
+                <td className="p-3">{tr(money(r.base))}</td>
+                <td className="p-3">{tr(money(r.tax))}</td>
+                {conDetraibile && <td className="p-3">{r.deductible !== undefined ? `${r.deductible}%` : "—"}</td>}
+                <td className="p-3">{r.rate === null ? tr("Da verificare") : r.rate + "%"}</td>
+                <td className="p-3 text-muted-foreground">{r.nature || "—"}{r.exigibility === "S" ? ` ${tr("· Split payment")}` : ""}</td>
+                <td className="p-3 text-xs text-muted-foreground">
                   {r.synthetic && r.id.startsWith("int-v:")
                     ? tr("Integrazione ricevuta · la stessa IVA è anche a debito (conteggiata nel prospetto)")
                     : r.synthetic

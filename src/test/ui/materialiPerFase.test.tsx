@@ -1,3 +1,4 @@
+import { scegliNelMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -19,6 +20,7 @@ const stato = vi.hoisted(() => ({
   allinea: vi.fn(),
   consumi: { rapportini: [] as unknown[], saldi: new Map<string, import("@/hooks/useConsumiMateriali").SaldoCantiere>() },
 }));
+setupRadixMenus();
 vi.mock("@/hooks/useConsumiMateriali", () => ({ useConsumiMateriali: () => ({ data: stato.consumi }) }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -340,14 +342,14 @@ describe("Un solo elenco: tutti gli articoli per fase", () => {
     expect(stato.richieste.at(-1)).toMatchObject({ tipo: "nuovo", phaseId: "fase-el" });
   });
 
-  it("filtro «Da giacenza» e prezzo proposto con la fonte, da scrivere con un clic", () => {
+  it("filtro «Da giacenza» e prezzo proposto con la fonte, da scrivere con un clic", async () => {
     stato.proposte = new Map([["s", { prezzo: 1.5, fonte: "ultimo_acquisto", dettaglio: "ODA-1" }]]);
     disegna();
     expect(screen.getByLabelText("Prezzo: Ultimo acquisto (proposto)")).toBeInTheDocument();
     expect(screen.getAllByText(/55,50/).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: /Usa i prezzi proposti \(1\)/ }));
     expect(stato.applica).toHaveBeenCalledWith([{ id: "s", prezzo: expect.objectContaining({ prezzo: 1.5 }) }]);
-    fireEvent.click(screen.getByRole("button", { name: "Da giacenza" }));
+    await scegliNelMenu("Provenienza", "Da giacenza");
     expect(screen.queryByText("Materiale a")).not.toBeInTheDocument();
     expect(screen.getByText("Materiale s")).toBeInTheDocument();
   });

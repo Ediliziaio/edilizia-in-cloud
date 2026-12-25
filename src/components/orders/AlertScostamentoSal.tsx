@@ -35,7 +35,7 @@ export function AlertScostamentoSal({ avanzamentoPerc, costoPrevisto, costoConsu
       role="status"
       className={cn(
         "flex items-start gap-2 rounded-lg border p-3 text-sm",
-        critico ? "border-rose-300 bg-rose-50 text-rose-900" : "border-amber-300 bg-amber-50 text-amber-900",
+        critico ? "border-rose-300 bg-rose-50 text-rose-900" : "border-orange-200 bg-orange-50 text-orange-900",
         className,
       )}
     >

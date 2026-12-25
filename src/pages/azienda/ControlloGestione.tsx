@@ -20,6 +20,7 @@
  *  - permessi: canViewControlloGestione
  *  - feature flag: controllo_gestione_v1
  */
+import { PieChart } from "lucide-react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { SEZIONI, SEZIONI_CON_SALDI } from "@/lib/controlloGestione/esportaTutto";
 import { lazyWithRetry } from "@/lib/lazyWithRetry";
@@ -28,6 +29,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { DashboardSelectorBar } from "@/components/dashboard/DashboardSelectorBar";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -37,9 +39,6 @@ import { AddonNotActivePlaceholder } from "@/components/controllo-gestione/Addon
 import { TabDashboard } from "@/components/controllo-gestione/tabs/TabDashboard";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const TabCERiclassificato = lazyWithRetry(() => import("@/components/controllo-gestione/tabs/TabCERiclassificato"));
@@ -88,35 +87,34 @@ const URL_TO_TAB: Record<string, CGTab> = {
   configurazione: "config",
 };
 /**
- * Da tablet le schede sono quattordici e a 1440 uscivano dalla riga
- * («Health-check» tagliata, le ultime cinque solo scorrendo di lato). Quelle
- * che non ci stanno finiscono in «Altro». `vis` dice da che larghezza la
- * scheda sta nella riga; "menu" = sempre in «Altro».
+ * Le schede sono quattordici e non stanno su una riga: quelle che avanzano vanno in «Altro».
+ * `da` dice da che larghezza la scheda sta nella barra; "menu" = sempre in «Altro».
  */
-type VisScheda = "sempre" | "xl" | "2xl" | "menu";
-const SCHEDE_DESKTOP: { tab: CGTab; label: string; vis: VisScheda }[] = [
-  { tab: "dash", label: "Dashboard", vis: "sempre" },
-  { tab: "ce", label: "CE riclassificato", vis: "sempre" },
-  { tab: "sp", label: "Stato patrimoniale", vis: "xl" },
-  { tab: "cashflow", label: "Cash Flow", vis: "sempre" },
-  { tab: "pfn", label: "PFN & Debiti", vis: "2xl" },
-  { tab: "commesse", label: "Commesse", vis: "sempre" },
-  { tab: "prodotti", label: "Prodotti & Categorie", vis: "menu" },
-  { tab: "budget", label: "Budget", vis: "xl" },
-  { tab: "indici", label: "Indici avanzati", vis: "menu" },
-  { tab: "health", label: "Controllo dei dati", vis: "menu" },
-  { tab: "piano", label: "Piano industriale", vis: "menu" },
-  { tab: "rating", label: "Rating bancario", vis: "menu" },
-  { tab: "pdf", label: "Pacchetto banca", vis: "menu" },
-  { tab: "config", label: "Configurazione", vis: "menu" },
+type DaScheda = "sempre" | "1280" | "1536" | "menu";
+const SCHEDE_DESKTOP: { tab: CGTab; label: string; da: DaScheda }[] = [
+  { tab: "dash", label: "Dashboard", da: "sempre" },
+  { tab: "ce", label: "CE riclassificato", da: "sempre" },
+  { tab: "sp", label: "Stato patrimoniale", da: "1280" },
+  { tab: "cashflow", label: "Cash Flow", da: "sempre" },
+  { tab: "pfn", label: "PFN & Debiti", da: "1536" },
+  { tab: "commesse", label: "Commesse", da: "sempre" },
+  { tab: "prodotti", label: "Prodotti & Categorie", da: "menu" },
+  { tab: "budget", label: "Budget", da: "1280" },
+  { tab: "indici", label: "Indici avanzati", da: "menu" },
+  { tab: "health", label: "Controllo dei dati", da: "menu" },
+  { tab: "piano", label: "Piano industriale", da: "menu" },
+  { tab: "rating", label: "Rating bancario", da: "menu" },
+  { tab: "pdf", label: "Pacchetto banca", da: "menu" },
+  { tab: "config", label: "Configurazione", da: "menu" },
+];
+const SCHEDE_TELEFONO: { tab: CGTab; label: string }[] = [
+  { tab: "dash", label: "Riepilogo" }, { tab: "cashflow", label: "Cassa" }, { tab: "commesse", label: "Commesse" },
 ];
 const GRUPPI: { titolo: string; schede: CGTab[] }[] = [
   { titolo: "Gestione quotidiana", schede: ["prodotti"] },
   { titolo: "Bilanci e banca", schede: ["sp", "pfn", "indici", "health", "rating", "pdf"] },
   { titolo: "Pianificazione e impostazioni", schede: ["budget", "piano", "config"] },
 ];
-const CLASSE_SCHEDA: Record<VisScheda, string> = { sempre: "", xl: "hidden xl:inline-flex", "2xl": "hidden 2xl:inline-flex", menu: "hidden" };
-const CLASSE_VOCE_ALTRO: Record<VisScheda, string> = { sempre: "hidden", xl: "xl:hidden", "2xl": "2xl:hidden", menu: "" };
 
 const TAB_TO_URL: Record<CGTab, string> = {
   dash: "dashboard",
@@ -147,6 +145,8 @@ function AnalisiAzienda() {
   const location = useLocation();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
+  const sotto1280 = useIsMobile(1280);
+  const sotto1536 = useIsMobile(1536);
 
   // Tab attiva derivata dall'URL (deep-link friendly)
   const tabFromUrl: CGTab = useMemo(() => {
@@ -238,110 +238,44 @@ function AnalisiAzienda() {
   // saldi bancari restano fuori quelle che li contengono, come nelle schede).
   const sezioniScaricabili = SEZIONI.map((x) => x.chiave).filter(
     (k) => permissions.canViewBankBalances || !SEZIONI_CON_SALDI.includes(k));
-  // «Altro» si accende (e prende il nome della scheda) quando la scheda aperta
-  // è fra quelle che a questa larghezza stanno nel menu.
-  const schedaAttiva = SCHEDE_DESKTOP.find((s) => s.tab === tabVisibile);
-  const fasciaAttiva: VisScheda = schedaAttiva?.vis ?? "sempre";
+  const inBarra = SCHEDE_DESKTOP.filter((s) => s.da === "sempre" || (s.da === "1280" && !sotto1280) || (s.da === "1536" && !sotto1536));
+  const anno = isMobile ? (
+    <Select value={String(filters.anno)} onValueChange={(v) => setFilters({ ...filters, anno: Number(v) })}>
+      <SelectTrigger className="h-8 w-[4.25rem] gap-1 px-2 text-xs" aria-label={t("Anno")}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {anniDisponibili.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  ) : (
+    <FilterBar
+      value={filters}
+      onChange={setFilters}
+      showScenario={activeTab === "piano"}
+      // Periodo/Mese oggi li consuma solo il CE riclassificato: altrove erano
+      // controlli morti. Li mostriamo solo dove filtrano davvero.
+      showPeriodo={activeTab === "ce" && vistaCE !== "mensile" && vistaCE !== "confronto"}
+      annoSoloExport={activeTab === "piano" || activeTab === "config"}
+    />
+  );
 
   return (
-    <div className="flex flex-col h-full">
-      {isMobile ? (
-      <DashboardSelectorBar
-        title={t("Controllo gestione")}
-        // Mobile: l'anno sta sulla riga del titolo invece di una riga sua.
-        actions={
-          <div className="flex items-center gap-1.5">
-            <Select value={String(filters.anno)} onValueChange={(v) => setFilters({ ...filters, anno: Number(v) })}>
-              <SelectTrigger className="h-8 w-[84px] text-xs" aria-label={t("Anno")}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {anniDisponibili.map((a) => <SelectItem key={a} value={String(a)}>{a}</SelectItem>)}
-              </SelectContent>
-            </Select>
-            <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label="" />
-          </div>
-        }
-      />
-      ) : (
-        // Da tablet: titolo vero come nelle altre pagine e filtri sulla stessa
-        // riga, invece di tre fasce una sotto l'altra (barra, filtri, schede).
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pb-3">
-          <DashboardSelectorBar title={t("Controllo di Gestione")} soloSelettore />
-          {/* mr-auto e non flex-1+truncate: se i filtri non ci stanno vanno a
-              capo loro, il titolo non si taglia («Controllo di Ges…»). */}
-          <h1 className="mr-auto whitespace-nowrap text-xl font-semibold leading-tight tracking-tight text-foreground">{t("Controllo di Gestione")}</h1>
-          <FilterBar
-            value={filters}
-            onChange={setFilters}
-            showScenario={activeTab === "piano"}
-            // Periodo/Mese oggi li consuma solo il CE riclassificato: altrove erano
-            // controlli morti. Li mostriamo solo dove filtrano davvero.
-            showPeriodo={activeTab === "ce" && vistaCE !== "mensile" && vistaCE !== "confronto"}
-            annoSoloExport={activeTab === "piano" || activeTab === "config"}
-          />
-          <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={t("Scarica anno {anno}", { anno: String(filters.anno) })} />
-        </div>
-      )}
-
-      <Tabs
-        value={tabVisibile}
-        onValueChange={handleTabChange}
-        className="flex-1 overflow-y-auto"
-      >
-        <div className={isMobile ? "px-3 sm:px-4 pt-3 sticky top-0 z-10 bg-background border-b" : "pb-4"}>
-          {/* Mobile: scroll orizzontale con min-w sui trigger per evitare
-              overlap del testo. Desktop: layout flex naturale. */}
-          {isMobile ? (
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger value="dash">{t("Riepilogo")}</TabsTrigger>
-              <TabsTrigger value="cashflow">{t("Cassa")}</TabsTrigger>
-              <TabsTrigger value="commesse">{t("Commesse")}</TabsTrigger>
-            </TabsList>
-          ) : (
-          <TabsList className="max-w-full justify-start gap-1">
-            {SCHEDE_DESKTOP.filter((s) => s.vis !== "menu").map((s) => (
-              <TabsTrigger key={s.tab} value={s.tab} className={CLASSE_SCHEDA[s.vis]}>{t(s.label)}</TabsTrigger>
-            ))}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-3 py-1.5 text-sm font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    fasciaAttiva === "menu" && "bg-background text-foreground shadow-sm",
-                    fasciaAttiva === "xl" && "max-xl:bg-background max-xl:text-foreground max-xl:shadow-sm",
-                    fasciaAttiva === "2xl" && "max-2xl:bg-background max-2xl:text-foreground max-2xl:shadow-sm",
-                  )}
-                >
-                  {fasciaAttiva === "menu" ? t(schedaAttiva?.label ?? "")
-                    : fasciaAttiva === "xl" ? (<><span className="xl:hidden">{t(schedaAttiva?.label ?? "")}</span><span className="hidden xl:inline">{t("Altro")}</span></>)
-                    : fasciaAttiva === "2xl" ? (<><span className="2xl:hidden">{t(schedaAttiva?.label ?? "")}</span><span className="hidden 2xl:inline">{t("Altro")}</span></>)
-                    : t("Altro")}
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="min-w-[200px]">
-                {GRUPPI.map(gruppo => (
-                  <div key={gruppo.titolo}>
-                    <DropdownMenuLabel className="text-xs text-muted-foreground">{t(gruppo.titolo)}</DropdownMenuLabel>
-                    {SCHEDE_DESKTOP.filter(s => gruppo.schede.includes(s.tab)).map(s => (
-                      <DropdownMenuItem
-                        key={s.tab}
-                        className={cn(CLASSE_VOCE_ALTRO[s.vis], s.tab === tabVisibile && "font-semibold text-foreground")}
-                        onSelect={() => handleTabChange(s.tab)}
-                      >
-                        {t(s.label)}
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </TabsList>
-          )}
-        </div>
-
-        {/* Da tablet il margine lo dà il layout: niente p-4 in più. */}
-        <div className={isMobile ? "p-3 sm:p-4" : undefined}>
+    <PaginaAzienda titolo={t("Controllo di Gestione")} icona={PieChart}
+      filtri={<>
+        <DashboardSelectorBar title={t("Controllo di Gestione")} soloSelettore />
+        {anno}
+      </>}
+      azioni={<>
+        <EsportaMenu anno={filters.anno} sezioni={sezioniScaricabili} titolo={t("Controllo di gestione")} label={isMobile ? "" : t("Scarica anno {anno}", { anno: String(filters.anno) })} />
+      </>}
+      schede={{
+        label: t("Controllo di Gestione"), scelta: tabVisibile, onCambia: handleTabChange,
+        voci: (isMobile ? SCHEDE_TELEFONO : inBarra).map((s) => ({ id: s.tab, label: t(s.label), icon: PieChart })),
+        menu: isMobile ? undefined : {
+          etichetta: t("Altro"), onCambia: handleTabChange,
+          gruppi: GRUPPI.map((g) => ({ titolo: t(g.titolo), voci: SCHEDE_DESKTOP
+            .filter((s) => g.schede.includes(s.tab) && !inBarra.includes(s)).map((s) => ({ id: s.tab, label: t(s.label) })) })),
+        },
+      }}>
           {soloDesktop && (
             <p role="status" className="mb-3 rounded-lg bg-muted px-3 py-2 text-sm">
               {t("La sezione {scheda} è disponibile su schermi più grandi.", {
@@ -411,8 +345,6 @@ function AnalisiAzienda() {
             </Tabs>
           </TabsContent>
           </Suspense>
-        </div>
-      </Tabs>
-    </div>
+    </PaginaAzienda>
   );
 }

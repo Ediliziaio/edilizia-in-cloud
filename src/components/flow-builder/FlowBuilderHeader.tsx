@@ -88,7 +88,7 @@ export function FlowBuilderHeader({
         onClick={() => onBack ? onBack() : navigate(`${routePrefix}/automazioni`)}
       >
         <ArrowLeft className="h-4 w-4" />
-        <span className="hidden sm:inline text-xs">{tr("Flussi")}</span>
+        <span className="max-lg:sr-only text-xs">{tr("Flussi")}</span>
       </Button>
 
       <div className="h-5 w-px bg-border shrink-0" />
@@ -116,22 +116,22 @@ export function FlowBuilderHeader({
       ) : (
         <button
           onClick={startEditing}
-          className="flex items-center gap-1.5 text-sm font-medium text-foreground hover:text-primary transition-colors group min-w-0"
+          className="flex items-center gap-1.5 text-sm font-medium text-foreground hover:text-primary transition-colors group min-w-0 max-md:shrink-0"
         >
-          <span className="truncate max-w-[180px]">{flow?.name || tr("Nuova Automazione")}</span>
+          <span className="min-w-0 truncate max-w-[180px]">{flow?.name || tr("Nuova Automazione")}</span>
           <Edit2 className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
         </button>
       )}
 
       {/* Center: tabs */}
-      <div className="flex items-center ml-4 bg-muted rounded-lg p-0.5 shrink-0">
+      <div className="flex items-center lg:ml-4 bg-muted rounded-lg p-0.5 shrink-0">
         {TABS.map((t) => {
           const badge = tabBadges?.[t.key as keyof typeof tabBadges];
           return (
             <button
               key={t.key}
               onClick={() => onTabChange(t.key)}
-              className={`relative px-3 py-1 text-xs font-medium rounded-md transition-colors ${
+              className={`relative px-2 lg:px-3 py-1 text-xs font-medium rounded-md transition-colors ${
                 activeTab === t.key
                   ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
                   : "text-muted-foreground hover:text-foreground"
@@ -154,7 +154,7 @@ export function FlowBuilderHeader({
       <div className="flex-1 max-md:hidden" />
 
       {/* Right actions */}
-      <div className="flex items-center gap-1">
+      <div className="flex shrink-0 items-center gap-1">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={onUndo} disabled={!canUndo}>
@@ -179,15 +179,15 @@ export function FlowBuilderHeader({
           <TooltipTrigger asChild>
             <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5" onClick={onTest}>
               <FlaskConical className="h-3.5 w-3.5" />
-              {tr("Verifica flusso")}
+              <span className="max-lg:sr-only">{tr("Verifica flusso")}</span>
             </Button>
           </TooltipTrigger>
           <TooltipContent side="bottom" className="text-xs">{tr("Anteprima senza invii o modifiche ai dati")}</TooltipContent>
         </Tooltip>
 
-        <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 relative" onClick={onSave} disabled={isSaving}>
+        <Button variant="outline" size="sm" className="h-7 text-xs gap-1.5 relative" onClick={onSave} disabled={isSaving} title={tr("Salva")}>
           {isSaving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          {tr("Salva")}
+          <span className="max-lg:sr-only">{tr("Salva")}</span>
           {hasUnsavedChanges && (
             <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-orange-500 border-2 border-background" />
           )}

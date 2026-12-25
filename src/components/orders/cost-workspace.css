@@ -30,13 +30,12 @@
   background: hsl(142 35% 12%);
   color: hsl(142 65% 82%);
 }
-@media (max-width: 639px) {
-  .commessa-cost-workspace .commessa-table td { padding: 3px 0; }
-}
 /* ── Una sola veste per le cinque viste (18/12/2026): numeri, barra, tabella densa. ─────────── */
 .commessa-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 8px; margin-bottom: 8px; }
-.commessa-barra-colonne { margin-left: auto; }
-.commessa-barra-colonne button { min-height: 2rem; height: 2rem; font-size: 13px; }
+.commessa-barra-a-scelta { flex-wrap: nowrap; align-items: flex-start; }
+.commessa-barra-comandi { display: flex; flex: 1 1 0%; min-width: 0; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.commessa-barra-colonne { margin-left: auto; flex: none; }
+.commessa-barra-colonne button { min-height: 2rem; height: 2rem; font-size: 12px; }
 .commessa-troncato { display: block; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .commessa-chip-conto {
   display: inline-block; max-width: 9.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
@@ -55,17 +54,16 @@
   .commessa-barra > * { max-width: 100%; }
 }
 
-/* Registro varianti (22/12/2026): il titolo prende lo spazio che resta e si tronca, così pulsanti e
-   importi stanno sempre dentro il riquadro. Sul telefono la riga è una scheda: niente larghezze. */
+/* Registro varianti (24/12/2026): il titolo si legge intero e il motivo ha la sua colonna; se non ci sta
+   tutto, la tabella si trascina. */
 @media (min-width: 640px) {
-  .commessa-varianti .commessa-table td:first-child { width: 100%; min-width: 10.5rem; max-width: 0; }
-  .commessa-varianti .commessa-troncato { max-width: 8.5rem; }
+  .commessa-varianti .commessa-table td:first-child p { max-width: 22rem; }
+  .commessa-varianti .commessa-troncato { max-width: 12rem; }
   .commessa-varianti .commessa-cerca { width: 15rem; }
   .commessa-varianti .commessa-table td button.commessa-troncato { height: auto; min-height: 0; padding: 0; text-align: left; }
 }
-/* Telefono: le righe «— » delle schede non dicono niente e le allungano; le pillole scorrono, non si stringono. */
+/* Telefono: le pillole scorrono, non si stringono. */
 @media (max-width: 639px) {
-  .commessa-table td:has(> [data-vuoto]) { display: none; }
   .commessa-barra .commessa-pillole button { flex: 0 0 auto; }
 }
 

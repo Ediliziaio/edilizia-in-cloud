@@ -207,74 +207,79 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
   const tabella = (
     <div className="overflow-x-auto rounded-lg border">
       {/* Sul telefono tre colonne (articolo, quanto manca, stato): ordinati, ricevuti e «in questo DDT» stanno da computer. */}
-      <table className="w-full min-w-[520px] table-fixed text-[13px] max-sm:min-w-0">
+      <table className="w-full text-[13px] max-sm:table-fixed">
         <caption className="sr-only">
           {tTesto("Quantità ordinate, ricevute su tutti i DDT e ancora da ricevere")}
         </caption>
-        <colgroup>
-          {[34, 10, 12, 14, 10, 20].map((width, i) => (
-            <col key={i} style={{ width: `${width}%` }} className={i >= 1 && i <= 3 ? "max-sm:hidden" : undefined} />
-          ))}
-        </colgroup>
         <thead className="h-9 bg-slate-50 text-[11px] text-slate-600">
           <tr>
             {[
-              tTesto("Ordine / articolo"),
-              tTesto("Ordinati"),
-              tTesto("Ricevuti totali"),
-              tTesto("In questo DDT"),
-              tTesto("Mancano"),
-              tTesto("Stato"),
-            ].map((t, i) => (
+              { titolo: tTesto("Ordine"), soloLargo: true },
+              { titolo: tTesto("Articolo") },
+              { titolo: tTesto("U.M."), soloLargo: true },
+              { titolo: tTesto("Ordinati"), destra: true, soloLargo: true },
+              { titolo: tTesto("Ricevuti totali"), destra: true, soloLargo: true },
+              { titolo: tTesto("In questo DDT"), destra: true, soloLargo: true },
+              { titolo: tTesto("Accettati"), destra: true, soloLargo: true },
+              { titolo: tTesto("Mancano"), destra: true },
+              { titolo: tTesto("Stato"), destra: true },
+            ].map((c) => (
               <th
-                key={t}
-                className={`px-2 py-2 font-medium ${i ? "text-right" : "text-left"} ${i >= 1 && i <= 3 ? "max-sm:hidden" : ""}`}
+                key={c.titolo}
+                className={`px-3 py-2 font-medium ${c.destra ? "text-right" : "text-left"} ${c.soloLargo ? "max-sm:hidden" : ""}`}
               >
-                {t}
+                {c.titolo}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {risultati.filter(r=>(ordineCollegato==="tutti"||r.purchase_order_id===ordineCollegato)&&(filtroRighe==="tutte"||filtroRighe==="complete"&&r.stato==="completa"||filtroRighe==="aperte"&&r.stato!=="completa")).map((r) => (
-            <tr key={r.id} className="h-14 border-t hover:bg-slate-50/60">
-              <td className="max-w-72 px-2 py-2">
+            <tr key={r.id} className="h-11 border-t hover:bg-slate-50/60">
+              <td className="px-3 max-sm:hidden">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
-                  className="flex items-center text-xs text-blue-700 hover:underline"
+                  className="text-xs text-blue-700 hover:underline"
+                >
+                  {r.oda_number}
+                </Link>
+              </td>
+              <td className="px-3 py-2">
+                <Link
+                  to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
+                  className="text-xs text-blue-700 hover:underline sm:hidden"
                 >
                   {r.oda_number}
                 </Link>
                 <span
-                  className="block truncate font-medium"
+                  className="block max-w-[26rem] truncate font-medium"
                   title={r.description ?? undefined}
                 >
                   {r.description || tTesto("Articolo")}
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {r.unit_of_measure || tTesto("Unità da verificare")}
-                </span>
-                {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
+                {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800 sm:hidden">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
-              <td className="px-2 text-right tabular-nums max-sm:hidden">
+              <td className={`px-3 text-xs max-sm:hidden ${r.unitaDaVerificare || !r.unit_of_measure ? "text-orange-800" : "text-muted-foreground"}`}
+                title={r.unitaDaVerificare ? tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.") : undefined}>
+                {r.unit_of_measure || tTesto("Unità da verificare")}{r.unitaDaVerificare && r.unit_of_measure ? " · " + tTesto("Da verificare") : ""}
+              </td>
+              <td className="px-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}
               </td>
-              <td className="px-2 text-right tabular-nums max-sm:hidden">
+              <td className="px-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity_received ?? 0))}
               </td>
-              <td
-                className="px-2 text-right tabular-nums max-sm:hidden"
-                title={tTesto("Accettati da questo DDT: {accettataQui}", { accettataQui: String(numero(r.accettataQui) ?? "") })}
-              >
-                {numero(r.inBolla)}
-                <span className="block text-xs text-muted-foreground">{tTesto("{accettataQui} accettati", { accettataQui: String(numero(r.accettataQui) ?? "") })}</span>
+              <td className="px-3 text-right tabular-nums max-sm:hidden">{numero(r.inBolla)}</td>
+              <td className="px-3 text-right tabular-nums text-muted-foreground max-sm:hidden"
+                title={tTesto("Accettati da questo DDT: {accettataQui}", { accettataQui: String(numero(r.accettataQui) ?? "") })}>
+                {numero(r.accettataQui)}
               </td>
               <td
-                className={`px-2 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
+                className={`px-3 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
               >
                 {numero(r.daRicevere)}
               </td>
-              <td className="px-2 text-right">
+              <td className="px-3 text-right">
                 <span
                   className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-800"}`}
                 >

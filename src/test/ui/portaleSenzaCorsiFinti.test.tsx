@@ -42,9 +42,9 @@ describe("Portale del Superadmin", () => {
     m.corsi = [corso];
     apri();
     await screen.findAllByText("Uso del ponteggio");
-    expect(screen.getAllByRole("tab").map((s) => s.textContent)).toEqual(["Corsi", "Builder", "Pagina utente"]);
-    for (const nome of ["Corsi", "Builder", "Pagina utente"]) {
-      fireEvent.mouseDown(screen.getByRole("tab", { name: nome }));
+    expect(screen.getAllByRole("tab").map((s) => s.textContent)).toEqual(["Corsi", "Contenuti", "Pagina utente"]);
+    for (const nome of ["Corsi", "Contenuti", "Pagina utente"]) {
+      fireEvent.click(screen.getByRole("tab", { name: nome }));
       expect(screen.getByRole("tab", { name: nome }).getAttribute("aria-selected")).toBe("true");
       // Nella costruzione il titolo sta in un campo da scrivere: si guarda il contenuto, non solo il testo.
       expect(screen.getByRole("tabpanel").innerHTML).toContain("Uso del ponteggio");

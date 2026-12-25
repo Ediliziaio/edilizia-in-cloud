@@ -12,32 +12,31 @@ export function PannelliGiornata({visibili, cambia, id}:{
   const Sinistra = date ? PanelLeftClose : PanelLeftOpen;
   const Destra = risorse ? PanelRightClose : PanelRightOpen;
   const soloCentro = !date && !risorse;
-  const classe = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-orange-400 aria-expanded:bg-orange-50 aria-expanded:text-orange-800 sm:min-h-8";
+  const classe = "inline-flex h-7 items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium text-slate-500 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-orange-500 aria-expanded:text-[color:var(--blu)] dark:aria-expanded:text-white [&>svg]:h-3.5 [&>svg]:w-3.5 aria-expanded:[&>svg]:text-orange-600";
   const azione = soloCentro ? "Mostra entrambi i pannelli" : "Nascondi entrambi i pannelli";
   return (
     <div role="group" aria-label="Pannelli della giornata"
-      className="flex items-center justify-center gap-1 rounded-lg bg-white max-md:border max-md:p-1 md:ml-auto">
+      className="flex items-center gap-0.5 rounded-lg border bg-card p-px">
       <button type="button" className={classe} aria-controls={id+"-date"} aria-expanded={date}
         aria-label={date?"Nascondi date":"Mostra date"} title={date?"Nascondi date":"Mostra date"}
         onClick={()=>cambia({...visibili,date:!date})}>
-        <Sinistra size={16} aria-hidden="true"/>Date
+        <Sinistra size={16} aria-hidden="true"/>
       </button>
-      <button type="button" className={classe} aria-controls={id+"-date "+id+"-risorse"}
+      <button type="button" className={classe+" max-lg:hidden"} aria-controls={id+"-date "+id+"-risorse"}
         title={azione} aria-label={azione} onClick={()=>cambia({date:soloCentro,risorse:soloCentro})}>
         {soloCentro ? <Columns3 size={16} aria-hidden="true"/> : <Square size={15} aria-hidden="true"/>}
-        {soloCentro?"Riapri tutto":"Solo centro"}
       </button>
       <button type="button" className={classe} aria-controls={id+"-risorse"} aria-expanded={risorse}
         aria-label={risorse?"Nascondi persone e mezzi":"Mostra persone e mezzi"} title={risorse?"Nascondi persone e mezzi":"Mostra persone e mezzi"}
         onClick={()=>cambia({...visibili,risorse:!risorse})}>
-        Risorse<Destra size={16} aria-hidden="true"/>
+        <Destra size={16} aria-hidden="true"/>
       </button>
     </div>
   );
 }
 
 export function BordoPannello({sinistro=false}:{sinistro?:boolean}){
-  const [dimensione,imposta]=useState(sinistro?160:272);
+  const [dimensione,imposta]=useState(sinistro?152:288);
   const inizio=useRef<{x:number;larghezza:number}|null>(null);
   const min=sinistro?142:230,max=sinistro?240:400;
   const aggiorna=(el:HTMLElement,n:number)=>{
@@ -52,7 +51,7 @@ export function BordoPannello({sinistro=false}:{sinistro?:boolean}){
     onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);inizio.current={x:e.clientX,larghezza:e.currentTarget.parentElement!.offsetWidth}}}
     onLostPointerCapture={()=>{inizio.current=null}}
     onPointerMove={e=>{const i=inizio.current;if(i)aggiorna(e.currentTarget,i.larghezza+(sinistro?1:-1)*(e.clientX-i.x))}}
-    onDoubleClick={e=>aggiorna(e.currentTarget,sinistro?160:272)}
+    onDoubleClick={e=>aggiorna(e.currentTarget,sinistro?152:288)}
     onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.stopPropagation();e.preventDefault();aggiorna(e.currentTarget,dimensione+(e.key==="ArrowLeft"?-12:12))}}}
     ><span className="h-10 w-1 rounded-full bg-slate-300"/></div>
 }

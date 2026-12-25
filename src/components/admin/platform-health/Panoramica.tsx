@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import {
-  AlertTriangle, ArrowRight, Bot, CheckCircle2, ChevronDown, Clock, Copy, ExternalLink, Eye, Gauge, Globe, Mail, MonitorX, OctagonAlert,
+  AlertTriangle, ArrowRight, Building2, CheckCircle2, ChevronDown, Copy, ExternalLink, Eye, OctagonAlert,
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { NumeriPagina, type NumeroPagina } from "@/components/admin/NumeriPagina";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,7 +15,7 @@ import { contaJob, sondaFerma, testoProblema, type Destinazione, type Gravita, t
 
 const aspetto: Record<Gravita, { icona: LucideIcon; colore: string; nome: string }> = {
   urgente: { icona: OctagonAlert, colore: "text-destructive", nome: "Urgente" },
-  "da-sistemare": { icona: AlertTriangle, colore: "text-amber-700 dark:text-amber-400", nome: "Da sistemare" },
+  "da-sistemare": { icona: AlertTriangle, colore: "text-orange-600 dark:text-orange-400", nome: "Da sistemare" },
   "da-osservare": { icona: Eye, colore: "text-muted-foreground", nome: "Da osservare" },
 };
 const quanti = (n: number, uno: string, tanti: string) => n + " " + (n === 1 ? uno : tanti);
@@ -30,10 +31,10 @@ function RigaProblema({ problema: p, riferimento, vai }: { problema: Problema; r
     }
   };
   return (
-    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 py-2.5 sm:px-4">
       <Icona aria-hidden="true" className={cn("mt-0.5 h-5 w-5 shrink-0", colore)} />
       <div className="min-w-0 flex-1 basis-64">
-        <h3 className="text-[15px] font-semibold"><span className="sr-only">{nome}: </span>{p.titolo}</h3>
+        <h3 className="text-sm font-semibold"><span className="sr-only">{nome}: </span>{p.titolo}</h3>
         <p className="mt-0.5 text-sm">{p.effetto}</p>
         {p.rimedio && <p className="mt-0.5 text-sm font-medium">{p.rimedio}</p>}
         {p.causa && <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground" title={p.causa}>{p.causa}</p>}
@@ -45,15 +46,15 @@ function RigaProblema({ problema: p, riferimento, vai }: { problema: Problema; r
       </div>
       <div className="flex shrink-0 items-center gap-1.5 max-sm:w-full max-sm:pl-8">
         {p.link && (
-          <Button asChild size="sm" className="gap-1.5 max-sm:flex-auto">
+          <Button asChild size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:flex-auto")}>
             <a href={p.link.url} target="_blank" rel="noopener noreferrer">{p.link.testo}<ExternalLink aria-hidden="true" className="h-3.5 w-3.5" /></a>
           </Button>
         )}
         {p.vai && (
-          <Button type="button" size="sm" variant="outline" className="gap-1.5 max-sm:flex-auto" onClick={() => p.vai && vai(p.vai)}
+          <Button type="button" size="sm" variant="outline" className={cn(BOTTONE_SECONDARIO, "max-sm:flex-auto")} onClick={() => p.vai && vai(p.vai)}
             aria-label={"Vedi: " + p.titolo}>Vedi<ArrowRight aria-hidden="true" className="h-4 w-4" /></Button>
         )}
-        <Button type="button" size="icon" variant="ghost" className="h-9 w-9 text-muted-foreground" onClick={() => void copia()}
+        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground" onClick={() => void copia()}
           aria-label={"Copia i dettagli: " + p.titolo} title="Copia i dettagli per l’assistenza"><Copy aria-hidden="true" className="h-4 w-4" /></Button>
       </div>
     </li>
@@ -61,24 +62,15 @@ function RigaProblema({ problema: p, riferimento, vai }: { problema: Problema; r
 }
 
 type Tono = "ok" | "attenzione" | "guasto" | "ignoto";
-const punto: Record<Tono, string> = { ok: "bg-emerald-500", attenzione: "bg-amber-500", guasto: "bg-destructive", ignoto: "bg-muted-foreground/40" };
+const punto: Record<Tono, string> = { ok: "bg-emerald-500", attenzione: "bg-orange-500", guasto: "bg-destructive", ignoto: "bg-muted-foreground/40" };
 const parola: Record<Tono, string> = { ok: "Regolare", attenzione: "Da controllare", guasto: "Problema", ignoto: "Non verificato" };
 
-function Area({ icona: Icona, nome, valore, dettaglio, tono, onClick }: {
-  icona: LucideIcon; nome: string; valore: string; dettaglio: string; tono: Tono; onClick?: () => void;
-}) {
-  const contenuto = <>
-    <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-      <Icona aria-hidden="true" className="h-3.5 w-3.5 shrink-0 max-sm:hidden" /><span className="truncate">{nome}</span>
-      <span aria-hidden="true" className={cn("ml-auto h-2 w-2 shrink-0 rounded-full", punto[tono])} /><span className="sr-only">{parola[tono]}</span>
-    </span>
-    <span className="mt-1 block text-lg font-semibold tabular-nums leading-tight">{valore}</span>
-    <span className="mt-0.5 block text-xs text-muted-foreground">{dettaglio}</span>
-  </>;
-  const classe = "flex min-w-0 flex-col justify-start bg-card px-4 py-3 text-left";
-  return onClick
-    ? <button type="button" onClick={onClick} className={cn(classe, "hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring")}>{contenuto}</button>
-    : <div className={classe}>{contenuto}</div>;
+/** Un'area della piattaforma nella fascia dei numeri: il pallino dice come sta, il clic apre la scheda giusta. */
+function area(nome: string, valore: string, dettaglio: string, tono: Tono, onClick?: () => void): NumeroPagina {
+  return {
+    nome, dettaglio, onClick,
+    valore: <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", punto[tono])} /><span className="sr-only">{parola[tono]}</span>{valore}</span>,
+  };
 }
 
 export interface LettureIncomplete { segnalazioni: boolean; schermate: boolean; ai: boolean; email: boolean }
@@ -116,19 +108,19 @@ export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai 
 
   return (
     <div className="space-y-3">
-      <section aria-labelledby="verdetto" className="overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5">
-          {verde && !parziale ? <CheckCircle2 aria-hidden="true" className="h-6 w-6 shrink-0 text-emerald-600" />
-            : urgenti ? <OctagonAlert aria-hidden="true" className="h-6 w-6 shrink-0 text-destructive" />
-              : <AlertTriangle aria-hidden="true" className="h-6 w-6 shrink-0 text-amber-600" />}
+      <section aria-labelledby="verdetto" className="overflow-hidden rounded-xl border bg-card">
+        <div className="flex items-center gap-3 px-3 py-2.5 sm:px-4">
+          {verde && !parziale ? <CheckCircle2 aria-hidden="true" className="h-5 w-5 shrink-0 text-emerald-600" />
+            : urgenti ? <OctagonAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-destructive" />
+              : <AlertTriangle aria-hidden="true" className="h-5 w-5 shrink-0 text-orange-600" />}
           <div className="min-w-0">
-            <h2 id="verdetto" className="text-lg font-semibold leading-tight">
+            <h2 id="verdetto" className="text-sm font-semibold">
               {parziale ? (inAttesa ? "Controllo in corso…" : "Controllo incompleto") : verde ? "Nessun problema da sistemare"
                 : [urgenti && quanti(urgenti, "problema urgente", "problemi urgenti"), sistemare && sistemare + " da sistemare"].filter(Boolean).join(", ")}
             </h2>
             {nonLette.length > 0 && !inAttesa
-              ? <p className="mt-0.5 text-sm text-muted-foreground">Non riesco a leggere: {nonLette.join(", ")}. Premi Aggiorna per riprovare.</p>
-              : verde && osservare > 0 && <p className="mt-0.5 text-sm text-muted-foreground">{quanti(osservare, "cosa", "cose")} da tenere d’occhio.</p>}
+              ? <p className="text-xs text-muted-foreground">Non riesco a leggere: {nonLette.join(", ")}. Premi Aggiorna per riprovare.</p>
+              : verde && osservare > 0 && <p className="text-xs text-muted-foreground">{quanti(osservare, "cosa", "cose")} da tenere d’occhio.</p>}
           </div>
         </div>
         {visibili.length > 0 && (
@@ -137,26 +129,26 @@ export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai 
           </ul>
         )}
         {problemi.length > 6 && (
-          <div className="border-t px-4 py-2 sm:px-5">
+          <div className="border-t px-3 py-1.5 sm:px-4">
             <Button type="button" variant="ghost" size="sm" onClick={() => mostraTutti(!tutti)}>{tutti ? "Mostra meno" : "Mostra tutti (" + problemi.length + ")"}</Button>
           </div>
         )}
       </section>
 
-      <section aria-label="Stato delle aree" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border shadow-sm md:grid-cols-3 xl:grid-cols-6">
-        <Area icona={Globe} nome="App online" tono={tono("app", senzaSonda)} valore={formattaPercentuale(riepilogo.disponibilita_24h_pct)}
-          dettaglio={senzaSonda ? "Nessun controllo recente" : (battito?.stato?.controlli_24h ?? 0).toLocaleString("it-IT") + " controlli in 24 ore"} />
-        <Area icona={Clock} nome="Lavori automatici" tono={tono("lavori")} valore={job.regolari.length + job.rientrati.length + " regolari"}
-          dettaglio={job.fermi.length + job.guasti.length + " con problemi · " + job["senza-esecuzioni"].length + " in attesa"} onClick={() => vai({ tab: "job" })} />
-        <Area icona={Gauge} nome="Funzioni" tono={tono("funzioni", funzioni.length === 0)} valore={rotte ? quanti(rotte, "non funziona", "non funzionano") : funzioni.length ? "Tutte rispondono" : "Nessun dato"}
-          dettaglio={funzioni.length + " usate in 24 ore"} onClick={() => vai({ tab: "funzioni" })} />
-        <Area icona={Mail} nome="Email" tono={toniEmail} valore={valoreEmail}
-          dettaglio={incomplete.email || !email ? "Ultime 48 ore" : email.fallite.toLocaleString("it-IT") + " non partite in 48 ore"} onClick={() => vai({ tab: "email" })} />
-        <Area icona={Bot} nome="AI" tono={tono("ai", incomplete.ai)} valore={incomplete.ai ? "Non letta" : ai ? quanti(ai, "allarme", "allarmi") : "Nessun allarme"}
-          dettaglio="Credito e chiavi" onClick={() => vai({ tab: "diagnostica" })} />
-        <Area icona={MonitorX} nome="Schermate" tono={tono("schermate", incomplete.schermate)} valore={incomplete.schermate ? "Non lette" : schermate ? quanti(schermate, "errore", "errori") : "Nessun errore"}
-          dettaglio="Errori visti in 48 ore" onClick={() => vai({ tab: "segnalazioni", filtro: "schermate" })} />
-      </section>
+      <NumeriPagina titolo="Stato delle aree" numeri={[
+        area("App online", formattaPercentuale(riepilogo.disponibilita_24h_pct), senzaSonda ? "Nessun controllo recente" : (battito?.stato?.controlli_24h ?? 0).toLocaleString("it-IT") + " controlli in 24 ore", tono("app", senzaSonda)),
+        area("Lavori automatici", job.regolari.length + job.rientrati.length + " regolari", job.fermi.length + job.guasti.length + " con problemi · " + job["senza-esecuzioni"].length + " in attesa", tono("lavori"), () => vai({ tab: "job" })),
+        area("Funzioni", rotte ? quanti(rotte, "non funziona", "non funzionano") : funzioni.length ? "Tutte rispondono" : "Nessun dato", funzioni.length + " usate in 24 ore", tono("funzioni", funzioni.length === 0), () => vai({ tab: "funzioni" })),
+        area("Email", valoreEmail, incomplete.email || !email ? "Ultime 48 ore" : email.fallite.toLocaleString("it-IT") + " non partite in 48 ore", toniEmail, () => vai({ tab: "email" })),
+        area("AI", incomplete.ai ? "Non letta" : ai ? quanti(ai, "allarme", "allarmi") : "Nessun allarme", "Credito e chiavi", tono("ai", incomplete.ai), () => vai({ tab: "diagnostica" })),
+        area("Schermate", incomplete.schermate ? "Non lette" : schermate ? quanti(schermate, "errore", "errori") : "Nessun errore", "Errori visti in 48 ore", tono("schermate", incomplete.schermate), () => vai({ tab: "segnalazioni", filtro: "schermate" })),
+      ]} />
+      <NumeriPagina titolo="Aziende e pagamenti" icona={Building2} numeri={[
+        { nome: "Aziende con accessi", valore: riepilogo.aziende_attive_24h, dettaglio: "ultime 24 ore", to: "/admin/aziende" },
+        { nome: "Prove scadute", valore: riepilogo.trial_scaduti_da_gestire, dettaglio: "da gestire", to: "/admin/aziende" },
+        { nome: "Insoluti aperti", valore: riepilogo.insoluti_aperti, dettaglio: "da recuperare", to: "/admin/insoluti" },
+        { nome: "Cancellazioni in attesa", valore: riepilogo.aziende_cancellate_in_attesa, dettaglio: "ripristinabili entro 30 giorni", to: "/admin/aziende" },
+      ]} />
 
       <Dettagli titolo="Interruzioni nelle ultime 48 ore" numero={interruzioni.length || undefined}>
         {interruzioni.length ? (
@@ -170,23 +162,6 @@ export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai 
           </ul>
         ) : <p className="text-sm text-muted-foreground">{battito?.stato?.controlli_24h ? "Nessuna interruzione rilevata." : "Storico dei controlli non disponibile."}</p>}
       </Dettagli>
-
-      <Dettagli titolo="Aziende e pagamenti">
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border lg:grid-cols-4">
-          {([
-            ["Aziende con accessi", riepilogo.aziende_attive_24h, "Ultime 24 ore", "/admin/aziende"],
-            ["Prove scadute", riepilogo.trial_scaduti_da_gestire, "Da gestire", "/admin/aziende"],
-            ["Insoluti aperti", riepilogo.insoluti_aperti, "Da recuperare", "/admin/insoluti"],
-            ["Cancellazioni in attesa", riepilogo.aziende_cancellate_in_attesa, "Ripristinabili entro 30 giorni", "/admin/aziende"],
-          ] as const).map(([nome, valore, dettaglio, url]) => (
-            <div key={nome} className="min-w-0 bg-card px-4 py-3">
-              <dt className="text-xs font-medium text-muted-foreground">{nome}</dt>
-              <dd className="mt-0.5 text-lg font-semibold tabular-nums"><Link to={url} className="hover:underline">{valore}</Link></dd>
-              <dd className="text-xs text-muted-foreground">{dettaglio}</dd>
-            </div>
-          ))}
-        </dl>
-      </Dettagli>
     </div>
   );
 }
@@ -194,11 +169,11 @@ export function Panoramica({ salute, problemi, email, incomplete, inAttesa, vai 
 function Dettagli({ titolo, numero, children }: { titolo: string; numero?: number; children: ReactNode }) {
   return (
     <details className="group overflow-hidden rounded-xl border bg-card">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-5 [&::-webkit-details-marker]:hidden">
-        <span>{titolo} {numero != null && <Badge variant="secondary" className="ml-1 tabular-nums">{numero}</Badge>}</span>
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:px-4 [&::-webkit-details-marker]:hidden">
+        <span>{titolo} {numero != null && <Badge variant="outline" className="ml-1 tabular-nums">{numero}</Badge>}</span>
         <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t bg-muted/20 p-4 sm:px-5">{children}</div>
+      <div className="border-t p-3 sm:px-4">{children}</div>
     </details>
   );
 }

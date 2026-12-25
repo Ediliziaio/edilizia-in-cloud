@@ -12,6 +12,8 @@
  * - Perché la barra e il piede restino fermi la rotta deve avere l'altezza
  *   bloccata: vedi `isGuscioPreventivatore` in CompanyLayout.
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { ArrowLeft, ArrowRight, Eye, Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -106,6 +108,11 @@ export function GuscioEdile({
       ? t("Bozza visiva: voci, totali e cliente sono quelli del preventivo. Il documento vero è in «PDF vero».")
       : t("Bozza visiva: voci, totali e cliente sono quelli del preventivo. Il PDF vero compare qui appena il preventivo è salvato.");
   const Icona = testata.icona;
+  const telefono = useIsMobile();
+  const fraseSalvataggio = statoSalvataggio === "salvando" ? t("Salvataggio…") :
+    statoSalvataggio === "errore" ? t("Salvataggio non riuscito") :
+    statoSalvataggio === "modifiche" ? t("Modifiche da salvare") :
+    statoSalvataggio === "locale" ? t("Su questo dispositivo") : t("Salvato");
 
   // Cambiando fase si riparte dall'alto: il contenitore che scorre è <main>, non la finestra.
   const primaFaseRef = useRef(true);
@@ -120,6 +127,16 @@ export function GuscioEdile({
       {sopra}
 
       {/* Testata: codice, stato, cliente, salvataggio. Non è fissa: la barra delle fasi sotto sì. */}
+      {telefono ? (
+        <div className="px-3 pb-2 pt-3">
+          <TestataScheda titolo={testata.titolo} azioni={testata.azioni} indietro={{ etichetta: t("Esci dal preventivo"), onClick: testata.onEsci, disabled: statoSalvataggio === "salvando" }}
+            sotto={<>
+              {testata.stato && <Badge variant="outline" className={cn("whitespace-nowrap", testata.stato.className)}>{t(testata.stato.label)}</Badge>}
+              {testata.cliente && <span className="min-w-0 break-words">{testata.cliente}</span>}
+              {statoSalvataggio !== "nuovo" && <span role="status" className={cn(statoSalvataggio === "errore" ? "font-medium text-red-700" : statoSalvataggio === "salvato" && "text-emerald-700")}>{fraseSalvataggio}</span>}
+            </>} />
+        </div>
+      ) : (
       <div className="border-b bg-white">
         <div className="flex items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-6 sm:py-3 lg:py-2">
           {/* Spenta mentre si salva: la freccia aspetta il salvataggio, e ogni clic in più ne metteva un altro in coda. */}
@@ -161,10 +178,7 @@ export function GuscioEdile({
               {statoSalvataggio !== "nuovo" && (
                 <span role="status" className={cn("text-xs max-md:order-5 lg:hidden",
                   statoSalvataggio === "errore" ? "font-medium text-red-700" : statoSalvataggio === "salvato" ? "text-emerald-700" : "text-muted-foreground")}>
-                  {statoSalvataggio === "salvando" ? t("Salvataggio…") :
-                    statoSalvataggio === "errore" ? t("Salvataggio non riuscito") :
-                    statoSalvataggio === "modifiche" ? t("Modifiche da salvare") :
-                    statoSalvataggio === "locale" ? t("Su questo dispositivo") : t("Salvato")}
+                  {fraseSalvataggio}
                 </span>
               )}
             </div>
@@ -172,6 +186,7 @@ export function GuscioEdile({
           {testata.azioni && <div className="flex shrink-0 items-center gap-1.5">{testata.azioni}</div>}
         </div>
       </div>
+      )}
 
       {/* Fissa in alto, col totale sempre in vista. Da telefono: pillole col nome corto. */}
       <BarraFasi

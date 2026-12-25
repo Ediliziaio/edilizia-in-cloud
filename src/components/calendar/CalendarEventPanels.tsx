@@ -73,13 +73,13 @@ export function CalendarEventPayments({
         <div>
           <dt className="text-xs text-muted-foreground">{t("Incassato")}</dt>
           <dd className="mt-1 text-lg font-semibold text-emerald-700">
-            {formatCurrency(m.collected)}
+            {m.collected === null ? "—" : formatCurrency(m.collected)}
           </dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t("Residuo")}</dt>
           <dd className="mt-1 text-lg font-semibold">
-            {formatCurrency(m.remaining)}
+            {m.remaining === null ? "—" : formatCurrency(m.remaining)}
           </dd>
         </div>
       </dl>
@@ -99,11 +99,13 @@ export function CalendarEventPayments({
                 {date(sal.data_emissione)}
                 {sal.importo_totale != null && <> · {t("Cumulativo netto {importo}", { importo: formatCurrency(sal.importo_totale) })}</>}
               </p>
-              <p className="mt-2 text-xs">
-                {rate
-                  ? `${rate.label}: ${rate.status}`
-                  : t("Nessuna rata collegata: incasso da verificare")}
-              </p>
+              {(rate || m.target !== null) && (
+                <p className="mt-2 text-xs">
+                  {rate
+                    ? `${rate.label}: ${rate.status}`
+                    : t("Nessuna rata collegata: incasso da verificare")}
+                </p>
+              )}
             </article>
           );
         })}
@@ -157,7 +159,7 @@ export function CalendarEventPayments({
         ))}
         {!m.rates.length && (
           <p className="text-sm text-muted-foreground">
-            {t("Nessun piano rate registrato.")}
+            {t(m.target === null ? "Solo chi vede gli importi di vendita" : "Nessun piano rate registrato.")}
           </p>
         )}
       </div>

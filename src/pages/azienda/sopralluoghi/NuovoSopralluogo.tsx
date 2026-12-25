@@ -5,6 +5,8 @@
  * Step 2: Cliente + Commessa (opzionali)
  * Step 3: Indirizzo + data + tecnico assegnato
  */
+import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
 import { useState, useMemo, useRef } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
@@ -101,6 +103,7 @@ export function SurveyCreateForm({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const tr = useT();
+  const telefono = useIsMobile();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [step, setStep] = useState(1);
@@ -703,7 +706,11 @@ export function SurveyCreateForm({
     </>
   );
   return (
-    <div className="mx-auto max-w-6xl space-y-5 p-3 pb-6 sm:p-6">
+    <div className="mx-auto max-w-6xl space-y-5 p-3 pb-6 max-md:space-y-3 max-md:p-0 sm:p-6">
+      {telefono ? (
+        <TestataScheda titolo={tr("Nuovo sopralluogo")} indietro={{ etichetta: step > 1 ? tr("Torna al passaggio precedente") : tr("Torna ai sopralluoghi"), disabled: createMutation.isPending,
+          onClick: () => step > 1 ? go(step - 1) : onCancel ? onCancel() : navigate("/azienda/sopralluoghi") }} />
+      ) : (
       <header className="flex items-start gap-3">
         <Button
           type="button"
@@ -730,6 +737,7 @@ export function SurveyCreateForm({
           </p>
         </div>
       </header>
+      )}
       {commessa && <div className="rounded-xl border bg-muted/30 px-4 py-3 text-sm"><span className="font-medium">{commessa.orderCode || tr("Commessa corrente")}</span>{commessa.clientName ? ` · ${commessa.clientName}` : ""}<p className="mt-1 text-xs text-muted-foreground">{tr("Cliente e commessa sono già collegati. Qui prepari solo il sopralluogo.")}</p></div>}
       {!companyId && (
         <p
@@ -1410,7 +1418,7 @@ export function SurveyCreateForm({
           {summary}
         </aside>
       </div>
-      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-white/95 p-3 shadow-sm backdrop-blur-sm supports-[backdrop-filter]:bg-white/90">
+      <footer className="sticky bottom-0 z-20 flex items-center justify-between gap-3 rounded-2xl border bg-white/95 p-3 shadow-sm backdrop-blur-sm md:max-xl:pr-20 supports-[backdrop-filter]:bg-white/90">
         <div className="min-w-0">
           {step > 1 ? (
             <Button

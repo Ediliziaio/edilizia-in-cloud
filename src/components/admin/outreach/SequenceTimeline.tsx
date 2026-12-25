@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { htmlToPreviewText } from "./_shared";
 import { parseVariants } from "../../../../supabase/functions/_shared/outreach-abz";
-import { CH_ICON, CH_LABEL, CH_ACCENT, delayLabel, waitLabel, type TimelineStep } from "./sequenceShared";
+import { CH_ICON, CH_LABEL, delayLabel, waitLabel, type TimelineStep } from "./sequenceShared";
 
 /**
  * Timeline verticale degli step di una cadenza (firma visiva Instantly/Smartlead):
@@ -73,11 +73,11 @@ export function WaitConnector({
               <p className="mb-2 text-[11px] font-medium text-muted-foreground">Attesa prima dello step successivo</p>
               <div className="flex items-end gap-2">
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground">Giorni</Label>
+                  <Label className="text-[11px] text-muted-foreground">Giorni</Label>
                   <Input type="number" min={0} max={365} value={days} onChange={(e) => setDays(e.target.value)} className="h-8 w-16 text-sm" />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[10px] text-muted-foreground">Ore</Label>
+                  <Label className="text-[11px] text-muted-foreground">Ore</Label>
                   <Input type="number" min={0} max={23} value={hours} onChange={(e) => setHours(e.target.value)} className="h-8 w-16 text-sm" />
                 </div>
                 <Button
@@ -111,7 +111,7 @@ export function TimelineStartCap({ label }: { label: string }) {
         </div>
       </div>
       <div className="min-w-0">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Iscrizione</p>
+        <p className="text-[11px] font-semibold text-muted-foreground">Iscrizione</p>
         <p className="text-xs text-muted-foreground">{label}</p>
       </div>
     </div>
@@ -161,7 +161,6 @@ export function SequenceStepCard({
   onMoveDown: () => void;
 }) {
   const Icon = CH_ICON[step.channel] ?? Mail;
-  const accent = CH_ACCENT[step.channel] ?? CH_ACCENT.email;
   const subjectVariants = parseVariants(step.subject || "");
   const bodyVariants = parseVariants(step.body || "");
   const variantCount = Math.max(subjectVariants.length, bodyVariants.length);
@@ -176,7 +175,7 @@ export function SequenceStepCard({
           qui (sotto l'icona) tranne che per l'ultimo step. */}
       <div className="relative flex w-[54px] shrink-0 flex-col items-center">
         {!isLast && <span className="absolute left-1/2 top-[44px] h-[calc(100%-44px+0.5rem)] w-px -translate-x-1/2 bg-border" aria-hidden />}
-        <div className={`flex h-[44px] w-[44px] items-center justify-center rounded-xl ${accent.wrap} ${accent.text} ring-2 ring-transparent ring-offset-2 ring-offset-background transition-all ${accent.ring}`}>
+        <div className="flex h-[44px] w-[44px] items-center justify-center rounded-xl bg-muted text-muted-foreground">
           <Icon className="h-[18px] w-[18px]" />
         </div>
       </div>
@@ -188,11 +187,11 @@ export function SequenceStepCard({
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-foreground">Step {index + 1}</span>
               <span className="text-muted-foreground/40">·</span>
-              <span className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{CH_LABEL[step.channel] ?? step.channel}</span>
-              <Badge variant="secondary" className="gap-1 text-[10px] font-medium">
+              <span className="text-[11px] font-medium text-muted-foreground">{CH_LABEL[step.channel] ?? step.channel}</span>
+              <Badge variant="secondary" className="gap-1 text-[11px] font-medium">
                 <Clock className="h-3 w-3" />{delayLabel(step.delay_days, step.delay_hours)}
               </Badge>
-              {variantCount > 1 && <Badge variant="outline" className="text-[10px]">A/Z ×{variantCount}</Badge>}
+              {variantCount > 1 && <Badge variant="outline" className="text-[11px]">A/Z ×{variantCount}</Badge>}
             </div>
             {step.channel === "email" && (
               <p className="mt-2 truncate text-sm font-medium text-foreground">

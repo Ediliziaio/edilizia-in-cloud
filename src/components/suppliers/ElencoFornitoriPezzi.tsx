@@ -142,26 +142,14 @@ export function StatoFornitore({ attivo, testo }: { attivo: boolean; testo: stri
   );
 }
 
-const testoIntero = (v: ReactNode) => (typeof v === "string" ? v : undefined);
-
-/** Una cella con due righe corte: la principale e, sotto, il dettaglio. */
-export function DueRighe({ sopra, sotto, destra }: { sopra: ReactNode; sotto?: ReactNode; destra?: boolean }) {
-  return (
-    <div className={cn("min-w-0", destra && "text-right tabular-nums")}>
-      <div className="truncate" title={testoIntero(sopra)}>{sopra}</div>
-      {sotto && <div className="truncate text-xs text-muted-foreground" title={testoIntero(sotto)}>{sotto}</div>}
-    </div>
-  );
-}
-
 /** Il clic sulla riga apre il fornitore, ma non quando si preme un pulsante o un link dentro la riga. */
 export const suRiga = (apri: () => void) => (e: { target: EventTarget }) => {
   if (!(e.target as HTMLElement).closest("button, a, input, [role=checkbox]")) apri();
 };
 
-/** Celle più basse e strette del normale: più fornitori in vista, tutto su una riga. */
+/** Celle più basse e strette del normale, una riga per fornitore: se le colonne non ci stanno la tabella scorre. */
 export const CLASSI_TABELLA =
-  "table-fixed [&_td]:px-3 [&_td]:py-2.5 [&_th]:h-10 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:text-xs";
+  "[&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2.5 [&_th]:h-10 [&_th]:whitespace-nowrap [&_th]:px-3 [&_th]:text-xs";
 
 /** Euro interi, per i riepiloghi: i centesimi stanno nelle righe di «Ordini e pagamenti» e nel dettaglio. */
 export const euro = (valore: number) =>

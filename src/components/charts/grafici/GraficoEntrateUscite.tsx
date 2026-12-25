@@ -7,6 +7,7 @@ import { useId, useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatCurrency } from "@/lib/formatters";
 import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
+import { sommaVisibile } from "@/lib/numberUtils";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import {
   COLORI_GRAFICO, Comparsa, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg,
@@ -16,7 +17,8 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export interface MeseEntrateUscite {
   /** etichetta sull'asse («nov 26») */
   month: string;
-  entrate: number;
+  /** `null` = chi guarda non può vedere gli importi: niente colonna, e i totali mostrano «—». */
+  entrate: number | null;
   uscite: number;
 }
 
@@ -42,9 +44,9 @@ export function GraficoEntrateUscite({
 
   const righe = useMemo(() => dati.map((d) => ({ mese: d.month, [nomeEntrate]: d.entrate, [nomeUscite]: d.uscite })), [dati, nomeEntrate, nomeUscite]);
   const tot = useMemo(() => {
-    const entrate = dati.reduce((s, d) => s + d.entrate, 0);
+    const entrate = sommaVisibile(dati.map((d) => d.entrate));
     const uscite = dati.reduce((s, d) => s + d.uscite, 0);
-    return { entrate, uscite, saldo: entrate - uscite };
+    return { entrate, uscite, saldo: entrate === null ? null : entrate - uscite };
   }, [dati]);
 
   return (
@@ -66,9 +68,9 @@ export function GraficoEntrateUscite({
         <StatGrafico etichetta={t(nomeUscite)} valore={formatEuroRiquadro(tot.uscite)} nota={t(notaPeriodo)} />
         <StatGrafico
           etichetta={t("Saldo")}
-          valore={`${tot.saldo > 0 ? "+" : ""}${formatEuroRiquadro(tot.saldo)}`}
-          nota={t("entrate meno uscite")}
-          tono={tot.saldo >= 0 ? "buono" : "cattivo"}
+          valore={`${tot.saldo !== null && tot.saldo > 0 ? "+" : ""}${formatEuroRiquadro(tot.saldo)}`}
+          nota={tot.saldo === null ? t("Importi non visibili con i tuoi permessi") : t("entrate meno uscite")}
+          tono={tot.saldo === null ? "neutro" : tot.saldo >= 0 ? "buono" : "cattivo"}
         />
       </div>
 
@@ -96,6 +98,7 @@ export function GraficoEntrateUscite({
               content={
                 <TooltipScheda
                   extra={(r) => {
+                    if (r[nomeEntrate] === null) return null;
                     const saldo = Number(r[nomeEntrate] ?? 0) - Number(r[nomeUscite] ?? 0);
                     return (
                       <p className="mt-1.5 border-t pt-1.5 text-[11px] text-muted-foreground">

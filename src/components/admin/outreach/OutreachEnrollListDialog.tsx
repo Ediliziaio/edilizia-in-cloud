@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -86,8 +87,8 @@ export function OutreachEnrollListDialog({ companyId, lista, count, contactable,
     <Dialog open={open} onOpenChange={(v) => { if (!busy) setOpen(v); }}>
       <DialogTrigger asChild>
         {etichetta ? (
-          <Button size="sm" variant="outline" className="gap-1.5" disabled={disabilitato} title={`Arruola la lista "${lista.nome}" in una sequenza dell'Outreach`}>
-            <UserPlus className="h-3.5 w-3.5" /> {etichetta}
+          <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} disabled={disabilitato} title={`Arruola la lista "${lista.nome}" in una sequenza dell'Outreach`}>
+            <UserPlus aria-hidden="true" /> {etichetta}
           </Button>
         ) : (
           <Button size="sm" variant="ghost" className="h-8 shrink-0 gap-1 px-2 text-xs" title={`Arruola la lista "${lista.nome}" in una sequenza`} aria-label={`Arruola la lista ${lista.nome}`}>
@@ -130,7 +131,7 @@ export function OutreachEnrollListDialog({ companyId, lista, count, contactable,
               Anche indirizzi generici (info@…)
             </label>
           </div>
-          {scelta && <p className={scelta.status === "active" ? "text-xs font-medium text-amber-700 dark:text-amber-400" : "text-xs text-muted-foreground"}>
+          {scelta && <p className={scelta.status === "active" ? "text-xs font-medium text-orange-700 dark:text-orange-400" : "text-xs text-muted-foreground"}>
             {scelta.status === "active"
               ? "La sequenza è attiva: gli iscritti entrano subito in coda di invio."
               : "Gli iscritti aspetteranno la conferma di avvio dalla scheda Sequenze."}

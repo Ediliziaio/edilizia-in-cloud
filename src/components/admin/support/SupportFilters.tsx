@@ -4,6 +4,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { supportPriorityLabels, supportStatusLabels } from "./supportInbox";
 
 interface SupportFiltersProps {
+  owner: string;
+  onOwnerChange: (owner: string) => void;
   statusFilter: string;
   onStatusChange: (status: string) => void;
   priorityFilter: string;
@@ -15,6 +17,8 @@ interface SupportFiltersProps {
 }
 
 export function SupportFilters({
+  owner,
+  onOwnerChange,
   statusFilter,
   onStatusChange,
   priorityFilter,
@@ -25,7 +29,19 @@ export function SupportFilters({
   onOverdueChange,
 }: SupportFiltersProps) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <div className="space-y-1.5">
+        <Label htmlFor="support-filter-owner">Presa in carico</Label>
+        <Select value={owner} onValueChange={onOwnerChange}>
+          <SelectTrigger id="support-filter-owner"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Tutti</SelectItem>
+            <SelectItem value="mine">In carico a me</SelectItem>
+            <SelectItem value="free">Da assegnare</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <div className="space-y-1.5">
         <Label htmlFor="support-filter-status">Stato</Label>
         <Select value={statusFilter} onValueChange={onStatusChange}>

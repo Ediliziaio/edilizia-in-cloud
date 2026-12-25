@@ -129,7 +129,7 @@ export function EsportaScadenzario({ carica, titolo = "Scadenzario", azienda, pe
       <DialogTrigger asChild>
         <Button variant="outline" size={compatto ? "sm" : "default"} disabled={disabilitato || !!inCorso} className={compatto ? "h-8 gap-1.5 px-2.5 text-xs" : "gap-1.5"}>
           {inCorso ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-          {tr("Esporta")}
+          <span className={compatto ? "md:max-lg:sr-only" : undefined}>{tr("Esporta")}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">

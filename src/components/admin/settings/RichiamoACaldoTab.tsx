@@ -10,10 +10,11 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NumeriPagina } from "@/components/admin/NumeriPagina";
+import { AvvisoArancio } from "@/components/admin/settings/AvvisoArancio";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { PhoneOutgoing, ShieldCheck, TriangleAlert } from "lucide-react";
+import { PhoneOutgoing, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
 const CHIAVE = "richiamo_a_caldo_attivo";
@@ -91,29 +92,33 @@ export function RichiamoACaldoTab() {
   const acceso = stato.data === true;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
+      <NumeriPagina titolo="Cosa trova acceso, adesso" icona={PhoneOutgoing} inAttesa={pronti.isLoading} errore={pronti.isError} numeri={[
+        { nome: "Lead pronti", valore: pronti.data?.leadPronti ?? "—", spiega: "lead degli ultimi 7 giorni che hanno dato il consenso e hanno un numero" },
+        { nome: "Aziende con un agente", valore: pronti.data?.aziendeConAgente ?? "—", spiega: "aziende con un agente vocale pronto a chiamare", tono: pronti.data?.aziendeConAgente === 0 ? "attenzione" : undefined },
+      ]} />
+      {pronti.data?.aziendeConAgente === 0 && (
+        <AvvisoArancio>
+          Nessuna azienda ha ancora un agente vocale collegato a un numero: acceso, il sistema non chiamerebbe
+          comunque nessuno. Serve prima la chiave ElevenLabs e un numero Telnyx.
+        </AvvisoArancio>
+      )}
+
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <PhoneOutgoing className="h-4 w-4" /> Richiamo a caldo
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2"><PhoneOutgoing className="h-4 w-4" />Richiamo a caldo</CardTitle>
+          <CardDescription>
             Quando un lead lascia una richiesta, l'assistente vocale lo richiama entro pochi minuti, gli fa le domande
             di qualifica e passa la chiamata a un collega libero.
-          </p>
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="flex items-start justify-between gap-4 rounded-lg border p-4">
-            <div className="min-w-0 space-y-1">
-              <div className="flex items-center gap-2">
-                <p className="font-medium">{stato.isLoading ? "…" : acceso ? "Acceso" : "Spento"}</p>
-                {!stato.isLoading && (
-                  <Badge variant={acceso ? "default" : "secondary"}>
-                    {acceso ? "Le chiamate vengono proposte" : "Non viene chiamato nessuno"}
-                  </Badge>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {stato.isLoading ? "…" : acceso ? "Acceso: le chiamate vengono proposte" : "Spento: non viene chiamato nessuno"}
+              </p>
+              <p className="text-xs text-muted-foreground">
                 {acceso
                   ? "Ogni cinque minuti il sistema cerca i lead nuovi da richiamare."
                   : "Il sistema non guarda nemmeno i lead. Accendilo quando vuoi che cominci."}
@@ -131,35 +136,10 @@ export function RichiamoACaldoTab() {
           </div>
 
           <div>
-            <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
-              Cosa trova acceso, adesso
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border p-3">
-                <p className="text-2xl font-semibold tabular-nums">{pronti.data?.leadPronti ?? "—"}</p>
-                <p className="text-xs text-muted-foreground">
-                  lead degli ultimi 7 giorni che hanno dato il consenso e hanno un numero
-                </p>
-              </div>
-              <div className="rounded-lg border p-3">
-                <p className="text-2xl font-semibold tabular-nums">{pronti.data?.aziendeConAgente ?? "—"}</p>
-                <p className="text-xs text-muted-foreground">aziende con un agente vocale pronto a chiamare</p>
-              </div>
-            </div>
-            {pronti.data && pronti.data.aziendeConAgente === 0 && (
-              <p className="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-500">
-                <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                Nessuna azienda ha ancora un agente vocale collegato a un numero: acceso, il sistema non chiamerebbe
-                comunque nessuno. Serve prima la chiave ElevenLabs e un numero Telnyx.
-              </p>
-            )}
-          </div>
-
-          <div className="rounded-lg border bg-muted/40 p-3">
             <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold">
               <ShieldCheck className="h-3.5 w-3.5" /> Chi viene chiamato, e chi no
             </p>
-            <p className="text-xs leading-relaxed text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Solo chi ha dato un consenso esplicito a essere ricontattato. Una voce automatica che chiama senza
               operatore richiede l'opt-in preventivo: non basta l'assenza dal Registro delle Opposizioni, che vale per
               le telefonate fatte da una persona. Chi non ha dato il consenso resta lavorabile a mano dal commerciale.

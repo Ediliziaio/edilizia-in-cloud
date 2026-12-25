@@ -12,7 +12,8 @@ import { bloccoBozza } from "@/lib/rendiconti/controlliBozza";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import { ChevronDown, ChevronRight, FileSpreadsheet, Search, X } from "lucide-react";
+import { DocumentiVuoti } from "@/components/orders/DocumentiVuoti";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -191,9 +192,9 @@ export default function RendicontiPeriodoAzienda({ viste }: { viste?: ReactNode 
       {blocco && <p role="status" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{tr(blocco)}</p>}
       {companyId && <ControlliPeriodo key={companyId} companyId={companyId} dati={lettura.data ?? []} cerca={setCerca} />}
       {tutti.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Niente da fatturare: nessuna giornata confermata in attesa e nessun rendiconto di periodo aperto.")}</p>
+        <DocumentiVuoti icona={FileSpreadsheet}>{tr("Niente da fatturare: nessuna giornata confermata in attesa e nessun rendiconto di periodo aperto.")}</DocumentiVuoti>
       ) : righe.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">{tr("Nessun committente o commessa con questo nome.")}</p>
+        <DocumentiVuoti icona={FileSpreadsheet}>{tr("Nessun committente o commessa con questo nome.")}</DocumentiVuoti>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-xs">

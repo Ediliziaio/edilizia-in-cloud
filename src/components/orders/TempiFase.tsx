@@ -123,7 +123,8 @@ export function TempiFase({ fase, oggi, className, onCorreggi }: { fase: FaseCro
     <span className="max-sm:hidden">{testo.lungo}</span>
     {testo.breve && <span className="sm:hidden">{testo.breve}</span>}
   </>;
-  const stile = cn("text-xs tabular-nums", COLORE[testo.tono], className);
+  // Da telefono si legge solo la frase breve: se non c'è, niente riga vuota da toccare.
+  const stile = cn("text-xs tabular-nums", COLORE[testo.tono], className, !testo.breve && "max-sm:hidden");
   // «finita il 19/11 · 64 giorni di ritardo» è la frase che il titolare legge
   // per prima: si clicca e si corregge lì, senza cercare il campo (01/12/2026).
   if (!onCorreggi) return <span className={stile} data-testid={`tempi-${fase.id}`} title={fonti(fase, tr)}>{dentro}</span>;

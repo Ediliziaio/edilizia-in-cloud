@@ -1,25 +1,15 @@
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import {
-  AnalyticsDashboardCard,
-  DashboardStatCard,
-  DashboardStatGrid,
-  DashboardListRows,
-  DashboardInsight,
-} from "@/components/ui/analytics-dashboard";
+import { Barrette, Riquadro } from "@/components/admin/crm-dashboard/Riquadro";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { Users, ListChecks } from "lucide-react";
 
 /**
- * Rubrica & deliverability come mini-dashboard interattiva (analytics-dashboard):
- * anello = % della rubrica contattabile via email, tab Panoramica / Liste top /
- * Insight con i numeri VERI (stesse queryKey dei contatori del cockpit → cache
- * condivisa, nessuna richiesta doppia; liste dalla RPC outreach_tag_counts).
- * Sostituisce la vecchia griglia di 4 KPI statici.
+ * Quanto della rubrica è contattabile, liste più grandi e chi resta fuori. Stesse queryKey dei contatori
+ * del cockpit (cache condivisa); liste dalla RPC outreach_tag_counts.
  */
-
-const LIST_DOT_COLORS = ["bg-orange-500", "bg-amber-500", "bg-emerald-500", "bg-sky-500", "bg-violet-500"];
 
 async function safeCount(q: PromiseLike<{ count: number | null; error: unknown }>): Promise<number | null> {
   try {
@@ -34,8 +24,6 @@ async function safeCount(q: PromiseLike<{ count: number | null; error: unknown }
 interface TagList { tag: string; total: number; contactable: number }
 
 export function OutreachRubricaCard({ companyId }: { companyId: string }) {
-  const navigate = useNavigate();
-
   const contacts = useQuery({
     queryKey: ["outreach-count", "contacts", companyId],
     staleTime: 60_000,
@@ -82,77 +70,40 @@ export function OutreachRubricaCard({ companyId }: { companyId: string }) {
     .slice(0, 5)
     .map((l) => ({ tag: l.tag, total: Number(l.total) || 0, contactable: Number(l.contactable) || 0 }));
 
-  const bullets = [
-    `${pct}% della rubrica è contattabile via email (${fmt(ok)} su ${fmt(tot)}).`,
+  const avvisi = [
     `${fmt(Math.max(0, tot - ok))} contatti senza email o con opt-out: lavorabili via telefono/WhatsApp.`,
-    ...(topLists[0] ? [`Lista più grande: “${topLists[0].tag}” — ${fmt(topLists[0].contactable)} contattabili su ${fmt(topLists[0].total)}.`] : []),
     ...((suppressed.data ?? 0) > 0 ? [`${fmt(suppressed.data)} indirizzi soppressi (bounce/lamentele): esclusi in automatico dagli invii.`] : []),
   ];
 
+  const numeri: [string, string][] = [
+    ["Contatti", fmt(tot)],
+    ["Contattabili via email", `${fmt(ok)} · ${pct}%`],
+    ["Soppressi", fmt(suppressed.data)],
+    ["Campagne", fmt(campaigns.data)],
+  ];
+
   return (
-    <AnalyticsDashboardCard
-      title="Rubrica & deliverability"
-      subtitle="La salute del tuo database contatti"
-      ring={{ value: pct, label: "contattabile" }}
-      tabs={[
-        {
-          key: "panoramica",
-          label: "Panoramica",
-          content: (
-            <>
-              <DashboardStatCard
-                label="Contattabili via email"
-                value={fmt(ok)}
-                badge={`${pct}% della rubrica`}
-                badgeTone={pct >= 30 ? "good" : "warn"}
-                progress={pct}
-              />
-              <DashboardStatGrid
-                metrics={[
-                  { label: "Contatti", value: fmt(tot) },
-                  { label: "Soppressi", value: fmt(suppressed.data) },
-                  { label: "Campagne", value: fmt(campaigns.data) },
-                ]}
-              />
-            </>
-          ),
-        },
-        {
-          key: "liste",
-          label: "Liste top",
-          content: topLists.length > 0 ? (
-            <DashboardListRows
-              rows={topLists.map((l, i) => ({
-                color: LIST_DOT_COLORS[i % LIST_DOT_COLORS.length],
-                label: l.tag,
-                value: `${fmt(l.contactable)} ✉ / ${fmt(l.total)}`,
-              }))}
-            />
-          ) : (
-            <p className="py-6 text-center text-sm text-muted-foreground">
-              {lists.isLoading ? "Carico le liste…" : "Nessuna lista ancora: importa un CSV con un tag."}
-            </p>
-          ),
-        },
-        {
-          key: "insight",
-          label: "Insight",
-          content: <DashboardInsight title="Cosa dicono i numeri" bullets={bullets} />,
-        },
-      ]}
-      footer={
-        <>
-          <Button
-            className="flex-1 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm hover:from-orange-600 hover:to-amber-600"
-            onClick={() => navigate("/admin/marketing/contatti")}
-          >
-            <Users className="h-4 w-4" /> Apri contatti
-          </Button>
-          <Button variant="outline" className="flex-1 gap-1.5" onClick={() => navigate("/admin/marketing/lead-scraper")}>
-            <ListChecks className="h-4 w-4" /> Trova nuovi lead
-          </Button>
-        </>
-      }
-    />
+    <Riquadro titolo="Rubrica & deliverability" icona={Users} destra={<>
+      <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}><Link to="/admin/marketing/contatti"><Users aria-hidden="true" /> Apri contatti</Link></Button>
+      <Button asChild size="sm" variant="outline" className={BOTTONE_SECONDARIO}><Link to="/admin/marketing/lead-scraper"><ListChecks aria-hidden="true" /> Trova nuovi lead</Link></Button>
+    </>}>
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-4">
+        {numeri.map(([nome, valore]) => (
+          <div key={nome} className="min-w-0">
+            <dt className="truncate text-xs text-muted-foreground" title={nome}>{nome}</dt>
+            <dd className="text-base font-semibold leading-tight tabular-nums">{valore}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-3 border-t pt-2.5">
+        <h3 className="mb-2 text-xs font-medium text-muted-foreground">Liste più grandi</h3>
+        {topLists.length > 0
+          ? <Barrette righe={topLists.map((l) => ({ nome: l.tag, valore: l.total, testo: `${fmt(l.contactable)} con email su ${fmt(l.total)}` }))} />
+          : <p className="text-sm text-muted-foreground">{lists.isLoading ? "Carico le liste…" : "Nessuna lista ancora: importa un CSV con un tag."}</p>}
+      </div>
+      <ul className="mt-3 list-disc space-y-0.5 border-t pl-4 pt-2.5 text-xs text-muted-foreground">
+        {avvisi.map((b) => <li key={b}>{b}</li>)}
+      </ul>
+    </Riquadro>
   );
 }

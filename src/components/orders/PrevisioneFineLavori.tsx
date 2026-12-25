@@ -20,6 +20,8 @@ import { SpiegazionePrevisioneDialog, type RigaSpiegazione } from "@/components/
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { OfficeSelect } from "./OfficeSelect";
+import { FiltriSezione } from "./SezioneCommessa";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSalvaStimeAFinire, useStimeAFinire } from "@/hooks/useStimeAFinire";
@@ -56,6 +58,8 @@ type Totale = "ricavi" | "costi" | "margineDiretto" | "struttura" | "margineDopo
 
 const DettaglioCostiVoceDialog = lazy(() => import("@/components/orders/DettaglioCostiVoceDialog").then((m) => ({ default: m.DettaglioCostiVoceDialog })));
 
+/** I ricavi di chi non ha «Venduto e importi»: il contratto non arriva dal database, e non vale zero. */
+const RICAVI_RISERVATI: ColonnePrevisione = { budget: null, consuntivo: null, aFinire: null, finale: null, delta: null };
 /** Le voci fatte di fatture e costi dei fornitori: si aprono in finestra, senza lasciare la commessa. */
 const VOCI_DA_FATTURE = new Set(["materiali", "subappalti", "professionisti", "noleggi", "cantiere", "struttura", "da_classificare"]);
 /**
@@ -100,6 +104,8 @@ export interface PrevisioneFineLavoriProps {
   /** Il ricavo maturato è una stima sull'avanzamento, non un SAL confermato. */
   maturatoStimato: boolean;
   mostraMargini: boolean;
+  /** Chi guarda non ha «Venduto e importi»: nella riga dei ricavi va «—», non 0,00 €. */
+  ricaviRiservati?: boolean;
   /** Da dove arriva il consuntivo di una voce (fasi, fatture, scarichi): si vede aprendo la riga. */
   dettagli?: Partial<Record<string, Array<{ id: string; label: string; value: number }>>>;
 }
@@ -213,6 +219,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const haStime = Object.values(stime).some((v) => v != null);
   const haBozze = Object.keys(bozze).length > 0 || (!puoSalvare && Object.keys(localiVisibili).length > 0);
   const periodo = vista === "fine" ? "finale" : "consuntivo";
+  const ricaviInVista = props.ricaviRiservati ? RICAVI_RISERVATI : p.ricavi;
   const limiteGrafico = vista === "fine" && p.margineDiretto.finale == null;
   const strutturaNota = p.struttura[periodo] != null;
   const risultatoFinale = p.margineDopoStruttura.finale ?? p.margineDopoStrutturaMassimo ?? p.margineDiretto.finale ?? p.margineDirettoMassimo;
@@ -230,13 +237,15 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   // una voce cade sotto la colonna a cui appartiene.
   const cella = "whitespace-nowrap px-1 py-1.5 text-right tabular-nums max-md:text-[11px] md:px-2";
   const nasc = { budget: "max-md:hidden", oggi: vista === "fine" ? "max-md:hidden" : "", finire: "max-md:hidden", finale: vista === "oggi" ? "max-md:hidden" : "" };
-  const valori = ({ c, forte, costo, margineRiga, limite, perdita }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean }) => {
+  const valori = ({ c, forte, costo, margineRiga, limite, perdita, senzaBudget, daStimare }: { c: ColonnePrevisione; forte?: boolean; costo?: boolean; margineRiga?: boolean; limite?: string; perdita?: boolean;
+    /** Al posto del trattino, nella colonna a cui si riferisce: accanto al nome lo coprivano. */
+    senzaBudget?: boolean; daStimare?: boolean }) => {
     const tono = (v: number | null) => (margineRiga && v != null ? (v >= 0 ? "text-emerald-700" : "text-red-700") : "");
     return (
       <>
-        <td className={cn(cella, nasc.budget, tono(c.budget))}>{eur(c.budget)}</td>
+        <td className={cn(cella, nasc.budget, tono(c.budget))}>{senzaBudget && !c.budget ? <span className="text-xs text-orange-800 dark:text-orange-300">{t("senza budget")}</span> : eur(c.budget)}</td>
         <td className={cn(cella, nasc.oggi, tono(c.consuntivo))}>{eur(c.consuntivo)}</td>
-        <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{eur(c.aFinire)}</td>
+        <td className={cn(cella, nasc.finire, "text-muted-foreground")}>{daStimare && c.aFinire == null ? <span className="text-xs">{t("da stimare")}</span> : eur(c.aFinire)}</td>
         <td className={cn(cella, nasc.finale, forte && "font-semibold", tono(c.finale), c.finale == null && limite && (perdita ? "text-red-700" : "text-muted-foreground"))}
           title={c.finale == null && limite ? t("Solo i costi già certi: mancano le stime delle voci da stimare.") : undefined}>{c.finale == null && limite ? limite : eur(c.finale)}</td>
         <td className={cn(cella,"ce-delta-cella")}>{margineRiga && c.delta === 0 && (c.finale ?? 0) < 0
@@ -252,8 +261,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   const pill = "shrink-0 rounded px-1 text-[11px] font-normal";
   /** Riga di dettaglio: l'etichetta rientrata e il valore sotto la sua colonna. */
   const sotto = (key: string, label: ReactNode, col: "oggi" | "finire", valore: ReactNode, titolo?: string) => (
-    <tr key={key} className="bg-slate-50/70 text-muted-foreground dark:bg-muted/20" title={titolo}>
-      <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal">{label}</th>
+    <tr key={key} className="text-muted-foreground" title={titolo}>
+      <th scope="row" className="break-words py-1.5 pl-7 pr-2 text-left text-xs font-normal max-md:whitespace-normal">{label}</th>
       {colonne === 3 ? (
         <td colSpan={2} className={cn(cella, "text-foreground")}>
           {valore != null && <span className="mr-2 text-muted-foreground">{col === "oggi" ? t("Ad oggi") : t("A finire")}</span>}{valore}
@@ -287,14 +296,13 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     return (
       <Fragment key={v.key}>
         <tr className={cn("border-t hover:bg-muted/30", aperta && "bg-blue-50/60 dark:bg-muted")}>
-          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium">
+          <th scope="row" className="py-2.5 pl-2 pr-2 text-left font-medium max-md:whitespace-normal">
             <div className="flex w-full min-w-0 items-center gap-1 max-md:flex-col max-md:items-start">
               {espandi(v.key, t(v.label))}
-              {v.fuoriBudget && <span className={cn(pill, "bg-orange-50 text-orange-800 max-lg:hidden")}>{t("senza budget")}</span>}
-              {v.libero == null && <span className={cn(pill, "bg-slate-100 text-slate-700")}>{t("da stimare")}</span>}
+              {v.libero == null && (colonne === 3 || v.aFinire != null) && <span className={cn(pill, "bg-slate-100 text-slate-700 dark:bg-muted dark:text-foreground")}>{t("da stimare")}</span>}
             </div>
           </th>
-          {valori({ c: v, costo: true })}
+          {valori({ c: v, costo: true, senzaBudget: v.fuoriBudget, daStimare: v.libero == null })}
         </tr>
         {aperta && <>
           {elenco && <tr><td colSpan={colonne} className="bg-muted/20 py-2 pl-7 pr-3 text-left text-xs max-md:pl-2">{elenco}</td></tr>}
@@ -374,7 +382,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const mostraCause = periodo === "finale" && spiega === (strutturaNota ? "margineDopo" : "margineDiretto");
     const extra = mostraCause ? <>
           <div className="max-w-xl py-1">
-            <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Scostamenti previsti a fine lavori")}</p>
+            <p className="text-xs text-muted-foreground">{t("Scostamenti previsti a fine lavori")}</p>
             {p.struttura.budget == null && p.struttura.finale != null && (
               <p className="my-1 text-xs text-muted-foreground">Confronto sul margine diretto. Manca il budget di struttura.</p>
             )}
@@ -408,8 +416,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
     const contenuto = composizione || extra;
     const key = "totale-" + spiega;
     return <Fragment key={key}>
-    <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 bg-emerald-50/60 dark:bg-muted" : "border-t-2 border-slate-200 bg-slate-50 dark:bg-muted/20"))} title={nota}>
-      <th scope="row" className={cn("py-2.5 px-2 text-left", forte ? "font-semibold" : "font-medium")}>
+    <tr className={cn("border-t", forte && (margineRiga && c.consuntivo != null && c.consuntivo >= 0 ? "border-t-2 border-emerald-200 dark:border-emerald-900" : "border-t-2 border-slate-200 dark:border-white/15"))} title={nota}>
+      <th scope="row" className={cn("py-2.5 px-2 text-left max-md:whitespace-normal", forte ? "font-semibold" : "font-medium")}>
         {contenuto ? espandi(key, label) : (
           <button type="button" className="pl-5 underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary"
             title={t("Come si arriva a questo numero")} onClick={() => setSpiegato(spiega)}>{label}</button>
@@ -436,17 +444,13 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
   if (salvate.isError) return <p role="alert">{t("Stime non disponibili. Previsione sospesa.")} <button type="button" onClick={()=>void salvate.refetch()}>{t("Riprova")}</button></p>;
   return (
     <section aria-labelledby="ce-fine-lavori" className={cn("rounded-xl border bg-white p-3 text-sm dark:bg-background",estesa?"ce-estesa fixed inset-0 z-40 overflow-auto overscroll-contain":"mb-3")}>
-      {props.quotaMensile != null && props.struttura.futura != null && <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-2 text-xs">
-        <label>{t("Simula un ritardo")}
-          <select className="ml-2 rounded border bg-background p-1" value={ritardo} onChange={e=>{setRitardo(Number(e.target.value)); setVista("fine");}}>
-            {Array.from({length:13},(_,i)=><option key={i} value={i}>{i===0?t("Nessun ritardo"):i===1?t("1 mese"):t("{n} mesi",{n:i})}</option>)}
-          </select>
-        </label>
-        <span>{t("Quota mensile")} {eur(props.quotaMensile)}</span>
-        {ritardo>0 && <strong role="status">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong>}
-      </div>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id="ce-fine-lavori" className="mr-auto text-base font-semibold">{t("Previsione a fine lavori")}</h3>
+        <h3 id="ce-fine-lavori" className="mr-auto text-[15px] font-bold">{t("Previsione a fine lavori")}</h3>
+        {props.quotaMensile != null && props.struttura.futura != null && (
+          <OfficeSelect label={t("Simula un ritardo")} className="h-8 w-auto gap-1.5 text-xs" value={String(ritardo)}
+            onValueChange={v=>{setRitardo(Number(v)); setVista("fine");}}
+            options={Array.from({length:13},(_,i)=>({ value:String(i), label:i===0?t("Nessun ritardo"):i===1?t("Ritardo di 1 mese"):t("Ritardo di {n} mesi",{n:i}) }))} />
+        )}
         {props.mostraMargini && props.indicatori && <StrumentiPrevisione p={p} mensile={props.quotaMensile ?? null} note={[
           "Celle vuote = dati non disponibili",
           ...(ritardo ? ["Simulazione con ritardo di " + ritardo + " mesi"] : []),
@@ -455,29 +459,27 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
           ...(props.indicatori.consegneAperte ? ["Verificare consegne e fatture"] : []),
           ...(p.vociDaStimare.map(v => "Stima mancante · " + v)),
         ]}/>}
-        <button type="button" className="ce-espandi rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted" aria-pressed={estesa} onClick={()=>estendi(!estesa)}>{estesa?"Esci da schermo intero":"Schermo intero"}</button>
-        <div role="group" aria-label={t("Vista")} className="inline-flex rounded-md border p-0.5 text-xs">
-          {(["oggi", "fine"] as const).map((v) => (
-            <button key={v} type="button" aria-pressed={vista === v} onClick={() => setVista(v)}
-              className={cn("rounded px-2.5 py-1 font-medium", vista === v ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted")}>
-              {v === "oggi" ? t("Ad oggi") : t("Fine lavori")}
-            </button>
-          ))}
-        </div>
+        <button type="button" className="ce-espandi tap-compact inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium hover:bg-muted" aria-pressed={estesa} onClick={()=>estendi(!estesa)}>{estesa?"Esci da schermo intero":"Schermo intero"}</button>
+        <FiltriSezione modi etichetta={t("Vista")} scelto={vista} onScegli={setVista}
+          voci={[{ valore: "oggi", nome: t("Ad oggi") }, { valore: "fine", nome: t("Fine lavori") }]} />
       </div>
+
+      {props.quotaMensile != null && props.struttura.futura != null && ritardo > 0 && <p className="mt-2 text-xs">
+        <strong role="status" className="text-orange-800 dark:text-orange-300">{t("Simulazione temporanea")} · +{eur(impatto)} {t("di struttura")}</strong> <span className="text-muted-foreground">· {t("Quota mensile")} {eur(props.quotaMensile)}</span>
+      </p>}
 
       {props.indicatori && props.mostraMargini && vista==="oggi" && <div className="mt-3 grid grid-cols-2 gap-y-3 rounded-lg border px-3 py-3 md:grid-cols-4 md:divide-x text-xs tabular-nums">
         {[[props.maturatoStimato?"Ricavi stimati ad oggi":"Ricavi maturati",eur(p.ricavi.consuntivo)],["Costi sostenuti",eur(p.costiDiretti.consuntivo)],["Margine diretto ad oggi",eur(p.margineDiretto.consuntivo)],["Margine diretto % ad oggi",pct(percento(p.margineDiretto.consuntivo,p.ricavi.consuntivo))]].map(([nome,valore],i)=><div key={nome} className="px-2"><div className="text-muted-foreground">{nome}</div><strong className={cn("text-base",i>=2 && p.margineDiretto.consuntivo!=null && (p.margineDiretto.consuntivo<0?"text-red-700":"text-emerald-700"))}>{valore}</strong></div>)}
       </div>}
       {props.indicatori && <details className="mt-2 text-xs"><RigaApribile className="justify-start text-muted-foreground">Contratto, avanzamento e cassa{props.indicatori.budgetIncompleto?" · Budget incompleto":""}{props.indicatori.consegneAperte?" · Consegne da verificare":""}</RigaApribile><Indicatori dati={props.indicatori} p={p} apri={apriRiga} /></details>}
       {props.mostraMargini && (
-        <div className="ce-sintesi mt-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 md:px-4 dark:bg-muted/40">
+        <div className="ce-sintesi mt-3 rounded-xl border px-3 py-3 md:px-4">
           <div className="ce-risultato">
           <div className="space-y-1">
             {vista === "fine" ? (
               p.stimaCompleta || margine.finale != null ? (
                 <>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("a fine lavori")}</p>
+                  <p className="text-xs text-muted-foreground">{titoloMargine} · {t("a fine lavori")}</p>
                   <p className={cn("text-2xl font-bold tabular-nums", (margine.finale ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
                     {eur(margine.finale)} <span className="text-sm font-semibold">{pct(percento(margine.finale, p.ricavi.finale))}</span>
                   </p>
@@ -487,7 +489,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 </>
               ) : (
                 <>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{t("Margine diretto a fine lavori · al massimo")}</p>
+                  <p className="text-xs text-muted-foreground">{t("Margine diretto a fine lavori · al massimo")}</p>
                   <p className={cn("text-2xl font-bold tabular-nums", p.margineDirettoMassimo >= 0 ? "text-orange-800" : "text-red-700")}>
                     {eur(p.margineDirettoMassimo)} <span className="text-sm font-semibold">{pct(percento(p.margineDirettoMassimo, p.ricavi.finale))}</span>
                   </p>
@@ -496,7 +498,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
               )
             ) : (
               <>
-                {props.indicatori && !strutturaNota ? <p className="text-xs font-semibold">Base di calcolo</p> : <><p className="text-[11px] uppercase tracking-wide text-muted-foreground">{titoloMargine} · {t("sul lavoro fatto ad oggi")}</p>
+                {props.indicatori && !strutturaNota ? <p className="text-xs font-semibold">Base di calcolo</p> : <><p className="text-xs text-muted-foreground">{titoloMargine} · {t("sul lavoro fatto ad oggi")}</p>
                 <p className={cn("text-2xl font-bold tabular-nums", (margine.consuntivo ?? 0) >= 0 ? "text-emerald-700" : "text-red-700")}>
                   {eur(margine.consuntivo)} <span className="text-sm font-semibold">{pct(percento(margine.consuntivo, p.ricavi.consuntivo))}</span>
                 </p></>}
@@ -557,7 +559,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
       )}
 
       {props.elencoCosti && <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <label className="text-muted-foreground">Raggruppa i dettagli di costo per <select value={modo} className="rounded border bg-background p-1 text-foreground" onChange={e=>cambiaModo(e.target.value as Ripartizione)}>{["Documento","Conto","Fase","Fornitore","Mese"].map(x=><option key={x}>{x}</option>)}</select></label>
+        <span className="flex items-center gap-2 text-muted-foreground"><span aria-hidden="true">{t("Raggruppa i dettagli di costo per")}</span> <OfficeSelect label={t("Raggruppa i dettagli di costo per")} className="h-8 w-36 text-xs text-foreground" value={modo} onValueChange={v=>cambiaModo(v as Ripartizione)} options={["Documento","Conto","Fase","Fornitore","Mese"].map(x=>({value:x,label:t(x)}))} /></span>
         <span className="text-muted-foreground">Impegni residui {eur(p.voci.reduce((s,v)=>s+v.coperto,0))} · Altre spese previste {p.voci.some(v=>v.libero==null)?"da stimare":eur(p.voci.reduce((s,v)=>s+(v.libero??0),0))}</span>
       </div>}
       <div className="ce-foglio mt-3 overflow-auto rounded-lg border" role="region" aria-labelledby="ce-fine-lavori" tabIndex={0}>
@@ -573,8 +575,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             </tr>
           </thead>
           <tbody>
-            {totale({ label: t("Ricavi"), c: p.ricavi, forte: true, spiega: "ricavi",
-              nota: props.maturatoStimato && p.ricavi.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
+            {totale({ label: t("Ricavi"), c: ricaviInVista, forte: true, spiega: "ricavi",
+              nota: props.maturatoStimato && ricaviInVista.consuntivo != null ? t("ad oggi: stima sull'avanzamento") : undefined })}
             {p.voci.filter(v=>mostraVuote || !vuote.has(v.key)).map((v) => rigaVoce({ v }))}
             {vuote.size>0 && <tr><td colSpan={colonne} className="px-3 py-1 text-xs"><button type="button" className="text-muted-foreground hover:text-primary" aria-expanded={mostraVuote} onClick={()=>setMostraVuote(!mostraVuote)}>{mostraVuote?"Nascondi voci a zero":"Mostra voci a zero"} ({vuote.size})</button></td></tr>}
             {!p.voci.some(v => v.key === "subappalti") && props.righeSubappalti && <>
@@ -589,7 +591,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
             {props.mostraMargini && <>
               {totale({ label: t("Margine diretto"), c: p.margineDiretto, forte: true, margineRiga: true, spiega: "margineDiretto", limite: limiti.diretto, perdita: p.margineDirettoMassimo < 0 })}
               <tr className="border-t text-muted-foreground">
-                <th scope="row" className="pl-7 py-2 text-left font-medium">{t("Margine diretto %")}</th>
+                <th scope="row" className="pl-7 py-2 text-left font-medium max-md:whitespace-normal">{t("Margine diretto %")}</th>
                 {(["budget", "consuntivo", "aFinire", "finale"] as const).map((key, i) => (
                   <td key={key} className={cn(cella, [nasc.budget, nasc.oggi, nasc.finire, nasc.finale][i])}>
                     {pct(percento(p.margineDiretto[key], p.ricavi[key]))}
@@ -602,7 +604,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
                 nota: t("gestionale, non l'utile dell'azienda") })}
               {strutturaNota && (
               <tr className="border-t">
-                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium">
+                <th scope="row" className="pl-2 py-1.5 pr-2 text-left font-medium max-md:whitespace-normal">
                   <button type="button" className="underline decoration-dotted decoration-muted-foreground/60 underline-offset-2 hover:text-primary hover:decoration-solid"
                     title={t("Come si arriva a questo numero")} onClick={() => setSpiegato("marginePct")}>{t("Margine dopo struttura %")}</button>
                 </th>
@@ -645,7 +647,7 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         )}
       </p>
       {spiegato && (() => {
-        const contr: ColonnePrevisione = { budget: p.ricavi.budget, consuntivo: p.ricavi.consuntivo, aFinire: p.ricavi.aFinire, finale: p.ricavi.finale, delta: null };
+        const contr: ColonnePrevisione = { ...ricaviInVista, delta: null };
         const fonteMaturato = p.ricavi.consuntivo == null
           ? t("Ad oggi: il ricavo maturato manca, perché non c'è né un SAL confermato né l'avanzamento dei lavori.")
           : props.maturatoStimato ? t("Ad oggi: ricavo maturato stimato sull'avanzamento dei lavori, non su un SAL confermato.") : t("Ad oggi: ricavo maturato dall'ultimo SAL confermato.");
@@ -654,7 +656,8 @@ export function PrevisioneFineLavori(props: PrevisioneFineLavoriProps) {
         const spieg: Record<Totale, { titolo: string; descrizione: string; righe: RigaSpiegazione[]; note: string[] }> = {
           ricavi: { titolo: t("Ricavi"), descrizione: t("Quanto vale il lavoro per il committente, senza IVA."),
             righe: [r("ricavi", t("Ricavi"), contr, { forte: true })],
-            note: [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
+            note: props.ricaviRiservati ? [t("Solo chi vede gli importi di vendita")]
+              : [t("Budget: il valore del contratto della commessa."), fonteMaturato, t("A finire: la parte del contratto ancora da maturare.")] },
           costi: { titolo: t("Costi diretti"), descrizione: t("La somma delle voci di costo del cantiere. Clicca una voce per vederne fatture e costi."),
             righe: [...p.voci.map((v, i) => r(v.key, t(v.label), v, { segno: i === 0 ? "" : "+", ...(props.orderId && VOCI_DA_FATTURE.has(v.key) ? { onApri: () => apriVoce(v) } : {}) })),
               r("totale", t("Costi diretti"), p.costiDiretti, { segno: "=", forte: true, limite: limiti.costi })],

@@ -85,7 +85,7 @@ export function SchedaManodopera({ tariffe, chiave: chiaveIniziale, anno: annoIn
                 <Label htmlFor="md-anno">Anno</Label>
                 <Input id="md-anno" inputMode="numeric" value={annoTesto} onChange={(e) => setAnnoTesto(e.target.value)} />
               </div>
-              {esiste && <p className="text-sm text-amber-700 dark:text-amber-400 sm:col-span-2">{riga.nome} ha già i costi {anno}: salvando li aggiorni.</p>}
+              {esiste && <p className="text-sm text-orange-800 dark:text-orange-300 sm:col-span-2">{riga.nome} ha già i costi {anno}: salvando li aggiorni.</p>}
             </div>
           )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">

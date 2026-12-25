@@ -6,7 +6,7 @@ import { TitoloGruppo } from "@/components/attivita/ProgettiElenco";
 import { RigaAttivita, TestataAttivita, type RigaLavoro } from "@/components/attivita/RigaAttivita";
 import { TaskBranch } from "@/components/attivita/TaskBranch";
 import { TaskSignals } from "@/components/attivita/TaskSignals";
-import { filtroScelto, taskViewButton } from "@/components/attivita/taskViewStyles";
+import { filtroScelto, gruppoViste, taskViewButton } from "@/components/attivita/taskViewStyles";
 import { Button } from "@/components/ui/button";
 import { useTaskSignals } from "@/hooks/useTaskSignals";
 import type { DashboardTask } from "@/lib/attivita/dashboardTasks";
@@ -130,10 +130,10 @@ export function OfficeTaskList({
   return (
     <>
       <div className="flex flex-wrap items-center gap-x-3 border-b px-3">
-        <div role="group" aria-label={t("Organizza attività")} className="flex">
+        <div role="group" aria-label={t("Organizza attività")} className={cn(gruppoViste, "my-1.5")}>
           {([["phase", "Fase", List], ["person", "Responsabile", Users], ["board", "Bacheca", Columns3]] as const).map(([id, nome, Icona]) => (
             <button key={id} type="button" className={cn(taskViewButton, "max-sm:px-2", id === "person" && "max-sm:hidden")} aria-pressed={mode === id} onClick={() => setMode(id)}>
-              <Icona aria-hidden className="size-4" />{t(nome)}
+              <Icona aria-hidden />{t(nome)}
             </button>
           ))}
         </div>

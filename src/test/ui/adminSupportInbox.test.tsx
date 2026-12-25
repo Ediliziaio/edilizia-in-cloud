@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AdminCustomerSuccessHub from "@/pages/admin/cs/AdminCustomerSuccessHub";
@@ -128,7 +128,7 @@ describe("Assistenza Clienti", () => {
     expect(screen.getByText("Importazione allegati")).toBeVisible();
     expect(screen.getAllByRole("button", { name: /Apri ticket di/ })[0]).toHaveAccessibleName(/Beta/);
     expect(screen.queryByText(/Trascrizione da mostrare/)).not.toBeInTheDocument();
-    expect(await screen.findByRole("button", { name: /Da rispondere\s*2/ })).toBeVisible();
+    expect(await screen.findByRole("option", { name: "Da rispondere (2)" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Apri ticket di Impresa Beta/ })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Apri ticket di Impresa Gamma/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Attesa media")).not.toBeInTheDocument();
@@ -154,7 +154,8 @@ describe("Assistenza Clienti", () => {
   it("permette di ritrovare chiusi e risolti, cercare per codice e aprire il dettaglio originale", async () => {
     fixture.replied = true;
     openInbox("/admin/cs?tab=assistenza");
-    fireEvent.click(await screen.findByRole("button", { name: /Tutti\s*3/ }));
+    await screen.findByRole("option", { name: "Tutti (3)" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Vista ticket" }), { target: { value: "all" } });
     expect(screen.getByRole("button", { name: /Apri ticket di Impresa Gamma/ })).toBeVisible();
     fireEvent.change(screen.getByRole("textbox", { name: "Cerca ticket" }), { target: { value: "EIC-12" } });
     expect(screen.queryByRole("button", { name: /Apri ticket di Impresa Gamma/ })).not.toBeInTheDocument();
@@ -169,7 +170,7 @@ describe("Assistenza Clienti", () => {
     fireEvent.change(search, { target: { value: "eic-7" } });
     const archived = await screen.findByRole("button", { name: /Apri ticket di Impresa Gamma · Permessi del tecnico/ });
     expect(fixture.lookups).toEqual(["## 🎫 Ticket #EIC-7 %"]);
-    expect(screen.getByRole("button", { name: /Tutti\s*3/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("combobox", { name: "Vista ticket" })).toHaveDisplayValue("Tutti (3)");
     expect(screen.queryByRole("button", { name: "Azioni ticket di Impresa Gamma" })).not.toBeInTheDocument();
     fireEvent.click(archived);
     expect(await screen.findByRole("dialog")).toHaveTextContent("vecchio-gamma");
@@ -188,7 +189,7 @@ describe("Assistenza Clienti", () => {
     openInbox("/admin/cs?tab=cockpit&origine=dashboard");
     expect(await screen.findByText("Riepilogo clienti AI")).toBeVisible();
     expect(screen.getByRole("tab", { name: "Priorità clienti", selected: true })).toBeVisible();
-    fireEvent.click(screen.getByRole("tab", { name: "Ticket" }));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Ticket" }), { button: 0 });
     expect(await screen.findByRole("textbox", { name: "Cerca ticket" })).toBeVisible();
     expect(screen.getByLabelText("URL della vista")).toHaveTextContent("?origine=dashboard");
   });
@@ -203,11 +204,11 @@ describe("Assistenza Clienti", () => {
   it("Indicatori conta i ticket in attesa senza attribuire ritardi ai ticket con risposta", async () => {
     fixture.replied = true;
     openInbox("/admin/cs?tab=dashboard");
-    const queue = await screen.findByText("In attesa da oltre 4 ore", {}, { timeout: 5000 });
-    const counts = queue.closest("dl");
-    expect(counts?.textContent).toContain("Da gestire2");
-    expect(counts?.textContent).toContain("Da rispondere1");
-    expect(queue.parentElement?.querySelector("dd")).toHaveTextContent("1");
+    const numero = (nome: string) => screen.getByText(nome).closest("a");
+    await screen.findByText("Oltre 4 ore", {}, { timeout: 5000 });
+    await waitFor(() => expect(numero("Da gestire")).toHaveTextContent("Da gestire 2"));
+    expect(numero("Da rispondere")).toHaveTextContent("Da rispondere 1");
+    expect(numero("Oltre 4 ore")).toHaveTextContent("Oltre 4 ore 1");
   });
 
   it("apre un'altra vista disponibile quando il profilo non può gestire i ticket", async () => {
