@@ -31,7 +31,7 @@ import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle, ArrowLeftRight, CheckCheck, ChevronDown, ChevronRight,
-  Landmark, Loader2, Mail, Repeat, Undo2,
+  Loader2, Mail, Repeat, Undo2,
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,6 +51,7 @@ import {
   type CandidatoUscita, type CodaUscite, type EsitoProposta, type NaturaUscita,
   type SommaRate, type UscitaSenzaDocumento,
 } from "@/lib/finance/usciteSenzaDocumento";
+import { AvvisoInRiga } from "@/components/shared/AvvisoInRiga";
 import { MovimentoSenzaFattura, erroreSenzaFattura } from "./MovimentoSenzaFattura";
 import { DistintaRibaDialog } from "./DistintaRibaDialog";
 import { BankMovementDetail } from "./BankMovementDetail";
@@ -63,7 +64,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 const db = supabase as any;
 
 /** Quante righe si mostrano per volta: oltre, la coda diventa un muro. */
-const PAGINA = 25;
+const PAGINA = 10;
 
 type Filtro = "tutte" | EsitoProposta;
 
@@ -211,21 +212,26 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
   const gruppoAperto = gruppi.find((g) => g.chiave === gruppoDi) ?? null;
 
   return (
-    <Card className="rounded-2xl shadow-sm xl:col-span-2" id="uscite-senza-documento">
-      <CardHeader className="flex flex-row items-start justify-between gap-3 pb-2">
-        <CardTitle className="flex items-center gap-2 text-base sm:text-lg">
-          <Landmark aria-hidden="true" className="h-4 w-4 text-primary" />
+    <Card id="uscite-senza-documento">
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0 p-3 pb-2 sm:p-4 sm:pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
           {t("Uscite in banca senza documento")}
           <Badge variant="secondary" className="text-xs">{riepilogo.righe}</Badge>
+          <AvvisoInRiga testo={t("Cosa sono")} className="font-medium text-muted-foreground dark:text-muted-foreground">
+            <p>{t("Soldi usciti dal conto che non risultano pagare niente. Ogni riga è un pagamento che non abbiamo registrato, oppure una fattura che non ci è mai arrivata: in quel caso questo movimento è l'unica traccia che esista. In ordine di importo: si parte dai pezzi grossi.")}</p>
+            {riepilogo.conFornitore < riepilogo.righe && (
+              <p>
+                {t("Su {righe} uscite il fornitore si riconosce dalla causale in {conFornitore}: per le altre la banca non manda il nome e nella causale non c'è. Un documento trovato col solo importo si mostra, ma non vale come proposta.", {
+                  righe: String(riepilogo.righe), conFornitore: String(riepilogo.conFornitore),
+                })}
+              </p>
+            )}
+          </AvvisoInRiga>
         </CardTitle>
         <span className="shrink-0 text-sm font-semibold tabular-nums">{formatCurrency(riepilogo.totale)}</span>
       </CardHeader>
 
-      <CardContent className="space-y-3">
-        <p className="text-[11px] text-muted-foreground">
-          {t("Soldi usciti dal conto che non risultano pagare niente. Ogni riga è un pagamento che non abbiamo registrato, oppure una fattura che non ci è mai arrivata: in quel caso questo movimento è l'unica traccia che esista. In ordine di importo: si parte dai pezzi grossi.")}
-        </p>
-
+      <CardContent className="space-y-2 p-3 pt-0 sm:p-4 sm:pt-0">
         {distinteAltrove > 0 && (
           <p className="text-[11px] text-muted-foreground">
             {t("{n} addebiti di distinte Ri.Ba. sono in «Distinte e addebiti», qui sopra.", { n: String(distinteAltrove) })}
@@ -250,14 +256,6 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
             </button>
           ))}
         </div>
-
-        {riepilogo.conFornitore < riepilogo.righe && (
-          <p className="text-[11px] text-muted-foreground">
-            {t("Su {righe} uscite il fornitore si riconosce dalla causale in {conFornitore}: per le altre la banca non manda il nome e nella causale non c'è. Un documento trovato col solo importo si mostra, ma non vale come proposta.", {
-              righe: String(riepilogo.righe), conFornitore: String(riepilogo.conFornitore),
-            })}
-          </p>
-        )}
 
         {/* I ricorrenti identici: una decisione per tutti. */}
         {gruppi.length > 0 && (
@@ -285,7 +283,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         )}
 
         {/* La coda. */}
-        <div className="divide-y rounded-xl border">
+        <div className="divide-y border-t">
           {mostrate.map((r) => {
             const esito = esitoProposta(r);
             const unica = propostaUnica(r);
@@ -293,19 +291,18 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
             const perImporto = candidatiPerImporto(r);
             const scelteAperte = apertaScelta === r.id;
             return (
-              <div key={r.id} className="px-3 py-2 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
+              <div key={r.id} className="py-1.5 text-sm">
+                <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap">
                   <span className="w-20 shrink-0 tabular-nums text-xs text-muted-foreground">
                     {r.data ? formatDateIt(r.data) : "—"}
                   </span>
-                  <span className="shrink-0 tabular-nums font-semibold">{formatCurrency(r.importo)}</span>
-                  <Badge variant="outline" className="shrink-0 text-[10px] font-normal">{NATURE[r.natura]}</Badge>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
-                      {r.fornitore ?? <span className="font-normal text-muted-foreground">{t("fornitore non riconosciuto")}</span>}
-                    </p>
-                    <p className="truncate text-[11px] text-muted-foreground">{r.causale ?? ""}</p>
-                  </div>
+                  <span className="w-28 shrink-0 text-right font-semibold tabular-nums">{formatCurrency(r.importo)}</span>
+                  <span className="w-28 shrink-0 truncate text-xs text-muted-foreground max-sm:hidden">{NATURE[r.natura]}</span>
+                  {/* Una riga sola: il fornitore se si sa, poi la causale; per intero al passaggio del mouse. */}
+                  <p className="min-w-0 flex-1 truncate max-sm:basis-full" title={[r.fornitore ?? t("fornitore non riconosciuto"), r.causale].filter(Boolean).join(" · ")}>
+                    {r.fornitore && <span className="font-medium">{r.fornitore}{r.causale ? " · " : ""}</span>}
+                    <span className={r.fornitore ? "text-muted-foreground" : undefined}>{r.causale || (r.fornitore ? "" : t("fornitore non riconosciuto"))}</span>
+                  </p>
                   {esito === "chiudibile" && unica && (
                     <Button size="sm" className="h-7 shrink-0 text-xs" disabled={collega.isPending}
                       onClick={() => collega.mutate({ riga: r, scelta: unica })}>
@@ -364,7 +361,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                   </p>
                 )}
                 {esito === "senza_documento" && perImporto.length > 0 && (
-                  <p className="mt-0.5 flex items-start gap-1 pl-20 text-[11px] text-amber-700 dark:text-amber-400">
+                  <p className="mt-0.5 flex items-start gap-1 pl-20 text-[11px] text-orange-700 dark:text-orange-400">
                     <AlertTriangle aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
                     {t("{n} documenti con questo importo, ma il fornitore non è riconosciuto: potrebbe essere un caso. Guardali in «Apri».", { n: String(perImporto.length) })}
                   </p>

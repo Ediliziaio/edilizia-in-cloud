@@ -88,8 +88,8 @@ interface CostsStatsCardsProps {
 const currentYear = new Date().getFullYear();
 
 const PIE_COLORS = [
-  "hsl(217 91% 60%)", "hsl(142 76% 36%)", "hsl(0 84% 60%)",
-  "hsl(45 93% 47%)", "hsl(270 67% 58%)", "hsl(200 70% 50%)", "hsl(var(--muted-foreground))",
+  "hsl(217 91% 60%)", "hsl(142 76% 36%)", "hsl(25 95% 53%)",
+  "hsl(199 89% 48%)", "hsl(28 60% 38%)", "hsl(173 58% 39%)", "hsl(var(--muted-foreground))",
 ];
 
 export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, yearlyStats, selectedYear, onYearChange, activeStatusTab, onStatusTabChange, categoryDistribution = [], availableYears = [], fixedCostsTrend = [], breakEvenData, breakEvenNonLetto = false, onRiprovaBreakEven, senzaScadenza, rateFinanziamenti = 0, circolante = null, mediaUsciteMensili = 0 }: CostsStatsCardsProps) {
@@ -171,11 +171,6 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
         />
         {altriNumeri}
       </OperationalSummary>
-      {dopoNumeri}
-
-      {/* Card periodo cliccabili. "Sostenuti" e "Da pagare (scaduti)" non ci
-          sono più: erano gli stessi numeri di "Pagato" e "Scaduti" qui sopra,
-          che ora sono cliccabili loro. Dieci riquadri → otto. */}
       <FasciaNumeri>
         <Dato attivo={activeStatusTab === "previsti"} onClick={() => handleCardClick("previsti")}
           icona={TrendingUp}
@@ -208,13 +203,14 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
           spiega={t("{n} costi fuori dai totali di periodo · importo senza IVA", { n: senzaScadenza?.count ?? 0 })}
         />
       </FasciaNumeri>
+      {dopoNumeri}
 
       {/* Monthly Distribution Chart */}
       <Card>
-        <CardHeader className="pb-2">
+        <CardHeader className="p-4 pb-2">
           <div className="flex items-center justify-between flex-wrap gap-2">
             <div>
-              <CardTitle className="text-base">{t("Distribuzione Mensile Costi")}</CardTitle>
+              <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Distribuzione Mensile Costi")}</CardTitle>
               <CardDescription>
                 {chartView === "current"
                   ? t("Previsto (per scadenza) vs Pagato effettivo (per data pagamento)")
@@ -244,11 +240,11 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
             </div>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-4 pt-0">
           <div className="h-[280px]">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={monthlyDistribution} barCategoryGap="20%">
-                {defsGrafico(idDist, { fissi: COLORI_GRAFICO.rosso, variabili: "hsl(45 93% 47%)", previsto: COLORI_GRAFICO.blu, sostenuto: COLORI_GRAFICO.verde })}
+                {defsGrafico(idDist, { fissi: COLORI_GRAFICO.blu, variabili: "hsl(199 89% 60%)", previsto: COLORI_GRAFICO.blu, sostenuto: COLORI_GRAFICO.verde })}
                 <CartesianGrid fill={`url(#${idDist}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis
                   dataKey="month"
@@ -303,7 +299,7 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
                           <span className="text-green-600">{t("Sostenuto:")}</span>
                           <span className="font-medium">{formatCurrency(sostenuto)}</span>
                         </div>
-                        <div className={`flex justify-between gap-4 pt-1 border-t font-semibold ${delta >= 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                        <div className={`flex justify-between gap-4 pt-1 border-t font-semibold ${delta >= 0 ? "text-orange-700 dark:text-orange-300" : "text-emerald-600"}`}>
                           <span>{t("Delta:")}</span>
                           <span>{delta >= 0 ? "+" : ""}{formatCurrency(delta)}</span>
                         </div>
@@ -363,14 +359,15 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
         </CardContent>
       </Card>
 
+      <div className="grid items-start gap-3 xl:grid-cols-2">
       {/* Category Distribution PieChart */}
       {categoryDistribution.length > 0 && (
         <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">{t("Spese per Categoria")}</CardTitle>
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Spese per Categoria")}</CardTitle>
             <CardDescription>{t("Distribuzione delle uscite per tipologia")}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0">
             {/* 14/11/2026: la ciambella condivisa, con la legenda in euro e percentuale
                 al posto delle etichette attorno alla torta che si accavallavano. */}
             <Ciambella
@@ -397,16 +394,13 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
       ))}
       {breakEvenData && (
         <Card className={cn(
-          "border-2",
-          breakEvenData.status === "above" && "border-green-400 bg-green-50 dark:bg-green-900/10",
-          breakEvenData.status === "near"  && "border-allerta-400 bg-allerta-50 dark:bg-allerta-900/10",
-          breakEvenData.status === "below" && "border-red-400 bg-red-50 dark:bg-red-900/10",
+          breakEvenData.status === "below" && "border-red-300 dark:border-red-900",
         )}>
           <CardContent className="p-4">
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center gap-2">
                 <Calculator className="h-4 w-4" />
-                <span className="text-sm font-semibold">{t("Break-even mensile")}</span>
+                <span className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Break-even mensile")}</span>
               </div>
               <Badge className={cn(
                 breakEvenData.status === "above" && "bg-green-100 text-green-800 dark:bg-green-500/15 dark:text-green-300",
@@ -541,16 +535,16 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
 
       {/* Fixed Costs % Trend */}
       {fixedCostsTrend.length > 1 && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">{t("Tendenza Costi Fissi %")}</CardTitle>
+        <Card className="xl:col-span-2">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Tendenza Costi Fissi %")}</CardTitle>
             <CardDescription>{t("Percentuale costi fissi sul totale (ultimi 12 mesi)")}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-0">
             <div className="h-[200px]">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={fixedCostsTrend} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                  {defsGrafico(`${idDist}f`, { fissi: COLORI_GRAFICO.rosso })}
+                  {defsGrafico(`${idDist}f`, { fissi: COLORI_GRAFICO.blu })}
                   <CartesianGrid fill={`url(#${idDist}f-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="month" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
                   <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={40} tickFormatter={(v) => `${v}%`} domain={[0, 100]} />
@@ -559,13 +553,14 @@ export function CostsStatsCards({ altriNumeri, dopoNumeri, monthlyDistribution, 
                     contentStyle={{ backgroundColor: "hsl(var(--popover))", borderColor: "hsl(var(--border))", borderRadius: "12px", fontSize: 12 }}
                   />
                   <Area type="monotone" dataKey="pctFixed" stroke="none" fill={`url(#${idDist}f-sfuma-fissi)`} isAnimationActive={!fermo} animationDuration={900} tooltipType="none" activeDot={false} />
-                  <Line type="monotone" dataKey="pctFixed" name="% Fissi" stroke={COLORI_GRAFICO.rosso} strokeWidth={2.5} filter={`url(#${idDist}f-ombra)`} dot={{ r: 3, fill: COLORI_GRAFICO.rosso, strokeWidth: 0 }} isAnimationActive={!fermo} animationDuration={900} />
+                  <Line type="monotone" dataKey="pctFixed" name="% Fissi" stroke={COLORI_GRAFICO.blu} strokeWidth={2.5} filter={`url(#${idDist}f-ombra)`} dot={{ r: 3, fill: COLORI_GRAFICO.blu, strokeWidth: 0 }} isAnimationActive={!fermo} animationDuration={900} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
       )}
+      </div>
     </>
   );
 }

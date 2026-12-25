@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Wallet, Plus, ListOrdered, Pencil } from "lucide-react";
-import { formatCurrency } from "@/lib/formatters";
+import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { parseImportoIt } from "@/lib/controlloGestione/indiciBanca";
 import { useManualTreasury, type ManualAccount } from "@/hooks/useManualTreasury";
 import { ManualTransactionsSheet } from "./ManualTransactionsSheet";
@@ -73,7 +73,7 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
       </div>
 
       {isLoading ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
+        <Skeleton className="h-24 rounded-xl" />
       ) : accounts.length === 0 ? (
         <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none"><CardContent className="py-6 text-center text-sm text-muted-foreground max-sm:p-0 max-sm:text-left max-sm:text-xs">
           {t("Nessun conto manuale.")}<span className="max-sm:hidden"> {t("Creane uno per gestire saldo e movimenti senza collegare la banca — alimenta previsionali, tesoreria e controllo di gestione.")}</span>
@@ -97,27 +97,34 @@ export function ManualTreasuryPanel({ autoOpenCreate = false, onAfterCreate }: {
             </button>
           ))}
         </div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 max-sm:hidden">
-          {accounts.map((a) => (
-            <Card key={a.id} className="overflow-hidden">
-              <CardContent className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold truncate">{a.display_name || a.account_name || t("Conto")}</p>
-                    {a.iban && <p className="text-xs text-muted-foreground truncate">{a.iban}</p>}
-                  </div>
-                  <button className="text-muted-foreground hover:text-foreground" aria-label={t("Modifica conto")}
-                    disabled={!canViewBankBalances || solaLettura} onClick={() => { setEditing(a); setForm({ name: a.display_name || a.account_name || "", iban: a.iban || "", opening: String(a.opening_balance ?? 0).replace(".", ",") }); }}>
-                    <Pencil className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <p className={`text-xl font-bold ${Number(a.current_balance) >= 0 ? "text-slate-900" : "text-destructive"}`}>{canViewBankBalances ? formatCurrency(Number(a.current_balance ?? 0)) : t("Saldo riservato")}</p>
-                <Button size="sm" variant="secondary" className="w-full" onClick={() => setSheetAccount(a)}>
-                  <ListOrdered className="h-4 w-4 mr-1" /> {t("Movimenti")}
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+        {/* Un conto per riga: nome, quando è stato aggiornato, saldo e cosa ci si fa. */}
+        <div className="overflow-x-auto rounded-xl border bg-card max-sm:hidden">
+          <table className="w-full text-sm [&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3 [&_th]:py-2 [&_th]:font-medium">
+            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+              <tr><th className="text-left">{t("Conto")}</th><th className="text-left">{t("IBAN")}</th><th className="text-left">{t("Aggiornato")}</th><th className="text-right">{t("Saldo")}</th><th><span className="sr-only">{t("Azioni")}</span></th></tr>
+            </thead>
+            <tbody className="divide-y">
+              {accounts.map((a) => (
+                <tr key={a.id} className="hover:bg-muted/30">
+                  <td className="max-w-72 truncate font-medium">{a.display_name || a.account_name || t("Conto")}</td>
+                  <td className="text-xs text-muted-foreground">{a.iban || "—"}</td>
+                  <td className="text-xs text-muted-foreground">{a.balance_updated_at ? formatDateIt(a.balance_updated_at) : t("a ogni movimento inserito")}</td>
+                  <td className={`text-right font-semibold tabular-nums ${Number(a.current_balance) >= 0 ? "" : "text-destructive"}`}>{canViewBankBalances ? formatCurrency(Number(a.current_balance ?? 0)) : t("Saldo riservato")}</td>
+                  <td className="w-px">
+                    <div className="flex items-center justify-end gap-1">
+                      <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setSheetAccount(a)}>
+                        <ListOrdered className="mr-1 h-3.5 w-3.5" /> {t("Movimenti")}
+                      </Button>
+                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={t("Modifica conto")} title={t("Modifica conto")}
+                        disabled={!canViewBankBalances || solaLettura} onClick={() => { setEditing(a); setForm({ name: a.display_name || a.account_name || "", iban: a.iban || "", opening: String(a.opening_balance ?? 0).replace(".", ",") }); }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
         </>
       )}

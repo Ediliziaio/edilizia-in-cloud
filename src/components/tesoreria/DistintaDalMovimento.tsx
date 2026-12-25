@@ -84,7 +84,7 @@ export function DistintaDalMovimento({
           {t("{n} rate per {importo}", { n: quante, importo: formatCurrency(nostro) })}
         </span>
         {!chiusa && centesimi(diff) !== 0 && (
-          <span className="text-sm font-semibold tabular-nums text-amber-700 dark:text-amber-400">
+          <span className="text-sm font-semibold tabular-nums text-orange-700 dark:text-orange-400">
             {diff > 0
               ? t("mancano {importo}", { importo: formatCurrency(diff) })
               : t("Le rate superano il residuo di {importo}", { importo: formatCurrency(-diff) })}

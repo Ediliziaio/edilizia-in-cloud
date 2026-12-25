@@ -150,7 +150,7 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
   if (!s.puoAbbinare || candidati.isError) return null;
   if (candidati.isPending) return <p role="status" className="basis-full text-xs text-muted-foreground">{t("Cerco i documenti aperti…")}</p>;
   if (/\b(?:storn[oi]|nota (?:di )?credito|rimborso|riaccredito)\b/i.test(s.causale??""))
-    return <p role="status" className="rounded-md bg-amber-50 p-2 text-sm text-amber-950">{t("Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.")}</p>;
+    return <p role="status" className="rounded-md bg-orange-50 p-2 text-sm text-orange-950">{t("Possibile storno o rimborso. Verifica la fattura originaria, le note di credito e il residuo prima di registrare pagamenti.")}</p>;
   if (!migliori.length) return null;
   const linkCandidato = (c: CandidatoRipartizione) =>
     c.tipo === "documento" ? linkFattura(c.id, true) : c.tipo === "invoice" ? linkFattura(c.id, false) : null;
@@ -175,7 +175,7 @@ export function SuggerimentiAbbinamento({ s, resto }: { s: SuggerimentiMovimento
                 </p>
                 <p className="text-xs text-muted-foreground">{motivi.join(" · ")}</p>
               </div>
-              <Badge variant="outline" className={punteggio >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700"} title={t("Quanto il documento somiglia al movimento")}>{punteggio}/100</Badge>
+              <Badge variant="outline" className={punteggio >= 70 ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-orange-200 bg-orange-50 text-orange-700"} title={t("Quanto il documento somiglia al movimento")}>{punteggio}/100</Badge>
               <span className="shrink-0 tabular-nums">{money(Number(c.residuo))}</span>
               {reviewing && <span role="status" className="basis-full rounded-md bg-muted p-2 text-xs">Da abbinare {money(importo)} · Residuo movimento {money(resto-importo)} · Residuo documento {money(Number(c.residuo)-importo)}</span>}
               {reviewing && <Button size="sm" variant="ghost" onClick={()=>setReview(null)}>{t("Annulla")}</Button>}

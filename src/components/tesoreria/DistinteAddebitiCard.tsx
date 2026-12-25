@@ -420,7 +420,7 @@ export function DistinteAddebitiCard({ companyId }: { companyId: string }) {
               </Button>
             )}
             {!soloGruppi && gruppi.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3 py-2 text-xs dark:border-amber-900/50 dark:bg-amber-950/20">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/60 px-3 py-2 text-xs dark:border-orange-900/50 dark:bg-orange-950/20">
                 <span className="min-w-0 flex-1">
                   {t("{n} addebiti per {totale} senza fattura collegata", { n: String(senzaFatturaN), totale: formatCurrency(senzaFatturaTot) })}
                 </span>

@@ -12,14 +12,14 @@ export function AvvisiStruttura({ dati }: { dati: Pick<CompanyStructureResult, "
   return (
     <>
       {fuoriRiparto?.righe > 0 && (
-        <p className="text-sm text-amber-800">
+        <p className="text-sm text-orange-800">
           {t("Spese generali variabili o una tantum fuori dalla quota di struttura: {n}, per {importo}. Il margine dopo struttura non le comprende.", {
             n: fuoriRiparto.righe, importo: euro(fuoriRiparto.totale),
           })}
         </p>
       )}
       {storni?.righe > 0 && (
-        <p role="alert" className="text-sm text-amber-800">
+        <p role="alert" className="text-sm text-orange-800">
           {t("Costi con importo negativo: {n}, per {importo}. Il riparto non li sottrae: registrali come note di credito.", {
             n: storni.righe, importo: euro(storni.totale),
           })}

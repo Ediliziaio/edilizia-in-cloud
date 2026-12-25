@@ -1,4 +1,3 @@
-import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { COST_ID_PREFIX } from "@/lib/forecastTypes";
 // ============================================================================
 // CostsOverviewTab — "dove vanno i soldi", per mese / trimestre / anno
@@ -14,12 +13,12 @@ import { COST_ID_PREFIX } from "@/lib/forecastTypes";
 
 import { ResiduoTesoreria } from "./ResiduoTesoreria";
 import { useId, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   addMonths, endOfMonth, endOfQuarter, endOfYear, format, getQuarter, isWithinInterval,
-  parseISO, startOfMonth, startOfQuarter, startOfYear, subMonths,
+  parseISO, startOfDay, startOfMonth, startOfQuarter, startOfYear, subMonths,
 } from "date-fns";
-import { ChevronLeft, Wallet } from "lucide-react";
+import { ArrowRight, ChevronLeft, Wallet } from "lucide-react";
 import {
   Bar,
   CartesianGrid,
@@ -41,6 +40,7 @@ import { voceCosto } from "@/lib/costi/voceCosto";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
+import { calculateGrossFromNet } from "@/lib/vatUtils";
 import { useCompanyCostsData, type UnifiedCost } from "@/hooks/useCompanyCostsData";
 import { partiPerCategoria } from "@/lib/costi/partiPerCategoria";
 import { EMPLOYEE_PROJECTION_MONTHS, computeCostiSenzaScadenza } from "@/lib/costsUtils";
@@ -49,9 +49,11 @@ import { formatEuroRiquadro } from "@/lib/controlloGestione/formatCG";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { usePermissions } from "@/hooks/usePermissions";
+import { puoModificareCosti } from "@/lib/permessi/modificaSegueVisibilita";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
-import { COLORI_GRAFICO, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
+import { COLORI_GRAFICO, PillolaVariazione, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
@@ -78,8 +80,8 @@ const VOCE_COLORS = [
   "hsl(var(--chart-1))", // blu del marchio
   "hsl(var(--chart-4))", // grigio azzurro
   "#10b981", // emerald
-  "#f59e0b", // amber
-  "#ec4899", // pink
+  "#38bdf8", // azzurro
+  "#a16207", // terra
   "#64748b", // slate
   "#14b8a6", // teal
   "#ef4444", // red
@@ -222,6 +224,41 @@ export function buildCostsOverview(allCosts: UnifiedCost[], month: Date, mode: P
   };
 }
 
+/** Di che natura è un costo: prima la commessa, poi fisso o variabile come nelle due schede. */
+export type NaturaCosto = "fissi" | "variabili" | "commessa";
+export function naturaCosto(c: Pick<UnifiedCost, "cost_type" | "order_id" | "order">): NaturaCosto {
+  if (c.order_id || c.order) return "commessa";
+  return c.cost_type === "fixed" ? "fissi" : "variabili";
+}
+
+/** Il periodo diviso per natura: le tre parti sommano sempre al totale del periodo. */
+export function dividiPerNatura(costs: UnifiedCost[], month: Date, mode: PeriodMode): Record<NaturaCosto, { totale: number; count: number }> {
+  const { start, end } = periodRange(month, mode);
+  const esito = { fissi: { totale: 0, count: 0 }, variabili: { totale: 0, count: 0 }, commessa: { totale: 0, count: 0 } };
+  for (const c of costs) {
+    if (c.annullato_il) continue;
+    const due = parseDue(c.due_date);
+    if (!due || !isWithinInterval(due, { start, end })) continue;
+    const parte = esito[naturaCosto(c)];
+    parte.totale += Number(c.amount) || 0;
+    parte.count += 1;
+  }
+  return esito;
+}
+
+/** Cosa c'è da pagare: le stime del personale restano fuori, non sono un debito con una data. */
+export function costiDaPagare(costs: UnifiedCost[], oggi: Date) {
+  const scaduti: UnifiedCost[] = [], prossimi: UnifiedCost[] = [];
+  for (const c of costs) {
+    if (c.annullato_il || c.is_paid || c.id.startsWith(COST_ID_PREFIX.EMPLOYEE_SALARY)) continue;
+    const due = parseDue(c.due_date);
+    if (!due) continue;
+    (due < oggi ? scaduti : prossimi).push(c);
+  }
+  prossimi.sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : Number(b.amount) - Number(a.amount)));
+  return { scaduti, prossimi };
+}
+
 const MODE_OPTIONS: { id: PeriodMode; label: string }[] = [
   { id: "mese", label: "Mese" },
   { id: "trimestre", label: "Trimestre" },
@@ -237,6 +274,7 @@ export function CostsOverviewTab({
 }) {
   const tr = useT();
   const telefono = useIsMobile(640);
+  const permissions = usePermissions();
   const stretto = useIsMobile(1280);
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
@@ -251,6 +289,8 @@ export function CostsOverviewTab({
     () => buildCostsOverview(allCosts, month, mode),
     [allCosts, month, mode],
   );
+  const nature = useMemo(() => dividiPerNatura(allCosts, month, mode), [allCosts, month, mode]);
+  const daPagare = useMemo(() => costiDaPagare(allCosts, startOfDay(new Date())), [allCosts]);
   const idTrend = idSvg(useId());
   const fermoTrend = usePreferisceMenoMovimento();
   // Riga sopra il grafico: mese più caro, media dei 12 mesi, ultimo mese contro la media.
@@ -275,6 +315,18 @@ export function CostsOverviewTab({
     });
   };
 
+  const vaiAlleSpese = (tab: "spese-fisse" | "spese-variabili", altro: Record<string, string> = {}) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set("tab", tab);
+      for (const [k, v] of Object.entries(altro)) next.set(k, v);
+      return next;
+    });
+  };
+
+  const nuovo = puoModificareCosti(permissions)
+    ? { etichetta: tr("Nuovo costo"), breve: tr("Nuovo"), onClick: () => vaiAlleSpese("spese-variabili", { nuovo: "1" }) }
+    : undefined;
   const maxVoce = voci.length > 0 ? voci[0].totale : 0;
   const drill = drillVoce ? voci.find((v) => v.nome === drillVoce) ?? null : null;
   const labelPeriodo = periodLabel(month, mode);
@@ -318,7 +370,7 @@ export function CostsOverviewTab({
     <>
       {telefono ? (
         <>
-          <ComandiPagina filtri={periodo} />
+          <ComandiPagina filtri={periodo} nuovo={nuovo} />
           <KpiMobili
             voci={[
               { label: tr("Totale {labelPeriodo}", { labelPeriodo }), valore: formatCurrency(totalePeriodo), tono: "text-[color:var(--blu)]" },
@@ -329,6 +381,8 @@ export function CostsOverviewTab({
           />
         </>
       ) : (
+        <>
+        <ComandiPagina nuovo={nuovo} />
         <>
         {/* Fino a 1280: il periodo sta accanto al titolo, così i numeri tengono tutta la larghezza. */}
         {stretto && <ComandiPagina filtri={periodo} />}
@@ -359,16 +413,17 @@ export function CostsOverviewTab({
           )}
         </OperationalSummary>
         </>
+        </>
       )}
       {oltreOrizzonte && (
         <p className="text-xs text-muted-foreground max-sm:hidden">{tr("Stipendi proiettati fino a {EMPLOYEE_PROJECTION_MONTHS} mesi da oggi.", { EMPLOYEE_PROJECTION_MONTHS: String(EMPLOYEE_PROJECTION_MONTHS ?? "") })}</p>
       )}
 
       <div className="grid gap-3 lg:grid-cols-5">
-        {/* Ripartizione per voce */}
-        <Card className="rounded-2xl border-border shadow-sm lg:col-span-3 max-sm:rounded-lg">
-          <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-1">
-            <CardTitle className="text-base max-sm:text-sm">
+        {/* Dove vanno i soldi: prima di che natura sono, poi voce per voce. */}
+        <Card className="lg:col-span-3 max-sm:rounded-lg">
+          <CardHeader className="p-3 pb-2 sm:p-4 sm:pb-2">
+            <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
               {drill ? (
                 <span className="flex items-center gap-2">
                   <Button
@@ -387,17 +442,20 @@ export function CostsOverviewTab({
               )}
             </CardTitle>
           </CardHeader>
-          <CardContent className="max-sm:px-2 max-sm:pb-2">
+          <CardContent className="space-y-3 p-3 pt-0 sm:p-4 sm:pt-0">
+            {!drill && totalePeriodo > 0 && (
+              <NaturaCosti nature={nature} totale={totalePeriodo} onApri={(n) => vaiAlleSpese(n === "fissi" ? "spese-fisse" : "spese-variabili")} />
+            )}
             {voci.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground max-sm:py-3 max-sm:text-xs">
                 {tr("Nessun costo con scadenza in questo periodo.")}
               </p>
             ) : drill ? (
-              <div className="max-h-[380px] space-y-1 overflow-y-auto pr-1">
+              <div className="max-h-[420px] overflow-y-auto pr-1">
                 {drill.costs.map((c) => (
                   <div
                     key={c.id}
-                    className="flex items-center gap-3 rounded-lg border border-border/60 bg-card px-3 py-2 max-sm:gap-2 max-sm:px-2"
+                    className="flex items-center gap-3 border-b py-2 last:border-0 max-sm:gap-2"
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-foreground max-sm:text-[13px]">{c.name}</p>
@@ -437,7 +495,7 @@ export function CostsOverviewTab({
                   onFetta={(nome) => setDrillVoce(nome)}
                 />
               </div>
-              <div className="space-y-2.5">
+              <div>
                 {voci.map((v, idx) => {
                   const pct = totalePeriodo > 0 ? (v.totale / totalePeriodo) * 100 : 0;
                   const barPct = maxVoce > 0 ? (v.totale / maxVoce) * 100 : 0;
@@ -447,36 +505,20 @@ export function CostsOverviewTab({
                       key={v.nome}
                       type="button"
                       onClick={() => setDrillVoce(v.nome)}
-                      className="tap-compact group w-full rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/50"
+                      className="tap-compact grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-1 py-1.5 text-left text-sm transition-colors hover:bg-muted/50 sm:grid-cols-[minmax(0,11rem)_minmax(3rem,1fr)_4.5rem_6.5rem_2.5rem]"
                     >
-                      {/* 15/11/2026: il nome su una riga sua. Accanto a conteggio e importo, nella
-                          colonna stretta accanto alla ciambella, veniva schiacciato a zero («I…»). */}
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="flex min-w-0 items-center gap-2 text-sm font-medium text-foreground max-sm:text-[13px]">
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-sm"
-                            style={{ backgroundColor: color }}
-                          />
-                          <span className="truncate" title={v.nome}>{v.nome}</span>
-                        </span>
-                        <span className="shrink-0 text-xs text-muted-foreground">
-                          {pct >= 0.5 ? `${pct.toFixed(0)}%` : "<1%"}
-                        </span>
-                      </div>
-                      <div className="mt-0.5 flex items-baseline justify-between gap-3 pl-[18px] text-xs">
-                        <span className="text-muted-foreground max-sm:text-[11px]">
-                          {(v.count === 1 ? tr("{n} costo", { n: v.count }) : tr("{n} costi", { n: v.count }))}
-                        </span>
-                        <span className="font-semibold tabular-nums text-foreground max-sm:text-[13px]">
-                          {formatCurrency(v.totale)}
-                        </span>
-                      </div>
-                      <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-muted max-sm:mt-1 max-sm:h-1.5">
-                        <div
-                          className="h-full rounded-full transition-all group-hover:opacity-80"
-                          style={{ width: `${Math.max(barPct, 2)}%`, backgroundColor: color }}
-                        />
-                      </div>
+                      <span className="flex min-w-0 items-center gap-2 max-sm:text-[13px]">
+                        <span className="size-2.5 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
+                        <span className="truncate font-medium" title={v.nome}>{v.nome}</span>
+                      </span>
+                      <span className="h-1.5 overflow-hidden rounded-full bg-muted max-sm:order-last max-sm:col-span-2">
+                        <span className="block h-full rounded-full" style={{ width: `${Math.max(barPct, 2)}%`, backgroundColor: color }} />
+                      </span>
+                      <span className="text-right text-xs text-muted-foreground max-sm:hidden">
+                        {(v.count === 1 ? tr("{n} costo", { n: v.count }) : tr("{n} costi", { n: v.count }))}
+                      </span>
+                      <span className="text-right font-semibold tabular-nums max-sm:text-[13px]">{formatCurrency(v.totale)}</span>
+                      <span className="text-right text-xs tabular-nums text-muted-foreground max-sm:hidden">{pct >= 0.5 ? `${pct.toFixed(0)}%` : "<1%"}</span>
                     </button>
                   );
                 })}
@@ -486,30 +528,31 @@ export function CostsOverviewTab({
           </CardContent>
         </Card>
 
+        <ProssimiPagamenti
+          daPagare={daPagare}
+          onScaduti={(tipo) => vaiAlleSpese(tipo === "fixed" ? "spese-fisse" : "spese-variabili", { preset: "in_ritardo" })}
+          onCosto={(c) => vaiAlleSpese(c.cost_type === "fixed" ? "spese-fisse" : "spese-variabili", { costo: c.id })}
+        />
+
         {/* Trend 12 mesi — cliccabile: un click su un mese ci naviga sopra.
             Mobile no: analisi da scrivania, il mese si cambia in cima. */}
-        <Card className="rounded-2xl border-border shadow-sm lg:col-span-2 max-sm:hidden">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">{tr("Andamento — ultimi 12 mesi")}</CardTitle>
-          </CardHeader>
-          <CardContent>
+        <Card className="lg:col-span-5 max-sm:hidden">
+          <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-x-6 gap-y-1 space-y-0 p-4 pb-2">
+            <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{tr("Andamento — ultimi 12 mesi")}</CardTitle>
             {statTrend && (
-              <FasciaNumeri className="mb-3">
-                <StatGrafico etichetta={tr("Mese più caro")} valore={formatCurrencyCompact(statTrend.caro.totale)} nota={statTrend.caro.label} />
-                <StatGrafico etichetta={tr("Media")} valore={formatCurrencyCompact(statTrend.media)} nota={tr("al mese")} />
-                <StatGrafico
-                  etichetta={tr("Ultimo mese")}
-                  valore={
-                    <span className="inline-flex flex-wrap items-center gap-1">
-                      {formatCurrencyCompact(statTrend.ultimo.totale)}
-                      <PillolaVariazione pct={statTrend.media > 0 ? ((statTrend.ultimo.totale - statTrend.media) / statTrend.media) * 100 : null} piuEMeglio={false} titolo={tr("Rispetto alla media dei 12 mesi")} />
-                    </span>
-                  }
-                  nota={tr("contro la media")}
-                />
-              </FasciaNumeri>
+              <p className="flex flex-wrap items-center gap-x-5 text-xs text-muted-foreground">
+                <span>{tr("Mese più caro")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(statTrend.caro.totale)}</strong> · {statTrend.caro.label}</span>
+                <span>{tr("Media")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(statTrend.media)}</strong> {tr("al mese")}</span>
+                <span className="inline-flex items-center gap-1">
+                  {tr("Ultimo mese")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(statTrend.ultimo.totale)}</strong>
+                  <PillolaVariazione pct={statTrend.media > 0 ? ((statTrend.ultimo.totale - statTrend.media) / statTrend.media) * 100 : null} piuEMeglio={false} titolo={tr("Rispetto alla media dei 12 mesi")} />
+                  {tr("contro la media")}
+                </span>
+              </p>
             )}
-            <div className="h-[240px]">
+          </CardHeader>
+          <CardContent className="p-4 pt-0">
+            <div className="h-[220px]">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart
                   data={trend}
@@ -524,7 +567,7 @@ export function CostsOverviewTab({
                   }}
                   className="cursor-pointer"
                 >
-                  {defsGrafico(idTrend, { personale: COLORI_GRAFICO.arancio, altro: "hsl(var(--muted-foreground))", totale: COLORI_GRAFICO.blu })}
+                  {defsGrafico(idTrend, { personale: COLORI_GRAFICO.arancio, altro: "hsl(var(--chart-4))", totale: COLORI_GRAFICO.blu })}
                   <CartesianGrid fill={`url(#${idTrend}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="label" tick={TESTO_ASSE} axisLine={false} tickLine={false} tickMargin={6} />
                   <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={56} tickFormatter={euroAsse} />
@@ -583,6 +626,105 @@ export function CostsOverviewTab({
         </Card>
       </div>
     </>
+  );
+}
+
+const NATURE: { id: NaturaCosto; nome: string; barra: string; punto: string }[] = [
+  { id: "fissi", nome: "Fissi", barra: "bg-primary", punto: "bg-primary" },
+  { id: "variabili", nome: "Variabili", barra: "bg-sky-400", punto: "bg-sky-400" },
+  { id: "commessa", nome: "Di commessa", barra: "bg-orange-500", punto: "bg-orange-500" },
+];
+
+/** Fissi, variabili e di commessa in una barra sola. Un clic apre le spese di quel tipo. */
+function NaturaCosti({ nature, totale, onApri }: {
+  nature: Record<NaturaCosto, { totale: number; count: number }>;
+  totale: number;
+  onApri: (natura: NaturaCosto) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="border-b pb-2">
+      <div aria-hidden className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-muted">
+        {NATURE.map((n) => nature[n.id].totale > 0 && (
+          <span key={n.id} className={n.barra} style={{ width: `${(nature[n.id].totale * 100) / totale}%` }} />
+        ))}
+      </div>
+      <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+        {NATURE.map((n) => (
+          <button key={n.id} type="button" onClick={() => onApri(n.id)} className="tap-compact inline-flex items-center gap-1.5 text-xs hover:underline">
+            <span aria-hidden className={cn("size-2 rounded-full", n.punto)} />
+            <span className="text-muted-foreground">{t(n.nome)}</span>
+            <strong className="font-semibold tabular-nums">{formatCurrency(nature[n.id].totale)}</strong>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const lordo = (c: UnifiedCost) =>
+  calculateGrossFromNet(Number(c.amount) || 0, Number(c.vat_rate ?? (c as { supplier?: { vat_rate?: number | null } | null }).supplier?.vat_rate ?? 0) || 0).grossAmount;
+
+/** Cosa c'è da pagare: prima quanto è già scaduto, poi le prossime scadenze in ordine di data. */
+function ProssimiPagamenti({ daPagare, onScaduti, onCosto }: {
+  daPagare: ReturnType<typeof costiDaPagare>;
+  onScaduti: (tipo: "fixed" | "variable") => void;
+  onCosto: (c: UnifiedCost) => void;
+}) {
+  const t = useT();
+  const righe = daPagare.prossimi.slice(0, 7);
+  return (
+    <Card className="lg:col-span-2 max-sm:rounded-lg">
+      <CardHeader className="flex-row items-baseline justify-between gap-3 space-y-0 p-3 pb-2 sm:p-4 sm:pb-2">
+        <CardTitle className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Cosa devi pagare")}</CardTitle>
+        <span className="text-xs text-muted-foreground">{t("IVA inclusa")}</span>
+      </CardHeader>
+      <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
+        {(["fixed", "variable"] as const).map((tipo) => {
+          const lista = daPagare.scaduti.filter((c) => c.cost_type === tipo);
+          if (lista.length === 0) return null;
+          return (
+            <button key={tipo} type="button" onClick={() => onScaduti(tipo)} className="tap-compact flex w-full items-center gap-2 border-b py-2 text-left text-sm text-orange-700 hover:underline dark:text-orange-300">
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {tipo === "fixed" ? t("Spese fisse scadute") : t("Spese variabili scadute")} · {lista.length}
+              </span>
+              <strong className="shrink-0 tabular-nums">{formatCurrency(lista.reduce((n, c) => n + lordo(c), 0))}</strong>
+              <ArrowRight aria-hidden className="size-3.5 shrink-0" />
+            </button>
+          );
+        })}
+        {righe.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground max-sm:py-3 max-sm:text-xs">{t("Nessuna scadenza in arrivo.")}</p>
+        ) : (
+          <ul className="divide-y">
+            {righe.map((c) => {
+              const dentro = (
+                <>
+                  <span className="w-12 shrink-0 text-xs tabular-nums text-muted-foreground">{format(parseDue(c.due_date)!, "d MMM", { locale: dateFnsCampo() })}</span>
+                  <span className="min-w-0 flex-1 truncate" title={[c.name, c.supplierName, c.order?.order_code].filter(Boolean).join(" · ")}>
+                    {c.name}
+                    {(c.supplierName || c.order?.order_code) && <span className="text-muted-foreground"> · {c.supplierName || c.order?.order_code}</span>}
+                  </span>
+                  <strong className="shrink-0 font-semibold tabular-nums">{formatCurrency(lordo(c))}</strong>
+                </>
+              );
+              const riga = "tap-compact flex w-full items-center gap-2 py-2 text-left text-sm";
+              // Un costo che nasce in commessa si apre là; uno registrato a mano apre la sua scheda.
+              return (
+                <li key={c.id}>
+                  {!c.isFromOrder ? <button type="button" onClick={() => onCosto(c)} className={cn(riga, "hover:text-primary")}>{dentro}</button>
+                    : c.order ? <Link to={`/azienda/ordini/${c.order.id}`} className={cn(riga, "hover:text-primary")}>{dentro}</Link>
+                    : <div className={riga}>{dentro}</div>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {daPagare.prossimi.length > righe.length && (
+          <p className="border-t pt-2 text-xs text-muted-foreground">{t("e altre {n} più avanti", { n: daPagare.prossimi.length - righe.length })}</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

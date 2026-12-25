@@ -190,7 +190,7 @@ export function ChiudiSpeseBancarie({ companyId, accounts, contoIniziale, dalIni
                         <td className="p-2">
                           <span className="line-clamp-2" title={r.descrizione}>{r.descrizione || "—"}</span>
                           {r.da_controllare && (
-                            <Badge variant="outline" className="mt-1 border-amber-200 bg-amber-50 text-amber-700">
+                            <Badge variant="outline" className="mt-1 border-orange-200 bg-orange-50 text-orange-700">
                               {r.motivo_controllo === "bonifico" ? t("Da controllare: sembra un bonifico") : t("Da controllare: sopra {soglia}", { soglia: money(elenco.data!.soglia) })}
                             </Badge>
                           )}

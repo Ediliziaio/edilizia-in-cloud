@@ -171,13 +171,13 @@ export function ForecastBreakdown({
   const rows = cashByOrder(plan.included);
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.net)));
   return (
-    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
-      <section className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <CalendarDays className="size-4 text-primary" />
+    <div className="grid min-w-0 gap-3 xl:grid-cols-2">
+      <section className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
+          <CalendarDays className="size-4" />
           {t("Calendario di cassa")}
         </h2>
-        <div className="my-2 flex items-center justify-between">
+        <div className="my-1 flex items-center justify-between">
           <Button
             size="icon"
             variant="ghost"
@@ -238,9 +238,9 @@ export function ForecastBreakdown({
                   title={title}
                   aria-label={title}
                   className={cn(
-                    "relative flex min-h-11 flex-col items-center justify-center rounded-lg border border-transparent bg-muted/40 text-sm hover:border-primary focus-visible:ring-2",
+                    "relative flex min-h-10 flex-col items-center justify-center rounded-lg border border-transparent bg-muted/40 text-sm hover:border-primary focus-visible:ring-2",
                     low &&
-                      "border-amber-400 bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100",
+                      "border-orange-400 bg-orange-50 text-orange-950 dark:bg-orange-950 dark:text-orange-100",
                     d.balance !== null &&
                       d.balance < 0 &&
                       "border-red-300 bg-red-50 text-red-900 dark:bg-red-950 dark:text-red-100",
@@ -263,8 +263,8 @@ export function ForecastBreakdown({
           {[
             ["bg-emerald-600", t("Entrate")],
             ["bg-orange-500", t("Uscite")],
-            ["bg-amber-400", t("sotto soglia")],
-            ["bg-red-400", t("Saldo negativo")],
+            ["border border-orange-400 bg-orange-50", t("sotto soglia")],
+            ["border border-red-300 bg-red-50", t("Saldo negativo")],
           ].map(([color, label]) => (
             <span className="flex items-center gap-1" key={color}>
               <i className={cn("size-2 rounded-full", color)} />
@@ -273,9 +273,9 @@ export function ForecastBreakdown({
           ))}
         </div>
       </section>
-      <section className="min-w-0 rounded-2xl border bg-card p-4 shadow-sm">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <HardHat className="size-4 text-primary" />
+      <section className="min-w-0 rounded-xl border bg-card p-3 sm:p-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">
+          <HardHat className="size-4" />
           {t("Flusso per commessa")}
         </h2>
         <p className="mb-3 mt-1 text-xs text-muted-foreground">
@@ -293,13 +293,13 @@ export function ForecastBreakdown({
             {t("Nessun movimento in questo periodo.")}
           </p>
         )}
-        <div className="max-h-80 divide-y overflow-auto">
+        <div className="max-h-72 divide-y overflow-auto">
           {rows.map((r) => (
             <button
               type="button"
               key={r.id}
               onClick={() => selectOrder(r.id)}
-              className="block w-full rounded-md p-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset"
+              className="block w-full rounded-md px-1 py-2 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset"
             >
               <span className="flex items-center gap-2 text-sm">
                 <span
@@ -308,9 +308,12 @@ export function ForecastBreakdown({
                 >
                   {r.label || r.id}
                 </span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums max-sm:hidden">
+                  {t("Entrate")} {euro(r.income)} · {t("Uscite")} {euro(r.expense)}
+                </span>
                 <strong
                   className={cn(
-                    "tabular-nums",
+                    "shrink-0 tabular-nums",
                     r.net < 0 ? "text-destructive" : "text-foreground",
                   )}
                 >
@@ -318,7 +321,7 @@ export function ForecastBreakdown({
                 </strong>
                 <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
               </span>
-              <span className="my-2 block h-1 overflow-hidden rounded-full bg-muted">
+              <span className="mt-1.5 block h-1 max-sm:mb-1.5 overflow-hidden rounded-full bg-muted">
                 <span
                   className={cn(
                     "block h-full rounded-full",
@@ -327,7 +330,7 @@ export function ForecastBreakdown({
                   style={{ width: (Math.abs(r.net) * 100) / max + "%" }}
                 />
               </span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground sm:hidden">
                 {t("Entrate")} {euro(r.income)} · {t("Uscite")}{" "}
                 {euro(r.expense)}
               </span>

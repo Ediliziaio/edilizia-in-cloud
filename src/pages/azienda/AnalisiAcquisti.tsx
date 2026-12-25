@@ -9,23 +9,23 @@
  * e nella funzione SQL `analisi_acquisti`.
  */
 
-import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ElencoTelefono, RigaElenco, StatoRiga, note } from "@/components/shared/ElencoTelefono";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
 import { useColonneTabella } from "@/hooks/useColonneTabella";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Area, Bar, CartesianGrid, Cell, ComposedChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { COLORI_GRAFICO, Comparsa, PillolaVariazione, StatGrafico, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
+import { COLORI_GRAFICO, Comparsa, PillolaVariazione, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import { useProcurementAnalysis } from "@/hooks/useProcurementAnalysis";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
-import { BarraElenco, ColonneInBarra, RICERCA_ELENCO } from "@/components/orders/BarraElenco";
+import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { KpiMobili } from "@/components/mobile/FiltriMobile";
 import { FattureDaSistemare } from "@/components/fatturazione/FattureDaSistemare";
+import { ConfrontoPrezzi, PrezziCheVariano } from "@/components/acquisti/ConfrontoPrezzi";
 import { MisuraAcquisti } from "@/components/acquisti/MisuraAcquisti";
 import { TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -69,6 +69,8 @@ import {
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
+
+const AZZURRO = "hsl(199 89% 60%)";
 
 const eur0 = (v: number) =>
   new Intl.NumberFormat(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" }).format(v);
@@ -125,8 +127,8 @@ function Vuoto({ titolo, guida }: { titolo: string; guida: string }) {
 function Sezione({ titolo, destra, children, className }: { titolo: string; destra?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <section className={cn("min-w-0 rounded-xl border bg-card", className)}>
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5">
-        <h2 className="text-sm font-semibold">{titolo}</h2>
+      <header className="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b px-4 py-1.5">
+        <h2 className="text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{titolo}</h2>
         {destra}
       </header>
       <div className="p-3 sm:p-4">{children}</div>
@@ -247,42 +249,26 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
     <Sezione
       titolo={t("Spesa mese per mese (senza IVA)")}
       destra={
-        <div className="flex rounded-md border p-0.5 text-xs">
-          {(["ordinato", "fatturato"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => setSerie(s)}
-              className={cn("rounded px-2 py-0.5", serie === s ? "bg-muted font-medium" : "text-muted-foreground")}
-            >
-              {s === "ordinato" ? t("Ordinato") : t("Fatturato")}
-            </button>
-          ))}
-        </div>
+        <VisteElenco label={t("Spesa mese per mese (senza IVA)")} valore={serie} onCambia={setSerie}
+          viste={[{ id: "ordinato", nome: t("Ordinato") }, { id: "fatturato", nome: t("Fatturato") }]} />
       }
     >
       {vuoto ? (
         <Vuoto titolo={t("Nessuna spesa nel periodo")} guida={t("Il grafico si riempie con gli ordini d'acquisto e le fatture ricevute.")} />
       ) : (
         <>
-          <FasciaNumeri className="mb-3">
-            <StatGrafico etichetta={t("Mese più caro")} valore={formatCurrencyCompact(caro.questo)} nota={caro.lungo} />
-            <StatGrafico etichetta={t("Totale")} valore={formatCurrencyCompact(totale)} nota={serie === "ordinato" ? t("ordinato nel periodo") : t("fatturato nel periodo")} />
-            <StatGrafico
-              etichetta={t("Anno prima")}
-              valore={
-                <span className="inline-flex flex-wrap items-center gap-1.5">
-                  {formatCurrencyCompact(totalePrima)}
-                  <PillolaVariazione pct={pctVar(totale, totalePrima)} neutra titolo={t("Questo periodo rispetto all'anno prima")} />
-                </span>
-              }
-              nota={t("stessi mesi")}
-            />
-          </FasciaNumeri>
+          <p className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
+            <span>{t("Mese più caro")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(caro.questo)}</strong> · {caro.lungo}</span>
+            <span>{t("Totale")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(totale)}</strong></span>
+            <span className="inline-flex items-center gap-1.5">
+              {t("Anno prima")} <strong className="font-semibold text-foreground">{formatCurrencyCompact(totalePrima)}</strong>
+              <PillolaVariazione pct={pctVar(totale, totalePrima)} neutra titolo={t("Questo periodo rispetto all'anno prima")} />
+            </span>
+          </p>
           <div className="h-56 sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={righe} margin={{ top: 4, right: 4, left: 0, bottom: 0 }} barCategoryGap="28%">
-                {defsGrafico(id, { questo: COLORI_GRAFICO.blu, prima: COLORI_GRAFICO.viola })}
+                {defsGrafico(id, { questo: COLORI_GRAFICO.blu, prima: AZZURRO })}
                 <CartesianGrid vertical={false} fill={`url(#${id}-punti)`} stroke="hsl(var(--border))" strokeDasharray="4 6" />
                 <XAxis dataKey="etichetta" tickLine={false} axisLine={false} tick={TESTO_ASSE} tickMargin={6} />
                 <YAxis tickLine={false} axisLine={false} tick={TESTO_ASSE} width={60} tickFormatter={euroAsse} />
@@ -301,7 +287,7 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
                   type="monotone"
                   dataKey="prima"
                   name={t("Stesso mese, anno prima")}
-                  stroke={COLORI_GRAFICO.viola}
+                  stroke={AZZURRO}
                   strokeOpacity={0.6}
                   strokeDasharray="4 4"
                   fill={`url(#${id}-sfuma-prima)`}
@@ -323,7 +309,7 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
           </div>
           <div className="mt-2 flex gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm" style={{ background: COLORI_GRAFICO.blu }} /> {t("Periodo scelto")}</span>
-            <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: COLORI_GRAFICO.viola }} /> {t("Stesso mese, anno prima")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-0.5 w-3 rounded" style={{ background: AZZURRO }} /> {t("Stesso mese, anno prima")}</span>
           </div>
         </>
       )}
@@ -333,8 +319,8 @@ function GraficoMesi({ dati }: { dati: AnalisiAcquistiDati }) {
 
 // Otto colori distinti: sette categorie più «Altre» (grigio, sempre l'ultima).
 const COLORI_CATEGORIE = [
-  COLORI_GRAFICO.blu, COLORI_GRAFICO.arancio, COLORI_GRAFICO.verde, COLORI_GRAFICO.viola,
-  COLORI_GRAFICO.rosso, "hsl(190 80% 42%)", "hsl(330 75% 55%)", "hsl(var(--muted-foreground))",
+  COLORI_GRAFICO.blu, COLORI_GRAFICO.arancio, COLORI_GRAFICO.verde, AZZURRO,
+  "hsl(28 60% 38%)", "hsl(173 58% 39%)", "hsl(215 25% 55%)", "hsl(var(--muted-foreground))",
 ];
 
 /**
@@ -402,32 +388,32 @@ function DaPagare({ scaduto, scadutoN, prossimi, prossimiN, onApri, fornitori }:
   return (
     <div className="flex flex-col eic-riepilogo p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Da pagare entro 30 giorni")}</p>
+        <p className="text-xs font-medium text-muted-foreground">{t("Da pagare entro 30 giorni")}</p>
         <button type="button" onClick={onApri} className="text-[11px] font-medium text-primary underline-offset-2 hover:underline">{t("Scadenze →")}</button>
       </div>
       <p className="mt-1 text-xl font-bold tabular-nums tracking-tight">{formatCurrencyCompact(tot)}</p>
       <p className="text-xs text-muted-foreground">{t("IVA compresa, dallo scadenzario")}</p>
       {tot > 0 && (
         <div className="mt-3 flex h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-          <div className="cg-barra-cresce bg-gradient-to-r from-red-500 to-rose-400" style={{ width: `${(scaduto / tot) * 100}%` }} />
-          <div className="cg-barra-cresce bg-gradient-to-r from-amber-400 to-yellow-300" style={{ width: `${(prossimi / tot) * 100}%`, animationDelay: "350ms" }} />
+          <div className="cg-barra-cresce bg-gradient-to-r from-orange-600 to-orange-500" style={{ width: `${(scaduto / tot) * 100}%` }} />
+          <div className="cg-barra-cresce bg-gradient-to-r from-sky-400 to-sky-300" style={{ width: `${(prossimi / tot) * 100}%`, animationDelay: "350ms" }} />
         </div>
       )}
       <dl className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
         <div>
-          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-red-500" />{t("Scaduto")}</dt>
+          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-orange-600" />{t("Scaduto")}</dt>
           <dd className="font-semibold tabular-nums">{formatCurrency(scaduto)}</dd>
           <dd className="text-muted-foreground">{t("{scadutoN} rate", { scadutoN: String(scadutoN ?? "") })}</dd>
         </div>
         <div>
-          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-amber-400" />{t("Prossimi 30 giorni")}</dt>
+          <dt className="flex items-center gap-1.5 text-muted-foreground"><span className="h-2 w-2 rounded-full bg-sky-400" />{t("Prossimi 30 giorni")}</dt>
           <dd className="font-semibold tabular-nums">{formatCurrency(prossimi)}</dd>
           <dd className="text-muted-foreground">{t("{prossimiN} rate", { prossimiN: String(prossimiN ?? "") })}</dd>
         </div>
       </dl>
       {chiAspetta.length > 0 && (
         <div className="mt-3 border-t border-border pt-3">
-          <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{t("Chi aspetta di più")}</p>
+          <p className="mb-1.5 text-xs font-medium text-muted-foreground">{t("Chi aspetta di più")}</p>
           <ul className="space-y-1.5 text-xs">
             {chiAspetta.map((f) => (
               <li key={f.chiave} className="flex items-baseline justify-between gap-2">
@@ -531,7 +517,7 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
       ) : <>
       {!compatta && <ColonneInBarra colonne={colonneFornitori} posto={postoColonne ?? null} />}
       <Scorre>
-        <Table className="min-w-[640px] [&_td]:px-3 [&_th]:px-3">
+        <Table className={cn("[&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:whitespace-nowrap [&_th]:px-3", !compatta && "min-w-[640px]")}>
           <TableHeader>
             <TableRow>
               {inOrdine(chiavi, {
@@ -557,7 +543,7 @@ function TabellaFornitori({ righe, compatta = false, cerca = "", postoColonne }:
                   title={link ? tr("Apri la scheda del fornitore: ordini, scadenze e pagamenti") : undefined}
                 >
                   {inOrdine(chiavi, {
-                  nome: <TableCell className="max-w-[260px]">
+                  nome: <TableCell className={compatta ? "w-full max-w-0" : "max-w-[260px]"}>
                     <span className="block truncate font-medium" title={r.nome}>{r.nome}</span>
                   </TableCell>,
                   categoria: <TableCell className="max-w-[220px] truncate text-xs text-muted-foreground">{r.supplierId ? r.categoria ?? "—" : tr("Non in anagrafica fornitori")}</TableCell>,
@@ -601,7 +587,7 @@ function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati
   );
   return (
     <Scorre>
-      <Table className="min-w-[520px] [&_td]:px-3 [&_th]:px-3">
+      <Table className="[&_td]:whitespace-nowrap [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
         <TableHeader>
           <TableRow>
             <TableHead>{t("Commessa")}</TableHead>
@@ -613,7 +599,7 @@ function TabellaCommesse({ dati, compatta = false }: { dati: AnalisiAcquistiDati
         <TableBody>
           {righe.map((c) => (
             <TableRow key={c.orderId ?? NESSUNA}>
-              <TableCell className="max-w-[280px]">
+              <TableCell className={compatta ? "w-full max-w-0" : "max-w-[280px]"}>
                 {c.orderId ? (
                   <Link to={`/azienda/ordini/${c.orderId}`} className="block truncate font-medium hover:underline">
                     {c.codice || c.cliente ? nomeCommessa(c.codice, c.cliente) : t("Commessa senza codice")}
@@ -751,34 +737,6 @@ export default function AnalisiAcquisti() {
       filtri={solaLettura && <Badge variant="secondary" className="font-normal">{tr("Sola lettura")}</Badge>}
       azioni={scheda === "panoramica" && !isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
     >
-      {conFiltri && !analisiQuery.isError && (isMobile ? (
-        <KpiMobili voci={[
-          { label: tr("Ordinato"), valore: t ? formatCurrencyCompact(t.ordinato) : "—", tono: "text-[color:var(--blu)]" },
-          { label: tr("Fatturato"), valore: t ? formatCurrencyCompact(t.fatturato) : "—", tono: "text-[color:var(--blu)]" },
-          { label: tr("Scaduto"), valore: t ? formatCurrencyCompact(t.scaduto) : "—", tono: t && t.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: apriScadenze },
-          { label: tr("In scadenza 30 gg"), valore: t ? formatCurrencyCompact(t.inScadenza30) : "—", tono: "text-[color:var(--blu)]", onClick: apriScadenze },
-          ...(senzaCommessa > 0.5 ? [{ label: tr("Senza commessa"), valore: formatCurrencyCompact(senzaCommessa), tono: "text-orange-700 dark:text-orange-300", onClick: () => imposta({ scheda: "commesse" }) }] : []),
-        ]} />
-      ) : (
-        <OperationalSummary label={tr("Analisi Acquisti")} title={tr("Riepilogo")} icon={BarChart3}
-          note={tr("Da chi compri, per quale commessa e quanto devi pagare. Importi senza IVA.")} destra={periodoScelto}>
-          <OperationalSummaryMetric label={tr("Ordinato")} tone="blue" isLoading={caricaNumeri}
-            value={t ? <>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
-            hint={t ? formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini }) : undefined} />
-          <OperationalSummaryMetric label={tr("Fatturato")} tone="blue" isLoading={caricaNumeri}
-            value={t ? <>{eur0(t.fatturato)} <PillolaVariazione pct={pctVar(t.fatturato, t.annoPrima.fatturato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
-            hint={t ? formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture }) : undefined} />
-          <OperationalSummaryMetric label={tr("Scaduto")} tone="orange" isLoading={caricaNumeri} value={t ? eur0(t.scaduto) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
-            hint={!t ? undefined : t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")} />
-          <OperationalSummaryMetric label={tr("In scadenza 30 gg")} tone="blue" isLoading={caricaNumeri} value={t ? eur0(t.inScadenza30) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
-            hint={!t ? undefined : t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")} />
-          {senzaCommessa > 0.5 && (
-            <OperationalSummaryMetric label={tr("Senza commessa")} tone="orange" value={eur0(senzaCommessa)} onClick={() => imposta({ scheda: "commesse" })} active={scheda === "commesse"}
-              hint={tr("{importo} di acquisti senza commessa: non finiscono nel margine di nessun lavoro.", { importo: formatCurrency(senzaCommessa) })} />
-          )}
-        </OperationalSummary>
-      ))}
-
       {/* Da telefono solo il periodo: i filtri fini sono da scrivania. */}
       {conFiltri && (isMobile ? (
         <div className="flex flex-wrap items-center gap-2">{periodoScelto}{azzera}{date}</div>
@@ -793,6 +751,7 @@ export default function AnalisiAcquisti() {
               <Input value={cercaFornitore} onChange={(e) => setCercaFornitore(e.target.value)} placeholder={tr("Cerca fornitore o partita IVA")} aria-label={tr("Cerca fornitore o partita IVA")} className="h-8 pl-8 text-xs" />
             </div>
           )}
+          {periodoScelto}
           {date}
           <SceltaConRicerca
             valore={filtri.fornitoreId ?? null}
@@ -826,11 +785,52 @@ export default function AnalisiAcquisti() {
         </BarraElenco>
       ))}
 
+      {conFiltri && !analisiQuery.isError && (isMobile ? (
+        <KpiMobili voci={[
+          { label: tr("Ordinato"), valore: t ? formatCurrencyCompact(t.ordinato) : "—", tono: "text-[color:var(--blu)]" },
+          { label: tr("Fatturato"), valore: t ? formatCurrencyCompact(t.fatturato) : "—", tono: "text-[color:var(--blu)]" },
+          { label: tr("Scaduto"), valore: t ? formatCurrencyCompact(t.scaduto) : "—", tono: t && t.scaduto > 0 ? "text-orange-700 dark:text-orange-300" : "text-[color:var(--blu)]", onClick: apriScadenze },
+          { label: tr("In scadenza 30 gg"), valore: t ? formatCurrencyCompact(t.inScadenza30) : "—", tono: "text-[color:var(--blu)]", onClick: apriScadenze },
+          ...(senzaCommessa > 0.5 ? [{ label: tr("Senza commessa"), valore: formatCurrencyCompact(senzaCommessa), tono: "text-orange-700 dark:text-orange-300", onClick: () => imposta({ scheda: "commesse" }) }] : []),
+        ]} />
+      ) : (
+        <OperationalSummary label={tr("Analisi Acquisti")} title={tr("Riepilogo")} icon={BarChart3}
+          note={tr("Da chi compri, per quale commessa e quanto devi pagare. Importi senza IVA.")}>
+          <OperationalSummaryMetric label={tr("Ordinato")} tone="blue" isLoading={caricaNumeri}
+            value={t ? <>{eur0(t.ordinato)} <PillolaVariazione pct={pctVar(t.ordinato, t.annoPrima.ordinato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
+            hint={t ? formatVariazione(variazione(t.ordinato, t.annoPrima.ordinato)) ?? tr("{n} ordini", { n: t.numeroOrdini }) : undefined} />
+          <OperationalSummaryMetric label={tr("Fatturato")} tone="blue" isLoading={caricaNumeri}
+            value={t ? <>{eur0(t.fatturato)} <PillolaVariazione pct={pctVar(t.fatturato, t.annoPrima.fatturato)} neutra titolo={tr("Rispetto allo stesso periodo dell'anno prima")} /></> : ""}
+            hint={t ? formatVariazione(variazione(t.fatturato, t.annoPrima.fatturato)) ?? tr("{n} fatture", { n: t.numeroFatture }) : undefined} />
+          <OperationalSummaryMetric label={tr("Scaduto")} tone="orange" isLoading={caricaNumeri} value={t ? eur0(t.scaduto) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
+            hint={!t ? undefined : t.scadutoConteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.scadutoConteggio }) : tr("Nessuna voce scaduta nello scadenzario")} />
+          <OperationalSummaryMetric label={tr("In scadenza 30 gg")} tone="blue" isLoading={caricaNumeri} value={t ? eur0(t.inScadenza30) : ""} onClick={apriScadenze} active={scheda === "scadenze"}
+            hint={!t ? undefined : t.inScadenza30Conteggio > 0 ? tr("{n} rate · IVA compresa", { n: t.inScadenza30Conteggio }) : tr("Nessuna voce nello scadenzario")} />
+          {senzaCommessa > 0.5 && (
+            <OperationalSummaryMetric label={tr("Senza commessa")} tone="orange" value={eur0(senzaCommessa)} onClick={() => imposta({ scheda: "commesse" })} active={scheda === "commesse"}
+              hint={tr("{importo} di acquisti senza commessa: non finiscono nel margine di nessun lavoro.", { importo: formatCurrency(senzaCommessa) })} />
+          )}
+        </OperationalSummary>
+      ))}
+
         {/* ── Panoramica ── */}
         <TabsContent value="panoramica" className="mt-0 space-y-3">
           {analisiQuery.isError && <Errore onRiprova={() => analisiQuery.refetch()} />}
 
-          {/* 25/11/2026: prima le tabelle, poi i grafici (col bottone «Grafici»). */}
+          {/* Prima quanto si spende e dove il prezzo cambia, poi chi e per quale lavoro. Il resto sotto «Grafici». */}
+          {!analisiQuery.isError && !isMobile && (
+            <div className="grid gap-3 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+              {caricaAnalisi((d) => <GraficoMesi dati={d} />, "h-80")}
+              <Sezione titolo={tr("Lo stesso articolo a prezzi diversi")} destra={<Button variant="link" size="sm" className="h-auto p-0" onClick={() => imposta({ scheda: "prezzi" })}>{tr("Tutti")}</Button>}>
+                {prezziQuery.isError ? <Errore onRiprova={() => prezziQuery.refetch()} />
+                  : prezziQuery.isLoading ? <Skeleton className="h-56 w-full" />
+                  : benchmarks.length === 0 ? (
+                    <Vuoto titolo={tr("Nessun articolo comprato a prezzi diversi")} guida={tr("Serve lo stesso articolo, con la stessa unità di misura, comprato da almeno due fornitori o almeno tre volte negli ultimi 12 mesi.")} />
+                  ) : <PrezziCheVariano righe={benchmarks} risparmio={prezziQuery.data?.totalSaving ?? 0} onApri={(articolo) => imposta({ scheda: "prezzi", articolo })} />}
+              </Sezione>
+            </div>
+          )}
+
           {!analisiQuery.isError && <div className="grid gap-3 lg:grid-cols-2">
             <Sezione titolo={tr("Primi 5 fornitori")} destra={<Button variant="link" size="sm" className="h-auto p-0" onClick={() => imposta({ scheda: "fornitori" })}>{tr("Tutti")}</Button>}>
               {caricaAnalisi((d) =>
@@ -859,19 +859,18 @@ export default function AnalisiAcquisti() {
             </p>
           )}
 
-          {/* Spesa mese per mese grande, accanto il riquadro scuro di quanto c'è da pagare.
-              Sul telefono restano tutti e due, come prima; da computer col bottone «Grafici». */}
+          {/* Sul telefono grafico e pagamenti restano in fondo, come prima. */}
+          {isMobile && <Comparsa indice={0} className="min-w-0">{caricaAnalisi((d) => <GraficoMesi dati={d} />, "h-72")}</Comparsa>}
           {(graficiAperti || isMobile) && (
-          <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
-            <Comparsa indice={0} className="min-w-0">{caricaAnalisi((d) => <GraficoMesi dati={d} />, "h-72")}</Comparsa>
-            {t && (
-              <Comparsa indice={1}>
-                <DaPagare scaduto={t.scaduto} scadutoN={t.scadutoConteggio} prossimi={t.inScadenza30} prossimiN={t.inScadenza30Conteggio} onApri={() => imposta({ scheda: "scadenze" })} fornitori={dati?.fornitori ?? []} />
-              </Comparsa>
-            )}
-          </div>
+            <div className="grid gap-3 xl:grid-cols-[minmax(0,1fr)_300px]">
+              {!isMobile && dati && <Comparsa indice={0} className="min-w-0"><DoveVaLaSpesa dati={dati} /></Comparsa>}
+              {t && (
+                <Comparsa indice={1}>
+                  <DaPagare scaduto={t.scaduto} scadutoN={t.scadutoConteggio} prossimi={t.inScadenza30} prossimiN={t.inScadenza30Conteggio} onApri={apriScadenze} fornitori={dati?.fornitori ?? []} />
+                </Comparsa>
+              )}
+            </div>
           )}
-          {graficiAperti && !isMobile && dati && <Comparsa indice={2}><DoveVaLaSpesa dati={dati} /></Comparsa>}
         </TabsContent>
 
         {/* ── Fornitori ── */}
@@ -925,41 +924,7 @@ export default function AnalisiAcquisti() {
                 guida={tr("Serve lo stesso articolo, con la stessa unità di misura, comprato da almeno due fornitori o almeno tre volte negli ultimi 12 mesi.")}
               />
             ) : (
-              <Scorre>
-                <Table className="min-w-[680px] [&_td]:px-3 [&_th]:px-3">
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{tr("Articolo")}</TableHead>
-                      <TableHead className="text-right">{tr("Acquisti")}</TableHead>
-                      <TableHead className="text-right">{tr("Migliore")}</TableHead>
-                      <TableHead className="text-right">{tr("Medio")}</TableHead>
-                      <TableHead className="text-right">{tr("Più alto")}</TableHead>
-                      <TableHead className="text-right">{tr("Ultimo")}</TableHead>
-                      <TableHead className="text-right">{tr("Risparmio")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {benchmarks.map((b) => (
-                      <TableRow key={b.key}>
-                        <TableCell className="max-w-[280px]">
-                          <span className="block truncate font-medium" title={b.label}>{b.label}</span>
-                          <span className="block truncate text-[11px] text-muted-foreground">
-                            {b.supplierCount === 1 ? tr("{n} fornitore", { n: 1 }) : tr("{n} fornitori", { n: b.supplierCount })}
-                            {b.bestSupplierName ? ` · ${tr("migliore: {bestSupplierName}", { bestSupplierName: String(b.bestSupplierName ?? "") })}` : ""}
-                            {b.unitOfMeasure ? ` · ${tr("prezzo al {unitOfMeasure}", { unitOfMeasure: String(b.unitOfMeasure ?? "") })}` : ""}
-                          </span>
-                        </TableCell>
-                        <TableCell className="text-right tabular-nums">{b.purchaseCount}</TableCell>
-                        <TableCell className="text-right tabular-nums text-emerald-700 dark:text-emerald-400">{formatCurrency(b.minPrice)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatCurrency(b.avgPrice)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatCurrency(b.maxPrice)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{formatCurrency(b.lastPrice)}</TableCell>
-                        <TableCell className="text-right font-medium tabular-nums">{formatCurrency(b.potentialSaving)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Scorre>
+              <ConfrontoPrezzi righe={benchmarks} aperto={params.get("articolo")} onApri={(articolo) => imposta({ articolo })} />
             )}
           </Elenco>
         </TabsContent>
@@ -980,7 +945,7 @@ export default function AnalisiAcquisti() {
                 </ElencoTelefono>
               ) : (
                 <Scorre>
-                  <Table className="min-w-[560px] [&_td]:px-3 [&_th]:px-3">
+                  <Table className="min-w-[560px] [&_td]:px-3 [&_td]:py-2 [&_th]:h-9 [&_th]:px-3">
                     <TableHeader>
                       <TableRow>
                         <TableHead>{tr("Scadenza")}</TableHead>

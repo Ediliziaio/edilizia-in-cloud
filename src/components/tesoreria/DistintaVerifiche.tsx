@@ -34,7 +34,7 @@ export function DistintaVerifiche({ gruppi, incerte, verificate, lavorando, onVe
         </div>
       )}
       {incerte.length > 0 && (
-        <div className="border-b bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-100">
+        <div className="border-b bg-orange-50 text-orange-950 dark:bg-orange-950 dark:text-orange-100">
           <p className="px-4 py-2 text-xs font-medium">{t("Riferimenti diversi o incompleti. Verifica ogni abbinamento.")}</p>
           {incerte.map(r => (
             <div key={r.chiave} className="border-t">

@@ -56,7 +56,7 @@ function etichettaStato(r: RibaFornitore, t: ReturnType<typeof useT>): { testo: 
     return {
       testo: g <= 0 ? t("Oggi") : g === 1 ? t("Domani") : t("Tra {g} giorni", { g }),
       classe: g <= 7
-        ? "border-amber-300 bg-amber-100 text-amber-800 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-300"
+        ? "border-orange-300 bg-orange-100 text-orange-800 dark:border-orange-900 dark:bg-orange-900/30 dark:text-orange-300"
         : "border-sky-300 bg-sky-100 text-sky-800 dark:border-sky-900 dark:bg-sky-900/30 dark:text-sky-300",
     };
   }

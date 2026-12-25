@@ -10,9 +10,7 @@
  * entrano solo fatti. Crediti e anticipi dei cantieri restano sotto, come
  * contesto, perché non sono cassa — o lo sono già.
  */
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "react-router-dom";
-import { HandCoins } from "lucide-react";
 import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { useCassaLiberaAzienda } from "@/hooks/useCassaLiberaAzienda";
@@ -26,12 +24,12 @@ function Riga({ etichetta, valore, nota, forte, colore }: {
   colore?: string;
 }) {
   return (
-    <div className={cn("flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5", forte && "border-t pt-2")}>
+    <div className={cn("flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1", forte && "border-t pt-1.5")}>
       <span className="min-w-0">
         <span className={cn("text-sm", forte ? "font-semibold" : "text-muted-foreground")}>{etichetta}</span>
         {nota && <span className="block text-xs text-muted-foreground">{nota}</span>}
       </span>
-      <strong className={cn("tabular-nums", forte ? "text-xl" : "text-base font-medium", colore)}>{valore}</strong>
+      <strong className={cn("tabular-nums", forte ? "text-lg" : "text-sm font-medium", colore)}>{valore}</strong>
     </div>
   );
 }
@@ -47,31 +45,25 @@ export function CassaLiberaAzienda() {
   const { inBanca, daPagare, libera, scadeSubito, scaduto, daIncassare, anticipatoDaiCantieri, copre } = data;
 
   return (
-    <Card className={cn("max-sm:rounded-xl", libera < 0 && "border-red-300 dark:border-red-500/50")}>
-      <CardHeader className="pb-2 max-sm:p-3 max-sm:pb-1">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <HandCoins className={cn("h-4 w-4", libera >= 0 ? "text-emerald-500" : "text-red-500")} aria-hidden="true" />
-          {t("Quanto è davvero tuo")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="max-sm:p-3 max-sm:pt-0">
-        <Riga etichetta={t("In banca oggi")} valore={formatCurrency(inBanca)} nota={t("saldo di tutti i conti attivi")} />
+    <section aria-label={t("Quanto è davvero tuo")} className={cn("min-w-0 flex-1 rounded-xl border bg-card p-3 sm:p-4", libera < 0 && "border-red-300 dark:border-red-500/50")}>
+        <h3 className="mb-1 text-sm font-semibold text-[color:var(--blu)] dark:text-foreground">{t("Quanto è davvero tuo")}</h3>
+        <Riga etichetta={t("In banca oggi")} valore={formatCurrency(inBanca)} />
         <Riga
           etichetta={t("Fatture già arrivate da pagare")}
           valore={`−${formatCurrency(daPagare)}`}
           nota={scaduto > 0
             ? t("di cui {importo} già scaduti", { importo: formatCurrency(scaduto) })
             : t("uscite registrate e non ancora pagate")}
-          colore="text-rose-600"
+          colore="text-rose-700 dark:text-rose-300"
         />
         <Riga
           etichetta={t("Cassa libera")}
           valore={`${libera < 0 ? "−" : ""}${formatCurrency(Math.abs(libera))}`}
           forte
-          colore={libera >= 0 ? "text-emerald-700" : "text-red-700"}
+          colore={libera >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-red-700 dark:text-red-300"}
         />
 
-        <p className={cn("mt-2 text-[13px]", copre ? "text-muted-foreground" : "text-amber-800")}>
+        <p className={cn("mt-1 text-xs", copre ? "text-muted-foreground" : "text-orange-800 dark:text-orange-300")}>
           {scadeSubito > 0
             ? (copre
               ? t("Nei prossimi 30 giorni scadono {importo}: la cassa libera li copre.", { importo: formatCurrency(scadeSubito) })
@@ -80,7 +72,7 @@ export function CassaLiberaAzienda() {
         </p>
 
         {(daIncassare > 0 || anticipatoDaiCantieri > 0) && (
-          <div className="mt-2 border-t pt-2 text-[13px] text-muted-foreground">
+          <div className="mt-2 border-t pt-2 text-xs text-muted-foreground">
             {daIncassare > 0 && (
               <p>{t("Dai clienti devi ancora incassare {importo}: non è cassa finché non arriva.", { importo: formatCurrency(daIncassare) })}</p>
             )}
@@ -92,8 +84,7 @@ export function CassaLiberaAzienda() {
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+    </section>
   );
 }
 

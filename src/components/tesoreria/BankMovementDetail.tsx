@@ -343,7 +343,7 @@ function Detail({
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <span className="flex flex-wrap gap-x-2 text-muted-foreground">
               {tr("Abbinato")} <strong className="text-foreground tabular-nums">{monetary(pos ? pos.netto : m.links.matched)}</strong>
-              {" · "}{tr("da abbinare")} <strong className={`tabular-nums ${m.links.remaining > 0 ? "text-amber-700 dark:text-amber-400" : "text-foreground"}`}>{monetary(m.links.remaining)}</strong>
+              {" · "}{tr("da abbinare")} <strong className={`tabular-nums ${m.links.remaining > 0 ? "text-orange-700 dark:text-orange-400" : "text-foreground"}`}>{monetary(m.links.remaining)}</strong>
             </span>
             <Badge variant="outline" className={state.className}>
               {pos ? tr("Accredito POS") : tr(state.label)}
@@ -441,7 +441,7 @@ function Detail({
                 </Azione>
               )}
               {m.links.remaining > 0 && m.links.matched > 0 && (
-                <span className="text-xs text-amber-700 dark:text-amber-400">{tr("restano {importo}", { importo: String(monetary(m.links.remaining) ?? "") })}</span>
+                <span className="text-xs text-orange-700 dark:text-orange-400">{tr("restano {importo}", { importo: String(monetary(m.links.remaining) ?? "") })}</span>
               )}
             </>,
             <>
@@ -507,7 +507,7 @@ function Detail({
                 </div>
               )}
               {m.reconciliation_status === "suggestion" && (
-                <p className="basis-full rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1.5 text-xs text-violet-900">
+                <p className="basis-full rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-xs text-sky-900">
                   {tr("Proposta da verificare: c'è una possibile corrispondenza, ma il suggerimento non registra pagamenti.")}
                   {write && (
                     <Button variant="link" size="sm" className="ml-1 h-auto p-0 text-xs" disabled={busy}
