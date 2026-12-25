@@ -8,10 +8,7 @@ import { gareRoot, gareSections, isGarePage } from '@/modules/gare-appalti/navig
 import { gareClient, gareLocalOnly, useGarePilot } from '@/modules/gare-appalti/useGarePilot';
 import { GareJobSession } from '@/modules/gare-appalti/ai/GareJobSession';
 import type { Company } from '@/modules/gare-appalti/types';
-import '@/modules/gare-appalti/ui/gare-design.css';
-import '@/modules/gare-appalti/ui/gare-polish.css';
-import '@/modules/gare-appalti/ui/gare-portfolio.css';
-import '@/modules/gare-appalti/ui/gare-refinement.css';
+import '@/modules/gare-appalti/ui/gare.css';
 
 const GuidedJourney = lazy(() => import('@/modules/gare-appalti/journey/GuidedJourneyPage').then(m => ({ default: m.GuidedJourneyPage })));
 const TenderForm = lazy(() => import('@/modules/gare-appalti/pages/TenderForm').then(m => ({ default: m.TenderFormPage })));
@@ -46,10 +43,9 @@ export default function GareAppalti() {
 
   const member = { user_id: pilot.userId, company_id: company.data.id, company: company.data, role: pilot.role };
   return (
-    <div className="gare-app ga-pages-root min-w-0 rounded-xl p-3 sm:p-4">
+    <div className="gare-app">
       {gareLocalOnly&&<p className="ga-local-trial-banner" role="status"><strong>Prova locale isolata</strong> · Dati e bozze di Gare salvati su questo Mac. Atti reali, impresa dimostrativa.</p>}
       <WorkspaceProvider summary={isGarePage(location.pathname)} key={`${member.company_id}:${member.user_id}`} member={member} client={gareClient}>
-        <GareJobSession />
         <GareWorkspace>
           <Suspense fallback={<p role="status" className="p-6 text-sm text-muted-foreground">Apertura scheda…</p>}>
             <Routes>
@@ -70,6 +66,7 @@ export default function GareAppalti() {
             </Routes>
           </Suspense>
         </GareWorkspace>
+        <GareJobSession />
       </WorkspaceProvider>
     </div>
   );

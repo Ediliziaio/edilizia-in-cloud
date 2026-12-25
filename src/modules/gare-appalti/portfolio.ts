@@ -2,11 +2,11 @@ import { evidenceValidAt } from './domain';
 import type { Evidence,Participation,Stage } from './types';
 
 export const pipelineStages=[
- {id:'in_valutazione',label:'Valutazione',color:'#5485bd'},
- {id:'in_preparazione',label:'Preparazione',color:'#e99837'},
- {id:'in_revisione',label:'Revisione',color:'#8d75bf'},
+ {id:'in_valutazione',label:'Valutazione',color:'#3f6c9e'},
+ {id:'in_preparazione',label:'Preparazione',color:'#ea7317'},
+ {id:'in_revisione',label:'Revisione',color:'#3a99cf'},
  {id:'pronta',label:'Pronte',color:'#34866b'},
- {id:'presentata',label:'Presentate',color:'#3b91a5'},
+ {id:'presentata',label:'Presentate',color:'#1f5f8f'},
 ] as const;
 export const concludedStages:Stage[]=['esito','ritirata','non_partecipare'];
 export const stageCount=(rows:Participation[],stage:Stage)=>rows.filter(p=>p.stage===stage).length;

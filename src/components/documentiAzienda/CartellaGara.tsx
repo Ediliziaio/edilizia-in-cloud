@@ -30,7 +30,7 @@ const COLORE: Record<StatoPerGara, string> = {
   pronta: 'text-muted-foreground',
   scaduta: 'text-destructive',
   scade_prima: 'text-destructive',
-  senza_data: 'text-amber-700 dark:text-amber-400',
+  senza_data: 'text-orange-700 dark:text-orange-400',
   senza_file: 'text-muted-foreground',
 };
 

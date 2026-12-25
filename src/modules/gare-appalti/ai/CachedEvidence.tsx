@@ -113,7 +113,7 @@ export function CachedEvidence({ documents }: { documents: GareDocument[] }) {
           placeholder="Es. sopralluogo"
         />
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={busy || !doc || query.trim().length < 2}>
+          <Button variant="outline" size="sm" disabled={busy || !doc || query.trim().length < 2}>
             Cerca testo
           </Button>
           <Button

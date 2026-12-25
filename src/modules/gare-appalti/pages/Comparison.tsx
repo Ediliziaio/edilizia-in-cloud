@@ -49,7 +49,7 @@ export function Comparison({ rows, reset }: { rows: Tender[]; reset: () => void 
                 <p key={r}>{r}</p>
               ))}
               {fit.gaps.map((r) => (
-                <p key={r} className="text-amber-800">
+                <p key={r} className="text-orange-800">
                   {r}
                 </p>
               ))}
