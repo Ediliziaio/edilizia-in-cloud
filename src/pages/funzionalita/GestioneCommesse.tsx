@@ -191,28 +191,28 @@ const config: FunzionalitaPageConfig = {
     },
   ],
 
-  mechanismKicker: "Come funziona",
-  mechanismH2: "Tre passaggi: apri la commessa, lascia che i costi si imputino, leggi il margine.",
+  mechanismKicker: "Esempio pratico",
+  mechanismH2: "Come controllare il margine di una commessa edile",
   mechanismSubheadline:
-    "La Gestione Commesse è costruita per come lavora davvero un'impresa edile: la commessa nasce dal preventivo accettato, si alimenta dai documenti che produci comunque ogni giorno, e ti restituisce il numero che conta.",
+    "Esempio di ristrutturazione da 40.000 € al netto IVA. Segui lo stesso lavoro dal preventivo al saldo. Il margine diretto qui calcolato esclude spese generali, oneri finanziari e imposte.",
   mechanismSteps: [
     {
       icon: FolderOpen,
-      title: "Apri la commessa dal preventivo accettato",
-      text: "Il preventivo accettato diventa commessa con un clic: le voci diventano la baseline economica, il cliente è collegato, le date sono pianificate. Niente doppio inserimento, niente Excel di appoggio.",
+      title: "Fissa il budget dal preventivo",
+      text: "Prevedi 12.000 € di materiali, 14.000 € di manodopera e 6.000 € di subappalti. Con 32.000 € di costi diretti, il margine previsto è di 8.000 €, pari al 20% dei ricavi.",
     },
     {
       icon: Layers,
-      title: "I costi si imputano mentre lavori",
-      text: "Emetti un ODA dalla commessa, registri un DDT, approvi un rapportino con le ore, carichi una fattura di subappalto: ogni costo finisce sulla commessa giusta, nella voce giusta, senza data entry doppio.",
+      title: "Controlla ordini e consegne",
+      text: "Hai già ricevuto materiali per 9.000 € e ordinato altri 4.500 €. Confronta gli ordini aperti con i DDT. Se le quantità sono distinte, prevedi 13.500 € di materiali. Quando arriva la fattura, evita di contare di nuovo la stessa consegna.",
     },
     {
       icon: LineChart,
-      title: "Leggi margine e scostamenti in tempo reale",
-      text: "Apri la tab Finanza: preventivo vs consuntivo voce per voce, margine aggiornato, scostamenti evidenziati. Se i materiali stanno sforando il budget lo vedi alla seconda settimana, non a fine lavori.",
+      title: "Confronta il consuntivo con il budget",
+      text: "A fine lavori i materiali costano 13.500 € e le altre voci restano invariate. Sottrai 33.500 € da 40.000 €. Restano 6.500 €, il 16,25% dei ricavi. Per il prossimo preventivo controlla quali forniture hanno assorbito i 1.500 € di differenza.",
     },
   ],
-  mechanismCta: "Vedi una commessa di esempio",
+  mechanismCta: "Prova la gestione commesse",
 
   commercialKicker: "Perché conviene davvero",
   commercialH2:
@@ -445,7 +445,7 @@ const config: FunzionalitaPageConfig = {
   applicationSubCategory: "Construction Job Costing Software",
 
   relatedBlogSlugs: [
-    "gestire-piu-cantieri-contemporaneamente",
+    "come-scegliere-software-gestionale-edilizia",
     "contabilita-di-cantiere-guida",
     "analisi-margini-imprese-edili",
   ],

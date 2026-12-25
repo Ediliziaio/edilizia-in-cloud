@@ -11,7 +11,7 @@ import { TrendTooltip } from "@/components/charts/TrendTooltip";
 import { AnelloParti, useTinteStabili } from "@/components/dashboard/AnelloParti";
 import { Attesa, BarreConfronto, DatoNonLetto, NumeroChiave, Pannello, Vuoto, type TonoCifra } from "@/components/dashboard/PezziCruscotti";
 import { ComeSiCalcola } from "@/components/dashboardBuilder/widgets/SpiegazioneMetrica";
-import { formatValue } from "@/components/dashboardBuilder/formatValue";
+import { formatValue, importiNascosti } from "@/components/dashboardBuilder/formatValue";
 import { fmt } from "@/components/marketing/dashboard/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -100,7 +100,7 @@ export function NumeroMetrica({ widget, esito }: Props) {
       valore={cifra(valore)}
       tono={soglie.fascia ? TONO_FASCIA[soglie.fascia] : "neutro"}
       to={letto ? urlMetrica(cfg.metric, permessi) : undefined}
-      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ")}
+      nota={!letto ? <RiprovaNumero /> : esito.nonDisponibile ? t(esito.nonDisponibile) : valore == null ? t("Importi non visibili con i tuoi permessi") : [maiuscola(periodo), iva && t(iva)].filter(Boolean).join(" · ")}
       variazione={prima != null && cfg.compareTo && direzione !== "neutra" && (!cfg.metric || confrontabile(cfg.metric))
         ? { pct: variazionePercentuale(valore, prima), piuEMeglio: direzione !== "su_male", nota: cfg.compareTo === "prev_year" ? t("Rispetto all'anno prima") : t("Rispetto al periodo prima") }
         : undefined}
@@ -238,6 +238,7 @@ function Corpo({ widget, esito }: Props) {
   if (inArrivo(esito)) return nelTempo ? <Skeleton className="h-[200px] w-full flex-1 rounded-lg" /> : <Attesa righe={4} />;
   if (esito?.status !== "ok") return <NonLetto />;
   const righe = esito.breakdown ?? [];
+  if (importiNascosti(righe)) return <Vuoto>{t("Importi non visibili con i tuoi permessi")}</Vuoto>;
   if (nelTempo) return <NelTempo widget={widget} punti={cfg.breakdown === "month" ? mesiPieni(righe) : righe.map((r) => ({ key: r.key, nome: r.label, valore: Number(r.value) || 0 }))} />;
   if (!cfg.breakdown || cfg.breakdown === "none") {
     return <p className="flex flex-1 items-center text-2xl font-extrabold tabular-nums text-foreground">{scrivi(widget, esito.value, (g) => t("{n} g", { n: g }))}</p>;

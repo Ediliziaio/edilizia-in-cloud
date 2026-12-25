@@ -511,6 +511,9 @@ const FASCE_COLORS: Record<keyof AgingFasce, string> = {
   senza_data: "bg-muted/40",
 };
 
+/** `null` = importo che chi guarda non può vedere; una fascia assente vale zero. */
+const euroOTrattino = (n: number | null | undefined) => n === null ? "—" : formatCurrency(n ?? 0);
+
 function AgingSection() {
   const t = useT();
   const [direction, setDirection] = useState<"out" | "in">("out");
@@ -526,7 +529,7 @@ function AgingSection() {
               {direction === "out"
                 ? t("Pagamenti aperti nello scadenzario, per ritardo.")
                 : t("Incassi aperti nello scadenzario, per ritardo.")}
-              {q.data && ` ${t("Totale aperto {totale} su {n_aperte} posizioni.", { totale: formatCurrency(q.data.totale), n_aperte: q.data.n_aperte })}`}
+              {q.data && ` ${t("Totale aperto {totale} su {n_aperte} posizioni.", { totale: euroOTrattino(q.data.totale), n_aperte: q.data.n_aperte })}`}
             </p>
           </div>
           <ToggleGroup
@@ -559,15 +562,15 @@ function AgingSection() {
                 >
                   <p className="text-xs text-muted-foreground">{t(FASCE_LABELS[k])}</p>
                   <p className="mt-0.5 text-base font-semibold tabular-nums">
-                    {formatCurrency(q.data.fasce[k] ?? 0)}
+                    {euroOTrattino(q.data.fasce[k])}
                   </p>
                 </div>
               ))}
             </StrisciaNumeri>
 
-            {q.data.totale_scaduto > 0 && (
+            {(q.data.totale_scaduto === null || q.data.totale_scaduto > 0) && (
               <p className="mt-3 text-sm text-muted-foreground">
-                {t("Scaduto:")} <strong className="tabular-nums text-foreground">{formatCurrency(q.data.totale_scaduto)}</strong> {t("su {n} posizioni.", { n: q.data.n_scadute })}
+                {t("Scaduto:")} <strong className="tabular-nums text-foreground">{euroOTrattino(q.data.totale_scaduto)}</strong> {t("su {n} posizioni.", { n: q.data.n_scadute })}
               </p>
             )}
 
@@ -603,7 +606,7 @@ function AgingSection() {
                           {r.due_date ? formatDate(r.due_date) : t("Da pianificare")}
                         </td>
                         <td className="px-3 py-1.5 text-right tabular-nums font-medium">
-                          {formatCurrency(r.residuo)}
+                          {euroOTrattino(r.residuo)}
                         </td>
                         <td className="px-3 py-2 text-right">
                           <Badge variant="outline" className={cn("text-[10px]", FASCE_COLORS[r.fascia])}>

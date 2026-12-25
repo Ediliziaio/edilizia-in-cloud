@@ -217,7 +217,9 @@ export default function CompanyCustomerDetail() {
 
   // ── Computed values ──────────────────────────────────────────────────────────
   const orderCount = orders.length;
-  const totalOrderValue = orders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
+  // Commesse tutte senza importo: chi guarda non può vederlo. «—», non «€ 0» (24/12/2026).
+  const totalOrderValue = orderCount > 0 && orders.every((o) => o.total_amount == null) ? null
+    : orders.reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
   // ── Name helpers + dataIssues + sanitizeMutation ────────────────────────────
   // IMPORTANTE: questi hooks DEVONO stare sopra i `return` condizionali (loading
@@ -559,11 +561,11 @@ export default function CompanyCustomerDetail() {
         <RigaNumeri
           numeri={[
             { label: tr("Commesse"), value: orderCount, sub: orderCount === 0 ? tr("Nessuna commessa") : tr("l'ultima del {data}", { data: new Date(orders[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apri("ordini") },
-            { label: tr("Valore lavori"), value: euro(totalOrderValue), sub: tr("IVA esclusa"), onClick: () => apri("ordini") },
+            { label: tr("Valore lavori"), value: totalOrderValue === null ? "—" : euro(totalOrderValue), sub: tr("IVA esclusa"), onClick: () => apri("ordini") },
             {
               label: tr("Da incassare"),
-              value: daIncassare ? euro(daIncassare.totale) : orderCount === 0 ? "—" : "…",
-              sub: !daIncassare ? tr("IVA inclusa")
+              value: daIncassare ? euro(daIncassare.totale) : "—",
+              sub: !daIncassare ? (orderCount === 0 ? tr("IVA inclusa") : tr("Importi non visibili con i tuoi permessi"))
                 : daIncassare.totale === 0 ? tr("Tutto incassato")
                 : daIncassare.scaduto > 0 ? tr("di cui {importo} scaduti", { importo: euro(daIncassare.scaduto) })
                 : tr("IVA inclusa · niente di scaduto"),

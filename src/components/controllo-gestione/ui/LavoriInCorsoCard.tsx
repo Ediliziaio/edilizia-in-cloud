@@ -24,6 +24,8 @@ import {
 import { useT, intlCampo, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/components/controllo-gestione/ui/stile";
 
+const euro = (n: number | null) => n === null ? "—" : formatCurrency(n);
+
 export function serveLavoriInCorso(d: LavoriInCorso | null | undefined): boolean {
   if (!d) return false;
   return d.commesse_senza_avanzamento > 0 || d.rimanenza_registrata !== null ||
@@ -103,7 +105,7 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
           <div className="flex gap-2 rounded-xl border bg-muted/40 p-3 text-xs [&_svg]:text-amber-600">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
             <span>
-              {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: formatCurrency(d.valore_senza_avanzamento) }))}
+              {(d.commesse_senza_avanzamento === 1 ? t("Fuori dal conto restano {n} commessa per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }) : t("Fuori dal conto restano {n} commesse per {importo}: non hanno fasi con un avanzamento, e senza avanzamento il lavoro eseguito non si può misurare. Non vale zero: vale che non lo sappiamo. Segna le percentuali sulle fasi e rientrano.", { n: d.commesse_senza_avanzamento, importo: euro(d.valore_senza_avanzamento) }))}
             </span>
           </div>
         )}
@@ -177,12 +179,12 @@ export function LavoriInCorsoCard({ anno }: LavoriInCorsoCardProps) {
 
 function Riquadro({
   titolo, valore, forte, nota,
-}: { titolo: string; valore: number; forte?: boolean; nota?: string }) {
+}: { titolo: string; valore: number | null; forte?: boolean; nota?: string }) {
   return (
     <div className="rounded-xl border p-3">
       <p className="text-xs text-muted-foreground">{titolo}</p>
       <p className={forte ? "text-lg font-semibold tabular-nums" : "text-base tabular-nums"}>
-        {formatCurrency(valore)}
+        {euro(valore)}
       </p>
       {nota && <p className="mt-0.5 text-[11px] text-muted-foreground">{nota}</p>}
     </div>

@@ -26,6 +26,7 @@ import type { CommessaDelCliente } from "@/lib/clienti/documentiCommesseCliente"
 import { EmailComposeDialog, type ComposeContext } from "@/pages/azienda/email/components/EmailComposeDialog";
 import { StoricoEmailCliente } from "@/components/fatturazione/StoricoEmailDocumento";
 import { euro } from "@/lib/clienti/schedaCliente";
+import { sommaVisibile } from "@/lib/numberUtils";
 import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // ── Row types ────────────────────────────────────────────────────────────────
@@ -636,15 +637,15 @@ function RateTab({ rate }: { rate: RataRow[] }) {
   return (
     <div className="space-y-3">
       {gruppi.map((righe) => {
-        const daIncassare = righe.reduce((s, r) => s + (r.residuo ?? 0), 0);
-        const scaduto = righe.filter((r) => r.scaduta).reduce((s, r) => s + (r.residuo ?? 0), 0);
+        const daIncassare = sommaVisibile(righe.map((r) => r.residuo));
+        const scaduto = sommaVisibile(righe.filter((r) => r.scaduta).map((r) => r.residuo)) ?? 0;
         return (
           <div key={righe[0].order_id} className="rounded-lg border p-1">
             <div className="flex items-baseline justify-between gap-2 px-2 pt-1.5 pb-1">
               <p className="text-sm font-semibold break-all">{righe[0].order_code ?? t("Commessa")}</p>
               {righe.some((r) => r.residuo != null) && (
                 <span className={cn("text-xs tabular-nums whitespace-nowrap", scaduto > 0 ? "text-red-700 font-medium" : "text-muted-foreground")}>
-                  {daIncassare === 0 ? t("Tutto incassato") : scaduto > 0 ? t("{scaduto} scaduti", { scaduto: euro(scaduto, true) }) : t("{daIncassare} da incassare", { daIncassare: euro(daIncassare, true) })}
+                  {daIncassare === null ? "—" : daIncassare === 0 ? t("Tutto incassato") : scaduto > 0 ? t("{scaduto} scaduti", { scaduto: euro(scaduto, true) }) : t("{daIncassare} da incassare", { daIncassare: euro(daIncassare, true) })}
                 </span>
               )}
             </div>
