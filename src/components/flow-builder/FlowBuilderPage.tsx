@@ -1,6 +1,6 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useNavigate, useNavigationType, useParams, useSearchParams } from "react-router-dom";
 import {
   ReactFlow, Background, BackgroundVariant, Controls, MarkerType, MiniMap, Panel, useEdgesState, useNodesState,
   type Connection, type Edge, type Node, type ReactFlowInstance,
@@ -44,8 +44,6 @@ import { WorkflowRegistro } from "./tabs/WorkflowRegistro";
 const schedaDalLink = (tab: string | null): BuilderTab | null =>
   tab === "impostazioni" || tab === "cronologia" || tab === "registro" ? tab : null;
 
-/** Il nome che riceve la bozza creata aprendo «Nuova automazione»: resta così com'è nei dati. */
-const NOME_BOZZA = "Nuova Automazione";
 /** Chiavi che servono solo a disegnare: non finiscono mai nel passo salvato. */
 const SOLO_DISEGNO = ["hasError", "hasWarning", "validationMessage", "riassunto", "onOpenCatalog", "onAddTrigger", "onAddStep", "isEmpty"];
 const VISTA = { padding: 0.22, maxZoom: 1 };
@@ -57,32 +55,40 @@ type PannelloDestro = null | { tipo: "partenza" } | { tipo: "aggiungi"; punto: P
 /** Ogni automazione ha il suo editor: passando a un'altra non resta appeso niente di quella di prima. */
 export function FlowBuilderPage() {
   const { id } = useParams<{ id?: string }>();
-  return <Editor key={id ?? "nuova"} />;
+  const prefisso = useMarketingRoutePrefix();
+  const arrivo = useNavigationType();
+  // Una nuova ha il suo id da subito: quando il primo salvataggio la crea cambia l'indirizzo, non l'editor aperto.
+  const [prossima, setProssima] = useState(() => ({ id: crypto.randomUUID() as string, creata: false }));
+  const nuova = !id || id === "nuova";
+  if (id === prossima.id && !prossima.creata) setProssima({ ...prossima, creata: true });
+  if (nuova && prossima.creata) {
+    // Il tasto indietro dopo averla salvata: si torna all'elenco, non a un disegno vuoto che la farebbe credere persa.
+    if (arrivo === "POP") return <Navigate to={`${prefisso}/automazioni`} replace />;
+    setProssima({ id: crypto.randomUUID(), creata: false });
+  }
+  const flowId = nuova ? prossima.id : id;
+  return <Editor key={flowId} flowId={flowId} nuova={nuova} />;
 }
 
 function Schermata({ children }: { children: React.ReactNode }) {
   return <div className="flex h-dvh items-center justify-center bg-background p-6"><div className="flex max-w-sm flex-col items-center gap-4 text-center">{children}</div></div>;
 }
 
-function Editor() {
+function Editor({ flowId, nuova }: { flowId: string; nuova: boolean }) {
   const tr = useT();
-  const { id: routeId } = useParams<{ id?: string }>();
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchParams] = useSearchParams();
   const prefisso = useMarketingRoutePrefix();
   const isAdmin = useIsAdminMarketing();
-  const nuova = !routeId || routeId === "nuova";
-  const flowId = nuova ? undefined : routeId;
 
-  const builder = useAutomationBuilder(flowId);
+  const builder = useAutomationBuilder(flowId, nuova);
   const {
     flow, nodes: passi, connections: collegamenti, isLoading, isSaving, hasUnsavedChanges, canUndo, canRedo, letto, erroreLettura,
-    applica, undo, redo, saveImmediate, togglePublish, effectiveCompany, user, createFlowMutation, updateFlowMutation,
+    applica, undo, redo, saveImmediate, togglePublish, effectiveCompany, user, updateFlowMutation, daCreare,
   } = builder;
   const grafo = useMemo<Grafo>(() => ({ nodes: passi, connections: collegamenti }), [passi, collegamenti]);
   const companyId = effectiveCompany?.id;
-  const ctx = useMemo(() => ({ flowId: flowId ?? "", companyId: companyId ?? "" }), [flowId, companyId]);
+  const ctx = useMemo(() => ({ flowId, companyId: companyId ?? "" }), [flowId, companyId]);
 
   // «?tab=impostazioni» arriva dalla campanella «Tocca a te approvare», «?tab=registro» dagli errori dell'elenco.
   const [activeTab, setActiveTab] = useState<BuilderTab>(() => schedaDalLink(searchParams.get("tab")) ?? "builder");
@@ -101,7 +107,7 @@ function Editor() {
     if (requestedPanel === "ai") setLeftPanel("ai");
   }
 
-  const [pannello, setPannello] = useState<PannelloDestro>(() => ((location.state as { bozzaNuova?: boolean } | null)?.bozzaNuova ? { tipo: "partenza" } : null));
+  const [pannello, setPannello] = useState<PannelloDestro>(() => (nuova ? { tipo: "partenza" } : null));
   const [simulazione, setSimulazione] = useState<{ grafo: Grafo; path: PreviewStep[] }>();
   const [provaAperta, setProvaAperta] = useState(false);
   const [accendiAperta, setAccendiAperta] = useState(false);
@@ -218,7 +224,7 @@ function Editor() {
   }, [apriPasso, flowInstance]);
 
   const aggiungi = useCallback((item: CatalogItem, punto: Punto | null, dove?: { x: number; y: number }) => {
-    if (!flowId || !companyId || !user) { toast.error(tr("L'automazione non è ancora pronta: riprova fra un attimo.")); return; }
+    if (!companyId || !user) { toast.error(tr("L'automazione non è ancora pronta: riprova fra un attimo.")); return; }
     const adesso = new Date().toISOString();
     const config: Record<string, unknown> = { item_id: item.id, ...datiDellaPartenza(item.id, triggerItemId), ...seedConfigDefaults(item.id) };
     if (item.kind === "note") config.note_text = "";
@@ -303,26 +309,12 @@ function Editor() {
     toast.success(movedCount ? tr("Passi rimessi in fila") : tr("I passi sono già in fila"));
   };
 
-  // ── Bozza nuova ──
-  const creazioneAvviata = useRef(false);
+  // Il primo salvataggio l'ha creata: l'indirizzo diventa il suo e l'editor resta com'è.
   useEffect(() => {
-    if (!nuova || !effectiveCompany || !user || creazioneAvviata.current) return;
-    creazioneAvviata.current = true;
-    createFlowMutation.mutate(NOME_BOZZA, {
-      onSuccess: (data) => navigate(`${prefisso}/automazioni/${data.id}${requestedPanel === "ai" ? "?panel=ai" : ""}`, { replace: true, state: { bozzaNuova: true } }),
-    });
-  }, [nuova, effectiveCompany, user, requestedPanel, createFlowMutation, navigate, prefisso]);
+    if (nuova && !daCreare) navigate(`${prefisso}/automazioni/${flowId}`, { replace: true });
+  }, [nuova, daCreare, flowId, navigate, prefisso]);
 
   // ── Uscire senza perdere niente ──
-  const esci = useCallback(async () => {
-    // Si butta solo la bozza vuota nata in questa apertura: mai un flusso che non si è riusciti a leggere o già toccato.
-    const bozza = (location.state as { bozzaNuova?: boolean } | null)?.bozzaNuova === true;
-    if (bozza && flowId && letto && !erroreLettura && !passi.length && !hasUnsavedChanges && flow?.status === "draft" && flow.name === NOME_BOZZA && flow.version <= 1) {
-      // Definitiva, non nel cestino: è la bozza che l'editor ha creato da solo aprendo «Nuova automazione».
-      try { await supabase.rpc("automazione_elimina_definitivamente", { p_flow_id: flowId }); } catch { /* resta in elenco come bozza */ }
-    }
-    navigate(`${prefisso}/automazioni`);
-  }, [location.state, flowId, letto, erroreLettura, passi.length, hasUnsavedChanges, flow, navigate, prefisso]);
   // Il tasto indietro del browser: una voce di cronologia in più fa da fermo finché ci sono modifiche.
   useEffect(() => {
     if (!hasUnsavedChanges) return;
@@ -353,7 +345,7 @@ function Editor() {
       const { count } = await (supabase as any).from("automation_enrollments").select("id", { count: "exact", head: true }).eq("flow_id", flowId!);
       return count ?? 0;
     },
-    enabled: !!flowId,
+    enabled: !daCreare,
     refetchInterval: activeTab === "cronologia" ? false : 30000,
   });
 
@@ -367,11 +359,11 @@ function Editor() {
       </Schermata>
     );
   }
-  if (erroreLettura || createFlowMutation.isError || (!nuova && !isLoading && !flow)) {
+  if (erroreLettura || (!isLoading && !flow)) {
     return (
       <Schermata>
         <AlertCircle className="h-10 w-10 text-destructive" />
-        <p role="alert" className="text-sm text-muted-foreground">{nuova ? tr("La nuova automazione non è stata creata.") : tr("Non sono riuscito a leggere questa automazione.")}</p>
+        <p role="alert" className="text-sm text-muted-foreground">{tr("Non sono riuscito a leggere questa automazione.")}</p>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={() => navigate(`${prefisso}/automazioni`)}>{tr("Torna ai flussi")}</Button>
           {erroreLettura && <Button size="sm" onClick={() => void builder.rileggi()}>{tr("Riprova")}</Button>}
@@ -379,19 +371,22 @@ function Editor() {
       </Schermata>
     );
   }
-  if (isLoading || nuova || !letto) return <Schermata><Loader2 aria-label={tr("Caricamento…")} className="h-8 w-8 animate-spin text-muted-foreground" /></Schermata>;
+  if (isLoading || !letto) return <Schermata><Loader2 aria-label={tr("Caricamento…")} className="h-8 w-8 animate-spin text-muted-foreground" /></Schermata>;
 
   const punto = pannello?.tipo === "aggiungi" ? pannello.punto ?? inFondo(grafo) : null;
   const primaDelPunto = nomePasso(punto?.da ?? null);
   const dove = !primaDelPunto ? undefined
     : punto?.etichetta ? tr("Dopo «{passo}», strada {strada}", { passo: primaDelPunto, strada: punto.etichetta }) : tr("Dopo «{passo}»", { passo: primaDelPunto });
   const accesa = flow?.status === "published";
+  // Note, versioni, impostazioni e registri esistono solo per un'automazione già salvata.
+  const salvata = daCreare ? undefined : flowId;
   const avvisi = errori.filter((e) => e.tipo === "avviso");
 
   return (
     <div className="flex h-dvh flex-col bg-background">
       <FlowBuilderHeader
         flow={flow}
+        nuova={daCreare}
         isSaving={isSaving}
         hasUnsavedChanges={hasUnsavedChanges}
         canUndo={canUndo}
@@ -405,7 +400,7 @@ function Editor() {
         onUpdateName={(name) => updateFlowMutation.mutate({ name })}
         onArchive={() => setArchivia(true)}
         onTest={() => setProvaAperta(true)}
-        onBack={() => (hasUnsavedChanges ? setUscita(true) : void esci())}
+        onBack={() => (hasUnsavedChanges ? setUscita(true) : navigate(`${prefisso}/automazioni`))}
         tabBadges={{ cronologia: enrollmentCount || undefined }}
       />
 
@@ -479,7 +474,7 @@ function Editor() {
 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {activeTab === "builder" && (
-          <FlowBuilderSidebar activePanel={leftPanel} onPanelChange={setLeftPanel} flowId={flowId} companyId={companyId} nodes={disegno?.nodes ?? []}
+          <FlowBuilderSidebar activePanel={leftPanel} onPanelChange={setLeftPanel} flowId={salvata} companyId={companyId} nodes={disegno?.nodes ?? []}
             onFocusNode={vaiAlPasso} errors={errori} onVersionRestored={builder.applyRestoredGraph} isSaving={isSaving} />
         )}
 
@@ -557,9 +552,9 @@ function Editor() {
               </ReactFlow>
             </div>
           )}
-          {activeTab === "impostazioni" && <WorkflowImpostazioni flowId={flowId} />}
-          {activeTab === "cronologia" && <WorkflowCronologia flowId={flowId} />}
-          {activeTab === "registro" && <WorkflowRegistro flowId={flowId} />}
+          {activeTab === "impostazioni" && <WorkflowImpostazioni flowId={salvata} />}
+          {activeTab === "cronologia" && <WorkflowCronologia flowId={salvata} />}
+          {activeTab === "registro" && <WorkflowRegistro flowId={salvata} />}
         </div>
 
         {activeTab === "builder" && pannello && (pannello.tipo !== "passo" || scelto) && (

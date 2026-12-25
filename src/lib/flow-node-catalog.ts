@@ -1858,8 +1858,9 @@ export const ACTION_CATALOG: ActionDefinition[] = [
     configSchema: [
       { id: 'task_id', label: 'Quale attività', type: 'text', required: true, supportsVariables: true, placeholder: '{{task.id}}', helpText: 'Di solito è l\'attività che ha fatto partire l\'automazione: sceglila dal menu delle variabili' },
       { id: 'stato', label: 'Nuovo stato', type: 'select', required: false, options: [
+        // Gli stati veri delle attività (lib/taskStatuses): «completato» e «annullato» non esistono e non le chiudevano.
         { value: 'da_fare', label: 'Da fare' }, { value: 'in_corso', label: 'In corso' },
-        { value: 'in_attesa', label: 'In attesa' }, { value: 'completato', label: 'Completato' }, { value: 'annullato', label: 'Annullato' },
+        { value: 'in_revisione', label: 'In revisione' }, { value: 'completata', label: 'Fatta' },
       ]},
       { id: 'priorita', label: 'Nuova priorità', type: 'select', required: false, options: [
         { value: '', label: 'Non cambiare' }, { value: 'urgente', label: 'Urgente' },

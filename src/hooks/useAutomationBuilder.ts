@@ -1,6 +1,6 @@
 import { automationScopeError, destinationFlows } from "@/lib/automations/automationScope";
 import { messaggioErrore } from "@/lib/messaggioErrore";
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import { useBeforeUnload } from "@/hooks/useBeforeUnload";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +32,14 @@ function isPersistableNode(node: AutomationNode): boolean {
   return node.node_type !== ("end" as AutomationNode["node_type"]);
 }
 
-export function useAutomationBuilder(flowId: string | undefined) {
+/** Il nome di un'automazione nuova finché chi la crea non lo cambia: resta così com'è nei dati. */
+const NOME_NUOVA = "Nuova Automazione";
+
+/**
+ * `nuova`: l'automazione non è ancora nel database. `flowId` è già il suo, ma la riga nasce col primo salvataggio:
+ * chi apre «Nuova automazione» e se ne va non lascia niente.
+ */
+export function useAutomationBuilder(flowId: string | undefined, nuova = false) {
   const { effectiveCompany, user } = useAuth();
   const queryClient = useQueryClient();
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -42,6 +49,10 @@ export function useAutomationBuilder(flowId: string | undefined) {
   const dirtyRevisionRef = useRef(0);
   const dirtyRef = useRef(false);
   useEffect(() => { savedRevisionRef.current = null; }, [flowId]);
+  // Il riferimento dice com'è adesso anche a chi è partito prima del salvataggio (accendere salva e poi continua).
+  const daCreareRef = useRef(nuova);
+  const [daCreare, setDaCreare] = useState(nuova);
+  const [nomeNuova, setNomeNuova] = useState(NOME_NUOVA);
   const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   useEffect(() => { dirtyRef.current = false; dirtyRevisionRef.current = 0; setHasUnsavedChanges(false); }, [flowId]);
@@ -70,7 +81,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
   const companyId = effectiveCompany?.id;
 
   // Load flow — Bug 2 fix: add company_id filter
-  const { data: flow, isLoading: flowLoading } = useQuery({
+  const { data: flowSalvato, isLoading: flowLoading } = useQuery({
     queryKey: queryKeys.automations.flow(flowId),
     queryFn: async () => {
       if (!flowId || flowId === "nuova" || !companyId) return null;
@@ -83,10 +94,14 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (error) throw error;
       return data as AutomationFlow;
     },
-    enabled: !!flowId && flowId !== "nuova" && !!companyId,
+    enabled: !!flowId && flowId !== "nuova" && !!companyId && !daCreare,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
+
+  const flow = useMemo(() => (daCreare && flowId && companyId
+    ? { id: flowId, company_id: companyId, name: nomeNuova, status: "draft", version: 1 } as AutomationFlow
+    : flowSalvato), [daCreare, flowId, companyId, nomeNuova, flowSalvato]);
 
   // Load nodes — Bug 2 fix: add company_id filter
   const { data: dbNodes, isLoading: nodesLoading, error: nodesError, refetch: rileggiPassi } = useQuery({
@@ -102,7 +117,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (error) throw error;
       return data as AutomationNode[];
     },
-    enabled: !!flowId && flowId !== "nuova" && !!companyId,
+    enabled: !!flowId && flowId !== "nuova" && !!companyId && !daCreare,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -120,7 +135,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (error) throw error;
       return data as AutomationConnection[];
     },
-    enabled: !!flowId && flowId !== "nuova" && !!companyId,
+    enabled: !!flowId && flowId !== "nuova" && !!companyId && !daCreare,
     staleTime: 5 * 60 * 1000,
     gcTime: 15 * 60 * 1000,
   });
@@ -130,7 +145,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
   const grafoRef = useRef(grafo);
   const { nodes, connections } = grafo;
   /** I passi salvati sono arrivati: prima di allora «vuoto» vuol dire «non ancora letto». */
-  const [letto, setLetto] = useState<string | null>(null);
+  const [letto, setLetto] = useState<string | null>(nuova ? flowId ?? null : null);
   const mostra = useCallback((g: BuilderState) => { grafoRef.current = g; setGrafo(g); setLetto(flowId ?? null); }, [flowId]);
   useEffect(() => { if (flow && savedRevisionRef.current == null) savedRevisionRef.current = flow.updated_at; }, [flow]);
 
@@ -153,12 +168,12 @@ export function useAutomationBuilder(flowId: string | undefined) {
   }, [flowId, updateUndoRedoState]);
   useEffect(() => {
     if (historySeededRef.current) return;
-    if (!dbNodes || !dbConnections) return;
-    historyRef.current = [{ nodes: dbNodes, connections: dbConnections }];
+    if (!daCreare && (!dbNodes || !dbConnections)) return;
+    historyRef.current = [{ nodes: dbNodes ?? [], connections: dbConnections ?? [] }];
     historyIndexRef.current = 0;
     historySeededRef.current = true;
     updateUndoRedoState();
-  }, [dbNodes, dbConnections, updateUndoRedoState]);
+  }, [daCreare, dbNodes, dbConnections, updateUndoRedoState]);
 
   const segnaDaSalvare = useCallback(() => {
     dirtyRevisionRef.current++;
@@ -201,26 +216,7 @@ export function useAutomationBuilder(flowId: string | undefined) {
     return saveAllRef.current();
   }, []);
 
-  // Create flow - with input validation
-  const createFlowMutation = useMutation({
-    mutationFn: async (name: string) => {
-      if (!effectiveCompany) throw new Error("Nessuna azienda selezionata.");
-      if (!user) throw new Error("Utente non autenticato.");
-      const safeName = name.trim().slice(0, 100) || "Nuova Automazione";
-      const { data, error } = await supabase
-        .from("automation_flows")
-        .insert({ name: safeName, company_id: effectiveCompany.id, created_by: user.id })
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
-    },
-    onError: (error: any) => {
-      toast.error("Errore", { description: messaggioErrore(error, "Operazione non riuscita. Riprova.") });
-    },
-  });
-
-  const canPersist = Boolean(flowId && flowId !== "nuova" && flow);
+  const canPersist = Boolean(flowId && flowId !== "nuova" && flow && !daCreare);
 
   // Validation before publishing
   const validateForPublish = useCallback((): string[] => {
@@ -292,7 +288,22 @@ export function useAutomationBuilder(flowId: string | undefined) {
     setIsSaving(true);
     saveInFlightRef.current = true;
     const savingRevision = dirtyRevisionRef.current;
+    let appenaNata = false;
     try {
+      if (daCreareRef.current) {
+        if (!user) throw new Error("Utente non autenticato.");
+        let { data: riga, error: erroreRiga } = await supabase.from("automation_flows")
+          .insert({ id: flowId, name: nomeNuova, company_id: persistCompanyId, created_by: user.id }).select().single();
+        // C'è già: il tentativo di prima era riuscito e si era persa solo la risposta.
+        if (erroreRiga?.code === "23505") {
+          ({ data: riga, error: erroreRiga } = await supabase.from("automation_flows").select("*").eq("id", flowId).eq("company_id", persistCompanyId).single());
+        }
+        if (erroreRiga) throw erroreRiga;
+        appenaNata = true;
+        daCreareRef.current = false;
+        savedRevisionRef.current = riga!.updated_at;
+        queryClient.setQueryData(queryKeys.automations.flow(flowId), riga);
+      }
       const persistableNodes = nodes.filter(isPersistableNode);
       const persistableNodeIds = new Set(persistableNodes.map(n => n.id));
       const persistableConnections = connections.filter(c => persistableNodeIds.has(c.from_node_id) && persistableNodeIds.has(c.to_node_id));
@@ -317,6 +328,8 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.setQueryData(queryKeys.automations.connections(flowId), persistableConnections);
       const changedDuringSave = dirtyRevisionRef.current !== savingRevision;
       dirtyRef.current = changedDuringSave;
+      // Solo adesso si legge dal database: prima troverebbe la riga ancora senza passi.
+      setDaCreare(false);
       setHasUnsavedChanges(changedDuringSave);
       toast.success("Salvato con successo");
       queryClient.invalidateQueries({ queryKey: queryKeys.automations.nodes(flowId) });
@@ -327,13 +340,18 @@ export function useAutomationBuilder(flowId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ["automation-flows", persistCompanyId] });
       return !changedDuringSave;
     } catch (err: any) {
+      if (appenaNata) {
+        // I passi non sono entrati: la riga vuota si toglie, e il prossimo «Salva» riparte da capo.
+        const { error: resta } = await supabase.rpc("automazione_elimina_definitivamente", { p_flow_id: flowId });
+        if (!resta) { daCreareRef.current = true; savedRevisionRef.current = null; }
+      }
       toast.error("Salvataggio non riuscito", { description: messaggioErrore(err) });
       return false;
     } finally {
       saveInFlightRef.current = false;
       setIsSaving(false);
     }
-  }, [flowId, effectiveCompany, flow, queryClient]);
+  }, [flowId, effectiveCompany, flow, queryClient, user, nomeNuova]);
 
   // Keep saveAllRef in sync
   useEffect(() => {
@@ -350,6 +368,11 @@ export function useAutomationBuilder(flowId: string | undefined) {
       if (safeUpdates.name) {
         safeUpdates.name = safeUpdates.name.trim().slice(0, 100);
         if (!safeUpdates.name) delete safeUpdates.name;
+      }
+      if (daCreareRef.current && !saveInFlightRef.current) {
+        // Niente ancora da aggiornare: il nome si scrive col primo salvataggio.
+        if (safeUpdates.name) { setNomeNuova(safeUpdates.name); segnaDaSalvare(); }
+        return;
       }
       if (saveInFlightRef.current) throw new Error("Attendi la fine del salvataggio prima di modificare le impostazioni.");
       const { data, error } = await supabase
@@ -468,13 +491,13 @@ export function useAutomationBuilder(flowId: string | undefined) {
     && dbNodes.length === 0 && dbConnections.length === 0;
 
   return {
-    flow, nodes, connections, isLoading, remoteEmpty, isSaving, hasUnsavedChanges, canPersist,
+    flow, nodes, connections, isLoading, remoteEmpty, isSaving, hasUnsavedChanges, canPersist, daCreare,
     letto: !!flowId && letto === flowId,
     /** La lettura dei passi non è riuscita: non è un flusso vuoto. */
     erroreLettura: nodesError ?? connectionsError ?? null,
     rileggi: () => Promise.all([rileggiPassi(), rileggiCollegamenti()]),
     applica, undo, redo, canUndo, canRedo,
-    saveAll, saveImmediate, createFlowMutation, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
+    saveAll, saveImmediate, updateFlowMutation, togglePublish, validateForPublish, applyRestoredGraph,
     effectiveCompany, user,
   };
 }
