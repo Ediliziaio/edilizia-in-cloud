@@ -424,6 +424,8 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/silvio/SilvioContextBar.tsx",
     "src/components/silvio/SilvioConversazione.tsx",
     "src/components/silvio/SilvioCopyAnswer.tsx",
+    "src/components/silvio/SilvioErroreInvio.tsx",
+    "src/components/silvio/SilvioEsempi.tsx",
     "src/components/silvio/SilvioFAB.tsx",
     "src/components/silvio/SilvioHub.tsx",
     "src/components/silvio/SilvioImageJob.tsx",

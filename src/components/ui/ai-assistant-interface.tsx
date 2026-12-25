@@ -2,7 +2,7 @@
 
 import type React from "react";
 import { useState, useRef } from "react";
-import { Mic, ArrowUp, HardHat, Wallet, Users, TrendingUp, Loader2, Square, Paperclip } from "lucide-react";
+import { Mic, ArrowUp, Loader2, Square, Paperclip } from "lucide-react";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -11,34 +11,9 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 /**
- * AIAssistantInterface — empty-state in stile ChatGPT/Claude per Silvio AI
- * (tema CHIARO, accenti arancio brand). Logo + saluto + input "pill" centrale +
- * 4 carte-suggerimento curate per l'edilizia. Chiama `onSend(testo)`.
+ * AIAssistantInterface — la pagina di Silvio quando nessuna conversazione è aperta: saluto,
+ * campo per scrivere ed esempi. Gli esempi li passa la pagina; sceglierne uno riempie il campo controllato.
  */
-
-const SUGGESTIONS: Array<{ icon: React.ElementType; title: string; prompt: string }> = [
-  {
-    icon: HardHat,
-    title: "Cantieri in ritardo",
-    prompt: "Quali cantieri sono in ritardo o sopra budget? Riassumi lo stato.",
-  },
-  {
-    icon: Wallet,
-    title: "Fatture da sollecitare",
-    prompt: "Quali fatture sono scadute e da sollecitare? Mostrami gli importi.",
-  },
-  {
-    icon: TrendingUp,
-    title: "Flusso di cassa 90 giorni",
-    prompt: "Com'è il flusso di cassa nei prossimi 90 giorni? Segnala le criticità.",
-  },
-  {
-    icon: Users,
-    title: "Lead da ricontattare",
-    prompt: "Quali lead o opportunità vanno ricontattati oggi?",
-  },
-];
-
 export function AIAssistantInterface({
   onSend,
   disabled = false,
@@ -46,6 +21,7 @@ export function AIAssistantInterface({
   onAttach,
   value,
   onValueChange,
+  esempi,
 }: {
   onSend: (message: string) => void;
   disabled?: boolean;
@@ -55,6 +31,7 @@ export function AIAssistantInterface({
   /** Permette alle azioni della pagina di usare la descrizione già digitata. */
   value?: string;
   onValueChange?: (value: string) => void;
+  esempi?: React.ReactNode;
 }) {
   const tr = useT();
   const [localValue, setLocalValue] = useState("");
@@ -90,7 +67,7 @@ export function AIAssistantInterface({
         transition={{ duration: 0.4, ease: "easeOut" }}
         className="mb-3 sm:mb-5"
       >
-        <SilvioAvatar size={64} bg="white" className="shadow-lg" />
+        <SilvioAvatar size={64} bg="white" />
       </motion.div>
 
       <motion.div
@@ -104,7 +81,7 @@ export function AIAssistantInterface({
         <p className="hidden sm:block text-slate-500 text-sm md:text-[15px]">
           {(() => {
             const [prima, dopo = ""] = tr("Chiedi a {nome} di cantieri, finanza, clienti e molto altro.", { nome: "Silvio" }).split("Silvio");
-            return <>{prima}<span className="font-medium text-orange-600">Silvio</span>{dopo}</>;
+            return <>{prima}<span className="font-medium text-slate-800">Silvio</span>{dopo}</>;
           })()}
         </p>
       </motion.div>
@@ -115,7 +92,7 @@ export function AIAssistantInterface({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4, delay: 0.1 }}
         // Mobile: barra più bassa (≈40px) e icone più piccole; prima superava i 56px.
-        className="w-full flex items-center gap-2 bg-white border border-slate-200 rounded-full shadow-sm pl-5 pr-2 py-2 focus-within:border-orange-300 focus-within:shadow-md transition-all max-sm:gap-1 max-sm:py-1 max-sm:pl-4 max-sm:pr-1"
+        className="w-full flex items-center gap-2 bg-white border border-slate-300 rounded-xl pl-4 pr-2 py-1.5 focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600 max-sm:gap-1 max-sm:py-1 max-sm:pl-4 max-sm:pr-1"
       >
         <input
           ref={inputRef}
@@ -182,35 +159,7 @@ export function AIAssistantInterface({
         </button>
       </motion.div>
 
-      {/* Carte suggerimento — su mobile 2×2 compatte (solo titolo): 4 carte
-          impilate col testo del prompt spingevano il banner fuori schermo */}
-      {/* Mobile: pillole su una riga ciascuna, che vanno a capo tra loro; in
-          quattro riquadri a due colonne il testo andava su due o tre righe. */}
-      <div className="w-full grid grid-cols-2 gap-2 sm:gap-2.5 mt-4 md:mt-5 max-sm:flex max-sm:flex-wrap max-sm:justify-center">
-        {SUGGESTIONS.map((s, i) => {
-          const Icon = s.icon;
-          return (
-            <motion.button
-              key={s.title}
-              type="button"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.15 + i * 0.05 }}
-              onClick={() => send(s.prompt)}
-              disabled={disabled}
-              className="group flex items-start gap-2.5 sm:gap-3 p-3 sm:p-3.5 rounded-xl border border-slate-200 bg-white text-left hover:border-orange-200 hover:bg-orange-50/40 hover:shadow-sm transition-all disabled:opacity-60 active:scale-[0.98] tap-compact max-sm:h-9 max-sm:items-center max-sm:gap-1.5 max-sm:rounded-full max-sm:px-3 max-sm:py-0"
-            >
-              <span className="mt-0.5 flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-500 group-hover:bg-orange-100 max-sm:mt-0 max-sm:h-auto max-sm:w-auto max-sm:bg-transparent">
-                <Icon className="h-4 w-4 max-sm:h-3.5 max-sm:w-3.5" />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-slate-700 max-sm:whitespace-nowrap max-sm:text-[13px]">{tr(s.title)}</span>
-                <span className="hidden sm:block text-xs text-slate-400 line-clamp-2">{tr(s.prompt)}</span>
-              </span>
-            </motion.button>
-          );
-        })}
-      </div>
+      {esempi && <div className="mt-4 w-full md:mt-5">{esempi}</div>}
     </div>
   );
 }

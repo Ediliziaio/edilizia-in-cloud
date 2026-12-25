@@ -21,7 +21,6 @@ import { toast } from "sonner";
 import {
   Plus,
   Trash2,
-  MessageSquare,
   ArrowUp,
   ArrowLeft,
   Sparkles,
@@ -42,8 +41,6 @@ import {
   Mic,
   Pin,
   Brain,
-  RotateCcw,
-  AlertTriangle,
   SquarePen,
   CalendarClock,
   Folder,
@@ -63,6 +60,10 @@ import { AIAssistantInterface } from "@/components/ui/ai-assistant-interface";
 import { useAnimatedText } from "@/components/ui/animated-text";
 import { AiMessageMetaTop, AiMessageMetaBottom, type AiMeta } from "@/components/silvio/AiMessageMeta";
 import { SilvioRatingButtons } from "@/components/silvio/SilvioRatingButtons";
+import { SilvioEsempi } from "@/components/silvio/SilvioEsempi";
+import { SilvioErroreInvio, type ErroreInvioSilvio } from "@/components/silvio/SilvioErroreInvio";
+import { erroreConCodice, erroreDefinitivo, humanizeSilvioError } from "@/lib/silvio/erroreLeggibile";
+import { useAreaVisibile } from "@/hooks/useAreaVisibile";
 import { SilvioActionsBar } from "@/components/silvio/SilvioActionsBar";
 import { SilvioProgrammatePanel } from "@/components/silvio/SilvioProgrammatePanel";
 import { SilvioAvatar } from "@/components/silvio/SilvioAvatar";
@@ -73,7 +74,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuLabel,
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
@@ -105,7 +105,7 @@ const TEXT_EXTENSIONS = [
 function stileAllegato(file: File, kind: AttachmentKind): { sigla: string; classi: string } {
   const ext = (file.name.split(".").pop() ?? "").toUpperCase().slice(0, 4);
   if (kind === "pdf") return { sigla: "PDF", classi: "bg-red-50 text-red-600" };
-  if (kind === "audio") return { sigla: ext || "AUDIO", classi: "bg-violet-50 text-violet-600" };
+  if (kind === "audio") return { sigla: ext || "AUDIO", classi: "bg-slate-100 text-slate-700" };
   if (["DOC", "DOCX"].includes(ext)) return { sigla: ext, classi: "bg-blue-50 text-blue-600" };
   if (["XLS", "XLSX", "CSV"].includes(ext)) return { sigla: ext, classi: "bg-emerald-50 text-emerald-600" };
   return { sigla: ext || "FILE", classi: "bg-slate-100 text-slate-600" };
@@ -188,13 +188,22 @@ function formatOra(iso: string): string {
   }
 }
 
-/** Spunti rapidi mostrati su una conversazione nuova/vuota. */
-const QUICK_PROMPTS: Array<{ label: string; prompt: string }> = [
-  { label: "📅 Cosa conta oggi?", prompt: "Cosa conta oggi? Dammi le 3 priorità più importanti." },
-  { label: "💰 Chi mi deve pagare?", prompt: "Quali clienti hanno fatture scadute o in scadenza? Mostrami gli importi." },
-  { label: "📊 Margini cantieri", prompt: "Come stanno andando i margini dei miei cantieri attivi?" },
-  { label: "📋 Bozza preventivo", prompt: "Aiutami a creare una bozza di preventivo: chiedimi i dati che ti servono." },
-];
+/** Nell'elenco: l'ora se è di oggi, altrimenti il giorno («14:10» su una chat di novembre non diceva niente). */
+function formatQuando(iso: string): string {
+  const data = new Date(iso);
+  if (Number.isNaN(data.getTime())) return "";
+  const oggi = new Date();
+  if (data.toDateString() === oggi.toDateString()) return formatOra(iso);
+  const anno = data.getFullYear() === oggi.getFullYear() ? undefined : "2-digit" as const;
+  return data.toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: anno });
+}
+
+/** Sotto un messaggio: giorno e ora, il giorno solo se non è oggi. */
+function formatMomento(iso: string): string {
+  const quando = formatQuando(iso);
+  const ora = formatOra(iso);
+  return quando === ora ? ora : `${quando}, ${ora}`;
+}
 
 const ORDINE_GRUPPI = ["Oggi", "Ieri", "Ultimi 7 giorni", "Ultimi 30 giorni", "Precedenti"];
 function gruppoData(iso: string): string {
@@ -268,7 +277,6 @@ export default function SilvioAIPage() {
   const [sidebarOpen, setSidebarOpen] = useState(() => !sottoLarghezza(768));
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [programmateOpen, setProgrammateOpen] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(new Set());
   const [renaming, setRenaming] = useState(false);
@@ -276,7 +284,7 @@ export default function SilvioAIPage() {
   const [showScrollDown, setShowScrollDown] = useState(false);
   const [attachments, setAttachments] = useState<PendingAttachment[]>([]);
   const [dragOver, setDragOver] = useState(false);
-  const [lastFailed, setLastFailed] = useState<{ text: string } | null>(null);
+  const [erroreInvio, setErroreInvio] = useState<(ErroreInvioSilvio & { channelId: string }) | null>(null);
   const [memoriaOpen, setMemoriaOpen] = useState(false);
   const [onboarded, setOnboarded] = useState(() => {
     try { return localStorage.getItem("silvio_ai_onboarded") === "1"; }
@@ -293,6 +301,7 @@ export default function SilvioAIPage() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const heroFileInputRef = useRef<HTMLInputElement>(null);
   const sendAbortRef = useRef<AbortController | null>(null);
@@ -699,6 +708,7 @@ export default function SilvioAIPage() {
 
   // ── Invio / rigenera / stop ──────────────────────────────────────────────────
   const sendMutation = useMutation({
+    meta: { avvisoProprio: true },
     mutationFn: async ({
       channelId,
       text,
@@ -777,7 +787,7 @@ export default function SilvioAIPage() {
         },
         signal: ac.signal,
       });
-      if (res.error) throw new Error(res.error.message);
+      if (res.error) throw new Error(erroreConCodice(res.error));
       // Credito finito: Silvio ha gia' scritto in chat la frase con il link ai
       // crediti; in piu' si apre la finestra di ricarica, come per ogni altro
       // strumento a consumo.
@@ -797,9 +807,10 @@ export default function SilvioAIPage() {
       const isAbort = e.name === "AbortError" || /abort/i.test(e.message);
       if (!isAbort) {
         console.error("[silvio-chat]", e);
-        toast.error(e.message);
         // A saved question may still be running: never offer a blind retry.
-        if (!context.run.saved && variables?.text?.trim() && variables.channelId === activeId) setLastFailed({ text: variables.text });
+        const testo = variables.text.trim();
+        setErroreInvio({ messaggio: humanizeSilvioError(e.message, tr), definitivo: erroreDefinitivo(e.message), testo, salvata: context.run.saved, channelId: variables.channelId });
+        if (!context.run.saved && testo && variables.channelId === activeId) setDraft((attuale) => attuale || testo);
       }
     },
     onSettled: (_data, _error, variables, context) => {
@@ -811,16 +822,6 @@ export default function SilvioAIPage() {
       void refetchConvs();
     },
   });
-
-  const handleRetry = () => {
-    if (!lastFailed || !activeId || sending) return;
-    const lastMsg = messages[messages.length - 1];
-    const userMsgPresent = !!lastMsg && lastMsg.sender_id !== SILVIO_SENDER_ID && lastMsg.content === lastFailed.text;
-    const text = lastFailed.text;
-    setLastFailed(null);
-    setSending(true);
-    sendMutation.mutate({ channelId: activeId, text, atts: [], insertUser: !userMsgPresent });
-  };
 
   const creaConversazione = async (titolo: string): Promise<string | null> => {
     const { data, error } = await supabase.rpc(
@@ -863,7 +864,7 @@ export default function SilvioAIPage() {
     const t = text.trim();
     if (!t || sending) return;
     if (chiedeNuovoComputo(t)) { apriComputoDaChat(t); return; }
-    setLastFailed(null);
+    setErroreInvio(null);
     let chId = activeId;
     if (!chId) {
       chId = await creaConversazione(titoloIntelligente(t, "Nuova conversazione"));
@@ -886,7 +887,7 @@ export default function SilvioAIPage() {
       toast.error(tr("Allegati ancora in upload, attendi"));
       return;
     }
-    setLastFailed(null);
+    setErroreInvio(null);
     let chId = activeId;
     if (!chId) {
       chId = await creaConversazione(titoloIntelligente(t, ready[0]?.file.name ?? "Nuova conversazione"));
@@ -905,6 +906,7 @@ export default function SilvioAIPage() {
     if (!activeId || sending) return;
     const lastUser = [...messages].reverse().find((m) => m.sender_id !== SILVIO_SENDER_ID);
     if (!lastUser) return;
+    setErroreInvio(null);
     setSending(true);
     sendMutation.mutate({ channelId: activeId, text: lastUser.content, atts: [], insertUser: false });
   };
@@ -922,7 +924,7 @@ export default function SilvioAIPage() {
     setSorgenteLocale(`locale:${crypto.randomUUID()}`);
     setComputoDaChat(null);
     setDraft("");
-    setLastFailed(null);
+    setErroreInvio(null);
     if (sottoLarghezza(768)) setSidebarOpen(false);
   }, []);
   const handleNuova = useCallback(() => {
@@ -1006,68 +1008,23 @@ export default function SilvioAIPage() {
       <div
         key={c.id}
         className={cn(
-          "group flex items-center gap-2 rounded-lg px-2.5 py-2 cursor-pointer transition-colors",
-          activeId === c.id ? "bg-orange-50 text-orange-900" : "hover:bg-slate-100 text-slate-700",
+          "flex min-h-9 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5",
+          activeId === c.id ? "bg-blue-50 font-medium text-blue-900 dark:bg-blue-950/50 dark:text-blue-100" : "text-slate-700 hover:bg-slate-100",
         )}
         onClick={() => {
           setActiveId(c.id);
           if (sottoLarghezza(768)) setSidebarOpen(false);
         }}
       >
-        <MessageSquare className={cn("h-4 w-4 shrink-0", activeId === c.id ? "text-orange-500" : "text-slate-400")} />
-        <span className="flex-1 min-w-0 truncate text-sm">{c.titolo}</span>
-        <span className="text-[10px] text-slate-400 group-hover:hidden">
-          {isPin ? <Pin className="h-3 w-3 fill-orange-400 text-orange-400" /> : formatOra(c.ultimo_messaggio_at)}
-        </span>
-        {/* Desktop: 3 azioni inline che compaiono in hover (com'erano). Su mobile
-            erano SEMPRE visibili e, gonfiate dal min-44 globale, schiacciavano il
-            titolo a 2-3 lettere → sostituite da un unico menu "⋯". */}
+        <span className="min-w-0 flex-1 truncate text-sm" title={c.titolo}>{c.titolo}</span>
+        {isPin && <Pin aria-label={tr("Fissata")} className="h-3 w-3 shrink-0 fill-orange-500 text-orange-500" />}
+        <span className="shrink-0 text-xs tabular-nums text-slate-500">{formatQuando(c.ultimo_messaggio_at)}</span>
+        {/* Tutte le azioni in un menu solo, sempre visibile: comparivano solo passando col mouse. */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               onClick={(e) => e.stopPropagation()}
-              className="hidden md:group-hover:block text-slate-400 hover:text-orange-500 transition"
-              aria-label={tr("Sposta in cartella")}
-              title={tr("Sposta in cartella")}
-            >
-              <FolderInput className="h-3.5 w-3.5" />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52" onClick={(e) => e.stopPropagation()}>
-            <DropdownMenuLabel className="text-xs">{tr("Sposta in…")}</DropdownMenuLabel>
-            {spostaItems}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            void togglePin(c.id, !isPin);
-          }}
-          className={cn(
-            "hidden md:group-hover:block transition",
-            isPin ? "text-orange-500" : "text-slate-400 hover:text-orange-500",
-          )}
-          aria-label={isPin ? tr("Rimuovi dai fissati") : tr("Fissa in alto")}
-          title={isPin ? tr("Rimuovi dai fissati") : tr("Fissa in alto")}
-        >
-          <Pin className={cn("h-3.5 w-3.5", isPin && "fill-orange-400 text-orange-400")} />
-        </button>
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            void handleElimina(c.id);
-          }}
-          className="hidden md:group-hover:block text-slate-400 hover:text-rose-500 transition"
-          aria-label={tr("Elimina")}
-        >
-          <Trash2 className="h-3.5 w-3.5" />
-        </button>
-        {/* Mobile: tutte le azioni in un menu solo — il titolo respira */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              onClick={(e) => e.stopPropagation()}
-              className="md:hidden -my-1 rounded-md p-2 text-slate-400 active:bg-slate-100"
+              className="tap-compact -my-1 -mr-1.5 shrink-0 rounded-md p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 max-md:p-2"
               aria-label={tr("Azioni conversazione")}
             >
               <MoreVertical className="h-4 w-4" />
@@ -1126,6 +1083,9 @@ export default function SilvioAIPage() {
   const computoAttivo = !!sessioneComputoCorrente?.open;
   const titoloComputoCorrente = preventiviLocali.find(r => r.id === sessioneComputoCorrente?.id)?.titolo || "Preventivo con Silvio";
   const threadVuoto = !!activeId && messages.length === 0 && !loadingMsgs;
+
+  // Con la tastiera del telefono aperta la chat occupa solo la parte che si vede: campo e ultima risposta insieme.
+  const areaVisibile = useAreaVisibile(!computoAttivo);
 
   // Deep-link: ?ask=… apre Silvio AI e avvia subito la domanda (da altre pagine)
   useEffect(() => {
@@ -1197,7 +1157,10 @@ export default function SilvioAIPage() {
   );
 
   return (
-    <div className="flex h-full min-h-0 bg-slate-50 overflow-hidden">
+    <div
+      className={cn("flex min-h-0 overflow-hidden", areaVisibile ? "fixed inset-x-0 z-50 bg-background" : "h-full bg-slate-50")}
+      style={areaVisibile ? { top: areaVisibile.inizio, height: areaVisibile.altezza } : undefined}
+    >
       {/* Backdrop mobile */}
       {sidebarOpen && (
         <div className="fixed inset-0 z-50 bg-black/30 md:hidden" onClick={() => setSidebarOpen(false)} aria-hidden />
@@ -1224,14 +1187,14 @@ export default function SilvioAIPage() {
           onClick={handleNuova}
           title={tr("Nuova chat")}
           aria-label={tr("Nuova chat")}
-          className="h-9 w-9 flex items-center justify-center rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber text-white shadow hover:from-orange-600 hover:to-amber-500"
+          className="h-9 w-9 flex items-center justify-center rounded-lg bg-orange-500 text-white hover:bg-orange-600"
         >
           <SquarePen className="h-4 w-4" />
         </button>
         <button
           onClick={() => {
             setSidebarOpen(true);
-            setSearchOpen(true);
+            requestAnimationFrame(() => searchRef.current?.focus());
           }}
           title={tr("Cerca")}
           aria-label={tr("Cerca")}
@@ -1260,10 +1223,10 @@ export default function SilvioAIPage() {
         className={cn(
           // Mobile z-50: a z-40 la barra in basso dell'app (stesso livello, più
           // avanti nella pagina) copriva le ultime conversazioni.
-          "z-40 max-md:z-50 w-72 shrink-0 bg-white flex flex-col overflow-hidden",
+          "z-40 max-md:z-50 w-72 max-md:w-[min(22rem,calc(100vw-3rem))] shrink-0 bg-white flex flex-col overflow-hidden",
           "fixed inset-y-0 left-0 md:static transition-[width,transform,opacity] duration-300 ease-in-out",
           sidebarOpen
-            ? "translate-x-0 md:w-64 md:opacity-100 border-r border-slate-200"
+            ? "translate-x-0 md:w-64 md:opacity-100 lg:w-72 border-r border-slate-200"
             : "-translate-x-full md:translate-x-0 md:w-0 md:opacity-0",
         )}
       >
@@ -1279,72 +1242,55 @@ export default function SilvioAIPage() {
             <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="p-2 border-b border-slate-100">
-          {searchOpen ? (
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input
-                autoFocus
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    setSearch("");
-                    setSearchOpen(false);
-                  }
-                }}
-                placeholder={tr("Cerca conversazioni…")}
-                className="w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-8 py-2 text-sm outline-none focus:border-orange-300"
-              />
+        <div className="space-y-2 border-b border-slate-200 p-2">
+          <button
+            onClick={handleNuova}
+            className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <SquarePen aria-hidden="true" className="h-4 w-4" /> {tr("Nuova chat")}
+          </button>
+          {/* Sempre aperta: trovare una conversazione è la cosa per cui si viene qui. Cerca anche nel testo. */}
+          <div className="relative">
+            <Search aria-hidden="true" className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              ref={searchRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Escape") setSearch(""); }}
+              placeholder={tr("Cerca nelle conversazioni")}
+              aria-label={tr("Cerca nelle conversazioni")}
+              className="h-9 w-full rounded-lg border border-slate-300 bg-white pl-8 pr-8 text-sm outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 max-md:text-base"
+            />
+            {search && (
               <button
-                onClick={() => {
-                  setSearch("");
-                  setSearchOpen(false);
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                aria-label={tr("Chiudi ricerca")}
+                onClick={() => setSearch("")}
+                className="tap-compact absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100"
+                aria-label={tr("Cancella ricerca")}
               >
                 <X className="h-4 w-4" />
               </button>
-            </div>
-          ) : (
-            <div className="space-y-0.5">
-              <button
-                onClick={handleNuova}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <SquarePen className="h-4 w-4 text-orange-500" /> {tr("Nuova chat")}
-              </button>
-              <button
-                onClick={() => setSearchOpen(true)}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <Search className="h-4 w-4 text-slate-400" /> {tr("Cerca")}
-              </button>
-              <button
-                onClick={() => setProgrammateOpen(true)}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors"
-              >
-                <CalendarClock className="h-4 w-4 text-orange-500" /> {tr("Programmate")}
-                {programmateCount > 0 && (
-                  <span className="ml-auto min-w-[18px] h-[18px] px-1 rounded-full bg-orange-100 text-orange-700 text-[10px] font-semibold flex items-center justify-center">
-                    {programmateCount}
-                  </span>
-                )}
-              </button>
-              {/* Mobile no: organizzare in cartelle è lavoro da scrivania. */}
-              <button
-                onClick={() => void handleNuovaCartella()}
-                className="w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-slate-700 hover:bg-slate-100 transition-colors max-md:hidden"
-              >
-                <FolderPlus className="h-4 w-4 text-slate-400" /> {tr("Nuova cartella")}
-              </button>
-            </div>
-          )}
+            )}
+          </div>
+          <div className="flex gap-1">
+            <button
+              onClick={() => setProgrammateOpen(true)}
+              className="tap-compact flex min-h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-[13px] text-slate-600 hover:bg-slate-100"
+            >
+              <CalendarClock aria-hidden="true" className="h-4 w-4 text-slate-500" /> {tr("Programmate")}
+              {programmateCount > 0 && <span className="font-semibold tabular-nums text-slate-900">{programmateCount}</span>}
+            </button>
+            {/* Mobile no: organizzare in cartelle è lavoro da scrivania. */}
+            <button
+              onClick={() => void handleNuovaCartella()}
+              className="tap-compact flex min-h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-[13px] text-slate-600 hover:bg-slate-100 max-md:hidden"
+            >
+              <FolderPlus aria-hidden="true" className="h-4 w-4 text-slate-500" /> {tr("Nuova cartella")}
+            </button>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-3">
           {puoCreareComputo && !!preventiviLocali.length && <section aria-label={tr("Preventivi in chat")} className="space-y-1 border-b border-slate-100 pb-3">
-            <h2 className="px-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">{tr("Preventivi in chat")}</h2>
+            <h2 className="px-2 text-xs font-semibold text-slate-500">{tr("Preventivi in chat")}</h2>
             {preventiviLocali.map(record => <div key={record.id} className="flex items-center gap-1">
               <button type="button" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left text-xs text-slate-700 hover:bg-orange-50" onClick={() => apriPreventivoLocale(record)}>
                 <FileText className="h-3.5 w-3.5 shrink-0 text-orange-500" aria-hidden="true" /><span className="truncate" title={record.titolo}>{record.titolo}</span>
@@ -1365,10 +1311,10 @@ export default function SilvioAIPage() {
                 <div className="group/f flex items-center gap-1 px-2 pb-1">
                   <button
                     onClick={() => toggleFolder(folder.id)}
-                    className="flex flex-1 min-w-0 items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700"
+                    className="flex flex-1 min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-700"
                   >
                     <ChevronRight className={cn("h-3 w-3 shrink-0 transition-transform", !collapsed && "rotate-90")} />
-                    <Folder className="h-3 w-3 shrink-0 text-orange-400" />
+                    <Folder className="h-3.5 w-3.5 shrink-0 text-slate-500" />
                     <span className="truncate">{folder.nome}</span>
                     <span className="font-normal text-slate-400">{folder.items.length}</span>
                   </button>
@@ -1406,7 +1352,7 @@ export default function SilvioAIPage() {
           {/* Conversazioni senza cartella, raggruppate per data */}
           {gruppi.map(({ gruppo, items, isPinned }) => (
             <div key={gruppo}>
-              <div className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 flex items-center gap-1">
+              <div className="px-2 pb-1 text-xs font-semibold text-slate-500 flex items-center gap-1">
                 {isPinned && <Pin className="h-2.5 w-2.5 fill-orange-400 text-orange-400" />}
                 {tr(gruppo)}
               </div>
@@ -1424,7 +1370,7 @@ export default function SilvioAIPage() {
               </p>
               <button
                 onClick={handleNuova}
-                className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-br from-orange-500 to-eic-amber px-3 py-2 text-sm font-semibold text-white shadow hover:from-orange-600 hover:to-amber-500"
+                className="inline-flex items-center gap-2 rounded-lg bg-orange-500 px-3 py-2 text-sm font-semibold text-white hover:bg-orange-600"
               >
                 <Plus className="h-4 w-4" /> {tr("Avvia una nuova chat")}
               </button>
@@ -1433,7 +1379,7 @@ export default function SilvioAIPage() {
             <div className="px-3 py-8 text-center text-xs text-slate-400">{tr("Nessun risultato per “{search}”.", { search: String(search ?? "") })}</div>
           ) : null}
         </div>
-        <div className="p-3 border-t border-slate-100 text-[10px] text-slate-400">
+        <div className="p-3 border-t border-slate-200 text-xs text-slate-500">
           {tr("Silvio AI · Beta · memoria per conversazione")}
         </div>
       </aside>
@@ -1492,7 +1438,7 @@ export default function SilvioAIPage() {
           ) : (
             <div className="flex items-center gap-1.5 min-w-0">
               <span className="font-semibold text-slate-800 text-sm truncate">{computoAttivo ? titoloComputoCorrente : activeConv?.titolo ?? "Silvio AI"}</span>
-              <span className="hidden sm:inline rounded-full bg-orange-100 text-orange-700 text-[10px] font-bold px-2 py-0.5 shrink-0">{computoAttivo ? tr("Preventivo") : "Beta"}</span>
+              <span className="hidden sm:inline rounded-full bg-slate-100 text-slate-600 text-xs font-medium px-2 py-0.5 shrink-0">{computoAttivo ? tr("Preventivo") : "Beta"}</span>
               {!computoAttivo && activeConv && (
                 <button
                   onClick={() => {
@@ -1510,12 +1456,13 @@ export default function SilvioAIPage() {
           <div className="ml-auto flex items-center gap-0.5">
             {computoAttivo && <button type="button" aria-label={tr("Torna alla chat generale")} className="mr-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs text-slate-600" onClick={() => setComputoDaChat(attuale => attuale ? { ...attuale, chiediChiusura: (attuale.chiediChiusura ?? 0) + 1 } : null)}><ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />{tr("Chat generale")}</button>}
             {puoCreareComputo && !computoAttivo && <button type="button" disabled={sending} onClick={() => sessioneComputoCorrente ? apriComputoDaChat("", []) : apriComputoDaChat(draft)}
-              className="mr-2 inline-flex items-center gap-1.5 rounded-lg border border-orange-200 px-2.5 py-1.5 text-xs font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">
-              <FileText className="h-4 w-4" aria-hidden="true" />{tr(sessioneComputoCorrente ? "Riprendi preventivo" : "Crea preventivo")}
+              title={tr(sessioneComputoCorrente ? "Riprendi preventivo" : "Crea preventivo")}
+              className="tap-compact mr-1 inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50">
+              <FileText className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">{tr(sessioneComputoCorrente ? "Riprendi preventivo" : "Crea preventivo")}</span>
             </button>}
             {!computoAttivo && <button
               onClick={() => setMemoriaOpen(true)}
-              className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100"
               title={tr("Cosa ricorda Silvio")}
               aria-label={tr("Memoria di Silvio")}
             >
@@ -1524,7 +1471,7 @@ export default function SilvioAIPage() {
             {!computoAttivo && activeConv && messages.length > 0 && !renaming && (
               <button
                 onClick={copiaConversazione}
-                className="p-1.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                className="p-1.5 rounded-md text-slate-500 hover:text-slate-800 hover:bg-slate-100"
                 title={tr("Copia tutta la conversazione")}
                 aria-label={tr("Copia conversazione")}
               >
@@ -1566,16 +1513,17 @@ export default function SilvioAIPage() {
               disabled={sending}
               userName={firstName}
               onAttach={() => heroFileInputRef.current?.click()}
+              esempi={<SilvioEsempi onScegli={onFollowupStable} />}
             />
             {puoCreareComputo && !computoAttivo && <button type="button" disabled={sending} onClick={() => sessioneComputoCorrente ? apriComputoDaChat("", []) : apriComputoDaChat(draft)}
-              className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-white px-4 py-2 text-sm font-medium text-orange-700 hover:bg-orange-50 disabled:opacity-50">
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50">
               <FileText className="h-4 w-4" aria-hidden="true" />{tr(sessioneComputoCorrente ? "Riprendi il preventivo con Silvio" : "Prepara un preventivo con Silvio")}
             </button>}
             {!onboarded && (
               // Mobile no: quattro righe di istruzioni sotto i suggerimenti.
-              <div className="hidden sm:block w-full max-w-2xl rounded-xl border border-orange-200 bg-orange-50/70 px-3 py-2.5 text-[13px] leading-snug sm:px-4 sm:py-3 sm:text-sm text-slate-600">
+              <div className="hidden sm:block w-full max-w-2xl rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[13px] leading-snug sm:px-4 sm:py-3 sm:text-sm text-slate-600">
                 <div className="flex items-start gap-2">
-                  <Sparkles className="h-4 w-4 text-orange-500 mt-0.5 shrink-0" />
+                  <Sparkles aria-hidden="true" className="h-4 w-4 text-blue-700 mt-0.5 shrink-0" />
                   <div className="flex-1">
                     <span className="font-medium text-slate-800">{tr("Benvenuto in Silvio AI.")}</span>{" "}
                     {tr("Puoi **allegare** documenti (DDT, fatture, bollette), **dettare** con la voce 🎙️, usare **/comandi** rapidi e far **eseguire azioni** nel gestionale (preventivi, solleciti, ordini) con la tua conferma.").split("**").map((pezzo, i) => (i % 2 ? <strong key={i}>{pezzo}</strong> : pezzo))}
@@ -1590,25 +1538,14 @@ export default function SilvioAIPage() {
           </div>
         ) : (
           <div className="relative flex-1 overflow-hidden">
-            <div ref={scrollRef} onScroll={onThreadScroll} className="h-full overflow-y-auto px-4 py-6">
+            <div ref={scrollRef} onScroll={onThreadScroll} className="h-full overflow-y-auto px-4 py-6 max-sm:px-3 max-sm:py-3">
               <div className="max-w-3xl mx-auto space-y-5" role="log" aria-live="polite" aria-busy={sending}>
                 {loadingMsgs ? (
                   <SkeletonThread />
                 ) : threadVuoto ? (
-                  <div className="text-center text-slate-400 py-16">
-                    <SilvioAvatar size={48} className="mx-auto mb-3" />
-                    <p className="text-sm">{tr("Nuova conversazione — scrivi un messaggio o allega un documento (DDT, fattura, bolletta…).")}</p>
-                    <div className="mt-5 flex flex-wrap justify-center gap-2">
-                      {QUICK_PROMPTS.slice(0, 3).map((q) => (
-                        <button
-                          key={q.label}
-                          onClick={() => onFollowupStable(q.prompt)}
-                          className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 hover:border-orange-300 hover:text-orange-700 hover:bg-orange-50 transition"
-                        >
-                          {tr(q.label)}
-                        </button>
-                      ))}
-                    </div>
+                  <div className="py-4">
+                    <p className="mb-3 text-sm text-slate-600">{tr("Nuova conversazione — scrivi un messaggio o allega un documento (DDT, fattura, bolletta…).")}</p>
+                    <SilvioEsempi onScegli={onFollowupStable} />
                   </div>
                 ) : (
                   renderedMessages
@@ -1622,17 +1559,10 @@ export default function SilvioAIPage() {
                     </div>
                   </div>
                 )}
-                {lastFailed && !sending && (
-                  <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    <span className="flex-1">{tr("Invio non riuscito.")}</span>
-                    <button onClick={handleRetry} className="inline-flex items-center gap-1 font-medium hover:underline">
-                      <RotateCcw className="h-3.5 w-3.5" /> {tr("Riprova")}
-                    </button>
-                    <button onClick={() => setLastFailed(null)} className="text-rose-400 hover:text-rose-600" aria-label={tr("Ignora")}>
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                {erroreInvio && erroreInvio.channelId === activeId && !sending && (
+                  <SilvioErroreInvio errore={erroreInvio} onChiudi={() => setErroreInvio(null)}
+                    onRiprova={erroreInvio.salvata ? undefined : () => void handleComposerSend()}
+                    onRiscrivi={(testo) => { setErroreInvio(null); onEditUserStable(testo); }} />
                 )}
               </div>
             </div>
@@ -1705,10 +1635,10 @@ export default function SilvioAIPage() {
               {/* Mobile: graffetta, microfono, testo e invio su una riga bassa;
                   la fotocamera la offre già la graffetta (il selettore di file
                   del telefono propone «Scatta foto»). */}
-              <div className="relative flex items-end gap-2 rounded-2xl border border-slate-200 bg-white px-2 py-1.5 shadow-sm focus-within:border-orange-300 max-sm:items-center max-sm:gap-0.5 max-sm:rounded-full max-sm:py-1">
+              <div className="relative flex items-end gap-2 rounded-2xl border border-slate-300 bg-white px-2 py-1.5 focus-within:border-blue-600 focus-within:ring-1 focus-within:ring-blue-600 max-sm:gap-0.5 max-sm:rounded-xl max-sm:py-1">
                 {showSlash && (
                   <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden z-20">
-                    <div className="px-3 py-1.5 text-[10px] uppercase tracking-wide text-slate-400 border-b border-slate-100">
+                    <div className="px-3 py-1.5 text-xs font-medium text-slate-500 border-b border-slate-100">
                       {tr("Comandi rapidi")}
                     </div>
                     {slashItems.map((s) => (
@@ -1718,9 +1648,8 @@ export default function SilvioAIPage() {
                           setDraft(s.template);
                           requestAnimationFrame(() => textareaRef.current?.focus());
                         }}
-                        className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-orange-50"
+                        className="w-full flex items-start gap-2 px-3 py-2 text-left hover:bg-slate-50"
                       >
-                        <span className="text-base leading-none mt-0.5">{s.emoji}</span>
                         <span className="min-w-0">
                           <span className="block text-sm font-medium text-slate-700">{s.label}</span>
                           <span className="block text-xs text-slate-400 truncate">{s.hint}</span>
@@ -1782,7 +1711,7 @@ export default function SilvioAIPage() {
                   aria-label={tr("Scrivi a Silvio")}
                   enterKeyHint="send"
                   placeholder={attachments.length > 0 ? (isMobile ? tr("Cosa devo farci?") : tr("Descrivi cosa vuoi che analizzi…")) : isMobile ? tr("Scrivi a Silvio…") : tr("Scrivi a Silvio…  (Invio per inviare)")}
-                  className="flex-1 min-w-0 resize-none outline-none text-base md:text-sm text-slate-700 placeholder:text-slate-400 max-h-40 py-1.5 max-sm:px-1"
+                  className="bg-transparent flex-1 min-w-0 resize-none outline-none text-base md:text-sm text-slate-700 placeholder:text-slate-400 max-h-40 py-1.5 max-sm:px-1"
                 />
                 {voice.recording && (
                   <span className="shrink-0 self-center text-xs font-medium text-rose-500 tabular-nums">
@@ -1815,7 +1744,7 @@ export default function SilvioAIPage() {
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-center text-[10px] text-slate-400 max-sm:hidden">
+              <p className="mt-1 text-center text-xs text-slate-500 max-sm:hidden">
                 {tr("Silvio può sbagliare. Verifica le informazioni importanti.")}
                 <span className="hidden md:inline"> {tr("⌘K per nuova conversazione.")}</span>
               </p>
@@ -1905,7 +1834,7 @@ function SkeletonThread() {
   return (
     <div className="space-y-5 animate-pulse">
       <div className="flex justify-end">
-        <div className="h-10 w-48 rounded-2xl bg-orange-200/60" />
+        <div className="h-10 w-48 rounded-2xl bg-slate-200/70" />
       </div>
       <div className="flex gap-3">
         <div className="h-8 w-8 rounded-lg bg-slate-200" />
@@ -1915,7 +1844,7 @@ function SkeletonThread() {
         </div>
       </div>
       <div className="flex justify-end">
-        <div className="h-10 w-32 rounded-2xl bg-orange-200/60" />
+        <div className="h-10 w-32 rounded-2xl bg-slate-200/70" />
       </div>
     </div>
   );
@@ -1954,10 +1883,10 @@ const MessaggioSilvio = memo(function MessaggioSilvio({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 mb-1">
           <span className="text-sm font-semibold text-slate-800">Silvio</span>
-          <span className="text-[10px] text-slate-400">{formatOra(m.created_at)}</span>
+          <span className="text-xs text-slate-500">{formatMomento(m.created_at)}</span>
         </div>
         {/* Mobile: testo a 14px (ereditava 16-17px) e meno margine interno. */}
-        <div className="rounded-2xl rounded-tl-sm bg-white border border-slate-200 px-4 py-3 shadow-sm max-sm:px-3 max-sm:py-2.5 max-sm:text-sm">
+        <div className="rounded-xl bg-white border border-slate-200 px-4 py-3 max-sm:px-3 max-sm:py-2.5 max-sm:text-sm">
           <AiMessageMetaTop meta={meta} />
           {live ? (
             <SilvioAnswer content={m.content} streaming sources={m.rag_sources ?? undefined} />
@@ -1968,9 +1897,9 @@ const MessaggioSilvio = memo(function MessaggioSilvio({
           )}
           <AiMessageMetaBottom meta={meta} onAskFollowup={onFollowup} />
         </div>
-        {!live && <div className="flex items-center gap-1 mt-1 pl-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity">
+        {!live && <div className="flex items-center gap-1 mt-1 pl-1">
           {canRegenerate && (
-            <button onClick={onRegenera} className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-700 px-1.5 py-0.5 rounded hover:bg-slate-100" title={t("Rigenera")}>
+            <button onClick={onRegenera} className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 px-1.5 py-0.5 rounded hover:bg-slate-100" title={t("Rigenera")}>
               <RefreshCw className="h-3 w-3" /> {t("Rigenera")}
             </button>
           )}
@@ -1993,21 +1922,21 @@ const MessaggioUtente = memo(function MessaggioUtente({
   return (
     <div className="group flex justify-end">
       <div className="max-w-[85%]">
-        <div className="rounded-2xl rounded-tr-sm bg-orange-500 text-white px-4 py-2.5 whitespace-pre-wrap text-sm shadow-sm">
+        <div className="whitespace-pre-wrap rounded-xl border border-orange-200 bg-orange-50 px-4 py-2.5 text-sm text-slate-900">
           {m.content}
           {m.attachment_url &&
             (m.message_type === "image" ? (
               <img
                 src={m.attachment_url}
                 alt={m.attachment_name ?? ""}
-                className="mt-2 max-h-60 rounded-lg border border-white/20"
+                className="mt-2 max-h-60 rounded-lg border border-slate-200"
               />
             ) : (
               <a
                 href={m.attachment_url}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-2 py-1 text-xs underline"
+                className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs underline"
               >
                 <FileText className="h-3.5 w-3.5" />
                 {m.attachment_name ?? t("Allegato")}
@@ -2017,12 +1946,12 @@ const MessaggioUtente = memo(function MessaggioUtente({
         <div className="flex items-center justify-end gap-2 mt-1 pr-1">
           <button
             onClick={() => onEdit(m.content)}
-            className="opacity-100 md:opacity-0 md:group-hover:opacity-100 inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-slate-600 transition"
+            className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800"
             title={t("Modifica e reinvia")}
           >
             <Pencil className="h-3 w-3" /> {t("Modifica")}
           </button>
-          <span className="text-[10px] text-slate-400">{formatOra(m.created_at)}</span>
+          <span className="text-xs text-slate-500">{formatMomento(m.created_at)}</span>
         </div>
       </div>
     </div>
