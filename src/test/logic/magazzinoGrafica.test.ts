@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cercaArticoli } from "@/lib/magazzino/cercaArticoli";
 import { ordinaGiacenze, prossimoOrdine } from "@/lib/magazzino/ordineGiacenze";
-import { doveFinito, giacenzaDopo, type MovimentoScheda } from "@/lib/magazzino/schedaArticolo";
+import { doveFinito, giacenzaDopo, impegnoRiga, type MovimentoScheda } from "@/lib/magazzino/schedaArticolo";
 import type { StockItem } from "@/types/warehouse";
 
 const articolo = (id: string, altro: Partial<StockItem> = {}) => ({ id, name: id, quantity: 0, ...altro }) as StockItem;
@@ -56,5 +56,11 @@ describe("scheda articolo", () => {
   it("dove è finito: per commessa al netto dei resi, per magazzino, e il resto in fondo", () => {
     expect(doveFinito([...movimenti, mov("0", "scarico", 50)]).map((d) => [d.nome, d.cliente, d.quantita])).toEqual([["C-1", "Rossi", 8], ["Furgone", null, 4], ["", null, 50]]);
     expect(doveFinito([mov("2", "carico", 3, { ...X, rientro_commessa: true }), mov("1", "scarico", 3, X)])).toEqual([]);
+  });
+  it("l'impegno di una riga è quello prenotato, non la quantità prevista né la colonna di prima", () => {
+    expect(impegnoRiga({ fulfillment_status: "received", quantity: 14, warehouse_reserved_quantity: 12 })).toBe(12);
+    expect(impegnoRiga({ fulfillment_status: "received", quantity: 14, warehouse_reserved_quantity: null })).toBe(14);
+    expect(impegnoRiga({ fulfillment_status: "delivered", quantity: 14, warehouse_reserved_quantity: 12 })).toBe(0);
+    expect(impegnoRiga({ fulfillment_status: "received", quantity: 14, warehouse_reserved_quantity: 0 })).toBe(0);
   });
 });

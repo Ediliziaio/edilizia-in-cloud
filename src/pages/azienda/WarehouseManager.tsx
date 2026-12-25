@@ -360,7 +360,7 @@ export default function WarehouseManager() {
                     </span>
                     <CardTitle className="text-base truncate">{w.name}</CardTitle>
                   </div>
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="-my-1 flex h-8 shrink-0 items-center gap-1">
                     {w.is_default && (
                       <Star className="h-4 w-4 fill-orange-500 text-orange-500" aria-label={t("Predefinito")} />
                     )}

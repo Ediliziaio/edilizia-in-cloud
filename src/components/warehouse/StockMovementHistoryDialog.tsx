@@ -15,7 +15,7 @@ import { formattaQuantitaMovimento } from "@/lib/magazzino/quantitaMovimento";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
 import { DatiArticolo, StockItemOverview } from "./StockItemOverview";
-import { doveFinito, eDivisione, giacenzaDopo } from "@/lib/magazzino/schedaArticolo";
+import { doveFinito, impegnoRiga, eDivisione, giacenzaDopo } from "@/lib/magazzino/schedaArticolo";
 import { cn } from "@/lib/utils";
 import { ArticoliDoppiCard } from "./ArticoliDoppiCard";
 import type { InArrivoArticolo } from "@/hooks/useMagazzinoRiepilogo";
@@ -212,9 +212,9 @@ export function StockMovementHistoryDialog({
     enabled: !!item && open,
     queryFn: async () => {
       if (!item) return [];
-      const righe = await leggiSenzaErrori<{ id: string; order_id: string; name: string | null; quantity: number | null; quantity_reserved: number | null }>(() =>
-        supabase.from("order_items_senza_prezzi" as "order_items").select("id, order_id, name, quantity, quantity_reserved").eq("stock_item_id", item.id));
-      const conImpegno = righe.filter((r) => Number(r.quantity_reserved ?? 0) > 0);
+      const righe = await leggiSenzaErrori<{ id: string; order_id: string; name: string | null; quantity: number | null; fulfillment_status: string | null; warehouse_reserved_quantity: number | null }>(() =>
+        supabase.from("order_items_senza_prezzi" as "order_items").select("id, order_id, name, quantity, fulfillment_status, warehouse_reserved_quantity").eq("stock_item_id", item.id));
+      const conImpegno = righe.filter((r) => impegnoRiga(r) > 0);
       if (conImpegno.length === 0) return [];
       const ordini = await leggiSenzaErrori<{ id: string; order_code: string | null; client_name: string | null }>(() =>
         supabase.from("orders").select("id, order_code, client_name").in("id", [...new Set(conImpegno.map((r) => r.order_id))]));
@@ -278,8 +278,8 @@ export function StockMovementHistoryDialog({
             {impegni.length === 0 ? <p className="text-sm text-muted-foreground">{t("Nessuna commessa ha impegnato questo articolo.")}</p> : (
               <ul className="divide-y text-sm">
                 {impegni.map((r) => <li key={r.id} className="flex items-baseline justify-between gap-3 py-1 max-sm:items-center max-sm:py-0.5">
-                  <Link to={`/azienda/ordini/${r.order_id}`} className="min-w-0 truncate text-primary hover:underline">{r.ordine?.order_code || t("Commessa")}{r.ordine?.client_name ? ` · ${r.ordine.client_name}` : ""}</Link>
-                  <span className="shrink-0 font-medium tabular-nums">{formattaQuantitaMovimento(Number(r.quantity_reserved))} {um}</span>
+                  <Link to={`/azienda/ordini/${r.order_id}`} className="min-w-0 truncate max-sm:content-center text-primary hover:underline">{r.ordine?.order_code || t("Commessa")}{r.ordine?.client_name ? ` · ${r.ordine.client_name}` : ""}</Link>
+                  <span className="shrink-0 font-medium tabular-nums">{formattaQuantitaMovimento(impegnoRiga(r))} {um}</span>
                 </li>)}
               </ul>
             )}
@@ -289,7 +289,7 @@ export function StockMovementHistoryDialog({
               : destinazioni.length === 0 ? <p className="text-sm text-muted-foreground">{t("Non è ancora uscito niente.")}</p> : (
               <ul className="max-h-60 divide-y overflow-y-auto text-sm">
                 {destinazioni.map((d) => <li key={d.chiave} className="flex items-baseline justify-between gap-3 py-1 max-sm:min-h-12 max-sm:items-center max-sm:py-0.5">
-                  {d.orderId ? <Link to={`/azienda/ordini/${d.orderId}`} className="min-w-0 truncate text-primary hover:underline">{d.nome}{d.cliente ? ` · ${d.cliente}` : ""}</Link>
+                  {d.orderId ? <Link to={`/azienda/ordini/${d.orderId}`} className="min-w-0 truncate max-sm:content-center text-primary hover:underline">{d.nome}{d.cliente ? ` · ${d.cliente}` : ""}</Link>
                     : <span className="min-w-0 truncate">{d.nome || t("Altre uscite, senza commessa")}</span>}
                   <span className="shrink-0 font-medium tabular-nums">{formattaQuantitaMovimento(d.quantita)} {um}</span>
                 </li>)}
@@ -324,13 +324,13 @@ export function StockMovementHistoryDialog({
             {t("Nessun movimento registrato per questo articolo.")}
           </div>
         ) : (
-          <Table className="min-w-[640px] [&_:is(td,th)]:px-2 [&_:is(td,th):first-child]:pl-0 [&_td]:py-1.5 [&_th]:h-9 [&_th]:whitespace-nowrap">
+          <Table className="w-max min-w-full sm:min-w-[640px] [&_:is(td,th)]:px-1.5 sm:[&_:is(td,th)]:px-2 [&_:is(td,th):first-child]:pl-0 [&_td]:py-1.5 [&_th]:h-9 [&_th]:whitespace-nowrap">
             <TableHeader>
               <TableRow>
                 <TableHead>{t("Data")}</TableHead>
                 <TableHead>{t("Tipo")}</TableHead>
                 <TableHead className="text-right">{t("Qtà")}</TableHead>
-                <TableHead className="text-right" title={t("Calcolata a ritroso dalla giacenza di oggi")}>{t("Giacenza dopo")}</TableHead>
+                <TableHead className="text-right" title={t("Calcolata a ritroso dalla giacenza di oggi")}><span className="sm:hidden">{t("Dopo")}</span><span className="max-sm:hidden">{t("Giacenza dopo")}</span></TableHead>
                 <TableHead>{t("Lotto")}</TableHead>
                 {canViewCosts && <TableHead className="text-right">{t("Costo unitario")}</TableHead>}
                 <TableHead>{t("Commessa")}</TableHead>
@@ -394,7 +394,7 @@ export function StockMovementHistoryDialog({
             )}
             <ul className="max-h-60 divide-y overflow-y-auto text-sm">
               {andamento.map((r) => (
-                <li key={r.movement_id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-1.5">
+                <li key={r.movement_id} className="grid grid-cols-[5.5rem_1fr_1fr_minmax(8.5rem,1.6fr)] items-baseline gap-x-3 py-1.5 [&>:nth-child(n+2)]:text-right [&>:last-child]:justify-end [&>:last-child]:whitespace-normal">
                   <span className="whitespace-nowrap text-muted-foreground">
                     {format(new Date(r.quando), "dd/MM/yyyy", { locale: dateFnsCampo() })}
                   </span>

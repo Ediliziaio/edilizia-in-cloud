@@ -20,9 +20,9 @@
   .warehouse-stock-table tbody tr > td { height: 2.75rem; }
 }
 
-/* Fino a 1535px (25/12/2026) il nome prende lo spazio che resta e si accorcia da sé: numeri, stato e azioni restano in vista. */
-@media (max-width: 1535px) {
-  .warehouse-stock-table th.colonna-nome { width: 100%; min-width: 15rem; }
-  .warehouse-stock-table td.colonna-nome { max-width: 0; }
-  .warehouse-stock-table .warehouse-stock-name { min-width: 0; max-width: 100%; }
-}
+/* Dal 25/12/2026 il nome prende lo spazio che resta e si accorcia da sé: numeri, stato e azioni restano in vista. */
+/* La spunta tiene i suoi 2rem: più stretta, il nome fermo coprirebbe l'inizio della colonna dopo. */
+.warehouse-stock-table :is(th,td):first-child { min-width: 2rem; }
+.warehouse-stock-table th.colonna-nome { width: 100%; min-width: 15rem; }
+.warehouse-stock-table td.colonna-nome { max-width: 0; }
+.warehouse-stock-table .warehouse-stock-name { min-width: 0; max-width: 100%; }

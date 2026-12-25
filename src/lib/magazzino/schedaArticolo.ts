@@ -45,3 +45,8 @@ export function doveFinito(movimenti: MovimentoScheda[]): Destinazione[] {
   }
   return [...voci.values()].filter((v) => v.quantita > 0).sort((a, b) => Number(a.chiave === "altro") - Number(b.chiave === "altro") || b.quantita - a.quantita);
 }
+
+/** Quanto tiene impegnato una riga di commessa: la stessa regola di `warehouse_effective_reserve_v2`, che scrive il totale dell'articolo.
+ *  `order_items.quantity_reserved` è la colonna di prima: nessuno la aggiorna più. */
+export const impegnoRiga = (r: { fulfillment_status?: string | null; quantity?: number | null; warehouse_reserved_quantity?: number | null }): number =>
+  r.fulfillment_status === "received" ? Math.max(Number(r.warehouse_reserved_quantity ?? r.quantity ?? 0), 0) : 0;
