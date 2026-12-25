@@ -9,11 +9,11 @@ export function tenderFollowUpHref(participationId:string,communicationId?:strin
 export type GareSection='ricerca'|'partecipazioni'|'concluse'|'scadenze'|'fascicolo';
 export type GareDestination=GareSection|'pipeline'|'opportunita'|'disponibili'|'fonti';
 export const gareSections=[
- {id:'ricerca',path:'cerca',title:'Cerca gare',icon:Search},
- {id:'partecipazioni',path:'',title:'Le mie gare',icon:Columns3},
- {id:'concluse',path:'esiti',title:'Esiti e archivio',icon:Archive},
- {id:'scadenze',path:'scadenze',title:'Scadenze',icon:CalendarClock},
- {id:'fascicolo',path:'fascicolo',title:'Fascicolo impresa',icon:Building2},
+ {id:'ricerca',path:'cerca',title:'Cerca gare',breve:'Cerca',icon:Search},
+ {id:'partecipazioni',path:'',title:'Le mie gare',breve:'Mie gare',icon:Columns3},
+ {id:'concluse',path:'esiti',title:'Esiti e archivio',breve:'Esiti',icon:Archive},
+ {id:'scadenze',path:'scadenze',title:'Scadenze',breve:'Scadenze',icon:CalendarClock},
+ {id:'fascicolo',path:'fascicolo',title:'Fascicolo impresa',breve:'Fascicolo',icon:Building2},
 ] as const;
 function canonicalSection(section:string|null):GareSection{
  if(['ricerca','opportunita','disponibili','fonti'].includes(section||''))return 'ricerca';

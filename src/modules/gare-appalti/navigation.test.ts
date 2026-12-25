@@ -38,7 +38,7 @@ describe('pagine e menu Gare e appalti',()=>{
   const detail=breadcrumbFor(gareRoot+'/partecipazioni/p/documenti/d');
   expect(detail.area).toBe('Gare e appalti');expect(detail.page).toBe('Le mie gare');expect(detail.pageUrl).toBe(gareRoot);
   expect(breadcrumbFor('/azienda/ordini/ordine-1').page).toBe('Commesse');
-  expect(breadcrumbFor('/azienda/documenti','?tipo=ddt').page).toBe('DDT');
+  expect(breadcrumbFor('/azienda/documenti','?tipo=ddt').page).toBe('Bolle / DDT');
   expect(breadcrumbFor('/azienda/impostazioni/mio-profilo').area).toBe('Impostazioni');
  });
  it('recupera i link a fonti e disponibili senza creare altre pagine nel menu',()=>{

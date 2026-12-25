@@ -25,25 +25,25 @@ export function ScenarioLimits({ input }: { input: EconomicInput }) {
   return (
     <section
       aria-label="Sostenibilità del ribasso"
-      className="my-3 space-y-3 rounded-md border bg-muted/30 p-3 text-sm"
+      className="my-3 space-y-2 border-t pt-3 text-sm"
     >
       <div className="flex flex-wrap gap-x-6 gap-y-1">
         <span>
-          Ribassabile <strong>{money(result.eligible)}</strong>
+          Parte che si può ribassare <strong>{money(result.eligible)}</strong>
         </span>
         <span>
-          Quota fissa <strong>{money(result.fixed)}</strong>
+          Parte fissa <strong>{money(result.fixed)}</strong>
         </span>
         <span>
           Costi <strong>{money(result.industrial_cost)}</strong>
         </span>
       </div>
       <p>
-        Ribasso limite senza perdita ·{' '}
+        Oltre questo ribasso lavori in perdita:{' '}
         <strong>{zero ? percent(zero.discount) : 'Nessun ribasso sostenibile'}</strong>
       </p>
       <label className="flex flex-wrap items-center gap-2">
-        Margine desiderato sui ricavi (%)
+        Quanto vuoi guadagnare (% sull’incasso)
         <input
           type="text"
           inputMode="decimal"
@@ -60,9 +60,9 @@ export function ScenarioLimits({ input }: { input: EconomicInput }) {
           'Obiettivo irraggiungibile anche senza ribasso.'
         ) : (
           <>
-            <strong>Ribasso massimo {percent(limit.discount)}</strong> · ricavo {money(limit.price)} ·
-            margine {money(limit.margin!)}
-            <p>
+            <strong>Allora ribassa al massimo {percent(limit.discount)}</strong> · incassi {money(limit.price)} ·
+            ti restano {money(limit.margin!)}
+            <p className={Number(input.discount.replace(',', '.')) > Number(limit.discount) ? 'font-semibold text-orange-700 dark:text-orange-300' : 'text-muted-foreground'}>
               {Number(input.discount.replace(',', '.')) > Number(limit.discount)
                 ? 'Il ribasso scelto supera il limite.'
                 : 'Il ribasso rientra nel limite economico.'}

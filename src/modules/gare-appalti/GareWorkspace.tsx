@@ -1,8 +1,8 @@
 import {AssistantMenu} from './ai/AssistantMenu';
 import { createContext,useContext,useEffect,useRef,useState,type ReactNode } from 'react';
 import { Link,Navigate,useLocation,useNavigate } from 'react-router-dom';
-import { ArrowLeft,Gavel,Plus } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { ArrowLeft,Gavel } from 'lucide-react';
+import { PaginaAzienda } from '@/components/shared/PaginaAzienda';
 import { useWorkspace } from './WorkspaceContext';
 import { currentGareSection,gareRoot,gareSections,isGarePage,sectionHref,type GareSection,type GareDestination } from './navigation';
 
@@ -37,13 +37,15 @@ export function GareWorkspace({children}:{children:ReactNode}){
  },[view]);
  const href=(destination:GareSection)=>isHub&&destination===section?sectionHref(section,new URLSearchParams(location.search)):navigation.remembered[destination]||sectionHref(destination);
  const backTo=navigation.origin?.url||sectionHref(section);
- const page=gareSections.find(item=>item.id===section)!;
  return <Context.Provider value={{section,href,backTo,backLabel:backLabels[navigation.origin?.section||section]}}>
-  <div className="ga-workspace ga-workspace--pages">
-   <div className="ga-workspace-heading"><div className="ga-workspace-title"><Gavel size={19} aria-hidden="true"/><h1>{isHub?page.title:'Gare e appalti'}</h1><span className="ga-pilot-badge">Pilota · Bozze</span></div><div className="ga-workspace-page-actions"><select aria-label="Pagina Gare e appalti" value={section} onChange={e=>navigate(href(e.target.value as GareSection))}>{gareSections.map(item=><option value={item.id} key={item.id}>{item.title}</option>)}</select><AssistantMenu/>{isHub&&canEdit&&<Button size="sm" asChild><Link to={`${gareRoot}/nuova`}><Plus className="h-4 w-4"/>Importa bando</Link></Button>}</div></div>
-   <nav className="ga-section-links" aria-label="Sezioni gare">{gareSections.map(item=><Link aria-current={section===item.id?'page':undefined} key={item.id} to={href(item.id)}>{item.title}</Link>)}</nav>
-  </div>
-  <div ref={content} tabIndex={-1} id="gare-workspace-content" aria-label="Contenuto Gare e appalti" className="min-w-0 pt-4 outline-none">{children}</div>
+  {isHub?<PaginaAzienda titolo="Gare e appalti" icona={Gavel}
+   accanto={<span className="ga-pilot-badge" title="Prepari e controlli qui i documenti; l’invio si fa sul portale della gara">In prova</span>}
+   schede={{label:'Sezioni gare',voci:gareSections.map(item=>({id:item.id,label:item.title,shortLabel:item.breve,icon:item.icon})),scelta:section,onCambia:id=>navigate(href(id as GareSection))}}
+   azioni={<AssistantMenu/>}
+   nuovo={canEdit?{etichetta:'Importa bando',onClick:()=>navigate(`${gareRoot}/nuova`)}:undefined}>
+   <div ref={content} tabIndex={-1} id="gare-workspace-content" aria-label={gareSections.find(item=>item.id===section)!.title} className="min-w-0 space-y-3 outline-none">{children}</div>
+  </PaginaAzienda>
+  :<div ref={content} tabIndex={-1} id="gare-workspace-content" aria-label="Contenuto Gare e appalti" className="eic-workspace eic-pagina min-w-0 space-y-3 outline-none">{children}</div>}
  </Context.Provider>;
 }
-export function BackToGare(){const{backTo,backLabel}=useGareNavigation();return <Link to={backTo} className="mb-3 inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-secondary"><ArrowLeft className="h-3.5 w-3.5"/>{backLabel}</Link>;}
+export function BackToGare(){const{backTo,backLabel}=useGareNavigation();return <Link to={backTo} className="hidden md:inline-flex min-h-6 items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground"><ArrowLeft className="h-3.5 w-3.5"/>{backLabel}</Link>;}

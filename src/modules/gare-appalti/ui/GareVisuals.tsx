@@ -1,12 +1,12 @@
-import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { Dato } from "@/components/shared/FasciaNumeri";
 import { useId, useState, type ReactNode } from 'react';
 import { ArrowUpRight, Info, ShieldCheck } from 'lucide-react';
 import { Panel } from '../components';
 import { money } from '../domain';
 import { useWorkspace } from '../WorkspaceContext';
 import { activeTenderDocuments, requirementOpen, requestComplete } from '../tender-ux';
-import type { GareDocument, Participation, Tender } from '../types';
-import { dossierBreakdown, requirementBreakdown } from './visual-metrics';
+import type { GareDocument, Participation } from '../types';
+import { chartColors, dossierBreakdown, requirementBreakdown } from './visual-metrics';
 import { HubSummary } from './HubSummary';
 
 type Tone = 'blue' | 'teal' | 'amber' | 'rose';
@@ -42,7 +42,7 @@ function RequirementRing({ rows, onOpen }: { rows: ReturnType<typeof requirement
   return <Panel title="Stato delle verifiche" description={`${total} requisiti registrati`} action={<button className="ga-text-action" onClick={onOpen}>Apri requisiti <ArrowUpRight size={13} /></button>}>
     {total ? <div className="ga-donut-layout"><div className="ga-ring"><svg viewBox="0 0 150 150" role="img" aria-labelledby={id}>
       <title id={id}>{rows.map(row => `${row.label}: ${row.value}`).join('; ')}</title>
-      <circle cx="75" cy="75" r="52" fill="none" stroke="#edf1f6" strokeWidth="15" />
+      <circle cx="75" cy="75" r="52" fill="none" stroke="hsl(var(--muted))" strokeWidth="15" />
       {rows.map((row,index) => {
         const start = rows.slice(0,index).reduce((sum,part)=>sum+part.value,0) / total * circumference;
         const length = row.value / total * circumference;
@@ -51,22 +51,6 @@ function RequirementRing({ rows, onOpen }: { rows: ReturnType<typeof requirement
     </svg><div className="ga-ring-center"><strong>{closed} / {total}</strong><span>verifiche chiuse</span></div></div><div className="ga-legend">{rows.map(row => <button key={row.id} disabled={!row.value} aria-pressed={active === row.id} onClick={() => setSelected(selected === row.id ? null : row.id)}><i style={{ background: row.color }} /><span>{row.label}</span><strong>{row.value}</strong></button>)}</div></div> : <div className="ga-chart-empty"><ShieldCheck size={28} /><strong>Nessun requisito registrato</strong><span>Censisci le condizioni della gara per visualizzare le verifiche.</span></div>}
     <p className="ga-chart-note"><Info size={13} />Verifiche chiuse: compatibili o non applicabili, con revisione registrata. Il grafico non determina l’ammissibilità.</p>
   </Panel>;
-}
-
-export function TenderSummary({ tender, participation, documents, onTab }: { tender: Tender; participation: Participation; documents: GareDocument[]; onTab: (id: string) => void }) {
-  const { data } = useWorkspace();
-  const requirements = data.requirements.filter(r => r.participation_id === participation.id);
-  const tasks = data.tasks.filter(task => task.participation_id === participation.id && !task.completed);
-  const requests = data.documentRequests.filter(request => request.participation_id === participation.id);
-  const rows = requirementBreakdown(requirements);
-  const dossier = dossierBreakdown(requests, documents);
-  const missing = dossier.reduce((sum, row) => sum + row.total - row.done, 0);
-  return <FasciaNumeri label="Indicatori della gara" className="ga-fascia">
-      <MetricCard label="Base della procedura" value={money(tender.base_amount)} note="Importo di gara · IVA esclusa" />
-      <MetricCard label="Verifiche chiuse" value={requirements.length ? `${rows[0].value} / ${requirements.length}` : 'Da censire'} note={requirements.length ? `${requirements.length - rows[0].value} verifiche aperte` : 'Requisiti da registrare'} tone={requirements.length && rows[0].value === requirements.length ? 'teal' : 'amber'} onClick={() => onTab('requisiti')} />
-      <MetricCard label="Richieste documentali aperte" value={requests.length ? missing : 'Da censire'} note={requests.length ? `${requests.length} ${requests.length === 1 ? 'richiesta censita' : 'richieste censite'}` : 'Richieste da censire'} tone={missing || !requests.length ? 'amber' : 'teal'} onClick={() => onTab('documenti:checklist')} />
-      <MetricCard label="Attività aperte" value={tasks.length} note="Responsabili e termini interni" onClick={() => onTab('attivita')} />
-    </FasciaNumeri>;
 }
 
 export function TenderCharts({ participation, documents, onTab, beforeCharts }: { beforeCharts?: ReactNode; participation: Participation; documents: GareDocument[]; onTab: (id: string) => void }) {
@@ -88,6 +72,6 @@ export function TenderCharts({ participation, documents, onTab, beforeCharts }: 
 export function EconomicComparison({ offered, cost, complete }: { offered: string; cost: string; complete: boolean }) {
   const max = Math.max(Number(offered), Number(cost), 1);
   return <div className="ga-economic-chart" aria-label="Confronto tra prezzo simulato e costi stimati">
-    {[{ label: 'Prezzo simulato · IVA esclusa', value: offered, color: '#314e86' }, { label: complete ? 'Costi stimati completi' : 'Costi stimati · copertura parziale', value: cost, color: complete ? '#3a99cf' : '#c78315' }].map(row => <div key={row.label}><div className="ga-comparison-label"><span>{row.label}</span><strong>{money(row.value)}</strong></div><div className="ga-progress"><i style={{ width: `${Number(row.value) / max * 100}%`, background: row.color }} /></div></div>)}
+    {[{ label: 'Quanto offri · IVA esclusa', value: offered, color: chartColors.blue }, { label: complete ? 'Quanto spendi' : 'Costi stimati · copertura parziale', value: cost, color: complete ? chartColors.sky : chartColors.amber }].map(row => <div key={row.label}><div className="ga-comparison-label"><span>{row.label}</span><strong>{money(row.value)}</strong></div><div className="ga-progress"><i style={{ width: `${Number(row.value) / max * 100}%`, background: row.color }} /></div></div>)}
   </div>;
 }

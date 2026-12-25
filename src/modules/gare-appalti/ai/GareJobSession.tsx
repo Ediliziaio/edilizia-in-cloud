@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { useServiceStatus } from './useServiceStatus';
-import { Button } from '@/components/ui/button';
 import { useWorkspace } from '../WorkspaceContext';
 
 // Long-running jobs reuse the user's current access token in memory.
@@ -30,11 +29,11 @@ export function GareJobSession() {
   if (!status.isError && status.data?.available !== false) return null;
 
   return (
-    <div role="status" className="ga-service-status">
-      <p><strong>Elaborazioni automatiche da collegare.</strong> Gare, fascicolo e documenti disponibili.</p>
-      <Button size="sm" variant="outline" disabled={status.isFetching} onClick={() => status.refetch()}>
+    <div role="status" className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+      <p>Elaborazioni automatiche da collegare: per ora l’assistente non lavora. Gare, fascicolo e documenti disponibili.</p>
+      <button type="button" className="font-semibold underline underline-offset-2" disabled={status.isFetching} onClick={() => status.refetch()}>
         {status.isFetching ? 'Verifica…' : 'Verifica collegamento'}
-      </Button>
+      </button>
     </div>
   );
 }
