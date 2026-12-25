@@ -398,7 +398,7 @@ export function CaricaDocumentiDialog({
           {!inCorso && completati === voci.length && onMostraCantiere && voci.some(v => v.tipoCantiere) &&
             <Button type="button" variant="link" className="h-auto p-0" onClick={onMostraCantiere}>{t("Vai ai documenti di cantiere")}</Button>}
         </div>}
-        <div className="min-h-16 flex-1 overflow-y-auto -mx-1 px-1 divide-y border rounded-md">
+        <div className="min-h-16 flex-1 overflow-y-auto max-sm:flex-none max-sm:overflow-visible -mx-1 px-1 divide-y border rounded-md">
           {voci.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">{t("Nessun file da caricare.")}</p>
           ) : (

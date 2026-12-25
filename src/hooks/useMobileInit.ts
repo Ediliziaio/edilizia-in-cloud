@@ -106,6 +106,11 @@ export function useMobileInit() {
 
     const backListener = isAndroid
       ? CapApp.addListener("backButton", ({ canGoBack }) => {
+        // Con una finestra o un menu aperti «Indietro» chiude quelli: prima usciva dalla pagina e si perdeva ciò che si stava scrivendo.
+        if (document.querySelector('[data-state="open"]:is([role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"])')) {
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+          return;
+        }
         if (canGoBack) window.history.back(); else CapApp.minimizeApp();
       }) : undefined;
 

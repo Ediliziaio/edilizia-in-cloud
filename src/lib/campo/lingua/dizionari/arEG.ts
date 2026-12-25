@@ -43984,6 +43984,7 @@ const dizionario: Dizionario = {
   "({giaPresentiCount} di {n} già presenti)": "({giaPresentiCount} من {n} موجودة بالفعل)",
   "voci da importare": "بنود هتتستورد",
   "(su {importabiliCount} disponibili)": "(من {importabiliCount} متاحة)",
+  "Tutte le sezioni": "كل الأقسام",
   "Tutte le voci": "كل البنود",
   "Già presente": "موجود بالفعل",
   "(costo {costo_interno})": "(التكلفة {costo_interno})",

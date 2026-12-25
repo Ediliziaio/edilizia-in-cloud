@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from "react";
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -111,13 +112,14 @@ export function TicketChat({
     if (dragCounter.current === 0) setIsDragging(false);
   };
   const handleDragOver = (e: React.DragEvent) => { e.preventDefault(); e.stopPropagation(); };
-  const handleDrop = (e: React.DragEvent) => {
+  const handleDrop = async (e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
     dragCounter.current = 0;
-    const file = e.dataTransfer.files?.[0];
-    if (!file) return;
+    const originale = e.dataTransfer.files?.[0];
+    if (!originale) return;
+    const { file } = await riduciFoto(originale);
     if (file.size > MAX_FILE_SIZE) {
       toast({ title: t("File troppo grande"), description: t("La dimensione massima consentita è 10MB."), variant: "destructive" });
       return;
@@ -158,9 +160,11 @@ export function TicketChat({
     };
   }, [ticketId, queryClient, invalidateKeys]);
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const originale = e.target.files?.[0];
+    if (!originale) return;
+    // Le foto del telefono si alleggeriscono prima di controllare il peso.
+    const { file } = await riduciFoto(originale);
     if (file.size > MAX_FILE_SIZE) {
       toast({
         title: t("File troppo grande"),

@@ -2,13 +2,11 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CantiereViewNav } from "@/components/orders/CantiereViewNav";
 import { resolveCantiereView } from "@/lib/orders/detailNavigation";
-import { apriMenu, setupRadixMenus } from "@/test/helpers/radixMenus";
 
 /** Desktop Gantt and mobile phase agenda share the same route. */
 
 const schermo = vi.hoisted(() => ({ telefono: false }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => schermo.telefono }));
-setupRadixMenus();
 
 afterEach(() => {
   cleanup();
@@ -25,15 +23,12 @@ describe("vista Cronoprogramma", () => {
     expect(cambia).toHaveBeenCalledWith("cronoprogramma");
   });
 
-  it("da telefono è disponibile e mantiene la selezione nel menu delle viste", async () => {
+  it("da telefono è disponibile, segnata come aperta, e da lì si passa alle altre", () => {
     schermo.telefono = true;
     const cambia = vi.fn();
     render(<CantiereViewNav value="cronoprogramma" onChange={cambia} />);
-    expect(screen.getByRole("combobox", { name: "Viste del cantiere" })).toHaveTextContent("Cronoprogramma");
-    await apriMenu("Viste del cantiere");
-    expect(screen.getByRole("option", { name: "Lavorazioni" })).toBeVisible();
-    expect(screen.getByRole("option", { name: "Cronoprogramma" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(screen.getByRole("option", { name: "Rapportini" }));
+    expect(screen.getByRole("button", { name: "Cronoprogramma" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Rapportini" }));
     expect(cambia).toHaveBeenCalledWith("diario");
   });
 

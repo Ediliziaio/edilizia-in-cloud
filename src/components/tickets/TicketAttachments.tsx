@@ -2,6 +2,7 @@ import {
   allegatoTicket,
   TICKET_ATTACHMENTS_BUCKET,
 } from "@/lib/tickets/allegato";
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { salvaDocumento } from "@/lib/mobile/salvaDocumento";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -220,8 +221,11 @@ function AllegatiPerTicket({
     setMancanti(files);
     uploadMutation.mutate(files);
   };
-  const aggiungi = (files: File[]) => {
+  const aggiungi = async (scelti: File[]) => {
     if (!canUpload) return;
+    if (inCorso.current || daCompletare.current.length > 0) return;
+    // Le foto del telefono si alleggeriscono prima di controllare il peso.
+    const files = await alleggerisciFoto(scelti);
     if (inCorso.current || daCompletare.current.length > 0) return;
     const validi = files.filter((file) => {
       const errore =

@@ -17,6 +17,7 @@
  * il chiamante salva via la sua mutation di update.
  */
 
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -51,10 +52,12 @@ export function useListinoEntityImage(kind: ListinoEntityKind): UseListinoEntity
 
   const subfolder = SUBFOLDER[kind];
 
-  const upload = async (entityId: string, file: File): Promise<UploadResult> => {
+  const upload = async (entityId: string, originale: File): Promise<UploadResult> => {
     if (!companyId) return { ok: false, error: "Azienda non identificata" };
     if (!entityId) return { ok: false, error: "ID mancante" };
 
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const { file } = await riduciFoto(originale);
     if (!ACCEPTED_TYPES.includes(file.type as (typeof ACCEPTED_TYPES)[number])) {
       return { ok: false, error: "Formato non supportato. Usa PNG, JPG o WEBP." };
     }

@@ -1,4 +1,5 @@
 import { UniformSelect } from "@/components/ui/uniform-select";
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { useEffect, useId, useRef } from "react";
 import { ArrowDown, ArrowUp, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -15,7 +16,9 @@ export function GalleriaImmaginiCatalogo({ value, onChange, disabled = false }: 
   const input = useRef<HTMLInputElement>(null);
   const previews = useRef(new Set<string>());
   useEffect(() => () => { for (const url of previews.current) URL.revokeObjectURL(url); previews.current.clear(); }, []);
-  const aggiungi = (files: File[]) => {
+  const aggiungi = async (scelti: File[]) => {
+    // Le foto del telefono si alleggeriscono prima di controllare il peso.
+    const files = await alleggerisciFoto(scelti);
     if (!files.length) return;
     if (value.length + files.length > MAX_IMMAGINI_CATALOGO) { toast.error(t("Al massimo {MAX_IMMAGINI_CATALOGO} immagini per linea.", { MAX_IMMAGINI_CATALOGO })); return; }
     const errore = files.map(controllaImmagineCatalogo).find(Boolean);

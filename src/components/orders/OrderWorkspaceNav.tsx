@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import { LayoutGroup, MotionConfig, motion } from "framer-motion";
-import { UniformSelect } from "@/components/ui/uniform-select";
+import { MenuSezioni } from "./MenuSezioni";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { seguiLuce } from "@/lib/luceVetro";
@@ -34,18 +34,7 @@ export function OrderWorkspaceNav<T extends string>({
   const barra = useRef<HTMLDivElement>(null);
   useEffect(() => seguiLuce(barra.current), [isMobile]);
   const description = views.find((view) => view.value === value)?.description;
-  // Telefono: la tendina basta, senza riga sotto né spazio in più (06/10/2026).
-  if (isMobile) return <nav data-order-navigation aria-label={t(label)} className="min-h-0">
-    <UniformSelect aria-label={t(label)} value={value} disabled={spenta} onChange={event => {
-      const selected = views.find(view => view.value === event.target.value);
-      if (selected) onChange(selected.value);
-    }} className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-base font-medium text-blue-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-600">
-      {views.map(view => {
-        const n = counts?.[view.value];
-        return <option key={view.value} value={view.value}>{t(view.label)}{typeof n === "number" && n > 0 ? ` (${n})` : ""}</option>;
-      })}
-    </UniformSelect>
-  </nav>;
+  if (isMobile) return <MenuSezioni label={label} views={views} value={value} onChange={onChange} counts={counts} spenta={spenta} />;
   // Secondo livello: la stessa barra di vetro delle aree, senza icone e coi nomi più leggeri.
   // La descrizione sta sulla stessa riga, a destra; se non ci sta intera non si vede.
   // L'anello è sottile: Chrome lo mostra anche a chi clicca, appena tocca un tasto (per esempio uno screenshot).

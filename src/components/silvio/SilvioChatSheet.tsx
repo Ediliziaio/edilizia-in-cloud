@@ -15,6 +15,7 @@ import { normalizzaMetadatiMessaggio } from "@/lib/chat/normalizzaMetadatiMessag
  *   - Render messaggi con allegati (anteprima immagine inline, link PDF,
  *     player audio).
  */
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useSilvioPageContext } from "@/hooks/useSilvioPageContext";
@@ -644,7 +645,9 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
       toast.error(tr("Massimo {n} allegati per messaggio", { n: MAX_ATTACHMENTS }));
       return;
     }
-    for (const file of files) {
+    for (const originale of files) {
+      // Le foto del telefono si alleggeriscono prima di controllare il peso.
+      const { file } = await riduciFoto(originale);
       if (file.size > MAX_FILE_MB * 1024 * 1024) {
         toast.error(tr("\"{nome}\" supera {mb}MB. Salta.", { nome: file.name, mb: MAX_FILE_MB }));
         continue;
