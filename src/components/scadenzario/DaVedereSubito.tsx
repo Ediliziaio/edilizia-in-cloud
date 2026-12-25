@@ -22,10 +22,10 @@ export function DaVedereSubito({ attivo, oggi, settimana, onScegli }: {
     <div role="group" aria-label={t("Scadenze")} className="grid grid-cols-3 gap-2">
       {voci.map((v) => (
         <button key={v.id} type="button" aria-pressed={attivo === v.id} onClick={() => onScegli(v.id)}
-          className={cn("flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-card px-1 text-sm font-semibold active:bg-muted",
+          className={cn("flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-card px-1 text-sm font-semibold max-[359px]:gap-0.5 max-[359px]:px-0.5 max-[359px]:text-xs max-[359px]:tracking-tight active:bg-muted",
             attivo === v.id ? "border-orange-500 bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-200" : v.id === "scadute" && "text-destructive")}>
           <span className="truncate">{v.nome}</span>
-          {v.n !== undefined && <span className="shrink-0 rounded-full bg-muted px-1.5 text-xs font-bold tabular-nums text-foreground">{v.n}</span>}
+          {v.n !== undefined && <span className="shrink-0 rounded-full bg-muted px-1.5 text-xs max-[359px]:px-1 font-bold tabular-nums text-foreground">{v.n}</span>}
         </button>
       ))}
     </div>

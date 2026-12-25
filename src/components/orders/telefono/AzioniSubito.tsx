@@ -9,7 +9,7 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { linkNavigatore, linkTelefono } from "@/lib/orders/contattiTelefono";
 import { cn } from "@/lib/utils";
 
-const POSTO = "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-card px-1 text-sm font-semibold text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const POSTO = "flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-card px-1 text-sm font-semibold text-foreground max-[359px]:flex-col max-[359px]:gap-0.5 max-[359px]:py-1.5 active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AzioniSubito({ telefono, indirizzo, senzaCliente = false, onDocumenti, onPreparaDocumenti }: {
   telefono?: string | null;
