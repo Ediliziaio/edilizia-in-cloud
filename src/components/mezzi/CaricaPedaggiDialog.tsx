@@ -82,7 +82,7 @@ export function CaricaPedaggiDialog({ tipo, onClose, onCaricato }: { tipo: TipoM
         {file && letto && (
           <div className="space-y-3 text-sm">
             {mancaBase ? (
-              <p role="status" className="text-amber-800 dark:text-amber-300">{t("Non riconosco tutte le colonne: indica almeno la data e l'importo.")}</p>
+              <p role="status" className="text-orange-800 dark:text-orange-300">{t("Non riconosco tutte le colonne: indica almeno la data e l'importo.")}</p>
             ) : letto.righe.length > 0 ? (
               <p role="status">
                 <strong>{carburante ? (letto.righe.length === 1 ? t("1 rifornimento") : t("{n} rifornimenti", { n: letto.righe.length })) : letto.righe.length === 1 ? t("1 pedaggio") : t("{n} pedaggi", { n: letto.righe.length })}</strong> · {formatData(giorni[0])} – {formatData(giorni[giorni.length - 1])} · <strong className="tabular-nums">{formatCurrency(letto.righe.reduce((s, r) => s + r.importo, 0))}</strong>
@@ -92,7 +92,7 @@ export function CaricaPedaggiDialog({ tipo, onClose, onCaricato }: { tipo: TipoM
               <p className="text-xs text-muted-foreground">{t("Righe saltate, senza data o importo: {righe}", { righe: letto.scartate.slice(0, 5).join(", ") + (letto.scartate.length > 5 ? "…" : "") })}</p>
             )}
             {!mancaBase && senzaFurgone > 0 && (
-              <p className="text-xs text-amber-800 dark:text-amber-300">{carburante ? t("{n} rifornimenti non dicono né la targa né il numero della carta: il furgone non si potrà riconoscere.", { n: senzaFurgone }) : t("{n} passaggi non dicono né la targa né il numero del Telepass: il furgone non si potrà riconoscere.", { n: senzaFurgone })}</p>
+              <p className="text-xs text-orange-800 dark:text-orange-300">{carburante ? t("{n} rifornimenti non dicono né la targa né il numero della carta: il furgone non si potrà riconoscere.", { n: senzaFurgone }) : t("{n} passaggi non dicono né la targa né il numero del Telepass: il furgone non si potrà riconoscere.", { n: senzaFurgone })}</p>
             )}
             <button type="button" className="text-xs underline underline-offset-2" aria-expanded={mostraColonne} onClick={() => setMostraColonne((v) => !v)}>{t("Controlla le colonne")}</button>
             {mostraColonne && (

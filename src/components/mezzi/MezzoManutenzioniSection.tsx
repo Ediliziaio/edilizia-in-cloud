@@ -120,19 +120,19 @@ export function MezzoManutenzioniSection({ mezzoId, companyId, contatoreAttuale,
     <div className="space-y-4">
       {verbale&&puoModificare&&<VerbaleTecnicoDialog key={verbale.id} companyId={companyId} mezzoId={mezzoId} manutenzioneId={verbale.id} onClose={()=>setVerbale(null)} onVaiDocumenti={onVaiDocumenti}/>}
       {permessi.canViewMezzi && registro.isError && (
-        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+        <div role="alert" className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm">
           {tr("Non riesco a leggere il registro delle copie tecniche.")}{' '}
           <button type="button" className="font-medium underline" onClick={() => registro.refetch()}>{tr("Riprova registro")}</button>
         </div>
       )}
-      {registrazioni.length>0&&<details className="rounded-xl border bg-card p-3"><summary className="cursor-pointer text-sm font-medium">{tr("Registro delle copie tecniche · {n}", { n: registrazioni.length })}</summary><ul className="mt-3 space-y-2">{registrazioni.map(r=><li key={r.id} className="rounded border p-3 text-sm"><p className="font-medium">{r.titolo}</p><p className="mt-1 text-xs text-muted-foreground">{tr(categoriaDocumentoLabel(r.categoria))} {tr("· Intervento")} {r.data_intervento?tr("del {data_intervento}", { data_intervento: formatData(r.data_intervento) }):tr("di origine registrato")} {tr("· Copia registrata il")} {formatData(r.registrato_il.slice(0,10))}</p>{!r.disponibile&&<p className="mt-1 text-xs text-amber-900">{tr("Il documento registrato è stato rimosso o sostituito: controlla l’archivio.")}</p>}{!lista.some(m=>m.id===r.manutenzione_id)&&<p className="mt-1 text-xs text-muted-foreground">{tr("L’intervento di origine non è più nello storico operativo. Il riferimento della registrazione resta conservato.")}</p>}{onVaiDocumenti&&<Button type="button" size="sm" variant="link" className="mt-1 h-auto p-0 text-xs" onClick={onVaiDocumenti}>{tr("Vai ai documenti della macchina")}</Button>}</li>)}</ul></details>}
-      <div className="rounded-xl border bg-card p-4">
+      {registrazioni.length>0&&<details className="rounded-xl border bg-card p-3"><summary className="cursor-pointer text-sm font-medium">{tr("Registro delle copie tecniche · {n}", { n: registrazioni.length })}</summary><ul className="mt-3 space-y-2">{registrazioni.map(r=><li key={r.id} className="rounded border p-3 text-sm"><p className="font-medium">{r.titolo}</p><p className="mt-1 text-xs text-muted-foreground">{tr(categoriaDocumentoLabel(r.categoria))} {tr("· Intervento")} {r.data_intervento?tr("del {data_intervento}", { data_intervento: formatData(r.data_intervento) }):tr("di origine registrato")} {tr("· Copia registrata il")} {formatData(r.registrato_il.slice(0,10))}</p>{!r.disponibile&&<p className="mt-1 text-xs text-orange-900">{tr("Il documento registrato è stato rimosso o sostituito: controlla l’archivio.")}</p>}{!lista.some(m=>m.id===r.manutenzione_id)&&<p className="mt-1 text-xs text-muted-foreground">{tr("L’intervento di origine non è più nello storico operativo. Il riferimento della registrazione resta conservato.")}</p>}{onVaiDocumenti&&<Button type="button" size="sm" variant="link" className="mt-1 h-auto p-0 text-xs" onClick={onVaiDocumenti}>{tr("Vai ai documenti della macchina")}</Button>}</li>)}</ul></details>}
+      <div className="rounded-xl border bg-card px-3 py-2.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{attrezzo ? tr("Prossima manutenzione") : tr("Prossimo tagliando")}</p>
+            <p className="text-xs font-medium text-muted-foreground">{attrezzo ? tr("Prossima manutenzione") : tr("Prossimo tagliando")}</p>
             {prossimo ? (
               <>
-                <p className="mt-1 text-base font-semibold">
+                <p className="mt-0.5 text-sm font-semibold">
                   {[
                     prossimo.prossimaData ? `entro il ${formatData(prossimo.prossimaData)}` : null,
                     prossimo.prossimoContatore != null ? `a ${formatContatore(prossimo.prossimoContatore, unita)}` : null,
@@ -187,9 +187,9 @@ export function MezzoManutenzioniSection({ mezzoId, companyId, contatoreAttuale,
           )}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {lista.map((m) => (
-            <li key={m.id} className="flex items-start gap-3 rounded-xl border bg-card p-3">
+            <li key={m.id} className="flex items-center gap-3 px-3 py-1.5">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span className="text-sm font-medium">{tr(tipoManutenzioneLabel(m.tipo))}</span>

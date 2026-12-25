@@ -270,7 +270,7 @@ export function ViaggiMezzoWorkspace({
             </label>
           </div>}
           {!rangeValid && (
-            <p role="alert" className="text-sm text-amber-800 dark:text-amber-200">
+            <p role="alert" className="text-sm text-orange-800 dark:text-orange-200">
               {t("Scegli un periodo valido, al massimo 366 giorni.")}
             </p>
           )}
@@ -286,7 +286,7 @@ export function ViaggiMezzoWorkspace({
           {rangeValid && list.isError && (
             <p
               role="alert"
-              className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"
+              className="rounded-xl bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-500/10 dark:text-orange-200"
             >
               {list.error.message}{" "}
               <Button variant="outline" onClick={() => void list.refetch()}>
@@ -413,7 +413,7 @@ function ViaggioRiga({
   const audit = useViaggioStorico(companyId, v.id, history && !campo);
   const summary = riepilogoViaggio(v);
   const statoClasse = v.stato === "verificato" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-200"
-    : v.stato === "inviato" ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-200"
+    : v.stato === "inviato" ? "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900 dark:bg-orange-950/45 dark:text-orange-200"
       : "bg-muted text-muted-foreground";
   return (
     <details ref={dettaglio} className={cn("group/viaggio bg-background", !compatto && "rounded-xl border")}>

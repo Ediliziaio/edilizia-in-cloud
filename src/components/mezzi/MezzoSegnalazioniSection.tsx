@@ -101,7 +101,7 @@ export function MezzoSegnalazioniSection({ mezzoId, unita, puoModificare }: Prop
                   {s.tipo === "km" ? (
                     <Gauge className="h-4 w-4 text-slate-500" aria-hidden="true" />
                   ) : (
-                    <AlertTriangle className="h-4 w-4 text-amber-600" aria-hidden="true" />
+                    <AlertTriangle className="h-4 w-4 text-orange-600" aria-hidden="true" />
                   )}
                   <span className="text-sm font-medium">{t(tipoSegnalazioneLabel(s.tipo))}</span>
                   {s.tipo !== "km" && <Badge variant="outline" className={`text-[11px] ${st.cls}`}>{t(st.label)}</Badge>}

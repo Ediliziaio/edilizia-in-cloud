@@ -247,19 +247,19 @@ export function MezzoDocumentiSection({ mezzoId, companyId, puoModificare, targa
           )}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y overflow-hidden rounded-xl border bg-card">
           {conStato.map((d) => {
             const badge = STATO_SCADENZA_BADGE[d.stato];
             const vecchio = d.stato === "sostituito";
             return (
-              <li key={d.id} className={`flex items-start gap-3 rounded-xl border bg-card p-3 ${vecchio ? "opacity-60" : ""}`}>
-                <div className="min-w-0 flex-1">
+              <li key={d.id} className={`flex items-center gap-3 px-3 py-1.5 ${vecchio ? "opacity-60" : ""}`}>
+                <div className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1.1fr)_minmax(0,1.2fr)_minmax(0,1fr)] sm:items-center sm:gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-sm font-medium">{t(categoriaDocumentoLabel(d.categoria))}</span>
                     <Badge variant="outline" className={`px-1.5 py-0 text-[11px] ${badge.cls}`}>{t(badge.label)}</Badge>
                   </div>
-                  <p className="mt-0.5 text-sm text-foreground/80">{quando(d.stato, d.data_scadenza, oggi)}</p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className={`text-[13px] max-sm:mt-0.5 ${d.stato === "scaduto" ? "text-red-700 dark:text-red-300" : "text-foreground/80"}`}>{quando(d.stato, d.data_scadenza, oggi)}</p>
+                  <p className="truncate text-[13px] text-muted-foreground max-sm:mt-0.5 max-sm:text-xs">
                     {[d.titolo, d.ente, d.importo != null ? euro(d.importo) : null].filter(Boolean).join(" · ") || " "}
                   </p>
                 </div>

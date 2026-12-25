@@ -104,7 +104,7 @@ export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm">
           <span className="font-semibold">{formatCurrency(totaleConfermato(righe))}</span> <span className="text-muted-foreground">{t("da fatture confermate, imponibile")}</span>
-          {sospese.quante > 0 && <span className="text-amber-700 dark:text-amber-400">{" "}{t("· {importo} da confermare ({quante})", { importo: formatCurrency(sospese.importo), quante: String(sospese.quante ?? "") })}</span>}
+          {sospese.quante > 0 && <span className="text-orange-700 dark:text-orange-400">{" "}{t("· {importo} da confermare ({quante})", { importo: formatCurrency(sospese.importo), quante: String(sospese.quante ?? "") })}</span>}
         </p>
         {puoModificare && (
           <div className="flex gap-2">
@@ -113,7 +113,7 @@ export function MezzoFattureSection({ mezzoId, puoModificare, ripartoCarburante 
           </div>
         )}
       </div>
-      {righe.some(r => r.importo == null) && <p role="status" className="text-sm text-amber-700">{t("Totale incompleto: {n} associazioni con importo da attribuire.", { n: righe.filter(r => r.importo == null).length })}</p>}
+      {righe.some(r => r.importo == null) && <p role="status" className="text-sm text-orange-700">{t("Totale incompleto: {n} associazioni con importo da attribuire.", { n: righe.filter(r => r.importo == null).length })}</p>}
       {!righe.length && <p className="text-sm text-muted-foreground">{t("Nessuna fattura collegata. Si collegano da sole se la targa è scritta nelle righe, oppure a mano dalla fattura.")}</p>}
       <div className="divide-y rounded-md border">
         {righe.map((r) => {

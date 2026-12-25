@@ -30,7 +30,7 @@ export function ConsumiCarburante({ mese, fine }: { mese: string; fine: string }
               <span className="min-w-24 text-right tabular-nums">{r.media == null ? <span className="text-xs text-muted-foreground">{t("Mancano i km")}</span> : <strong>{t("{n} L/100 km", { n: numero(r.media, 1) })}</strong>}</span>
             </div>
             {r.segnali.map((s) => (
-              <p key={`${s.id}-${s.segnale}`} className="mt-0.5 flex items-start gap-1 text-xs text-amber-800 dark:text-amber-300">
+              <p key={`${s.id}-${s.segnale}`} className="mt-0.5 flex items-start gap-1 text-xs text-orange-800 dark:text-orange-300">
                 <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />{formatData(s.giorno)}: {testo[s.segnale]}
               </p>
             ))}

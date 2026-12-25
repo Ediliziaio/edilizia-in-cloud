@@ -202,7 +202,7 @@ describe("QR & Codici: chi può solo consultare", () => {
     expect(screen.getByRole("note")).toHaveTextContent("«Configurazione Ordini»");
     expect(screen.queryByRole("button", { name: /^Nuovo QR/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Modifica/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Archivia/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Archivia / })).toBeNull();
     // Copiare il link, scaricare il QR e aprirlo sono consultazione: restano.
     expect(screen.getByRole("button", { name: "Copia link QR cantiere Rossi" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Scarica QR QR cantiere Rossi" })).toBeInTheDocument();
@@ -494,7 +494,7 @@ describe("QR & Codici: la finestra del QR", () => {
     apri();
     await screen.findByText("QR cantiere Rossi");
     expect(screen.getByRole("textbox", { name: "Cerca tra i QR" })).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Filtra per stato" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Filtra per stato" })).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Filtra per tipo" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Nuovo QR" }));
@@ -702,7 +702,7 @@ describe("QR & Codici: telefono", () => {
     expect(scheda.getByRole("button", { name: "Copia link QR cantiere Rossi" })).toBeInTheDocument();
     // L'ultima scansione resta solo nella tabella larga.
     const celle = riga.querySelectorAll("td");
-    expect(celle[5]).toHaveClass("hidden", "md:table-cell");
+    expect(celle[5]).toHaveClass("hidden", "lg:table-cell");
   });
 
   it("i badge dicono chi può aprire il QR", async () => {

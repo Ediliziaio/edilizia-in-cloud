@@ -58,9 +58,9 @@ export function MezziSenzaVoceListino({ companyId, puoModificare }: { companyId:
       <DialogTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="h-8 gap-1.5 px-2.5 text-xs max-sm:h-9"
           title={tr("nei rendiconti nascono a prezzo zero")}>
-          <Tag className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" />
-          {tr("Senza prezzo")}
-          <span className="font-semibold tabular-nums text-amber-700">{mezzi.length}</span>
+          <Tag className="h-3.5 w-3.5 text-orange-600" aria-hidden="true" />
+          <span className="max-sm:sr-only">{tr("Senza prezzo")}</span>
+          <span className="font-semibold tabular-nums text-orange-700">{mezzi.length}</span>
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">

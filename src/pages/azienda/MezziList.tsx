@@ -13,7 +13,7 @@
  * sono, elenco), riquadri che contano e filtrano, gruppi che si aprono e si
  * chiudono (i piccoli affiancati), e su ogni mezzo i documenti che mancano.
  */
-import { TENDINA_STATO_BARRA, BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, type VoceAltre } from "@/components/orders/TestataScheda";
 import { BarraElenco, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { OperationalSummary, OperationalSummaryMetric } from "@/components/shared/OperationalSummary";
@@ -24,13 +24,12 @@ import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { BarraScorrimentoOrizzontale } from "@/components/common/BarraScorrimentoOrizzontale";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle, ChevronRight, ClipboardCheck, HardHat, Loader2, MapPin, QrCode, Search, Settings2,
+  AlertTriangle, ChevronRight, ClipboardCheck, Euro, FileWarning, HardHat, LayoutGrid, List, Loader2, MapPin, OctagonAlert, QrCode, Search, Settings2,
   Receipt, Route, Truck, UserRound, Warehouse, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMeseSenzaFile } from "@/hooks/usePedaggi";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -51,6 +50,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { MezzoFormDialog } from "@/components/mezzi/MezzoFormDialog";
 import { MezziSenzaVoceListino } from "@/components/mezzi/MezziSenzaVoceListino";
 import { IconaMezzo } from "@/components/mezzi/IconaMezzo";
+import { LinguetteFiltro } from "@/components/mezzi/LinguetteFiltro";
 import { ScansionaMezzoButton } from "@/components/mezzi/ScansionaMezzo";
 import { EtichetteQrDialog } from "@/components/mezzi/EtichetteQrDialog";
 import { CategorieAttrezziDialog } from "@/components/mezzi/CategorieAttrezziDialog";
@@ -66,7 +66,7 @@ const TUTTI = "__tutti__";
 const SENZA = "__senza__";
 const PALLINO: Record<string, string> = {
   scaduto: "bg-red-500",
-  in_scadenza: "bg-amber-400",
+  in_scadenza: "bg-orange-400",
   valido: "bg-emerald-500",
 };
 /** Oltre questi giorni senza una lettura del QR, l'attrezzo si segnala come «non visto». */
@@ -77,6 +77,7 @@ const classeMezzo = (m: Pick<MezzoConAssegnazione, "classe" | "tipo">): MezzoCla
 /** Come raggruppare: elenco, per tipo o categoria, oppure per posto. */
 type Raggruppa = "tipo" | "dove" | "elenco";
 type FiltroRiquadro = "cantieri" | "documenti" | "fermi" | "non_visti";
+const ICONA_VISTA: Record<Raggruppa, LucideIcon> = { elenco: List, tipo: LayoutGrid, dove: MapPin };
 const ICONA_POSTO: Record<TipoPosto, LucideIcon> = { cantiere: HardHat, luogo: MapPin, mezzo: Truck, persona: UserRound, magazzino: Warehouse };
 /** Dentro un gruppo le righe: una sotto l'altra se il gruppo è piccolo, a griglia se è grande. */
 const RIGHE_COLONNA = "divide-y divide-slate-100";
@@ -87,13 +88,18 @@ const TITOLO_TIPO: Partial<Record<MezzoTipo, string>> = {
   macchina_movimento_terra: "Escavatori e movimento terra", sollevamento: "Gru, piattaforme e sollevatori",
   rimorchio: "Rimorchi", altro: "Altri mezzi",
 };
+/** Gli stessi, corti: stanno nelle linguette del filtro. */
+const NOME_CORTO: Partial<Record<MezzoTipo, string>> = {
+  furgone: "Furgoni", autocarro: "Autocarri", autovettura: "Auto", macchina_movimento_terra: "Escavatori",
+  sollevamento: "Gru e piattaforme", rimorchio: "Rimorchi", altro: "Altri mezzi",
+};
 const conta = (classe: MezzoClasse, n: number) =>
   classe === "attrezzatura" ? (n === 1 ? "1 attrezzatura" : `${n} attrezzature`) : (n === 1 ? "1 mezzo" : `${n} mezzi`);
 const daSistemareTesto = (n: number) => (n > 0 ? `${n} da sistemare` : null);
 const suiCantieriTesto = (n: number) => (n > 0 ? `${n} sui cantieri` : null);
 
 const euroTondi = (n: number) =>
-  n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  n.toLocaleString("it-IT", { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: true });
 
 /** Scheda di Manodopera e Mezzi: titolo e schede li dà la pagina, i pulsanti salgono in testata. */
 export default function MezziList() {
@@ -273,23 +279,34 @@ export default function MezziList() {
     letti: diQuesti.some((m) => ultimeViste?.has(m.id)),
   };
 
-  // Il parco in due numeri: quanto vale (acquisti segnati) e quanto costa in un anno (stima).
-  const parco = useMemo(() => {
-    if (!diQuesti.length) return null;
+  // Il parco in due numeri: quanto vale (acquisti segnati) e quanto costa in un anno (stima), anche riga per riga.
+  const costoPer = useMemo(() => {
     const oggi = oggiIso();
-    let valore = 0;
-    let costoAnno = 0;
-    for (const m of diQuesti) {
-      valore += Number(m.valore_acquisto ?? 0);
-      costoAnno += costoAnnuoMezzo(
-        m,
-        (costiParco?.documenti ?? []).filter((d) => d.mezzo_id === m.id),
-        (costiParco?.manutenzioni ?? []).filter((x) => x.mezzo_id === m.id),
-        oggi,
-      ).totale;
-    }
-    return { valore, costoAnno };
+    return new Map(diQuesti.map((m) => [m.id, costoAnnuoMezzo(
+      m,
+      (costiParco?.documenti ?? []).filter((d) => d.mezzo_id === m.id),
+      (costiParco?.manutenzioni ?? []).filter((x) => x.mezzo_id === m.id),
+      oggi,
+    ).totale]));
   }, [diQuesti, costiParco]);
+  const parco = useMemo(() => !diQuesti.length ? null : {
+    valore: diQuesti.reduce((s, m) => s + Number(m.valore_acquisto ?? 0), 0),
+    costoAnno: [...costoPer.values()].reduce((s, c) => s + c, 0),
+  }, [diQuesti, costoPer]);
+  const vedeCosti = perms.isAdmin || !!perms.canViewCosts;
+
+  // I tipi (o le categorie) che ci sono davvero, col conteggio: si sceglie senza aprire una tendina.
+  const icona = (tipo: string) => <IconaMezzo tipo={tipo} className="size-3.5" />;
+  const senzaCategoria = diQuesti.filter((m) => !m.categoria_id || !nomeCategoria.has(m.categoria_id)).length;
+  const linguette = [
+    { id: TUTTI, nome: vista === "mezzo" ? tr("Tutti") : tr("Tutte"), quanti: diQuesti.length },
+    ...(vista === "mezzo"
+      ? TIPI_VEICOLO.map((x) => ({ id: x.value as string, nome: tr(NOME_CORTO[x.value] ?? x.label), icona: icona(x.value), quanti: diQuesti.filter((m) => m.tipo === x.value).length }))
+      : [
+        ...categorieAttrezzi.map((c) => ({ id: c.id, nome: c.nome, quanti: diQuesti.filter((m) => m.categoria_id === c.id).length })),
+        { id: SENZA, nome: tr("Senza categoria"), quanti: senzaCategoria },
+      ]).filter((x) => x.quanti > 0 || x.id === filtro),
+  ];
 
   const nomeNuovo = vista === "attrezzatura" ? "Nuova attrezzatura" : "Nuovo mezzo";
   const apriNuovo = () => setNuovo({ codice: null });
@@ -324,7 +341,7 @@ export default function MezziList() {
     {!stretto && vedePedaggi && (
       <Button size="sm" variant="outline" className={BOTTONE_SECONDARIO} onClick={apriPedaggi} title={avvisoPedaggi}>
         <Receipt aria-hidden="true" />{tr("Pedaggi Telepass")}
-        {mancaPedaggi && <span className="size-2 rounded-full bg-amber-500" role="img" aria-label={avvisoPedaggi} />}
+        {mancaPedaggi && <span className="size-2 rounded-full bg-orange-500" role="img" aria-label={avvisoPedaggi} />}
       </Button>
     )}
     {!stretto && puoModificare && diQuesti.length > 0 && (
@@ -346,8 +363,9 @@ export default function MezziList() {
   // Come raggrupparli: nella barra dei filtri, a destra come le viste delle altre pagine.
   const nomeVista = (v: Raggruppa) => v === "tipo" ? (vista === "attrezzatura" && !telefono ? tr("Per categoria") : tr("Per tipo")) : v === "dove" ? tr("Dove sono") : tr("Elenco");
   const sceltaVista = (
-    <VisteElenco label={tr("Vista")} valore={per} onCambia={cambiaPer} className="max-sm:order-first max-sm:[&>button]:h-8"
-      viste={visteRaggruppa.map((v) => ({ id: v, nome: nomeVista(v), aria: nomeVista(v) }))} />
+    <VisteElenco label={tr("Vista")} valore={per} onCambia={cambiaPer} className="max-sm:ml-auto"
+      // Da telefono bastano le icone: le viste stanno sulla riga degli avvisi, non su una loro.
+      viste={visteRaggruppa.map((v) => ({ id: v, nome: nomeVista(v), aria: nomeVista(v), icona: telefono ? ICONA_VISTA[v] : undefined }))} />
   );
 
   const nDaControllare = daControllare.length + guasti.length;
@@ -371,11 +389,11 @@ export default function MezziList() {
               {(vista === "mezzo"
                 ? [
                     { chiave: "documenti" as const, testo: `${numeri.documenti} ${numeri.documenti === 1 ? "documento" : "documenti"} da sistemare`, n: numeri.documenti, tono: "text-red-700 dark:text-red-300" },
-                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
+                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "fermo" : "fermi"}`, n: numeri.fermi, tono: "text-orange-700 dark:text-orange-300" },
                   ]
                 : [
-                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-amber-700 dark:text-amber-300" },
-                    { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-amber-700 dark:text-amber-300" },
+                    { chiave: "fermi" as const, testo: `${numeri.fermi} ${numeri.fermi === 1 ? "ferma" : "ferme"}`, n: numeri.fermi, tono: "text-orange-700 dark:text-orange-300" },
+                    { chiave: "non_visti" as const, testo: `${numeri.nonVisti} non ${numeri.nonVisti === 1 ? "vista" : "viste"}`, n: numeri.nonVisti, tono: "text-orange-700 dark:text-orange-300" },
                   ]).map((v, i) => (
                 <Fragment key={v.chiave}>
                   {i > 0 && <span aria-hidden="true">·</span>}
@@ -394,9 +412,10 @@ export default function MezziList() {
             label={tr("Totale")}
             value={diQuesti.length}
             hint={[
-              parco && parco.costoAnno > 0 ? `circa ${euroTondi(parco.costoAnno)} l'anno` : null,
+              vedeCosti && parco && parco.costoAnno > 0 ? `circa ${euroTondi(parco.costoAnno)} l'anno` : null,
               parco && parco.valore > 0 ? `valore ${euroTondi(parco.valore)}` : null,
             ].filter(Boolean).join(" · ") || undefined}
+            icon={vista === "mezzo" ? Truck : Wrench}
             isLoading={isLoading}
             active={filtroRiquadro === null}
             onClick={() => setFiltroRiquadro(null)}
@@ -406,6 +425,7 @@ export default function MezziList() {
             value={numeri.cantieri}
             hint={numeri.commesse > 0 ? (numeri.commesse === 1 ? tr("su 1 commessa") : tr("su {commesse} commesse", { commesse: String(numeri.commesse ?? "") })) : tr("nessuno al lavoro")}
             isLoading={isLoading}
+            icon={HardHat}
             active={filtroRiquadro === "cantieri"}
             onClick={() => alterna("cantieri")}
           />
@@ -416,6 +436,7 @@ export default function MezziList() {
               hint={numeri.documenti > 0 ? tr("scaduti, in scadenza o mancanti") : tr("tutti in regola")}
               tone="orange"
               isLoading={isLoading}
+              icon={FileWarning}
               active={filtroRiquadro === "documenti"}
               onClick={() => alterna("documenti")}
             />
@@ -426,6 +447,7 @@ export default function MezziList() {
               hint={numeri.letti ? tr("da più di {GIORNI_NON_VISTO} giorni", { GIORNI_NON_VISTO: String(GIORNI_NON_VISTO ?? "") }) : tr("si contano con le etichette QR")}
               tone="orange"
               isLoading={isLoading}
+              icon={QrCode}
               active={filtroRiquadro === "non_visti"}
               onClick={() => alterna("non_visti")}
             />
@@ -436,16 +458,25 @@ export default function MezziList() {
             hint={numeri.fermi > 0 ? tr("in officina, fuori servizio o con un guasto") : (vista === "mezzo" ? tr("tutti in servizio") : tr("tutte in servizio"))}
             tone="orange"
             isLoading={isLoading}
+            icon={OctagonAlert}
             active={filtroRiquadro === "fermi"}
             onClick={() => alterna("fermi")}
           />
+          {vedeCosti && parco && parco.costoAnno > 0 && (
+            <OperationalSummaryMetric label={tr("Costo l'anno")} value={euroTondi(parco.costoAnno)} icon={Euro} isLoading={isLoading}
+              hint={tr("Stima: assicurazione, bollo, rate e manutenzioni degli ultimi 12 mesi")} className="max-lg:hidden" />
+          )}
         </OperationalSummary>
       )}
 
       {/* Con pochi elementi si vedono tutti: ricerca e filtro servono da sei in su. */}
       {diQuesti.length > 0 && (
         <BarraElenco label={vista === "attrezzatura" ? tr("Cerca attrezzature") : tr("Cerca mezzi")} classeFiltri="max-sm:flex-wrap"
-          destra={<><div ref={setPostoColonne} className="empty:hidden" />{sceltaVista}</>}>
+          destra={<><div ref={setPostoColonne} className="empty:hidden" />{!telefono && sceltaVista}</>}
+          sotto={!isMobile && diQuesti.length > 5 && linguette.length > 2 && (
+            <LinguetteFiltro className="mt-2" label={vista === "attrezzatura" ? tr("Filtra per categoria") : tr("Filtra per tipo")}
+              voci={linguette} scelta={filtro} onScegli={setFiltro} />
+          )}>
           {diQuesti.length > 5 && <>
           <div className={cn(RICERCA_ELENCO, "max-sm:basis-full")}>
             <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -457,30 +488,8 @@ export default function MezziList() {
               aria-label={vista === "attrezzatura" ? tr("Cerca attrezzature") : tr("Cerca mezzi")}
             />
           </div>
-          {/* Da telefono il filtro per tipo lo fanno già i gruppi: una riga in meno. Il bottone delle
-              categorie resta da tablet in su (sotto i 768px il filtro non c'è, il bottone sì). */}
+          {/* Il bottone delle categorie resta da tablet in su; il filtro è nelle linguette qui sotto. */}
           <div className="flex gap-2 empty:hidden max-sm:hidden">
-            {!isMobile && (
-              <Select value={filtro} onValueChange={setFiltro}>
-                <SelectTrigger className={TENDINA_STATO_BARRA} aria-label={vista === "attrezzatura" ? tr("Filtra per categoria") : tr("Filtra per tipo")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {vista === "attrezzatura" ? (
-                    <>
-                      <SelectItem value={TUTTI}>{tr("Tutte le categorie")}</SelectItem>
-                      {categorieAttrezzi.map((c) => <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>)}
-                      <SelectItem value={SENZA}>{tr("Senza categoria")}</SelectItem>
-                    </>
-                  ) : (
-                    <>
-                      <SelectItem value={TUTTI}>{tr("Tutti i tipi")}</SelectItem>
-                      {TIPI_VEICOLO.map((t) => <SelectItem key={t.value} value={t.value}>{tr(t.label)}</SelectItem>)}
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
-            )}
             {vista === "attrezzatura" && puoModificare && (
               <Button variant="outline" size="icon" className="h-8 w-8 shrink-0 max-sm:hidden" onClick={() => setGestisciCategorie(true)} aria-label={tr("Gestisci le categorie")} title={tr("Gestisci le categorie")}>
                 <Settings2 className="h-4 w-4" />
@@ -493,9 +502,9 @@ export default function MezziList() {
             <Popover key={vista}>
               <PopoverTrigger asChild>
                 <Button variant="outline" size="sm" className={cn(BOTTONE_SECONDARIO, "max-sm:h-9")}>
-                  <AlertTriangle className="text-amber-600" aria-hidden="true" />
+                  <AlertTriangle className="text-orange-600" aria-hidden="true" />
                   {tr("Da controllare")}
-                  <span className="font-semibold tabular-nums text-amber-700">{nDaControllare}</span>
+                  <span className="font-semibold tabular-nums text-orange-700">{nDaControllare}</span>
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="max-h-[60vh] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto p-2">
@@ -547,6 +556,7 @@ export default function MezziList() {
             <MezziSenzaVoceListino companyId={companyId}
               puoModificare={!!perms.canEditOrders && !!perms.canViewOrderAmounts && !perms.solaLettura} />
           )}
+          {telefono && sceltaVista}
         </BarraElenco>
       )}
 
@@ -611,6 +621,8 @@ export default function MezziList() {
           disponibilita={disponibilita}
           nomeCategoria={nomeCategoria}
           ultimeViste={ultimeViste}
+          copertine={copertine}
+          costoPer={vedeCosti ? costoPer : undefined}
           postoColonne={postoColonne}
         />
       ) : per === "dove" ? (
@@ -699,11 +711,14 @@ export default function MezziList() {
         <EtichetteQrDialog
           open={etichette}
           onOpenChange={setEtichette}
-          voci={filtrati.map((m) => ({
+          // Tutti quelli dell'elenco, da cercare lì; già spuntati solo quelli di un filtro in corso.
+          preselezionati={filtrati.length < diQuesti.length ? filtrati.map((m) => m.id) : []}
+          voci={diQuesti.map((m) => ({
             id: m.id,
             codice: m.codice ?? null,
             nome: m.nome,
             sotto: m.targa ?? (m.categoria_id ? nomeCategoria.get(m.categoria_id) : null) ?? null,
+            gruppo: vista === "mezzo" ? tr(NOME_CORTO[m.tipo] ?? "Altri mezzi") : (m.categoria_id ? nomeCategoria.get(m.categoria_id) : null) ?? tr("Senza categoria"),
           }))}
           classe={vista}
           companyId={companyId}
@@ -737,6 +752,35 @@ function dovePerElenco(m: MezzoConAssegnazione, d: MezzoDisponibilita | undefine
   }
   const posto = doveSiTrova(m, libero);
   return posto.etichetta;
+}
+
+/** «Assicurazione · passata il 05/12/2026»: se manca spazio si accorcia il nome, mai la data. */
+function ScadenzaCorta({ scadenza }: { scadenza: MezzoScadenza }) {
+  const intera = descriviScadenza(scadenza);
+  const taglio = intera.lastIndexOf(" · ");
+  if (taglio < 0) return <span className="truncate" title={intera}>{intera}</span>;
+  return (
+    <span className="flex min-w-0" title={intera}>
+      <span className="truncate">{intera.slice(0, taglio)}</span>
+      <span className="shrink-0 whitespace-pre">{intera.slice(taglio).replace("scadenza passata il", "passata il")}</span>
+    </span>
+  );
+}
+
+/** Una cella sola: l'icona dice se è in cantiere, con una persona, su un furgone o fermo in sede. */
+function DoveEChi({ mezzo: m, disponibilita, libero }: { mezzo: MezzoConAssegnazione; disponibilita: MezzoDisponibilita | undefined; libero: string }) {
+  const t = useT();
+  const aQuantita = m.gestione === "quantita";
+  const tipo: TipoPosto = aQuantita ? ((disponibilita?.in_uso ?? 0) > 0 ? "cantiere" : "magazzino") : doveSiTrova(m, libero).tipo;
+  const Icona = ICONA_POSTO[tipo];
+  const dove = dovePerElenco(m, disponibilita, libero, t);
+  const persona = !aQuantita && tipo !== "persona" ? m.assegnato_persona : null;
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5", tipo === "magazzino" && "text-muted-foreground")} title={[dove, persona].filter(Boolean).join(" · ")}>
+      <Icona className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="min-w-0 truncate">{dove}{persona && <span className="text-muted-foreground"> · {persona}</span>}</span>
+    </span>
+  );
 }
 
 function RigaMezzo({
@@ -798,7 +842,7 @@ function RigaMezzo({
     ? Math.min(100, Math.round((disponibilita.in_uso / disponibilita.quantita_totale) * 100))
     : null;
   const mancano = mancanze ?? [];
-  // Il pallino dice lo stato peggiore: guasto o scaduto in rosso, in scadenza o documenti mancanti in giallo.
+  // Il pallino dice lo stato peggiore: guasto o scaduto in rosso, in scadenza o documenti mancanti in arancio.
   const pallino = nGuasti > 0 || peggiore === "scaduto" ? "scaduto"
     : peggiore === "in_scadenza" || mancano.length > 0 ? "in_scadenza"
     : peggiore;
@@ -843,15 +887,15 @@ function RigaMezzo({
           )}
           {urgente && (
             // Sul telefono un solo avviso per riga, il più grave: il resto è nella scheda.
-            <span className={`mt-0.5 block truncate text-xs font-medium ${peggiore === "scaduto" ? "text-red-700" : "text-amber-700"} ${nGuasti > 0 ? "max-sm:hidden" : ""}`}>
+            <span className={`mt-0.5 block truncate text-xs font-medium ${peggiore === "scaduto" ? "text-red-700" : "text-orange-700"} ${nGuasti > 0 ? "max-sm:hidden" : ""}`}>
               {descriviScadenza(urgente)}
             </span>
           )}
           {mancano.length > 0 && (
-            <span className={`mt-0.5 block truncate text-xs font-medium text-amber-700 ${nGuasti > 0 || urgente ? "max-sm:hidden" : ""}`} title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
+            <span className={`mt-0.5 block truncate text-xs font-medium text-orange-700 ${nGuasti > 0 || urgente ? "max-sm:hidden" : ""}`} title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
           )}
           {giorniNonVisto > GIORNI_NON_VISTO && (
-            <span className="mt-0.5 block truncate text-xs font-medium text-amber-700 dark:text-amber-300">{t("Non visto da {giorniNonVisto} giorni", { giorniNonVisto: String(giorniNonVisto ?? "") })}</span>
+            <span className="mt-0.5 block truncate text-xs font-medium text-orange-700 dark:text-orange-300">{t("Non visto da {giorniNonVisto} giorni", { giorniNonVisto: String(giorniNonVisto ?? "") })}</span>
           )}
         </span>
         {pallino && (
@@ -877,7 +921,7 @@ function RigaMezzo({
  * trova, lo stato, la scadenza da guardare e i documenti che mancano.
  */
 function ElencoMezzi({
-  righe, classe, libero, perMezzo, guastiPerMezzo, mancanzePer, disponibilita, nomeCategoria, ultimeViste, postoColonne,
+  righe, classe, libero, perMezzo, guastiPerMezzo, mancanzePer, disponibilita, nomeCategoria, ultimeViste, copertine, costoPer, postoColonne,
 }: {
   righe: MezzoConAssegnazione[];
   classe: MezzoClasse;
@@ -888,6 +932,9 @@ function ElencoMezzi({
   disponibilita: Map<string, MezzoDisponibilita> | undefined;
   nomeCategoria: Map<string, string>;
   ultimeViste: Map<string, string> | undefined;
+  copertine: Map<string, string> | undefined;
+  /** Quanto costa ognuno in un anno (stima): manca per chi non vede i costi. */
+  costoPer: Map<string, number> | undefined;
   postoColonne: HTMLElement | null;
 }) {
   const t = useT();
@@ -900,22 +947,25 @@ function ElencoMezzi({
   const colonneMezzi = useTabellaAScelta<MezzoConAssegnazione>(attrezzi ? "attrezzature" : "mezzi", [
     { chiave: "nome", titolo: attrezzi ? t("Attrezzatura") : t("Mezzo"), prima: true, valore: (m) => m.nome },
     { chiave: "targa", titolo: attrezzi ? t("Codice") : t("Targa"), valore: (m) => (attrezzi ? m.codice : m.targa) || null },
-    { chiave: "tipo", titolo: attrezzi ? t("Categoria") : t("Tipo"),
-      valore: (m) => (attrezzi ? (m.categoria_id ? nomeCategoria.get(m.categoria_id) ?? null : null) : t(tipoMezzoLabel(m.tipo))) },
-    { chiave: "dove", titolo: t("Dove"), valore: (m) => dovePerElenco(m, disponibilita?.get(m.id), libero, t) },
-    { chiave: "assegnato", titolo: t("Assegnato a"), valore: (m) => m.assegnato_persona || null },
+    { chiave: "dove", titolo: t("Dove e chi"), valore: (m) => dovePerElenco(m, disponibilita?.get(m.id), libero, t) },
     { chiave: "stato", titolo: t("Stato"), valore: (m) => t(statoMezzo(m.stato).label) },
     { chiave: "scadenza", titolo: t("Scadenza da guardare"), valore: (m) => scadenzaDaMostrare(perMezzo.get(m.id) ?? [])?.data_scadenza ?? null },
+    ...(costoPer ? [{ chiave: "costo", titolo: t("Costo l'anno"), destra: true, spenta: attrezzi, aiuto: t("Stima: assicurazione, bollo, rate e manutenzioni degli ultimi 12 mesi"),
+      valore: (m: MezzoConAssegnazione) => costoPer.get(m.id) || null }] : []),
     { chiave: "documenti", titolo: attrezzi ? t("Ultima lettura QR") : t("Documenti"),
       valore: (m) => (attrezzi ? ultimeViste?.get(m.id) ?? null : mancanzePer.get(m.id)?.length ?? null) },
+    { chiave: "tipo", titolo: attrezzi ? t("Categoria") : t("Tipo"),
+      valore: (m) => (attrezzi ? (m.categoria_id ? nomeCategoria.get(m.categoria_id) ?? null : null) : t(tipoMezzoLabel(m.tipo))) },
     { chiave: "contatore", titolo: attrezzi ? t("Quantità / ore") : t("Km / ore"), destra: true,
       valore: (m) => (m.gestione === "quantita" ? m.quantita_totale ?? null : m.contatore ?? null) },
+    // Chi lo ha si legge già in «Dove e chi»: questa serve a chi vuole ordinare per persona.
+    { chiave: "assegnato", titolo: t("Assegnato a"), spenta: true, valore: (m) => m.assegnato_persona || null },
     { chiave: "marca", titolo: t("Marca"), valore: (m) => m.marca || null },
     { chiave: "modello", titolo: t("Modello"), valore: (m) => m.modello || null },
     ...(attrezzi ? [{ chiave: "matricola", titolo: t("Matricola"), valore: (m: MezzoConAssegnazione) => m.matricola || null }] : []),
   ]);
   return (
-    <div className="min-w-0 overflow-hidden rounded-2xl border bg-white shadow-sm">
+    <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
       {postoColonne && createPortal(<SceltaColonne colonne={colonneMezzi.scelta} compatto />, postoColonne)}
       <BarraScorrimentoOrizzontale contenitore={tabella} className="mx-3" />
       <Table wrapperRef={setTabella} className="whitespace-nowrap [&_td]:px-3 [&_td]:py-1.5 [&_th]:px-3">
@@ -935,8 +985,13 @@ function ElencoMezzi({
               <TableRow key={m.id} className="cursor-pointer" onClick={() => navigate(`/azienda/mezzi/${m.id}`)}>
                 {colonneMezzi.celle({
                   nome: (
-                <TableCell className="max-w-[240px]">
-                  <div className="flex items-center gap-1.5">
+                <TableCell className="max-w-[260px]">
+                  <div className="flex items-center gap-2">
+                  {m.foto_path && copertine?.get(m.foto_path)
+                    ? <img src={copertine.get(m.foto_path)} alt="" loading="lazy" className="size-7 shrink-0 rounded-md border object-cover" />
+                    : <span title={attrezzi ? undefined : t(tipoMezzoLabel(m.tipo))} className="grid size-7 shrink-0 place-items-center rounded-md bg-muted text-[color:var(--blu)] dark:text-slate-200">
+                        <IconaMezzo tipo={m.tipo} className="size-4" />
+                      </span>}
                   <Link to={`/azienda/mezzi/${m.id}`} onClick={(e) => e.stopPropagation()} className="tap-compact min-w-0 truncate font-medium text-slate-900 hover:text-orange-700">
                     {m.nome}
                   </Link>
@@ -957,7 +1012,7 @@ function ElencoMezzi({
                 </TableCell>
                   ),
                   dove: (
-                <TableCell className="max-w-[220px] truncate text-sm text-slate-600 dark:text-muted-foreground">{dovePerElenco(m, disponibilita?.get(m.id), libero, t)}</TableCell>
+                <TableCell className="max-w-[260px] text-[13px]"><DoveEChi mezzo={m} disponibilita={disponibilita?.get(m.id)} libero={libero} /></TableCell>
                   ),
                   assegnato: (
                 <TableCell>{m.assegnato_persona || "—"}</TableCell>
@@ -971,23 +1026,28 @@ function ElencoMezzi({
                 </TableCell>
                   ),
                   scadenza: (
-                <TableCell className="max-w-[340px] text-sm">
+                <TableCell className="max-w-[270px] text-[13px]">
                   {scadenza ? (
-                    <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700 dark:text-red-300" : scadenza.stato === "in_scadenza" ? "text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-muted-foreground")}>
+                    <span className={cn("flex min-w-0 items-center gap-1.5", scadenza.stato === "scaduto" ? "text-red-700 dark:text-red-300" : scadenza.stato === "in_scadenza" ? "text-orange-700 dark:text-orange-300" : "text-slate-600 dark:text-muted-foreground")}>
                       <span className={`h-2 w-2 shrink-0 rounded-full ${PALLINO[scadenza.stato]}`} aria-hidden="true" />
-                      <span className="truncate">{descriviScadenza(scadenza)}</span>
+                      <ScadenzaCorta scadenza={scadenza} />
                     </span>
-                  ) : <span className="text-muted-foreground">—</span>}
+                  ) : <span className="text-muted-foreground">{t("Nessuna")}</span>}
+                </TableCell>
+                  ),
+                  costo: (
+                <TableCell className="text-right text-[13px] tabular-nums">
+                  {costoPer?.get(m.id) ? euroTondi(costoPer.get(m.id)!) : <span className="text-muted-foreground">{t("Da segnare")}</span>}
                 </TableCell>
                   ),
                   documenti: (
-                <TableCell className="max-w-[220px] text-sm">
+                <TableCell className="max-w-[200px] text-[13px]">
                   {attrezzi ? (
                     lettura
-                      ? <span className={giorniLettura != null && giorniLettura > GIORNI_NON_VISTO ? "font-medium text-amber-700 dark:text-amber-300" : "text-slate-600 dark:text-muted-foreground"}>{formatData(giornoItaliano(lettura))}</span>
-                      : <span className="text-muted-foreground">—</span>
+                      ? <span className={giorniLettura != null && giorniLettura > GIORNI_NON_VISTO ? "font-medium text-orange-700 dark:text-orange-300" : "text-slate-600 dark:text-muted-foreground"}>{formatData(giornoItaliano(lettura))}</span>
+                      : <span className="text-muted-foreground">{t("Mai letto")}</span>
                   ) : mancano && mancano.length > 0
-                    ? <span className="block truncate font-medium text-amber-700 dark:text-amber-300" title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
+                    ? <span className="block truncate font-medium text-orange-700 dark:text-orange-300" title={testoMancanze(mancano)}>{testoMancanze(mancano)}</span>
                     : richiesti && mancano ? <span className="text-emerald-700 dark:text-emerald-300" title={t("Ci sono tutti i documenti richiesti")}>{t("Completi")}</span>
                     : <span className="text-muted-foreground">—</span>}
                 </TableCell>
