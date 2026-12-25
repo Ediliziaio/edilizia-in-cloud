@@ -1,4 +1,5 @@
 /** La classifica degli operatori: una riga ciascuno, ordinata come si sceglie, col totale del team sui totali. */
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { Fragment, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Users } from "lucide-react";
 import { Attesa, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
@@ -29,8 +30,6 @@ const ORDINI: { id: Ordine; nome: string; minoreEMeglio?: boolean }[] = [
   { id: "pct_lead_lavorati", nome: "Contatti chiamati" },
 ];
 
-/** Sotto questo numero di casi la cifra si legge ma non si colora: 1 su 1 non è «ottimo». */
-const CASI_MINIMI = 5;
 const COLORE = { buono: "font-semibold text-emerald-700 dark:text-emerald-400", medio: "font-semibold text-orange-700 dark:text-orange-300", scarso: "font-semibold text-red-700 dark:text-red-400" } as const;
 
 /** Un numero col suo giudizio. Senza dato, o con pochi casi, resta del colore del testo. */

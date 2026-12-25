@@ -9,7 +9,11 @@ import { buildVendorOperationalDiagnosis, type VendorIntegrationHealth } from "@
 /** Dove si rimedia; il resto si sistema dalle trattative. */
 const DOVE: Record<string, string> = { "close-appointment-outcomes": "/calendario", "reduce-no-show": "/calendario", "check-assignment": "/contatti" };
 
-export function VendorOperationalDiagnosis({ kpi, integration, isLoading }: { kpi: VendorKPI | null; integration: VendorIntegrationHealth | null; isLoading: boolean }) {
+export function VendorOperationalDiagnosis({ kpi, integration, isLoading, trattativeLette }: {
+  kpi: VendorKPI | null; integration: VendorIntegrationHealth | null; isLoading: boolean;
+  /** Senza le trattative aperte non si sa se ci sono azioni scadute: non si dice che va tutto bene. */
+  trattativeLette: boolean;
+}) {
   const t = useT();
   const prefisso = useMarketingRoutePrefix();
   const dove = (chiave: string) => chiave !== "fix-crm-assignment" ? DOVE[chiave] ?? "/opportunita"
@@ -21,5 +25,5 @@ export function VendorOperationalDiagnosis({ kpi, integration, isLoading }: { kp
     dettaglio: a.detail.map((d) => t(d, a.valori)).join(" · "),
     url: prefisso + dove(a.key),
   }));
-  return <Pannello icona={ListChecks} titolo={t("Da fare adesso")} tinta="oro"><DaGuardare voci={voci} attesa={isLoading} /></Pannello>;
+  return <Pannello icona={ListChecks} titolo={t("Da fare adesso")} tinta="oro"><DaGuardare voci={voci} attesa={isLoading} vuoto={trattativeLette ? undefined : t("Niente dai numeri del periodo; le azioni scadute non si vedono da qui.")} /></Pannello>;
 }

@@ -1,3 +1,4 @@
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { useMemo, type ReactNode } from "react";
 import { Users } from "lucide-react";
 import { Attesa, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
@@ -17,9 +18,6 @@ const COLORE: Record<Semaforo, string> = {
   medio: "font-semibold text-orange-700 dark:text-orange-300",
   critico: "font-semibold text-red-700 dark:text-red-400",
 };
-/** Sotto questo numero di casi la cifra si legge ma non si colora. */
-const CASI_MINIMI = 5;
-
 const euro = (v: number | null | undefined) => importoReport(v == null ? null : Math.round(v) * 100);
 
 /** Un numero col giudizio delle soglie comuni; «—» quando non c'è. */

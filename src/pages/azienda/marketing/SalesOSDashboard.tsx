@@ -24,7 +24,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { usePipelines } from "@/hooks/useOpportunitiesData";
 import { Attesa, AvvisoDati, BarreConfronto, DaGuardare, DatoNonLetto, NumeroChiave, Pannello, Vuoto, type RigaDaGuardare } from "@/components/dashboard/PezziCruscotti";
 import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
-import { SceltaPeriodoReport, TABELLA_REPORT } from "@/components/reporting/PezziReport";
+import { CosaConta, SceltaPeriodoReport, TABELLA_REPORT } from "@/components/reporting/PezziReport";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -273,6 +273,7 @@ function SalesFocusPanel({ companyId, range, pipelineId, aperte, conPunteggio, u
           nota={!velocity ? undefined : velocity.sales_velocity != null ? t("una vendita in {n} giorni", { n: velocity.avg_cycle_days?.toLocaleString(intlCampo()) ?? "—" }) : onAllarga ? t("guarda gli ultimi 12 mesi") : t("nessuna vendita chiusa")}
           onClick={velocity && velocity.sales_velocity == null ? onAllarga : undefined} />
       </FasciaNumeri>
+      <CosaConta voci={["firmato"]} />
       <div className="grid items-start gap-4 lg:grid-cols-2 max-sm:gap-3">
         <Pannello icona={ListChecks} titolo={t("Cosa fare adesso")} tinta="oro">
           {actions.length === 0 && qualcosaNonArrivato

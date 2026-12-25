@@ -1,6 +1,6 @@
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
-import { Piattaforma, TABELLA_REPORT, numeroReport, percentoReport, useDurata } from "@/components/reporting/PezziReport";
+import { CosaConta, Piattaforma, TABELLA_REPORT, numeroReport, percentoReport, useDurata } from "@/components/reporting/PezziReport";
 import type { FinestraAds } from "@/lib/reporting/reportRows";
 import { AlertTriangle, Clock, PhoneCall, Target, Timer, Users } from "lucide-react";
 
@@ -52,6 +52,7 @@ export function AdsCallCenterReportPanel({
             </>
           )}
         </FasciaNumeri>
+        <CosaConta voci={["contattiCampagne"]} />
 
         {isLoading ? (
           <div className="space-y-2">

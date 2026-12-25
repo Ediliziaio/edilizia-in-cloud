@@ -1,4 +1,5 @@
 /** I cinque numeri dei venditori, col confronto: quanto, quante, di che importo, dopo quanto, con quali appuntamenti. */
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { CalendarCheck, Euro, Handshake, Timer, TrendingUp } from "lucide-react";
 import { NumeroChiave, Vuoto, type TonoCifra } from "@/components/dashboard/PezziCruscotti";
 import { importoReport, numeroReport, percentoReport } from "@/components/reporting/PezziReport";
@@ -8,9 +9,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { semaforoVenditori, type CampoConSoglia } from "@/lib/reporting/venditoriRegole";
-
-/** Sotto questo numero di casi il numero si legge ma non si giudica. */
-const CASI_MINIMI = 5;
 
 function tono(campo: CampoConSoglia, valore: number | null | undefined, casi: number): TonoCifra {
   const s = casi < CASI_MINIMI ? null : semaforoVenditori(campo, valore);

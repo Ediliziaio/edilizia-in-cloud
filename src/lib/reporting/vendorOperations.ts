@@ -1,4 +1,5 @@
 import type { VendorKPI } from "@/hooks/useVendorReport";
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { SOGLIE_VENDITORI as SOGLIE } from "@/lib/reporting/venditoriRegole";
 
 export type VendorDiagnosisSeverity = "good" | "info" | "warning" | "critical";
@@ -147,7 +148,7 @@ function buildActions(
   // Show-up senza esiti = non calcolabile: gli appuntamenti da esitare li
   // segnala già «close-appointment-outcomes», non sono no-show.
   const conEsito = kpi.appuntamenti_effettuati + kpi.appuntamenti_no_show;
-  if (kpi.tasso_show_up != null && kpi.tasso_show_up < SOGLIE.tasso_show_up.buono && conEsito >= 5) {
+  if (kpi.tasso_show_up != null && kpi.tasso_show_up < SOGLIE.tasso_show_up.buono && conEsito >= CASI_MINIMI) {
     actions.push({
       key: "reduce-no-show",
       severity: kpi.tasso_show_up < SOGLIE.tasso_show_up.critico ? "critical" : "warning",
@@ -157,7 +158,7 @@ function buildActions(
     });
   }
 
-  if (kpi.tasso_app_to_close != null && kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.buono && kpi.appuntamenti_effettuati >= 3) {
+  if (kpi.tasso_app_to_close != null && kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.buono && kpi.appuntamenti_effettuati >= CASI_MINIMI) {
     actions.push({
       key: "improve-sales-conversion",
       severity: kpi.tasso_app_to_close < SOGLIE.tasso_app_to_close.critico ? "critical" : "warning",
@@ -177,7 +178,7 @@ function buildActions(
     });
   }
 
-  if (kpi.avg_giorni_chiusura >= SOGLIE.avg_giorni_chiusura.critico && kpi.opp_vinte >= 2) {
+  if (kpi.avg_giorni_chiusura >= SOGLIE.avg_giorni_chiusura.critico && kpi.opp_vinte >= CASI_MINIMI) {
     actions.push({
       key: "shorten-sales-cycle",
       severity: "warning",

@@ -1,3 +1,5 @@
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
+
 export type CallCenterDiagnosisSeverity = "good" | "info" | "warning" | "critical";
 
 /** I tassi e i tempi possono mancare (`null`): divisore zero, nessun dato. */
@@ -47,6 +49,8 @@ export interface CallCenterOperationalDiagnosis {
 
 export function buildCallCenterOperationalDiagnosis(
   kpi: CallCenterOperationalInput | null | undefined,
+  /** Richiami con la data passata, adesso: finché ce ne sono, niente è «sotto controllo». */
+  richiamiScaduti = 0,
 ): CallCenterOperationalDiagnosis {
   if (!kpi || kpi.lead_assegnati <= 0) {
     return {
@@ -58,6 +62,7 @@ export function buildCallCenterOperationalDiagnosis(
       healthSeverity: "info",
       primaryRisk: "Nessun lead assegnato nel periodo.",
       actions: [
+        ...azioneRichiami(richiamiScaduti),
         {
           key: "assign-leads",
           severity: "info",
@@ -75,7 +80,7 @@ export function buildCallCenterOperationalDiagnosis(
   const healthLabel = healthScore >= 85 ? "In controllo" : healthScore >= 65 ? "Da monitorare" : "Critico";
   const healthSeverity: CallCenterDiagnosisSeverity =
     healthLabel === "In controllo" ? "good" : healthLabel === "Da monitorare" ? "warning" : "critical";
-  const actions = buildActions(kpi, { unworkedLeads, workedNoAnswerLeads });
+  const actions = [...azioneRichiami(richiamiScaduti), ...buildActions(kpi, { unworkedLeads, workedNoAnswerLeads })];
 
   return {
     unworkedLeads,
@@ -96,6 +101,10 @@ export function buildCallCenterOperationalDiagnosis(
           },
         ],
   };
+}
+
+function azioneRichiami(n: number): CallCenterAction[] {
+  return n > 0 ? [{ key: "richiami-scaduti", severity: "critical", title: "Fai i richiami scaduti", detail: "{n} telefonate in programma con la data già passata.", valori: { n } }] : [];
 }
 
 function buildActions(
@@ -121,7 +130,7 @@ function buildActions(
   }
 
   // Senza una prima chiamata misurata non c'è un tempo da giudicare.
-  if (speed != null && (speed > 60 || (oltre24 ?? 0) > 20)) {
+  if (speed != null && kpi.lead_lavorati >= CASI_MINIMI && (speed > 60 || (oltre24 ?? 0) > 20)) {
     actions.push({
       key: "speed-sla",
       severity: "critical",
@@ -129,7 +138,7 @@ function buildActions(
       detail: "La prima chiamata arriva in media dopo {durata}: l'obiettivo è entro 5 minuti.",
       minuti: speed,
     });
-  } else if (speed != null && speed > 5) {
+  } else if (speed != null && kpi.lead_lavorati >= CASI_MINIMI && speed > 5) {
     actions.push({
       key: "speed-improve",
       severity: "warning",
@@ -149,7 +158,7 @@ function buildActions(
     });
   }
 
-  if (appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati >= 5) {
+  if (appSuContattati != null && appSuContattati < 10 && kpi.lead_contattati >= CASI_MINIMI) {
     actions.push({
       key: "script",
       severity: "warning",
@@ -159,7 +168,7 @@ function buildActions(
     });
   }
 
-  if (kpi.tasso_show_up != null && kpi.tasso_show_up < 50 && kpi.appuntamenti_fissati >= 5) {
+  if (kpi.tasso_show_up != null && kpi.tasso_show_up < 50 && kpi.appuntamenti_fissati >= CASI_MINIMI) {
     actions.push({
       key: "show-up",
       severity: "warning",

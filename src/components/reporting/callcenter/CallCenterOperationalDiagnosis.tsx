@@ -8,14 +8,18 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { buildCallCenterOperationalDiagnosis } from "@/lib/reporting/callCenterOperations";
 
 /** Dove si rimedia: i contatti da chiamare, o gli appuntamenti da confermare. */
-const DOVE: Record<string, string> = { "show-up": "/calendario" };
+const DOVE: Record<string, string> = { "show-up": "/calendario", "richiami-scaduti": "/opportunita" };
 
-export function CallCenterOperationalDiagnosis({ kpi, isLoading }: { kpi: CallCenterKPI | null; isLoading: boolean }) {
+export function CallCenterOperationalDiagnosis({ kpi, isLoading, richiamiScaduti }: {
+  kpi: CallCenterKPI | null; isLoading: boolean;
+  /** `null` = non letti (o non visibili a chi guarda): allora non si dice che va tutto bene. */
+  richiamiScaduti: number | null;
+}) {
   const t = useT();
   const durata = useDurata();
   const prefisso = useMarketingRoutePrefix();
-  const diagnosi = buildCallCenterOperationalDiagnosis(kpi);
-  const voci: RigaDaGuardare[] = !kpi?.lead_assegnati ? [] : diagnosi.actions.filter((a) => a.severity !== "good").map((a) => ({
+  const diagnosi = buildCallCenterOperationalDiagnosis(kpi, richiamiScaduti ?? 0);
+  const voci: RigaDaGuardare[] = diagnosi.actions.filter((a) => a.severity !== "good" && (a.key === "richiami-scaduti" || !!kpi?.lead_assegnati)).map((a) => ({
     id: a.key,
     gravita: a.severity === "critical" ? "urgente" : a.severity === "warning" ? "attenzione" : "informativa",
     titolo: t(a.title),
@@ -24,7 +28,7 @@ export function CallCenterOperationalDiagnosis({ kpi, isLoading }: { kpi: CallCe
   }));
   return (
     <Pannello icona={ListChecks} titolo={t("Da fare adesso")} tinta="oro">
-      <DaGuardare voci={voci} attesa={isLoading} vuoto={kpi?.lead_assegnati ? undefined : t("Nessun contatto assegnato nel periodo.")} />
+      <DaGuardare voci={voci} attesa={isLoading} vuoto={!kpi?.lead_assegnati ? t("Nessun contatto assegnato nel periodo.") : richiamiScaduti === null ? t("Niente dai numeri del periodo; i richiami non si vedono da qui.") : undefined} />
     </Pannello>
   );
 }

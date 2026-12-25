@@ -1,7 +1,7 @@
 import {
-  piattaformaDelContatto,
   type MetaAttributedContactLike,
 } from "@/lib/ads/crmAttribution";
+import { appuntamentoDiVendita, piattaformaDelContatto } from "@/lib/reporting/definizioniReport";
 import { percentuale, rapporto, tassiCommerciali } from "@/lib/kpi/definizioniComuni";
 
 export type AdsCallCenterPlatform = "meta" | "google";
@@ -24,6 +24,7 @@ export interface AdsCallCenterAppointmentRow {
   id: string;
   contact_id?: string | null;
   status?: string | null;
+  calendar_id?: string | null;
 }
 
 /**
@@ -120,9 +121,7 @@ export function buildAdsCallCenterReportRows(input: BuildInput): AdsCallCenterRe
       }
     }
 
-    row.appointments += (appointmentsByContact.get(contact.id) ?? []).filter(
-      (appointment) => !isCancelledStatus(appointment.status),
-    ).length;
+    row.appointments += (appointmentsByContact.get(contact.id) ?? []).filter(appuntamentoDiVendita).length;
   }
 
   return Array.from(rows.values())
@@ -295,11 +294,6 @@ function minutesBetween(from: string | null | undefined, to: string | null | und
 export function isAnsweredOutcome(outcome: string | null | undefined) {
   const value = normalizeLookup(outcome);
   return ["answered", "connected", "completed", "success", "contacted", "risposto", "contattato"].includes(value);
-}
-
-function isCancelledStatus(status: string | null | undefined) {
-  const value = normalizeLookup(status);
-  return ["cancelled", "canceled", "annullato", "no_show"].includes(value);
 }
 
 function providerMatches(platform: AdsCallCenterPlatform, provider: AdsCallCenterProviderFilter) {

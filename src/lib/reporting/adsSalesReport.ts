@@ -1,8 +1,8 @@
 import {
   buildAdsAttributionMetrics,
-  piattaformaDelContatto,
   type AdsAttributionMetrics,
 } from "@/lib/ads/crmAttribution";
+import { appuntamentoDiVendita, isWonStatus, piattaformaDelContatto, valoreVendite } from "@/lib/reporting/definizioniReport";
 
 export type AdsSalesPlatform = "meta" | "google";
 export type AdsSalesProviderFilter = AdsSalesPlatform | "all";
@@ -32,6 +32,11 @@ export interface AdsSalesOpportunityRow {
   contact_id?: string | null;
   status?: string | null;
   value?: number | string | null;
+  /** `false` se l'importo è riservato a chi guarda: allora il venduto è «—», non una somma a metà. */
+  value_visible?: boolean;
+  won_at?: string | null;
+  created_at?: string | null;
+  pipeline_id?: string | null;
 }
 
 export interface AdsSalesAppointmentRow {
@@ -39,6 +44,7 @@ export interface AdsSalesAppointmentRow {
   contact_id?: string | null;
   status?: string | null;
   is_completed?: boolean | null;
+  calendar_id?: string | null;
 }
 
 export interface AdsSalesCostRow {
@@ -53,9 +59,15 @@ export interface AdsSalesReportRow {
   campaignKey: string;
   campaignName: string;
   sourceLabel: string;
-  metrics: AdsAttributionMetrics;
+  metrics: AdsSalesMetrics;
   leadIds?: string[];
 }
+
+/** Il venduto manca (`null`) quando un importo è riservato: senza, non c'è nemmeno il ritorno sulla spesa. */
+export type AdsSalesMetrics = Omit<AdsAttributionMetrics, "revenueCents" | "roas"> & { revenueCents: number | null; roas: number | null };
+
+const conVenduto = (m: AdsAttributionMetrics, revenueCents: number | null): AdsSalesMetrics =>
+  ({ ...m, revenueCents, roas: revenueCents === null ? null : m.roas });
 
 interface BuildInput {
   contacts: AdsSalesContactRow[];
@@ -125,10 +137,8 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
       const contactIds = Array.from(row.contactIds);
       const opportunities = contactIds.flatMap((id) => opportunitiesByContact.get(id) ?? []);
       const appointments = contactIds.flatMap((id) => appointmentsByContact.get(id) ?? []);
-      const won = opportunities.filter((opportunity) => isWonStatus(opportunity.status)).length;
-      const revenueCents = opportunities
-        .filter((opportunity) => isWonStatus(opportunity.status))
-        .reduce((sum, opportunity) => sum + Math.round(Number(opportunity.value ?? 0) * 100), 0);
+      const vendite = opportunities.filter((opportunity) => isWonStatus(opportunity.status));
+      const revenueCents = valoreVendite(vendite);
 
       return {
         id: `${row.platform}:${row.campaignKey}`,
@@ -137,34 +147,36 @@ export function buildAdsSalesReportRows(input: BuildInput): AdsSalesReportRow[] 
         campaignKey: row.campaignKey,
         campaignName: row.campaignName,
         sourceLabel: row.sourceLabel,
-        metrics: buildAdsAttributionMetrics({
+        metrics: conVenduto(buildAdsAttributionMetrics({
           spendCents: row.spendCents,
           leads: contactIds.length,
           opportunities: opportunities.length,
-          appointments: appointments.filter((appointment) => !isCancelledStatus(appointment.status)).length,
-          won,
+          appointments: appointments.filter(appuntamentoDiVendita).length,
+          won: vendite.length,
           revenueCents,
-        }),
+        }), revenueCents),
       };
     })
-    .sort((a, b) => b.metrics.revenueCents - a.metrics.revenueCents || b.metrics.spendCents - a.metrics.spendCents);
+    .sort((a, b) => (b.metrics.revenueCents ?? 0) - (a.metrics.revenueCents ?? 0) || b.metrics.spendCents - a.metrics.spendCents);
 }
 
 export function summarizeAdsSalesReportRows(
   rows: AdsSalesReportRow[],
   provider: AdsSalesProviderFilter = "all",
-): AdsAttributionMetrics {
+): AdsSalesMetrics {
   const relevantRows = provider === "all" ? rows : rows.filter((row) => row.platform === provider);
-  return relevantRows.reduce(
-    (acc, row) =>
-      buildAdsAttributionMetrics({
+  return relevantRows.reduce<AdsSalesMetrics>(
+    (acc, row) => {
+      const revenueCents = acc.revenueCents === null || row.metrics.revenueCents === null ? null : acc.revenueCents + row.metrics.revenueCents;
+      return conVenduto(buildAdsAttributionMetrics({
         spendCents: acc.spendCents + row.metrics.spendCents,
         leads: acc.leads + row.metrics.leads,
         opportunities: acc.opportunities + row.metrics.opportunities,
         appointments: acc.appointments + row.metrics.appointments,
         won: acc.won + row.metrics.won,
-        revenueCents: acc.revenueCents + row.metrics.revenueCents,
-      }),
+        revenueCents,
+      }), revenueCents);
+    },
     buildAdsAttributionMetrics({}),
   );
 }
@@ -253,16 +265,6 @@ function groupByContact<T extends { contact_id?: string | null }>(rows: T[]) {
 
 function providerMatches(platform: AdsSalesPlatform, provider: AdsSalesProviderFilter) {
   return provider === "all" || provider === platform;
-}
-
-function isWonStatus(status: string | null | undefined) {
-  const value = normalizeLookup(status);
-  return value === "won" || value === "closed_won" || value === "vinto";
-}
-
-function isCancelledStatus(status: string | null | undefined) {
-  const value = normalizeLookup(status);
-  return value === "cancelled" || value === "canceled" || value === "annullato";
 }
 
 function cleanLabel(value: string | null | undefined) {

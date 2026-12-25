@@ -1,3 +1,4 @@
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { CalendarCheck, Clock, PhoneCall, PhoneIncoming, Users } from "lucide-react";
 import { NumeroChiave, type TonoCifra } from "@/components/dashboard/PezziCruscotti";
 import { numeroReport, percentoReport, useDurata } from "@/components/reporting/PezziReport";
@@ -7,9 +8,6 @@ import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 import { TINTA_DI } from "@/lib/cruscotto/tinte";
 import { fasciaSoglie } from "@/lib/reporting/callCenterNumeri";
-
-/** Sotto questo numero di casi un tasso si legge ma non si giudica: 1 su 1 non è «100%, ottimo». */
-const CASI_MINIMI = 5;
 
 /** Il tono di un numero: senza dato, o con pochi casi, è neutro. */
 function tono(v: number | null | undefined, casi: number, soglie: readonly [number, number], meglioSeMinore = false): TonoCifra {

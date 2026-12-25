@@ -5,9 +5,7 @@ import { giornoLocale } from "./reportRows";
 // report (importi in euro → cents con ×100). Riusa isOpenOpportunity per coerenza.
 // ============================================================================
 import {
-  isMarketingCalendarAppointment,
   isOpenOpportunity,
-  isSalesAppointment,
   quoteMarginPesato,
   type CommercialAppointmentRow,
   type CommercialContactRow,
@@ -16,6 +14,7 @@ import {
   type CommercialQuoteRow,
 } from "@/lib/reporting/commercialPerformanceReport";
 import { mediaPesata, percentuale } from "@/lib/kpi/definizioniComuni";
+import { appuntamentoDiVendita } from "@/lib/reporting/definizioniReport";
 
 function toNum(value: number | string | null | undefined): number | null {
   if (value === null || value === undefined || value === "") return null;
@@ -39,8 +38,7 @@ function cleanSource(value: string | null | undefined): string {
   return v === "" ? "Diretto / Altro" : v;
 }
 
-/** Un appuntamento di vendita del calendario commerciale: non una consegna né un inizio lavori. */
-const diVendita = (a: CommercialAppointmentRow) => isMarketingCalendarAppointment(a) && isSalesAppointment(a);
+const diVendita = appuntamentoDiVendita;
 
 // ── A) Conversioni per stadio (funnel a coorte di contatti) ────────────────
 export interface FunnelConversion {
@@ -201,8 +199,7 @@ export function gruppiPercorso(rows: Parameters<typeof buildFunnelConversion>[0]
   let incontri = 0;
   for (const a of rows.appointments) {
     const id = a.contact_id;
-    if (!id || !diVendita(a) ||
-        /^(cancelled|canceled|annullato|annullata)$/i.test(a.status ?? "") || !valid(a.appointment_date)) continue;
+    if (!id || !diVendita(a) || !valid(a.appointment_date)) continue;
     const ingresso = leads.get(id);
     const giorno = giornoLocale(a.appointment_date);
     if (!valid(ingresso) || giorno < giornoLocale(ingresso)) continue;

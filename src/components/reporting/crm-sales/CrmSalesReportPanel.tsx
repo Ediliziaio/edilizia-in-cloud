@@ -2,6 +2,7 @@
  * «CRM e vendite» (rifatta il 25/12/2026 con lo schema dei cruscotti): i numeri del periodo col confronto, cosa fare,
  * il percorso e le fonti, l'andamento, poi gli approfondimenti che si aprono quando servono.
  */
+import { CASI_MINIMI } from "@/lib/reporting/definizioniReport";
 import { lazy, Suspense, useId, useMemo, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { differenceInCalendarDays, endOfDay, startOfDay, subDays, subYears } from "date-fns";
@@ -10,7 +11,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip 
 import { COLORI_GRAFICO, TESTO_ASSE, TooltipScheda, defsGrafico, euroAsse, idSvg } from "@/components/charts/grafici/comune";
 import { Attesa, AvvisoDati, BarreConfronto, DaGuardare, NumeroChiave, Pannello, Vuoto, type RigaDaGuardare } from "@/components/dashboard/PezziCruscotti";
 import { AdsSalesReportPanel } from "@/components/reporting/ads-sales/AdsSalesReportPanel";
-import { Approfondimenti, Approfondimento, TABELLA_REPORT, importoReport, numeroReport, percentoReport } from "@/components/reporting/PezziReport";
+import { CosaConta, Approfondimenti, Approfondimento, TABELLA_REPORT, importoReport, numeroReport, percentoReport } from "@/components/reporting/PezziReport";
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
 import { Button } from "@/components/ui/button";
@@ -57,9 +58,6 @@ type PriorityAction = {
 };
 
 type AdsSalesTotals = ReturnType<typeof useAdsSalesReport>["totals"];
-
-/** Sotto questo numero di casi non si giudica niente. */
-const CASI_MINIMI = 5;
 
 export function CrmSalesReportPanel({
   daysBack: initialDaysBack = 180,
@@ -141,7 +139,7 @@ export function CrmSalesReportPanel({
       ["Periodo", "Intervallo", periodLabel],
       ["Numeri", "Venduto (trattative vinte)", venduto === null ? "" : formatMoneyCsv(venduto)],
       ["Numeri", "Vendite", String(vendite.length)],
-      ["Numeri", "Venduto da Meta e Google", formatMoneyCsv(ads.totals.revenueCents)],
+      ["Numeri", "Venduto da Meta e Google", ads.totals.revenueCents === null ? "" : formatMoneyCsv(ads.totals.revenueCents)],
       ["Numeri", "Trattative aperte", formatMoneyCsv(report.forecast.openValueCents)],
       ["Numeri", "Preventivi emessi", String(report.quotes.issued)],
       ["Numeri", "Accettati su emessi %", report.quotes.acceptanceRate === null ? "" : String(report.quotes.acceptanceRate)],
@@ -209,10 +207,11 @@ export function CrmSalesReportPanel({
           nota={venduto !== null && vendite.length > 0 ? tr("in media {importo}", { importo: importoReport(Math.round(venduto / vendite.length / 100) * 100) }) : undefined} attesa={attesa} />
         <NumeroChiave icona={Users} tinta={TINTA_DI.lead} nome={tr("Nuovi contatti")} valore={numeroReport(righe.contacts.length)} variazione={variazione("lead")} attesa={attesa} />
         <NumeroChiave icona={FileSignature} tinta={TINTA_DI.preventivi} nome={tr("Preventivi")} valore={numeroReport(righe.quotes.length)} variazione={variazione("preventivi")}
-          nota={report.quotes.acceptanceRate === null ? undefined : tr("{n}% accettati", { n: numeroReport(report.quotes.acceptanceRate) })} attesa={attesa} />
+          nota={righe.quotes.length === 0 ? undefined : report.quotes.acceptanceRate === null ? tr("ancora tutti in bozza") : tr("{n} emessi, {percentuale}% accettati", { n: numeroReport(report.quotes.issued), percentuale: numeroReport(report.quotes.acceptanceRate) })} attesa={attesa} />
         <NumeroChiave icona={LineChart} tinta={TINTA_DI.opportunita} nome={tr("Trattative aperte oggi")} valore={importoReport(report.forecast.openValueCents)}
           nota={tr("{importo} attesi entro 30 giorni", { importo: importoReport(report.forecast.weighted30Cents) })} attesa={attesa} to={canViewMarketingOpportunities ? pagine.opportunita : undefined} />
       </FasciaNumeri>
+      <CosaConta voci={["vendite", "appuntamenti"]} />
 
       <div className="grid gap-3 xl:grid-cols-2">
         <Pannello icona={Target} titolo={tr("Da fare adesso")} tinta="oro">
@@ -261,6 +260,7 @@ export function CrmSalesReportPanel({
         </Pannello>
         <Pannello icona={Megaphone} titolo={tr("Da dove arrivano le vendite")} tinta="cielo">
           <SourceBreakdownTable rows={sourceRows} margine={canViewMargins} loading={attesa} onDrill={canViewMarketingContacts ? handleSourceDrill : undefined} />
+          <CosaConta voci={["fonti"]} />
         </Pannello>
       </div>
 

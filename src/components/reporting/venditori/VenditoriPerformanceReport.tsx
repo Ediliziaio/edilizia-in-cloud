@@ -1,3 +1,4 @@
+import { CosaConta } from "@/components/reporting/PezziReport";
 import { PipelineOggi, usePipelineOggi } from "@/components/reporting/PipelineOggi";
 import { useReportPeriod } from "@/components/reporting/ReportPeriod";
 import { useMemo, useState } from "react";
@@ -226,6 +227,7 @@ const VenditoriPerformanceReport = () => {
           {!erroreKpi && (
             <>
               <KPISection kpi={kpiSelected} isLoading={isLoading} precedente={kpiPrecedente} etichettaPrecedente={etichettaPrecedente} />
+              <CosaConta voci={["venditeVenditori", "appuntamentiVenditori"]} />
               <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
                 {/* Due colonne indipendenti: un riquadro corto non lascia un vuoto accanto a uno lungo.
                     Sul telefono sono una fila sola: da fare, trattative aperte, poi i grafici. */}
@@ -235,6 +237,7 @@ const VenditoriPerformanceReport = () => {
                       kpi={kpiSelected}
                       integration={integrationHealth && aperte.dati ? { ...integrationHealth, staleOpenOpportunities: aperte.dati.gruppi["Priorità"].length } : integrationHealth}
                       isLoading={isLoading || isIntegrationLoading}
+                      trattativeLette={!!aperte.dati}
                     />
                   )}
                   <div className="order-1 empty:hidden"><VenditoriFunnel stages={funnel} /></div>

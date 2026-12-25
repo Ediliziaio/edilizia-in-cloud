@@ -2,6 +2,7 @@
  * I pezzi comuni della Reportistica (25/12/2026): il periodo in testata, gli approfondimenti che si aprono, la piattaforma
  * di una campagna, gli importi e i tempi. Prima ogni scheda aveva i suoi: cinque selettori del periodo, tre viola, «5970,9 min».
  */
+import { COSA_CONTA } from "@/lib/reporting/definizioniReport";
 import { useState, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronDown, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,12 @@ export function SceltaPeriodoReport<K extends string>({ voci, scelta, da, a, onS
       </PopoverContent>
     </Popover>
   );
+}
+
+/** La riga sotto i numeri: cosa contano, con le parole di `COSA_CONTA`, uguali in ogni scheda. */
+export function CosaConta({ voci }: { voci: ReadonlyArray<keyof typeof COSA_CONTA> }) {
+  const t = useT();
+  return <p className="px-1 text-xs text-muted-foreground">{voci.map((v) => t(COSA_CONTA[v])).join(" ")}</p>;
 }
 
 /** Gruppi tra cui scegliere, ciascuno col suo conto: un clic mostra le righe, un altro le chiude. */

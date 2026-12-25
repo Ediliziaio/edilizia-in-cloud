@@ -220,8 +220,8 @@ describe("reportistica marketing contract", () => {
         { id: "opp-google", contact_id: "lead-google", status: "won", value: 9000 },
       ],
       appointments: [
-        { id: "app-meta", contact_id: "lead-meta", status: "scheduled" },
-        { id: "app-google", contact_id: "lead-google", status: "scheduled" },
+        { id: "app-meta", contact_id: "lead-meta", status: "scheduled", calendar_id: "cal" },
+        { id: "app-google", contact_id: "lead-google", status: "scheduled", calendar_id: "cal" },
       ],
       costs: [
         { source: "facebook", campaign_name: "Serramenti Meta", spend_amount: 300 },

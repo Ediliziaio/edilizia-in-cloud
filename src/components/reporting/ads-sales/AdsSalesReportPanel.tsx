@@ -1,6 +1,6 @@
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
 import { Vuoto, Pannello } from "@/components/dashboard/PezziCruscotti";
-import { Piattaforma, TABELLA_REPORT, importoReport, numeroReport } from "@/components/reporting/PezziReport";
+import { CosaConta, Piattaforma, TABELLA_REPORT, importoReport, numeroReport } from "@/components/reporting/PezziReport";
 import { useState } from "react";
 import { quoteMarginCents, type CommercialQuoteRow } from "@/lib/reporting/commercialPerformanceReport";
 import type { FinestraAds } from "@/lib/reporting/reportRows";
@@ -60,6 +60,7 @@ export function AdsSalesReportPanel({
             </>
           )}
         </FasciaNumeri>
+        <CosaConta voci={["venditeCampagne"]} />
 
         {offerte && <p className="text-xs text-muted-foreground">{t("Margine stimato dei preventivi creati e firmati nel periodo dai nuovi lead, al netto della spesa registrata. «—» se mancano costi, firme o margini. Verifica le revisioni prima di confrontare le campagne.")}</p>}
         {isLoading ? (
@@ -153,6 +154,6 @@ function formatCostMetric(cents: number, spendCents: number, denominator: number
   return denominator > 0 && spendCents > 0 ? importoReport(cents) : "—";
 }
 
-function formatRoas(metrics: { spendCents: number; roas: number }) {
-  return metrics.spendCents > 0 ? `${numeroReport(metrics.roas, 2)}x` : "—";
+function formatRoas(metrics: { spendCents: number; roas: number | null }) {
+  return metrics.spendCents > 0 && metrics.roas !== null ? `${numeroReport(metrics.roas, 2)}x` : "—";
 }

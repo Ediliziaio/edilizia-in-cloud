@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Megaphone, PhoneCall, Timer, TrendingUp, type LucideIcon } from "lucide-react";
 import { AvvisoDati, DatoNonLetto, Pannello } from "@/components/dashboard/PezziCruscotti";
 import { ComandiPagina } from "@/components/shared/PaginaAzienda";
-import { Approfondimenti } from "@/components/reporting/PezziReport";
+import { CosaConta, Approfondimenti } from "@/components/reporting/PezziReport";
 import { usePeriodoDate } from "@/hooks/useVendorReport";
 import { periodoPrecedente } from "@/lib/reporting/venditoriRegole";
 import {
@@ -135,8 +135,9 @@ export default function CallCenterReport() {
         <TabsContent value="panoramica" className="mt-4 space-y-4 max-sm:mt-3 max-sm:space-y-3">
           {confrontoFallito && !fallita && <AvvisoDati onRiprova={() => void riprovaConfronto()}>{t("Il confronto col periodo prima non è arrivato.")}</AvvisoDati>}
           {!fallita && <CallCenterKPISection kpi={kpi} prima={kpiPrima} isLoading={isLoading} />}
+          {!fallita && <CosaConta voci={["appuntamentiCallCenter"]} />}
           <div className="grid items-start gap-4 lg:grid-cols-2">
-            {!fallita && <CallCenterOperationalDiagnosis kpi={kpi} isLoading={isLoading} />}
+            {!fallita && <CallCenterOperationalDiagnosis kpi={kpi} isLoading={isLoading || (richiami.enabled && !richiami.dati && !richiami.error)} richiamiScaduti={richiami.dati?.gruppi["Richiami scaduti"]?.length ?? null} />}
             <PipelineOggi stato={richiami} />
           </div>
           {lavorazione.isError ? nonLetta(PhoneCall, t("A chi si telefona"), lavorazione.refetch) : <LavorazioneLeadPanel data={lavorazione.data} isLoading={lavorazione.isLoading} />}
