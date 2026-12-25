@@ -20,6 +20,7 @@ import {
   ArrowDown, ArrowUp, ArrowUpDown,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { NuovoInTestata } from "@/components/orders/TestataScheda";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -692,6 +693,9 @@ export default function SettingsBundle() {
           {tr("Gruppi di voci già pronti, da aggiungere a un preventivo con un clic, per partire da una configurazione standard.")}
           {isFvVertical && ` ${tr("I kit fotovoltaici portano la loro potenza e il loro prezzo: si scelgono nel preventivo fotovoltaico.")}`}
         </p>
+        {/* Da telefono il «+» e il «⋯» della testata, come in ogni altra pagina. */}
+        <NuovoInTestata dati={{ etichetta: tr("Nuovo pacchetto"), onClick: openNew, disabled: !puoModificare, title: puoModificare ? undefined : senzaPermesso }}
+          altre={puoInstallareEsempi && puoModificare ? [{ etichetta: tr("Installa 5 pacchetti di esempio"), icona: Sparkles, onSelect: () => installTemplatesMut.mutate(), disabled: installTemplatesMut.isPending }] : undefined}>
         <div className="flex flex-wrap items-center gap-2">
           {puoInstallareEsempi && (
             <Button
@@ -710,6 +714,7 @@ export default function SettingsBundle() {
             {tr("Nuovo pacchetto")}
           </Button>
         </div>
+        </NuovoInTestata>
       </div>
 
       {!kit.loading && !kit.read && (

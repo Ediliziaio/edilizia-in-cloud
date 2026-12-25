@@ -18,7 +18,13 @@ import { opzioniUnita, unitaNormalizzata } from "@/lib/orders/rigaAcquisto";
 import { CercaNelListino } from "./CercaNelListino";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 export type {VariationContext} from "@/lib/orders/variationDocumentContext";
-export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy, review, onBack, error,showPdfPreview=true,persistentDraft=false,orderId,campoErrato,mostraCosto=true }: {
+
+/** La tabella delle voci sullo schermo grande, con e senza prezzo e importo. */
+const COLONNE_VOCI = {
+  conPrezzo: "sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_7.5rem_6.5rem_2.25rem]",
+  senza: "sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_2.25rem]",
+};
+export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy, review, onBack, error,showPdfPreview=true,persistentDraft=false,orderId,campoErrato,mostraCosto=true,mostraPrezzi=true }: {
   draft: VariationDraft; setDraft: (draft: VariationDraft) => void; phases: {id: string; name: string; end_date?: string | null}[];
   /** Persone e ditte/squadre per «chi lo farà»; senza, il riquadro non chiede chi. */
   chiPuo?: { persone: { id: string; nome: string }[]; ditte: { id: string; nome: string; squadra?: boolean }[] };
@@ -29,6 +35,8 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
   campoErrato?: string | null;
   /** Il costo previsto è solo per l'impresa: chi non può vedere i costi non lo legge. */
   mostraCosto?: boolean;
+  /** Chi non vede gli importi di vendita scrive cosa si fa e quanto; il prezzo lo mette chi li vede (24/12/2026). */
+  mostraPrezzi?: boolean;
 }) {
   const t = useT();
   const [pdfBusy, setPdfBusy] = useState(false);
@@ -121,14 +129,16 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           <Button type="button" size="sm" variant={draft.pricing === "voci" ? "scelta" : "outline"} role="radio" aria-checked={draft.pricing === "voci"}
             onClick={() => setDraft({ ...draft, pricing: "voci", lines: draft.lines.length ? draft.lines : [nuovaVoce()] })}>{t("Voce per voce, come un computo")}</Button>
         </div>
-        <p className="text-xs text-muted-foreground">{draft.pricing === "voci"
+        <p className="text-xs text-muted-foreground">{!mostraPrezzi
+          ? t("Il prezzo, il PDF e l'invio al cliente li fa chi vede gli importi di vendita.")
+          : draft.pricing === "voci"
           ? t("Quantità, unità e prezzo riga per riga, IVA esclusa: la tabella finisce nel PDF e ogni voce diventa una sottofase.")
           : t("Un importo unico per tutta la variante.")}</p>
       </div>
-      {draft.pricing === "corpo" ? <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="variation-amount">{draft.kind === "riduzione" ? t("Importo da sottrarre, IVA esclusa (€) *") : t("Variazione del prezzo, IVA esclusa (€) *")}</Label>
+      {draft.pricing === "corpo" ? (mostraPrezzi || campoCosto) && <div className="grid items-start gap-x-3 gap-y-4 sm:grid-cols-2">{mostraPrezzi && <div className="space-y-1.5"><Label htmlFor="variation-amount">{draft.kind === "riduzione" ? t("Importo da sottrarre, IVA esclusa (€) *") : t("Variazione del prezzo, IVA esclusa (€) *")}</Label>
         <Input id="variation-amount" {...errato("variation-amount")} className={rosso("variation-amount")} inputMode="decimal" value={draft.amount} onChange={input("amount")} onBlur={pulisci("amount")} placeholder={t("Es. 1.250,00")} />
         <p className="text-xs text-muted-foreground">{draft.kind === "riduzione" ? t("Scrivi un valore positivo: sarà sottratto dal contratto.") : draft.kind === "modifica" ? t("Indica solo la differenza rispetto al contratto. Il segno meno riduce il prezzo.") : t("Si aggiunge al contratto solo dopo l'approvazione.")}</p>
-      </div>{campoCosto}</div> : <div className="space-y-2">
+      </div>}{campoCosto}</div> : <div className="space-y-2">
         {/* 26/11/2026: le voci si possono prendere dal listino invece di scriverle, come nei
             rapportini. Il prezzo è quello che vale per questa commessa (eccezione di cantiere →
             listino del committente → listino generale); quantità e unità restano modificabili. */}
@@ -160,8 +170,8 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           }} />}
         {/* Le intestazioni stanno in cima una volta sola: ripetute su ogni riga
             mandavano «Prezzo unitario €» a capo e allungavano il popup. */}
-        {draft.lines.length > 0 && <div className="hidden gap-2 px-2.5 text-xs text-muted-foreground sm:grid sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_7.5rem_6.5rem_2.25rem]" aria-hidden="true">
-          <span>{t("Voce")}</span><span>{t("Quantità")}</span><span>{t("U.M.")}</span><span>{t("Prezzo unitario €")}</span><span className="text-right">{t("Importo")}</span><span />
+        {draft.lines.length > 0 && <div className={cn("hidden gap-2 px-2.5 text-xs text-muted-foreground sm:grid", COLONNE_VOCI[mostraPrezzi ? "conPrezzo" : "senza"])} aria-hidden="true">
+          <span>{t("Voce")}</span><span>{t("Quantità")}</span><span>{t("U.M.")}</span>{mostraPrezzi && <><span>{t("Prezzo unitario €")}</span><span className="text-right">{t("Importo")}</span></>}<span />
         </div>}
         {draft.lines.map((line,i) => {
           const quantita = leggiImporto(line.quantity), prezzo = leggiImporto(line.price);
@@ -170,7 +180,7 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
           // Sul telefono ogni campo tiene la sua etichetta; sullo schermo grande
           // la dice la colonna, e l'etichetta resta per chi usa il lettore.
           const etichetta = "text-xs sm:sr-only";
-          return <div key={line.id} className="grid grid-cols-[minmax(0,4.5rem)_minmax(0,6rem)_minmax(0,1fr)] items-center gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,1fr)_4.5rem_6rem_7.5rem_6.5rem_2.25rem]">
+          return <div key={line.id} className={cn("grid grid-cols-[minmax(0,4.5rem)_minmax(0,6rem)_minmax(0,1fr)] items-center gap-2 rounded-lg border p-2.5", COLONNE_VOCI[mostraPrezzi ? "conPrezzo" : "senza"])}>
             <div className="col-span-3 space-y-1 sm:col-span-1 sm:space-y-0"><Label htmlFor={`variation-line-${i}`} className={etichetta}>{t("Voce {n}", { n: i+1 })}</Label><Input id={`variation-line-${i}`} {...errato(`variation-line-${i}`)} className={rosso(`variation-line-${i}`)} value={line.description} placeholder={t("Materiale, manodopera o lavorazione")} onChange={e => setLine({description:e.target.value})} /></div>
             <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-quantity-${i}`} className={etichetta}>{t("Quantità")}</Label><Input id={`variation-quantity-${i}`} {...errato(`variation-quantity-${i}`)} inputMode="decimal" className={rosso(`variation-quantity-${i}`, "text-right tabular-nums")} value={line.quantity} onChange={e => setLine({quantity:e.target.value})} onBlur={pulisciVoce("quantity")} /></div>
             <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-unit-${i}`} className={etichetta}>{t("U.M.")}</Label>
@@ -179,16 +189,16 @@ export function VariationEditor({ draft, setDraft, phases, chiPuo, context, busy
                 options={[...(line.unit ? [] : [{ value: "", label: "—" }]), ...opzioniUnita(line.unit).map(o => ({ value: o.value, label: <>{o.breve}{o.nota && <span className="spiega"> — {o.nota}</span>}</> }))]}
                 onValueChange={v => setLine({unit:v})} />
             </div>
-            <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-price-${i}`} className={etichetta}>{t("Prezzo unitario €")}</Label><Input id={`variation-price-${i}`} {...errato(`variation-price-${i}`)} inputMode="decimal" className={rosso(`variation-price-${i}`, "text-right tabular-nums")} value={line.price} onChange={e => setLine({price:e.target.value})} onBlur={pulisciVoce("price")} /></div>
-            <Button size="icon" type="button" variant="ghost" aria-label={t("Rimuovi voce {n}", { n: i+1 })} title={t("Rimuovi voce {n}", { n: i+1 })} className="h-9 w-9 text-muted-foreground hover:text-destructive sm:order-last" onClick={() => set("lines",draft.lines.filter(l => l.id !== line.id))}>
+            {mostraPrezzi && <div className="space-y-1 sm:space-y-0"><Label htmlFor={`variation-price-${i}`} className={etichetta}>{t("Prezzo unitario €")}</Label><Input id={`variation-price-${i}`} {...errato(`variation-price-${i}`)} inputMode="decimal" className={rosso(`variation-price-${i}`, "text-right tabular-nums")} value={line.price} onChange={e => setLine({price:e.target.value})} onBlur={pulisciVoce("price")} /></div>}
+            <Button size="icon" type="button" variant="ghost" aria-label={t("Rimuovi voce {n}", { n: i+1 })} title={t("Rimuovi voce {n}", { n: i+1 })} className={cn("h-9 w-9 text-muted-foreground hover:text-destructive sm:order-last", !mostraPrezzi && "max-sm:self-end max-sm:justify-self-end")} onClick={() => set("lines",draft.lines.filter(l => l.id !== line.id))}>
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <p className="col-span-2 text-right text-sm font-medium tabular-nums sm:col-span-1" aria-label={t("Importo voce {n}", { n: i+1 })}>{quantita !== null && prezzo !== null ? formatCurrency(Math.round(quantita*prezzo*100)/100) : "—"}</p>
+            {mostraPrezzi && <p className="col-span-2 text-right text-sm font-medium tabular-nums sm:col-span-1" aria-label={t("Importo voce {n}", { n: i+1 })}>{quantita !== null && prezzo !== null ? formatCurrency(Math.round(quantita*prezzo*100)/100) : "—"}</p>}
           </div>;
         })}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Button id="variation-add-line" type="button" size="sm" variant="outline" onClick={() => set("lines",[...draft.lines,nuovaVoce()])}>{t("Aggiungi voce")}</Button>
-          {draft.lines.length > 0 && <p className="text-sm tabular-nums" aria-label={t("Totale delle voci")}>{t("Totale voci:")} <strong>{formatCurrency(totaleVoci)}</strong></p>}
+          {mostraPrezzi && draft.lines.length > 0 && <p className="text-sm tabular-nums" aria-label={t("Totale delle voci")}>{t("Totale voci:")} <strong>{formatCurrency(totaleVoci)}</strong></p>}
         </div>
       </div>}
       {draft.pricing === "voci" && campoCosto}

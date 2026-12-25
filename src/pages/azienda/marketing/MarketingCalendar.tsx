@@ -769,14 +769,15 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
     }
   };
 
+  const strettissimo = useIsMobile(380);
   const dateLabel = useMemo(() => {
-    if (calendarView === "day") return format(currentDate, "d MMMM yyyy", { locale: dateFnsCampo() });
+    if (calendarView === "day") return format(currentDate, strettissimo ? "d MMM yyyy" : "d MMMM yyyy", { locale: dateFnsCampo() });
     if (calendarView === "week") {
       const end = addDays(weekStart, 6);
       return `${format(weekStart, "d MMM", { locale: dateFnsCampo() })} – ${format(end, "d MMM yyyy", { locale: dateFnsCampo() })}`;
     }
     return format(currentDate, "MMMM yyyy", { locale: dateFnsCampo() });
-  }, [calendarView, currentDate, weekStart]);
+  }, [calendarView, currentDate, weekStart, strettissimo]);
 
   // True solo se currentDate è oggi (feedback visivo bottone "Oggi")
   const isCurrentDateToday = useMemo(() => isSameDay(currentDate, new Date()), [currentDate]);
@@ -1440,7 +1441,7 @@ export default function MarketingCalendar({ sceltaCalendario }: { /** Telefono: 
                     className="flex h-8 min-w-0 max-w-[160px] items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors hover:bg-muted/50 hover:text-primary max-sm:h-9 max-sm:max-w-none max-sm:flex-1 md:max-w-none"
                     aria-label={tr("Apri selezione data")}
                   >
-                    <CalendarIcon className="h-3.5 w-3.5 opacity-60 shrink-0" />
+                    <CalendarIcon className="h-3.5 w-3.5 opacity-60 shrink-0 max-[379px]:hidden" />
                     <span className="truncate">{dateLabel}</span>
                   </button>
                 </PopoverTrigger>

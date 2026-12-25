@@ -284,7 +284,7 @@ export function StrumentiPrevisione({
       </button>
       <button
         type="button"
-        className="tap-compact inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted disabled:opacity-60"
+        className="tap-compact max-md:hidden inline-flex h-8 items-center gap-1.5 rounded-md border px-3 font-medium hover:bg-muted disabled:opacity-60"
         disabled={stato === "attesa"}
         onClick={() => {
           set("attesa");

@@ -13,12 +13,13 @@ import { SettingsLayout } from "@/components/layouts/SettingsLayout";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: null as null }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, isLoading: false }) }));
 vi.mock("@/hooks/useStatoPiano", () => ({ useStatoPiano: () => ({ stato: { tuttoVisibile: true } }) }));
-vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
+const schermo = vi.hoisted(() => ({ telefono: false }));
+vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => schermo.telefono }));
 
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); schermo.telefono = false; });
 
 function apri(percorso: string) {
   render(
@@ -62,6 +63,20 @@ describe("testata delle impostazioni", () => {
 
   it("la pagina senza titolo loro (il Bot WhatsApp «classico») mostra «Impostazioni»", () => {
     expect(apri("/azienda/impostazioni/whatsapp-bot")).toBe("Impostazioni");
+  });
+});
+
+describe("da telefono", () => {
+  // Fino al 24/12/2026 «Kit e pacchetti» offriva le schede «Prodotti» e «Manodopera e servizi», che da telefono non si
+  // aprono: a toccarle si finiva all'elenco delle impostazioni.
+  it("«Kit e pacchetti» ha il suo nome e nessuna scheda che rimanda via", () => {
+    expect(apri("/azienda/impostazioni/bundle")).toBe("Listino");
+    expect(screen.getByRole("link", { name: "Prodotti" })).toBeInTheDocument();
+    cleanup();
+    schermo.telefono = true;
+    expect(apri("/azienda/impostazioni/bundle")).toBe("Kit e pacchetti");
+    expect(screen.queryByText("Prodotti")).toBeNull();
+    expect(screen.queryByText("Manodopera e servizi")).toBeNull();
   });
 });
 

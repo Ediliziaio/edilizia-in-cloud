@@ -206,13 +206,17 @@ scrive a mano: la danno `PaginaAzienda`, `TestataScheda` e `QuotePageHeader`. Un
 
 - **Il principale** (`nuovo`) è «+» quando crea qualcosa; nelle schede di dettaglio è «Modifica» (matita) o l'azione del
   momento, con la sua icona. Se non c'è, il posto resta vuoto: «⋯» non si sposta. Spento, il tocco dice perché (`title`).
+- **Un «Nuovo…» dentro un pannello** (Attività, Personale, Note spese, Kit) si avvolge in `NuovoInTestata`: da computer
+  resta lì, da telefono sale in testata. Mai lasciarlo in mezzo alla pagina.
+- **Una scheda che da telefono non si apre** (Listino, Modelli PDF: `SoloTabletDesktop`) non si offre nemmeno.
 - **Le secondarie** entrano da sole nel «⋯»: `altre` (voci) e `azioni` (pulsanti veri, anche con la loro finestra).
   Mai nascoste con `max-sm:hidden` senza metterle lì.
 - **La freccia** arriva da `CompanyLayout`; `indietro` serve solo se prima di uscire c'è qualcosa da salvare o confermare.
   Mai `navigate(-1)` da solo: chi apre da una notifica non ha una pagina prima (`lib/ui/indietro.ts`).
 - **Le schede** che non ci stanno vanno dietro «Altro» da sole. Fra testata e barra non c'è niente: stato, codice e
   distintivi vanno sotto la barra. Una barra fatta a mano sta in `eic-barra-fissa` dentro `.eic-workspace`.
-- **Elenchi**: `ElencoTelefono`, una riga compatta uguale per tutti. **Tabelle di numeri**: restano tabelle e si trascinano.
+- **Elenchi**: `ElencoTelefono`, una riga compatta uguale per tutti. **Tabelle di numeri** e quelle della
+  commessa (`TabellaCommessa`): restano tabelle, con tutte le colonne, e si trascinano. Mai una scheda per riga.
 - **Margini**: li dà già `<main>` (12 px). Una pagina con `p-4` o `p-6` da telefono prende `max-md:p-0`, altrimenti la
   testata si sposta. Un elemento nascosto in cima con `max-md:hidden` sposta lo stesso di 12 px: si toglie dal codice.
 - **Misure e caratteri** (`--tel-titolo`, `--tel-nota`…) stanno in `styles/telefono-azienda.css`, dentro `max-width: 767px`.

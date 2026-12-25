@@ -52,6 +52,8 @@ import { useDatiContratto } from "@/hooks/useGeneraleContratto";
 import { useGeneralePianoNumeri } from "@/hooks/useGeneralePiano";
 import { useQuoteCostiComuni, type QuoteCostiComuni } from "@/hooks/useQuoteCostiComuni";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { TestataScheda } from "@/components/orders/TestataScheda";
+import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRiepilogoGenerale } from "@/hooks/useCommesseGenerali";
 import { useUnitaDalPiano } from "@/hooks/useUnitaDalPiano";
@@ -98,7 +100,7 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
     if (!isMobile) return;
     const soglia = sogliaSchede.current;
     const rail = navigazioneSchede.current;
-    const area = rail?.closest("main");
+    const area = soglia?.closest("main");
     const attiva = rail?.querySelector('[aria-selected="true"]');
     if (rail && attiva) {
       const bordo = rail.getBoundingClientRect();
@@ -349,10 +351,26 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
     </>
   );
 
+  // Da telefono, come nella commessa singola: testata, barra delle schede, poi codice, committente e numeri.
+  const quadro = schedaAttiva !== "piano" && <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
+    r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />;
+  const datiInRiga = (
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 text-xs text-muted-foreground">
+      <span className="font-semibold text-foreground">{t(def.nome)}</span>
+      {r.generale.codice && <span className="font-mono">{r.generale.codice}</span>}
+      <span dir="auto">
+        {r.generale.cliente ? t("{etichetta}: {nome} · ", { etichetta: t(def.cliente.etichetta), nome: r.generale.cliente }) : ""}
+        {immobiliare
+          ? (quanteVive === 1 ? t("1 {tipo}", { tipo: t(def.figlia.una) }) : t("{n} {tipo}", { n: quanteVive, tipo: t(def.figlia.tante).toLowerCase() }))
+          : t(quanteVive === 1 ? "{n} lavoro collegato" : "{n} lavori collegati", { n: quanteVive })}
+      </span>
+    </p>
+  );
+
   return (
     <div className="commessa-workspace generale-design space-y-3">
       {/* Testata */}
-      <header className="generale-page-heading commessa-page-heading">
+      {isMobile ? <TestataScheda titolo={<span dir="auto">{r.generale.nome}</span>} icona={Building2} azioni={<BottoneRendiconto riepilogo={r} />} /> : <header className="generale-page-heading commessa-page-heading">
         <Link to="/azienda/ordini" className="generale-back-link inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" /> {t("Commesse")}
         </Link>
@@ -399,23 +417,29 @@ export function CommessaGeneraleDettaglio({ generaleId }: { generaleId: string }
             )}
           </div>
         </div>
-      </header>
+      </header>}
 
       {/* Nel Piano economico le stesse cifre stanno in grande nelle caselle del piano (07/12/2026). */}
-      {schedaAttiva !== "piano" && <QuadroGenerale key={generaleId} inPanoramica={schedaAttiva === "panoramica"} telefono={isMobile}
-        r={r} t={totali} costiComuni={costiComuni} puoModificare={puoModificare} />}
+      {!isMobile && quadro}
 
+      {isMobile && schede.length === 0 && <>{datiInRiga}{quadro}</>}
       {schede.length === 0 ? panoramica : (
         <Tabs value={schedaAttiva} onValueChange={apriScheda}>
           <div ref={sogliaSchede} className="generale-nav-soglia" aria-hidden="true" />
-          <div className="generale-nav-schede">
+          {isMobile ? <>
+            <div className="eic-workspace"><div className="eic-barra-fissa"><WorkspaceTabs label={t("Schede della commessa")} selected={schedaAttiva} onCambia={(id) => apriScheda(id)} items={[
+              { id: "panoramica", label: t("Panoramica"), icon: LayoutDashboard },
+              ...schede.map((x) => ({ id: x.id, label: x.id === "unita" ? t("Unità") : x.id === "piano" ? t("Piano") : t(x.titolo), icon: iconeSchede[x.id] })),
+            ]} /></div></div>
+            <div className="mt-3 space-y-3">{datiInRiga}{quadro}</div>
+          </> : <div className="generale-nav-schede">
             <TabsList ref={navigazioneSchede} aria-label={t("Schede della commessa")} className="generale-tabs commessa-main-tabs h-auto max-w-full flex-wrap justify-start">
               <TabsTrigger value="panoramica"><LayoutDashboard aria-hidden="true" />{t("Panoramica")}</TabsTrigger>
               {schede.map((x) => { const Icona = iconeSchede[x.id]; return <TabsTrigger key={x.id} value={x.id} aria-label={t(x.titolo)}>
-                <Icona aria-hidden="true" />{isMobile && x.id === "unita" ? t("Unità") : isMobile && x.id === "piano" ? t("Piano") : t(x.titolo)}
+                <Icona aria-hidden="true" />{t(x.titolo)}
               </TabsTrigger>; })}
             </TabsList>
-          </div>
+          </div>}
           <TabsContent value="panoramica" className="mt-2.5 space-y-3">{panoramica}</TabsContent>
           {schede.map((x) => (
             <TabsContent key={x.id} value={x.id} className="mt-2.5">

@@ -766,7 +766,9 @@ export function OrderFattureFornitoriCard({ orderId, mostraImporti, puoAprireFat
   const [filtro, setFiltro] = useState<string | null>(null);
   const [ricerca, setRicerca] = useState("");
   // Sotto i 1536 px partono spente le colonne di dettaglio: si riaccendono da «Colonne».
-  const stretto = useIsMobile(1536);
+  // Da telefono «Colonne» non c'è: ci sono tutte, e la tabella si trascina.
+  const telefono = useIsMobile();
+  const stretto = useIsMobile(1536) && !telefono;
   const queryClient = useQueryClient();
   const { data = [], isLoading, isError, refetch } = useFattureFornitoriCommessa(orderId);
   const idCostiFatture = [...new Set(data.flatMap((f) => (f.costId ? [f.costId] : [])))].sort();

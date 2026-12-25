@@ -1333,8 +1333,8 @@ export function OrderCommissionsOverview() {
         icona={Euro} titolo={t("Provvigioni e compensi")}
         azioni={!readOnly && <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}><Link to="/azienda/impostazioni/persone?tab=venditori">{t("Configura venditori")}</Link></Button>}
         altre={[
-          { gruppo: t("Esporta"), etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
-          { gruppo: t("Esporta"), etichetta: t("Riepilogo per beneficiario CSV"), icona: UsersRound, onSelect: exportBeneficiariesCsv, disabled: filteredRows.length === 0 },
+          { gruppo: t("Esporta"), soloComputer: true, etichetta: t("Compensi (righe filtrate) CSV"), icona: FileText, onSelect: exportCompensationsCsv, disabled: filteredRows.length === 0 },
+          { gruppo: t("Esporta"), soloComputer: true, etichetta: t("Riepilogo per beneficiario CSV"), icona: UsersRound, onSelect: exportBeneficiariesCsv, disabled: filteredRows.length === 0 },
         ]}
         nuovo={readOnly ? undefined : { etichetta: t("Aggiungi compenso"), onClick: openAddDialog }}
       />

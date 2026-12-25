@@ -91,7 +91,9 @@ export function SubappaltatoriCommessa({ orderId, onApriCantiere, colonneExtra }
   const [costoAperto, setCostoAperto] = useState<string | null>(null);
   const [ricerca, setRicerca] = useState("");
   // Sotto i 1536 px il conto (per i subappalti è sempre «Subappalti») parte spento: si riaccende da «Colonne».
-  const stretto = useIsMobile(1536);
+  // Da telefono «Colonne» non c'è: ci sono tutte, e la tabella si trascina.
+  const telefono = useIsMobile();
+  const stretto = useIsMobile(1536) && !telefono;
   const conta = (chiave: StatoSubappalto) => righe.filter((r) => statoDi(r).chiave === chiave).length;
   const visibili = filtro ? righe.filter((r) => statoDi(r).chiave === filtro) : righe;
   const totali = totaliSubappalti(righe);

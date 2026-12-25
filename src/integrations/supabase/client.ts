@@ -13,6 +13,7 @@ import { protectedOrderMoneyUrl } from "@/lib/orders/protectedOrderMoneyRequests
 import { protectedOrderUrl } from "@/lib/orders/protectedOrderRequests";
 import { protectedPhaseUrl } from "@/lib/orders/protectedPhaseRequests";
 import { protectedSalUrl } from "@/lib/orders/protectedSalRequests";
+import { protectedVariationUrl } from "@/lib/orders/protectedVariationRequests";
 import { letturaSenzaPrezzi, urlSenzaPrezzi } from "@/lib/acquisti/letturaSenzaPrezzi";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -58,7 +59,8 @@ async function fetchTraducendoGliErrori(originale: RequestInfo | URL, init?: Req
   const metodo = init?.method ?? (originale instanceof Request ? originale.method : "GET");
   // Fasi e voci: importi e costi solo dalle viste. Vedi lib/orders/protectedPhaseRequests.
   // SAL: importi solo dalle viste (15/11/2026). Vedi lib/orders/protectedSalRequests.
-  const projected = protectedBankUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale), metodo), metodo), metodo), metodo);
+  // Varianti: importi solo dalla vista (24/12/2026). Vedi lib/orders/protectedVariationRequests.
+  const projected = protectedBankUrl(protectedVariationUrl(protectedSalUrl(protectedPhaseUrl(protectedOrderUrl(urlDi(originale), metodo), metodo), metodo), metodo), metodo);
   const moneyProjected = protectedOrderMoneyUrl(projected, metodo);
   const compatible = letturaSenzaPrezzi() ? urlSenzaPrezzi(moneyProjected, init?.method) : moneyProjected;
   const input = originale instanceof Request ? new Request(compatible, originale) : compatible;

@@ -46,6 +46,7 @@ import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSicurezzaCantiereAuthorization } from "@/hooks/useSicurezzaCantiereAuthorization";
 import { useFeaturePreviewContextOptional } from "@/components/feature-preview/useFeaturePreview";
@@ -196,6 +197,7 @@ interface EditorProps {
 
 function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompilazione, fontiNonDisponibili, fontiInCaricamento, rileggiFonti }: EditorProps) {
   const tr = useT();
+  const telefono = useIsMobile();
   const schedaCommessa = useContext(ContestoSchedaCommessa);
   const location = useLocation();
   const companyId = useEffectiveCompanyId();
@@ -513,7 +515,7 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
   return (
     <div ref={radiceEditor} className={`mx-auto space-y-4 pb-28 [&_section[id^=pos-]]:scroll-mt-[calc(var(--pos-toolbar-offset,5rem)+3rem)] ${anteprimaAffiancata ? "max-w-[1500px]" : "max-w-6xl"}`}>
       <div data-pos-toolbar role={guidaAttiva && !ro ? "region" : undefined} aria-label={guidaAttiva && !ro ? tr("Compilazione guidata del POS") : undefined} className={`rounded-2xl border bg-card p-4 shadow-sm ${guidaAttiva && !ro ? "sticky top-0 z-40" : ""}`}>
-        {!schedaCommessa && <Link to="/azienda/sicurezza-cantiere" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground max-sm:hidden">
+        {!schedaCommessa && !telefono && <Link to="/azienda/sicurezza-cantiere" className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" />{tr("Sicurezza cantiere")}
         </Link>}
         <div className="mt-2 flex flex-wrap items-start justify-between gap-3 max-sm:mt-0 max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch max-sm:gap-2">
@@ -521,6 +523,9 @@ function EditorPos({ pos, datiApp, puoScrivere, puoLeggereComputo, senzaPrecompi
             {/* Stato e revisione stanno accanto al titolo: su telefono diventano testo semplice (niente riquadri), prima
                 da telefono non si vedeva né bozza/approvato né la revisione. Un solo elemento per breakpoint: niente testi doppi. */}
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+              {!schedaCommessa && telefono && <Link to="/azienda/sicurezza-cantiere" aria-label={tr("Sicurezza cantiere")} className="-my-2 -ml-2 grid size-10 shrink-0 place-items-center self-center">
+                <ArrowLeft className="size-5" aria-hidden="true" />
+              </Link>}
               <h1 aria-label={tr("Piano Operativo di Sicurezza")} className="text-lg font-bold sm:text-xl max-sm:leading-tight"><span aria-hidden="true" className="max-sm:hidden">{tr("Piano Operativo di Sicurezza")}</span><span aria-hidden="true" className="sm:hidden">POS</span></h1>
               <Badge variant="outline" className={`${coloreStato} max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:text-xs`}>
                 {statoTesto}

@@ -41,7 +41,7 @@ async function altreAzioni() {
 }
 
 it("titolare: movimento e scrittura Dare/Avere dallo stesso pulsante", async () => {
-  s.permessi = { isAdmin: true, canViewTesoreria: true };
+  s.permessi = { isAdmin: true, canViewPrimaNota: true, canViewTesoreria: true };
   apri();
   expect(matita()).toBeInTheDocument();
   apriMenu(nuova()!);

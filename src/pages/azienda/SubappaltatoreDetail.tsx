@@ -1024,7 +1024,7 @@ export default function SubappaltatoreDetail() {
                         : t("Collega questa anagrafica agli account app cantiere per evitare doppioni.")}
                     </p>
                   </div>
-                  {hasAppCantiere && permessi.isAdmin && <Button size="sm" variant="outline" onClick={()=>navigate("/azienda/impostazioni/persone?tab=subappaltatori&ditta="+encodeURIComponent(sub.campo_subappaltatore_id||appCantiere?.id))}>{t("Gestisci accesso")}</Button>}
+                  {hasAppCantiere && permessi.isAdmin && <Button size="sm" variant="outline" className="shrink-0" onClick={()=>navigate("/azienda/impostazioni/persone?tab=subappaltatori&ditta="+encodeURIComponent(sub.campo_subappaltatore_id||appCantiere?.id))}>{t("Gestisci accesso")}</Button>}
                   {!hasAppCantiere && (
                     <Button
                       variant="outline"

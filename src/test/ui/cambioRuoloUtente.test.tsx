@@ -259,7 +259,16 @@ describe("Scheda utente — il cambio lo fa il database", () => {
     // Nessuna scrittura diretta: né sui ruoli né sul registro (lo scrive la funzione).
     expect(registro.filter((r) => !r.startsWith("SELECT"))).toEqual([]);
     fireEvent.click(await screen.findByRole('button',{name:'Risorse commerciali'}));
-    expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER });
+    await waitFor(()=>expect(lettureCommerciali).toHaveBeenCalledWith("resolve_company_features", { p_company_id: ENER }));
+    expect(await screen.findByText(/Il controllo dettagliato sulle risorse commerciali non è attivo/)).toBeInTheDocument();
+    expect(lettureCommerciali.mock.calls.some(([name])=>name.includes('_uncertain'))).toBe(false);
+  }, 60_000);
+
+  it("nella verifica operativa legge gli SMS e non mostra il riquadro quando non ce ne sono", async () => {
+    const { CommercialSmsReview } = await import("@/components/commercial/CommercialEmailReview");
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={qc}><CommercialSmsReview companyId={ENER} /></QueryClientProvider>);
+    await waitFor(() => expect(qc.isFetching()).toBe(0));
     // Letti senza errori e senza niente da verificare: il riquadro degli SMS non c'è.
     await waitFor(() => expect(lettureCommerciali).toHaveBeenCalledWith("commercial_sms_uncertain", expect.objectContaining({ p_company_id: ENER })));
     expect(screen.queryByText("SMS con consegna da verificare")).not.toBeInTheDocument();

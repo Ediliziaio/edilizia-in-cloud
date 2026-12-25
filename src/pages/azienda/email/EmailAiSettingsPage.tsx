@@ -12,7 +12,7 @@ import { useNativeEmailAction } from "@/hooks/useNativeEmailAction";
  */
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { TestataScheda } from "@/components/orders/TestataScheda";
+import { TestataConSezioni } from "@/components/orders/TestataScheda";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Brain, Filter, Inbox, Sun, ShieldCheck, Send, Bot, Activity } from "lucide-react";
@@ -57,9 +57,21 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email", corni
     </PaginaAzienda>
   );
 
+  // Da telefono la testata comune: il «Nuova…» di Sequenze e Regole sale nel «+».
+  if (telefono) return (
+    <div className="eic-workspace space-y-3">
+      <TestataConSezioni titolo={t("AI della casella email")} icona={Brain} indietro={{ etichetta: t("Torna alla casella"), onClick: () => navigate(backPath) }}>
+        <Tabs value={scheda} onValueChange={setScheda} className="w-full space-y-3">
+          <div className="eic-barra-fissa"><WorkspaceTabs label={t("AI della casella email")} selected={scheda} onCambia={setScheda} items={sezioni.map(({ id, label }) => ({ id, label }))} /></div>
+          {pannelli}
+        </Tabs>
+      </TestataConSezioni>
+    </div>
+  );
+
   return (
-    <div className={telefono ? "eic-workspace space-y-3" : "mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6"}>
-      {telefono ? <TestataScheda titolo={t("AI della casella email")} icona={Brain} indietro={{ etichetta: t("Torna alla casella"), onClick: () => navigate(backPath) }} /> : <div className="mb-4 flex items-center gap-3">
+    <div className="mx-auto w-full max-w-5xl px-3 py-4 sm:px-4 sm:py-6">
+      <div className="mb-4 flex items-center gap-3">
         <Link
           to={backPath}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-blue-100 text-blue-700 transition-colors hover:bg-blue-50"
@@ -73,16 +85,14 @@ export default function EmailAiSettingsPage({ backPath = "/azienda/email", corni
             {t("Apprendimento, metriche e regole di instradamento automatico.")}
           </p>
         </div>
-      </div>}
+      </div>
 
-      <Tabs value={scheda} onValueChange={setScheda} className="w-full space-y-3 md:space-y-0">
-        {telefono
-          ? <div className="eic-barra-fissa"><WorkspaceTabs label={t("AI della casella email")} selected={scheda} onCambia={setScheda} items={sezioni.map(({ id, label }) => ({ id, label }))} /></div>
-          : <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
-            {sezioni.map(({ id, label, icon: Icona }) => (
-              <TabsTrigger key={id} value={id} className="gap-1.5"><Icona className="h-4 w-4" /> {label}</TabsTrigger>
-            ))}
-          </TabsList>}
+      <Tabs value={scheda} onValueChange={setScheda} className="w-full">
+        <TabsList className="mb-4 grid h-auto w-full max-w-4xl grid-cols-2 gap-1 sm:grid-cols-4 xl:grid-cols-8">
+          {sezioni.map(({ id, label, icon: Icona }) => (
+            <TabsTrigger key={id} value={id} className="gap-1.5"><Icona className="h-4 w-4" /> {label}</TabsTrigger>
+          ))}
+        </TabsList>
         {pannelli}
       </Tabs>
     </div>
