@@ -10,9 +10,9 @@ import { chiaveMenu } from "@/lib/menu/menuPersonale";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn() } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, effectiveCompany: { id: "a1" }, role: "azienda_admin" }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isLoading: false, isAdmin: true }) }));
-vi.mock("@/hooks/useNotifications", () => ({ useNotifications: () => ({ notifications: [] }) }));
+vi.mock("@/hooks/useNotifications", () => ({ useNotifications: () => ({ notifications: [] as unknown[] }) }));
 vi.mock("@/hooks/useVociTelefono", () => ({ useVociTelefono: () => ({ filtra: <T,>(v: T) => v, inArrivo: false }) }));
-vi.mock("@/components/silvio/SilvioVivo", () => ({ SilvioVivo: () => null }));
+vi.mock("@/components/silvio/SilvioVivo", () => ({ SilvioVivo: (): null => null }));
 
 beforeEach(() => {
   localStorage.clear();

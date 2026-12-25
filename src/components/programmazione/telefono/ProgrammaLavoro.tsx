@@ -177,7 +177,7 @@ export function ProgrammaLavoro({ dati, giorno, ambito, lavorativo, onGiorno, on
   // Chi manca, giorno per giorno. È un controllo in sola lettura: se non risponde restano le assenze dell'elenco.
   const assenzeQ = useQuery({
     queryKey: ["programmazione", "telefono-assenze", companyId, giorni.join(","), persone.length],
-    queryFn: async () => assenzeDalServer((await dati.verificaAltriGiorni(giorni.map((g) => ({ giorno: g, interventi: [{
+    queryFn: async () => assenzeDalServer((await dati.verificaAltriGiorni(giorni.map((g): { giorno: string; interventi: Intervento[] } => ({ giorno: g, interventi: [{
       id: nuovoId(), tipo: "altro" as const, orderId: null, codice: null, titolo: "Chi c'è", indirizzo: null, faseId: null, inizio: null, fine: null, persone: persone.map((p) => p.id), capoId: null, mezzi: [], note: null }] })))).problemi),
     enabled: !!companyId && dati.nelDatabase && persone.length > 0 && giorni.length > 0 && !dati.caricamento, staleTime: 60_000, retry: false, meta: { silent: true },
   });

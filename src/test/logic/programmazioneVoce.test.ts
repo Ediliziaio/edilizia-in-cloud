@@ -1,13 +1,14 @@
 /** Programmare a voce dal telefono: quello che si dice diventa un lavoro compilato, senza indovinare. */
 import { describe, expect, it } from "vitest";
+import type { PersonaGiorno } from "@/lib/programmazione/giornata";
 import { capisci } from "@/lib/programmazione/voce";
 
-const p = (id: string, nome: string, cognome: string) => ({ id, nome, cognome, colore: null, mansione: null, operaio: true, ruolo: "operaio" as const, squadraId: null, previstoOrderId: null, assenza: null });
-const c = (id: string, cliente: string, indirizzo = "", descrizione = "", chiusa = false) => ({ id, codice: null, cliente, descrizione, indirizzo, inizio: null, chiusa });
+const p = (id: string, nome: string, cognome: string): PersonaGiorno => ({ id, nome, cognome, colore: null, mansione: null, operaio: true, ruolo: "operaio" as const, squadraId: null, previstoOrderId: null, assenza: null });
+const c = (id: string, cliente: string, indirizzo = "", descrizione = "", chiusa = false) => ({ id, codice: null as string | null, cliente, descrizione, indirizzo, inizio: null as string | null, chiusa });
 const catalogo = {
   persone: [p("luca", "Luca", "Marchetti"), p("ion", "Ion", "Popa"), p("andrea", "Andrea", "Colombo"), p("marco1", "Marco", "Verdi"), p("marco2", "Marco", "Bruni"), p("rossi", "Karim", "Rossi")],
-  squadre: [{ id: "s1", nome: "Squadra Colombo", colore: null, responsabileId: "andrea", componenti: ["andrea", "ion"] }],
-  mezzi: [{ id: "f1", nome: "Furgone 1", targa: "AB123CD", orderId: null }, { id: "f2", nome: "Furgone 2", targa: null, orderId: null }, { id: "gru", nome: "Autocarro gru", targa: null, orderId: null }],
+  squadre: [{ id: "s1", nome: "Squadra Colombo", colore: null as string | null, responsabileId: "andrea", componenti: ["andrea", "ion"] }],
+  mezzi: [{ id: "f1", nome: "Furgone 1", targa: "AB123CD", orderId: null as string | null }, { id: "f2", nome: "Furgone 2", targa: null, orderId: null }, { id: "gru", nome: "Autocarro gru", targa: null, orderId: null }],
   commesse: [c("mariani", "Mariani", "Via Garibaldi 43, Bergamo", "Rifacimento copertura"), c("rossi", "Roberto Rossi", "Via Manzoni 99, Lodi", "Sostituzione infissi"), c("rizzo", "Valentina Rizzo", "Corso Italia 33, Crema"), c("marino", "Valentina Marino", "Corso Italia 113, Crema"), c("chiuso", "Bianchi", "", "", true)],
 };
 // Venerdì 25 dicembre 2026.

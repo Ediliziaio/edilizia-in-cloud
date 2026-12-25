@@ -20,7 +20,7 @@ describe("barra in basso del telefono", () => {
     expect(sezioniBarra({}, new Set())).toEqual([]);
   });
   it("sola lettura, permessi in arrivo o non letti: niente «+»", () => {
-    for (const p of [{ solaLettura: true }, { isLoading: true }, { loadError: new Error("rete") }]) expect(creazioni({ isAdmin: true, canEditOrders: true, ...p }, tutte)).toEqual([]);
+    for (const p of [{ solaLettura: true }, { isLoading: true }, { loadError: new Error("rete") }] as Parameters<typeof creazioni>[0][]) expect(creazioni({ isAdmin: true, canEditOrders: true, ...p }, tutte)).toEqual([]);
   });
   it("«Programma» si accende al posto di «Commesse», e la commessa aperta accende «Commesse»", () => {
     const voci = sezioniBarra({ isAdmin: true, canEditOrders: true }, tutte);

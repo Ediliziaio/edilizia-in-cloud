@@ -1160,7 +1160,7 @@ export function MieAttivita({ calendarDrag, teamScope = false, focusRequest, vis
       filteredTasks, taskStatuses, ricorda,
       busy: deleteTask.isPending || bulkDelete.isPending || inCorso,
     });
-  useApriDaIndirizzo("nuova", !solaLettura, () => isMobile ? apriAggiunta() : openCreate());
+  useApriDaIndirizzo("nuova", !solaLettura, () => openCreate());
 
   const openedRequest = useRef<number | null>(null);
   useEffect(() => {
