@@ -52,7 +52,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     return { data: null, error: null };
   },
 } }));
-vi.mock("@/hooks/useControlloIva", async (vero) => ({ ...(await vero<object>()), useControlloIva: () => ({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() }) }));
+vi.mock("@/hooks/useControlloIva", async (vero) => ({ ...(await vero<object>()), useControlloIva: () => ({ data: undefined as unknown, isLoading: false, isError: false, refetch: vi.fn() }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isAdmin: true, canViewBilling: true, isLoading: false }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ effectiveCompany: { id: "azienda-finta" } }) }));
 vi.mock("@/hooks/useAnagraficaAzienda", () => ({ useAnagraficaAzienda: () => ({ data: { ragione_sociale: "Prova srl" } }) }));

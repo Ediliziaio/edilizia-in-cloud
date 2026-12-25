@@ -20,7 +20,7 @@ vi.mock("@/hooks/useCompanyStaffUsers", () => ({ useCompanyStaffUsers: () => ({ 
 vi.mock("@/hooks/useCostiOrariPersone", () => ({ useCostiOrariPersone: () => ({ data: m.p.canViewCosts ? new Map([["a", 24.5]]) : undefined }) }));
 vi.mock("@/hooks/useHrAssenze", () => ({ useHrAssenze: () => ({ data: [] as unknown[] }), useRichiesteAssenzaPersona: () => ({ data: [] as unknown[] }) }));
 vi.mock("@/hooks/useHrSedi", () => ({ useHrSedi: () => ({ data: [] as unknown[] }) }));
-vi.mock("@/hooks/useOperai", () => ({ useSchedaOperaio: (id?: string) => { m.operaio(id); return { data: undefined, isError: false }; } }));
+vi.mock("@/hooks/useOperai", () => ({ useSchedaOperaio: (id?: string) => { m.operaio(id); return { data: undefined as unknown, isError: false }; } }));
 vi.mock("@/hooks/useHrDocumenti", () => ({ useHrDocumenti: () => ({ data: [{ id: "d", categoria: "visita_medica", titolo: "Visita 2026", data_scadenza: "2020-01-01", alert_giorni_prima: 30 }], isLoading: false, isError: false }), getHrFileUrl: vi.fn() }));
 vi.mock("@/components/hr/HrProfiloSheet", () => ({ HrProfiloSheet: (props: Record<string, unknown>): null => { m.scheda(props); return null; } }));
 vi.mock("@/components/hr/scheda/RiepiloghiPersona", () => ({ PresenzePersona: () => <p>presenze ufficio</p>, SaldiPersona: () => <p>saldi ferie</p>, TabellaPagamenti: () => <p>cedolini</p> }));

@@ -45,7 +45,7 @@ export function TenderDetailPage(){
  const openAI=(mode='analizza',category='tecnica')=>setParams(tenderParams(params,{tab:'ai',mode,category,fonti_confronto:''}));
  const fileActions={busy,run,onVersion:(d:GareDocument,required=false)=>{setSignatureRequired(required);setPrevious(d);setModal('document');},onArchive:(d:GareDocument)=>{setPrevious(d);setModal('archive');}};
  const documentList=(category?:string,onlyOffer=false)=><TenderFiles documents={onlyOffer?docs.filter(d=>!['fonte','ricevuta'].includes(d.category)&&!(/\.json$/i.test(d.name)&&d.generation_snapshot?.answers)):docs} category={category} {...fileActions}/>;
- const counts={requisiti:requirements.filter(requirementOpen).length,documenti:docs.length,attivita:tasks.filter(t=>!t.completed).length,ai:data.drafts.filter(d=>d.participation_id===p?.id).length,revisioni:blockers.data?.length};
+ const counts:Record<string,number|undefined>={requisiti:requirements.filter(requirementOpen).length,documenti:docs.length,attivita:tasks.filter(t=>!t.completed).length,ai:data.drafts.filter(d=>d.participation_id===p?.id).length,revisioni:blockers.data?.length};
  const quando=scadenza(tender);const requests=data.documentRequests.filter(r=>r.participation_id===p?.id);const fatti=requests.filter(r=>requestComplete(r,docs)).length;
  const aperta=!!p&&['in_valutazione','in_preparazione','in_revisione','pronta'].includes(p.stage);
  const daDecidere=aperta&&p.decision==='approfondisci';

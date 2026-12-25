@@ -8,7 +8,7 @@ import { Esito } from './Esito';
 
 const env = vi.hoisted(() => ({ rpc: vi.fn(), upload: vi.fn(), update: vi.fn(), buildExport: vi.fn(), edit: true, data: {} as Workspace, revisione: 9 }));
 vi.mock('../api', () => ({ downloadBlob: vi.fn() }));
-vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ canEdit: env.edit, data: env.data, refresh: vi.fn(async () => {}), api: { companyId: 'c', upload: env.upload, update: env.update, buildExport: env.buildExport, exportBlob: vi.fn(), client: { rpc: env.rpc, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { revision: env.revisione }, error: null }) }) }) }) } } }) }));
+vi.mock('../WorkspaceContext', () => ({ useWorkspace: () => ({ canEdit: env.edit, data: env.data, refresh: vi.fn(async () => {}), api: { companyId: 'c', upload: env.upload, update: env.update, buildExport: env.buildExport, exportBlob: vi.fn(), client: { rpc: env.rpc, from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { revision: env.revisione }, error: null as unknown }) }) }) }) } } }) }));
 const p = { id: 'p', tender_id: 't', stage: 'in_revisione', revision: 4, responsible: 'Anna' } as Participation;
 const t = { id: 't', title: 'Scuola' } as Tender;
 const offerta = { id: 'd', tender_id: 't', participation_id: 'p', category: 'economica', name: 'Offerta.pdf', status: 'approvato' } as GareDocument;
