@@ -1,6 +1,6 @@
 /**
  * Il menu delle impostazioni (25/12/2026): cinque gruppi che si aprono sul posto, quello della pagina aperta già aperto,
- * e la ricerca in cima. Dove il menu è un pannello a scomparsa o è ridotto alle icone la ricerca sta in testata
+ * e la ricerca in cima. Dove il menu è un pannello o non è tenuto fisso la ricerca sta in testata
  * (`SettingsSearch`): in vista ce n'è sempre una sola.
  */
 import { useEffect, useId, useState } from "react";
@@ -28,7 +28,7 @@ export function MenuImpostazioni() {
   const t = useT();
   const id = useId();
   const { pathname } = useLocation();
-  const { state, isMobile: aPannello, setOpen } = useSidebar();
+  const { state, isMobile: aPannello } = useSidebar();
   const gruppi = useGruppiImpostazioni();
   const { mancano } = useCosaManca(gruppi);
   const [domanda, setDomanda] = useState("");
@@ -41,9 +41,8 @@ export function MenuImpostazioni() {
   const [aperto, setAperto] = useState(suo);
   if (suo !== ultimo) { setUltimo(suo); setAperto(suo); }
 
-  const ridotto = state === "collapsed" && !aPannello;
   // ⌘K porta alla casella del menu, quando c'è; altrimenti ci pensa la ricerca della testata.
-  const conRicerca = !aPannello && !ridotto;
+  const conRicerca = !aPannello && state === "expanded";
   useEffect(() => {
     if (!conRicerca) return;
     const tasto = (e: KeyboardEvent) => {
@@ -58,25 +57,13 @@ export function MenuImpostazioni() {
   }, [conRicerca]);
 
   const panoramica = sezioneDaPercorso(pathname) === null;
-  if (ridotto) return (
-    <nav aria-label={t("Impostazioni")} className="settings-sidebar flex flex-col items-center gap-1 py-3">
-      <Link to="/azienda/attivita" title={t("Torna indietro")} aria-label={t("Torna indietro")} className={cn(VOCE_MENU, FUOCO, "h-8 w-8 justify-center px-0")}><ArrowLeft className="h-4 w-4 shrink-0" /></Link>
-      <Link to="/azienda/impostazioni" title={t("Panoramica")} aria-label={t("Panoramica")} className={cn(VOCE_MENU, FUOCO, "h-8 w-8 justify-center px-0", panoramica && VOCE_MENU_ATTIVA)}><Settings className="h-4 w-4 shrink-0" /></Link>
-      {gruppi.map((g) => {
-        const Icona = iconaDelGruppo(g.label);
-        return <button key={g.label} type="button" title={t(g.label)} aria-label={t(g.label)} onClick={() => { setAperto(g.label); setOpen(true); }}
-          className={cn(VOCE_MENU, FUOCO, "h-8 w-8 justify-center px-0", g.label === suo && VOCE_MENU_ATTIVA)}><Icona className="h-4 w-4 shrink-0" /></button>;
-      })}
-    </nav>
-  );
-
   return (
     <nav aria-label={t("Impostazioni")} className="settings-sidebar space-y-2 px-3 py-3">
       {/* Uscendo dalle impostazioni si torna sempre ad Attività (richiesta del 25/11/2026). */}
-      <Link to="/azienda/attivita" className={cn("flex h-7 items-center gap-2 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground", FUOCO)}>
-        <ArrowLeft className="h-3.5 w-3.5" />{t("Torna indietro")}
+      <Link to="/azienda/attivita" className={cn("flex h-7 items-center gap-2 rounded-md px-3 text-xs text-muted-foreground hover:text-foreground", FUOCO)}>
+        <ArrowLeft className="h-3.5 w-3.5 shrink-0" /><span className="menu-sfuma">{t("Torna indietro")}</span>
       </Link>
-      <h2 className="px-2 text-base font-semibold">{t("Impostazioni")}</h2>
+      <h2 className="menu-sfuma px-2 text-base font-semibold">{t("Impostazioni")}</h2>
       {conRicerca && <CampoRicercaImpostazioni id={CAMPO_RICERCA_MENU} valore={domanda} onCambia={setDomanda} primo={risultati[0]?.url} tasto={tastoRicerca()} />}
 
       {domanda.trim() ? (
@@ -92,12 +79,12 @@ export function MenuImpostazioni() {
             const daSistemare = mancano.some((p) => g.items.some((v) => (v.indirizzi ?? [v.to]).some((a) => sezioneDaPercorso(a) === p.sezione)));
             return (
               <div key={g.label}>
-                <button type="button" aria-expanded={si} aria-controls={`${id}-${i}`} onClick={() => setAperto(si ? "" : g.label)} className={cn(RIGA, FUOCO, si && "font-semibold text-foreground")}>
+                <button type="button" aria-expanded={si} aria-controls={`${id}-${i}`} data-qui={g.label === suo ? "" : undefined} onClick={() => setAperto(si ? "" : g.label)} className={cn(RIGA, FUOCO, si && "font-semibold text-foreground")}>
                   <Icona /><span className="truncate">{t(g.label)}</span>
                   {daSistemare && !si && <span role="img" aria-label={t("Qualcosa da sistemare")} title={t("Qualcosa da sistemare")} className="-ml-1 h-2 w-2 shrink-0 rounded-full bg-orange-500" />}
-                  <ChevronDown className={cn("-mr-1 ml-auto", si && "rotate-180")} />
+                  <ChevronDown className={cn("menu-sfuma -mr-1 ml-auto", si && "rotate-180")} />
                 </button>
-                <ul id={`${id}-${i}`} hidden={!si} className="mb-1 ml-[19px] border-l pl-2">
+                <ul id={`${id}-${i}`} hidden={!si} className="menu-sfuma mb-1 ml-[19px] border-l pl-2">
                   {g.items.map((v) => {
                     const qui = voceAperta(v, pathname);
                     return <li key={v.to}><Link to={v.to} aria-current={qui ? "page" : undefined}

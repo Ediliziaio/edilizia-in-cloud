@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Slot } from "@radix-ui/react-slot";
 import { VariantProps, cva } from "class-variance-authority";
-import { PanelLeft } from "lucide-react";
+import { PanelLeft, Pin, PinOff } from "lucide-react";
 
 import { useIsMobile } from "@/hooks/use-mobile";
 // Una regola sola per la larghezza: ignota = computer, non telefono (vedi useSottoLarghezza).
@@ -14,6 +14,8 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
+import { useMenuAlPassaggio, type Punto } from "@/hooks/useMenuAlPassaggio";
+import "@/styles/menu-a-scomparsa.css";
 
 const SIDEBAR_COOKIE_NAME = "sidebar:state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -26,6 +28,24 @@ const SIDEBAR_WIDTH_MOBILE = "16rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
+/** «Tieni aperto» o «Chiudi da solo», per persona su questo dispositivo. Chi non ha scelto parte a scomparsa. */
+const chiaveScelta = (chi: string) => `eic-menu-laterale:v1:${chi}`;
+function leggiFisso(chi: string | undefined): boolean {
+  try {
+    return !!chi && localStorage.getItem(chiaveScelta(chi)) === "fisso";
+  } catch {
+    return false;
+  }
+}
+function scriviFisso(chi: string | undefined, fisso: boolean) {
+  if (!chi) return;
+  try {
+    localStorage.setItem(chiaveScelta(chi), fisso ? "fisso" : "scomparsa");
+  } catch {
+    /* memoria del browser non disponibile: la scelta vale fino alla chiusura */
+  }
+}
+
 type SidebarContext = {
   state: "expanded" | "collapsed";
   open: boolean;
@@ -34,6 +54,10 @@ type SidebarContext = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  /** Il menu si apre al passaggio del mouse. Allora `open`/`state` dicono se è FISSO: l'apertura al passaggio la conosce solo
+   *  `Sidebar`, così aprendosi non fa ridisegnare né le voci né la pagina. */
+  aScomparsa: boolean;
+  fermoRef: React.MutableRefObject<Punto | null>;
 };
 
 const SidebarContext = React.createContext<SidebarContext | null>(null);
@@ -61,8 +85,14 @@ const SidebarProvider = React.forwardRef<
     /** Sotto questa larghezza la barra è un pannello a scomparsa invece che
      *  fissa (di base: sotto i 768px, come useIsMobile). */
     pannelloSotto?: number;
+    /** Il menu si apre al passaggio del mouse, se non è tenuto fisso. */
+    aScomparsa?: boolean;
+    /** Di chi è la scelta fra fisso e a scomparsa. */
+    chi?: string;
+    /** Questa pagina vuole il menu stretto, qualunque sia la scelta: chi lo riapre a mano lo tiene finché resta qui. */
+    stretto?: boolean;
   }
->(({ defaultOpen = true, open: openProp, onOpenChange: setOpenProp, pannelloSotto, className, style, children, ...props }, ref) => {
+>(({ defaultOpen = true, open: openProp, onOpenChange: setOpenProp, pannelloSotto, aScomparsa = false, chi, stretto = false, className, style, children, ...props }, ref) => {
   const isTelefono = useIsMobile();
   const sottoSoglia = useSottoLarghezza(pannelloSotto);
   const isMobile = pannelloSotto === undefined ? isTelefono : sottoSoglia;
@@ -71,10 +101,20 @@ const SidebarProvider = React.forwardRef<
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
   const [_open, _setOpen] = React.useState(defaultOpen);
-  const open = openProp ?? _open;
+  const [scelta, setScelta] = React.useState(() => ({ chi, fisso: leggiFisso(chi) }));
+  if (scelta.chi !== chi) setScelta({ chi, fisso: leggiFisso(chi) });
+  const [riaperto, setRiaperto] = React.useState(false);
+  if (!stretto && riaperto) setRiaperto(false);
+  const open = aScomparsa ? (stretto ? riaperto : scelta.fisso) : (openProp ?? _open);
+  const fermoRef = React.useRef<Punto | null>(null);
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === "function" ? value(open) : value;
+      if (aScomparsa) {
+        if (stretto) return setRiaperto(openState);
+        setScelta({ chi, fisso: openState });
+        return scriviFisso(chi, openState);
+      }
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -84,7 +124,7 @@ const SidebarProvider = React.forwardRef<
       // This sets the cookie to keep the sidebar state.
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
-    [setOpenProp, open],
+    [setOpenProp, open, aScomparsa, stretto, chi],
   );
 
   // Helper to toggle the sidebar.
@@ -118,8 +158,10 @@ const SidebarProvider = React.forwardRef<
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      aScomparsa,
+      fermoRef,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, aScomparsa],
   );
 
   return (
@@ -151,9 +193,12 @@ const Sidebar = React.forwardRef<
     side?: "left" | "right";
     variant?: "sidebar" | "floating" | "inset";
     collapsible?: "offcanvas" | "icon" | "none";
+    /** Menu a scomparsa: l'indirizzo della pagina. Quando cambia, il menu aperto al passaggio si chiude. */
+    pagina?: string;
   }
->(({ side = "left", variant = "sidebar", collapsible = "offcanvas", className, children, ...props }, ref) => {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+>(({ side = "left", variant = "sidebar", collapsible = "offcanvas", pagina, className, children, ...props }, ref) => {
+  const { isMobile, state, open, openMobile, setOpenMobile, aScomparsa, fermoRef } = useSidebar();
+  const { aperto: apertoAlPassaggio, pannello, eventi } = useMenuAlPassaggio({ attivo: aScomparsa && !isMobile && !open, pagina, fermoRef });
 
   if (collapsible === "none") {
     return (
@@ -187,6 +232,32 @@ const Sidebar = React.forwardRef<
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>
+    );
+  }
+
+  if (aScomparsa) {
+    // Le stesse righe da stretto e da largo: cambia solo la larghezza del pannello, le scritte sfumano (menu-a-scomparsa.css).
+    const largo = open || apertoAlPassaggio;
+    return (
+      <div
+        ref={ref}
+        className="menu-passaggio group peer hidden text-sidebar-foreground md:block"
+        data-state={largo ? "expanded" : "collapsed"}
+        data-fisso={open ? "" : undefined}
+        data-stretto={largo ? undefined : ""}
+        data-side="left"
+      >
+        <div className="menu-passaggio-posto" />
+        <div
+          ref={pannello}
+          data-sidebar="sidebar"
+          className={cn("menu-passaggio-pannello fixed inset-y-0 left-0 hidden h-svh flex-col bg-sidebar md:flex", className)}
+          {...props}
+          {...eventi}
+        >
+          {children}
+        </div>
+      </div>
     );
   }
 
@@ -239,12 +310,14 @@ Sidebar.displayName = "Sidebar";
 const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.ComponentProps<typeof Button>>(
   ({ className, onClick, ...props }, ref) => {
     const t = useT();
-    const { toggleSidebar } = useSidebar();
+    const { toggleSidebar, isMobile, open, openMobile, aScomparsa } = useSidebar();
 
     return (
       <Button
         ref={ref}
         data-sidebar="trigger"
+        aria-expanded={isMobile ? openMobile : open}
+        title={aScomparsa && !isMobile ? `${open ? t("Chiudi da solo") : t("Tieni aperto")} (⌘B)` : undefined}
         variant="ghost"
         size="icon"
         className={cn("h-7 w-7", className)}
@@ -261,6 +334,21 @@ const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.C
   },
 );
 SidebarTrigger.displayName = "SidebarTrigger";
+
+/** Lo spillo in cima al menu a scomparsa: tenerlo aperto o lasciare che si chiuda da solo. */
+function SidebarSpillo({ className }: { className?: string }) {
+  const t = useT();
+  const { open, isMobile, aScomparsa, toggleSidebar } = useSidebar();
+  if (!aScomparsa || isMobile) return null;
+  const nome = open ? t("Chiudi da solo") : t("Tieni aperto");
+  const Icona = open ? PinOff : Pin;
+  return (
+    <button type="button" onClick={toggleSidebar} aria-label={nome} title={`${nome} (⌘B)`}
+      className={cn("menu-sfuma flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring", open && "text-sidebar-primary", className)}>
+      <Icona className="h-4 w-4" />
+    </button>
+  );
+}
 
 const SidebarRail = React.forwardRef<HTMLButtonElement, React.ComponentProps<"button">>(
   ({ className, ...props }, ref) => {
@@ -463,7 +551,7 @@ const SidebarMenuButton = React.forwardRef<
   } & VariantProps<typeof sidebarMenuButtonVariants>
 >(({ asChild = false, isActive = false, variant = "default", size = "default", tooltip, className, ...props }, ref) => {
   const Comp = asChild ? Slot : "button";
-  const { isMobile, state } = useSidebar();
+  const { isMobile, state, aScomparsa } = useSidebar();
 
   const button = (
     <Comp
@@ -489,7 +577,7 @@ const SidebarMenuButton = React.forwardRef<
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right" align="center" hidden={state !== "collapsed" || isMobile} {...tooltip} />
+      <TooltipContent side="right" align="center" hidden={state !== "collapsed" || isMobile || aScomparsa} {...tooltip} />
     </Tooltip>
   );
 });
@@ -653,6 +741,7 @@ export {
   SidebarProvider,
   SidebarRail,
   SidebarSeparator,
+  SidebarSpillo,
   SidebarTrigger,
   useSidebar,
   useSidebarFacoltativa,

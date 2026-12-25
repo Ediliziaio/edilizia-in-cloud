@@ -61,7 +61,7 @@ describe("Admin QoL improvements — round 1", () => {
   describe("Impersonation banner persistente", () => {
     it("ImpersonationBanner è sticky top-0", () => {
       expect(companyLayoutSource).toMatch(
-        /ImpersonationBanner = memo[\s\S]+?className="sticky top-0 z-50/,
+        /ImpersonationBanner = memo[\s\S]+?className="sticky top-0 z-\[48\]/,
       );
     });
 

@@ -70,6 +70,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
+  SidebarSpillo,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -296,7 +297,7 @@ function GruppoMenu({ nome, icona: Icona, badge, aperto, accesa, onToggle, child
 }) {
   return (
     <SidebarGroup className={cn("mx-1.5 w-auto rounded-lg px-1.5 py-0 transition-colors duration-200", aperto ? "bg-sidebar-accent/70 pb-1" : "hover:bg-sidebar-accent/40")}>
-      <button type="button" onClick={onToggle} aria-expanded={aperto} data-accesa={aperto || accesa ? "" : undefined}
+      <button type="button" onClick={onToggle} aria-expanded={aperto} data-accesa={aperto || accesa ? "" : undefined} data-qui={accesa && !aperto ? "" : undefined}
         className="menu-area-titolo group flex w-full items-center justify-between rounded-lg px-3 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring">
         <span className="flex min-w-0 items-center gap-3">
           <Icona className="h-4 w-4 shrink-0" />
@@ -316,12 +317,12 @@ function GruppoMenu({ nome, icona: Icona, badge, aperto, accesa, onToggle, child
 function RiquadroProfilo({ impostazioni }: { impostazioni?: boolean }) {
   const t = useT();
   const { signOut, profile, role } = useAuth();
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile: aPannello } = useSidebar();
   const nome = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || "Superadmin";
   const bottone = "h-8 w-full justify-start gap-3 px-3 text-[13px] font-normal text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-foreground";
   return (
-    <div className="mt-auto border-t border-sidebar-border p-3">
-      <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/50 p-2">
+    <div className="mt-auto border-t border-sidebar-border px-1.5 py-3">
+      <div className="menu-profilo rounded-xl border border-sidebar-border bg-sidebar-accent/50 px-[5px] py-2">
         <div className="mb-2 flex items-center gap-3 px-1">
           <Avatar className="h-8 w-8 ring-2 ring-sidebar-border">
             <AvatarImage src={profile?.avatar_url ?? undefined} alt="Avatar" />
@@ -329,23 +330,25 @@ function RiquadroProfilo({ impostazioni }: { impostazioni?: boolean }) {
               {profile?.first_name?.[0]}{profile?.last_name?.[0]}
             </AvatarFallback>
           </Avatar>
-          <div className="min-w-0 flex-1">
+          <div className="menu-sfuma min-w-0 flex-1">
             <p dir="auto" className="truncate text-sm font-medium">{nome}</p>
             <p className="truncate text-xs text-muted-foreground">{role ? nomeRuolo(role) : ""}</p>
           </div>
-          <button type="button" onClick={toggleSidebar} aria-label={t("Chiudi menu")} title={t("Chiudi menu")}
-            className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
+          {aPannello && (
+            <button type="button" onClick={toggleSidebar} aria-label={t("Chiudi menu")} title={t("Chiudi menu")}
+              className="shrink-0 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground">
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
+          )}
         </div>
         <div className="flex flex-col gap-0.5">
           {impostazioni && (
             <Button asChild variant="ghost" size="sm" className={bottone}>
-              <Link to="/admin/impostazioni"><Settings className="h-4 w-4" />{t("Impostazioni")}</Link>
+              <Link to="/admin/impostazioni"><Settings className="h-4 w-4" /><span className="menu-sfuma">{t("Impostazioni")}</span></Link>
             </Button>
           )}
           <Button variant="ghost" size="sm" className={bottone} onClick={() => signOut()}>
-            <LogOut className="h-4 w-4" />{t("Esci")}
+            <LogOut className="h-4 w-4" /><span className="menu-sfuma">{t("Esci")}</span>
           </Button>
         </div>
       </div>
@@ -360,19 +363,23 @@ function useChiudiPannello() {
   useEffect(() => { setOpenMobile(false); }, [pathname, setOpenMobile]);
 }
 
-const MARCHIO = "overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40 px-3 py-3";
+const MARCHIO = "relative overflow-hidden border-b border-sidebar-border bg-sidebar-accent/40 px-3 py-3";
 
 function Marchio() {
   return (
-    <Link to="/admin" className="flex h-8 items-center px-1">
-      <img src={ediliziaLogo} alt="EdiliziaInCloud" className="h-8" />
-    </Link>
+    <>
+      <Link to="/admin" className="flex h-8 shrink-0 items-center px-1">
+        <img src={ediliziaLogo} alt="EdiliziaInCloud" className="menu-logo h-8 max-w-none" />
+      </Link>
+      <SidebarSpillo className="absolute right-2 top-3.5" />
+    </>
   );
 }
 
 function AdminSettingsSidebar() {
   const t = useT();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { permissions } = useSuperAdminPermissions();
   const [search, setSearch] = useState("");
   useChiudiPannello();
@@ -395,7 +402,7 @@ function AdminSettingsSidebar() {
     .filter((g) => g.items.length > 0);
 
   return (
-    <Sidebar className="border-r">
+    <Sidebar className="border-r" pagina={pathname}>
       <div className={MARCHIO}><Marchio /></div>
       <SidebarContent>
         <div className="settings-sidebar">
@@ -403,15 +410,15 @@ function AdminSettingsSidebar() {
             <Button
               variant="ghost"
               size="sm"
-              className="mb-1.5 h-7 w-full justify-start gap-2 px-2 text-xs text-muted-foreground hover:text-foreground"
+              className="mb-1.5 h-7 w-full justify-start gap-2 px-3 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => navigate(paginaPrimaDelleImpostazioni())}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              {t("Torna indietro")}
+              <span className="menu-sfuma">{t("Torna indietro")}</span>
             </Button>
-            <h2 className="mb-2 px-2 text-base font-semibold">{t("Impostazioni")}</h2>
+            <h2 className="menu-sfuma mb-2 px-2 text-base font-semibold">{t("Impostazioni")}</h2>
             <div className="relative mb-2">
-              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-[13px] top-[9px] h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 aria-label="Cerca impostazioni"
                 placeholder={t("Cerca impostazioni...")}
@@ -422,10 +429,10 @@ function AdminSettingsSidebar() {
             </div>
           </div>
           {filteredNav.length === 0 ? (
-            <p className="px-6 py-8 text-center text-sm text-muted-foreground">{t("Nessun risultato per \"{search}\"", { search: String(search ?? "") })}</p>
+            <p className="menu-sfuma px-6 py-8 text-center text-sm text-muted-foreground">{t("Nessun risultato per \"{search}\"", { search: String(search ?? "") })}</p>
           ) : (
             filteredNav.map((group) => (
-              <SidebarGroup key={group.group}>
+              <SidebarGroup key={group.group} className="px-3">
                 <SidebarGroupLabel>{group.group}</SidebarGroupLabel>
                 <SidebarGroupContent>
                   <SidebarMenu>
@@ -509,22 +516,22 @@ function AdminMainSidebar() {
   });
 
   return (
-    <Sidebar className="border-r">
+    <Sidebar className="border-r" pagina={pathname}>
       <div className={cn(MARCHIO, "space-y-2")}>
         <div className="flex items-center justify-between">
           <Marchio />
           {sidebarBadges?.maintenanceActive && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-semibold text-orange-600 dark:text-orange-400" title={t("Manutenzione attiva")}>
+            <span className="menu-sfuma mr-8 inline-flex items-center gap-1 rounded-full bg-orange-500/15 px-2 py-0.5 text-xs font-semibold text-orange-600 dark:text-orange-400" title={t("Manutenzione attiva")}>
               🔧
             </span>
           )}
         </div>
         <CompanyQuickEnterPopover placement="sidebar" />
         <div className="relative">
-          <Search aria-hidden="true" className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-muted-foreground" />
-          <Input type="search" aria-label="Cerca nel menu superadmin" placeholder="Cerca una sezione…" value={navSearch} onChange={(e) => setNavSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") setNavSearch(""); }} className="h-8 bg-card pl-8 text-xs" />
+          <Search aria-hidden="true" className="absolute left-[13px] top-[9px] h-3.5 w-3.5 text-muted-foreground" />
+          <Input type="search" aria-label="Cerca nel menu superadmin" placeholder="Cerca una sezione…" value={navSearch} onChange={(e) => setNavSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && navSearch) { e.preventDefault(); setNavSearch(""); } }} className="h-8 bg-card pl-8 text-xs" />
         </div>
-        {navSearch.trim() && <p role="status" className="px-1 text-xs text-muted-foreground">{filteredNavItems.length + filteredMarketingItems.length} sezioni trovate</p>}
+        {navSearch.trim() && <p role="status" className="menu-sfuma px-1 text-xs text-muted-foreground">{filteredNavItems.length + filteredMarketingItems.length} sezioni trovate</p>}
       </div>
       <SidebarContent className="flex flex-col" onClick={(event) => { if (event.target instanceof Element && event.target.closest("a[href]")) setNavSearch(""); }}>
         {/* Le voci di tutti i giorni, sempre in cima: Dashboard, Attività, Email, Chat. */}
@@ -557,7 +564,7 @@ function AdminMainSidebar() {
         {filteredMarketingItems.length > 0 && (
           <>
             <div className="mx-4 border-t border-sidebar-border/60 pt-2">
-              <p className="px-2 text-xs text-muted-foreground">{t("Marketing")}</p>
+              <p className="menu-sfuma px-2 text-xs text-muted-foreground">{t("Marketing")}</p>
             </div>
             {gruppi(adminMarketingSubcategories, filteredMarketingItems)}
           </>
@@ -578,7 +585,7 @@ export function AdminLayout() {
   const t = useT();
   const location = useLocation();
   const isMobile = useIsMobile();
-  const { role } = useAuth();
+  const { role, user } = useAuth();
   // Call center di piattaforma: vede solo il CRM. Niente scorciatoie di amministrazione, accesso come altri
   // utenti, notifiche di piattaforma né l'assistente con i dati di tutte le aziende.
   const soloCrm = role === "platform_callcenter";
@@ -634,7 +641,7 @@ export function AdminLayout() {
   // perché `overflow-x: clip` e non `hidden`: gli elementi «sticky» restano agganciati). Sui tablet, anche in
   // orizzontale, il menu si apre sopra il contenuto.
   return (
-    <SidebarProvider pannelloSotto={1280} style={LARGHEZZA_MENU}>
+    <SidebarProvider pannelloSotto={1280} aScomparsa chi={user?.id} style={LARGHEZZA_MENU}>
       <div className={cn("flex min-h-screen w-full", altezzaBloccata ? "h-dvh overflow-hidden" : "h-auto overflow-x-clip")}>
         {isSettingsRoute ? <AdminSettingsSidebar /> : <AdminMainSidebar />}
         <div className={cn("relative flex min-w-0 flex-1 flex-col", altezzaBloccata ? "min-h-0 overflow-hidden" : "overflow-x-clip")}>
