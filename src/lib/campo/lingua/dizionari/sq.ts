@@ -81693,5 +81693,7 @@ const dizionario: Dizionario = {
   "Troppe persone hanno bloccato o segnalato i messaggi: Meta può limitare il numero. Ferma gli invii di massa e scrivi solo a chi se lo aspetta.": "Shumë persona i kanë bllokuar ose raportuar mesazhet: Meta mund ta kufizojë numrin. Ndalo dërgimet masive dhe shkruaju vetëm atyre që e presin.",
   "Alcune persone hanno bloccato o segnalato i messaggi: riduci gli invii di massa finché non torna a posto.": "Disa persona i kanë bllokuar ose raportuar mesazhet: pakëso dërgimet masive derisa të rregullohet.",
   "Saltato": "U kapërcye",
+  "Ogni messaggio consegnato lo addebita Meta sul tuo account e scala il credito WhatsApp dell'app.": "Çdo mesazh i dorëzuar faturohet nga Meta në llogarinë tënde dhe zbret kreditin WhatsApp të aplikacionit.",
+  "Parte {quando}. Puoi fermarlo quando vuoi: chi l'ha già ricevuto resta. Ogni messaggio si paga.": "Niset {quando}. Mund ta ndalësh kur të duash: mesazhet e marra mbeten. Çdo mesazh paguhet.",
 };
 export default dizionario;

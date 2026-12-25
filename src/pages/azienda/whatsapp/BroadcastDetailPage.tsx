@@ -88,7 +88,7 @@ export default function BroadcastDetailPage() {
         {fermo && <p role="status" className="min-w-0 flex-1 text-sm text-orange-700 dark:text-orange-300">{t("L'orario previsto è passato e l'invio non è ancora partito. Nessuno ha ricevuto il messaggio: se non parte, annullalo e avvisa l'assistenza.")}</p>}
         <div className="flex items-center gap-3">
           <Badge className={stato.tono}>{t(stato.nome)}</Badge>
-          {bc.status === "scheduled" && (
+          {(bc.status === "scheduled" || bc.status === "sending") && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="sm">
@@ -152,7 +152,7 @@ export default function BroadcastDetailPage() {
                     <TableRow key={r.id} className="whitespace-nowrap">
                       <TableCell className="font-mono text-xs">{r.phone}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">{t(statoDestinatario(r.status))}</Badge>
+                        <Badge variant="outline" className="text-xs">{t(statoDestinatario(bc.status === "cancelled" && r.status === "pending" ? "cancelled" : r.status))}</Badge>
                       </TableCell>
                       <TableCell className="text-xs">
                         {quando(r.sent_at)}

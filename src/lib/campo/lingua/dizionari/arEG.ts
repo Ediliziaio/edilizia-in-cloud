@@ -81431,5 +81431,7 @@ const dizionario: Dizionario = {
   "Troppe persone hanno bloccato o segnalato i messaggi: Meta può limitare il numero. Ferma gli invii di massa e scrivi solo a chi se lo aspetta.": "ناس كتير حظروا أو بلّغوا عن الرسائل: Meta ممكن تقيّد الرقم. وقّف الإرسال الجماعي واكتب بس للي متوقعين رسالتك.",
   "Alcune persone hanno bloccato o segnalato i messaggi: riduci gli invii di massa finché non torna a posto.": "بعض الناس حظروا أو بلّغوا عن الرسائل: قلّل الإرسال الجماعي لحد ما يرجع طبيعي.",
   "Saltato": "اتخطى",
+  "Ogni messaggio consegnato lo addebita Meta sul tuo account e scala il credito WhatsApp dell'app.": "كل رسالة توصل Meta بتحاسبك عليها على حسابك وبتتخصم من رصيد واتساب في التطبيق.",
+  "Parte {quando}. Puoi fermarlo quando vuoi: chi l'ha già ricevuto resta. Ogni messaggio si paga.": "يبدأ {quando}. تقدر توقفه في أي وقت: الرسائل اللي وصلت هتفضل. كل رسالة بفلوس.",
 };
 export default dizionario;

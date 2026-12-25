@@ -358,7 +358,7 @@ export default function BroadcastCreatePage() {
                   <dt>{tr("Messaggio")}</dt><dd className="break-words">{nomeModello(templateName)}</dd>
                   <dt>{tr("Persone")}</dt><dd className="tabular-nums">{quante}</dd>
                   <dt>{tr("Parte")}</dt><dd>{quando}, {tr("dalle {inizio} alle {fine}", { inizio: windowStart, fine: windowEnd })}</dd>
-                  <dt>{tr("Costo")}</dt><dd>{tr("Lo addebita Meta sul tuo account, per ogni messaggio consegnato.")} <a className="whitespace-nowrap underline underline-offset-2" href="https://business.whatsapp.com/products/platform-pricing" target="_blank" rel="noreferrer">{tr("Vedi le tariffe Meta")}</a></dd>
+                  <dt>{tr("Costo")}</dt><dd>{tr("Ogni messaggio consegnato lo addebita Meta sul tuo account e scala il credito WhatsApp dell'app.")} <a className="whitespace-nowrap underline underline-offset-2" href="https://business.whatsapp.com/products/platform-pricing" target="_blank" rel="noreferrer">{tr("Vedi le tariffe Meta")}</a></dd>
                 </dl>
               </>
             )}
@@ -384,7 +384,7 @@ export default function BroadcastCreatePage() {
               <AlertDialogHeader>
                 <AlertDialogTitle>{persone === 1 ? tr("Mandare il messaggio a 1 persona?") : tr("Mandare il messaggio a {n} persone?", { n: quante })}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  {tr("Parte {quando}. Puoi annullarlo solo finché non è partito. Ogni messaggio consegnato lo paghi a Meta.", { quando })}
+                  {tr("Parte {quando}. Puoi fermarlo quando vuoi: chi l'ha già ricevuto resta. Ogni messaggio si paga.", { quando })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

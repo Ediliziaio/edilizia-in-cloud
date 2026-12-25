@@ -32,6 +32,10 @@ it("un invio programmato e mai partito si riconosce dopo mezz'ora, non prima", (
   expect(invioFermo(invio, adesso)).toBe(true);
   expect(invioFermo({ ...invio, scheduled_at: "2026-12-25T11:45:00Z" }, adesso)).toBe(false);
   expect(invioFermo({ ...invio, status: "completed" }, adesso)).toBe(false);
+  // Fuori dalla fascia oraria (ora italiana) sta aspettando, non è fermo: le 12 UTC sono le 13.
+  expect(invioFermo({ ...invio, window_start: "14:00", window_end: "18:00" }, adesso)).toBe(false);
+  expect(invioFermo({ ...invio, window_start: "12:45", window_end: "18:00" }, adesso)).toBe(false);
+  expect(invioFermo({ ...invio, window_start: "09:00", window_end: "18:00" }, adesso)).toBe(true);
 });
 
 it("nomi leggibili dei modelli e attesa in breve", () => {

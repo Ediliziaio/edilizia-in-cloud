@@ -81713,5 +81713,7 @@ const dizionario: Dizionario = {
   "Troppe persone hanno bloccato o segnalato i messaggi: Meta può limitare il numero. Ferma gli invii di massa e scrivi solo a chi se lo aspetta.": "Prea multe persoane au blocat sau raportat mesajele: Meta poate limita numărul. Oprește trimiterile în masă și scrie doar celor care se așteaptă.",
   "Alcune persone hanno bloccato o segnalato i messaggi: riduci gli invii di massa finché non torna a posto.": "Unele persoane au blocat sau raportat mesajele: redu trimiterile în masă până revine la normal.",
   "Saltato": "Sărit",
+  "Ogni messaggio consegnato lo addebita Meta sul tuo account e scala il credito WhatsApp dell'app.": "Fiecare mesaj livrat este taxat de Meta în contul tău și scade creditul WhatsApp din aplicație.",
+  "Parte {quando}. Puoi fermarlo quando vuoi: chi l'ha già ricevuto resta. Ogni messaggio si paga.": "Pornește {quando}. Îl poți opri oricând: mesajele deja primite rămân. Fiecare mesaj se plătește.",
 };
 export default dizionario;

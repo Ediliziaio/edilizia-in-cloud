@@ -46,7 +46,19 @@ export function categoriaModello(categoria: string | null | undefined): string {
   return nomi[(categoria ?? "").toUpperCase()] ?? categoria ?? "—";
 }
 
-/** Un invio programmato la cui ora è passata da mezz'ora e che non è partito: va detto, non basta «Programmato». */
-export function invioFermo(invio: { status?: string | null; scheduled_at?: string | null; started_at?: string | null }, adesso = Date.now()): boolean {
-  return invio.status === "scheduled" && !invio.started_at && !!invio.scheduled_at && adesso - Date.parse(invio.scheduled_at) > 30 * 60_000;
+/**
+ * Un invio che doveva essere già partito e non lo è: va detto, non basta «Programmato». Fuori dalla sua fascia
+ * oraria (ora italiana) sta solo aspettando: conta mezz'ora di fascia aperta.
+ */
+export function invioFermo(invio: { status?: string | null; scheduled_at?: string | null; started_at?: string | null; window_start?: string | null; window_end?: string | null }, adesso = Date.now()): boolean {
+  if (invio.status !== "scheduled" || invio.started_at || !invio.scheduled_at) return false;
+  const mezzOra = adesso - 30 * 60_000;
+  if (Date.parse(invio.scheduled_at) >= mezzOra) return false;
+  const da = invio.window_start?.slice(0, 5), a = invio.window_end?.slice(0, 5);
+  if (!da || !a) return true;
+  const aperta = (ms: number) => {
+    const ora = new Intl.DateTimeFormat("it-IT", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+    return da <= a ? ora >= da && ora < a : ora >= da || ora < a;
+  };
+  return aperta(adesso) && aperta(mezzOra);
 }
