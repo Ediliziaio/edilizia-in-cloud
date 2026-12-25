@@ -28,7 +28,7 @@ import { caricaDatiSocietari } from "../../../supabase/functions/_shared/datiSoc
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MoreHorizontal, CreditCard, Download, ExternalLink, FileSignature, HardHat,
+import { MoreHorizontal, Download, ExternalLink, FileSignature, HardHat,
   Loader2, Mail, MapPin, Pencil, Phone, Plus, Trash2, Upload, AlertTriangle, ClipboardList, Lock, FilePen,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";

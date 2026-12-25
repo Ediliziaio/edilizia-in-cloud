@@ -1287,6 +1287,7 @@ export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo
     const riga = allRows.find((r) => r.id === daAprire);
     if (riga) {
       giaAperto.current = daAprire;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- apre ciò che chiede l'indirizzo, una volta sola per link
       if ((statoNavigazione as { apriInvioFirma?: boolean } | null)?.apriInvioFirma) setInvioPer(riga.id);
       mostra(riga);
       togli();
