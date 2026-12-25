@@ -7,6 +7,10 @@
 -- È pubblica di proposito: chi ha il token ha già ricevuto il documento da quell'azienda. Dà solo ciò che sta su ogni carta
 -- intestata, mai il documento, il firmatario o lo stato della richiesta. Un token sconosciuto risponde null.
 --
+-- '#0EA5E9' è il valore di serie di anagrafica_azienda, non una scelta: senza scartarlo coprirebbe il colore vero dell'azienda.
+--
+-- Provata il 25/12/2026 nel laboratorio, da anon e in una transazione annullata: link scaduto, token sconosciuto, corto e vuoto.
+--
 -- Prima di applicarla: spostarla in supabase/migrations con una versione libera, aggiungere `firma_azienda_da_token` agli elenchi
 -- di src/test/security/superficieAnon.test.ts e pagineTokenSenzaControlloCommerciale.test.ts, rigenerare types.ts.
 
@@ -15,7 +19,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'nome', coalesce(nullif(trim(c.name), ''), nullif(trim(a.ragione_sociale), '')),
     'logo', coalesce(nullif(trim(a.logo_url), ''), nullif(trim(c.logo_url), '')),
-    'colore', coalesce(nullif(trim(a.colore_primario), ''), nullif(trim(c.brand_primary_color), '')),
+    'colore', coalesce(nullif(nullif(upper(trim(a.colore_primario)), ''), '#0EA5E9'), nullif(trim(c.brand_primary_color), '')),
     'telefono', coalesce(nullif(trim(c.phone), ''), nullif(trim(a.telefono), '')),
     'email', coalesce(nullif(trim(c.email), ''), nullif(trim(a.email), '')))
   from public.signature_requests r

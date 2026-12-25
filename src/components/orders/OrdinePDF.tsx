@@ -1349,7 +1349,9 @@ export function createOrdinePDFDocument(ricevute: OrdinePDFProps) {
               return limited.map((entry, idx) => {
                 if (entry.type === "event") {
                   const e = entry.data;
-                  const label = EVENT_TYPE_LABELS[e.event_type] ?? e.event_type;
+                  // Fino al 25/12/2026 anche la semplice richiesta di firma era registrata come «contratto_firmato».
+                  const label = e.event_type === "contratto_firmato" && e.payload?.action === "richiesta_firma_creata"
+                    ? "Richiesta firma inviata" : EVENT_TYPE_LABELS[e.event_type] ?? e.event_type;
                   // Extract meaningful info from payload
                   let detail = "";
                   if (e.payload) {

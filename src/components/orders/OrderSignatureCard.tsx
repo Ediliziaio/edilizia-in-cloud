@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +47,6 @@ interface SignatureRequestRow {
 
 export function OrderSignatureCard({ orderId, customerEmail, customerName }: OrderSignatureCardProps) {
   const t = useT();
-  const { user, profile, effectiveCompany } = useAuth();
   const qc = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [email, setEmail] = useState(customerEmail || "");
@@ -82,22 +80,7 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
       toast.success(t("Richiesta di firma creata"));
       qc.invalidateQueries({ queryKey: ["signature-requests", orderId] });
       setDialogOpen(false);
-      if (effectiveCompany?.id) {
-        const actorName = [profile?.first_name, profile?.last_name].filter(Boolean).join(" ") || profile?.email || user?.email || "Utente";
-        void supabase.from("order_events" as never).insert({
-          order_id: orderId,
-          company_id: effectiveCompany.id,
-          event_type: "contratto_firmato",
-          actor_id: user?.id ?? null,
-          actor_name: actorName,
-          payload: {
-            action: "richiesta_firma_creata",
-            signer_email: email,
-            signer_name: name,
-            document_type: "Contratto commessa",
-          },
-        } as never);
-      }
+      // Nel diario la richiesta c'è già, letta da signature_requests: «contratto_firmato» lo scrive il database quando il cliente firma.
       qc.invalidateQueries({ queryKey: ["order-events", orderId] });
       qc.invalidateQueries({ queryKey: ["order-diary-audit", orderId] });
     },
