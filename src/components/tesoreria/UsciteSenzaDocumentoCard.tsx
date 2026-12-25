@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatCurrency, formatDateIt } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { refreshFinancialQueries } from "@/lib/orders/financialRefresh";
 import { vociSenzaFattura, type VoceSenzaFattura } from "@/lib/finance/movimentoSenzaFattura";
 import {
@@ -65,6 +66,8 @@ const db = supabase as any;
 
 /** Quante righe si mostrano per volta: oltre, la coda diventa un muro. */
 const PAGINA = 10;
+/** Da telefono si comincia dalle tre più grosse: dieci riempivano più di una schermata (25/12/2026). */
+const PRIME_TELEFONO = 3;
 
 type Filtro = "tutte" | EsitoProposta;
 
@@ -85,7 +88,9 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
   const t = useT();
   const queryClient = useQueryClient();
   const [filtro, setFiltro] = useState<Filtro>("tutte");
-  const [quante, setQuante] = useState(PAGINA);
+  const prime = useIsMobile() ? PRIME_TELEFONO : PAGINA;
+  const [quanteScelte, setQuante] = useState<number | null>(null);
+  const quante = quanteScelte ?? prime;
   const [apertaScelta, setApertaScelta] = useState<string | null>(null);
   const [costoDi, setCostoDi] = useState<UscitaSenzaDocumento | null>(null);
   const [distintaDi, setDistintaDi] = useState<string | null>(null);
@@ -241,15 +246,15 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         {/* Quello che la coda dice senza che nessuno apra niente. */}
         <div className="flex flex-wrap gap-1.5">
           <button type="button" aria-pressed={filtro === "tutte"}
-            onClick={() => { setFiltro("tutte"); setQuante(PAGINA); }}
-            className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+            onClick={() => { setFiltro("tutte"); setQuante(null); }}
+            className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
               filtro === "tutte" && "border-primary bg-primary/10 font-medium text-primary")}>
             {t("tutte")} · {riepilogo.righe}
           </button>
           {CONTEGGI.filter((c) => c.quante > 0).map((c) => (
             <button key={c.chiave} type="button" aria-pressed={filtro === c.chiave}
-              onClick={() => { setFiltro(c.chiave); setQuante(PAGINA); }}
-              className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+              onClick={() => { setFiltro(c.chiave); setQuante(null); }}
+              className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
                 filtro === c.chiave && "border-primary bg-primary/10 font-medium text-primary")}>
               {c.quante} {ETICHETTE[c.chiave as EsitoProposta]}
               {c.importo ? ` · ${formatCurrency(c.importo)}` : ""}
@@ -272,7 +277,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     {t("{quanti} × {importo}", { quanti: String(g.righe.length), importo: formatCurrency(g.importo) })}
                   </span>
                   <span className="shrink-0 tabular-nums font-medium">{formatCurrency(g.totale)}</span>
-                  <Button size="sm" variant="outline" className="h-6 shrink-0 px-2 text-[11px]"
+                  <Button size="sm" variant="outline" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                     onClick={() => setGruppoDi(g.chiave)}>
                     {t("Chiudi tutte")}
                   </Button>
@@ -304,7 +309,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     <span className={r.fornitore ? "text-muted-foreground" : undefined}>{r.causale || (r.fornitore ? "" : t("fornitore non riconosciuto"))}</span>
                   </p>
                   {esito === "chiudibile" && unica && (
-                    <Button size="sm" className="h-7 shrink-0 text-xs" disabled={collega.isPending}
+                    <Button size="sm" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs" disabled={collega.isPending}
                       onClick={() => collega.mutate({ riga: r, scelta: unica })}>
                       {collega.isPending ? <Loader2 aria-hidden="true" className="mr-1 h-3 w-3 animate-spin" />
                         : <CheckCheck aria-hidden="true" className="mr-1 h-3 w-3" />}
@@ -312,7 +317,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     </Button>
                   )}
                   {(esito === "piu_candidati" || esito === "somma_rate") && (
-                    <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs"
+                    <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs"
                       onClick={() => setApertaScelta(scelteAperte ? null : r.id)}>
                       {scelteAperte ? <ChevronDown aria-hidden="true" className="mr-1 h-3 w-3" />
                         : <ChevronRight aria-hidden="true" className="mr-1 h-3 w-3" />}
@@ -320,28 +325,28 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                     </Button>
                   )}
                   {esito === "riba" && (
-                    <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs"
+                    <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs"
                       onClick={() => setDistintaDi(r.id)}>
                       {t("Apri la distinta")}
                     </Button>
                   )}
                   {esito === "senza_documento" && (
                     <>
-                      <Button size="sm" variant="outline" className="h-7 shrink-0 text-xs" onClick={() => setCostoDi(r)}>
+                      <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 text-xs" onClick={() => setCostoDi(r)}>
                         {t("Crea il costo")}
                       </Button>
-                      <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs"
+                      <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-xs"
                         disabled={giroconto.isPending} onClick={() => giroconto.mutate(r)}>
                         <ArrowLeftRight aria-hidden="true" className="mr-1 h-3 w-3" />{t("Giroconto")}
                       </Button>
                       {puoChiedereLaFattura(r) && (
-                        <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setEmailDi(r)}>
+                        <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-xs" onClick={() => setEmailDi(r)}>
                           <Mail aria-hidden="true" className="mr-1 h-3 w-3" />{t("Chiedi la fattura")}
                         </Button>
                       )}
                     </>
                   )}
-                  <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-[11px] text-muted-foreground"
+                  <Button size="sm" variant="ghost" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px] text-muted-foreground"
                     onClick={() => setDettaglioDi(r.id)}>
                     {t("Apri")}
                   </Button>
@@ -377,7 +382,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                           <p className="truncate text-[11px] text-muted-foreground">{c.sottotitolo ?? ""}</p>
                         </div>
                         <span className="shrink-0 tabular-nums">{formatCurrency(c.residuo)}</span>
-                        <Button size="sm" className="h-6 shrink-0 px-2 text-[11px]" disabled={collega.isPending}
+                        <Button size="sm" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]" disabled={collega.isPending}
                           onClick={() => collega.mutate({ riga: r, scelta: c })}>
                           {t("È questo")}
                         </Button>
@@ -394,7 +399,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                           </p>
                         </div>
                         <span className="shrink-0 tabular-nums">{formatCurrency(s.totale)}</span>
-                        <Button size="sm" className="h-6 shrink-0 px-2 text-[11px]" disabled={collega.isPending}
+                        <Button size="sm" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]" disabled={collega.isPending}
                           onClick={() => collega.mutate({ riga: r, scelta: s })}>
                           {t("Sono queste")}
                         </Button>
@@ -408,7 +413,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         </div>
 
         {filtrate.length > mostrate.length && (
-          <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setQuante((n) => n + PAGINA)}>
+          <Button size="sm" variant="outline" className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm text-xs" onClick={() => setQuante(quante + PAGINA)}>
             {t("Mostra altre {n}", { n: String(Math.min(PAGINA, filtrate.length - mostrate.length)) })}
           </Button>
         )}
@@ -416,7 +421,7 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
         {/* La via di ritorno. */}
         <div className="border-t pt-2">
           <Button type="button" size="sm" variant="ghost" aria-expanded={storico}
-            className="h-7 gap-1 px-2 text-xs text-muted-foreground"
+            className="h-7 max-md:h-11 max-md:min-w-11 max-md:text-sm gap-1 px-2 text-xs text-muted-foreground"
             onClick={() => setStorico((v) => !v)}>
             {storico ? <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" /> : <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />}
             {t("Chiuse di recente")}
@@ -444,12 +449,12 @@ export function UsciteSenzaDocumentoCard({ companyId }: { companyId: string }) {
                       </p>
                     </div>
                     {c.ritorno === "riapri" ? (
-                      <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[11px]"
+                      <Button size="sm" variant="ghost" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                         disabled={riapri.isPending} onClick={() => riapri.mutate(c.movimento)}>
                         <Undo2 aria-hidden="true" className="mr-1 h-3 w-3" />{t("Disfa")}
                       </Button>
                     ) : (
-                      <Button size="sm" variant="ghost" className="h-6 shrink-0 px-2 text-[11px]"
+                      <Button size="sm" variant="ghost" className="h-6 max-md:h-11 max-md:min-w-11 max-md:text-sm shrink-0 px-2 text-[11px]"
                         onClick={() => setDettaglioDi(c.movimento)}>
                         {t("Scollega")}
                       </Button>
@@ -594,7 +599,7 @@ function ChiudiGruppoDialog({ gruppo, onClose, onFatto }: {
               {voci.map((v) => (
                 <button key={v.etichetta} type="button" aria-pressed={voce?.etichetta === v.etichetta}
                   onClick={() => setVoce(v)}
-                  className={cn("rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent/50",
+                  className={cn("rounded-full border px-2.5 py-1 max-md:min-h-11 max-md:px-4 max-md:text-sm text-xs transition-colors hover:bg-accent/50",
                     voce?.etichetta === v.etichetta && "border-primary bg-primary/10 font-medium text-primary")}>
                   {v.etichetta}
                 </button>

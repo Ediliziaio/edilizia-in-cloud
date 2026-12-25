@@ -82809,5 +82809,7 @@ const dizionario: Dizionario = {
   "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Niciun șantier pentru azi. Vezi Mâine sau Alocate.",
   "Niente da verificare.": "Nimic de verificat.",
   "Nessun cantiere qui.": "Niciun șantier aici.",
+  "Il telefono del cliente non è inserito.": "Telefonul clientului nu este introdus.",
+  "L'indirizzo del cantiere non è inserito.": "Adresa șantierului nu este introdusă.",
 };
 export default dizionario;

@@ -63,7 +63,7 @@ function Pannello({ titolo, destra, children, className }: { titolo: string; des
 }
 
 function Vai({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
-  return <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">{children}<ArrowRight className="h-3 w-3" aria-hidden="true" /></button>;
+  return <button type="button" onClick={onClick} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline max-md:-my-2 max-md:min-h-11 max-md:text-sm">{children}<ArrowRight className="h-3 w-3" aria-hidden="true" /></button>;
 }
 
 export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigateToTransactions }: Props) {
@@ -294,35 +294,7 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
   const delConto = accountFilter === "all" ? {} : { account: accountFilter };
   const totaleCategorie = byCategory.reduce((s, c) => s + c.total, 0);
 
-  // L'ordine è quello delle domande: quanti soldi ho, come si muovono e su quali conti, cosa devo abbinare e pagare.
-  return (
-    <div className="space-y-3">
-      <FasciaNumeri label={t("Liquidità")} destra={
-        // Con più conti il totale d'azienda può nascondere un conto in sofferenza: qui se ne guarda uno per volta.
-        attivi.length > 1 && (
-          <Select value={accountFilter} onValueChange={setAccountFilter}>
-            <SelectTrigger className="h-8 w-44 text-xs" aria-label={t("Conto")}>
-              <SelectValue placeholder={t("Tutti i conti")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">{t("Tutti i conti")}</SelectItem>
-              {attivi.map((a) => <SelectItem key={a.id} value={a.id}>{nomeConto(a)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        )}>
-        <Dato nome={t("Liquidità")} valore={formatEuroRiquadro(liquidita)} spiega={`${formatEur(liquidita)} · ${accountFilter === "all" ? t("saldo di tutti i conti attivi") : t("saldo del conto scelto")}`}
-          tono={saldoNegativo ? "urgente" : saldoBasso ? "fare" : undefined} />
-        <Dato nome={t("Entrate del mese")} valore={formatEuroRiquadro(entrate)} dettaglio={deltaEntrate} spiega={conIlDelta(entrate, deltaEntrate)}
-          onClick={() => vaiAiMovimenti({ ...delConto, direction: "credit", from: inizioMese })} />
-        <Dato nome={t("Uscite del mese")} valore={formatEuroRiquadro(uscite)} dettaglio={deltaUscite} spiega={conIlDelta(uscite, deltaUscite)}
-          onClick={() => vaiAiMovimenti({ ...delConto, direction: "debit", from: inizioMese })} />
-        <Dato nome={t("Netto del mese")} valore={formatEuroRiquadro(netMese)} spiega={formatEur(netMese)} />
-        <RiquadriControllo companyId={companyId} refreshKey={refreshKey ?? 0} />
-      </FasciaNumeri>
-
-      {saldoNegativo && <p role="alert" className="px-1 text-xs font-semibold text-red-700 dark:text-red-300">{t("Saldo negativo: controlla le uscite recenti e le scadenze in arrivo nelle Previsioni.")}</p>}
-
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+  const grafico = (
         <Pannello titolo={vista === "saldo" ? t("Il saldo negli ultimi 90 giorni") : t("Entrate e uscite degli ultimi 6 mesi")}
           destra={<VisteElenco valore={vista} onCambia={setVista} label={t("Cosa mostra il grafico")} viste={[{ id: "saldo", nome: t("Saldo") }, { id: "flussi", nome: t("Entrate e uscite") }]} />}>
           {vista === "saldo" ? (saldoTrend.length < 2
@@ -359,13 +331,47 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
               </ResponsiveContainer>
           )}
         </Pannello>
+  );
+  // L'ordine è quello delle domande: quanti soldi ho, come si muovono e su quali conti, cosa devo abbinare e pagare.
+  return (
+    <div className="space-y-3">
+      <FasciaNumeri label={t("Liquidità")} destra={
+        // Con più conti il totale d'azienda può nascondere un conto in sofferenza: qui se ne guarda uno per volta.
+        attivi.length > 1 && (
+          <Select value={accountFilter} onValueChange={setAccountFilter}>
+            <SelectTrigger className="h-8 w-44 text-xs" aria-label={t("Conto")}>
+              <SelectValue placeholder={t("Tutti i conti")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{t("Tutti i conti")}</SelectItem>
+              {attivi.map((a) => <SelectItem key={a.id} value={a.id}>{nomeConto(a)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        )}>
+        <Dato nome={t("Liquidità")} valore={formatEuroRiquadro(liquidita)} spiega={`${formatEur(liquidita)} · ${accountFilter === "all" ? t("saldo di tutti i conti attivi") : t("saldo del conto scelto")}`}
+          tono={saldoNegativo ? "urgente" : saldoBasso ? "fare" : undefined} />
+        <Dato nome={t("Entrate del mese")} valore={formatEuroRiquadro(entrate)} dettaglio={deltaEntrate} spiega={conIlDelta(entrate, deltaEntrate)}
+          onClick={() => vaiAiMovimenti({ ...delConto, direction: "credit", from: inizioMese })} />
+        <Dato nome={t("Uscite del mese")} valore={formatEuroRiquadro(uscite)} dettaglio={deltaUscite} spiega={conIlDelta(uscite, deltaUscite)}
+          onClick={() => vaiAiMovimenti({ ...delConto, direction: "debit", from: inizioMese })} />
+        <Dato nome={t("Netto del mese")} valore={formatEuroRiquadro(netMese)} spiega={formatEur(netMese)} />
+        <RiquadriControllo companyId={companyId} refreshKey={refreshKey ?? 0} />
+      </FasciaNumeri>
+
+      {saldoNegativo && <p role="alert" className="px-1 text-xs font-semibold text-red-700 dark:text-red-300">{t("Saldo negativo: controlla le uscite recenti e le scadenze in arrivo nelle Previsioni.")}</p>}
+
+      {/* Telefono: dopo il saldo viene cosa c'è da pagare e incassare; il grafico, che si guarda e basta, va in fondo. */}
+      {isMobile && <TreasuryDueSummary company={companyId} />}
+
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        {!isMobile && grafico}
 
         <div className="flex min-w-0 flex-col gap-3">
           <Pannello titolo={t("I tuoi conti")} destra={<Vai onClick={() => vai({ tab: "conti" })}>{t("Gestisci")}</Vai>}>
             <ul className="-mx-2 max-h-56 divide-y overflow-y-auto">
               {attivi.map((a) => (
                 <li key={a.id}>
-                  <button type="button" onClick={() => vaiAiMovimenti({ account: a.id })} className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-muted/50"
+                  <button type="button" onClick={() => vaiAiMovimenti({ account: a.id })} className="flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left hover:bg-muted/50 max-md:min-h-12"
                     title={t("Apri i movimenti di questo conto")}>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium">{nomeConto(a)}</span>
@@ -386,12 +392,14 @@ export default function TreasuryOverview({ companyId, refreshKey = 0, onNavigate
         </div>
       </div>
 
-      <TreasuryDueSummary company={companyId} />
+      {!isMobile && <TreasuryDueSummary company={companyId} />}
 
       {/* Cosa devo abbinare: le tre code di lavoro, ognuna sparisce quando è vuota. */}
       <DistinteAddebitiCard companyId={companyId}/>
       <UsciteSenzaDocumentoCard companyId={companyId}/>
       <RibaFornitoriCard companyId={companyId} liquidita={attivi.length ? liquidita : null}/>
+
+      {isMobile && grafico}
 
       {/* Telefono: niente analisi da scrivania né doppioni della scheda Movimenti. */}
       <div className="grid gap-3 max-sm:hidden lg:grid-cols-2">

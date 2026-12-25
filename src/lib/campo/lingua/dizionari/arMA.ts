@@ -82527,5 +82527,7 @@ const dizionario: Dizionario = {
   "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "ما كاين حتى شانطي ليوم. شوف غدا ولا المعينة.",
   "Niente da verificare.": "ما كاين ما يتشاف.",
   "Nessun cantiere qui.": "ما كاين حتى شانطي هنا.",
+  "Il telefono del cliente non è inserito.": "نمرة تيليفون ديال الكليان ما مكتوباش.",
+  "L'indirizzo del cantiere non è inserito.": "العنوان ديال الشانطي ما مكتوبش.",
 };
 export default dizionario;

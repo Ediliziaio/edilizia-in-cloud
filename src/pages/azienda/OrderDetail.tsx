@@ -187,6 +187,7 @@ import { AffidaContrattoDaCommessa } from "@/components/orders/AffidaContrattoDi
 import { OrderQuickActions } from "@/components/orders/OrderQuickActions";
 import { OrderOperationalPanel } from "@/components/orders/OrderOperationalPanel";
 import { OrderFilesDialog } from "@/components/orders/OrderFilesDialog";
+import { AzioniSubito } from "@/components/orders/telefono/AzioniSubito";
 import { TaskDialog } from "@/components/tasks/TaskDialog";
 import { invalidateOfficeWorkspace } from "@/lib/orders/officeWorkspace";
 import { useVertical } from "@/hooks/useVertical";
@@ -1794,12 +1795,14 @@ function OrderDetailInner() {
         >
           <OrderDetailNavigation selected={activeTab} operational={contractLink.data?.workflow_kind === "intervento" || interna} conCosti={!!permissions.canViewCosts} onAnticipa={anticipaScheda} />
           {isMobile && <DatiCommessaTelefono orderCode={order.order_code || "—"} nomeCliente={nomeCliente} referente={referente} orderType={order.order_type} dataCreazione={order.created_at} />}
+          {isMobile && activeTab === "panoramica" && <AzioniSubito senzaCliente={interna} telefono={order.customer?.phone || order.client_phone}
+            indirizzo={order.indirizzo_lavori || order.work_address} onDocumenti={() => setFilesOpen(true)} onPreparaDocumenti={() => inAnticipo("documenti")} />}
         {/* Da telefono i numeri della commessa solo in Panoramica ed Economia: nelle schede di
             lavoro (Cantiere, Materiali, Costi) erano 220px ripetuti prima di ciò che si cerca
             (collaudo 23/11/2026). Da tablet e computer restano ovunque. */}
         {(!isMobile || activeTab === "panoramica" || activeTab === "finanza") && (interna ? (permissions.canViewCosts && <SpesoSuPrevisto orderId={id!}
           onApriCosti={() => navigateTo({ tab: "costi", costiView: "tutte" })}
-          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(activeTab !== "panoramica") : avvisoQuoteFatture) : inAppalto ? (
+          onModificaBudget={permissions.canEditOrders && !permissions.solaLettura ? modificaCommessa : undefined} />) : incassiRiservati ? null : !incassiAffidabili ? (avvisoQuoteFatture === vistaInCaricamento ? numeriInCaricamento(isMobile || activeTab !== "panoramica") : avvisoQuoteFatture) : inAppalto ? (
           <RiepilogoAppaltoCommessa
             totali={totaliAppalto}
             valorizzazione={order.valorizzazione ?? null}
@@ -1812,11 +1815,11 @@ function OrderDetailInner() {
             canViewMargins={permissions.canViewMargins}
             caricamento={righeAppalto.isPending || (salAppalto.fetchStatus === "fetching" && !salAppalto.data)}
             onApriRendiconto={() => navigateTo({ tab: "finanza", economiaView: totaliAppalto.fonte === "sal" ? "sal" : "rendiconto" })}
-            suUnaRiga={activeTab !== "panoramica"}
+            suUnaRiga={isMobile || activeTab !== "panoramica"}
           />
         ) : operationalIntervention || contractFinancePending ? contractFinanceNotice : <OrderFinancialOverview
           chiusa={order.fulfillment_status === "completed"}
-          suUnaRiga={activeTab !== "panoramica"}
+          suUnaRiga={isMobile || activeTab !== "panoramica"}
           onSetAmount={puoCompletare ? () => navigate(`/azienda/ordini/${id}/modifica`) : undefined}
           puoCompletare={puoCompletare}
           salAssenti={!!quadro && permissions.canViewOrderAmounts && quadro.sal_cliente.length === 0}

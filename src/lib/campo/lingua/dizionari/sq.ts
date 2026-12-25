@@ -82789,5 +82789,7 @@ const dizionario: Dizionario = {
   "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Asnjë kantier për sot. Shiko Nesër ose Të caktuara.",
   "Niente da verificare.": "Asgjë për të verifikuar.",
   "Nessun cantiere qui.": "Asnjë kantier këtu.",
+  "Il telefono del cliente non è inserito.": "Telefoni i klientit nuk është vendosur.",
+  "L'indirizzo del cantiere non è inserito.": "Adresa e kantierit nuk është vendosur.",
 };
 export default dizionario;

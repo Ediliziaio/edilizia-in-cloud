@@ -51,7 +51,7 @@ export function Pannello({ icona: Icona, titolo, nota, azione, children, classNa
 /** «Vedi tutti», «Apri il Previsionale»: il collegamento a destra del titolo di un pannello. */
 export function ApriPagina({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link to={to} className="inline-flex items-center gap-0.5 rounded-md text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden">
+    <Link to={to} className="inline-flex items-center gap-0.5 rounded-md max-md:-my-2 max-md:min-h-11 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring print:hidden">
       {children}
       <ChevronRight aria-hidden="true" className="h-3.5 w-3.5" />
     </Link>

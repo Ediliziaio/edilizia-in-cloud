@@ -82527,5 +82527,7 @@ const dizionario: Dizionario = {
   "Nessun cantiere per oggi. Guarda Domani o Assegnati.": "Aucun chantier aujourd'hui. Regarde Demain ou Attribués.",
   "Niente da verificare.": "Rien à vérifier.",
   "Nessun cantiere qui.": "Aucun chantier ici.",
+  "Il telefono del cliente non è inserito.": "Le téléphone du client n'est pas renseigné.",
+  "L'indirizzo del cantiere non è inserito.": "L'adresse du chantier n'est pas renseignée.",
 };
 export default dizionario;
