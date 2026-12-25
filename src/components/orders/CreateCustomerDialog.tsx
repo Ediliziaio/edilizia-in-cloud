@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { User, Copy, Check, ShieldCheck, ShieldOff, FileCheck2, Building2, AlertTriangle, Landmark } from "lucide-react";
+import { Building2, Check, Copy, FileCheck2, Landmark, MapPin, Receipt, ShieldCheck, ShieldOff, StickyNote, User } from "lucide-react";
 import { DocumentiClienteInput } from "@/components/clients/DocumentiClienteInput";
 import { caricaDocumentiCliente, contaFileDocumentiCliente, type FileDocumentiCliente } from "@/lib/clienti/documentiCliente";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,7 +10,9 @@ import { logger } from "@/utils/logger";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { companyCustomersKeys, useCompanyCustomers, type CompanyCustomer } from "@/hooks/useCompanyCustomers";
-import { RigaCliente } from "@/components/orders/RigaCliente";
+import { AvvisoClienteEsistente } from "@/components/clients/AvvisoClienteEsistente";
+import { SezioneFacoltativa } from "@/components/clients/SezioneFacoltativa";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
 import { clientiSimili } from "@/lib/orders/nuovaCommessaProposte";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import {
@@ -208,6 +210,7 @@ export function CreateCustomerDialog({
     setPhone("");
     setCustAddresses(makeEmptyCustomerAddresses());
     setFiscalCode("");
+    setVatNumber("");
     setNotes("");
     setIsBusiness(false);
     setCustomerDocuments({});
@@ -223,13 +226,43 @@ export function CreateCustomerDialog({
 
   const isDirty =
     !showSuccessStep &&
-    (firstName.trim() !== "" || lastName.trim() !== "" || email.trim() !== "" ||
+    (fullName.trim() !== "" || firstName.trim() !== "" || lastName.trim() !== "" || email.trim() !== "" ||
      phone.trim() !== "" || hasAnyAddress(custAddresses.billing) || fiscalCode.trim() !== "" || vatNumber.trim() !== "" ||
      hasAnyAddress(custAddresses.site) || notes.trim() !== "" || selectedDocumentCount > 0 || isBusiness);
   const shouldRequireEmail = !importedInvoiceId && companyPortalEnabled && createPortalAccount;
   const simili = useMemo(
-    () => clientiSimili(clientiEsistenti, { nome: fullName || `${firstName} ${lastName}`, telefono: phone, email, partitaIva: vatNumber, codiceFiscale: fiscalCode }),
-    [clientiEsistenti, fullName, firstName, lastName, phone, email, vatNumber, fiscalCode],
+    () => clientiSimili(clientiEsistenti, { nome: isBusiness ? fullName : `${firstName} ${lastName}`, telefono: phone, email, partitaIva: vatNumber, codiceFiscale: fiscalCode }),
+    [clientiEsistenti, isBusiness, fullName, firstName, lastName, phone, email, vatNumber, fiscalCode],
+  );
+
+  /** Il nome già scritto passa dall'altra parte: per un privato è nome e cognome, per un'azienda o un ente uno solo. */
+  const cambiaTipo = (valore: "B2C" | "B2B" | "PA") => {
+    if (valore !== "B2C" && !isBusiness) {
+      const scritto = `${firstName} ${lastName}`.trim();
+      // Riscritto solo se è cambiato: spezzare e ricomporre «Rossi  S.r.l.» non deve toccare il nome arrivato intero.
+      if (scritto && scritto !== fullName.trim().replace(/\s+/g, " ")) setFullName(scritto);
+      setFirstName("");
+      setLastName("");
+    } else if (valore === "B2C" && isBusiness && !firstName.trim() && !lastName.trim()) {
+      const parti = splitFullName(fullName);
+      setFirstName(parti.first);
+      setLastName(parti.last);
+    }
+    setTipoCliente(valore);
+  };
+
+  const indirizzi = [custAddresses.billing, custAddresses.site]
+    .map((a) => [a.address_line, a.address_city].filter(Boolean).join(", ") || a.formatted_address).find(Boolean) ?? "";
+
+  const campo = (id: string, etichetta: string, valore: string, cambia: (v: string) => void, opz: {
+    errore?: string | null; placeholder?: string; type?: string; autoComplete?: string; maxLength?: number; required?: boolean; inputMode?: "numeric"; largo?: boolean; mezzo?: boolean;
+  } = {}) => (
+    <div className={`min-w-0 space-y-1 ${opz.largo ? "col-span-2" : opz.mezzo ? "" : "max-sm:col-span-2"}`}>
+      <Label htmlFor={id} className="text-xs">{etichetta}</Label>
+      <Input id={id} className="h-9 max-sm:h-10" type={opz.type ?? "text"} value={valore} onChange={(e) => cambia(e.target.value)}
+        placeholder={opz.placeholder} autoComplete={opz.autoComplete} maxLength={opz.maxLength} required={opz.required} inputMode={opz.inputMode} aria-invalid={!!opz.errore} />
+      {opz.errore && <p className="text-xs text-destructive">{opz.errore}</p>}
+    </div>
   );
 
   const handleClose = () => {
@@ -449,302 +482,143 @@ export function CreateCustomerDialog({
     <>
     <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) requestClose(); }}>
       <DialogContent
-        className="max-w-3xl w-[calc(100vw-1.5rem)] max-h-[92vh] overflow-y-auto p-0 gap-0"
+        className="max-w-2xl w-[calc(100vw-1.5rem)] max-h-[92vh] overflow-y-auto p-0 gap-0"
         onPointerDownOutside={(e) => { if (isDirty) { e.preventDefault(); setShowConfirmClose(true); } }}
         onEscapeKeyDown={(e) => { if (isDirty) { e.preventDefault(); setShowConfirmClose(true); } }}
       >
         {!showSuccessStep ? (
           <>
-            <DialogHeader className="sticky top-0 z-10 border-b bg-background px-6 py-4">
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                  <User className="h-5 w-5 text-primary" />
-                </div>
-                <div className="min-w-0">
-                  <DialogTitle>{t("Nuovo cliente")}</DialogTitle>
-                  <DialogDescription>
-                    {t("Bastano il nome e un recapito; il resto si completa anche dopo. Il cliente resta selezionato qui.")}
-                  </DialogDescription>
-                </div>
-              </div>
+            <DialogHeader className="sticky top-0 z-10 space-y-0.5 border-b bg-background px-5 py-3 pr-12 text-left max-sm:px-4">
+              <DialogTitle className="text-base">{t("Nuovo cliente")}</DialogTitle>
+              <DialogDescription className="text-xs">
+                {t("Bastano il nome e un recapito: il resto si completa anche dopo.")}
+              </DialogDescription>
             </DialogHeader>
 
-            <form onSubmit={handleSubmit} className="space-y-6 px-6 py-5">
-              <section className="space-y-4">
-              <div role="radiogroup" aria-label={t("Tipo di cliente")} className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                {([
-                  { valore: "B2C", Icona: User, titolo: "Privato", nota: "Persona fisica: nome e cognome" },
-                  { valore: "B2B", Icona: Building2, titolo: "Azienda", nota: "Ditta, società, condominio" },
-                  { valore: "PA", Icona: Landmark, titolo: "Pubblica Amministrazione", nota: "Comune, ente, scuola, ASL" },
-                ] as const).map(({ valore, Icona, titolo, nota }) => (
-                  <button
-                    key={titolo}
-                    type="button"
-                    role="radio"
-                    aria-checked={tipoCliente === valore}
-                    id={valore === "B2B" ? "dialog-isBusiness" : undefined}
-                    onClick={() => {
-                      // Passando a Azienda o Ente, nome e cognome spezzati dal nome intero non sono un referente.
-                      if (valore !== "B2C" && tipoCliente === "B2C") {
-                        const auto = splitFullName(fullName);
-                        if (firstName === auto.first && lastName === auto.last) { setFirstName(""); setLastName(""); }
-                      }
-                      setTipoCliente(valore);
-                    }}
-                    className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${tipoCliente === valore ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:bg-muted/50"}`}
-                  >
-                    <Icona className={`mt-0.5 h-5 w-5 shrink-0 ${tipoCliente === valore ? "text-primary" : "text-muted-foreground"}`} />
-                    <span className="min-w-0">
-                      <span className="block text-sm font-medium">{t(titolo)}</span>
-                      <span className="block text-xs text-muted-foreground">{t(nota)}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="dialog-fullName">
-                  {isPa ? t("Denominazione dell'ente") : isBusiness ? t("Ragione sociale") : t("Nome completo")}
-                </Label>
-                <Input
-                  id="dialog-fullName"
-                  value={fullName}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setFullName(v);
-                    // Per un'azienda o un ente il nome non è «nome e cognome» del referente.
-                    if (isBusiness) return;
-                    const s = splitFullName(v);
-                    setFirstName(s.first);
-                    setLastName(s.last);
-                  }}
-                  placeholder={isPa ? t("Es. Comune di Bologna") : isBusiness ? t("Es. Edilizia Rossi S.r.l.") : t("Es. Mario Rossi")}
-                  autoComplete={isBusiness ? "organization" : "name"}
+            <form onSubmit={handleSubmit} className="flex min-w-0 flex-col">
+              <div className="space-y-3 px-5 py-4 max-sm:px-4">
+                <div role="radiogroup" aria-label={t("Tipo di cliente")} className="grid grid-cols-3 gap-1 rounded-xl border p-1 sm:grid-cols-[1fr_1fr_1.4fr]">
+                  {([
+                    { valore: "B2C", Icona: User, titolo: "Privato", breve: "Privato" },
+                    { valore: "B2B", Icona: Building2, titolo: "Azienda", breve: "Azienda" },
+                    { valore: "PA", Icona: Landmark, titolo: "Pubblica Amministrazione", breve: "PA" },
+                  ] as const).map(({ valore, Icona, titolo, breve }) => (
+                    <button
+                      key={titolo}
+                      type="button"
+                      role="radio"
+                      aria-checked={tipoCliente === valore}
+                      aria-label={t(titolo)}
+                      id={valore === "B2B" ? "dialog-isBusiness" : undefined}
+                      onClick={() => cambiaTipo(valore)}
+                      className={`flex !min-h-9 min-w-0 items-center justify-center gap-1.5 rounded-lg border px-2 text-xs font-semibold transition-colors sm:text-sm ${tipoCliente === valore ? "border-orange-200 bg-orange-50 text-[color:var(--blu)]" : "border-transparent text-muted-foreground hover:bg-slate-50"}`}
+                    >
+                      <Icona aria-hidden="true" className={`h-4 w-4 shrink-0 max-sm:hidden ${tipoCliente === valore ? "text-orange-600" : ""}`} />
+                      <span className="truncate sm:hidden">{t(breve)}</span>
+                      <span className="truncate max-sm:hidden">{t(titolo)}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+                  {isBusiness ? (
+                    <>
+                      {campo("dialog-fullName", isPa ? t("Denominazione dell'ente") : t("Ragione sociale"), fullName, setFullName,
+                        { placeholder: isPa ? t("Es. Comune di Bologna") : t("Es. Edilizia Rossi S.r.l."), autoComplete: "organization", largo: true })}
+                      {campo("dialog-vatNumber", t("Partita IVA"), vatNumber, (v) => setVatNumber(v.toUpperCase().replace(/^IT/, "")),
+                        { placeholder: "01234567890", maxLength: 13, inputMode: "numeric" })}
+                      {campo("dialog-fiscalCode", t("Codice fiscale"), fiscalCode, (v) => setFiscalCode(v.toUpperCase()), { maxLength: 16 })}
+                    </>
+                  ) : (
+                    <>
+                      {campo("dialog-firstName", t("Nome"), firstName, setFirstName, { placeholder: "Mario", mezzo: true, autoComplete: "given-name" })}
+                      {campo("dialog-lastName", t("Cognome"), lastName, setLastName, { placeholder: "Rossi", mezzo: true, autoComplete: "family-name" })}
+                    </>
+                  )}
+                  {campo("dialog-phone", t("Telefono"), phone, setPhone, { type: "tel", placeholder: "+39 333 1234567", autoComplete: "tel", errore: phoneError })}
+                  {campo("dialog-email", `${t("Email")}${shouldRequireEmail ? " *" : ""}`, email, setEmail,
+                    { type: "email", placeholder: isBusiness ? "info@azienda.it" : "mario.rossi@email.com", autoComplete: "email", required: shouldRequireEmail, errore: emailError })}
+                </div>
+
+                <AvvisoClienteEsistente
+                  simili={simili.map(({ cliente, motivo }) => ({ cliente, motivo: t(motivo) }))}
+                  azione={onClienteEsistente && ((cliente) => (
+                    <Button type="button" size="sm" variant="outline" className={BOTTONE_SECONDARIO}
+                      onClick={() => { onClienteEsistente(cliente); handleClose(); }}>
+                      {t("Usa questo")}
+                    </Button>
+                  ))}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {isBusiness
-                    ? t("Nome e cognome qui sotto sono il referente, e si possono lasciare vuoti.")
-                    : t("Diviso in automatico in Nome/Cognome. Correggi sotto se serve (basta Nome o Cognome).")}
-                </p>
-              </div>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="dialog-firstName">{isBusiness ? t("Nome referente") : t("Nome")}</Label>
-                  <Input
-                    id="dialog-firstName"
-                    value={firstName}
-                    onChange={(e) => setFirstName(e.target.value)}
-                    placeholder="Mario"
-                    autoComplete="given-name"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="dialog-lastName">{isBusiness ? t("Cognome referente") : t("Cognome")}</Label>
-                  <Input
-                    id="dialog-lastName"
-                    value={lastName}
-                    onChange={(e) => setLastName(e.target.value)}
-                    placeholder="Rossi"
-                    autoComplete="family-name"
-                  />
-                </div>
               </div>
 
-              </section>
-
-              <section className="space-y-4">
-              <h3 className="text-sm font-semibold">{t("Recapiti")}</h3>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="dialog-email">{t("Email")} {shouldRequireEmail ? "*" : ""}</Label>
-                <Input
-                  id="dialog-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="mario.rossi@email.com"
-                  autoComplete="email"
-                  required={shouldRequireEmail}
-                  aria-invalid={!!emailError}
-                />
-                {emailError && <p className="text-xs text-destructive">{emailError}</p>}
-                {!shouldRequireEmail && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("Opzionale se crei solo l'anagrafica. Obbligatoria per il portale clienti.")}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dialog-phone">{t("Telefono")}</Label>
-                <Input
-                  id="dialog-phone"
-                  type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="+39 333 1234567"
-                  autoComplete="tel"
-                  aria-invalid={!!phoneError}
-                />
-                {phoneError && <p className="text-xs text-destructive">{phoneError}</p>}
-              </div>
-              </div>
-
-              {simili.length > 0 && (
-                <div className="rounded-lg border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-800 dark:bg-amber-950/30">
-                  <p className="flex items-center gap-2 text-sm font-medium text-amber-900 dark:text-amber-200">
-                    <AlertTriangle className="h-4 w-4 shrink-0" />
-                    {t(simili.length === 1 ? "Sembra già in anagrafica" : "{n} clienti simili già in anagrafica", { n: simili.length })}
-                  </p>
-                  <ul className="mt-2 space-y-2">
-                    {simili.map(({ cliente, motivo }) => (
-                      <li key={cliente.id} className="flex items-start gap-3 rounded-md bg-background/80 p-2">
-                        <RigaCliente cliente={cliente} />
-                        <span className="shrink-0 text-[11px] text-muted-foreground">{motivo}</span>
-                        {onClienteEsistente && (
-                          <Button type="button" size="sm" variant="outline" className="h-7 shrink-0"
-                            onClick={() => { onClienteEsistente(cliente); handleClose(); }}>
-                            {t("Usa questo")}
-                          </Button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              </section>
-
-              <section className="space-y-4">
-              <h3 className="text-sm font-semibold">{t("Indirizzi")}</h3>
-
-              {/* Indirizzi cliente: fatturazione + cantiere, con ricerca/autocompletamento */}
-              <CustomerAddressFields value={custAddresses} onChange={setCustAddresses} />
-
-              {/* Codice fiscale e partita IVA separati. Prima erano un campo
-                  solo ("CF / P.IVA") e le società ci scrivevano dentro la
-                  partita IVA: finiva in fiscal_code e non combaciava mai con
-                  quella della fattura, quindi il cliente restava irriconoscibile
-                  fra commesse e fatturazione. */}
-              </section>
-
-              <section className="space-y-4">
-              <h3 className="text-sm font-semibold">{t("Dati fiscali")} <span className="font-normal text-muted-foreground">{t("(facoltativi, servono per fatturare)")}</span></h3>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className={`space-y-2 ${isBusiness ? "sm:order-2" : ""}`}>
-                  <Label htmlFor="dialog-fiscalCode">{t("Codice fiscale")}</Label>
-                  <Input
-                    id="dialog-fiscalCode"
-                    value={fiscalCode}
-                    onChange={(e) => setFiscalCode(e.target.value.toUpperCase())}
-                    placeholder="RSSMRA80A01H501U"
-                    maxLength={16}
-                  />
-                  <p className="text-[11px] text-muted-foreground">{t("Per il cliente privato.")}</p>
-                </div>
-                <div className={`space-y-2 ${isBusiness ? "sm:order-1" : ""}`}>
-                  <Label htmlFor="dialog-vatNumber">{t("Partita IVA")}</Label>
-                  <Input
-                    id="dialog-vatNumber"
-                    value={vatNumber}
-                    onChange={(e) => setVatNumber(e.target.value.toUpperCase().replace(/^IT/, ""))}
-                    placeholder="01234567890"
-                    maxLength={13}
-                  />
-                  <p className="text-[11px] text-muted-foreground">
-                    {t("Per le società: è ciò che lega il cliente alle sue fatture.")}
-                  </p>
-                </div>
-              </div>
-
-              </section>
-
-              <section className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border p-3 space-y-3 bg-muted/20">
-                <div className="flex items-start gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-600 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium">{t("Documenti personali")} <span className="font-normal text-muted-foreground">{t("(facoltativi)")}</span></p>
-                    <p className="text-xs text-muted-foreground">
-                      {t("Carta d'identità e codice fiscale, anche più file. Compaiono anche nei documenti delle commesse del cliente. Il contratto si carica nella commessa.")}
-                    </p>
+              {/* Il resto: una riga per voce, si apre solo chi serve */}
+              <div className="border-t">
+                <SezioneFacoltativa icona={MapPin} titolo={t("Indirizzi")} inizioAperta={!!indirizzi} riassunto={indirizzi || t("Fatturazione e cantiere")} compilata={!!indirizzi}>
+                  <CustomerAddressFields value={custAddresses} onChange={setCustAddresses} />
+                </SezioneFacoltativa>
+                {/* Codice fiscale e partita IVA restano due campi: quando era uno solo le società ci scrivevano la
+                    P.IVA, finiva in fiscal_code e il cliente non combaciava mai con le sue fatture. */}
+                <SezioneFacoltativa key={isBusiness ? "azienda" : "privato"} icona={isBusiness ? User : Receipt}
+                  titolo={isBusiness ? t("Referente") : t("Dati fiscali")}
+                  inizioAperta={!isBusiness && !!(fiscalCode || vatNumber)}
+                  riassunto={(isBusiness ? `${firstName} ${lastName}`.trim() : [fiscalCode, vatNumber].filter(Boolean).join(" · ")) || (isBusiness ? t("Con chi si parla") : t("Codice fiscale, per fatturare"))}
+                  compilata={isBusiness ? !!`${firstName}${lastName}`.trim() : !!(fiscalCode || vatNumber)}>
+                  <div className="grid grid-cols-2 gap-3">
+                    {isBusiness ? (
+                      <>
+                        {campo("dialog-firstName", t("Nome referente"), firstName, setFirstName, { mezzo: true, autoComplete: "given-name" })}
+                        {campo("dialog-lastName", t("Cognome referente"), lastName, setLastName, { mezzo: true, autoComplete: "family-name" })}
+                      </>
+                    ) : (
+                      <>
+                        {campo("dialog-fiscalCode", t("Codice fiscale"), fiscalCode, (v) => setFiscalCode(v.toUpperCase()), { placeholder: "RSSMRA80A01H501U", maxLength: 16 })}
+                        {campo("dialog-vatNumber", t("Partita IVA"), vatNumber, (v) => setVatNumber(v.toUpperCase().replace(/^IT/, "")), { placeholder: "01234567890", maxLength: 13 })}
+                      </>
+                    )}
                   </div>
-                </div>
-                <DocumentiClienteInput
-                  value={customerDocuments}
-                  onChange={setCustomerDocuments}
-                  idPrefisso="dialog-customer-doc"
-                  compatto
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dialog-notes">{t("Note")}</Label>
-                <Textarea
-                  id="dialog-notes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={t("Note aggiuntive sul cliente...")}
-                  rows={5}
-                  maxLength={500}
-                />
-              </div>
-
-              </section>
-
-              {/* Toggle area privata */}
-              <div className="rounded-lg border p-3 space-y-3 bg-muted/30">
+                </SezioneFacoltativa>
+                <SezioneFacoltativa icona={FileCheck2} titolo={t("Documenti personali")} compilata={selectedDocumentCount > 0}
+                  riassunto={selectedDocumentCount ? t("{n} file", { n: selectedDocumentCount }) : t("nessuno")}>
+                  <p className="mb-2 text-xs text-muted-foreground">
+                    {t("Carta d'identità e codice fiscale, anche più file. Compaiono anche nei documenti delle commesse del cliente. Il contratto si carica nella commessa.")}
+                  </p>
+                  <DocumentiClienteInput value={customerDocuments} onChange={setCustomerDocuments} idPrefisso="dialog-customer-doc" compatto />
+                </SezioneFacoltativa>
+                <SezioneFacoltativa icona={StickyNote} titolo={t("Note")} riassunto={notes.trim() || t("Le vede solo il tuo team")} compilata={!!notes.trim()}>
+                  <Textarea id="dialog-notes" aria-label={t("Note")} value={notes} onChange={(e) => setNotes(e.target.value)}
+                    placeholder={t("Note aggiuntive sul cliente...")} rows={3} maxLength={500} />
+                </SezioneFacoltativa>
                 {!companyPortalEnabled || importedInvoiceId ? (
-                  <Alert className="py-2">
-                    <ShieldOff className="h-4 w-4" />
-                    <AlertDescription className="text-xs">
-                      {importedInvoiceId ? t("Recupero dallo storico: cliente operativo senza accesso al portale e senza email di benvenuto.") : t("Area privata disattivata dalle impostazioni azienda. Il cliente verrà creato solo in anagrafica e non è possibile creare l'accesso al portale.")}
-                    </AlertDescription>
-                  </Alert>
+                  <p className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-muted-foreground">
+                    <ShieldOff aria-hidden="true" className="h-4 w-4 shrink-0" />
+                    {importedInvoiceId ? t("Recupero dallo storico: cliente operativo senza accesso al portale e senza email di benvenuto.") : t("Portale clienti disattivato nelle impostazioni: si crea solo l'anagrafica.")}
+                  </p>
                 ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex items-center gap-2">
-                        {createPortalAccount ? (
-                          <ShieldCheck className="h-4 w-4 text-emerald-500 shrink-0" />
-                        ) : (
-                          <ShieldOff className="h-4 w-4 text-muted-foreground shrink-0" />
-                        )}
-                        <div className="min-w-0">
-                          <Label htmlFor="dialog-toggle-portal" className="text-sm">
-                            {t("Crea account portale")}
-                          </Label>
-                          <p className="text-xs text-muted-foreground">
-                            {t("Genera password di accesso per il cliente.")}
-                          </p>
-                        </div>
-                      </div>
-                      <Switch
-                        id="dialog-toggle-portal"
-                        checked={createPortalAccount}
-                        onCheckedChange={setCreatePortalAccount}
-                      />
+                  <div className="space-y-2 px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <ShieldCheck aria-hidden="true" className={`h-4 w-4 shrink-0 ${createPortalAccount ? "text-emerald-600" : "text-muted-foreground"}`} />
+                      <Label htmlFor="dialog-toggle-portal" className="min-w-0 flex-1 text-sm font-semibold">
+                        {t("Crea account portale")}
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {createPortalAccount ? t("Genera password di accesso per il cliente.") : t("Solo anagrafica: nessuna password e nessuna email.")}
+                        </span>
+                      </Label>
+                      <Switch id="dialog-toggle-portal" checked={createPortalAccount} onCheckedChange={setCreatePortalAccount} />
                     </div>
                     {createPortalAccount && (
-                      <div className="flex items-center justify-between gap-3 pt-1 border-t">
-                        <div className="min-w-0">
-                          <Label htmlFor="dialog-toggle-welcome" className="text-sm">
-                            {t("Invia email di benvenuto")}
-                          </Label>
-                          <p className="text-xs text-muted-foreground">
-                            {t("Email con credenziali al cliente.")}
-                          </p>
-                        </div>
-                        <Switch
-                          id="dialog-toggle-welcome"
-                          checked={sendWelcomeEmail}
-                          onCheckedChange={setSendWelcomeEmail}
-                        />
+                      <div className="flex items-center gap-2.5 pl-6">
+                        <Label htmlFor="dialog-toggle-welcome" className="min-w-0 flex-1 text-sm">
+                          {t("Invia email di benvenuto")}
+                          <span className="block text-xs font-normal text-muted-foreground">{t("Email con credenziali al cliente.")}</span>
+                        </Label>
+                        <Switch id="dialog-toggle-welcome" checked={sendWelcomeEmail} onCheckedChange={setSendWelcomeEmail} />
                       </div>
                     )}
-                  </>
+                  </div>
                 )}
               </div>
 
-              <DialogFooter className="sticky bottom-0 -mx-6 -mb-5 gap-2 border-t bg-background px-6 py-3">
+              <DialogFooter className="sticky bottom-0 z-10 gap-2 border-t bg-background px-5 py-3 max-sm:px-4">
                 <Button type="button" variant="outline" onClick={requestClose}>
                   {t("Annulla")}
                 </Button>

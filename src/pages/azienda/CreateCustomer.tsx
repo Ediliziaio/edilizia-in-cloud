@@ -1,14 +1,12 @@
 import { haPaginaPrima } from "@/lib/ui/indietro";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { TestataScheda } from "@/components/orders/TestataScheda";
+import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
+import { AvvisoClienteEsistente } from "@/components/clients/AvvisoClienteEsistente";
+import { SezioneFacoltativa } from "@/components/clients/SezioneFacoltativa";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { logger } from "@/utils/logger";
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowLeft, UserPlus, Copy, Check, ShieldCheck, ShieldOff, Mail, Phone, MapPin,
-  CreditCard, HardHat, FileText, Loader2, Building2, User as UserIcon,
-  FileCheck2, FileWarning,
-} from "lucide-react";
+import { ArrowLeft, Check, Copy, FileCheck2, Loader2, Mail, MapPin, Receipt, ShieldCheck, ShieldOff, StickyNote } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAuth } from "@/contexts/AuthContext";
@@ -28,21 +26,18 @@ import {
 } from "@/components/customers/CustomerAddressFields";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Badge } from "@/components/ui/badge";
 import { useAppaltatoreModuleEnabled } from "@/hooks/useAppaltatoreModule";
 import { validatePartitaIva, validateCodiceFiscale } from "@/lib/italianFiscalValidation";
 import { useClientiSimili } from "@/hooks/useClientiSimili";
-import { descriviMotivi, nomeCliente } from "@/lib/clienti/duplicati";
+import { descriviMotivi } from "@/lib/clienti/duplicati";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
 import { CampiClienteFiscale, SceltaTipoCliente } from "@/components/clients/CampiClienteFiscale";
-import { etichettaTipoCliente, problemiClienteFiscale, type ClienteFiscaleForm, type TipoClienteFiscale } from "@/lib/clienti/clienteFiscale";
+import { problemiClienteFiscale, type ClienteFiscaleForm, type TipoClienteFiscale } from "@/lib/clienti/clienteFiscale";
 import { salvaClienteFiscale } from "@/lib/clienti/salvaClienteFiscale";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
@@ -54,6 +49,8 @@ const PHONE_ALLOWED = /^[0-9+\-\s().]+$/;
 export default function CreateCustomer() {
   const tr = useT();
   const telefono = useIsMobile();
+  // Da computer gli indirizzi stanno accanto ai dati e partono aperti; più stretto restano una riga.
+  const [ampio] = useState(() => typeof window.matchMedia === "function" && window.matchMedia("(min-width: 1024px)").matches);
   const navigate = useNavigate();
   const { effectiveCompany, user } = useAuth();
   const { toast } = useToast();
@@ -107,9 +104,6 @@ export default function CreateCustomer() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const pendingRef = useRef(false);
   const createdRef = useRef(false);
-  // Duplicati: si avvisa e si chiede conferma, non si blocca. Le omonimie
-  // esistono e due aziende possono davvero condividere un centralino.
-  const [duplicatiAccettati, setDuplicatiAccettati] = useState(false);
 
   const selectedDocumentCount = contaFileDocumentiCliente(customerDocuments);
 
@@ -142,6 +136,7 @@ export default function CreateCustomer() {
   // ── Success dialog ─────────────────────────────────────────
   const [showSuccessDialog, setShowSuccessDialog] = useState(false);
   const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
+  const [createdId, setCreatedId] = useState<string | null>(null);
   const [portalWasCreated, setPortalWasCreated] = useState(false);
   const [emailWasSent, setEmailWasSent] = useState(false);
   const [passwordCopied, setPasswordCopied] = useState(false);
@@ -189,14 +184,20 @@ export default function CreateCustomer() {
     vatNumber,
     fiscalCode,
     phone,
+    nome: isBusiness ? businessName : firstName.trim() && lastName.trim() ? `${firstName} ${lastName}` : "",
+    email,
   });
 
-  // Se cambiano i dati su cui si è riconosciuto il duplicato, la conferma già
-  // data non vale più: altrimenti basterebbe confermare una volta e poi
-  // riscrivere la P.IVA per far passare qualsiasi cosa.
+  // Se l'avviso era già in vista quando si preme, il pulsante dice «Crea comunque» e basta un clic.
+  // Se è comparso da meno di un attimo si chiede conferma: chi stava premendo non l'ha letto.
   const firmaSimili = simili.map((x) => x.cliente.id).join("|");
   const [firmaConfermata, setFirmaConfermata] = useState("");
-  const confermaValida = duplicatiAccettati && firmaConfermata === firmaSimili;
+  useEffect(() => {
+    if (!firmaSimili) return;
+    const attesa = setTimeout(() => setFirmaConfermata(firmaSimili), 1200);
+    return () => clearTimeout(attesa);
+  }, [firmaSimili]);
+  const confermaValida = firmaConfermata === firmaSimili;
 
   const shouldRequireEmail = companyPortalEnabled && createPortalAccount;
 
@@ -281,11 +282,10 @@ export default function CreateCustomer() {
     }
     if (simili.length > 0 && !confermaValida) {
       // Non si blocca: si chiede di guardare l'avviso e riconfermare.
-      setDuplicatiAccettati(true);
       setFirmaConfermata(firmaSimili);
       toast({
         title: simili.length === 1 ? tr("Sembra un cliente già in anagrafica") : tr("Sembrano clienti già in anagrafica"),
-        description: tr("Controlla l'avviso qui sopra. Premi di nuovo \"Crea cliente\" per inserirlo comunque."),
+        description: tr("Controlla l'avviso: se è davvero un altro cliente premi di nuovo «Crea comunque»."),
         variant: "destructive",
       });
       return;
@@ -383,6 +383,7 @@ export default function CreateCustomer() {
       setPortalWasCreated(!!data.portal_account_created);
       setEmailWasSent(!!data.welcome_email_sent);
       createdRef.current = true;
+      setCreatedId(newCustomerId ?? null);
       setShowSuccessDialog(true);
     } catch (e) {
       logger.error("Create customer error:", e);
@@ -415,504 +416,216 @@ export default function CreateCustomer() {
 
   const tornaIndietro = () => { if (!pendingRef.current && !createdRef.current) { if (haPaginaPrima()) navigate(-1); else navigate("/azienda/clienti", { replace: true }); } };
 
+  const essenziale = (id: string, etichetta: string, valore: string, cambia: (v: string) => void, opz: {
+    errore?: string | null; placeholder?: string; type?: string; autoComplete?: string; maxLength?: number; required?: boolean; inputMode?: "numeric"; largo?: boolean; mezzo?: boolean;
+  } = {}) => (
+    <div className={`min-w-0 space-y-1 ${opz.largo ? "col-span-2" : opz.mezzo ? "" : "max-sm:col-span-2"}`}>
+      <Label htmlFor={id} className="text-xs">{etichetta}</Label>
+      <Input
+        id={id}
+        className="h-9 max-md:h-10"
+        type={opz.type ?? "text"}
+        value={valore}
+        onChange={(e) => cambia(e.target.value)}
+        placeholder={opz.placeholder}
+        autoComplete={opz.autoComplete}
+        maxLength={opz.maxLength}
+        required={opz.required}
+        inputMode={opz.inputMode}
+        aria-invalid={!!opz.errore}
+        aria-describedby={opz.errore ? `${id}-nota` : undefined}
+      />
+      {opz.errore && <p id={`${id}-nota`} className="text-xs text-destructive">{opz.errore}</p>}
+    </div>
+  );
+
+  const erroreCfEnte = isPa && fiscalCode.trim() ? erroriFiscali.codiceFiscale : null;
+  const erroriScritti = Object.fromEntries(Object.entries(erroriFiscali).filter(([k, val]) => {
+    const scritto = (formFiscale as unknown as Record<string, unknown>)[k];
+    return typeof scritto === "string" && scritto.trim() !== "" && !!val;
+  }));
+  const erroreFatturazione = ["pec", "codiceDestinatario", "emailAmministrazione", "codiceIpa", "ufficioCodice"].map((k) => erroriScritti[k]).find(Boolean) ?? null;
+  // Un pulsante spento dice perché (docs/stile-area-azienda.md).
+  const cosaManca = isBusiness && !businessName.trim() ? (isPa ? tr("Scrivi la denominazione dell'ente") : tr("Scrivi la ragione sociale"))
+    : !isBusiness && (!firstName.trim() || !lastName.trim()) ? tr("Scrivi nome e cognome")
+    : isPa && !fiscalCode.trim() ? tr("Scrivi il codice fiscale dell'ente")
+    : shouldRequireEmail && !email.trim() ? tr("Per il portale serve l'email")
+    : emailError || phoneError || vatError || fiscalCodeError || erroreFiscaleBloccante ? tr("Correggi i campi in rosso")
+    : null;
+  const riassuntoIndirizzo = (a: CustomerAddresses["billing"]) => [a.address_line, a.address_city].filter(Boolean).join(", ") || a.formatted_address || "";
+  const indirizzi = riassuntoIndirizzo(custAddresses.billing) || riassuntoIndirizzo(custAddresses.site);
+  const datiFatturazione = [extraFiscali.pec, extraFiscali.codiceDestinatario, extraFiscali.ufficioCodice].filter(Boolean).join(" · ");
+  const titolo = isAppaltatore ? tr("Nuovo committente") : tr("Nuovo cliente");
+
   return (
-    <div className="space-y-6 max-md:space-y-3">
-      {/* Header con pattern h-10 w-10 bg-primary/10 */}
+    <div className="mx-auto max-w-6xl space-y-3">
       {telefono ? (
-        <TestataScheda titolo={tr("Nuovo Cliente")} indietro={{ etichetta: tr("Torna indietro"), disabled: isSubmitting || showSuccessDialog, onClick: tornaIndietro }} />
+        <TestataScheda titolo={titolo} indietro={{ etichetta: tr("Torna indietro"), disabled: isSubmitting || showSuccessDialog, onClick: tornaIndietro }} />
       ) : (
-      <div className="flex items-start gap-3">
-        <Button
-          variant="ghost"
-          size="icon"
-          className="hidden md:inline-flex shrink-0"
-          disabled={isSubmitting || showSuccessDialog}
-          onClick={tornaIndietro}
-          aria-label={tr("Torna indietro")}
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-          <UserPlus className="h-5 w-5 text-primary" />
-        </div>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight sm:text-2xl">{tr("Nuovo Cliente")}</h1>
-          <p className="hidden text-sm text-muted-foreground sm:block">
-            {tr("Crea un nuovo cliente in anagrafica. L'accesso al portale privato è opzionale.")}
-          </p>
-        </div>
-      </div>
+        <header className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" disabled={isSubmitting || showSuccessDialog} onClick={tornaIndietro} aria-label={tr("Torna indietro")}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <h1 className="text-xl font-bold leading-tight tracking-tight">{titolo}</h1>
+          <p className="min-w-0 truncate text-xs text-muted-foreground">{tr("Bastano il nome e un recapito: il resto si completa anche dopo.")}</p>
+        </header>
       )}
 
       {permissions.solaLettura && (
         <Alert><AlertDescription>{tr("La modalità sola lettura non consente di creare clienti.")}</AlertDescription></Alert>
       )}
       <form onSubmit={handleSubmit}>
-        <fieldset disabled={isSubmitting || showSuccessDialog} className="min-w-0 grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Colonna principale */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Dati anagrafici */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-primary" />
-                  {tr("Dati anagrafici")}
-                </CardTitle>
-                <CardDescription className="hidden sm:block">{tr("Informazioni di contatto del cliente")}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {/* Categoria cliente — visibile solo se Modulo Appaltatori attivo */}
-                {appaltatoreEnabled && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground uppercase tracking-wide flex items-center gap-2">
-                      {tr("Cliente o committente")}
-                      <Badge variant="outline" className="text-[9px] uppercase tracking-wider">
-                        {tr("Modulo Appaltatori")}
-                      </Badge>
-                    </Label>
-                    <Tabs
-                      value={customerType}
-                      onValueChange={(v) => setCustomerType(v as "privato" | "appaltatore")}
-                    >
-                      <TabsList className="grid grid-cols-2 w-full">
-                        <TabsTrigger value="privato">
-                          <UserIcon className="h-3.5 w-3.5 mr-1.5" />
-                          {tr("Cliente")}
-                        </TabsTrigger>
-                        <TabsTrigger value="appaltatore">
-                          <HardHat className="h-3.5 w-3.5 mr-1.5" />
-                          {tr("Committente")}
-                        </TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-                    <p className="text-[11px] text-muted-foreground">
-                      {isAppaltatore
-                        ? tr("Impresa che ti passa lavori in appalto: ha un contratto e un listino suoi. Solo dati aziendali.")
-                        : tr("Cliente finale per fornitura+posa (default, comportamento standard).")}
-                    </p>
-                  </div>
-                )}
+        <fieldset disabled={isSubmitting || showSuccessDialog} className="grid min-w-0 items-start gap-3 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+          {/* Quello che serve per crearlo */}
+          <div className="min-w-0 space-y-3 rounded-xl border bg-card p-4 max-md:p-3">
+            <div className="space-y-2">
+              {appaltatoreEnabled && (
+                <Tabs value={customerType} onValueChange={(v) => setCustomerType(v as "privato" | "appaltatore")}>
+                  <TabsList className="grid w-full grid-cols-2" aria-label={tr("Cliente o committente")}>
+                    <TabsTrigger value="privato" className="text-xs sm:text-sm">{tr("Cliente")}</TabsTrigger>
+                    <TabsTrigger value="appaltatore" className="text-xs sm:text-sm">{tr("Committente")}</TabsTrigger>
+                  </TabsList>
+                </Tabs>
+              )}
+              {!isAppaltatore ? <SceltaTipoCliente value={tipoFiscale} onChange={setTipoFiscale} /> : (
+                <p className="self-center text-xs text-muted-foreground">
+                  {tr("Impresa che ti passa lavori in appalto: ha un contratto e un listino suoi. Solo dati aziendali.")}
+                </p>
+              )}
+            </div>
 
-                {/* Tipo cliente Privato / Azienda / PA — nascosto se Appaltatore (forzato a azienda) */}
-                {!isAppaltatore && (
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground uppercase tracking-wide">{tr("Tipo cliente")}</Label>
-                    <SceltaTipoCliente value={tipoFiscale} onChange={setTipoFiscale} />
-                    {isPa && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {tr("Ente pubblico: la fattura elettronica va al codice univoco dell'ufficio (FPA12).")}
-                      </p>
-                    )}
-                  </div>
-                )}
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              {isBusiness ? (
+                <>
+                  {essenziale("businessName", isPa ? tr("Denominazione dell'ente *") : tr("Ragione sociale *"), businessName, setBusinessName,
+                    { placeholder: isPa ? tr("Es. Comune di Bologna") : tr("Es. Rossi Costruzioni S.r.l."), maxLength: 200, required: true, largo: true, autoComplete: "organization" })}
+                  {isPa && essenziale("fiscalCode", tr("Codice fiscale dell'ente *"), fiscalCode, (v) => setFiscalCode(v.toUpperCase()),
+                    { placeholder: "80012345678", maxLength: 16, errore: fiscalCodeError ?? erroreCfEnte })}
+                  {essenziale("vatNumber", isPa ? tr("Partita IVA (facoltativa)") : tr("Partita IVA"), vatNumber, (v) => setVatNumber(v.toUpperCase()),
+                    { placeholder: "01234567890", maxLength: 13, inputMode: "numeric", errore: vatError })}
+                  {!isPa && essenziale("fiscalCode", tr("Codice fiscale (se diverso dalla P.IVA)"), fiscalCode, (v) => setFiscalCode(v.toUpperCase()),
+                    { maxLength: 16, errore: fiscalCodeError })}
+                </>
+              ) : (
+                <>
+                  {essenziale("firstName", tr("Nome *"), firstName, setFirstName, { placeholder: "Mario", mezzo: true, autoComplete: "given-name", required: true })}
+                  {essenziale("lastName", tr("Cognome *"), lastName, setLastName, { placeholder: "Rossi", mezzo: true, autoComplete: "family-name", required: true })}
+                </>
+              )}
+              {essenziale("phone", tr("Telefono"), phone, setPhone, { type: "tel", placeholder: "+39 333 1234567", autoComplete: "tel", errore: phoneError })}
+              {essenziale("email", `Email${shouldRequireEmail ? " *" : ""}`, email, setEmail,
+                { type: "email", placeholder: isBusiness ? "info@azienda.it" : "mario.rossi@email.com", autoComplete: "email", required: shouldRequireEmail, errore: emailError })}
+              {isBusiness ? (
+                <>
+                  {essenziale("firstName", tr("Nome referente"), firstName, setFirstName, { placeholder: tr("Opzionale"), mezzo: true, autoComplete: "given-name" })}
+                  {essenziale("lastName", tr("Cognome referente"), lastName, setLastName, { placeholder: tr("Opzionale"), mezzo: true, autoComplete: "family-name" })}
+                </>
+              ) : essenziale("fiscalCode", tr("Codice fiscale (serve per fatturare)"), fiscalCode, (v) => setFiscalCode(v.toUpperCase()),
+                { placeholder: "RSSMRA80A01H501U", maxLength: 16, errore: fiscalCodeError })}
+            </div>
 
-                {/* Ragione sociale (solo azienda) */}
-                {isBusiness && (
-                  <div className="space-y-2">
-                    <Label htmlFor="businessName" className="flex items-center gap-1.5">
-                      <Building2 className="h-3.5 w-3.5" />
-                      {isPa ? tr("Denominazione dell'ente *") : tr("Ragione sociale *")}
-                    </Label>
-                    <Input
-                      id="businessName"
-                      value={businessName}
-                      onChange={(e) => setBusinessName(e.target.value)}
-                      placeholder={isPa ? tr("Es. Comune di Bologna") : tr("Es. Rossi Costruzioni S.r.l.")}
-                      maxLength={200}
-                      required
-                    />
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">
-                      {isBusiness ? tr("Nome referente") : tr("Nome *")}
-                    </Label>
-                    <Input
-                      id="firstName"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      placeholder={isBusiness ? tr("Opzionale") : "Mario"}
-                      autoComplete="given-name"
-                      required={!isBusiness}
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">
-                      {isBusiness ? tr("Cognome referente") : tr("Cognome *")}
-                    </Label>
-                    <Input
-                      id="lastName"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      placeholder={isBusiness ? tr("Opzionale") : "Rossi"}
-                      autoComplete="family-name"
-                      required={!isBusiness}
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="email" className="flex items-center gap-1.5">
-                    <Mail className="h-3.5 w-3.5" />
-                    Email {shouldRequireEmail ? "*" : ""}
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={isBusiness ? "info@azienda.it" : "mario.rossi@email.com"}
-                    autoComplete="email"
-                    required={shouldRequireEmail}
-                    aria-invalid={!!emailError}
-                  />
-                  {!shouldRequireEmail && (
-                    <p className="text-xs text-muted-foreground">
-                      {tr("Opzionale se crei solo l'anagrafica. Diventa obbligatoria se abiliti il portale clienti.")}
-                    </p>
-                  )}
-                  {emailError && <p className="text-xs text-destructive">{emailError}</p>}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="phone" className="flex items-center gap-1.5">
-                    <Phone className="h-3.5 w-3.5" />
-                    {tr("Telefono")}
-                  </Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="+39 333 1234567"
-                    autoComplete="tel"
-                    aria-invalid={!!phoneError}
-                  />
-                  {phoneError && <p className="text-xs text-destructive">{phoneError}</p>}
-                </div>
-
-                {isBusiness && (
-                  <div className="space-y-2">
-                    <Label htmlFor="vatNumber" className="flex items-center gap-1.5">
-                      <CreditCard className="h-3.5 w-3.5" />
-                      {isPa ? tr("Partita IVA (facoltativa)") : tr("Partita IVA")}
-                    </Label>
-                    <Input
-                      id="vatNumber"
-                      value={vatNumber}
-                      onChange={(e) => setVatNumber(e.target.value.toUpperCase())}
-                      placeholder="01234567890"
-                      maxLength={13}
-                      inputMode="numeric"
-                      aria-invalid={!!vatError}
-                    />
-                    {vatError && <p className="text-xs text-destructive">{vatError}</p>}
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  <Label htmlFor="fiscalCode" className="flex items-center gap-1.5">
-                    <CreditCard className="h-3.5 w-3.5" />
-                    {isPa ? tr("Codice fiscale dell'ente *") : isBusiness ? tr("Codice fiscale (se diverso dalla P.IVA)") : tr("Codice Fiscale")}
-                  </Label>
-                  <Input
-                    id="fiscalCode"
-                    value={fiscalCode}
-                    onChange={(e) => setFiscalCode(e.target.value.toUpperCase())}
-                    placeholder={isBusiness ? "01234567890" : "RSSMRA80A01H501U"}
-                    maxLength={16}
-                    aria-invalid={!!fiscalCodeError}
-                  />
-                  {fiscalCodeError && <p className="text-xs text-destructive">{fiscalCodeError}</p>}
-                  {!fiscalCodeError && isPa && erroriFiscali.codiceFiscale && fiscalCode.trim() && (
-                    <p className="text-xs text-destructive">{erroriFiscali.codiceFiscale}</p>
-                  )}
-                </div>
-
-                {isBusiness && (
-                  <CampiClienteFiscale
-                    soloExtra
-                    conUfficio={isPa}
-                    value={formFiscale}
-                    onChange={(v) =>
-                      setExtraFiscali({
-                        pec: v.pec,
-                        codiceDestinatario: v.codiceDestinatario,
-                        referenteAmministrativo: v.referenteAmministrativo,
-                        emailAmministrazione: v.emailAmministrazione,
-                        codiceIpa: v.codiceIpa,
-                        split: v.split,
-                        ufficioCodice: v.ufficioCodice,
-                        ufficioDescrizione: v.ufficioDescrizione,
-                      })
-                    }
-                    errori={Object.fromEntries(
-                      Object.entries(erroriFiscali).filter(([k, val]) => {
-                        const scritto = (formFiscale as unknown as Record<string, unknown>)[k];
-                        return typeof scritto === "string" && scritto.trim() !== "" && !!val;
-                      }),
-                    )}
-                  />
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Documenti personali del cliente */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <FileCheck2 className="h-4 w-4 text-emerald-500" />
-                  {tr("Documenti personali")}
-                  <span className="text-sm font-normal text-muted-foreground">{tr("(facoltativi)")}</span>
-                </CardTitle>
-                <CardDescription>
-                  {tr("Carta d'identità, codice fiscale e altri documenti della persona, anche più file per tipo. Compaiono anche nei documenti di ogni commessa del cliente. Il contratto si carica nella commessa.")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <DocumentiClienteInput value={customerDocuments} onChange={setCustomerDocuments} idPrefisso="customer-doc" />
-              </CardContent>
-            </Card>
-
-            {/* Indirizzi */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-blue-500" />
-                  {tr("Indirizzi")}
-                </CardTitle>
-                <CardDescription className="hidden sm:block">
-                  {isBusiness ? tr("Sede legale e indirizzo del cantiere") : tr("Residenza e indirizzo del cantiere")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {/* Ricerca indirizzo con autocompletamento (via/città/CAP/provincia)
-                    per fatturazione e cantiere. Stesso componente del dialog inline. */}
-                <CustomerAddressFields value={custAddresses} onChange={setCustAddresses} />
-              </CardContent>
-            </Card>
-
-            {/* Note */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-amber-500" />
-                  {tr("Note interne")}
-                </CardTitle>
-                <CardDescription className="hidden sm:block">{tr("Informazioni aggiuntive visibili solo al tuo team")}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Textarea
-                  id="notes"
-                  aria-label={tr("Note interne")}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={tr("Preferenze, note di lavorazione, referenze...")}
-                  rows={4}
-                  maxLength={500}
-                />
-                <p className="text-xs text-muted-foreground mt-1">{notes.length}/500</p>
-              </CardContent>
-            </Card>
+            <AvvisoClienteEsistente
+              simili={simili.slice(0, 4).map(({ cliente, motivi }) => ({ cliente, motivo: descriviMotivi(motivi, tr) }))}
+              azione={(cliente) => (
+                <Button asChild variant="outline" size="sm" className={BOTTONE_SECONDARIO}>
+                  <a href={`/azienda/clienti/${cliente.id}`} target="_blank" rel="noreferrer">{tr("Apri la scheda")}</a>
+                </Button>
+              )}
+            />
           </div>
 
-          {/* Colonna laterale — Portale / Riepilogo (sticky su desktop) */}
-          <div className="lg:col-span-4 space-y-6 lg:sticky lg:top-6 lg:self-start">
-            {/* Riepilogo live */}
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-sm flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-primary" />
-                  {tr("Riepilogo")}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground shrink-0">{tr("Tipo")}</span>
-                  <span className="font-medium text-right">
-                    {isAppaltatore
-                      ? tr("Committente")
-                      : etichettaTipoCliente(tipoFiscale)}
-                  </span>
-                </div>
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground shrink-0">{tr("Nominativo")}</span>
-                  <span className="font-medium text-right truncate">
-                    {isBusiness
-                      ? (businessName.trim() || <em className="text-muted-foreground font-normal">—</em>)
-                      : ((`${firstName} ${lastName}`).trim() || <em className="text-muted-foreground font-normal">—</em>)}
-                  </span>
-                </div>
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground shrink-0">Email</span>
-                  <span className="font-medium text-right truncate max-w-[60%]">
-                    {email.trim() || <em className="text-muted-foreground font-normal">—</em>}
-                  </span>
-                </div>
-                {phone.trim() && (
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-muted-foreground shrink-0">{tr("Telefono")}</span>
-                    <span className="font-medium text-right truncate">{phone.trim()}</span>
-                  </div>
-                )}
-                {isBusiness && vatNumber.trim() && (
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-muted-foreground shrink-0">P.IVA</span>
-                    <span className="font-medium text-right truncate font-mono text-[11px]">{vatNumber.trim()}</span>
-                  </div>
-                )}
-                {fiscalCode.trim() && (
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="text-muted-foreground shrink-0">CF</span>
-                    <span className="font-medium text-right truncate font-mono text-[11px]">{fiscalCode.trim()}</span>
-                  </div>
-                )}
-                <Separator className="my-2" />
-                <div className="flex items-start justify-between gap-3">
-                  <span className="text-muted-foreground shrink-0">{tr("Documenti")}</span>
-                  <span className="font-medium text-right">
-                    {selectedDocumentCount === 0 ? tr("nessuno") : tr("{n} file", { n: selectedDocumentCount })}
-                  </span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className={createPortalAccount && companyPortalEnabled ? "border-emerald-200 dark:border-emerald-500/40" : undefined}>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  {createPortalAccount && companyPortalEnabled ? (
-                    <ShieldCheck className="h-4 w-4 text-emerald-500" />
-                  ) : (
-                    <ShieldOff className="h-4 w-4 text-muted-foreground" />
-                  )}
-                  {tr("Accesso al portale")}
-                </CardTitle>
-                <CardDescription>
-                  {companyPortalEnabled
-                    ? tr("Genera credenziali di accesso al portale clienti")
-                    : tr("Disattivato dal profilo aziendale")}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {!companyPortalEnabled ? (
-                  <Alert>
-                    <ShieldOff className="h-4 w-4" />
-                    <AlertDescription className="text-xs">
-                      {tr("L'area privata clienti è disattivata nelle impostazioni azienda. Il cliente verrà creato solo in anagrafica: non è possibile aprire o creare un accesso al portale finché il portale resta disattivato.")}
-                    </AlertDescription>
-                  </Alert>
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <Label htmlFor="toggle-portal" className="text-sm">
-                          {tr("Crea account portale")}
-                        </Label>
-                        <p className="text-xs text-muted-foreground">
-                          {tr("Il cliente potrà accedere con email e password.")}
-                        </p>
-                      </div>
-                      <Switch
-                        id="toggle-portal"
-                        checked={createPortalAccount}
-                        onCheckedChange={setCreatePortalAccount}
-                      />
-                    </div>
-
-                    {createPortalAccount && (
-                      <>
-                        <Separator />
-                        <div className="flex items-center justify-between gap-3">
-                          <div className="min-w-0">
-                            <Label htmlFor="toggle-welcome" className="text-sm">
-                              {tr("Invia email di benvenuto")}
-                            </Label>
-                            <p className="text-xs text-muted-foreground">
-                              {tr("Invia email con credenziali (consuma 1 credito).")}
-                            </p>
-                          </div>
-                          <Switch
-                            id="toggle-welcome"
-                            checked={sendWelcomeEmail}
-                            onCheckedChange={setSendWelcomeEmail}
-                          />
-                        </div>
-                      </>
-                    )}
-
-                    {!createPortalAccount && (
-                      <Alert variant="default" className="bg-muted/50">
-                        <AlertDescription className="text-xs">
-                          {tr("Il cliente sarà creato solo in anagrafica: nessuna password, nessuna email, nessun accesso al portale.")}
-                        </AlertDescription>
-                      </Alert>
-                    )}
-                  </>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Possibili duplicati: avviso, non blocco */}
-            {simili.length > 0 && (
-              <Alert variant="destructive" className="border-amber-300 bg-amber-50 text-amber-900 [&>svg]:text-amber-600">
-                <FileWarning className="h-4 w-4" />
-                <AlertDescription className="space-y-2">
-                  <p className="text-sm font-medium">
-                    {simili.length === 1
-                      ? tr("In anagrafica c'è già un cliente che sembra questo.")
-                      : tr("In anagrafica ci sono già {n} clienti che sembrano questo.", { n: simili.length })}
-                  </p>
-                  <ul className="space-y-1">
-                    {simili.slice(0, 4).map(({ cliente, motivi }) => (
-                      <li key={cliente.id} className="text-xs leading-5">
-                        <a
-                          href={`/azienda/clienti/${cliente.id}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-medium underline underline-offset-2"
-                        >
-                          {nomeCliente(cliente)}
-                        </a>
-                        <span className="text-amber-800"> — {descriviMotivi(motivi)}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="text-xs">
-                    {tr("Se è davvero un altro cliente, premi \"Crea cliente\" una seconda volta.")}
-                  </p>
-                </AlertDescription>
-              </Alert>
+          {/* Quello che si può aggiungere anche dopo: una riga per voce */}
+          <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+            <SezioneFacoltativa icona={MapPin} titolo={tr("Indirizzi")} inizioAperta={ampio}
+              riassunto={indirizzi || tr("Fatturazione e cantiere")} compilata={!!indirizzi}>
+              <CustomerAddressFields value={custAddresses} onChange={setCustAddresses} />
+            </SezioneFacoltativa>
+            {isBusiness && (
+              <SezioneFacoltativa icona={Receipt} titolo={tr("Fattura elettronica")} errore={erroreFatturazione}
+                riassunto={datiFatturazione || (isPa ? tr("Codice ufficio, IPA, split payment") : tr("PEC e codice destinatario"))} compilata={!!datiFatturazione}>
+                {isPa && <p className="mb-3 text-xs text-muted-foreground">{tr("Ente pubblico: la fattura elettronica va al codice univoco dell'ufficio (FPA12).")}</p>}
+                <CampiClienteFiscale
+                  soloExtra
+                  conUfficio={isPa}
+                  value={formFiscale}
+                  onChange={(v) =>
+                    setExtraFiscali({
+                      pec: v.pec,
+                      codiceDestinatario: v.codiceDestinatario,
+                      referenteAmministrativo: v.referenteAmministrativo,
+                      emailAmministrazione: v.emailAmministrazione,
+                      codiceIpa: v.codiceIpa,
+                      split: v.split,
+                      ufficioCodice: v.ufficioCodice,
+                      ufficioDescrizione: v.ufficioDescrizione,
+                    })
+                  }
+                  errori={erroriScritti}
+                />
+              </SezioneFacoltativa>
             )}
+            <SezioneFacoltativa icona={FileCheck2} titolo={tr("Documenti personali")} compilata={selectedDocumentCount > 0}
+              riassunto={selectedDocumentCount ? tr("{n} file", { n: selectedDocumentCount }) : tr("nessuno")}>
+              <p className="mb-2 text-xs text-muted-foreground">
+                {tr("Carta d'identità e codice fiscale, anche più file. Compaiono anche nei documenti delle commesse del cliente. Il contratto si carica nella commessa.")}
+              </p>
+              <DocumentiClienteInput value={customerDocuments} onChange={setCustomerDocuments} idPrefisso="customer-doc" compatto />
+            </SezioneFacoltativa>
+            <SezioneFacoltativa icona={StickyNote} titolo={tr("Note interne")} riassunto={notes.trim() || tr("Le vede solo il tuo team")} compilata={!!notes.trim()}>
+              <Textarea
+                id="notes"
+                aria-label={tr("Note interne")}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder={tr("Preferenze, note di lavorazione, referenze...")}
+                rows={3}
+                maxLength={500}
+              />
+              <p className="mt-1 text-right text-xs text-muted-foreground">{notes.length}/500</p>
+            </SezioneFacoltativa>
+            {companyPortalEnabled ? (
+              <div className="space-y-2 px-4 py-2.5">
+                <div className="flex items-center gap-2.5">
+                  <ShieldCheck aria-hidden="true" className={`h-4 w-4 shrink-0 ${createPortalAccount ? "text-emerald-600" : "text-muted-foreground"}`} />
+                  <Label htmlFor="toggle-portal" className="min-w-0 flex-1 text-sm font-semibold">
+                    {tr("Crea account portale")}
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      {createPortalAccount ? tr("Il cliente potrà accedere con email e password.") : tr("Solo anagrafica: nessuna password e nessuna email.")}
+                    </span>
+                  </Label>
+                  <Switch id="toggle-portal" checked={createPortalAccount} onCheckedChange={setCreatePortalAccount} />
+                </div>
+                {createPortalAccount && (
+                  <div className="flex items-center gap-2.5 pl-6">
+                    <Label htmlFor="toggle-welcome" className="min-w-0 flex-1 text-sm">
+                      {tr("Invia email di benvenuto")}
+                      <span className="block text-xs font-normal text-muted-foreground">{tr("Invia email con credenziali (consuma 1 credito).")}</span>
+                    </Label>
+                    <Switch id="toggle-welcome" checked={sendWelcomeEmail} onCheckedChange={setSendWelcomeEmail} />
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="flex items-center gap-2.5 px-4 py-2.5 text-xs text-muted-foreground">
+                <ShieldOff aria-hidden="true" className="h-4 w-4 shrink-0" />
+                {tr("Portale clienti disattivato nelle impostazioni: si crea solo l'anagrafica.")}
+              </p>
+            )}
+          </div>
 
-            {/* Actions */}
-            <Card>
-              <CardContent className="pt-5 space-y-3">
-                <Button type="submit" className="w-full" disabled={!canSubmit}>
-                  {isSubmitting ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                      {tr("Creazione...")}
-                    </>
-                  ) : (
-                    <>
-                      <UserPlus className="h-4 w-4 mr-2" />
-                      {tr("Crea cliente")}
-                    </>
-                  )}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => navigate("/azienda/clienti")}
-                  disabled={isSubmitting}
-                >
-                  {tr("Annulla")}
-                </Button>
-              </CardContent>
-            </Card>
+          {/* Il piede resta in vista; da telefono chiude il modulo, senza coprire i campi */}
+          <div className="flex min-w-0 items-center gap-2 rounded-xl border bg-card p-2 pl-4 md:sticky md:bottom-3 md:z-10 max-md:pl-3 lg:col-span-2">
+            <p role="status" className={`min-w-0 flex-1 text-xs ${simili.length > 0 && !cosaManca ? "font-semibold text-orange-800 dark:text-orange-300" : "text-muted-foreground"}`}>
+              {isSubmitting ? null : cosaManca ?? (simili.length > 0 ? tr("Sembra già in anagrafica") : null)}
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => navigate("/azienda/clienti")} disabled={isSubmitting}>
+              {tr("Annulla")}
+            </Button>
+            <Button type="submit" size="sm" disabled={!canSubmit}>
+              {isSubmitting ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" />{tr("Creazione...")}</>
+                : simili.length > 0 ? tr("Crea comunque")
+                : isAppaltatore ? tr("Crea committente") : tr("Crea cliente")}
+            </Button>
           </div>
         </fieldset>
       </form>
@@ -941,7 +654,7 @@ export default function CreateCustomer() {
                     </AlertDescription>
                   </Alert>
                 ) : (
-                  <Alert variant="default" className="border-amber-300 bg-amber-50/50 dark:bg-amber-900/10">
+                  <Alert variant="default" className="border-orange-300 bg-orange-50/60 dark:bg-orange-500/10">
                     <AlertDescription className="text-xs">
                       {tr("Nessuna email inviata. Comunica tu la password al cliente in modo sicuro.")}
                     </AlertDescription>
@@ -977,7 +690,8 @@ export default function CreateCustomer() {
           </div>
 
           <DialogFooter>
-            <Button onClick={handleDialogClose}>{tr("Chiudi e torna alla lista")}</Button>
+            <Button variant="outline" onClick={handleDialogClose}>{tr("Chiudi e torna alla lista")}</Button>
+            {createdId && <Button onClick={() => navigate(`/azienda/clienti/${createdId}`)}>{tr("Apri la scheda")}</Button>}
           </DialogFooter>
         </DialogContent>
       </Dialog>

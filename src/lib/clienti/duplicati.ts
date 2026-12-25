@@ -47,7 +47,7 @@ export function patternTelefonoIlike(raw: string | null | undefined): string {
   return `%${nucleo.split("").join("%")}%`;
 }
 
-export type MotivoDuplicato = "vat" | "fiscal" | "phone";
+export type MotivoDuplicato = "vat" | "fiscal" | "phone" | "email" | "nome";
 
 export interface ClienteEsistente {
   id: string;
@@ -75,6 +75,8 @@ export const ETICHETTA_MOTIVO: Record<MotivoDuplicato, string> = {
   vat: "stessa partita IVA",
   fiscal: "stesso codice fiscale",
   phone: "stesso telefono",
+  email: "stessa email",
+  nome: "stesso nome",
 };
 
 /** Nome leggibile di un cliente, ragione sociale se c'è. */
@@ -107,8 +109,9 @@ export function trovaSomiglianze(
   return esiti.sort((a, b) => b.motivi.length - a.motivi.length);
 }
 
-/** Frase pronta per l'avviso: "stessa partita IVA e stesso telefono". */
-export function descriviMotivi(motivi: MotivoDuplicato[]): string {
+/** Frase pronta per l'avviso: "stessa partita IVA e stesso telefono". Con `t` nella lingua di chi legge. */
+export function descriviMotivi(motivi: MotivoDuplicato[], t?: (s: string) => string): string {
+  if (t) return motivi.map((m) => t(ETICHETTA_MOTIVO[m])).join(", ");
   const parti = motivi.map((m) => ETICHETTA_MOTIVO[m]);
   if (parti.length <= 1) return parti[0] ?? "";
   return `${parti.slice(0, -1).join(", ")} e ${parti[parti.length - 1]}`;

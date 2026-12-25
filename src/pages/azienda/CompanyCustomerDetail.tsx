@@ -1,4 +1,4 @@
-import { useIsMobile } from "@/hooks/use-mobile";
+import { CalendarDays, Euro, FileText, HardHat, LifeBuoy, Wrench } from "lucide-react";
 import { commessaModificata } from "@/lib/programmazione/aggiornaCalendario";
 import { QuickContactSendDialog } from "@/components/contacts/QuickContactSendDialog";
 import { useMemo, lazy, Suspense } from "react";
@@ -7,7 +7,7 @@ import { Navigate, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft, Loader2, Mail, MapPin, Phone, Wand2,
-  AlertTriangle, Pencil, ChevronDown,
+  AlertTriangle, MoreHorizontal, Pencil, Plus,
   ClipboardList, FileSignature, Ticket,
 } from "lucide-react";
 import {
@@ -48,19 +48,14 @@ import { RigaNumeri } from "@/components/clients/RigaNumeri";
 import { TestataScheda } from "@/components/clients/TestataScheda";
 import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
-import { PannelloLateraleScheda } from "@/components/clients/PannelloLateraleScheda";
+import { usePannelloDestro } from "@/hooks/usePannelloDestro";
+import { ColonneScheda } from "@/components/clients/ColonneScheda";
+import { type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { VoceEliminaCliente } from "@/components/clients/VoceEliminaCliente";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
 import { APPALTATORE_MODULE_FLAG } from "@/hooks/useAppaltatoreModule";
 import { useSchermoStretto } from "@/hooks/useSchermoStretto";
-import { ColonnaAnagrafica, useAnagraficaChiusa } from "@/components/clients/ColonnaAnagrafica";
 import { emailVera, useComunicazioniScheda, useContattoCollegato } from "@/hooks/useComunicazioniScheda";
-import {
-  ClipboardList as ClipboardListIcon, Ticket as TicketIcon,
-  FileSignature as FileSignatureIcon, FileText as FileTextIcon,
-  Wrench as WrenchIcon, CalendarDays as CalendarDaysIcon,
-  CreditCard as CreditCardIcon, Mail as MailIcon,
-} from "lucide-react";
 import { euro, oggiRoma, rateConResiduo, totaleDaIncassare, type SchedaCliente } from "@/lib/clienti/schedaCliente";
 import { azioniSuggerite } from "@/lib/clienti/cosaFareAdesso";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
@@ -99,25 +94,20 @@ interface CustomerProfile {
   customer_type: string | null;
 }
 
-// ───────────────────────────────────────────────────────────────
-// RIGHT_TABS — icon strip verticale lato destro (pattern marketing).
-// Ogni icona apre/chiude il pannello laterale 340px che renderizza
-// CustomerBusinessTabs forzato su quella tab.
-// ───────────────────────────────────────────────────────────────
-const RIGHT_TABS: { key: string; icon: React.ComponentType<{ className?: string }>; label: string }[] = [
-  { key: "ordini",       icon: ClipboardListIcon,  label: "Commesse" },
-  { key: "preventivi",   icon: FileSignatureIcon,  label: "Preventivi" },
-  { key: "assistenza",   icon: TicketIcon,         label: "Assistenza" },
-  { key: "interventi",   icon: WrenchIcon,         label: "Interventi" },
-  { key: "documenti",    icon: FileTextIcon,       label: "Documenti / Fatture" },
-  { key: "email",        icon: MailIcon,           label: "Email" },
-  { key: "appuntamenti", icon: CalendarDaysIcon,   label: "Appuntamenti" },
-  { key: "rate",         icon: CreditCardIcon,     label: "Rate / Scadenzario" },
+/** Le sezioni della colonna destra: prima il lavoro e i soldi, poi chi è, poi il resto. */
+const SEZIONI: SezioneLaterale[] = [
+  { key: "ordini", icona: HardHat, label: "Commesse" },
+  { key: "rate", icona: Euro, label: "Rate / Scadenzario", corto: "Rate" },
+  { key: "preventivi", icona: FileSignature, label: "Preventivi" },
+  { key: "documenti", icona: FileText, label: "Documenti / Fatture", corto: "Documenti" },
+  { key: "assistenza", icona: LifeBuoy, label: "Assistenza" },
+  { key: "interventi", icona: Wrench, label: "Interventi" },
+  { key: "appuntamenti", icona: CalendarDays, label: "Appuntamenti" },
+  { key: "email", icona: Mail, label: "Email" },
 ];
 
 export default function CompanyCustomerDetail() {
   const tr = useT();
-  const telefono = useIsMobile();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { effectiveCompany, user, role, viewAsUserId } = useAuth();
@@ -131,22 +121,14 @@ export default function CompanyCustomerDetail() {
   const [nuovoContratto, setNuovoContratto] = useState(false);
   const [chiamataAi, setChiamataAi] = useState(false);
   const [composeContext, setComposeContext] = useState<ComposeContext>({ mode: "new" });
-  // 2026-05-27 (layout 3-col): tab pannello laterale destro.
-  // null = chiuso, "ordini" | "preventivi" | "assistenza" | "interventi" |
-  // "documenti" | "email" | "appuntamenti" | "rate" = aperto su quella sezione.
-  // Click sulla stessa icona = toggle chiude.
-  // Sugli schermi larghi il pannello parte aperto sulle commesse: c'è posto, e
-  // le icone da sole non dicevano che lì dentro ci sono commesse e documenti.
-  const [rightTab, setRightTab] = useState<string | null>(() =>
-    typeof window !== "undefined" && window.matchMedia?.("(min-width: 1536px)").matches ? "ordini" : null);
+  // La sezione aperta nella colonna destra: si parte dalle commesse, cioè da cosa ha in corso.
+  const [sezione, setSezione] = useState("ordini");
+  const [destraAperta, setDestraAperta] = usePannelloDestro();
   // 2026-05-27 (richiesta utente "popup appuntamento"): apre AppointmentDialog
   // come modale invece di navigate /calendario. Pre-popolato con dati cliente
   // (address/city/province) e order_id del primo ordine (se esiste).
   const [appointmentDialogOpen, setAppointmentDialogOpen] = useState(false);
-  // La vista a schede per il telefono si monta solo sugli schermi stretti:
-  // nascosta col CSS sul computer, rifaceva comunque le sue letture.
   const schermoStretto = useSchermoStretto();
-  const [anagraficaChiusa, setAnagraficaChiusa] = useAnagraficaChiusa();
   // Un committente ha la sua scheda: ci si arriva anche da ricerca, fatture e
   // conversazioni, che conoscono soltanto questo indirizzo.
   const { isFeatureEnabled, isLoading: flagInCaricamento } = useFeatureFlags();
@@ -195,7 +177,6 @@ export default function CompanyCustomerDetail() {
   const appuntamenti = scheda?.appuntamenti ?? [];
   const rate = useMemo(() => rateConResiduo(scheda), [scheda]);
   const daIncassare = useMemo(() => totaleDaIncassare(scheda), [scheda]);
-  const erroreScheda = schedaError instanceof Error ? schedaError.message : null;
   const azioni = useMemo(() => azioniSuggerite({ rate, preventivi, tickets }, oggiRoma()), [rate, preventivi, tickets]);
 
   const {
@@ -348,8 +329,8 @@ export default function CompanyCustomerDetail() {
     // CTA visibile su tutti i breakpoint.
     return (
       <div className="flex min-h-[400px] flex-col items-center justify-center text-center p-6">
-        <div className="rounded-full bg-amber-100 p-4 mb-4">
-          <AlertTriangle className="h-8 w-8 text-amber-600" />
+        <div className="rounded-full bg-orange-50 p-4 mb-4">
+          <AlertTriangle className="h-8 w-8 text-orange-600" />
         </div>
         <h2 className="text-xl font-semibold text-slate-900">{tr("Cliente non trovato")}</h2>
         <p className="mt-2 text-sm text-muted-foreground max-w-sm">
@@ -406,7 +387,11 @@ export default function CompanyCustomerDetail() {
   const openTickets = tickets.filter((t) => !TICKET_CHIUSI.has(String(t.status ?? ""))).length;
   const PREVENTIVI_IN_ATTESA = new Set(["in_corso", "inviata", "inviato", "visualizzata", "visualizzato", "sent"]);
   const preventiviInAttesa = preventivi.filter((p) => PREVENTIVI_IN_ATTESA.has(String(p.status ?? ""))).length;
-  const apri = (tab: string) => setRightTab(tab);
+  const apri = (chiave: string) => {
+    setSezione(chiave);
+    if (!schermoStretto) setDestraAperta(true);
+    if (schermoStretto) requestAnimationFrame(() => document.getElementById("sezioni-cliente")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  };
 
   const vociCrea = <>
                 <DropdownMenuLabel className="text-[10px] uppercase tracking-wider text-muted-foreground">
@@ -427,17 +412,16 @@ export default function CompanyCustomerDetail() {
   </>;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {contactOpen && <QuickContactSendDialog key={customer.id} open={contactOpen} onOpenChange={setContactOpen}
         companyWhatsappContext={{type: "customer", id: customer.id}} contactId={customer.marketing_contact_id}
         name={fullName} phone={customer.phone} email={customerEmailClean} defaultChannel={customerEmailClean ? "email" : "whatsapp"} />}
       {/* ───── Hero header stile MarketingContactDetail ───── */}
-      <div className="rounded-2xl border bg-card p-3 shadow-sm max-md:contents md:p-4">
+      <div className="rounded-xl border bg-card p-3 max-md:contents">
         <TestataScheda
           onIndietro={() => navigate("/azienda/clienti")}
           etichettaIndietro={tr("Torna ai clienti")}
           iniziali={customerInitials}
-          coloreAvatar="bg-gradient-to-br from-blue-500 to-orange-500"
           nome={fullName}
           tipo={
             <>
@@ -453,10 +437,13 @@ export default function CompanyCustomerDetail() {
               <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={tr("Altre azioni")}>
-                  <ChevronDown className="h-4 w-4" />
+                  <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => setContactOpen(true)}>
+                  <Mail className="h-3.5 w-3.5 mr-2" /> {tr("Contatta")}
+                </DropdownMenuItem>
                 {customer.phone && (
                   <>
                     <DropdownMenuItem onClick={() => setChiamataAi(true)}>
@@ -465,7 +452,6 @@ export default function CompanyCustomerDetail() {
                     <DropdownMenuSeparator />
                   </>
                 )}
-                {!telefono && <>{vociCrea}<DropdownMenuSeparator /></>}
                 <VoceEliminaCliente id={customer.id} commesse={orderCount} disabled={!scheda || Boolean(schedaError)} />
               </DropdownMenuContent>
             </DropdownMenu>
@@ -508,7 +494,6 @@ export default function CompanyCustomerDetail() {
                   ask={`Analizza il cliente ${fullName}: commesse/lavori, fatturato, crediti aperti, preventivi in corso e prossime azioni consigliate. Cosa devo sapere?`}
                 />
               </IconaScheda>
-              <Button variant="outline" size="sm" className="h-9 gap-1.5" onClick={() => setContactOpen(true)}><Mail className="h-4 w-4" />{tr("Contatta")}</Button>
               <AzioniContattoScheda
                 telefono={customer.phone ?? null}
                 nome={fullName}
@@ -517,6 +502,12 @@ export default function CompanyCustomerDetail() {
                 onEmail={openCompose}
                 onAppuntamento={() => setAppointmentDialogOpen(true)}
               />
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" className="ml-1 h-9 gap-1.5" aria-label={tr("Crea per questo cliente")}><Plus className="h-4 w-4" />{tr("Nuovo")}</Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">{vociCrea}</DropdownMenuContent>
+              </DropdownMenu>
             </>
           }
         />
@@ -542,7 +533,8 @@ export default function CompanyCustomerDetail() {
             </AlertDescription>
           </Alert>
         )}
-        {!scheda && schedaLoading && <p role="status" className="mt-3 text-sm text-muted-foreground">{tr("Caricamento riepilogo cliente…")}</p>}
+        {/* Stesso posto dei numeri: quando arrivano la pagina non si sposta. */}
+        {!scheda && schedaLoading && <><p role="status" className="sr-only">{tr("Caricamento riepilogo cliente…")}</p><Skeleton className="mt-2 h-10 w-full rounded-lg md:h-12" /></>}
         {scheda && <>
         {/* Cinque numeri che dicono come sta il cliente; ognuno apre il suo pannello. */}
         <RigaNumeri
@@ -579,14 +571,14 @@ export default function CompanyCustomerDetail() {
 
       {/* ───── Banner data hygiene ───── */}
       {dataIssues.length > 0 && (
-        <Alert variant="default" className="border-amber-400 bg-amber-50/50 dark:bg-amber-900/10">
-          <AlertTriangle className="h-4 w-4 text-amber-600" />
-          <AlertTitle className="text-amber-800 dark:text-amber-300">{tr("Anagrafica da correggere")}</AlertTitle>
-          <AlertDescription className="text-amber-800 dark:text-amber-200 space-y-2">
+        <Alert variant="default" className="border-orange-200 bg-orange-50/60 dark:border-orange-900/50 dark:bg-orange-950/20">
+          <AlertTriangle className="h-4 w-4 text-orange-600" />
+          <AlertTitle className="text-orange-800 dark:text-orange-300">{tr("Anagrafica da correggere")}</AlertTitle>
+          <AlertDescription className="text-orange-800 dark:text-orange-200 space-y-2">
             <ul className="list-disc pl-4 text-xs space-y-0.5">
               {dataIssues.map((iss, i) => (
                 <li key={i}>
-                  {tr(iss.label)}: <code className="px-1 rounded bg-amber-100 dark:bg-amber-900/30 font-mono">{iss.value}</code>
+                  {tr(iss.label)}: <code className="px-1 rounded bg-orange-100 dark:bg-orange-900/30 font-mono">{iss.value}</code>
                 </li>
               ))}
             </ul>
@@ -594,8 +586,7 @@ export default function CompanyCustomerDetail() {
               <Button
                 size="sm"
                 variant="outline"
-                className="bg-white dark:bg-transparent border-amber-400 text-amber-900 dark:text-amber-200 hover:bg-amber-100"
-                onClick={() => sanitizeMutation.mutate()}
+                                onClick={() => sanitizeMutation.mutate()}
                 disabled={sanitizeMutation.isPending}
               >
                 {sanitizeMutation.isPending ? (
@@ -605,7 +596,7 @@ export default function CompanyCustomerDetail() {
                 )}
                 {tr("Sistema automaticamente")}
               </Button>
-              <p className="text-xs text-amber-700 dark:text-amber-300/80 self-center">
+              <p className="text-xs self-center">
                 {tr("Oppure usa")} <Pencil className="h-3 w-3 inline -mt-0.5" /> {tr("per modificare a mano.")}
               </p>
             </div>
@@ -613,56 +604,24 @@ export default function CompanyCustomerDetail() {
         </Alert>
       )}
 
-      {/*
-        2026-05-27 (richiesta utente "diario al centro come pagina contatti"):
-        layout 3-COLONNE identico a MarketingContactDetail:
-          LEFT  (lg:w-72)  → CustomerProfileCard (anagrafica + Titolare + tab)
-          CENTER (flex-1)  → CustomerActivityTimeline + CustomerComposeBar
-          RIGHT (40px+340)  → icon strip verticale + pannello collassabile
-                              che mostra il pannello business della tab cliccata
-                              (ordini, preventivi, ecc.) dentro
-                              CustomerBusinessTabs con defaultValue forzato
-
-        Su mobile: stack verticale (left sopra, center sotto, right come
-        bottom-sheet via dialog futuro — per ora solo center+left).
-      */}
-      {/*
-        2026-05-27 (richiesta utente "ottimizza mobile come pagina contatti"):
-        Su mobile la PRIORITÀ è il diario/timeline (cosa fai ora), non
-        l'anagrafica (chi è — già nel header). Quindi ordine reverse:
-          MOBILE  → CENTER (timeline+compose) → LEFT (anagrafica) → CustomerBusinessTabs
-          DESKTOP → LEFT (280px) → CENTER (flex) → RIGHT (icon strip)
-        Usato `order-*` CSS per ribaltare l'ordine senza duplicare markup.
-        Il min-h timeline è limitato su mobile per evitare scroll infinito.
-      */}
-      {/* Altezza LIMITATA su desktop (come la scheda contatti): così la timeline
-          scrolla dentro il pannello e la barra «scrivi email / WhatsApp» resta
-          FISSA in basso invece di finire in coda allo scroll della pagina. */}
       <PlanimetrieAssociate companyId={effectiveCompany?.id} tipo="cliente" schedaId={customer.id} nascondiSeVuoto />
-      <div className="flex flex-col lg:flex-row gap-3 lg:gap-4 lg:h-[calc(100dvh-14rem)]">
-        {/* ─── LEFT 280px (su mobile va dopo center → order-2) ─── */}
-        <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!rightTab} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setRightTab(null); }}>
-          <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined}
-            customer={customer}
-            linkedContact={linkedContact}
-            onSaved={() => refetchCustomer()}
-            onChiudi={() => setAnagraficaChiusa(true)}
-            dopoDatiFattura={scheda ? (
-              <RiferimentiPaCliente commesse={orders} clientePa={clientePa} nomiUffici={nomiUffici} />
-            ) : null}
-          />
-          {/* Storico chiamate sincronizzato (centralino + AI) */}
-          <ContactCallHistory
-            customerId={customer.id}
-            contactId={customer.marketing_contact_id ?? undefined}
-            phone={customer.phone}
-            name={fullName}
-            showActions={false}
-          />
-        </ColonnaAnagrafica>
-
-        {/* ─── CENTER timeline + compose (su mobile è il PRIMO blocco) ─── */}
-        <div className="order-1 lg:order-none flex-1 min-w-0 rounded-2xl border bg-card shadow-sm flex flex-col overflow-hidden min-h-[50vh] lg:min-h-0">
+        <ColonneScheda
+          className="lg:h-[max(30rem,calc(100dvh-18.5rem))]"
+          id="sezioni-cliente"
+          attiva={sezione}
+          onCambia={setSezione}
+          aperto={destraAperta}
+          onAperto={setDestraAperta}
+          sezioni={SEZIONI.map((s) => ({
+            ...s,
+            conteggio: {
+              ordini: orders.length, preventivi: preventivi.length, assistenza: tickets.length,
+              interventi: rapportini.length, documenti: fattureCliente.length,
+              appuntamenti: appuntamenti.length, rate: rate.length,
+            }[s.key],
+          }))}
+          diario={
+            <>
           {/* Wrapper flex-1 min-h-0: la timeline (h-full) scrolla qui dentro,
               lasciando il composer fisso in basso (come UnifiedContactTimeline). */}
           <div className="flex-1 min-h-0 overflow-hidden">
@@ -686,23 +645,35 @@ export default function CompanyCustomerDetail() {
             customerEmail={customerEmailClean}
             customerPhone={customer.phone ?? null}
           />
-        </div>
-
-        {/* ─── RIGHT icon strip + panel collassabile ─── */}
-        <PannelloLateraleScheda
-          attiva={rightTab}
-          onCambia={setRightTab}
-          sezioni={RIGHT_TABS.map((t) => ({
-            ...t,
-            conteggio: {
-              ordini: orders.length, preventivi: preventivi.length, assistenza: tickets.length,
-              interventi: rapportini.length, documenti: fattureCliente.length,
-              appuntamenti: appuntamenti.length, rate: rate.length,
-            }[t.key] ?? 0,
-          }))}
+            </>
+          }
+          anagrafica={
+            <>
+              <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined}
+                customer={customer}
+                linkedContact={linkedContact}
+                onSaved={() => refetchCustomer()}
+                dopoDatiFattura={scheda ? (
+                  <RiferimentiPaCliente commesse={orders} clientePa={clientePa} nomiUffici={nomiUffici} />
+                ) : null}
+              />
+              {/* Storico chiamate sincronizzato (centralino + AI) */}
+              <ContactCallHistory
+                customerId={customer.id}
+                contactId={customer.marketing_contact_id ?? undefined}
+                phone={customer.phone}
+                name={fullName}
+                showActions={false}
+              />
+            </>
+          }
         >
-          {/* Su schermo stretto le sezioni stanno sotto: qui non si montano due volte. */}
-          {!schermoStretto && <CustomerBusinessTabs
+          {/* Senza il riepilogo gli elenchi vuoti direbbero «nessuna commessa»: si dice che non sono stati letti. */}
+          {!scheda ? (
+            schedaLoading
+              ? <div className="space-y-2 p-1"><Skeleton className="h-14 w-full" /><Skeleton className="h-14 w-full" /></div>
+              : <p className="p-2 text-sm text-muted-foreground">{tr("I numeri del cliente non sono disponibili. Riprova il caricamento.")}</p>
+          ) : <CustomerBusinessTabs
             customerId={customer.id}
             companyId={effectiveCompany?.id ?? ""}
             customerFullName={fullName}
@@ -715,45 +686,10 @@ export default function CompanyCustomerDetail() {
             appuntamenti={appuntamenti}
             rate={rate}
             anagraficaCollegata={anagraficaCollegata ?? null}
-            defaultTab={rightTab ?? undefined}
+            defaultTab={sezione}
             onCreateAppointment={() => setAppointmentDialogOpen(true)}
-            /* dataWarnings volutamente OMESSO: l'alert apparirebbe duplicato
-               per ogni pannello aperto. Resta nella vista mobile sotto. */
           />}
-        </PannelloLateraleScheda>
-      </div>
-
-      {/*
-        Su mobile: tabs business in vista full SOTTO (after timeline+sidebar).
-        Right panel desktop non disponibile su lg< → su mobile l'utente vede
-        comunque tutte le sezioni nel TabsList scrollabile.
-      */}
-      {schermoStretto && <div className="lg:hidden">
-        <CustomerBusinessTabs
-          customerId={customer.id}
-          companyId={effectiveCompany?.id ?? ""}
-          customerFullName={fullName}
-          customerEmail={customerEmailClean}
-          orders={orders}
-          preventivi={preventivi}
-          tickets={tickets}
-          rapportini={rapportini}
-          fatture={fattureCliente}
-          appuntamenti={appuntamenti}
-          rate={rate}
-          anagraficaCollegata={anagraficaCollegata ?? null}
-          onCreateAppointment={() => setAppointmentDialogOpen(true)}
-          dataWarnings={{
-            anagrafica: erroreScheda,
-            fatture: erroreScheda,
-            preventivi: erroreScheda,
-            tickets: erroreScheda,
-            rapportini: erroreScheda,
-            appuntamenti: erroreScheda,
-            rate: erroreScheda,
-          }}
-        />
-      </div>}
+        </ColonneScheda>
 
       {/* 2026-05-27 (perf): dialog lazy-loaded → Suspense wrapper.
           Renderizzato solo quando open=true grazie alla guard `composeOpen`
