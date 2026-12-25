@@ -97,7 +97,7 @@ export function DettaglioAppuntamentoTelefono({ titolo, chi, telefono, dove, nav
       {modificabile && !annullato && <TastoAzione icona={CalendarClock} disabled={inCorso} onClick={() => setSposta(true)}>{t("Sposta")}</TastoAzione>}
       <TastoAzione icona={Pencil} onClick={onModifica}>{modificabile ? t("Esito e dettagli") : t("Dettagli e note")}</TastoAzione>
       {schedaContatto && <Button variant="outline" className="h-12 justify-start gap-2.5 px-3 text-[15px] font-medium" asChild><Link to={schedaContatto} onClick={onChiudi}><ExternalLink className="size-4 shrink-0" aria-hidden="true" />{t("Apri contatto")}</Link></Button>}
-      {modificabile && !annullato && <TastoAzione icona={Ban} rosso disabled={inCorso} onClick={onAnnulla}>{t("Annulla appuntamento")}</TastoAzione>}
+      {modificabile && !annullato && <TastoAzione icona={Ban} rosso className="col-span-2" disabled={inCorso} onClick={onAnnulla}>{t("Annulla appuntamento")}</TastoAzione>}
     </div>
     <dl className="mt-5 space-y-2 text-[15px]">
       <div className="flex justify-between gap-3"><dt className="text-muted-foreground">{t("Stato")}</dt><dd className="text-right font-medium">{stato}</dd></div>

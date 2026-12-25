@@ -17,7 +17,7 @@ export function TastoChiama({ telefono, nome }: { telefono: string | null | unde
 }
 
 export function TastoAzione({ icona: Icona, children, a, href, fuori, onClick, rosso, disabled, className }: { icona: LucideIcon; children: ReactNode; a?: string; href?: string; fuori?: boolean; onClick?: () => void; rosso?: boolean; disabled?: boolean; className?: string }) {
-  const classe = cn("h-12 min-w-0 justify-start gap-2.5 whitespace-normal px-3 text-left text-[15px] font-medium leading-tight", rosso && "text-rose-700 dark:text-rose-300", className);
+  const classe = cn("h-12 min-w-0 justify-start gap-2.5 whitespace-normal px-3 text-left text-[15px] font-medium leading-tight max-[359px]:gap-2 max-[359px]:px-2.5 max-[359px]:text-[14px]", rosso && "text-rose-700 dark:text-rose-300", className);
   const dentro = <><Icona className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0">{children}</span></>;
   if (a) return <Button variant="outline" className={classe} asChild><Link to={a}>{dentro}</Link></Button>;
   if (href) return <Button variant="outline" className={classe} asChild><a href={href} {...(fuori ? { target: "_blank", rel: "noopener noreferrer" } : {})}>{dentro}</a></Button>;

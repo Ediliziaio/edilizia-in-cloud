@@ -1764,7 +1764,7 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
       accanto={(sceltaCalendario || canViewTeam) && <div className="flex flex-wrap items-center gap-2">
         {sceltaCalendario}
         {canViewTeam && (
-          <VisteElenco
+          <VisteElenco className="max-md:[&_button]:min-h-11"
             label={tr("Visibilità del calendario")}
             valore={calendarData.scope}
             onCambia={(value) => {
@@ -2157,8 +2157,11 @@ function CalendarInner({ sceltaCalendario }: { sceltaCalendario?: ReactNode }) {
           )}
         </>}
       >
+        {/* Sotto i 360 px le date non ci stavano accanto a «Mese» ed «Elenco»: le viste vanno a capo. */}
+        <div className="contents max-[359px]:flex max-[359px]:w-full max-[359px]:flex-wrap max-[359px]:items-center max-[359px]:gap-2">
         <PeriodoCalendario view={view} giorno={currentDate} onGiorno={setCurrentDate} senzaPeriodo={planningView} breve={isMobile} />
-        {isMobile && !planningView && <VistaCalendario className="md:hidden" view={view} onViewChange={setView} isMobile />}
+        {isMobile && !planningView && <VistaCalendario className="md:hidden max-md:[&_button]:min-h-11 max-[359px]:w-full" view={view} onViewChange={setView} isMobile />}
+        </div>
       </BarraElenco>
       {!planningView && <LegendaCalendario className="max-md:hidden" voci={vociLegenda} nascosti={nascosti} onMostraTutto={mostraTutto} />}
       {isError && (
