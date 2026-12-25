@@ -361,7 +361,7 @@ describe("la giornata salvata non si riesce a leggere", () => {
     expect(hook.result.current.giornata?.interventi.map((i) => i.titolo)).toContain("Pulizia magazzino");
     finto.rotte = {};
     await act(async () => { await hook.result.current.rileggi(); });
-    expect(hook.result.current.erroreServer).toBeNull();
+    await waitFor(() => expect(hook.result.current.erroreServer).toBeNull());
     expect(hook.result.current.giornata?.interventi.map((i) => i.titolo)).toContain("Pulizia magazzino");
     tornaLaRete();
     await finche(hook, "salvato");
