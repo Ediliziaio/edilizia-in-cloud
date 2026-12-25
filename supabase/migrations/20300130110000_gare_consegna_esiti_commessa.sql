@@ -1,4 +1,4 @@
--- PROPOSTA, NON APPLICATA (25/12/2026). Sta fuori da supabase/migrations/ apposta: lì andrebbe in produzione al primo push.
+-- Approvata da Florin il 25/12/2026 («Sì, dopo l'unione»). Accende consegna ed esito delle gare.
 --
 -- Gare e appalti: accende consegna, ricevute, esiti e «gara vinta → commessa».
 -- Le funzioni di consegna e i loro controlli esistono già (20290528113200_gare_pilota_bozze); quella migrazione le ha

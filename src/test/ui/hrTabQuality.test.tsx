@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TabDocumenti } from "@/pages/azienda/personale/tabs/TabDocumenti";
 import { TabProfili } from "@/pages/azienda/personale/tabs/TabProfili";
@@ -18,7 +19,7 @@ vi.mock("@/components/hr/PushConsentBanner",()=>({PushConsentBanner:():null=>nul
 vi.mock("@/components/hr/HrProfiloSheet",()=>({HrProfiloSheet:():null=>null}));
 // A fluent mock for the profile selector, without any network or writes.
 vi.mock("@/integrations/supabase/client",()=>({supabase:{from(){const chain:Record<string,unknown>={};["select","eq","order","range","abortSignal"].forEach(k=>chain[k]=()=>chain);chain.then=(resolve:(v:unknown)=>void)=>resolve({data:state.persone,error:null});return chain;}}}));
-function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}>{element}</QueryClientProvider>);}
+function mount(element:React.ReactNode){return render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter>{element}</MemoryRouter></QueryClientProvider>);}
 beforeEach(()=>{state.error=false;state.readOnly=false;state.profiles=[];state.persone=[];});afterEach(cleanup);
 describe("qualità schede HR",()=>{
   it("opens the person's archive from a global deadline without a second tab click",async()=>{
