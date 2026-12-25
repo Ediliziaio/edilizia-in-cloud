@@ -1,6 +1,7 @@
 import { Blob as NodeBlob } from "node:buffer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DbMinimo } from "../helpers/edgeFinto";
 import { useDashboardBillingKPI, useTopClientiByFatturato } from "@/hooks/billing/useDashboardBillingKPI";
@@ -21,10 +22,10 @@ vi.mock("@/hooks/useEffectiveCompanyId",()=>({useEffectiveCompanyId:()=>"a"}));
 vi.mock("@/lib/fatturazione/originaleEmessaImportata",()=>({scaricaFileOriginale:(...args:unknown[])=>mock.download(...args)}));
 vi.mock("recharts",()=>{
   const Wrap=({children}:{children:React.ReactNode})=><div>{children}</div>;
-  return {ResponsiveContainer:Wrap,AreaChart:({data}:{data:unknown})=><pre data-testid="mensile">{JSON.stringify(data)}</pre>,BarChart:({data}:{data:unknown})=><pre data-testid="clienti">{JSON.stringify(data)}</pre>,Area:():null=>null,Bar:():null=>null,XAxis:():null=>null,YAxis:():null=>null,CartesianGrid:():null=>null,Tooltip:():null=>null,Legend:():null=>null};
+  return {ResponsiveContainer:Wrap,BarChart:({data}:{data:unknown})=><pre data-testid="mensile">{JSON.stringify(data)}</pre>,Bar:():null=>null,XAxis:():null=>null,YAxis:():null=>null,CartesianGrid:():null=>null,Tooltip:():null=>null,Legend:():null=>null};
 });
 let client:QueryClient;
-const wrapper=({children}:{children:React.ReactNode})=><QueryClientProvider client={client}>{children}</QueryClientProvider>;
+const wrapper=({children}:{children:React.ReactNode})=><MemoryRouter><QueryClientProvider client={client}>{children}</QueryClientProvider></MemoryRouter>;
 beforeEach(()=>{
   vi.useFakeTimers({toFake:["Date"]});vi.setSystemTime(new Date("2026-10-09T12:00:00Z"));vi.stubGlobal("Blob",NodeBlob);
   client=new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});mock.db=new DbMinimo();mock.download.mockReset();mock.errorTable="";
@@ -64,6 +65,18 @@ describe("Statistiche reali: nativo + importato",()=>{
     fireEvent.click(screen.getByRole("button",{name:/Registro IVA CSV/}));
     const csv=await mock.download.mock.calls[0][0].text();
     expect(csv).toContain("RSSMRA80A01H501U");expect(csv).toContain("Mario Rossi");expect(csv).toContain("FPR 2/26");expect(csv).toContain("-100,00");expect(csv).toContain("importata");expect(csv).not.toContain("9999");
+  });
+  it("il periodo scelto cambia numeri e file, e il confronto è con gli stessi giorni dell'anno prima",async()=>{
+    mock.db.tabelle.documenti_fiscali.push({...mock.db.tabelle.documenti_fiscali[0],id:"anno_prima",numero:"9/25",data_emissione:"2025-10-05",imponibile_totale:450,importo_pagato:0});
+    render(<ReportFatturazione/>,{wrapper});await screen.findByText(/di cui 2 importati/);
+    fireEvent.click(screen.getByRole("button",{name:/Ultimi 12 mesi/}));
+    fireEvent.click(await screen.findByRole("button",{name:/^Mese corrente/}));
+    expect(await screen.findByText(/2 documenti emessi, di cui 0 importati/)).toBeInTheDocument();
+    const fatturato=screen.getByText("Fatturato").closest(".dato") as HTMLElement;
+    expect(fatturato.textContent).toContain("900");expect(fatturato.textContent).toContain("100%"); // 900 contro 450
+    fireEvent.click(screen.getByRole("button",{name:/Registro IVA CSV/}));
+    const csv:string=await mock.download.mock.calls[0][0].text();
+    expect(csv).toContain("NC1/26");expect(csv).not.toContain("FPR 1/26");expect(csv).not.toContain("9/25");
   });
   it.each(["parzialmente_pagata", "rifiutata"])("mantiene gli incassi dello scarto SDI con stato %s e registra solo l’omonima importata", async (stato) => {
     const n = mock.db.tabelle.documenti_fiscali[0];

@@ -1,7 +1,10 @@
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TrendingUp } from "lucide-react";
+import { TESTO_ASSE } from "@/components/charts/grafici/comune";
+import { Attesa, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
+import { Button } from "@/components/ui/button";
+import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
+import { coloreTinta } from "@/lib/cruscotto/tinte";
 import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { DailyPoint } from "@/lib/metaInsightsNormalizer";
 import { format, parseISO } from "date-fns";
@@ -24,84 +27,56 @@ const NOMI_BASE: Record<string, string> = {
   spend: "Spesa",
   conversions: "Lead",
   cpl: "Costo per lead",
-  impressions: "Impressioni",
+  impressions: "Visualizzazioni",
   clicks: "Clic sul link",
 };
 
 const TrendChart = ({ dailySeries, isLoading, nomeConversioni, sottotitolo }: Props) => {
   const t = useT();
+  const fermo = usePreferisceMenoMovimento();
   const [vista, setVista] = useState<Vista>("spesa");
   // Nomi delle serie in italiano (chiavi di traduzione): si traducono dove si mostrano.
   const NOMI: Record<string, string> = nomeConversioni
     ? { ...NOMI_BASE, conversions: nomeConversioni, cpl: nomeConversioni === "Conversioni" ? "Costo per conversione" : `Costo per ${nomeConversioni.toLowerCase().replace(/i$/, "e")}`, clicks: "Clic" }
     : NOMI_BASE;
 
-  if (isLoading) {
-    return (
-      <Card className="p-6">
-        <Skeleton className="h-5 w-40 mb-4" />
-        <Skeleton className="h-[250px] w-full" />
-      </Card>
-    );
-  }
-
-  if (dailySeries.length === 0) {
-    return (
-      <Card className="p-6 flex items-center justify-center h-[300px]">
-        <p className="text-sm text-muted-foreground">{t("Nessun dato nel periodo selezionato")}</p>
-      </Card>
-    );
-  }
+  const titolo = t("Giorno per giorno");
+  if (isLoading || dailySeries.length === 0) return (
+    <Pannello icona={TrendingUp} titolo={titolo}>{isLoading ? <Attesa righe={5} /> : <Vuoto>{t("Nessun dato nel periodo selezionato")}</Vuoto>}</Pannello>
+  );
 
   const formatted = dailySeries.map((d) => ({
     ...d,
     cpl: d.conversions > 0 ? d.spend / d.conversions : null,
-    label: format(parseISO(d.date), "dd MMM", { locale: dateFnsCampo() }),
+    label: format(parseISO(d.date), "d MMM", { locale: dateFnsCampo() }),
   }));
+  const VISTE: [Vista, string][] = [["spesa", nomeConversioni ? t("Spesa e {nome}", { nome: t(nomeConversioni).toLowerCase() }) : t("Spesa e lead")], ["traffico", t("Visualizzazioni e clic")]];
+  const asse = { tick: TESTO_ASSE, axisLine: false, tickLine: false };
+  const linea = { type: "monotone" as const, isAnimationActive: !fermo };
 
   return (
-    <Card className="p-6">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-medium">{t("Andamento giornaliero")}</h3>
-          <p className="text-xs text-muted-foreground">{sottotitolo ?? t("Tutto l'account, giorno per giorno")}</p>
-        </div>
-        <ToggleGroup type="single" size="sm" value={vista} onValueChange={(v) => v && setVista(v as Vista)}>
-          <ToggleGroupItem value="spesa" className="text-xs px-2.5">{nomeConversioni ? t("Spesa e {nome}", { nome: t(nomeConversioni).toLowerCase() }) : t("Spesa e lead")}</ToggleGroupItem>
-          <ToggleGroupItem value="traffico" className="text-xs px-2.5">{t("Impressioni e clic")}</ToggleGroupItem>
-        </ToggleGroup>
-      </div>
+    <Pannello icona={TrendingUp} titolo={titolo} nota={sottotitolo ?? t("tutto l'account")} azione={(
+      <div className="flex gap-1">{VISTE.map(([id, nome]) => <Button key={id} size="sm" className="h-7 text-xs" variant={vista === id ? "scelta" : "outline"} aria-pressed={vista === id} onClick={() => setVista(id)}>{nome}</Button>)}</div>
+    )}>
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart data={formatted}>
-          <CartesianGrid strokeDasharray="3 3" className="stroke-muted" vertical={false} />
-          <XAxis dataKey="label" tick={{ fontSize: 11 }} className="text-muted-foreground" />
-          {vista === "spesa" ? (
-            <>
-              <YAxis yAxisId="sx" tick={{ fontSize: 11 }} tickFormatter={eur} width={60} />
-              <YAxis yAxisId="dx" orientation="right" tick={{ fontSize: 11 }} allowDecimals={false} width={36} />
-              <Bar yAxisId="sx" dataKey="spend" fill="hsl(217, 91%, 60%)" fillOpacity={0.35} radius={[3, 3, 0, 0]} />
-              <Line yAxisId="dx" type="monotone" dataKey="conversions" stroke="hsl(262, 83%, 58%)" strokeWidth={2} dot={{ r: 2 }} />
-              <Line yAxisId="sx" type="monotone" dataKey="cpl" stroke="hsl(24, 95%, 53%)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls />
-            </>
-          ) : (
-            <>
-              <YAxis yAxisId="sx" tick={{ fontSize: 11 }} tickFormatter={num} width={60} />
-              <YAxis yAxisId="dx" orientation="right" tick={{ fontSize: 11 }} allowDecimals={false} width={40} />
-              <Bar yAxisId="sx" dataKey="impressions" fill="hsl(217, 91%, 60%)" fillOpacity={0.3} radius={[3, 3, 0, 0]} />
-              <Line yAxisId="dx" type="monotone" dataKey="clicks" stroke="hsl(142, 71%, 45%)" strokeWidth={2} dot={{ r: 2 }} />
-            </>
-          )}
+          <CartesianGrid strokeDasharray="4 6" stroke="hsl(var(--border))" vertical={false} />
+          <XAxis dataKey="label" {...asse} />
+          <YAxis yAxisId="sx" {...asse} tickFormatter={vista === "spesa" ? eur : num} width={60} />
+          <YAxis yAxisId="dx" orientation="right" {...asse} allowDecimals={false} width={40} />
+          {vista === "spesa" && <Bar yAxisId="sx" dataKey="spend" fill={coloreTinta("blu")} fillOpacity={0.45} radius={[4, 4, 0, 0]} isAnimationActive={!fermo} />}
+          {vista === "spesa" && <Line yAxisId="dx" dataKey="conversions" stroke={coloreTinta("arancio")} strokeWidth={2.5} dot={{ r: 2 }} {...linea} />}
+          {vista === "spesa" && <Line yAxisId="sx" dataKey="cpl" stroke="hsl(var(--muted-foreground))" strokeWidth={1.5} strokeDasharray="4 4" dot={false} connectNulls {...linea} />}
+          {vista === "traffico" && <Bar yAxisId="sx" dataKey="impressions" fill={coloreTinta("cielo")} fillOpacity={0.45} radius={[4, 4, 0, 0]} isAnimationActive={!fermo} />}
+          {vista === "traffico" && <Line yAxisId="dx" dataKey="clicks" stroke={coloreTinta("arancio")} strokeWidth={2.5} dot={{ r: 2 }} {...linea} />}
           <Tooltip
-            contentStyle={{ borderRadius: 8, fontSize: 12 }}
-            formatter={(value: number, name: string) => [
-              name === "spend" || name === "cpl" ? eur(value) : num(value),
-              t(NOMI[name] ?? name),
-            ]}
+            contentStyle={{ borderRadius: 8, fontSize: 12, background: "hsl(var(--popover))", borderColor: "hsl(var(--border))" }}
+            formatter={(value: number, name: string) => [name === "spend" || name === "cpl" ? eur(value) : num(value), t(NOMI[name] ?? name)]}
           />
-          <Legend formatter={(name: string) => t(NOMI[name] ?? name)} wrapperStyle={{ fontSize: 12 }} />
+          <Legend formatter={(name: string) => t(NOMI[name] ?? name)} iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} />
         </ComposedChart>
       </ResponsiveContainer>
-    </Card>
+    </Pannello>
   );
 };
 

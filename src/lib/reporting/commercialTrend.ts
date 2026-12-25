@@ -16,19 +16,40 @@ import {
 } from "date-fns";
 import { it } from "date-fns/locale";
 
+import { sommaVisibile } from "@/lib/numberUtils";
 import { mediaPesata, variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 
 import {
   isDraftOnlyQuote,
   type CommercialContactRow,
-  type CommercialOrderRow,
+  isWonStatus,
+  quoteMarginPesato,
+  type CommercialOpportunityRow,
   type CommercialQuoteRow,
 } from "@/lib/reporting/commercialPerformanceReport";
 
 export interface CommercialTrendRows {
   contacts: CommercialContactRow[];
   quotes: CommercialQuoteRow[];
-  orders: CommercialOrderRow[];
+  /** Le opportunità vinte nel periodo (`venditeDelPeriodo`). */
+  vendite: CommercialOpportunityRow[];
+}
+
+/**
+ * Una vendita è un'opportunità vinta, datata dal giorno in cui è stata vinta: la stessa regola di «Venditori», di «Oggi» e
+ * della dashboard Marketing. Fino al 25/12/2026 qui si contavano le commesse collegate a un preventivo, e la stessa azienda
+ * leggeva 0 € in questa scheda e 317.200 € in quella accanto.
+ */
+export function venditeDelPeriodo<T extends CommercialOpportunityRow>(opportunita: readonly T[], da: Date, a: Date): T[] {
+  return opportunita.filter((o) => {
+    const quando = isWonStatus(o.status) ? parseDate(o.won_at) : null;
+    return quando !== null && quando >= da && quando <= a;
+  });
+}
+
+/** Quanto valgono, in centesimi. `null` se anche una sola non si può vedere: una somma parziale sembrerebbe quella vera. */
+export function valoreVendite(vendite: readonly CommercialOpportunityRow[]): number | null {
+  return sommaVisibile(vendite.map((o) => (o.value_visible === false ? null : toCents(o.value))));
 }
 
 export type TimeGranularity = "day" | "week" | "month";
@@ -39,17 +60,12 @@ export interface CommercialTrendPoint {
   lead: number;
   preventivi: number;
   vinte: number;
-  fatturatoCents: number;
+  fatturatoCents: number | null;
   marginePct: number | null; // margine % medio dei preventivi nel bucket
 }
 
 export type CommercialTrendMetric = "fatturatoCents" | "preventivi" | "lead" | "vinte" | "marginePct";
 
-function toNum(value: number | string | null | undefined): number | null {
-  if (value === null || value === undefined || value === "") return null;
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
-}
 function toCents(value: number | string | null | undefined): number {
   const n = typeof value === "number" ? value : Number(value);
   return Number.isFinite(n) ? Math.round(n * 100) : 0;
@@ -127,15 +143,16 @@ export function buildCommercialTrend(
     const i = findBucket(parseDate(q.created_at));
     if (i >= 0) {
       points[i].preventivi += 1;
-      const m = toNum(q.margine_totale_percentuale);
-      if (m !== null) margini[i].push({ pct: m, valore: toNum(q.total) ?? toNum(q.subtotal) ?? 0 });
+      const m = quoteMarginPesato(q);
+      if (m) margini[i].push(m);
     }
   }
-  for (const o of rows.orders) {
-    const i = findBucket(parseDate(o.created_at));
+  for (const o of rows.vendite) {
+    const i = findBucket(parseDate(o.won_at));
     if (i >= 0) {
-      points[i].vinte += 1;
-      points[i].fatturatoCents += toCents(o.total_amount);
+      const p = points[i];
+      p.vinte += 1;
+      p.fatturatoCents = p.fatturatoCents === null || o.value_visible === false ? null : p.fatturatoCents + toCents(o.value);
     }
   }
 
@@ -151,8 +168,9 @@ export interface PeriodComparisonMetric {
   key: CommercialTrendMetric;
   label: string;
   money?: boolean;
-  current: number;
-  previous: number;
+  /** `null` quando l'importo non si può vedere: si scrive «—». */
+  current: number | null;
+  previous: number | null;
   deltaPct: number | null; // null se il periodo di confronto è a zero
 }
 
@@ -161,8 +179,8 @@ function aggregatePeriod(rows: CommercialTrendRows) {
   return {
     lead: rows.contacts.length,
     preventivi: rows.quotes.filter((q) => !isDraftOnlyQuote(q)).length,
-    vinte: rows.orders.length,
-    fatturatoCents: rows.orders.reduce((s, o) => s + toCents(o.total_amount), 0),
+    vinte: rows.vendite.length,
+    fatturatoCents: valoreVendite(rows.vendite),
   };
 }
 
@@ -177,12 +195,12 @@ export function buildPeriodComparison(
   const cur = aggregatePeriod(current);
   const prev = aggregatePeriod(baseline);
   // regola comune: base 0 = nessuna variazione (null), non +100%
-  const delta = (c: number, p: number) => {
-    const v = variazionePercentuale(c, p);
+  const delta = (c: number | null, p: number | null) => {
+    const v = c === null || p === null ? null : variazionePercentuale(c, p);
     return v === null ? null : roundOne(v);
   };
   return [
-    { key: "fatturatoCents", label: "Fatturato", money: true, current: cur.fatturatoCents, previous: prev.fatturatoCents, deltaPct: delta(cur.fatturatoCents, prev.fatturatoCents) },
+    { key: "fatturatoCents", label: "Venduto", money: true, current: cur.fatturatoCents, previous: prev.fatturatoCents, deltaPct: delta(cur.fatturatoCents, prev.fatturatoCents) },
     { key: "preventivi", label: "Preventivi", current: cur.preventivi, previous: prev.preventivi, deltaPct: delta(cur.preventivi, prev.preventivi) },
     { key: "lead", label: "Lead", current: cur.lead, previous: prev.lead, deltaPct: delta(cur.lead, prev.lead) },
     { key: "vinte", label: "Vendite", current: cur.vinte, previous: prev.vinte, deltaPct: delta(cur.vinte, prev.vinte) },
@@ -190,7 +208,7 @@ export function buildPeriodComparison(
 }
 
 export const TREND_METRICS: Array<{ key: CommercialTrendMetric; label: string; money?: boolean; percent?: boolean }> = [
-  { key: "fatturatoCents", label: "Fatturato", money: true },
+  { key: "fatturatoCents", label: "Venduto", money: true },
   { key: "preventivi", label: "Preventivi" },
   { key: "lead", label: "Lead" },
   { key: "vinte", label: "Vendite" },

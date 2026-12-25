@@ -1,8 +1,7 @@
 import {
-  isGoogleAttributedContact,
-  isMetaAttributedContact,
   type MetaAttributedContactLike,
 } from "@/lib/ads/crmAttribution";
+import { appuntamentoDiVendita, piattaformaDelContatto } from "@/lib/reporting/definizioniReport";
 import { percentuale, rapporto, tassiCommerciali } from "@/lib/kpi/definizioniComuni";
 
 export type AdsCallCenterPlatform = "meta" | "google";
@@ -25,6 +24,7 @@ export interface AdsCallCenterAppointmentRow {
   id: string;
   contact_id?: string | null;
   status?: string | null;
+  calendar_id?: string | null;
 }
 
 /**
@@ -90,7 +90,7 @@ export function buildAdsCallCenterReportRows(input: BuildInput): AdsCallCenterRe
   const appointmentsByContact = groupByContact(input.appointments ?? []);
 
   for (const contact of input.contacts) {
-    const platform = inferContactPlatform(contact);
+    const platform = piattaformaDelContatto(contact);
     if (!platform || !providerMatches(platform, provider)) continue;
 
     const identity = buildCampaignIdentity(contact, platform);
@@ -121,9 +121,7 @@ export function buildAdsCallCenterReportRows(input: BuildInput): AdsCallCenterRe
       }
     }
 
-    row.appointments += (appointmentsByContact.get(contact.id) ?? []).filter(
-      (appointment) => !isCancelledStatus(appointment.status),
-    ).length;
+    row.appointments += (appointmentsByContact.get(contact.id) ?? []).filter(appuntamentoDiVendita).length;
   }
 
   return Array.from(rows.values())
@@ -219,17 +217,7 @@ function buildMetrics(input: {
 
 /** Vero se il contatto arriva da un annuncio (Meta o Google): solo di questi servono chiamate e appuntamenti. */
 export function contattoDaAnnuncio(contact: AdsCallCenterContactRow): boolean {
-  return inferContactPlatform(contact) !== null;
-}
-
-function inferContactPlatform(contact: AdsCallCenterContactRow): AdsCallCenterPlatform | null {
-  const google = isGoogleAttributedContact(contact);
-  const meta = isMetaAttributedContact(contact);
-  if (google && !meta) return "google";
-  if (meta && !google) return "meta";
-  if (google) return "google";
-  if (meta) return "meta";
-  return null;
+  return piattaformaDelContatto(contact) !== null;
 }
 
 function buildCampaignIdentity(contact: AdsCallCenterContactRow, platform: AdsCallCenterPlatform) {
@@ -306,11 +294,6 @@ function minutesBetween(from: string | null | undefined, to: string | null | und
 export function isAnsweredOutcome(outcome: string | null | undefined) {
   const value = normalizeLookup(outcome);
   return ["answered", "connected", "completed", "success", "contacted", "risposto", "contattato"].includes(value);
-}
-
-function isCancelledStatus(status: string | null | undefined) {
-  const value = normalizeLookup(status);
-  return ["cancelled", "canceled", "annullato", "no_show"].includes(value);
 }
 
 function providerMatches(platform: AdsCallCenterPlatform, provider: AdsCallCenterProviderFilter) {

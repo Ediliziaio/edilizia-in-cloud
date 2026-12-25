@@ -1,25 +1,17 @@
 import { Dato, FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
+import { CosaConta, Piattaforma, TABELLA_REPORT, numeroReport, percentoReport, useDurata } from "@/components/reporting/PezziReport";
 import type { FinestraAds } from "@/lib/reporting/reportRows";
 import { AlertTriangle, Clock, PhoneCall, Target, Timer, Users } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdsCallCenterReport } from "@/hooks/useAdsCallCenterReport";
-import { cn } from "@/lib/utils";
 import type {
-  AdsCallCenterPlatform,
   AdsCallCenterProviderFilter,
 } from "@/lib/reporting/adsCallCenterReport";
-import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
-
-const PROVIDER_LABEL: Record<AdsCallCenterProviderFilter, string> = {
-  all: "Meta + Google",
-  meta: "Meta Ads",
-  google: "Google Ads",
-};
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export function AdsCallCenterReportPanel({
   provider = "all",
@@ -33,6 +25,7 @@ export function AdsCallCenterReportPanel({
   className?: string;
 }) {
   const t = useT();
+  const durata = useDurata();
   const { effectiveCompany } = useAuth();
   const companyId = effectiveCompany?.id;
   const { rows, totals, isLoading, error, refetch } = useAdsCallCenterReport({ companyId, provider, daysBack, finestra });
@@ -43,37 +36,23 @@ export function AdsCallCenterReportPanel({
     <button className="underline" onClick={() => void refetch()}>{t("Riprova")}</button>
   </div>;
   return (
-    <Card className={cn("border-sky-100 bg-sky-50/20", className)}>
-      <CardHeader className="pb-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <PhoneCall className="h-5 w-5 text-sky-600" />
-              {t("Lead ads e chiamate")}
-            </CardTitle>
-            <CardDescription>{t("Verifica se i lead {piattaforma} vengono chiamati, in quanto tempo e con che esito.", { piattaforma: PROVIDER_LABEL[provider] })}</CardDescription>
-          </div>
-          <Badge variant="outline" className="w-fit border-sky-200 bg-white text-sky-700">{finestra ? [finestra.da, finestra.a].map(d => new Date(d).toLocaleDateString("it-IT")).join(" – ") : t("Ultimi {daysBack} giorni", { daysBack })}</Badge>
-        </div>
-      </CardHeader>
-
-      <CardContent className="space-y-4">
-
-
+    <Pannello icona={PhoneCall} titolo={t("Chiamate ai contatti delle campagne")} nota={finestra ? undefined : t("Ultimi {daysBack} giorni", { daysBack })} tinta="arancio" className={className}>
+      <div className="space-y-3">
         <FasciaNumeri>
-          <MetricTile icon={Users} label={t("Lead ads")} value={String(totals.leads)} loading={isLoading} />
-          <MetricTile icon={PhoneCall} label={t("Lead chiamati")} value={conQuota(totals.calledLeads, totals.calledRatePct)} loading={isLoading} />
+          <MetricTile icon={Users} label={t("Contatti")} value={String(totals.leads)} loading={isLoading} />
+          <MetricTile icon={PhoneCall} label={t("Chiamati")} value={conQuota(totals.calledLeads, totals.calledRatePct)} loading={isLoading} />
           <MetricTile icon={Target} label={t("Risposte")} value={conQuota(totals.answeredLeads, totals.contactRatePct)} loading={isLoading} />
-          <MetricTile icon={Clock} label={t("Speed to lead")} value={totals.speedSamples ? formatMinutes(totals.avgSpeedToLeadMin) : "—"} loading={isLoading} />
+          <MetricTile icon={Clock} label={t("Tempo alla prima chiamata")} value={totals.speedSamples ? durata(totals.avgSpeedToLeadMin) : "—"} loading={isLoading} />
           {!compact && (
             <>
-              <MetricTile icon={PhoneCall} label={t("Tentativi / lead")} value={formatNumber(totals.attemptsPerLead)} loading={isLoading} />
-              <MetricTile icon={Timer} label={t("Durata media risposta")} value={totals.answeredDurationSamples ? formatMinutes(totals.avgAnsweredDurationMin) : "—"} loading={isLoading} />
+              <MetricTile icon={PhoneCall} label={t("Tentativi per contatto")} value={numeroReport(totals.attemptsPerLead)} loading={isLoading} />
+              <MetricTile icon={Timer} label={t("Durata media risposta")} value={totals.answeredDurationSamples ? durata(totals.avgAnsweredDurationMin) : "—"} loading={isLoading} />
               <MetricTile icon={Target} label={t("Appuntamenti")} value={String(totals.appointments)} loading={isLoading} />
-              <MetricTile icon={Target} label={t("% App. su lead")} value={formatPct(totals.appointmentRatePct)} loading={isLoading} />
+              <MetricTile icon={Target} label={t("% appuntamenti")} value={percentoReport(totals.appointmentRatePct)} loading={isLoading} />
             </>
           )}
         </FasciaNumeri>
+        <CosaConta voci={["contattiCampagne"]} />
 
         {isLoading ? (
           <div className="space-y-2">
@@ -82,40 +61,40 @@ export function AdsCallCenterReportPanel({
             <Skeleton className="h-10 w-full" />
           </div>
         ) : visibleRows.length === 0 ? (
-          <div className="rounded-lg border bg-white p-4 text-sm text-slate-600">
-            {t("Nessuna chiamata attribuita ai lead ads nel periodo. Quando i contatti Meta o Google hanno ID campagna, UTM o GCLID e vengono chiamati dal call center, qui trovi speed to lead, risposte e appuntamenti.")}
-          </div>
+          <Vuoto>
+            {t("Nessun contatto arrivato dalle campagne nel periodo.")}
+          </Vuoto>
         ) : (
-          <div className="overflow-x-auto rounded-lg border bg-white">
+          <div className={TABELLA_REPORT}>
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("Piattaforma")}</TableHead>
                   <TableHead>{t("Campagna")}</TableHead>
                   <TableHead>{t("Sorgente")}</TableHead>
-                  <TableHead className="text-right">Lead</TableHead>
+                  <TableHead className="text-right">{t("Contatti")}</TableHead>
                   <TableHead className="text-right">{t("Chiamati")}</TableHead>
                   <TableHead className="text-right">{t("Risposte")}</TableHead>
-                  <TableHead className="text-right" title={t("Lead che hanno risposto ogni 100 lead")}>{t("% risposta")}</TableHead>
+                  <TableHead className="text-right" title={t("Contatti che hanno risposto ogni 100")}>{t("% risposta")}</TableHead>
                   <TableHead className="text-right">{t("Tentativi")}</TableHead>
-                  <TableHead className="text-right">{t("Speed")}</TableHead>
-                  <TableHead className="text-right">{t("App.")}</TableHead>
+                  <TableHead className="text-right">{t("Prima chiamata")}</TableHead>
+                  <TableHead className="text-right">{t("Appuntamenti")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {visibleRows.map((row) => (
                   <TableRow key={row.id}>
                     <TableCell>
-                      <PlatformBadge platform={row.platform} />
+                      <Piattaforma nome={row.platform} />
                     </TableCell>
-                    <TableCell><span className="block max-w-[22rem] truncate font-medium text-slate-900" title={row.campaignName}>{row.campaignName}</span></TableCell>
-                    <TableCell className="text-xs text-slate-500">{row.sourceLabel}</TableCell>
+                    <TableCell><span className="block max-w-[22rem] truncate font-medium" title={row.campaignName}>{row.campaignName}</span></TableCell>
+                    <TableCell className="text-xs text-muted-foreground">{row.sourceLabel}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.leads}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.calledLeads}</TableCell>
                     <TableCell className="text-right tabular-nums font-medium">{row.metrics.answeredLeads}</TableCell>
-                    <TableCell className="text-right tabular-nums">{formatPct(row.metrics.contactRatePct)}</TableCell>
+                    <TableCell className="text-right tabular-nums">{percentoReport(row.metrics.contactRatePct)}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.totalCalls}</TableCell>
-                    <TableCell className="text-right tabular-nums">{row.metrics.speedSamples ? formatMinutes(row.metrics.avgSpeedToLeadMin) : "—"}</TableCell>
+                    <TableCell className="text-right tabular-nums">{row.metrics.speedSamples ? durata(row.metrics.avgSpeedToLeadMin) : "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{row.metrics.appointments}</TableCell>
                   </TableRow>
                 ))}
@@ -123,8 +102,8 @@ export function AdsCallCenterReportPanel({
             </Table>
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </Pannello>
   );
 }
 
@@ -142,32 +121,7 @@ function MetricTile({
   return <Dato nome={label} valore={value} icona={Icon} inAttesa={loading} />;
 }
 
-function PlatformBadge({ platform }: { platform: AdsCallCenterPlatform }) {
-  if (platform === "google") {
-    return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">Google</Badge>;
-  }
-  return <Badge className="bg-indigo-100 text-indigo-700 hover:bg-indigo-100">Meta</Badge>;
-}
-
-/** «—» quando il dato non c'è (nessun lead, nessuna chiamata misurata): mai «0%» o «0 min» inventati. */
-function formatMinutes(value: number | null) {
-  if (value == null) return "—";
-  if (value < 60) return `${formatNumber(value)} min`;
-  return `${formatNumber(value / 60)} h`;
-}
-
 /** «12 (40%)», oppure solo «0» quando non ci sono lead su cui calcolare la quota. */
 function conQuota(n: number, quota: number | null) {
-  return quota == null ? String(n) : `${n} (${formatPct(quota)})`;
-}
-
-function formatPct(value: number | null) {
-  return value == null ? "—" : `${formatNumber(value)}%`;
-}
-
-function formatNumber(value: number | null) {
-  if (value == null) return "—";
-  return new Intl.NumberFormat(intlCampo(), {
-    maximumFractionDigits: Number.isInteger(value) ? 0 : 1,
-  }).format(value);
+  return quota == null ? String(n) : `${n} (${percentoReport(quota)})`;
 }

@@ -1,29 +1,27 @@
-import { useMemo } from "react";
-import { formatCurrency } from "@/lib/formatters";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
-import { documentoNelRegistro, nomeIntestatario, chiaveClienteVendite, isNotaCredito, isTipoVendita, statoConIncassiRilevabili } from "@/lib/fatturazione/registroVendite";
-import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
-import { escapeCsvCell } from "@/lib/csvExport";
-import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { BarChart3, Loader2, Download } from "lucide-react";
-import { TestataScheda } from "@/components/orders/TestataScheda";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from "recharts";
-import { format, parseISO, subMonths } from "date-fns";
+import { eachMonthOfInterval, endOfMonth, endOfQuarter, endOfYear, format, startOfMonth, startOfQuarter, startOfYear, subMonths, subYears } from "date-fns";
+import { BarChart3, Download, FileText, Landmark, Receipt, Undo2, Users, Wallet } from "lucide-react";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
-import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { TESTO_ASSE, TooltipScheda, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
+import { Attesa, AvvisoDati, BarreConfronto, NumeroChiave, Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
 import { VerificaCollisioniFatture } from "@/components/fatturazione/VerificaCollisioniFatture";
+import { BOTTONE_SECONDARIO } from "@/components/orders/TestataScheda";
+import { SceltaPeriodoReport, importoReport, numeroReport, percentoReport } from "@/components/reporting/PezziReport";
+import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
+import { PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { Button } from "@/components/ui/button";
+import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
+import { useT, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
+import { coloreTinta } from "@/lib/cruscotto/tinte";
+import { escapeCsvCell } from "@/lib/csvExport";
+import { caricaRegistroVendite } from "@/lib/fatturazione/caricaRegistroVendite";
+import { scaricaFileOriginale } from "@/lib/fatturazione/originaleEmessaImportata";
+import { chiaveClienteVendite, documentoNelRegistro, isNotaCredito, isTipoVendita, nomeIntestatario, statoConIncassiRilevabili, type RigaVendite } from "@/lib/fatturazione/registroVendite";
+import { variazionePercentuale } from "@/lib/kpi/definizioniComuni";
 
-/** Sugli assi l'importo per esteso si tagliava («00000»): 300.000 si legge «300.000», 1.250.000 «1,3 Mln». */
-const importoBreve = (v: number) => new Intl.NumberFormat("it-IT", { notation: Math.abs(v) >= 1_000_000 ? "compact" : "standard", maximumFractionDigits: 1 }).format(v);
-
-/**
- * Fetches ALL invoices for reporting by paginating through results.
- * Overcomes the 1000-row Supabase default limit.
- */
+/** Tutto il registro, a pagine: oltre le mille righe Supabase si ferma. */
 function useAllDocumentiForReport() {
   const companyId = useEffectiveCompanyId();
 
@@ -35,77 +33,69 @@ function useAllDocumentiForReport() {
   });
 }
 
+const PERIODI = [
+  { id: "12m", nome: "Ultimi 12 mesi", da: (o: Date) => startOfMonth(subMonths(o, 11)), a: (o: Date) => o },
+  { id: "mese", nome: "Mese corrente", da: startOfMonth, a: (o: Date) => o },
+  { id: "mese_prec", nome: "Mese scorso", da: (o: Date) => startOfMonth(subMonths(o, 1)), a: (o: Date) => endOfMonth(subMonths(o, 1)) },
+  { id: "trimestre", nome: "Trimestre corrente", da: startOfQuarter, a: (o: Date) => o },
+  { id: "trimestre_prec", nome: "Trimestre scorso", da: (o: Date) => startOfQuarter(subMonths(o, 3)), a: (o: Date) => endOfQuarter(subMonths(o, 3)) },
+  { id: "anno", nome: "Anno corrente", da: startOfYear, a: (o: Date) => o },
+  { id: "anno_prec", nome: "Anno scorso", da: (o: Date) => startOfYear(subYears(o, 1)), a: (o: Date) => endOfYear(subYears(o, 1)) },
+] as const;
+const giorno = (d: Date) => format(d, "yyyy-MM-dd");
+const euro = (v: number) => importoReport(Math.round(v * 100));
+
+/** Le somme di un gruppo di documenti; le note di credito nel registro sono già col segno meno. */
+function somma(docs: readonly RigaVendite[]) {
+  const note = docs.filter((d) => isNotaCredito(d.tipo));
+  const di = (righe: readonly RigaVendite[], campo: "imponibile_totale" | "iva_totale" | "totale_documento" | "importo_pagato") => righe.reduce((s, d) => s + (d[campo] ?? 0), 0);
+  return {
+    documenti: docs.length - note.length, note: note.length, netto: di(docs, "imponibile_totale"), stornato: Math.abs(di(note, "imponibile_totale")),
+    iva: di(docs, "iva_totale"), ivaNote: Math.abs(di(note, "iva_totale")), totale: di(docs, "totale_documento"), incassato: di(docs, "importo_pagato"),
+  };
+}
+
 export default function ReportFatturazione() {
   const t = useT();
-  const telefono = useIsMobile();
   const { data: docs = [], isLoading, isError, refetch } = useAllDocumentiForReport();
+  const [scelta, setScelta] = useState<(typeof PERIODI)[number]["id"] | null>("12m");
+  const [giorni, setGiorni] = useState<{ da: Date; a: Date } | null>(null);
+  const preset = PERIODI.find((p) => p.id === scelta) ?? PERIODI[0], oggi = new Date();
+  const da = giorni?.da ?? preset.da(oggi), a = giorni?.a ?? preset.a(oggi);
+
   const registrate = useMemo(() => docs.filter(documentoNelRegistro), [docs]);
-  const importate = registrate.filter(d => d.origine === "importata").length;
+  // Si confrontano i giorni scritti sul documento, non gli istanti.
+  const nel = (dal: Date, al: Date) => registrate.filter((d) => d.data_emissione?.slice(0, 10) >= giorno(dal) && d.data_emissione?.slice(0, 10) <= giorno(al));
+  const scelte = nel(da, a);
+  const ora = somma(scelte), prima = somma(nel(subYears(da, 1), subYears(a, 1)));
+  const importate = scelte.filter((d) => d.origine === "importata").length;
 
-  // Monthly revenue last 12 months
-  const monthlyData = useMemo(() => {
-    const months: Record<string, { fatturato: number; incassato: number }> = {};
-    for (let i = 11; i >= 0; i--) {
-      const d = subMonths(new Date(), i);
-      const key = format(d, "yyyy-MM");
-      months[key] = { fatturato: 0, incassato: 0 };
-    }
+  // Un mese per riga, anche quelli vuoti.
+  const mensile = eachMonthOfInterval({ start: da, end: a }).map((m) => {
+    const chiave = format(m, "yyyy-MM");
+    const suoi = scelte.filter((d) => d.data_emissione.startsWith(chiave));
+    // Uno scarto SDI non fa fatturato, ma l'incasso già registrato resta.
+    const scartati = docs.filter((d) => !documentoNelRegistro(d) && d.origine === "nativa" && isTipoVendita(d.tipo) && !isNotaCredito(d.tipo)
+      && statoConIncassiRilevabili(d.stato, d.sdi_stato) && d.importo_pagato !== null && d.data_emissione?.startsWith(chiave)
+      && d.data_emissione.slice(0, 10) >= giorno(da) && d.data_emissione.slice(0, 10) <= giorno(a));
+    return { mese: format(m, "MMM yy", { locale: dateFnsCampo() }), fatturato: suoi.reduce((s, d) => s + d.imponibile_totale, 0), incassato: [...suoi, ...scartati].reduce((s, d) => s + d.importo_pagato, 0) };
+  });
 
-    docs.forEach((doc) => {
-      const key = doc.data_emissione?.slice(0, 7);
-      if (key && months[key] !== undefined) {
-        if (documentoNelRegistro(doc)) {
-          months[key].fatturato += doc.imponibile_totale;
-          months[key].incassato += doc.importo_pagato;
-        } else if (doc.origine === "nativa" && isTipoVendita(doc.tipo) && !isNotaCredito(doc.tipo) && statoConIncassiRilevabili(doc.stato, doc.sdi_stato) && doc.importo_pagato !== null) {
-          months[key].incassato += doc.importo_pagato;
-        }
-      }
-    });
-
-    return Object.entries(months).map(([key, val]) => ({
-      mese: format(parseISO(`${key}-01`), "MMM yy", { locale: dateFnsCampo() }),
-      ...val,
-    }));
-  }, [docs]);
-
-  // Top 10 clients
-  const topClients = useMemo(() => {
-    const map = new Map<string, { name: string; value: number }>();
-    docs.forEach((doc) => {
-      if (!documentoNelRegistro(doc)) return;
-      const key = chiaveClienteVendite(doc);
-      const entry = map.get(key) ?? { name: nomeIntestatario(doc.cliente_snapshot), value: 0 };
-      entry.value += doc.imponibile_totale;
-      map.set(key, entry);
-    });
-    return [...map.values()]
-      .sort((a, b) => b.value - a.value)
-      .slice(0, 10)
-      .map(({ name, value }) => ({ name: name.length > 20 ? name.slice(0, 20) + "…" : name, fatturato: value }));
-  }, [docs]);
-
-  // IVA summary
-  const ivaSummary = useMemo(() => {
-    let debito = 0;
-    let credito = 0;
-    docs.forEach((doc) => {
-      if (!documentoNelRegistro(doc)) return;
-      if (isNotaCredito(doc.tipo)) credito += Math.abs(doc.iva_totale);
-      else debito += doc.iva_totale;
-    });
-    return { debito, credito, saldo: debito - credito };
-  }, [docs]);
+  const perCliente = new Map<string, { id: string; nome: string; valore: number }>();
+  for (const d of scelte) {
+    const id = chiaveClienteVendite(d);
+    const voce = perCliente.get(id) ?? { id, nome: nomeIntestatario(d.cliente_snapshot), valore: 0 };
+    voce.valore += d.imponibile_totale;
+    perCliente.set(id, voce);
+  }
+  const clienti = [...perCliente.values()].filter((c) => c.valore > 0).sort((x, y) => y.valore - x.valore).slice(0, 10);
 
   const handleExportCSV = () => {
     const header = "Numero;Data;Tipo;Cliente;P.IVA;CF;Imponibile;IVA;Totale;Origine\n";
     // Numero all'italiana: separatore di colonna ";" e virgola decimale, come
     // se lo aspetta Excel in italiano (col punto leggeva 1234.56 come 123456).
     const num = (v: number) => v.toFixed(2).replace(".", ",");
-    const rows = docs
-      // Le annullate restano fuori, come nel registro a schermo: prima finivano
-      // nel file mandato al commercialista e gonfiavano l'IVA a debito.
-      .filter(documentoNelRegistro)
+    const rows = nel(da, a)
       .map((d) => {
         // La nota di credito storna: va col segno meno, come nel registro.
         return [
@@ -115,95 +105,67 @@ export default function ReportFatturazione() {
         ].map((v) => escapeCsvCell(v as string | number, ";")).join(";");
       })
       .join("\n");
-    scaricaFileOriginale(new Blob(["\uFEFF", header, rows], { type: "text/csv;charset=utf-8" }), "registro-iva.csv");
+    scaricaFileOriginale(new Blob(["\uFEFF", header, rows], { type: "text/csv;charset=utf-8" }), `registro-iva-${giorno(da)}-${giorno(a)}.csv`);
     toast.success(t("CSV esportato"));
   };
 
-  if (isLoading) {
-    return <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>;
-  }
-  if (isError) return <div className="space-y-4 p-6"><div role="alert">{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")} <Button variant="outline" onClick={() => void refetch()}>{t("Riprova")}</Button></div><VerificaCollisioniFatture /></div>;
-
-  const conteggio = t("{n} documenti emessi, di cui {importate} importati. Bozze escluse e note di credito sottratte.", { n: registrate.length, importate: String(importate ?? "") });
-  const esporta = (
-          <Button variant="outline" size="sm" onClick={handleExportCSV}>
-            <Download className="h-4 w-4 mr-1" /> {t("Registro IVA CSV")}
-          </Button>
-  );
+  const notaPrima = t("Confronto con gli stessi giorni dell'anno prima");
+  const variazione = (campo: "netto" | "iva" | "documenti", testo: (v: number) => string) => prima.documenti + prima.note > 0
+    ? { pct: variazionePercentuale(ora[campo], prima[campo]), prima: testo(prima[campo]), nota: notaPrima } : undefined;
+  const pronto = !isLoading && !isError;
 
   return (
-    <div className="space-y-6 max-md:space-y-3">
-      {telefono ? <><TestataScheda titolo={t("Report Fatturazione")} icona={BarChart3} azioni={esporta} /><p className="text-xs text-muted-foreground">{conteggio}</p></> : <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">{t("Report Fatturazione")}</h1>
-          <p className="text-muted-foreground">{conteggio}</p>
-        </div>
-        <div className="flex gap-2">{esporta}</div>
-      </div>}
-      <p className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">{t("Fatturato al netto dell’IVA. Gli incassi registrati sono raggruppati per mese di emissione della fattura, non per data del pagamento.")}{importate > 0 && ` ${t("L’XML non certifica gli incassi: lo storico dei pagamenti importati va verificato separatamente.")}`}</p>
+    <PaginaAzienda titolo={t("Report Fatturazione")} icona={BarChart3}
+      filtri={pronto && (
+        <SceltaPeriodoReport voci={PERIODI} scelta={giorni ? null : scelta} da={da} a={a}
+          onScegli={(id) => { setScelta(id); setGiorni(null); }} onGiorni={(dal, al) => setGiorni({ da: dal, a: al })} />
+      )}
+      azioni={pronto && <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={handleExportCSV} disabled={!scelte.length}><Download />{t("Registro IVA CSV")}</Button>}>
+      {isError ? (
+        <>
+          <AvvisoDati grave onRiprova={() => void refetch()}>{t("Non riesco a caricare il registro completo. Nessun totale parziale viene mostrato.")}</AvvisoDati>
+          <VerificaCollisioniFatture />
+        </>
+      ) : (
+        <>
+          <FasciaNumeri label={t("Fatturazione")}>
+            <NumeroChiave icona={Receipt} tinta="blu" nome={t("Fatturato")} valore={euro(ora.netto)} nota={t("senza IVA, tolte le note di credito")} attesa={isLoading} variazione={variazione("netto", euro)} />
+            <NumeroChiave icona={Landmark} tinta="arancio" nome={t("IVA sulle vendite")} valore={euro(ora.iva)} nota={ora.ivaNote > 0 ? t("già tolti {importo} di note di credito", { importo: euro(ora.ivaNote) }) : t("a debito")} attesa={isLoading} />
+            <NumeroChiave icona={FileText} tinta="cielo" nome={t("Fatture emesse")} valore={numeroReport(ora.documenti)} nota={ora.documenti > 0 ? t("in media {importo}", { importo: euro((ora.netto + ora.stornato) / ora.documenti) }) : undefined} attesa={isLoading} variazione={variazione("documenti", numeroReport)} />
+            <NumeroChiave icona={Undo2} tinta="oro" nome={t("Note di credito")} valore={euro(ora.stornato)} nota={t("{n} in tutto", { n: ora.note })} attesa={isLoading} />
+            <NumeroChiave icona={Wallet} tinta="acqua" nome={t("Già incassato")} valore={euro(ora.incassato)} nota={ora.totale > 0 ? t("{percentuale} del totale con IVA", { percentuale: percentoReport((ora.incassato / ora.totale) * 100, 0) }) : undefined} attesa={isLoading} />
+          </FasciaNumeri>
+          {pronto && (
+            <p className="px-1 text-xs text-muted-foreground">
+              {t("{n} documenti emessi, di cui {importate} importati, senza le bozze.", { n: scelte.length, importate })}
+              {importate > 0 && ` ${t("Gli incassi delle fatture importate vanno controllati: il file della fattura non dice se è stata pagata.")}`}
+            </p>
+          )}
 
-      {/* Fatturato mensile */}
-      <Card>
-        <CardHeader><CardTitle className="text-sm">{t("Fatturato mensile (ultimi 12 mesi)")}</CardTitle></CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={monthlyData}>
-              <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-              <XAxis dataKey="mese" tick={{ fontSize: 12 }} interval="preserveStartEnd" minTickGap={14} />
-              <YAxis tick={{ fontSize: 12 }} width={56} tickFormatter={importoBreve} />
-              <Tooltip formatter={(v: number) => formatCurrency(v)} />
-              <Legend verticalAlign="top" height={46} wrapperStyle={{ fontSize: 12 }} />
-              <Area type="monotone" dataKey="fatturato" name="Fatturato (netto IVA)" fill="hsl(var(--primary) / 0.2)" stroke="hsl(var(--primary))" />
-              <Area type="monotone" dataKey="incassato" name="Incassi registrati (IVA inclusa)" fill="hsl(142 76% 36% / 0.2)" stroke="hsl(142, 76%, 36%)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
+          <Pannello icona={BarChart3} titolo={t("Mese per mese")} nota={t("l'incassato sta nel mese della fattura, non in quello del pagamento")}>
+            {isLoading ? <Attesa righe={6} /> : !scelte.length ? <Vuoto>{t("Nessuna fattura emessa nel periodo.")}</Vuoto> : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={mensile}>
+                  <CartesianGrid strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
+                  <XAxis dataKey="mese" tick={TESTO_ASSE} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={14} />
+                  <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={60} tickFormatter={euroAsse} />
+                  <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<TooltipScheda formato={euro} />} />
+                  <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={testoLegenda} />
+                  <Bar dataKey="fatturato" name={t("Fatturato (senza IVA)")} fill={coloreTinta("blu")} radius={[5, 5, 0, 0]} maxBarSize={28} />
+                  <Bar dataKey="incassato" name={t("Incassato (con IVA)")} fill={coloreTinta("acqua")} radius={[5, 5, 0, 0]} maxBarSize={28} />
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </Pannello>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        {/* Top clients */}
-        <Card>
-          <CardHeader><CardTitle className="text-sm">{t("Top 10 Clienti per Fatturato")}</CardTitle></CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={topClients} layout="vertical">
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis type="number" tick={{ fontSize: 12 }} minTickGap={14} tickFormatter={importoBreve} />
-                <YAxis dataKey="name" type="category" width={120} interval={0} tick={{ fontSize: 12 }} />
-                <Tooltip formatter={(v: number) => formatCurrency(v)} />
-                <Bar dataKey="fatturato" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        {/* IVA summary */}
-        <Card>
-          <CardHeader><CardTitle className="text-sm">{t("Riepilogo IVA vendite · tutto lo storico")}</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-3">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t("IVA a debito (vendite)")}</span>
-                <span className="font-mono font-semibold">{formatCurrency(ivaSummary.debito)}</span>
-              </div>
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">{t("IVA a credito (NC)")}</span>
-                <span className="font-mono font-semibold">{formatCurrency(ivaSummary.credito)}</span>
-              </div>
-              <hr />
-              <div className="flex justify-between text-sm">
-                <span className="font-medium">{t("Saldo IVA")}</span>
-                <span className={`font-mono font-bold ${ivaSummary.saldo > 0 ? "text-destructive" : "text-emerald-600"}`}>
-                  {formatCurrency(ivaSummary.saldo)}
-                </span>
-              </div>
-            </div>
-            <div className="bg-muted/50 rounded-lg p-3 text-xs text-muted-foreground">
-              {t("⚠️ Per la liquidazione definitiva consultare il proprio commercialista. I dati sono indicativi.")}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+          <Pannello icona={Users} titolo={t("Clienti con più fatturato")} nota={t("i primi dieci, senza IVA")} tinta="cielo">
+            {isLoading ? <Attesa righe={6} /> : !clienti.length ? <Vuoto>{t("Nessuna fattura emessa nel periodo.")}</Vuoto> : (
+              <BarreConfronto righe={clienti.map((c) => ({ ...c, testo: euro(c.valore), nota: ora.netto > 0 ? percentoReport((c.valore / ora.netto) * 100, 0) : undefined }))} />
+            )}
+          </Pannello>
+          <p className="px-1 text-xs text-muted-foreground">{t("L'IVA qui è solo quella delle vendite: per la liquidazione vale il conto del commercialista.")}</p>
+        </>
+      )}
+    </PaginaAzienda>
   );
 }

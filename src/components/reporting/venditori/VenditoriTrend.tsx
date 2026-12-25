@@ -1,20 +1,16 @@
+import { useState } from "react";
+import { List, TrendingUp } from "lucide-react";
+import { Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { StatGrafico, TESTO_ASSE, TooltipScheda, euroAsse, testoLegenda } from "@/components/charts/grafici/comune";
+import { Pannello, Vuoto } from "@/components/dashboard/PezziCruscotti";
+import { TABELLA_REPORT, importoReport, numeroReport, percentoReport } from "@/components/reporting/PezziReport";
 import { FasciaNumeri } from "@/components/shared/FasciaNumeri";
-import { useId, useMemo, useState } from "react";
-import { PillolaVariazione, StatGrafico, TESTO_ASSE, defsGrafico, idSvg } from "@/components/charts/grafici/comune";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import {
-  ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid,
-  Tooltip, ResponsiveContainer, Legend,
-} from "recharts";
-import { TrendingUp } from "lucide-react";
-import { formatCurrency, formatCurrencyCompact } from "@/lib/formatters";
 import type { VendorTrend } from "@/hooks/useVendorReport";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
-import { semaforoVenditori, tassoTesto } from "@/lib/reporting/venditoriRegole";
+import { coloreTinta } from "@/lib/cruscotto/tinte";
 
 /** Il tasso del mese, o `null` quando la base del mese è zero (nessun dato, non 0%). */
 export function tassoMese(tasso: number | null | undefined, base: number): number | null {
@@ -22,213 +18,91 @@ export function tassoMese(tasso: number | null | undefined, base: number): numbe
   return base > 0 ? tasso : null;
 }
 
-const COLORE_TASSO = { buono: "text-green-600", medio: "text-amber-600", critico: "text-red-500", nessuno: "text-muted-foreground" } as const;
-
-type MetricaVisibile = "fatturato" | "tassi" | "volumi" | "contatti";
-
-const METRICHE: { value: MetricaVisibile; label: string }[] = [
-  { value: "fatturato", label: "Fatturato" },
-  { value: "tassi", label: "Tassi (%)" },
-  { value: "volumi", label: "Volumi (nr.)" },
-  { value: "contatti", label: "Contatti & App" },
+type Vista = "venduto" | "tassi" | "chiuse" | "appuntamenti";
+const VISTE: { id: Vista; nome: string }[] = [
+  { id: "venduto", nome: "Venduto" }, { id: "chiuse", nome: "Vinte e perse" }, { id: "appuntamenti", nome: "Contatti e appuntamenti" }, { id: "tassi", nome: "Percentuali" },
 ];
+const C = { blu: coloreTinta("blu"), arancio: coloreTinta("arancio"), acqua: coloreTinta("acqua"), cielo: coloreTinta("cielo"), grigio: "hsl(var(--muted-foreground) / 0.5)" };
+const euro = (v: number) => importoReport(Math.round(v) * 100);
 
-const CustomTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  return (
-    <div className="rounded-lg border bg-popover p-3 shadow-md text-sm">
-      <p className="font-semibold mb-1">{label}</p>
-      {payload.map((p: any, i: number) => (
-        <div key={i} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: p.color }} />
-            {p.name}
-          </span>
-          <span className="font-medium">
-            {typeof p.value === "number" && p.dataKey === "fatturato"
-              ? formatCurrency(p.value)
-              : p.value}
-          </span>
-        </div>
-      ))}
-    </div>
-  );
-};
-
+/** L'anno mese per mese. */
 export function VenditoriTrend({ trend, agentId }: { trend: VendorTrend[]; agentId: string }) {
-  const tr = useT();
-  const [metrica, setMetrica] = useState<MetricaVisibile>("fatturato");
-  const id = idSvg(useId());
+  const t = useT();
+  const [vista, setVista] = useState<Vista>("venduto");
   const fermo = usePreferisceMenoMovimento();
-  // Riga sopra il grafico: mese migliore, media mensile, ultimo mese contro la media (fatturato).
-  const statMesi = useMemo(() => {
-    const conFatt = trend.filter((t) => (Number(t.fatturato) || 0) > 0);
-    if (conFatt.length === 0) return null;
-    const migliore = conFatt.reduce((a, b) => ((Number(b.fatturato) || 0) > (Number(a.fatturato) || 0) ? b : a));
-    const media = conFatt.reduce((s, t) => s + (Number(t.fatturato) || 0), 0) / conFatt.length;
-    // Il mese scorso, l'ultimo finito: dicembre a novembre non è ancora
-    // arrivato e quello in corso è a metà (darebbero sempre il segno meno).
-    const meseScorso = new Date().getMonth(); // 1–12 del mese prima; 0 a gennaio
-    const ultimo = trend.find((t) => Number(t.mese) === meseScorso) ?? trend[0];
-    return { migliore, media, ultimo };
-  }, [trend]);
-  const meseCorrente = new Date().getMonth() + 1;
+  const anno = new Date().getFullYear(), meseCorrente = new Date().getMonth() + 1;
+  // I mesi futuri non sono mesi a zero; un tasso senza base nel mese non esiste.
+  const mesi = trend.filter((m) => Number(m.mese) <= meseCorrente).map((m) => ({
+    ...m,
+    chiusura: tassoMese(m.tasso_chiusura, Number(m.opp_vinte) + Number(m.opp_perse)),
+    fatti: tassoMese(m.tasso_show_up, Number(m.appuntamenti_fissati)),
+  }));
+  const titolo = agentId === "tutti" ? t("Il team nel {anno}", { anno }) : t("Il venditore nel {anno}", { anno });
+  if (!mesi.length) return <Pannello icona={TrendingUp} titolo={titolo}><Vuoto>{t("Ancora nessun numero per quest'anno.")}</Vuoto></Pannello>;
 
-  if (!trend.length) {
-    return (
-      <Card>
-        <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-          <TrendingUp className="h-12 w-12 text-muted-foreground/40 mb-4" />
-          <p className="text-sm text-muted-foreground">{tr("Nessun dato trend disponibile per l'anno corrente.")}</p>
-        </CardContent>
-      </Card>
-    );
-  }
+  const conVendite = mesi.filter((m) => Number(m.fatturato) > 0);
+  const migliore = conVendite.reduce<(typeof mesi)[number] | null>((a, b) => (!a || Number(b.fatturato) > Number(a.fatturato) ? b : a), null);
+  const scorso = mesi.find((m) => Number(m.mese) === meseCorrente - 1);
+  const formato = (v: number) => vista === "venduto" ? euro(v) : vista === "tassi" ? percentoReport(v) : numeroReport(v);
+  const barra = { radius: [5, 5, 0, 0] as [number, number, number, number], maxBarSize: 28, isAnimationActive: !fermo, animationDuration: 700 };
+  const linea = { type: "monotone" as const, strokeWidth: 2.5, dot: { r: 3, strokeWidth: 0 }, isAnimationActive: !fermo, animationDuration: 900 };
 
   return (
     <div className="space-y-4">
-      {/* Metric toggle */}
-      <div className="flex flex-wrap gap-2">
-        {METRICHE.map((m) => (
-          <button
-            key={m.value}
-            onClick={() => setMetrica(m.value)}
-            className={`px-3 py-1.5 text-xs rounded-full font-medium transition-colors ${
-              metrica === m.value
-                ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300"
-                : "bg-muted text-muted-foreground hover:bg-accent"
-            }`}
-          >
-            {tr(m.label)}
-          </button>
-        ))}
-      </div>
+      <Pannello icona={TrendingUp} titolo={titolo} azione={(
+        <div className="flex flex-wrap gap-1">{VISTE.map((v) => <Button key={v.id} variant={vista === v.id ? "scelta" : "outline"} size="sm" className="h-7 text-xs" aria-pressed={vista === v.id} onClick={() => setVista(v.id)}>{t(v.nome)}</Button>)}</div>
+      )}>
+        {migliore && (
+          <FasciaNumeri className="mb-3">
+            <StatGrafico etichetta={t("Mese migliore")} valore={euro(Number(migliore.fatturato))} nota={migliore.mese_label} />
+            <StatGrafico etichetta={t("Media al mese")} valore={euro(conVendite.reduce((s, m) => s + Number(m.fatturato), 0) / conVendite.length)} nota={t("nei mesi con una vendita")} />
+            {scorso && <StatGrafico etichetta={t("Mese scorso")} valore={euro(Number(scorso.fatturato) || 0)} nota={scorso.mese_label} />}
+          </FasciaNumeri>
+        )}
+        <ResponsiveContainer width="100%" height={300}>
+          <ComposedChart data={mesi}>
+            <CartesianGrid strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
+            <XAxis dataKey="mese_label" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
+            <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} width={60} allowDecimals={false} tickFormatter={vista === "venduto" ? euroAsse : formato} />
+            <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<TooltipScheda formato={formato} />} />
+            {vista !== "venduto" && <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={testoLegenda} />}
+            {vista === "venduto" && <Bar dataKey="fatturato" name={t("Venduto")} fill={C.blu} {...barra} />}
+            {vista === "chiuse" && <Bar dataKey="opp_vinte" name={t("Vinte")} fill={C.blu} {...barra} />}
+            {vista === "chiuse" && <Bar dataKey="opp_perse" name={t("Perse")} fill={C.grigio} {...barra} />}
+            {vista === "appuntamenti" && <Bar dataKey="nuovi_contatti" name={t("Nuovi contatti")} fill={C.cielo} {...barra} />}
+            {vista === "appuntamenti" && <Bar dataKey="appuntamenti_fissati" name={t("Appuntamenti fissati")} fill={C.arancio} {...barra} />}
+            {vista === "appuntamenti" && <Bar dataKey="appuntamenti_effettuati" name={t("Appuntamenti fatti")} fill={C.acqua} {...barra} />}
+            {vista === "tassi" && <Line dataKey="chiusura" name={t("Vinte su chiuse")} stroke={C.blu} fill={C.blu} connectNulls={false} {...linea} />}
+            {vista === "tassi" && <Line dataKey="fatti" name={t("Appuntamenti fatti sui fissati")} stroke={C.acqua} fill={C.acqua} connectNulls={false} {...linea} />}
+          </ComposedChart>
+        </ResponsiveContainer>
+      </Pannello>
 
-      {/* Chart */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <TrendingUp className="h-4 w-4" />
-            {tr(agentId === "tutti" ? "Trend Team — Anno {anno}" : "Trend Agente — Anno {anno}", { anno: new Date().getFullYear() })}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {statMesi && (
-            <FasciaNumeri className="mb-3">
-              <StatGrafico etichetta={tr("Mese migliore")} valore={formatCurrencyCompact(Number(statMesi.migliore.fatturato) || 0)} nota={statMesi.migliore.mese_label} />
-              <StatGrafico etichetta={tr("Media al mese")} valore={formatCurrencyCompact(statMesi.media)} nota={tr("mesi con fatturato")} />
-              <StatGrafico
-                etichetta={tr("Mese scorso")}
-                valore={
-                  <span className="inline-flex flex-wrap items-center gap-1.5">
-                    {formatCurrencyCompact(Number(statMesi.ultimo.fatturato) || 0)}
-                    <PillolaVariazione pct={statMesi.media > 0 ? (((Number(statMesi.ultimo.fatturato) || 0) - statMesi.media) / statMesi.media) * 100 : null} titolo={tr("Rispetto alla media dei mesi con fatturato")} />
-                  </span>
-                }
-                nota={tr("{mese_label}, contro la media", { mese_label: String(statMesi.ultimo.mese_label ?? "") })}
-              />
-            </FasciaNumeri>
-          )}
-          <ResponsiveContainer width="100%" height={300}>
-            {metrica === "fatturato" ? (
-              <ComposedChart data={trend}>
-                {defsGrafico(id, { primario: "hsl(var(--primary))", verde: "hsl(142 76% 36%)", rosso: "hsl(0 84% 60%)", blu: "hsl(210 100% 50%)" })}
-                <CartesianGrid fill={`url(#${id}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="mese_label" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="left" tickFormatter={(v) => formatCurrencyCompact(v)} tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <YAxis yAxisId="right" orientation="right" tickFormatter={(v) => `${v}%`} tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<CustomTooltip />} />
-                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
-                <Bar yAxisId="left" dataKey="fatturato" name={tr("Fatturato")} fill={`url(#${id}-barra-primario)`} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!fermo} animationDuration={700} />
-                <Line yAxisId="right" type="monotone" dataKey="tasso_chiusura" name={tr("Chiusura %")} stroke="hsl(142 76% 36%)" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-                <Line yAxisId="right" type="monotone" dataKey="tasso_show_up" name={tr("Show-Up %")} stroke="hsl(45 93% 47%)" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-              </ComposedChart>
-            ) : metrica === "tassi" ? (
-              <ComposedChart data={trend}>
-                {defsGrafico(id, { primario: "hsl(var(--primary))", verde: "hsl(142 76% 36%)", rosso: "hsl(0 84% 60%)", blu: "hsl(210 100% 50%)" })}
-                <CartesianGrid fill={`url(#${id}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="mese_label" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <YAxis tickFormatter={(v) => `${v}%`} tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<CustomTooltip />} />
-                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
-                <Line type="monotone" dataKey="tasso_chiusura" name={tr("Chiusura %")} stroke="hsl(var(--primary))" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-                <Line type="monotone" dataKey="tasso_show_up" name={tr("Show-Up %")} stroke="hsl(142 76% 36%)" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-              </ComposedChart>
-            ) : metrica === "volumi" ? (
-              <ComposedChart data={trend}>
-                {defsGrafico(id, { primario: "hsl(var(--primary))", verde: "hsl(142 76% 36%)", rosso: "hsl(0 84% 60%)", blu: "hsl(210 100% 50%)" })}
-                <CartesianGrid fill={`url(#${id}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="mese_label" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<CustomTooltip />} />
-                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
-                <Bar dataKey="opp_vinte" name={tr("Opp. Vinte")} fill={`url(#${id}-barra-verde)`} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!fermo} animationDuration={700} />
-                <Bar dataKey="opp_perse" name={tr("Opp. Perse")} fill={`url(#${id}-barra-rosso)`} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!fermo} animationDuration={700} />
-                <Line type="monotone" dataKey="appuntamenti_effettuati" name={tr("App. Effettuati")} stroke="hsl(var(--primary))" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-              </ComposedChart>
-            ) : (
-              <ComposedChart data={trend}>
-                {defsGrafico(id, { primario: "hsl(var(--primary))", verde: "hsl(142 76% 36%)", rosso: "hsl(0 84% 60%)", blu: "hsl(210 100% 50%)" })}
-                <CartesianGrid fill={`url(#${id}-punti)`} strokeDasharray="4 6" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis dataKey="mese_label" tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <YAxis tick={TESTO_ASSE} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "hsl(var(--muted))", fillOpacity: 0.5 }} content={<CustomTooltip />} />
-                <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: 12 }} formatter={(v: string) => <span className="text-muted-foreground">{v}</span>} />
-                <Bar dataKey="nuovi_contatti" name={tr("Nuovi Contatti")} fill={`url(#${id}-barra-primario)`} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!fermo} animationDuration={700} />
-                <Bar dataKey="appuntamenti_fissati" name={tr("App. Fissati")} fill={`url(#${id}-barra-blu)`} radius={[5, 5, 0, 0]} maxBarSize={28} isAnimationActive={!fermo} animationDuration={700} />
-                <Line type="monotone" dataKey="appuntamenti_effettuati" name={tr("App. Effettuati")} stroke="hsl(142 76% 36%)" strokeWidth={2.5} dot={false} activeDot={{ r: 5, strokeWidth: 2, stroke: "hsl(var(--background))" }} filter={`url(#${id}-ombra)`} isAnimationActive={!fermo} animationDuration={900} />
-              </ComposedChart>
-            )}
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      {/* Monthly summary table */}
-      <Card>
-        <CardContent className="pt-4">
+      <Pannello icona={List} titolo={t("Mese per mese")}>
+        <div className={TABELLA_REPORT}>
           <Table>
             <TableHeader>
-              <TableRow>
-                <TableHead>{tr("Mese")}</TableHead>
-                <TableHead className="text-right">{tr("Fatturato")}</TableHead>
-                <TableHead className="text-right">{tr("Chiusura%")}</TableHead>
-                <TableHead className="text-right">{tr("Show-Up%")}</TableHead>
-                <TableHead className="text-right">{tr("Vinte")}</TableHead>
-                <TableHead className="text-right">{tr("Perse")}</TableHead>
-                <TableHead className="text-right">{tr("App.")}</TableHead>
-                <TableHead className="text-right">{tr("Contatti")}</TableHead>
+              <TableRow className="[&_th:not(:first-child)]:text-right">
+                {["Mese", "Venduto", "Vinte", "Perse", "Vinte su chiuse", "Appuntamenti", "Fatti", "Nuovi contatti"].map((x) => <TableHead key={x}>{t(x)}</TableHead>)}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {trend.map((t) => {
-                const isCurrent = t.mese === meseCorrente;
-                return (
-                  <TableRow key={t.mese} className={isCurrent ? "bg-primary/5 font-medium" : ""}>
-                    <TableCell>
-                      {t.mese_label}
-                      {isCurrent && (
-                        <span className="ml-1.5 text-xs text-primary">{tr("← ora")}</span>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-right">{formatCurrency(t.fatturato)}</TableCell>
-                    {/* un mese senza opportunità chiuse o senza appuntamenti non ha un tasso: «—» senza colore, non «0%» rosso */}
-                    <TableCell className={`text-right ${COLORE_TASSO[semaforoVenditori("tasso_chiusura", tassoMese(t.tasso_chiusura, Number(t.opp_vinte) + Number(t.opp_perse))) ?? "nessuno"]}`}>
-                      {tassoTesto(tassoMese(t.tasso_chiusura, Number(t.opp_vinte) + Number(t.opp_perse)))}
-                    </TableCell>
-                    <TableCell className={`text-right ${COLORE_TASSO[semaforoVenditori("tasso_show_up", tassoMese(t.tasso_show_up, Number(t.appuntamenti_fissati))) ?? "nessuno"]}`}>
-                      {tassoTesto(tassoMese(t.tasso_show_up, Number(t.appuntamenti_fissati)))}
-                    </TableCell>
-                    <TableCell className="text-right">{t.opp_vinte}</TableCell>
-                    <TableCell className="text-right">{t.opp_perse}</TableCell>
-                    <TableCell className="text-right">{t.appuntamenti_fissati}</TableCell>
-                    <TableCell className="text-right">{t.nuovi_contatti}</TableCell>
-                  </TableRow>
-                );
-              })}
+              {mesi.map((m) => (
+                <TableRow key={m.mese} className="[&_td:not(:first-child)]:text-right [&_td]:tabular-nums">
+                  <TableCell className="font-medium">{m.mese_label}{Number(m.mese) === meseCorrente && <span className="ml-1.5 text-xs font-normal text-muted-foreground">{t("in corso")}</span>}</TableCell>
+                  <TableCell className="font-semibold">{euro(Number(m.fatturato) || 0)}</TableCell>
+                  <TableCell>{numeroReport(m.opp_vinte)}</TableCell>
+                  <TableCell>{numeroReport(m.opp_perse)}</TableCell>
+                  <TableCell>{percentoReport(m.chiusura)}</TableCell>
+                  <TableCell>{numeroReport(m.appuntamenti_fissati)}</TableCell>
+                  <TableCell>{percentoReport(m.fatti)}</TableCell>
+                  <TableCell>{numeroReport(m.nuovi_contatti)}</TableCell>
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
+        </div>
+      </Pannello>
     </div>
   );
 }
