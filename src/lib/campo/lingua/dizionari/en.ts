@@ -82304,5 +82304,16 @@ const dizionario: Dizionario = {
   "Come va la cassa fino a fine anno?": "How is cash looking until year end?",
   "Saldo contabile. In «Cassa» c'è il disponibile": "Book balance. “Cash” shows the available balance",
   "saldo contabile: subito disponibili {importo}": "book balance: {importo} available right away",
+  "Obiettivo e previsione, voce per voce": "Target and forecast, item by item",
+  "Dove arriva l'anno, voce per voce": "Where the year is heading, item by item",
+  "solo dati certi": "confirmed data only",
+  "stime": "estimates",
+  "incassi scaduti": "overdue receipts",
+  "uscite scadute": "overdue payments",
+  "Materie": "Materials",
+  "Produzione": "Production",
+  "Amministrativi": "Administrative",
+  "EBITDA": "EBITDA",
+  "Scarica in CSV": "Download in CSV",
 };
 export default dizionario;

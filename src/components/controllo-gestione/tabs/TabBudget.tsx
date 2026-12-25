@@ -15,6 +15,7 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import { BudgetChart } from "@/components/controllo-gestione/ui/BudgetChart";
 import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { useBudgetConfronto, useUpsertBudget } from "@/hooks/controlloGestione/useBudget";
@@ -24,8 +25,8 @@ import { formatCurrency } from "@/lib/formatters";
 import { cn } from "@/lib/utils";
 import { Pencil } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
+import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
+import { tabellaBudget } from "@/lib/controlloGestione/esportaTutto";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_FORTE, RIGA_TOTALE, StrisciaNumeri, TABELLA } from "@/components/controllo-gestione/ui/stile";
 
@@ -92,6 +93,13 @@ export function TabBudget({ anno }: Props) {
         </p>
       )}
 
+      {mesiChiusi > 0 && (
+        <Card className="max-sm:hidden">
+          <CardHeader><CardTitle>{haBudget ? tr("Obiettivo e previsione, voce per voce") : tr("Dove arriva l'anno, voce per voce")}</CardTitle></CardHeader>
+          <CardContent><BudgetChart righe={righe} /></CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader className="flex flex-row items-start justify-between space-y-0">
           <div>
@@ -104,38 +112,7 @@ export function TabBudget({ anno }: Props) {
                   : tr("Consuntivo {periodo} · previsione = consuntivo ÷ {mesiChiusi} × 12 (le variazioni di scorte restano quelle registrate).", { periodo: String(periodo ?? ""), mesiChiusi: String(mesiChiusi ?? "") })}
             </p>
           </div>
-          <ExportButton
-            onExport={async () => {
-              await exportXlsx({
-                filename: `budget_consuntivo_${anno}.xlsx`,
-                brand: { title: "Budget e consuntivo", subtitle: `Esercizio ${anno} · consuntivo ${periodo}` },
-                sheets: [{
-                  name: `Budget ${anno}`,
-                  columns: [
-                    { header: "Cod", key: "codice", width: 6 },
-                    { header: "Voce", key: "label", width: 30 },
-                    { header: "Budget", key: "budget", width: 14, type: "number" },
-                    { header: `Consuntivo ${periodo}`, key: "consuntivo", width: 18, type: "number" },
-                    { header: "Previsione fine anno", key: "previsione", width: 18, type: "number" },
-                    { header: "Scostamento €", key: "scostamento", width: 14, type: "number" },
-                    { header: "Scostamento %", key: "scostamento_pct", width: 14 },
-                  ],
-                  rows: righe.map((v) => ({
-                    ...v,
-                    budget: v.budgetDefinito ? v.budget : null,
-                    scostamento: v.confrontoDisponibile ? v.scostamento : null,
-                    scostamento_pct: formatPct(v.scostamentoPct, 1, true),
-                  })),
-                  rowStyle: (row) => {
-                    const t = (row as Pick<RigaBudget, "tipo">).tipo;
-                    if (t === "subtot_grasso") return "total";
-                    if (t === "subtot") return "subtot";
-                    return "normal";
-                  },
-                }],
-              });
-            }}
-          />
+          <EsportaMenu anno={anno} sezioni={[]} titolo="Budget e consuntivo" tabelleExtra={() => [tabellaBudget(q.data!, `Budget e consuntivo ${anno}`)]} />
         </CardHeader>
         <CardContent>
           <div className={TABELLA}>

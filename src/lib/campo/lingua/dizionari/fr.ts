@@ -82304,5 +82304,16 @@ const dizionario: Dizionario = {
   "Come va la cassa fino a fine anno?": "Comment va la trésorerie jusqu'à la fin de l'année ?",
   "Saldo contabile. In «Cassa» c'è il disponibile": "Solde comptable. « Trésorerie » montre le disponible",
   "saldo contabile: subito disponibili {importo}": "solde comptable : {importo} disponibles tout de suite",
+  "Obiettivo e previsione, voce per voce": "Objectif et prévision, poste par poste",
+  "Dove arriva l'anno, voce per voce": "Où va l'année, poste par poste",
+  "solo dati certi": "données certaines seulement",
+  "stime": "estimations",
+  "incassi scaduti": "encaissements en retard",
+  "uscite scadute": "paiements en retard",
+  "Materie": "Matières",
+  "Produzione": "Production",
+  "Amministrativi": "Administratifs",
+  "EBITDA": "EBITDA",
+  "Scarica in CSV": "Télécharger en CSV",
 };
 export default dizionario;

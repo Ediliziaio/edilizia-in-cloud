@@ -82586,5 +82586,16 @@ const dizionario: Dizionario = {
   "Come va la cassa fino a fine anno?": "Cum stă casa până la sfârșitul anului?",
   "Saldo contabile. In «Cassa» c'è il disponibile": "Sold contabil. În „Casa” este disponibilul",
   "saldo contabile: subito disponibili {importo}": "sold contabil: disponibili imediat {importo}",
+  "Obiettivo e previsione, voce per voce": "Obiectiv și previziune, rând cu rând",
+  "Dove arriva l'anno, voce per voce": "Unde ajunge anul, rând cu rând",
+  "solo dati certi": "doar date sigure",
+  "stime": "estimări",
+  "incassi scaduti": "încasări restante",
+  "uscite scadute": "plăți restante",
+  "Materie": "Materiale",
+  "Produzione": "Producție",
+  "Amministrativi": "Administrative",
+  "EBITDA": "EBITDA",
+  "Scarica in CSV": "Descarcă în CSV",
 };
 export default dizionario;

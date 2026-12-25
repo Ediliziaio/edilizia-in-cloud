@@ -13,11 +13,11 @@
  */
 import { Dato } from "@/components/shared/FasciaNumeri";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
-import type { Tabella } from "@/lib/controlloGestione/esportaTutto";
+import { tabellaCassa, type Tabella } from "@/lib/controlloGestione/esportaTutto";
 import { useDialogFocusReturn } from "@/hooks/useDialogFocusReturn";
 import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Plus, Tags } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal, Tags } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
@@ -25,9 +25,8 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { Risposta, type DatiRisposta } from "@/components/controllo-gestione/ui/Risposta";
-import { ExportButton } from "@/components/controllo-gestione/ui/ExportButton";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CashFlowManualiEditor } from "@/components/controllo-gestione/CashFlowManualiEditor";
-import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
 import { euroIntero } from "@/lib/controlloGestione/formatoCG";
 import { useRendicontoCassa } from "@/hooks/controlloGestione/useRendicontoCassa";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -38,9 +37,9 @@ import { GraficiCassa } from "@/components/controllo-gestione/cashflow/GraficiCa
 import { cn } from "@/lib/utils";
 import {
   costruisciRendiconto,
+  IPOTESI_INIZIALI,
   dettagliCella,
   etichettaVoce,
-  righeEsportazione,
   vociDelGruppo,
   type DettaglioCella,
   type IpotesiRendiconto,
@@ -111,11 +110,7 @@ export function TabCashFlow({ anno }: Props) {
   const q = useRendicontoCassa(anno);
   const companyId = useEffectiveCompanyId();
   const isMobile = useIsMobile();
-  const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>({
-    includeOverdueIncome: false,
-    includeOverdueExpense: false,
-    includeEstimates: true,
-  });
+  const [ipotesi, setIpotesi] = useState<IpotesiRendiconto>(IPOTESI_INIZIALI);
   const [chiusi, setChiusi] = useState<Set<GruppoCassa>>(() => new Set());
   const [selezione, setSelezione] = useState<Selezione | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
@@ -251,42 +246,17 @@ export function TabCashFlow({ anno }: Props) {
 
   // Lo stesso prospetto per «Scarica» (CSV, PDF, JSON), come lo si vede.
   const tabelleCassa = (): Tabella[] => {
-    const righe = vistaAttiva === "categorie" && perCategorie ? righeEsportazioneCategorie(r, perCategorie) : righeEsportazione(r);
-    return [{
-      titolo: `Rendiconto di cassa ${anno}`,
-      colonne: [vistaAttiva === "categorie" ? "Categoria" : "Voce",
-        ...r.colonne.map((c) => `${MESI[c.mese - 1]} (${ETICHETTA_COLONNA[c.tipo]})`), `Totale ${anno}`],
-      righe: righe.map((riga) => [riga.voce, ...riga.valori, riga.totale]),
-    }];
-  };
+    return [vistaAttiva === "categorie" && perCategorie
+      ? tabellaCassa(r, `Rendiconto di cassa ${anno}`, righeEsportazioneCategorie(r, perCategorie), "Categoria")
+      : tabellaCassa(r, `Rendiconto di cassa ${anno}`)];
+  };;
 
-  const esporta = async () => {
-    const righe = vistaAttiva === "categorie" && perCategorie ? righeEsportazioneCategorie(r, perCategorie) : righeEsportazione(r);
-    await exportXlsx({
-      filename: `rendiconto_cassa_${anno}.xlsx`,
-      brand: { title: "Rendiconto di cassa", subtitle: `Anno ${anno} · importi in euro` },
-      sheets: [
-        {
-          name: `Cassa ${anno}`,
-          columns: [
-            { header: vistaAttiva === "categorie" ? "Categoria" : "Voce", key: "voce", width: 46 },
-            ...r.colonne.map((c) => ({
-              header: `${MESI[c.mese - 1]} (${ETICHETTA_COLONNA[c.tipo]})`,
-              key: `m${c.mese}`,
-              width: 16,
-              type: "number" as const,
-            })),
-            { header: `Totale ${anno}`, key: "totale", width: 16, type: "number" as const },
-          ],
-          rows: righe.map((riga) => ({
-            voce: riga.voce,
-            ...Object.fromEntries(riga.valori.map((v, i) => [`m${i + 1}`, v])),
-            totale: riga.totale,
-          })),
-        },
-      ],
-    });
-  };
+  const ipotesiAttive = [
+    ipotesi.includeEstimates && t("stime"),
+    ipotesi.includeOverdueIncome && t("incassi scaduti"),
+    ipotesi.includeOverdueExpense && t("uscite scadute"),
+  ].filter(Boolean);
+  const risposta = rispostaCassa(r, haPrevisione, t);
 
   return (
     <div className="space-y-4">
@@ -295,51 +265,71 @@ export function TabCashFlow({ anno }: Props) {
       )}
       {q.data.avvisoSaldo && <p role="alert" className={AVVISO}>{q.data.avvisoSaldo}</p>}
 
-      <Risposta {...rispostaCassa(r, haPrevisione, t)} />
+      <Risposta to={linkPrevisionale} cta={t("Apri il previsionale completo")} {...risposta} />
       <Riquadri r={r} haPrevisione={haPrevisione} dopo={q.data.saldoDopoMovimenti ? { cents: q.data.saldoDopoCents ?? 0, n: q.data.saldoDopoMovimenti, banca: q.data.saldoBancaCents ?? null } : null} />
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {perCategorie && !isMobile && (
+          <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-lg bg-muted p-0.5">
+            {([["categorie", "Per categorie"], ["riassunto", "Riassunto"]] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={vistaAttiva === k}
+                onClick={() => setVista(k)}
+                className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+        )}
         {haPrevisione ? (
-          <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-            <legend className="sr-only">{t("Ipotesi della previsione")}</legend>
-            <Interruttore
-              id="cf-incassi-scaduti"
-              label={t("Includi incassi scaduti")}
-              checked={ipotesi.includeOverdueIncome}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueIncome: v }))}
-            />
-            <Interruttore
-              id="cf-uscite-scadute"
-              label={t("Includi uscite scadute")}
-              checked={ipotesi.includeOverdueExpense}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueExpense: v }))}
-            />
-            <Interruttore
-              id="cf-stime"
-              label={t("Includi stime")}
-              checked={ipotesi.includeEstimates}
-              onChange={(v) => setIpotesi((i) => ({ ...i, includeEstimates: v }))}
-            />
-          </fieldset>
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button size="sm" variant="outline">
+                <SlidersHorizontal className="h-4 w-4" />
+                {t("Ipotesi")}
+                <span className="font-normal text-muted-foreground">{ipotesiAttive.length ? ipotesiAttive.join(", ") : t("solo dati certi")}</span>
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 p-3">
+              <fieldset className="space-y-3 text-sm">
+                <legend className="mb-3 text-xs font-medium text-muted-foreground">{t("Ipotesi della previsione")}</legend>
+                <Interruttore
+                  id="cf-stime"
+                  label={t("Includi stime")}
+                  checked={ipotesi.includeEstimates}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeEstimates: v }))}
+                />
+                <Interruttore
+                  id="cf-incassi-scaduti"
+                  label={t("Includi incassi scaduti")}
+                  checked={ipotesi.includeOverdueIncome}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueIncome: v }))}
+                />
+                <Interruttore
+                  id="cf-uscite-scadute"
+                  label={t("Includi uscite scadute")}
+                  checked={ipotesi.includeOverdueExpense}
+                  onChange={(v) => setIpotesi((i) => ({ ...i, includeOverdueExpense: v }))}
+                />
+              </fieldset>
+            </PopoverContent>
+          </Popover>
         ) : (
           <p className="text-sm text-muted-foreground">{t("Il {anno} è chiuso: tutti i mesi sono a consuntivo.", { anno: String(anno ?? "") })}</p>
         )}
-        <div className="flex flex-wrap gap-2">
-          {perCategorie && !isMobile && (
-            <div role="group" aria-label={t("Come leggere la tabella")} className="inline-flex rounded-lg bg-muted p-0.5">
-              {([["categorie", "Per categorie"], ["riassunto", "Riassunto"]] as const).map(([k, label]) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={vistaAttiva === k}
-                  onClick={() => setVista(k)}
-                  className={cn("h-7 rounded-md px-3 text-xs font-medium transition-colors", vistaAttiva === k ? "bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200 dark:bg-orange-500/15 dark:text-orange-300 dark:ring-orange-500/40" : "text-muted-foreground hover:text-foreground")}
-                >
-                  {t(label)}
-                </button>
-              ))}
-            </div>
+        <div className="ml-auto flex flex-wrap justify-end gap-2 max-sm:ml-0">
+          {haPrevisione && (
+            <Button size="sm" variant="outline" onClick={() => setEditorOpen(true)} className="max-sm:hidden">
+              <Plus className="h-4 w-4" />
+              {t("Voci manuali")}
+            </Button>
           )}
+          <span className="contents max-sm:hidden">
+            <EsportaMenu anno={anno} sezioni={[]} titolo="Rendiconto di cassa" tabelleExtra={tabelleCassa} />
+          </span>
           {companyId && permessi.canViewTesoreria && (
             <Button
               size="sm"
@@ -352,22 +342,6 @@ export function TabCashFlow({ anno }: Props) {
               {r.nonClassificati.numero > 0 && (
                 <span className="ml-2 rounded-full bg-background/20 px-1.5 text-xs tabular-nums">{r.nonClassificati.numero}</span>
               )}
-            </Button>
-          )}
-          <Button asChild variant="outline" size="sm">
-            <Link to={linkPrevisionale}>
-              <ExternalLink className="h-4 w-4" />
-              {t("Apri il previsionale completo")}
-            </Link>
-          </Button>
-          <span className="contents max-sm:hidden">
-            <ExportButton onExport={esporta} />
-            <EsportaMenu anno={anno} sezioni={[]} titolo="Rendiconto di cassa" tabelleExtra={tabelleCassa} />
-          </span>
-          {haPrevisione && (
-            <Button size="sm" variant="outline" onClick={() => setEditorOpen(true)} className="max-sm:hidden">
-              <Plus className="h-4 w-4" />
-              {t("Voci manuali")}
             </Button>
           )}
         </div>

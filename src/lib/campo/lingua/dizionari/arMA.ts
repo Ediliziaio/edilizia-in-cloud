@@ -82304,5 +82304,16 @@ const dizionario: Dizionario = {
   "Come va la cassa fino a fine anno?": "كيف حال الصندوق حتى نهاية السنة؟",
   "Saldo contabile. In «Cassa» c'è il disponibile": "الرصيد الدفتري. المتاح موجود في «الصندوق»",
   "saldo contabile: subito disponibili {importo}": "الرصيد الدفتري: المتاح فورًا {importo}",
+  "Obiettivo e previsione, voce per voce": "الهدف والتوقع، بندًا بندًا",
+  "Dove arriva l'anno, voce per voce": "إلى أين يتجه العام، بندًا بندًا",
+  "solo dati certi": "بيانات مؤكدة فقط",
+  "stime": "التقديرات",
+  "incassi scaduti": "مقبوضات متأخرة",
+  "uscite scadute": "مدفوعات متأخرة",
+  "Materie": "المواد",
+  "Produzione": "الإنتاج",
+  "Amministrativi": "إدارية",
+  "EBITDA": "EBITDA",
+  "Scarica in CSV": "تنزيل بصيغة CSV",
 };
 export default dizionario;

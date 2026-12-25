@@ -82566,5 +82566,16 @@ const dizionario: Dizionario = {
   "Come va la cassa fino a fine anno?": "Si shkon arka deri në fund të vitit?",
   "Saldo contabile. In «Cassa» c'è il disponibile": "Gjendja kontabël. Te «Arka» është shuma e disponueshme",
   "saldo contabile: subito disponibili {importo}": "gjendja kontabël: menjëherë të disponueshme {importo}",
+  "Obiettivo e previsione, voce per voce": "Objektivi dhe parashikimi, zë për zë",
+  "Dove arriva l'anno, voce per voce": "Ku po shkon viti, zë për zë",
+  "solo dati certi": "vetëm të dhëna të sigurta",
+  "stime": "vlerësime",
+  "incassi scaduti": "arkëtime të vonuara",
+  "uscite scadute": "pagesa të vonuara",
+  "Materie": "Materiale",
+  "Produzione": "Prodhimi",
+  "Amministrativi": "Administrative",
+  "EBITDA": "EBITDA",
+  "Scarica in CSV": "Shkarko në CSV",
 };
 export default dizionario;
