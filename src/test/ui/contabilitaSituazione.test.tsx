@@ -31,12 +31,12 @@ const f24 = [{ tributo_code: "1001", tributo_descrizione: "Ritenute", importo: 1
 function builder(table: string) {
   const tante = Array.from({ length: state.quante }, (_, i) => scrittura(i + 4, "2026-03-01", "manuale", `Spesa ${i}`, [["spese", 1, 0], ["cassa", 0, 1]]));
   const dati = table === "contabilita_conti" ? conti : table === "contabilita_scritture" ? [...base, ...tante] : table === "f24_entries" ? (state.aPosto ? [] : f24)
-    : table === "contabilita_esercizi" ? { anno: 2026, chiuso_il: null, stampato_fino_al: null, stampe: [], generato_il: null, generato_esito: state.aPosto ? null : { errori: ["Fattura 12: manca il cliente"], avvisi: [] } } : [];
+    : table === "contabilita_esercizi" ? { anno: 2026, chiuso_il: null as string | null, stampato_fino_al: null as string | null, stampe: [] as unknown[], generato_il: null as string | null, generato_esito: state.aPosto ? null : { errori: ["Fattura 12: manca il cliente"], avvisi: [] as string[] } } : [];
   const b: Record<string, unknown> = {};
   for (const m of ["select", "eq", "neq", "or", "not", "gte", "lte", "order", "range", "limit", "in", "is", "maybeSingle", "single"]) b[m] = () => b;
   let primaDi = Infinity;
   b.lt = (_c: string, n: number) => { primaDi = n; return b; };
-  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ count: 0, error: null,
+  b.then = (ok: (v: unknown) => unknown) => Promise.resolve({ count: 0, error: null as unknown,
     data: table === "contabilita_scritture" ? (dati as typeof base).filter((s) => s.numero < primaDi).sort((x, y) => y.numero - x.numero).slice(0, 1000) : dati }).then(ok);
   return b;
 }
@@ -45,7 +45,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   rpc: async (fn: string, args: Record<string, unknown>) => {
     state.rpc.push({ fn, args });
     if (fn === "contabilita_puo_scrivere") return { data: state.puoScrivere, error: null };
-    if (fn === "contabilita_quadratura_banca") return state.bancaRotta ? { data: null, error: { message: "Timeout" } }
+    if (fn === "contabilita_quadratura_banca") return state.bancaRotta ? { data: null as unknown, error: { message: "Timeout" } }
       : { data: state.aPosto ? { al: "2026-12-25", contabile: 0, banca: 0, differenza: 0, conti: [] } : { al: "2026-12-25", contabile: -580, banca: -480, differenza: 100, conti: [{ nome: "Banca Uno", manuale: false, saldo: -480, ultimo_movimento: "2026-12-24", giorni_fermo: 1, movimenti: 9, da_riconciliare: 3, importo_da_riconciliare: 100 }] }, error: null };
     if (fn === "contabilita_costi_senza_conto") return { data: { fatture: 0, importo: 0, fornitori: [] }, error: null };
     if (fn === "paghe_scoperti") return { data: { scoperti: [], altrove: [], puoScrivere: true }, error: null };
