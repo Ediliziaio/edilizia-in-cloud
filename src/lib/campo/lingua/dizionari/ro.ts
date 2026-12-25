@@ -81605,5 +81605,16 @@ const dizionario: Dizionario = {
   "Solo totale documento": "Doar totalul documentului",
   "Ritiro a tuo carico": "Ridicare în sarcina ta",
   "Confrontabile": "Comparabilă",
+  "+{n} gg oltre la fine lavori": "+{n} zile peste sfârșitul lucrărilor",
+  "Allunga {nome}": "Prelungește {nome}",
+  "Apri tutte le sottofasi": "Deschide toate subfazele",
+  "Chiudi tutte le sottofasi": "Închide toate subfazele",
+  "Filtra le fasi": "Filtrează fazele",
+  "Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.": "Trage pentru a muta, de marginea dreaptă pentru a prelungi. Un clic deschide datele.",
+  "Trascina una barra da iniziare per spostarla, dal bordo destro per allungarla. Prima di salvare vedi le nuove date.": "Trage o bară neîncepută pentru a o muta, de marginea dreaptă pentru a o prelungi. Înainte de salvare vezi noile date.",
+  "Ultima fase": "Ultima fază",
+  "dal {da}, in corso": "din {da}, în curs",
+  "dal {da}, senza chiusura registrata": "din {da}, fără închidere înregistrată",
+  "in ritardo di {durata}": "întârziată cu {durata}",
 };
 export default dizionario;

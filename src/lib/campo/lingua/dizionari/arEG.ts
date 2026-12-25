@@ -81323,5 +81323,16 @@ const dizionario: Dizionario = {
   "Solo totale documento": "إجمالي المستند بس",
   "Ritiro a tuo carico": "الاستلام عليك",
   "Confrontabile": "قابل للمقارنة",
+  "+{n} gg oltre la fine lavori": "+{n} يوم بعد نهاية الشغل",
+  "Allunga {nome}": "طوّل {nome}",
+  "Apri tutte le sottofasi": "افتح كل المراحل الفرعية",
+  "Chiudi tutte le sottofasi": "اقفل كل المراحل الفرعية",
+  "Filtra le fasi": "فلتر المراحل",
+  "Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.": "اسحب عشان تنقل، ومن الحافة اليمين عشان تطوّل. ضغطة واحدة بتفتح التواريخ.",
+  "Trascina una barra da iniziare per spostarla, dal bordo destro per allungarla. Prima di salvare vedi le nuove date.": "اسحب شريط لسه مبدأش عشان تنقله، ومن الحافة اليمين عشان تطوّله. قبل الحفظ بتشوف التواريخ الجديدة.",
+  "Ultima fase": "آخر مرحلة",
+  "dal {da}, in corso": "من {da}، شغالة",
+  "dal {da}, senza chiusura registrata": "من {da}، من غير إغلاق مسجّل",
+  "in ritardo di {durata}": "متأخرة {durata}",
 };
 export default dizionario;

@@ -81323,5 +81323,16 @@ const dizionario: Dizionario = {
   "Solo totale documento": "Solo total del documento",
   "Ritiro a tuo carico": "Recogida a tu cargo",
   "Confrontabile": "Comparable",
+  "+{n} gg oltre la fine lavori": "+{n} días después del fin de obra",
+  "Allunga {nome}": "Alargar {nome}",
+  "Apri tutte le sottofasi": "Abrir todas las subfases",
+  "Chiudi tutte le sottofasi": "Cerrar todas las subfases",
+  "Filtra le fasi": "Filtrar las fases",
+  "Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.": "Arrastra para mover, desde el borde derecho para alargar. Un clic abre las fechas.",
+  "Trascina una barra da iniziare per spostarla, dal bordo destro per allungarla. Prima di salvare vedi le nuove date.": "Arrastra una barra sin empezar para moverla, desde el borde derecho para alargarla. Antes de guardar ves las nuevas fechas.",
+  "Ultima fase": "Última fase",
+  "dal {da}, in corso": "desde el {da}, en curso",
+  "dal {da}, senza chiusura registrata": "desde el {da}, sin cierre registrado",
+  "in ritardo di {durata}": "con {durata} de retraso",
 };
 export default dizionario;

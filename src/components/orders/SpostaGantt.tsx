@@ -1,7 +1,9 @@
 import { spostaSottofasi } from "@/lib/orders/spostaSottofasi";
 import type { Sottofase } from "@/lib/orders/sottofasi";
 import { durataDaDate, fineDaDurata } from "@/lib/orders/durataGantt";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { giorniTra, type FaseCrono } from "@/lib/orders/cronoprogramma";
@@ -10,52 +12,99 @@ import type { Vincolo } from "@/lib/orders/scenarioCantiere";
 
 const data = (d:string|null) => d ? d.split("-").reverse().join("/") : "—";
 
-export function TrascinaFase({fase,left,width,giorni,proponi}:{
-  fase:FaseCrono; left:number; width:number; giorni:number; proponi:(delta:number)=>void;
+type Modo = "sposta"|"allunga";
+/** Dove scrivere le date nuove perché il bordo del riquadro non le tagli: sopra la barra vicino al fondo, e spostate di `x`. */
+type Mossa = {modo:Modo; giorni:number; passo:number; sopra:boolean; x:number};
+const LARGHEZZA_DATE = 250;
+
+function postoDate(presa:HTMLElement,modo:Modo,px:number):Pick<Mossa,"sopra"|"x">{
+  const riquadro=presa.closest("[role=region]")?.getBoundingClientRect(), barra=presa.parentElement!.getBoundingClientRect();
+  if(!riquadro) return {sopra:false,x:0};
+  const nomi=(parseFloat(getComputedStyle(presa).getPropertyValue("--nomi"))||0)*16;
+  const inizio=barra.left+(modo==="sposta"?px:0);
+  const posto=Math.max(riquadro.left+nomi+4,Math.min(inizio,riquadro.right-LARGHEZZA_DATE));
+  return {sopra:riquadro.bottom-barra.bottom<40,x:posto-inizio};
+}
+
+/** Un punto della barra da prendere col dito o col mouse: dice di quanti giorni ci si è spostati, Esc annulla. */
+function Presa({modo,giorni,suMossa,fatto,...resto}:{
+  modo:Modo; giorni:number; suMossa:(m:Mossa|null)=>void; fatto:(delta:number)=>void;
+  className:string; title?:string; "aria-label":string; children?:ReactNode;
 }){
   const gesto=useRef<{id:number; x:number; passo:number}|null>(null);
-  const [offset,setOffset]=useState(0);
-  const [scala,setScala]=useState(0);
-  const annulla=()=>{ gesto.current=null; setOffset(0); };
-  return <button type="button" className="absolute top-1 z-[2] h-7 min-w-2 touch-pan-y cursor-grab rounded hover:ring-2 hover:ring-blue-400 active:cursor-grabbing"
-    aria-label={"Sposta "+fase.nome} title="Trascina per spostare o fai clic per scegliere i giorni"
-    style={{left:left+"%",width:width+"%"}}
+  const annulla=()=>{ gesto.current=null; suMossa(null); };
+  return <button type="button" {...resto}
     onPointerDown={e=>{
       if(e.button!==0 || gesto.current) return;
-      const passo=e.currentTarget.parentElement!.getBoundingClientRect().width/giorni;
+      const passo=e.currentTarget.closest("[data-tempo]")!.getBoundingClientRect().width/giorni;
       if(!passo) return;
-      setScala(passo);
       e.currentTarget.setPointerCapture(e.pointerId);
       gesto.current={id:e.pointerId,x:e.clientX,passo};
     }}
     onPointerMove={e=>{
       const g=gesto.current;
-      if(g?.id===e.pointerId) setOffset(Math.round((e.clientX-g.x)/g.passo));
+      if(g?.id!==e.pointerId) return;
+      const mossi=Math.round((e.clientX-g.x)/g.passo);
+      suMossa({modo,giorni:mossi,passo:g.passo,...postoDate(e.currentTarget,modo,mossi*g.passo)});
     }}
     onPointerCancel={annulla} onLostPointerCapture={annulla}
     onPointerUp={e=>{
       const g=gesto.current;
       if(g?.id!==e.pointerId) return;
       annulla();
-      proponi(Math.round((e.clientX-g.x)/g.passo));
+      fatto(Math.round((e.clientX-g.x)/g.passo));
     }}
-    onClick={e=>{if(!e.detail) proponi(0);}}
-    onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
-      e.preventDefault(); proponi(e.key==="ArrowLeft"?-1:1);
-    }}}>
-    {!!offset && <span className="pointer-events-none absolute inset-0 whitespace-nowrap rounded bg-blue-700/90 text-xs leading-7 text-white"
-      style={{transform:"translateX("+offset*scala+"px)"}}>{offset>0?"+":""}{offset} gg</span>}
-  </button>;
+    onClick={e=>{if(!e.detail) fatto(0);}}
+    onKeyDown={e=>{
+      if(e.key==="Escape" && gesto.current){ e.stopPropagation(); annulla(); }
+      else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){ e.preventDefault(); fatto(e.key==="ArrowLeft"?-1:1); }
+    }}/>;
 }
 
-export function AnteprimaGantt({sottofasi,figlia,id,delta,fasi,lav,vincoli,salva,chiudi,scadenza}:{
+/**
+ * La barra che si trascina (25/12/2026): il corpo sposta, il bordo destro allunga o accorcia. Mentre si trascina si
+ * leggono le date nuove, e in ogni caso si salva solo dalla finestra di conferma.
+ */
+export function TrascinaFase({fase,left,width,giorni,proponi,allunga,anteprima}:{
+  fase:FaseCrono; left:number; width:number; giorni:number; proponi:(delta:number)=>void;
+  /** Il bordo destro: di quanti giorni cambia la fine. */
+  allunga:(delta:number)=>void;
+  /** Le date che ne verrebbero, da scrivere accanto alla barra mentre la si trascina. */
+  anteprima:(modo:Modo,delta:number)=>{dal:string;al:string}|null;
+}){
+  const t=useT();
+  const [mossa,setMossa]=useState<Mossa|null>(null);
+  const suMossa=(m:Mossa|null)=>setMossa(prima=>prima?.giorni===m?.giorni?prima:m);
+  const date=mossa?.giorni ? anteprima(mossa.modo,mossa.giorni) : null;
+  const px=mossa ? mossa.giorni*mossa.passo : 0;
+  return <span className={cn("absolute inset-y-0 min-w-3",mossa?"z-[5]":"z-[2]")} style={{left:left+"%",width:width+"%"}}>
+    <Presa modo="sposta" giorni={giorni} suMossa={suMossa} fatto={proponi}
+      className="tap-compact absolute inset-x-0 inset-y-1 touch-pan-y cursor-grab rounded outline-none hover:ring-2 hover:ring-primary/50 focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+      aria-label={t("Sposta {nome}",{nome:fase.nome})} title={t("Trascina per spostare, dal bordo destro per allungare. Un clic apre le date.")}/>
+    <Presa modo="allunga" giorni={giorni} suMossa={suMossa} fatto={allunga}
+      className="tap-compact group absolute inset-y-1 -right-1.5 flex w-3 touch-none cursor-ew-resize items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={t("Allunga {nome}",{nome:fase.nome})}>
+      <span aria-hidden="true" className="h-3 w-1 rounded-full bg-primary/50 group-hover:h-4 group-hover:bg-primary"/>
+    </Presa>
+    {!!mossa?.giorni && <span role="status" className="pointer-events-none absolute inset-y-1 left-0 rounded border-2 border-primary bg-primary/20"
+      style={mossa.modo==="sposta"?{width:"100%",transform:`translateX(${px}px)`}:{width:`max(4px, calc(100% + ${px}px))`}}>
+      <span style={{left:mossa.x}} className={cn("absolute whitespace-nowrap",mossa.sopra?"bottom-full mb-1":"top-full mt-1","rounded bg-primary px-2 py-1 text-xs font-semibold tabular-nums text-primary-foreground shadow")}>
+        {date?`${data(date.dal)} → ${data(date.al)} · `:""}{mossa.giorni>0?"+":""}{mossa.giorni} gg
+      </span>
+    </span>}
+  </span>;
+}
+
+export function AnteprimaGantt({sottofasi,figlia,id,delta,fine:fineProposta,fasi,lav,vincoli,salva,chiudi,scadenza}:{
   sottofasi?:ReadonlyMap<string,readonly Sottofase[]>; figlia?:boolean;
+  /** La fine scelta trascinando il bordo della barra: la finestra si apre già con quella. */
+  fine?:string|null;
   id:string; delta:number; fasi:FaseCrono[]; lav:(d:string)=>boolean; vincoli:Record<string,Vincolo>;
   salva:(c:CambioGantt[])=>Promise<unknown>; chiudi:()=>void; scadenza?:string|null;
 }){
   const fase=fasi.find(f=>f.id===id)!;
   const [dal,inizio]=useState(fase.previstoInizio??"");
-  const [fineManuale,finePrevista]=useState(fase.previstoFine??"");
+  const [fineManuale,finePrevista]=useState(fineProposta??fase.previstoFine??"");
   const [numero,setNumero]=useState<string|null>(null);
   const al=numero===null?fineManuale:fineDaDurata(dal,Number(numero),lav);
   const durata=numero??durataDaDate(dal,al,lav);
