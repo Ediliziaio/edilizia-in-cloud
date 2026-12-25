@@ -288,7 +288,7 @@ export default function FirmaOdV() {
                     : <>IVA esclusa</>}
                 </p>
                 {odv.impatto_giorni > 0 && (
-                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-900">
+                  <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-orange-50 px-2.5 py-1 text-xs font-medium text-orange-900">
                     <Calendar className="h-3.5 w-3.5" aria-hidden />+{odv.impatto_giorni} giorni sulla consegna
                   </p>
                 )}

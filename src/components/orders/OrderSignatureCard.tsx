@@ -11,10 +11,18 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { PenTool, Send, CheckCircle2, Clock, XCircle, Copy, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
+import { ErroreCampo } from "@/components/fea/CosaRiceve";
+import { isFirmaExpired } from "@/lib/fea/firmaElettronicaHub";
+import { giorniAllaScadenza } from "@/lib/fea/paginaFirma";
+import { erroreEmail } from "@/lib/fea/richiediFirmaValidation";
+import { giorniDa } from "@/lib/fea/storiaFirma";
+import { daQuanto, quantoMancaTradotto } from "@/lib/fea/testiFirma";
 import { dateFnsCampo, useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const STATUS_MAP: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: React.ReactNode }> = {
   pending: { label: "In attesa", variant: "outline", icon: <Clock className="h-3 w-3" /> },
+  otp_verified: { label: "Codice confermato", variant: "outline", icon: <Clock className="h-3 w-3" /> },
+  refused: { label: "Rifiutato", variant: "destructive", icon: <XCircle className="h-3 w-3" /> },
   signed: { label: "Firmato", variant: "default", icon: <CheckCircle2 className="h-3 w-3" /> },
   expired: { label: "Scaduto", variant: "secondary", icon: <XCircle className="h-3 w-3" /> },
   cancelled: { label: "Annullato", variant: "destructive", icon: <XCircle className="h-3 w-3" /> },
@@ -127,7 +135,9 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
         ) : (
           <div className="space-y-3">
             {signatures.map((sig) => {
-              const statusInfo = STATUS_MAP[sig.status] || STATUS_MAP.pending;
+              const aperta = sig.status === "pending" || sig.status === "otp_verified";
+              const scaduta = aperta && isFirmaExpired(sig.expires_at, sig.status);
+              const statusInfo = STATUS_MAP[scaduta ? "expired" : sig.status] || STATUS_MAP.pending;
               return (
                 <div key={sig.id} className="flex items-center justify-between border rounded-lg p-3 gap-2">
                   <div className="space-y-1 min-w-0 flex-1">
@@ -137,18 +147,19 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
                         {statusInfo.icon} {t(statusInfo.label)}
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground truncate">
+                    <p className="text-xs text-muted-foreground">
                       {sig.signer_email} · {format(new Date(sig.created_at), "dd/MM/yy HH:mm", { locale: dateFnsCampo() })}
+                      {aperta && !scaduta && <> · {daQuanto(t, giorniDa(sig.created_at))} · {quantoMancaTradotto(t, giorniAllaScadenza(sig.expires_at))}</>}
                       {sig.signed_at && ` · ${t("Firmato: {data}", { data: format(new Date(sig.signed_at), "dd/MM/yy", { locale: dateFnsCampo() }) })}`}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
-                    {sig.status === "pending" && (
+                    {aperta && !scaduta && (
                       <>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyLink(sig.token)} title={t("Copia link")}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => copyLink(sig.token)} title={t("Copia link")} aria-label={t("Copia link")}>
                           <Copy className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => window.open(getSignUrl(sig.token), "_blank")} title={t("Apri link")}>
+                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => window.open(getSignUrl(sig.token), "_blank")} title={t("Apri link")} aria-label={t("Apri link")}>
                           <ExternalLink className="h-4 w-4" />
                         </Button>
                       </>
@@ -175,19 +186,20 @@ export function OrderSignatureCard({ orderId, customerEmail, customerName }: Ord
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <Label>{t("Email destinatario")}</Label>
-              <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@esempio.com" type="email" />
+              <Label htmlFor="firma-commessa-email">{t("Email destinatario")}</Label>
+              <Input id="firma-commessa-email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@esempio.com" type="email" aria-describedby="firma-commessa-email-errore" />
+              <ErroreCampo id="firma-commessa-email-errore">{email.trim() && erroreEmail(email) ? t(erroreEmail(email)!) : null}</ErroreCampo>
             </div>
             <div>
-              <Label>{t("Nome firmatario (opzionale)")}</Label>
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Nome e cognome")} />
+              <Label htmlFor="firma-commessa-nome">{t("Nome firmatario (opzionale)")}</Label>
+              <Input id="firma-commessa-nome" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Nome e cognome")} />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>{t("Annulla")}</Button>
             <Button
               onClick={() => createMutation.mutate()}
-              disabled={!email.trim() || createMutation.isPending}
+              disabled={!!erroreEmail(email) || createMutation.isPending}
             >
               {createMutation.isPending ? t("Creazione...") : t("Crea richiesta")}
             </Button>

@@ -13,10 +13,10 @@ import { stageCommercialUpload,type CommercialStorageSourceType } from "@/lib/co
  *
  * ContrattoFirmatoCard: come è stato firmato e il documento, da aprire.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { FileSignature, Paperclip } from "lucide-react";
+import { FileSignature, FileText, Paperclip, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -53,11 +53,22 @@ export function FirmatoSuCartaDialog({ open, onOpenChange, quote, modulo, onFirm
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
 
+  const [anteprima, setAnteprima] = useState<string | null>(null);
+  useEffect(() => () => { if (anteprima) URL.revokeObjectURL(anteprima); }, [anteprima]);
+  // Il file sbagliato si dice subito, non quando si preme «Registra».
+  const scegli = (scelto: File | null) => {
+    if (!scelto) return;
+    const nonValido = scansioneValida(scelto);
+    setErrore(nonValido ? t(nonValido) : null);
+    setFile(nonValido ? null : scelto);
+    setAnteprima(nonValido || !URL.createObjectURL ? null : URL.createObjectURL(scelto));
+  };
+
   const conferma = async () => {
     setErrore(null);
     if (!file) { setErrore(t("Carica la scansione del contratto firmato.")); return; }
     const nonValido = scansioneValida(file);
-    if (nonValido) { setErrore(nonValido); return; }
+    if (nonValido) { setErrore(t(nonValido)); return; }
     if (!giorno || giorno > oggi()) { setErrore(t("Indica il giorno della firma (non nel futuro).")); return; }
     if (!firmatario.trim()) { setErrore(t("Indica chi ha firmato.")); return; }
     setSalvando(true);
@@ -103,12 +114,22 @@ export function FirmatoSuCartaDialog({ open, onOpenChange, quote, modulo, onFirm
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">{t("Scansione del contratto firmato")}</span>
-            <Input type="file" accept={ACCETTA_SCANSIONE} aria-label={t("Scansione del contratto firmato")}
-              onChange={(e) => { setFile(e.target.files?.[0] ?? null); setErrore(null); }} />
-            <span className="block text-xs text-muted-foreground">{t("PDF o foto, fino a 20 MB. Tutte le pagine, con la firma.")}</span>
+          <label className="block cursor-pointer rounded-xl border-2 border-dashed p-4 text-center text-sm focus-within:ring-2 focus-within:ring-ring hover:bg-muted/40">
+            <input type="file" className="sr-only" accept={ACCETTA_SCANSIONE} aria-label={t("Scansione del contratto firmato")}
+              disabled={salvando} onChange={(e) => scegli(e.target.files?.[0] ?? null)} />
+            {file ? <span className="flex items-center gap-3 text-left">
+              {anteprima && file.type.startsWith("image/") ? <img src={anteprima} alt="" className="h-20 w-16 shrink-0 rounded border object-cover" /> : <FileText className="size-8 shrink-0 text-muted-foreground" aria-hidden />}
+              <span className="min-w-0 flex-1"><span className="block truncate font-medium">{file.name}</span><span className="text-xs text-blue-700 underline dark:text-blue-300">{t("Cambia file")}</span></span>
+            </span> : <>
+              <Upload className="mx-auto mb-1 size-6 text-muted-foreground" aria-hidden />
+              <span className="block font-medium">{t("Scegli la scansione o fai una foto")}</span>
+              <span className="block text-xs text-muted-foreground">{t("PDF o foto, fino a 20 MB. Tutte le pagine, con la firma.")}</span>
+            </>}
           </label>
+          {file && <p className="flex flex-wrap items-center gap-x-2 text-sm text-orange-800 dark:text-orange-300">
+            {t("Controlla che si leggano tutte le pagine e la firma: dopo non si può sostituire.")}
+            {anteprima && <a href={anteprima} target="_blank" rel="noreferrer" className="font-medium underline">{t("Apri il file")}</a>}
+          </p>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm">
               <span className="font-medium">{t("Firmato il")}</span>
