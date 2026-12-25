@@ -91,6 +91,8 @@ import { Progress } from "@/components/ui/progress";
 
 // ── Extracted sub-components ──
 import { InlineField } from "@/components/marketing/contacts/InlineField";
+import { AzioniPersonaTelefono } from "@/components/shared/ContattoTelefono";
+import { linkNaviga } from "@/lib/crm/telefono";
 import { ContactAppointmentsPanel } from "@/components/marketing/contacts/ContactAppointmentsPanel";
 import { OpportunitiesPanel } from "@/components/marketing/contacts/OpportunitiesPanel";
 import { ContactQuotesPanel } from "@/components/marketing/contacts/ContactQuotesPanel";
@@ -1903,7 +1905,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
 
           {/* Azioni: solo i canali che il contatto ha, col loro nome. WhatsApp ed Email
               aprono lo scrittore qui sotto. */}
-          <div className="flex gap-1.5">
+          {telefono ? <AzioniPersonaTelefono telefono={contact.phone} email={contact.email}
+            naviga={linkNaviga({ via: contact.address, citta: contact.city, cap: contact.postal_code, provincia: contact.province })}
+            onWhatsApp={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
+            onEmail={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
+            onAppuntamento={!isPlatformContext && permissions.canViewMarketingAppointments && !permissions.solaLettura ? () => navigate(`${routePrefix}/calendario?fissa=${contact.id}`) : undefined} />
+          : <div className="flex gap-1.5">
             {contact.phone && (
               <Button asChild variant="outline" className={AZIONE_TELEFONO}>
                 <a href={`tel:${contact.phone}`}><Phone className="h-4 w-4" /> {tr("Chiama")}</a>
@@ -1924,7 +1931,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 <NewPreventivoMenu contactId={id ?? null} opportunityId={kpis?.opportunitaUnica} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
               </div>
             )}
-          </div>
+          </div>}
 
           {kpis && kpis.openOppsCount > 0 && (
             <p className="text-[13px] leading-snug text-muted-foreground">

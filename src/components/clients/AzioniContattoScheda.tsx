@@ -1,6 +1,6 @@
 /** I pulsanti per raggiungere una persona, uguali nelle schede cliente e committente. */
 import type { ReactNode } from "react";
-import { CalendarDays, Mail, MessageSquare, Phone } from "lucide-react";
+import { CalendarDays, Mail, MessageSquare } from "lucide-react";
 import { WebCallButton } from "@/components/telephony/WebCallButton";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -63,30 +63,5 @@ export function AzioniContattoScheda({ telefono, nome, contactId, email, onEmail
         <Button variant="outline" size="icon" className={ICONA} onClick={onAppuntamento} aria-label={t("Appuntamento")}><CalendarDays className="h-4 w-4" /></Button>
       </IconaScheda>
     </>
-  );
-}
-
-/** Da telefono, sotto il nome: una riga di pulsanti uguali, icona e nome. */
-export function AzioniContattoSchedaMobile({ telefono, email, onEmail, onAppuntamento }: Omit<Props, "nome" | "contactId">) {
-  const t = useT();
-  const waHref = linkWhatsApp(telefono);
-  const classe = "h-12 min-w-0 flex-auto flex-col gap-0.5 px-1.5 text-[11px] font-medium";
-  return (
-    <div className="mt-2 flex gap-1.5 md:hidden">
-      {telefono && (
-        <Button asChild variant="outline" className={classe}>
-          <a href={`tel:${telefono}`}><Phone className="h-4 w-4" /> {t("Chiama")}</a>
-        </Button>
-      )}
-      {waHref && (
-        <Button asChild variant="outline" className={classe}>
-          <a href={waHref} target="_blank" rel="noopener noreferrer"><MessageSquare className="h-4 w-4" /> WhatsApp</a>
-        </Button>
-      )}
-      {email && (
-        <Button variant="outline" className={classe} onClick={onEmail}><Mail className="h-4 w-4" /> Email</Button>
-      )}
-      <Button variant="outline" className={classe} onClick={onAppuntamento}><CalendarDays className="h-4 w-4" /> {t("Appuntamento")}</Button>
-    </div>
   );
 }

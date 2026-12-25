@@ -74,7 +74,9 @@ import { CustomerBusinessTabs } from "@/components/clients/CustomerBusinessTabs"
 import { RigaNumeri, type NumeroScheda } from "@/components/clients/RigaNumeri";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
 import { TestataScheda } from "@/components/clients/TestataScheda";
-import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
+import { AzioniContattoScheda, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
+import { AzioniPersonaTelefono } from "@/components/shared/ContattoTelefono";
+import { linkNaviga } from "@/lib/crm/telefono";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
 import { usePannelloDestro } from "@/hooks/usePannelloDestro";
 import { ColonneScheda } from "@/components/clients/ColonneScheda";
@@ -978,7 +980,9 @@ export default function CommittenteDetail() {
           <AiCallButton senzaPulsante aperto={chiamataAi} onAperto={setChiamataAi} phone={c.phone} contactId={c.marketing_contact_id ?? undefined} contactName={nome} />
         )}
 
-        <AzioniContattoSchedaMobile telefono={c.phone} email={email} onEmail={apriEmail} onAppuntamento={apriAppuntamento} />
+        <AzioniPersonaTelefono className="mt-2 md:hidden" telefono={c.phone} email={email}
+          naviga={linkNaviga({ via: c.address, citta: c.city, cap: c.postal_code, provincia: c.province }) ?? linkNaviga({ via: c.site_address, citta: c.site_city, cap: c.site_postal_code, provincia: c.site_province })}
+          onEmail={apriEmail} onAppuntamento={apriAppuntamento} />
         <RigaNumeri className="mt-2" numeri={numeri} />
         <CosaFareAdesso
           azioni={azioni}
