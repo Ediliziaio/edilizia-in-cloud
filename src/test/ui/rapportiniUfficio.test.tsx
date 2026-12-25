@@ -105,7 +105,7 @@ describe("Rapportini dall'ufficio", () => {
     fireEvent.change(screen.getByLabelText("Mario Rossi: ore"), { target: { value: "6,5" } });
     await scegli("Aggiungi persona", "Edil Savoca");
     await scegli("Aggiungi mezzo", "Betoniera");
-    fireEvent.change(screen.getByLabelText("Betoniera: ore (facolt.)"), { target: { value: "4" } });
+    fireEvent.change(screen.getByLabelText("Betoniera: ore"), { target: { value: "4" } });
     await scegli("Aggiungi materiale", "Cemento");
     fireEvent.change(screen.getByLabelText("Cemento: quantità"), { target: { value: "3" } });
     expect(screen.getByText("14,5 ore")).toBeInTheDocument();
