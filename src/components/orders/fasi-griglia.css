@@ -123,3 +123,36 @@
   .piano-assegnazione > fieldset > .passo-lavoro:nth-child(2) label:nth-of-type(3), .piano-assegnazione > fieldset > .passo-lavoro:nth-child(2) label + p { flex: 1 1 100%; padding: 0; }
   .piano-assegnazione > fieldset > .passo-lavoro:nth-child(2) label input { width: 100%; }
 }
+
+/* Materiali della commessa (25/12/2026): i filtri per stato sono linguette con i conteggi, l'elenco scorre nel suo
+   riquadro e la testata resta ferma con il nome della fase sotto: con trecento righe si sa sempre cosa si guarda. */
+.materiali-stati { padding: 2px; border-radius: 8px; background: hsl(var(--muted)); }
+.materiali-stati button { height: 30px; border-color: transparent; border-radius: 6px; }
+.materiali-stati [aria-pressed="false"] > span:last-child { background: transparent; }
+/* Sotto le barre ferme della commessa, che cambiano altezza con la larghezza. */
+.materiali-selezione { position: sticky; top: 124px; z-index: 30; }
+@media (min-width: 640px) {
+  .materiali-selezione { top: 142px; }
+  .materiali-scorri { max-height: max(26rem, calc(100dvh - 20rem)); overflow-y: auto; }
+  /* Ogni fascia ferma sta un po' sotto quella sopra: accostate al pixel, le righe si intravedevano in mezzo. */
+  .materiali-scorri .materiali-testa-fase { position: sticky; top: 2.25rem; z-index: 10; background: hsl(var(--muted)); }
+  .materiali-scorri[data-barra-tabella] thead.sticky.sticky { top: 1rem; }
+  .materiali-scorri[data-barra-tabella] .materiali-testa-fase { top: 3.25rem; }
+}
+@media (min-width: 1024px) {
+  .materiali-selezione { top: 120px; }
+  /* La colonna delle fasi: ferma sotto le due barre della commessa, con uno scorrimento suo. */
+  .materiali-colonna.materiali-colonna { top: 124px; max-height: calc(100dvh - 140px); }
+  /* Accanto alla colonna la tabella si trascina: restano fermi il nome dell'articolo a sinistra e il suo menu a destra. */
+  .materiali-stretta table { border-collapse: separate; border-spacing: 0; }
+  .materiali-stretta tbody > tr > :is(td, th) { border-top: 1px solid hsl(var(--border)); }
+  .materiali-stretta :is(.materiali-nome, .materiali-azioni) { position: sticky; left: 0; z-index: 5; background: hsl(var(--card)); }
+  .materiali-stretta .materiali-azioni { left: auto; right: 0; }
+  .materiali-stretta .materiali-riga:hover :is(.materiali-nome, .materiali-azioni) { background-color: color-mix(in srgb, hsl(var(--muted)) 40%, hsl(var(--card))); }
+  .materiali-stretta .materiali-nome > p { max-width: 11.5rem !important; }
+}
+/* Sul telefono la barra di scelta sta su una riga e scorre: non copre l'elenco. */
+@media (max-width: 639.98px) {
+  .materiali-selezione { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .materiali-selezione > * { flex-shrink: 0; }
+}

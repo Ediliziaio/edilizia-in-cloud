@@ -81012,5 +81012,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "Quantities and prices match delivery notes and orders.",
   "DDT {n}": "Delivered {n}",
   "ordine {prezzo}": "order {prezzo}",
+  "Arrivato?": "Arrived?",
+  "Segna l'arrivo": "Mark as arrived",
+  "Segna l'arrivo di {nome}": "Mark {nome} as arrived",
+  "Quale ordine è arrivato?": "Which order has arrived?",
 };
 export default dizionario;

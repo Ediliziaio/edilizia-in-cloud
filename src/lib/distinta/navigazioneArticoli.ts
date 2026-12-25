@@ -5,7 +5,11 @@ import { eMateriale } from "./elencoArticoli";
 import { verificaDelMateriale } from "./verificaAcquisto";
 
 export type VistaArticoli = "fasi" | "fornitori" | "magazzino";
-export interface GruppoArticoli { id: string; nome: string; articoli: string[] }
+export interface GruppoArticoli {
+  id: string; nome: string; articoli: string[];
+  /** Quanti restano da ordinare: nella colonna è un puntino accanto al conteggio. */
+  daOrdinare?: number;
+}
 export type ArticoloNavigazione = Pick<MaterialeFase, "id" | "name" | "supplier_id" | "stock_item_id" | "unita_misura">
   & Partial<Pick<MaterialeFase, "article_template_id" | "origini" | "natura_riga" | "product_code" | "fornitore_id">>;
 

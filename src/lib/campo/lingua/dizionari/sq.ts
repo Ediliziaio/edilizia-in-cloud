@@ -81274,5 +81274,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "Sasitë dhe çmimet përputhen me fletëdorëzimet dhe porositë.",
   "DDT {n}": "Dorëzuar {n}",
   "ordine {prezzo}": "porosia {prezzo}",
+  "Arrivato?": "Mbërriti?",
+  "Segna l'arrivo": "Shëno mbërritjen",
+  "Segna l'arrivo di {nome}": "Shëno mbërritjen e {nome}",
+  "Quale ordine è arrivato?": "Cila porosi ka mbërritur?",
 };
 export default dizionario;

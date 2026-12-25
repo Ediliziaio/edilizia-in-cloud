@@ -81012,5 +81012,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "Mengen und Preise stimmen mit Lieferscheinen und Bestellungen überein.",
   "DDT {n}": "Geliefert {n}",
   "ordine {prezzo}": "Bestellung {prezzo}",
+  "Arrivato?": "Angekommen?",
+  "Segna l'arrivo": "Wareneingang vermerken",
+  "Segna l'arrivo di {nome}": "Wareneingang von {nome} vermerken",
+  "Quale ordine è arrivato?": "Welche Bestellung ist angekommen?",
 };
 export default dizionario;

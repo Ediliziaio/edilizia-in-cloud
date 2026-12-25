@@ -81294,5 +81294,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "Cantitățile și prețurile corespund cu avizele și comenzile.",
   "DDT {n}": "Aviz {n}",
   "ordine {prezzo}": "comandă {prezzo}",
+  "Arrivato?": "A sosit?",
+  "Segna l'arrivo": "Marchează sosirea",
+  "Segna l'arrivo di {nome}": "Marchează sosirea pentru {nome}",
+  "Quale ordine è arrivato?": "Ce comandă a sosit?",
 };
 export default dizionario;

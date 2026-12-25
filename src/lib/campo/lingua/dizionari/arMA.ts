@@ -81012,5 +81012,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "الكميات والأثمنة مطابقة لوصولات التسليم والطلبيات.",
   "DDT {n}": "المستلم {n}",
   "ordine {prezzo}": "الطلبية {prezzo}",
+  "Arrivato?": "واش وصل؟",
+  "Segna l'arrivo": "سجّل الوصول",
+  "Segna l'arrivo di {nome}": "سجّل وصول {nome}",
+  "Quale ordine è arrivato?": "أي طلبية وصلات؟",
 };
 export default dizionario;

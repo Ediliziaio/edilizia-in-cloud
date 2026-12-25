@@ -37,7 +37,7 @@ export function RevisioneMateriali({ materiali }: { materiali: MaterialeFase[] }
         {daRiprendere > 0 && <p className="mt-1 text-xs font-medium text-primary">{t(daRiprendere === 1 ? "{n} bozza da riprendere · conservata finché resti in questa pagina." : "{n} bozze da riprendere · conservate finché resti in questa pagina.", { n: daRiprendere })}</p>}
         {!sessione && (confermati > 0 || rimandati > 0) && <p role="status" className="mt-1 text-xs">{rimandati ? t("{confermati} verificati · {rimandati} rimandati: restano da verificare.", { confermati, rimandati }) : t("{confermati} verificati · {rimandati} rimandati.", { confermati, rimandati })}</p>}
       </div>
-      {pendenti.length > 0 && <Button type="button" size="sm" className="col-start-2 w-fit gap-1.5 sm:ml-auto" onClick={() => {
+      {pendenti.length > 0 && <Button type="button" size="sm" variant="outline" className="col-start-2 w-fit gap-1.5 sm:ml-auto" onClick={() => {
         setConfermati(0); setRimandati(0);
         const voci = riprendibile ? pendenti : pendenti.sort((a, b) => Number(!!bozzaPer(b)) - Number(!!bozzaPer(a)));
         setSessione({ voci, indice: riprendibile ? voci.findIndex(m => m.id === inPausa) : 0 });

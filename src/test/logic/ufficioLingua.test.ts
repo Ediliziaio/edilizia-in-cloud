@@ -1577,6 +1577,7 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/orders/materiali/RevisioneMateriali.tsx",
     "src/components/orders/materiali/RevisioneTecnico.tsx",
     "src/components/orders/materiali/RientroMagazzinoDialog.tsx",
+    "src/components/orders/materiali/SegnaArrivo.tsx",
     "src/components/orders/materiali/StrumentiComputo.tsx",
     "src/components/orders/materiali/VariazioniVariante.tsx",
     "src/components/orders/materiali/VerificaDatiMateriale.tsx",

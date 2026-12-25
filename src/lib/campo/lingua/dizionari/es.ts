@@ -81012,5 +81012,9 @@ const dizionario: Dizionario = {
   "Quantità e prezzi tornano con DDT e ordini.": "Cantidades y precios coinciden con albaranes y pedidos.",
   "DDT {n}": "Albarán {n}",
   "ordine {prezzo}": "pedido {prezzo}",
+  "Arrivato?": "¿Ha llegado?",
+  "Segna l'arrivo": "Marcar la llegada",
+  "Segna l'arrivo di {nome}": "Marcar la llegada de {nome}",
+  "Quale ordine è arrivato?": "¿Qué pedido ha llegado?",
 };
 export default dizionario;
