@@ -1896,7 +1896,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
             </Button>
             {/* Lotto 1.5: lo stesso lavoro con Silvio, che legge le fonti. Il modulo classico resta qui sotto. */}
             {!createdOrderId && (
-              <PulsanteCreaConSilvio size="sm" className="h-11 text-xs md:h-9" apriSubito={!!fontiSilvio}
+              <PulsanteCreaConSilvio size="sm" variant="outline" className="h-11 text-xs md:h-9" apriSubito={!!fontiSilvio}
                 iniziale={fontiSilvio?.length ? fontiDaLink(fontiSilvio) : selectedQuoteId ? { tipo: "preventivo", id: selectedQuoteId } : null} />
             )}
             <Button
@@ -1967,25 +1967,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
         <fieldset disabled={createOrderMutation.isPending || !!createdOrderId} className="min-w-0 space-y-6">
         <div className="grid gap-6 lg:grid-cols-2">
           {/* Main Form */}
-          <QuoteCard title={t("Dettagli Commessa")} icon={<ClipboardList className="h-4 w-4" />}>
+          <QuoteCard title={t("Cliente e lavoro")} icon={<ClipboardList className="h-4 w-4" />}>
             <div className="space-y-4">
-              {/* Order Code */}
-              <Controller
-                control={control}
-                name="order_code"
-                render={({ field }) => (
-                  <div className="space-y-2">
-                    <Label htmlFor="orderCode">{t("Codice Commessa")}</Label>
-                    <Input
-                      id="orderCode"
-                      {...field}
-                      placeholder={suggestedOrderCode || t("es. O-0001")}
-                      maxLength={50}
-                    />
-                  </div>
-                )}
-              />
-
               {/* Customer with inline creation */}
               <div className="space-y-2">
                 <Label htmlFor="customer">{t("Cliente *")}</Label>
@@ -2074,7 +2057,7 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                       id="description"
                       {...field}
                       placeholder={t("Descrivi il lavoro da eseguire...")}
-                      rows={4}
+                      rows={3}
                       maxLength={1000}
                     />
                     {errors.description && (
@@ -2084,6 +2067,8 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                 )}
               />
 
+              {/* Nascono già compilati: si guardano, di solito non si toccano. */}
+              <div className="space-y-4 border-t border-slate-100 pt-4 dark:border-border">
               {/* La fase locale non viene mai usata come FK dello stato principale. */}
               <StatoPipelineIniziale
                 pipeline={pipelineCommessa.pipeline}
@@ -2105,6 +2090,32 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
               />
               {(errors.pipeline_stage_id||errors.status_id)&&<p role="alert" className="text-sm text-destructive">{errors.pipeline_stage_id?.message||errors.status_id?.message}</p>}
 
+                <div className="grid items-start gap-4 sm:grid-cols-2">
+              {/* Order Code */}
+              <Controller
+                control={control}
+                name="order_code"
+                render={({ field }) => (
+                  <div className="space-y-2">
+                    <Label htmlFor="orderCode">{t("Codice Commessa")}</Label>
+                    <Input
+                      id="orderCode"
+                      {...field}
+                      placeholder={suggestedOrderCode || t("es. O-0001")}
+                      maxLength={50}
+                    />
+                  </div>
+                )}
+              />
+              {/* Assigned To Select */}
+              <AssignedToSelect
+                value={assignedTo || ""}
+                onChange={(val) => setValue("assigned_to", val)}
+                disabled={onlyAssigned}
+              />
+                </div>
+              </div>
+
               {/* Internal Notes */}
               <Controller
                 control={control}
@@ -2116,18 +2127,11 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
                       id="notes"
                       {...field}
                       placeholder={t("Note visibili solo all'azienda...")}
-                      rows={3}
+                      rows={2}
                       maxLength={20000}
                     />
                   </div>
                 )}
-              />
-
-              {/* Assigned To Select */}
-              <AssignedToSelect
-                value={assignedTo || ""}
-                onChange={(val) => setValue("assigned_to", val)}
-                disabled={onlyAssigned}
               />
 
               {/* Li usano in pochi (3, 0 e 1 commessa su 115): chiusi, si aprono da soli se c'è un valore. */}
@@ -2248,7 +2252,12 @@ function CreateOrderInner({ modelloIniziale }: { modelloIniziale: ModelloPagamen
           </div>
         </div>
 
-        {/* Customer Dates Card */}
+        {/* Fin qui serve per creare la commessa; da qui in giù si può completare anche dopo. */}
+        <div className="flex items-center gap-3 pt-1 text-sm">
+          <span className="font-semibold text-foreground">{t("Facoltativo")}</span>
+          <span className="text-muted-foreground max-sm:hidden">{t("Lo puoi completare anche dopo, dalla commessa.")}</span>
+          <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        </div>
         <SezioneRiferimentiPa
           clientePa={clientePa}
           attivo={riferimentiPaAttivi}

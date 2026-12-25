@@ -227,7 +227,7 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
   ], [employees, assegnati, ditte.data]);
   const idQui = new Set(mezziQui.map((m) => m.mezzo_id));
   const mezzi = [...tuttiMezzi.filter((m) => idQui.has(m.id)), ...tuttiMezzi.filter((m) => !idQui.has(m.id))]
-    .map((m) => ({ id: m.id, nome: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}`, qui: idQui.has(m.id) }));
+    .map((m) => ({ id: m.id, tipo: m.tipo, nome: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}`, qui: idQui.has(m.id) }));
 
   // Dal Giornale dei lavori si parte dal giorno che si sta scrivendo, non da oggi (29/11/2026).
   const [giorni, setGiorni] = useState<GiornoUfficio[]>(() => {
@@ -606,21 +606,35 @@ function Finestra({ orderId, onFatto, tipoIniziale, giornoIniziale, nascondiScel
             </Blocco>
 
             {parti.mezzi && <div className="space-y-2">
-              <h3 className={TITOLO}>{tr("Mezzi")}</h3>
+              <h3 className={TITOLO}>{tr("Mezzi e attrezzature")}</h3>
               <ArrivoRapportino compatto valore={g.arrivo ?? ARRIVI_VUOTI} onChange={arrivo => cambia(g.chiave, { arrivo })}
               mezzi={tuttiMezzi.filter(mezzoStradale)} suggeriti={tuttiMezzi.filter(m =>
                 Object.hasOwn(g.mezzi ?? {}, m.id) || (g.data === oggi && idQui.has(m.id))).map(m => m.id)}
               caricamento={mezziQuery.isLoading} errore={mezziQuery.isError}
               riprova={() => void mezziQuery.refetch()} />
-              <Blocco titolo={tr("Mezzi e attrezzi usati")}>
-              <RigheConValore etichetta={tr("mezzo")} voci={mezzi.map((m) => ({ id: m.id, nome: m.nome, gruppo: m.qui ? tr("Su questo cantiere") : tr("Altri del parco") }))}
-                valori={g.mezzi ?? {}} segnaposto={tr("ore (facolt.)")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: v })}
-                extra={mezzi.filter((m) => m.qui && !(m.id in (g.mezzi ?? {}))).slice(0, 4).map((m) => (
-                  <Button key={m.id} type="button" variant="outline" size="sm" className="h-8 min-w-0 max-w-full gap-1.5 px-2.5 text-[13px] max-sm:h-11" onClick={() => cambia(g.chiave, { mezzi: { ...(g.mezzi ?? {}), [m.id]: "" } })}>
-                    <Plus className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{m.nome}</span>
-                  </Button>
-                ))} />
-              </Blocco></div>}
+              {/* Mezzi e attrezzature sono due elenchi: chi cerca il martello non lo cerca fra i furgoni. */}
+              {([["mezzo", tr("Mezzi usati"), tr("mezzo")], ["attrezzatura", tr("Attrezzature"), tr("attrezzatura")]] as const).map(([classe, titolo, nome]) => {
+                const suoi = mezzi.filter((m) => (m.tipo === "attrezzatura") === (classe === "attrezzatura"));
+                const usati = g.mezzi ?? {};
+                const idSuoi = new Set(suoi.map((m) => m.id));
+                // Un mezzo tolto dal parco non sta più in elenco: resta fra i mezzi, e resta scritto.
+                const mio = (mezzoId: string) => idSuoi.has(mezzoId) || (classe === "mezzo" && !mezzi.some((m) => m.id === mezzoId));
+                const valori = Object.fromEntries(Object.entries(usati).filter(([mezzoId]) => mio(mezzoId)));
+                const altri = Object.fromEntries(Object.entries(usati).filter(([mezzoId]) => !mio(mezzoId)));
+                if (!suoi.length && !Object.keys(valori).length) return null;
+                return (
+                  <Blocco key={classe} titolo={titolo}>
+                    <RigheConValore etichetta={nome} voci={suoi.map((m) => ({ id: m.id, nome: m.nome, gruppo: m.qui ? tr("Su questo cantiere") : tr("Altri del parco") }))}
+                      valori={valori} segnaposto={tr("ore")} valoreNuovo="" onCambia={(v) => cambia(g.chiave, { mezzi: { ...altri, ...v } })}
+                      extra={suoi.filter((m) => m.qui && !(m.id in usati)).slice(0, 4).map((m) => (
+                        <Button key={m.id} type="button" variant="outline" size="sm" className="h-8 min-w-0 max-w-full gap-1.5 px-2.5 text-[13px] max-sm:h-11" onClick={() => cambia(g.chiave, { mezzi: { ...usati, [m.id]: "" } })}>
+                          <Plus className="h-3.5 w-3.5 shrink-0 text-primary" /><span className="truncate">{m.nome}</span>
+                        </Button>
+                      ))} />
+                  </Blocco>
+                );
+              })}
+              </div>}
             </aside>
 
             <div className="min-w-0 space-y-5 p-4 md:overflow-y-auto md:p-5">

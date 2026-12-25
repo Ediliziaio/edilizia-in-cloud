@@ -681,26 +681,7 @@ export function FinancialSummary({
         {azioniTestata}
       </CardHeader>
       <CardContent className="space-y-4">
-        {/* Payment Type */}
-        <div className="space-y-2">
-          <Label>{t("Tipo Pagamento")}</Label>
-          <Select
-            value={daContratto && installments.length === 0 ? "" : paymentType}
-            onValueChange={(value) => {
-              if ((value === "standard" || value === "financing") && value !== paymentType) onPaymentTypeChange(value);
-            }}
-            disabled={readOnly}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder={t("Condizioni da confermare")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="standard">{t("Standard (Acconti)")}</SelectItem>
-              <SelectItem value="financing">{t("Finanziamento")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
+        {/* Prima quanto vale il lavoro, poi come si paga: l'importo è quello che serve per salvare. */}
         {/* Amount Input Mode Toggle */}
         {!readOnly && (
           <Tabs value={inputMode} onValueChange={(v) => handleInputModeChange(v as AmountInputMode)}>
@@ -711,8 +692,9 @@ export function FinancialSummary({
           </Tabs>
         )}
 
+        <div className="grid items-start gap-4 sm:grid-cols-2">
         {/* Total Amount */}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label htmlFor="total">
             {inputMode === 'gross' ? t("Importo Totale (IVA Inclusa)") : t("Importo Totale (Imponibile)")} *
           </Label>
@@ -731,7 +713,7 @@ export function FinancialSummary({
         </div>
 
         {/* VAT Rate */}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <Label>{t("Aliquota IVA")}</Label>
           <Select value={vatRate} onValueChange={handleVatRateChange} disabled={readOnly}>
             <SelectTrigger aria-label={t("Aliquota IVA")}><SelectValue placeholder={t("Da confermare dal contratto")} /></SelectTrigger>
@@ -746,6 +728,7 @@ export function FinancialSummary({
           </Select>
           {notaIva && <p className="text-xs text-muted-foreground">{notaIva}</p>}
         </div>
+        </div>
 
         {mista && onVatSplitChange && <QuoteIvaMista value={splitDraft} readOnly={readOnly} error={fiscal.error} onChange={(draft) => {
           onVatSplitChange(draft);
@@ -759,8 +742,29 @@ export function FinancialSummary({
           setRawTotalInput(formatDecimalIT(inputMode === "gross" ? next.gross : next.net));
         }} />}
 
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+        {/* Payment Type */}
+        <div className="min-w-0 space-y-2">
+          <Label>{t("Tipo Pagamento")}</Label>
+          <Select
+            value={daContratto && installments.length === 0 ? "" : paymentType}
+            onValueChange={(value) => {
+              if ((value === "standard" || value === "financing") && value !== paymentType) onPaymentTypeChange(value);
+            }}
+            disabled={readOnly}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder={t("Condizioni da confermare")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="standard">{t("Standard (Acconti)")}</SelectItem>
+              <SelectItem value="financing">{t("Finanziamento")}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
         {/* Building Bonus Toggle */}
-        <div className="flex items-center justify-between">
+        <div className="flex min-h-10 items-center justify-between gap-2 sm:self-end">
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground" />
             <Label htmlFor="building-bonus" className="cursor-pointer">{t("Bonus Edilizio")}</Label>
@@ -771,6 +775,7 @@ export function FinancialSummary({
             onCheckedChange={handleBuildingBonusChange}
             disabled={readOnly}
           />
+        </div>
         </div>
 
         {/* Ripartizione su più agevolazioni (opt-in azienda): il contratto si

@@ -46,15 +46,21 @@ const daCorreggere = (v: SalDraftLine) => pctNonValida(v.percentuale_avanzamento
   || (!!v.importo_contrattuale.trim() && salNumber(v.importo_contrattuale) === null)
   || (v.sottofasi ?? []).some(d => pctNonValida(d.percentuale_avanzamento) || (misurata(d) && quantitaIllegibile(d)));
 
+/** «2.740,00», come negli altri importi: senza «always» l'italiano scrive 2740,00 sotto i diecimila. */
+const CON_CENTESIMI = { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: "always" } as unknown as Intl.NumberFormatOptions;
+/** Fin qui le voci nascono aperte: si compila senza aprire una fase alla volta. */
+const VOCI_APERTE = 40;
+
 /** La stessa gerarchia del cantiere: fase → voci. I filtri cambiano solo la vista, mai il verbale. */
 export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll, onChange, onSubphaseChange, onRemove, periodo }: Props) {
   const t = useT();
   const fraseOltre = useFraseOltreContratto();
   const [selection, setSelection] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [expandAll, setExpandAll] = useState(lines.length <= 3);
+  const [expandAll, setExpandAll] = useState(() => lines.length <= 3 || lines.reduce((n, v) => n + (v.sottofasi?.length ?? 0), 0) <= VOCI_APERTE);
   const [expansion, setExpansion] = useState<Record<string, boolean>>({});
   const [noteAperte, setNoteAperte] = useState<Record<string, boolean>>({});
+  const [importoAttivo, setImportoAttivo] = useState<number | null>(null);
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const confronto = previous.numero !== null;
   const colonnaPrima = `SAL ${previous.numero}`;
@@ -79,7 +85,8 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
         setExpansion(current => ({ ...current, [key]: true }));
       }} className="sal-phase-nav-item">
         <span title={v.descrizione}>{v.descrizione || t("Voce {n}", { n: i + 1 })}</span>
-        <small>{daCorreggere(v) ? <span className="sal-illegibile">{t("Da correggere")}</span> : isUnchanged(v) ? t("Invariata") : t("{pct}% a oggi", { pct: virgola(v.percentuale_avanzamento || 0) })} <b>{formatCurrency(amount(v))}</b></small>
+        {/* Percentuale e importo stanno già nella tabella: qui solo quello che chiede attenzione. */}
+        {daCorreggere(v) ? <small className="sal-illegibile">{t("Da correggere")}</small> : isUnchanged(v) && <small>{t("Invariata")}</small>}
       </button>)}
       </div>
     </nav>
@@ -123,8 +130,10 @@ export function SalDraftPhases({ lines, previous, unchanged, showAll, onShowAll,
                 <td />
                 {confronto && <td data-etichetta={colonnaPrima} className={`sal-prima ${regression ? "text-orange-800" : "text-muted-foreground"}`}>{before !== null ? `${virgola(before)}%` : "—"}</td>}
                 <td data-etichetta={t("% a oggi")}><Label htmlFor={`sal-pct-${i}`} className="sr-only">{t("Avanzamento cumulativo (%)")}</Label><div className="sal-percent-field"><Input id={`sal-pct-${i}`} inputMode="decimal" value={virgola(v.percentuale_avanzamento)} onChange={e => onChange(i, "percentuale_avanzamento", e.target.value)} readOnly={!!sottofasi.length} title={sottofasi.length ? t("Calcolato dalle voci qui sotto") : undefined} aria-invalid={pctSbagliata || undefined} className="h-8 text-right" /><span>%</span></div>
+                  <span className="sal-progress-bar" data-finita={pct !== null && pct >= 100} aria-hidden><i style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} /></span>
                   <small className={`sal-cell-helper ${pctSbagliata ? "text-destructive" : regression ? "text-orange-800" : "text-muted-foreground"}`}>{pctSbagliata ? t("Scrivi un numero da 0 a 100") : regression ? t("In calo") : !confronto && sottofasi.length ? t("Dalle voci") : ""}</small></td>
-                <td data-etichetta={t("Contrattuale €")}><Label htmlFor={`sal-amount-${i}`} className="sr-only">{t("Importo contrattuale netto (€)")}</Label><Input id={`sal-amount-${i}`} inputMode="decimal" value={v.importo_contrattuale} onChange={e => onChange(i, "importo_contrattuale", e.target.value)} placeholder={t("Da completare")} aria-invalid={importoSbagliato || undefined} className="h-8 text-right" />
+                <td data-etichetta={t("Contrattuale €")}><Label htmlFor={`sal-amount-${i}`} className="sr-only">{t("Importo contrattuale netto (€)")}</Label><Input id={`sal-amount-${i}`} inputMode="decimal" value={importoAttivo !== i && salNumber(v.importo_contrattuale) !== null ? salNumber(v.importo_contrattuale)!.toLocaleString(intlCampo(), CON_CENTESIMI) : v.importo_contrattuale}
+                  onFocus={() => setImportoAttivo(i)} onBlur={() => setImportoAttivo(null)} onChange={e => onChange(i, "importo_contrattuale", e.target.value)} placeholder={t("Da completare")} aria-invalid={importoSbagliato || undefined} className="h-8 text-right" />
                   <small className={`sal-cell-helper ${importoSbagliato ? "text-destructive" : "text-orange-800"}`}>{importoSbagliato ? t("Non si legge: scrivi per esempio 8.000,00") : !v.importo_contrattuale.trim() ? t("Da completare") : ""}</small></td>
                 <td data-etichetta={t("Eseguito €")} className="sal-money-cell font-semibold text-primary"><span>{formatCurrency(amount(v))}</span></td>
                 <td>{(!notaAperta || lines.length > 1) && <div className="sal-phase-azioni">

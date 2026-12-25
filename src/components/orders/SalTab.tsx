@@ -1088,8 +1088,9 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
           </DialogHeader>
 
           <div role="group" className="sal-draft-overview" aria-label={tr("Riepilogo economico del verbale")}>
-            <div><span>{tr("Già riconosciuto")}</span><strong>{formatCurrency(precedenteNuovo)}</strong><small>{tr("Nei SAL precedenti")}</small></div>
-            <div data-rettifica={nuoviLavori < 0}><span>{tr("Nuovi lavori")}</span><strong>{formatCurrency(nuoviLavori)}</strong><small>{tr("{importo} eseguiti a oggi", { importo: formatCurrency(totalDialogImporto) })}</small></div>
+            <div><span>{tr("Eseguito a oggi")}</span><strong>{formatCurrency(totalDialogImporto)}</strong><small>{tr("Tutti i lavori, dall’inizio")}</small></div>
+            <div data-segno="−"><span>{tr("Già riconosciuto")}</span><strong>{formatCurrency(precedenteNuovo)}</strong><small>{tr("Nei SAL precedenti")}</small></div>
+            <div data-segno="=" data-rettifica={nuoviLavori < 0}><span>{tr("Nuovi lavori")}</span><strong>{formatCurrency(nuoviLavori)}</strong><small>{nuoviLavori < 0 ? tr("In calo") : tr("In questo SAL")}</small></div>
             <div data-rettifica={daPagare !== null && daPagare < 0}><span>{daPagare !== null && daPagare < 0 ? tr("Rettifica") : tr("Da pagare per questo SAL")}</span><strong>{daPagare === null ? tr("Da verificare") : formatCurrency(daPagare)}</strong><small>{tr("IVA esclusa")}</small></div>
           </div>
 
@@ -1103,6 +1104,10 @@ export function SalTab({ orderId, companyId, orderTotalAmount, installments, sta
             {orderTotalAmount > 0 && contrattualeVoci < orderTotalAmount - .01 && <p className="sal-contract-gap" role="note">{tr("{importo} del contratto netto ancora da ripartire nelle lavorazioni. Verifica gli importi prima dell’emissione.", { importo: formatCurrency(orderTotalAmount - contrattualeVoci) })}</p>}
             {/* Le voci valgono più del contratto ma i lavori riconosciuti ancora no: prima lo si scopriva solo al salvataggio. */}
             {orderTotalAmount > 0 && contrattualeVoci > orderTotalAmount + .01 && Math.round(totalDialogImporto * 100) <= Math.round(orderTotalAmount * 100) && <p className="sal-contract-gap" data-avviso role="note">{tr("Le voci valgono {differenza} in più del contratto con le varianti approvate ({contratto}): correggi gli importi, altrimenti il verbale non si salva.", { differenza: formatCurrency(contrattualeVoci - orderTotalAmount), contratto: formatCurrency(orderTotalAmount) })}</p>}
+            {/* Un numero negativo da solo spaventa e non spiega: si dice perché e che cosa fare. */}
+            {nuoviLavori < 0 && <p className="sal-contract-gap" data-avviso role="note">{precedentiVoci.numero !== null && !voci.some((v) => percentualePrecedenteVoce(v, precedentiVoci) !== null)
+              ? tr("Il SAL n. {numero} non era diviso in queste lavorazioni, quindi il confronto è solo sul totale: a oggi riconosci {importo} in meno. Controlla le percentuali, o prosegui se è una rettifica.", { numero: precedentiVoci.numero, importo: formatCurrency(-nuoviLavori) })
+              : tr("A oggi riconosci {importo} in meno dei SAL precedenti. Controlla le percentuali, o prosegui se è una rettifica.", { importo: formatCurrency(-nuoviLavori) })}</p>}
             {/* Voci */}
             <div className="space-y-3">
               <div className="flex items-center justify-between flex-wrap gap-2">

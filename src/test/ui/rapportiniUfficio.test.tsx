@@ -144,7 +144,7 @@ describe("Rapportini dall'ufficio", () => {
     };
     render(<QueryClientProvider client={new QueryClient()}><RapportiniUfficio orderId="o1" /></QueryClientProvider>);
     fireEvent.click(screen.getByRole("button", { name: "Scrivi rapportini" }));
-    for (const t of ["Fasi lavorate", "Mezzi e attrezzi usati", "Materiali usati", "Foto"]) expect(screen.queryByText(t)).toBeNull();
+    for (const t of ["Fasi lavorate", "Mezzi e attrezzature", "Attrezzature", "Materiali usati", "Foto"]) expect(screen.queryByText(t)).toBeNull();
     fireEvent.change(screen.getByLabelText("Cosa si è fatto, rapportino 1"), { target: { value: "Posa" } });
     fireEvent.click(screen.getByRole("button", { name: "Salva il rapportino" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Compila Pezzi posati.");

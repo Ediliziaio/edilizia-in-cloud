@@ -6,7 +6,7 @@
 
 /* Testata, i tre numeri e i pulsanti restano fermi: scorrono solo le voci. */
 @media (min-width: 640px) {
-  [role="dialog"].dialog-readable.sal-draft-dialog { width: min(1120px, calc(100vw - 40px)); }
+  [role="dialog"].dialog-readable.sal-draft-dialog { width: min(1240px, 96vw); height: 92dvh; max-height: 900px; }
 }
 .sal-draft-dialog { gap: 0; }
 /* Il fuoco d'apertura sta sulla finestra intera: il contorno del browser tutt'intorno non dice niente. */
@@ -17,13 +17,16 @@
 .sal-draft-steps li span { display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid hsl(var(--border)); border-radius: 50%; font-size: 11px; }
 .sal-draft-steps [aria-current="step"] { color: hsl(var(--primary)); font-weight: 600; }
 .sal-draft-steps [aria-current="step"] span { background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); border-color: transparent; }
-.sal-draft-overview { display: grid; flex: 0 0 auto; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 16px 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; }
+.sal-draft-overview { display: grid; flex: 0 0 auto; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 12px 16px 0; overflow: hidden; border: 1px solid hsl(var(--border)); border-radius: 8px; }
 .sal-draft-overview > div { display: flex; flex-direction: column; gap: 1px; padding: 7px 12px; }
 .sal-draft-overview > div + div { border-left: 1px solid hsl(var(--border)); }
 .sal-draft-overview span, .sal-draft-overview small { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .sal-draft-overview strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sal-draft-overview > div:last-child strong { color: hsl(var(--primary)); }
-.sal-draft-overview > [data-rettifica="true"] strong { color: hsl(var(--destructive)); }
+.sal-draft-overview > div { position: relative; }
+.sal-draft-overview > [data-segno]::before { content: attr(data-segno); position: absolute; left: -9px; top: 50%; display: grid; place-items: center; width: 18px; height: 18px; border: 1px solid hsl(var(--border)); border-radius: 50%; background: hsl(var(--background)); color: hsl(var(--muted-foreground)); font-size: 12px; transform: translateY(-50%); }
+.sal-draft-overview > [data-rettifica="true"] strong { color: hsl(15 79% 34%); }
+.dark .sal-draft-overview > [data-rettifica="true"] strong { color: hsl(31 97% 72%); }
 
 .sal-contract-gap { border-left: 3px solid hsl(var(--border)); padding: 4px 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
 .sal-contract-gap[data-avviso] { border-left-color: hsl(24 95% 53%); color: hsl(15 79% 34%); }
@@ -53,17 +56,24 @@
 
 /* La griglia dentro il verbale: colonne più strette di quelle del giorno, così «Eseguito» si vede
    senza trascinare la tabella anche su uno schermo da 13 pollici. */
-.sal-draft-dialog .sal-phase-workspace { grid-template-columns: 160px minmax(0, 1fr); }
+.sal-draft-dialog .sal-phase-workspace { grid-template-columns: minmax(0, 1fr); }
+/* L'elenco delle fasi è una riga di scorciatoie sopra la tabella, non una seconda tabella di fianco. */
+.sal-draft-dialog .sal-phase-nav { display: flex; align-items: center; min-height: 0; gap: 4px; padding: 3px; overflow-x: auto; border-radius: 10px; scrollbar-width: thin; }
+.sal-draft-dialog .sal-phase-nav-list { display: flex; align-items: center; min-height: 0; gap: 4px; max-height: none; overflow: visible; }
+.sal-draft-dialog .sal-phase-nav button { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; width: auto; min-height: 32px; padding: 4px 10px; border: 0; border-radius: 7px; font-size: 12.5px; white-space: nowrap; }
+.sal-draft-dialog .sal-phase-nav [aria-pressed="true"] { background: hsl(24 95% 53% / .1); color: var(--blu, hsl(var(--primary))); font-weight: 600; }
+.dark .sal-draft-dialog .sal-phase-nav [aria-pressed="true"] { color: hsl(var(--foreground)); }
+.sal-draft-dialog .sal-phase-nav small { margin: 0; }
 .sal-draft-dialog .sal-phase-table, .sal-draft-dialog .sal-phase-table[data-confronto="true"] { min-width: 620px; }
-.sal-draft-dialog .sal-col-quantity { width: 108px; }
-.sal-draft-dialog .sal-col-previous { width: 64px; }
+.sal-draft-dialog .sal-col-quantity { width: 150px; }
+.sal-draft-dialog .sal-col-previous { width: 84px; }
 .sal-draft-dialog .sal-col-progress { width: 88px; }
 .sal-draft-dialog .sal-col-money { width: 112px; }
 .sal-draft-dialog .sal-col-action { width: 38px; }
 .sal-draft-dialog .sal-phase-main > td:last-child { padding-inline: 4px; }
 .sal-phase-azioni { display: flex; flex-wrap: wrap; justify-content: flex-end; }
-.sal-draft-dialog .sal-quantity-field { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.sal-draft-dialog .sal-quantity-field > input { width: 100%; }
+.sal-draft-dialog .sal-quantity-field { grid-template-columns: 64px minmax(0, 1fr); gap: 6px; }
+.sal-draft-dialog .sal-quantity-field > input { width: 64px; }
 .sal-draft-dialog .sal-percent-field { grid-template-columns: minmax(0, 1fr) 1ch; justify-content: stretch; }
 .sal-draft-dialog .sal-percent-field > input { width: 100%; }
 /* I nomi lunghi vanno a capo invece di tagliarsi. */
@@ -89,15 +99,37 @@
   [role="dialog"].dialog-readable.sal-draft-dialog .sal-phase-workspace .sal-phase-table :is(input, textarea) { min-height: 34px; font-size: 13px; }
   .sal-draft-dialog .sal-phase-main > .sal-money-cell > span { min-height: 34px; }
 }
+/* Nome e importo della fase si leggono come testo e si correggono toccandoli: non sembrano da compilare ogni volta. */
+@media (min-width: 640px) and (pointer: fine) {
+  .sal-draft-dialog .sal-phase-main { background: hsl(var(--muted) / .55); }
+  .sal-draft-dialog .sal-phase-main > td { vertical-align: middle; }
+  .sal-draft-dialog .sal-phase-main :is(.sal-phase-description, [id^="sal-amount-"]):not([aria-invalid="true"]):not(:placeholder-shown) { border-color: transparent; background: transparent; box-shadow: none; }
+  .sal-draft-dialog .sal-phase-main .sal-phase-description { color: var(--blu, hsl(var(--primary))); font-weight: 600; }
+  .dark .sal-draft-dialog .sal-phase-main .sal-phase-description { color: hsl(var(--foreground)); }
+  .sal-draft-dialog .sal-phase-main :is(.sal-phase-description, [id^="sal-amount-"]):is(:hover, :focus) { border-color: hsl(var(--border)); background: hsl(var(--background)); }
+  .sal-draft-dialog .sal-phase-nav button { height: 32px; min-height: 32px; }
+  /* «Chiudi le voci» sta accanto al nome, non sotto: la fase resta su una riga. */
+  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) { position: relative; }
+  .sal-draft-dialog .sal-phase-main > td:first-child:has(.sal-phase-sotto) .sal-phase-description { padding-right: 170px; }
+  .sal-draft-dialog .sal-phase-sotto { position: absolute; top: 50%; right: 10px; flex-wrap: nowrap; margin: 0; padding: 0; transform: translateY(-50%); }
+  .sal-draft-dialog .sal-phase-azioni { opacity: .55; flex-wrap: nowrap; }
+  .sal-draft-dialog tr:is(:hover, :focus-within) .sal-phase-azioni { opacity: 1; }
+  .sal-draft-dialog .sal-subphase-row > td:first-child { padding-left: 24px; font-size: 13px; }
+  .sal-draft-dialog .sal-phase-table th { font-size: 12px; }
+  [role="dialog"].dialog-readable.sal-draft-dialog fieldset [data-ui="button"], [role="dialog"].dialog-readable.sal-draft-dialog .sal-phase-tools input { min-height: 34px; height: 34px; font-size: 13px; }
+}
 /* Con posto a sufficienza nota e cestino stanno affiancati; sotto, uno sull'altro. */
 @media (min-width: 1000px) {
   .sal-draft-dialog .sal-col-action { width: 66px; }
 }
 @media (max-width: 850px) {
   .sal-certificate-layout { grid-template-columns: 1fr; gap: 12px; }
-  .sal-draft-dialog .sal-phase-workspace { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 639px) {
+  .sal-draft-overview { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sal-draft-overview > div:nth-child(3) { border-left: 0; }
+  .sal-draft-overview > div:nth-child(n+3) { border-top: 1px solid hsl(var(--border)); }
+  .sal-draft-overview > [data-segno]::before { display: none; }
   .sal-draft-overview { margin: 8px 12px 0; }
   .sal-draft-overview > div { padding: 6px 8px; }
   .sal-draft-overview span { font-size: 11px; }

@@ -532,17 +532,19 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+      <DialogContent onInteractOutside={(e) => e.preventDefault()}
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 max-md:overflow-y-auto sm:max-w-[min(1240px,96vw)] md:h-[92dvh] md:max-h-[900px]">
+        <DialogHeader className="shrink-0 space-y-0.5 border-b px-4 py-3 pr-14 text-left sm:px-6 sm:pr-14">
+          <DialogTitle className="flex items-center gap-2 text-lg text-[color:var(--blu)] dark:text-white">
             {id && numero != null ? tr("Rendiconto n. {n}", { n: numero }) : rendicontoId ? tr("Rendiconto") : tr("Nuovo rendiconto del giorno")}
             {id && !lettura.isLoading && <span className="rounded border px-1.5 py-0 text-[11px] font-normal">{nomeStato[stato]}</span>}
           </DialogTitle>
           {commessa.isError && <p role="alert">{tr("Modalità commessa non disponibile.")} <button type="button" onClick={() => void commessa.refetch()}>{tr("Riprova")}</button></p>}
           {sulComputo && lavorazioniComputo.isError && <p role="alert">{tr("Lavorazioni non disponibili.")} <button type="button" onClick={() => void lavorazioniComputo.refetch()}>{tr("Riprova")}</button></p>}
           {leggiPrezzi && prezziComputo.isError && <p role="alert">{tr("Prezzi del computo non disponibili.")} <button type="button" onClick={() => void prezziComputo.refetch()}>{tr("Riprova")}</button></p>}
-          <DialogDescription>{tr("Il foglio per il committente: le voci del giorno, con quantità e prezzo. Il rapportino resta il diario interno.")}</DialogDescription>
+          <DialogDescription className="text-xs max-sm:sr-only sm:truncate">{tr("Il foglio per il committente: le voci del giorno, con quantità e prezzo. Il rapportino resta il diario interno.")}</DialogDescription>
         </DialogHeader>
+        <div className="shrink-0 space-y-2 border-b px-4 py-2.5 empty:hidden sm:px-6">
         {Array.from(orePersona).map(([idPersona, oreTotali]) =>
           (oreTotali > 24 || righe.filter(r => r.employee_id === idPersona && !avvisoUnitaVoce(r.unita, "ora")).length > 1) &&
           <p role="status" key={idPersona} className="text-xs text-amber-800">{tr("Verifica le ore di manodopera")} · {righe.find(r => r.employee_id === idPersona)?.descrizione} · {oreTotali} h</p>)}
@@ -575,8 +577,10 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
             )}
           </div>
         )}
-        {lettura.isLoading ? <p className="py-6 text-center text-sm text-muted-foreground">{tr("Caricamento…")}</p> : (
-          <section ref={sezione} aria-label={tr("Rendiconto del giorno")} className="space-y-3 rounded-lg border p-3">
+        </div>
+        {lettura.isLoading ? <p className="flex-1 py-6 text-center text-sm text-muted-foreground">{tr("Caricamento…")}</p> : (
+          <section ref={sezione} aria-label={tr("Rendiconto del giorno")} className="md:grid md:min-h-0 md:flex-1 md:grid-cols-[310px_minmax(0,1fr)]">
+            <aside className="min-w-0 space-y-4 border-b bg-muted/30 p-4 md:overflow-y-auto md:border-b-0 md:border-r md:p-5">
             <div className="flex flex-wrap items-end gap-2">
               <label className="grid gap-1 text-xs text-muted-foreground">{tr("Giorno")}
                 <Input type="date" aria-label={tr("Data")} className="h-9 w-40 text-foreground" value={data} disabled={!modificabile} onChange={(e) => setData(e.target.value)} />
@@ -605,13 +609,57 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 onChange={(e) => setLavori(e.target.value)} placeholder={tr("Cosa si è fatto, per il committente")} />
             </label>
 
+            <div className="space-y-1.5">
+                {/* La scelta vale per tutti i rendiconti della commessa: lo dice l'etichetta. */}
+                {iva?.inversione ? (
+                  <span className="text-xs text-muted-foreground">{tr("Inversione contabile: fattura senza IVA")}</span>
+                ) : (
+                  <OfficeSelect
+                    label={tr("IVA dei rendiconti di questa commessa")}
+                    className="h-9 w-full text-[13px]"
+                    value={iva?.iva_pct == null ? "" : `${iva.iva_compresa ? "c" : "a"}${iva.iva_pct}`}
+                    disabled={!puoModificare || cambiaIva.isPending}
+                    placeholder={tr("IVA esclusa")}
+                    onValueChange={(v) => cambiaIva.mutate(v === "-"
+                      ? { pct: null, compresa: false }
+                      : { pct: Number(v.slice(1)), compresa: v.startsWith("c") })}
+                    options={[
+                      { value: "-", label: tr("IVA esclusa (la mette la fattura)") },
+                      ...[22, 10, 4].map((p) => ({ value: `a${p}`, label: tr("+ IVA {pct}%", { pct: p }), group: tr("IVA aggiunta al totale") })),
+                      ...[22, 10, 4].map((p) => ({ value: `c${p}`, label: tr("IVA {pct}% compresa", { pct: p }), group: tr("Prezzi che la comprendono già") })),
+                    ]} />
+                )}
+            </div>
+            <label className="grid gap-1 text-xs text-muted-foreground">{tr("Note (facoltative)")}
+              <Input aria-label={tr("Note")} maxLength={4000} className="text-foreground" value={note} disabled={!modificabile} onChange={(e) => setNote(e.target.value)} />
+            </label>
+            {righe.length > 0 && (
+              <dl className="space-y-1 border-t pt-3 text-[13px]">
+                {CATEGORIE.map((c) => ({ c, somma: righe.filter((r) => r.categoria === c.valore).reduce((t, r) => t + importoRiga(r), 0), n: righe.filter((r) => r.categoria === c.valore).length }))
+                  .filter((x) => x.n > 0).map(({ c, somma }) => (
+                    <div key={c.valore} className="flex justify-between gap-2"><dt className="text-muted-foreground">{tr(c.valore === "mezzo" ? "Mezzi e attrezzature" : c.titolo)}</dt><dd className="tabular-nums">{formatCurrency(somma)}</dd></div>
+                  ))}
+                {conIva.iva > 0 && <>
+                  <div className="flex justify-between gap-2 border-t pt-1"><dt className="text-muted-foreground">{tr("Imponibile")}</dt><dd className="tabular-nums">{formatCurrency(conIva.imponibile)}</dd></div>
+                  <div className="flex justify-between gap-2"><dt className="text-muted-foreground">{tr("IVA")}</dt><dd className="tabular-nums">{formatCurrency(conIva.iva)}</dd></div>
+                </>}
+              </dl>
+            )}
+            </aside>
+
+            <div className="min-w-0 space-y-4 p-4 md:overflow-y-auto md:p-5">
             {CATEGORIE.map((c) => {
               const dentro = righe.filter((r) => r.categoria === c.valore);
               const subtotale = dentro.reduce((t, r) => t + importoRiga(r), 0);
               return (
-                <Blocco key={c.valore} titolo={tr(c.titolo)} destra={dentro.length > 0 ? `${dentro.length} · ${formatCurrency(subtotale)}` : undefined}>
+                <Blocco forte key={c.valore} titolo={tr(c.valore === "mezzo" ? "Mezzi e attrezzature" : c.titolo)} destra={dentro.length > 0 ? `${dentro.length} · ${formatCurrency(subtotale)}` : undefined}>
                   {dentro.length > 0 && (
-                    <ul aria-label={tr(c.titolo)} className="divide-y rounded-md border">
+                    <div className="overflow-hidden rounded-lg border">
+                    <div aria-hidden className="flex items-center gap-2 border-b bg-muted/60 px-2 py-1.5 text-xs font-medium text-muted-foreground max-md:hidden">
+                      <span className="flex-1">{tr("Voce")}</span><span className="w-20 text-right">{tr("Quantità")}</span><span className="w-[4.75rem]">{tr("Unità")}</span>
+                      <span className="w-24 text-right">{tr("Prezzo")}</span><span className="w-24 text-right">{tr("Importo")}</span>{modificabile && <span className="w-40" />}
+                    </div>
+                    <ul aria-label={tr(c.titolo)} className="divide-y">
                       {dentro.map((r) => {
                         const legata = !!(r.employee_id || r.mezzo_id || r.subappaltatore_id);
                         const voce = leggiPrezzi && !prezziComputo.isError && r.voce_computo_id ? prezziComputo.data?.get(r.voce_computo_id) : undefined;
@@ -622,7 +670,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                         const salvabile = puoSalvarePrezzo && modificabile && r.prezzo_a_mano && !!r.listino_voce_id && !r.appalto_tariffa_id && (r.prezzo_unitario ?? 0) > 0;
                         return (
                           <li key={r.chiave} data-senza-prezzo={mancante ? "true" : undefined}
-                            className={`flex flex-wrap items-center gap-2 px-2 py-0.5 ${mancante ? "border-l-2 border-amber-400 bg-amber-50/40" : ""}`}>
+                            className={`flex flex-wrap items-center gap-2 px-2 py-1 ${mancante ? "border-l-2 border-amber-400 bg-amber-50/40" : ""}`}>
                             <div className="min-w-[8rem] flex-1">
                               {legata
                                 ? <span className="block truncate text-sm">{r.descrizione}</span>
@@ -645,16 +693,17 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                             </div>
                             {campoNumero(r, "quantita", tr("Quantità"), "w-20")}
                             {legata || conVoce
-                              ? <span className="w-10 text-xs text-muted-foreground">{r.unita}</span>
-                              : <Input aria-label={tr("Unità")} className="h-7 w-12 text-xs" value={r.unita} disabled={!modificabile}
+                              ? <span className="w-[4.75rem] truncate text-xs text-muted-foreground" title={r.unita}>{r.unita}</span>
+                              : <Input aria-label={tr("Unità")} className="h-7 w-[4.75rem] px-1.5 text-xs" value={r.unita} disabled={!modificabile}
                                   onChange={(e) => aggiorna(r.chiave, { unita: e.target.value })} />}
+                            {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-24")}
+                            <span className="w-24 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
+                            <span className="flex items-center justify-end gap-1.5 max-md:ml-auto md:w-40">
                             {mostraStraord && (
                               <span className="flex items-center gap-1 text-[11px] text-muted-foreground">
                                 {campoNumero(r, "maggiorazione_pct", tr("Maggiorazione straordinario %"), "w-14")}{tr("% straord.")}
                               </span>
                             )}
-                            {campoNumero(r, "prezzo_unitario", tr("Prezzo"), "w-20")}
-                            <span className="w-20 text-right text-sm font-medium tabular-nums">{r.prezzo_unitario == null ? "—" : formatCurrency(importoRiga(r))}</span>
                             {modificabile && !occupato && r.prezzo_unitario != null && r.prezzo_unitario > 0 && (
                               <ScontoRigaRendiconto key={r.prezzo_unitario} prezzo={r.prezzo_unitario}
                                 applica={(n, pct) => aggiorna(r.chiave, {
@@ -670,6 +719,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                               <button type="button" aria-label={tr("Togli la riga")} className="text-muted-foreground hover:text-rose-600"
                                 onClick={() => setRighe((rs) => rs.filter((x) => x.chiave !== r.chiave))}><X className="h-4 w-4" /></button>
                             )}
+                            </span>
                             {modificabile && recuperabili.includes(r) && tariffa?.prezzo != null && (
                               <Button type="button" size="sm" variant="outline" onClick={() => aggiorna(r.chiave, {
                                 listino_voce_id: tariffa.listino_voce_id, appalto_tariffa_id: tariffa.appalto_tariffa_id ?? null,
@@ -793,11 +843,12 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                         );
                       })}
                     </ul>
+                    </div>
                   )}
                   {modificabile && (
                     <div className="flex flex-wrap items-center gap-2">
                       {c.valore === "manodopera" && (
-                        <OfficeSelect disabled={inCaricamento} value="" label={tr("Aggiungi persona")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground"
+                        <OfficeSelect disabled={inCaricamento} value="" label={tr("Aggiungi persona")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground max-sm:basis-full"
                           placeholder={inCaricamento ? tr("Carico le tariffe…") : tr("+ Aggiungi persona…")} onValueChange={(v) => { if (v) aggiungiPersona(v); }}
                           options={employees.map((e) => ({ value: e.id, label: e.label }))} />
                       )}
@@ -807,14 +858,15 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                         </Button>
                       )}
                       {c.valore === "manodopera" && (ditte.data ?? []).length > 0 && (
-                        <OfficeSelect value="" label={tr("Aggiungi ditta")} className="h-8 min-w-[10rem] flex-1 text-muted-foreground"
+                        <OfficeSelect value="" label={tr("Aggiungi ditta")} className="h-8 min-w-[10rem] flex-1 text-muted-foreground max-sm:basis-full"
                           placeholder={tr("+ Aggiungi ditta…")} onValueChange={(v) => { if (v) aggiungiDitta(v); }}
                           options={(ditte.data ?? []).map((d) => ({ value: d.id, label: d.nome, group: d.qui ? tr("Su questo cantiere") : tr("Altre ditte") }))} />
                       )}
                       {c.valore === "mezzo" && (
-                        <OfficeSelect value="" label={tr("Aggiungi mezzo")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground"
-                          placeholder={tr("+ Aggiungi mezzo…")} onValueChange={(v) => { if (v) aggiungiMezzo(v); }}
-                          options={mezzi.map((m) => ({ value: m.id, label: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}` }))} />
+                        <OfficeSelect value="" label={tr("Aggiungi mezzo")} className="h-8 min-w-[12rem] flex-1 text-muted-foreground max-sm:basis-full"
+                          placeholder={tr("+ Aggiungi mezzo o attrezzatura…")} onValueChange={(v) => { if (v) aggiungiMezzo(v); }}
+                          options={[...mezzi].sort((a, b) => Number(a.tipo === "attrezzatura") - Number(b.tipo === "attrezzatura"))
+                            .map((m) => ({ value: m.id, label: `${m.nome}${m.targa ? ` · ${m.targa}` : ""}`, group: m.tipo === "attrezzatura" ? tr("Attrezzature") : tr("Mezzi") }))} />
                       )}
                       {c.valore === "trasporto" && (
                         <Button type="button" variant="outline" size="sm" className="h-8" onClick={aggiungiViaggio}>
@@ -827,7 +879,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                           <Plus className="mr-1 h-3.5 w-3.5" />{tr("Aggiungi")}
                         </Button>
                       )}
-                      <Button type="button" variant="outline" size="sm" className="h-8"
+                      <Button type="button" variant="ghost" size="sm" className="h-8 text-muted-foreground"
                         onClick={() => { aggiungi({ categoria: c.valore }); setAggiungendo(null); }}>{tr("Riga libera, prezzo a mano")}</Button>
                     </div>
                   )}
@@ -844,50 +896,21 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
                 delle lavorazioni già pattuite nel computo. Scrive i movimenti dell'avanzamento, e da
                 lì nasce il SAL. Compare solo dove la commessa si misura sul computo. */}
             {sulComputo && (
-              <Blocco titolo={tr("Avanzamento del giorno")} destra={tr("dal computo")}>
+              <Blocco forte titolo={tr("Avanzamento del giorno")} destra={tr("dal computo")}>
                 <AvanzamentoDelGiorno orderId={orderId} documentoId={id} data={data} origine="rendiconto"
                   puoModificare={puoModificare} chiuso={stato !== "bozza"} />
               </Blocco>
             )}
 
-            <label className="grid gap-1 text-xs text-muted-foreground">{tr("Note (facoltative)")}
-              <Input aria-label={tr("Note")} maxLength={4000} className="text-foreground" value={note} disabled={!modificabile} onChange={(e) => setNote(e.target.value)} />
-            </label>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
-              <span className="text-xs text-amber-700">{senza > 0 ? tr("{n} senza prezzo", { n: senza }) : ""}</span>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                {/* La scelta vale per tutti i rendiconti della commessa: lo dice l'etichetta. */}
-                {iva?.inversione ? (
-                  <span className="text-xs text-muted-foreground">{tr("Inversione contabile: fattura senza IVA")}</span>
-                ) : (
-                  <OfficeSelect
-                    label={tr("IVA dei rendiconti di questa commessa")}
-                    className="h-7 w-[13rem] text-xs"
-                    value={iva?.iva_pct == null ? "" : `${iva.iva_compresa ? "c" : "a"}${iva.iva_pct}`}
-                    disabled={!puoModificare || cambiaIva.isPending}
-                    placeholder={tr("IVA esclusa")}
-                    onValueChange={(v) => cambiaIva.mutate(v === "-"
-                      ? { pct: null, compresa: false }
-                      : { pct: Number(v.slice(1)), compresa: v.startsWith("c") })}
-                    options={[
-                      { value: "-", label: tr("IVA esclusa (la mette la fattura)") },
-                      ...[22, 10, 4].map((p) => ({ value: `a${p}`, label: tr("+ IVA {pct}%", { pct: p }), group: tr("IVA aggiunta al totale") })),
-                      ...[22, 10, 4].map((p) => ({ value: `c${p}`, label: tr("IVA {pct}% compresa", { pct: p }), group: tr("Prezzi che la comprendono già") })),
-                    ]} />
-                )}
-                {conIva.iva > 0 && (
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {tr("Imponibile")} {formatCurrency(conIva.imponibile)} · {tr("IVA")} {formatCurrency(conIva.iva)}
-                  </span>
-                )}
-                <span className="font-semibold">{tr("Totale")} <span className="tabular-nums">{formatCurrency(conIva.totale)}</span></span>
-              </div>
             </div>
           </section>
         )}
-        {!lettura.isLoading && <DialogFooter className="gap-1.5 sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+        {!lettura.isLoading && <DialogFooter className="max-sm:!mx-0 max-sm:!mb-0 max-sm:!bottom-0 shrink-0 flex-wrap items-center gap-2 max-sm:justify-between max-sm:[&_button]:px-3 border-t bg-background px-4 py-3 max-md:sticky max-md:bottom-0 max-md:z-10 max-sm:flex-row sm:px-6">
+          <p className="mr-auto min-w-0 text-sm max-sm:!flex-none max-sm:w-full">
+            <span className="font-semibold">{tr("Totale")} <span className="tabular-nums">{formatCurrency(conIva.totale)}</span></span>
+            {senza > 0 && <span className="ml-3 text-[13px] font-medium text-orange-700 dark:text-orange-300">{tr("{n} senza prezzo", { n: senza })}</span>}
+          </p>
+          <div className="flex flex-wrap gap-1.5 max-sm:!flex-none max-sm:w-full">
             {/* Annullare un confermato vuol dire prima riportarlo in bozza: il database non lo butta via
                 con un comando solo, e qui non si finge il contrario. */}
             {puoModificare && id && stato === "bozza" && !salSigillato && (
@@ -908,7 +931,7 @@ export function RendicontoGiornalieroEditor({ orderId, rendicontoId, puoModifica
               <Button type="button" variant="outline" disabled={occupato} onClick={() => cambiaStato.mutate("riapri")}>{tr("Riporta in bozza")}</Button>
             )}
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex gap-1.5 max-sm:!flex-none max-sm:w-full max-sm:[&_button:last-child]:flex-1">
             <Button type="button" variant="ghost" onClick={onClose}>{tr("Chiudi")}</Button>
             {modificabile && (
               <>
