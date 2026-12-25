@@ -1,5 +1,5 @@
 import { Dato } from "@/components/shared/FasciaNumeri";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { EsportaMenu } from "@/components/controllo-gestione/ui/EsportaMenu";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -17,6 +17,7 @@ import {
 import { LavoriInCorsoCard } from "@/components/controllo-gestione/ui/LavoriInCorsoCard";
 import { CETable } from "@/components/controllo-gestione/ui/CETable";
 import { BEPChart } from "@/components/controllo-gestione/ui/BEPChart";
+import { Risposta, type DatiRisposta } from "@/components/controllo-gestione/ui/Risposta";
 import { KPIBox } from "@/components/controllo-gestione/ui/KPIBox";
 import { CESkeleton } from "@/components/controllo-gestione/skeletons/CESkeleton";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
@@ -39,12 +40,12 @@ import { PrintPreviewModal } from "@/components/shared/PrintPreviewModal";
 import { useAnagraficaAzienda } from "@/hooks/useAnagraficaAzienda";
 import { htmlContoEconomico } from "@/lib/contabilita/stampaBilancio";
 import { exportXlsx } from "@/lib/controlloGestione/exportXlsx";
-import { formatPct } from "@/lib/controlloGestione/formatCG";
+import { formatNumero, formatPct } from "@/lib/controlloGestione/formatCG";
 import { etichettaVoce, spiegazioneImposte } from "@/lib/controlloGestione/contoEconomico";
 import { useImposte } from "@/hooks/controlloGestione/useImposte";
 import { useMarginalitaCommesse } from "@/hooks/controlloGestione/useMarginalitaCommesse";
 import { useT, intlCampo, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
-import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_FORTE, StrisciaNumeri, TABELLA, ToggleGroup, ToggleGroupItem, FISSA, FISSA_FORTE, FISSA_TESTATA, RIGA_TOTALE } from "@/components/controllo-gestione/ui/stile";
+import { Button, Card, CardContent, CardHeader, CardTitle, RIGA_FORTE, StrisciaNumeri, TABELLA, FISSA, FISSA_FORTE, FISSA_TESTATA, RIGA_TOTALE } from "@/components/controllo-gestione/ui/stile";
 
 interface TabCERiclassificatoProps {
   anno: number;
@@ -52,7 +53,7 @@ interface TabCERiclassificatoProps {
   meseA: number;
 }
 
-type Vista = "consuntivo" | "mensile" | "confronto";
+type Vista = "consuntivo" | "mensile" | "confronto" | "bep";
 type QualityTone = "ok" | "warning" | "danger";
 
 interface QualityCheck {
@@ -74,7 +75,7 @@ const CODICI_COSTO = new Set([
   "03", "04", "05", "06", "07", "08", "09", "10", "11", "14", "15",
 ]);
 
-const VISTE: Vista[] = ["consuntivo", "mensile", "confronto"];
+const VISTE: Vista[] = ["consuntivo", "mensile", "confronto", "bep"];
 
 function parseVista(value: string | null): Vista {
   return VISTE.includes(value as Vista) ? (value as Vista) : "consuntivo";
@@ -108,7 +109,7 @@ const SPIEGAZIONI_MARGINI: Record<string, string> = {
 
 export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificatoProps) {
   const tr = useT();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const vista = parseVista(searchParams.get("ceView"));
   const [consuntivoDrill, setConsuntivoDrill] = useState<{
     mese: number | null;
@@ -127,17 +128,6 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
   // spiegazione — o, come prima del 09/11/2026, il valore delle commesse
   // spacciato per ricavo.
   const provenienza = useRicaviProvenienza(anno, meseDa, meseA, dettagli);
-
-  const handleVistaChange = (value: string) => {
-    if (!value || !VISTE.includes(value as Vista)) return;
-    const next = new URLSearchParams(searchParams);
-    if (value === "consuntivo") {
-      next.delete("ceView");
-    } else {
-      next.set("ceView", value);
-    }
-    setSearchParams(next);
-  };
 
   const allZero = useMemo(() => {
     if (!ce.data) return false;
@@ -180,30 +170,12 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
     });
   };
 
-  const ViewSwitcher = (
-    <ToggleGroup
-      type="single"
-      value={vista}
-      onValueChange={handleVistaChange}
-      className="justify-start overflow-x-auto"
-    >
-      <ToggleGroupItem value="consuntivo" variant="outline" size="sm">
-        {tr("Consuntivo")}
-      </ToggleGroupItem>
-      <ToggleGroupItem value="mensile" variant="outline" size="sm">
-        {tr("Mensile")}
-      </ToggleGroupItem>
-      <ToggleGroupItem value="confronto" variant="outline" size="sm">
-        {tr("Confronto")}
-      </ToggleGroupItem>
-    </ToggleGroup>
-  );
+  if (vista === "bep") return <PareggioView anno={anno} />;
 
   if (vista === "consuntivo") {
     if (ce.isLoading) {
       return (
         <div className="space-y-4">
-          {ViewSwitcher}
           <p role="status" className="text-sm text-muted-foreground">{tr("Conto economico")} · {anno} · {tr("Aggiornamento in corso")}</p>
           <CESkeleton />
         </div>
@@ -212,12 +184,11 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
     if (ce.isError) {
       return (
         <div className="space-y-4">
-          {ViewSwitcher}
           <ErrorBlock onRetry={() => ce.refetch()} />
         </div>
       );
     }
-    if (!ce.data) return <div className="space-y-4">{ViewSwitcher}</div>;
+    if (!ce.data) return null;
 
     if (allZero) {
       // Tutto a zero perché non ci sono fatture, non perché manchi la prima
@@ -225,7 +196,6 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
       if (serveAvvisoRicavi(provenienza.data)) {
         return (
           <div className="space-y-4">
-            {ViewSwitcher}
             <AvvisoRicaviCommesse
               provenienza={provenienza.data}
               periodoLabel={periodoLabel}
@@ -236,7 +206,6 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
       }
       return (
         <div className="space-y-4">
-          {ViewSwitcher}
           <EmptyState
             title={tr("Nessun dato di conto economico")}
             description={tr("Per il periodo selezionato ({anno}) non ci sono movimenti registrati. Inserisci le scritture in Prima Nota per popolare il CE riclassificato.", { anno: String(anno ?? "") })}
@@ -300,9 +269,9 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
             soloPdf
           />
         )}
-        <div className="flex items-center justify-between">
-          {ViewSwitcher}
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Risposta {...rispostaUtile({ tr, anno, utile, pil, chiuso: anno < new Date().getFullYear(), parziale: periodoLabel !== "Anno completo", daRegistrare: !!datiControlli.daRegistrare })} />
+          <div className="ml-auto flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setStampaCE(htmlCE())}>
             <Printer className="h-4 w-4" />{tr("Stampa")}
           </Button>
@@ -365,18 +334,43 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
           utile={utile}
           ebitdaPctPil={ebitdaPctPil}
           qualityChecks={controlliSchermo}
+          altri={<>
+            <KPIBox
+              label={tr("EBIT (risultato operativo)")}
+              value={formatCurrency(ebit)}
+              sub={ebitPctPil != null ? tr("{valore} dei ricavi", { valore: formatPct(ebitPctPil) }) : tr("% n.d.: nessun ricavo")}
+              spiegazione={tr(SPIEGAZIONI_MARGINI.F)}
+            />
+            <KPIBox
+              label={tr("Leva operativa")}
+              spiegazione={tr("Quanto si muove l'utile operativo quando si muovono i ricavi: più costi fissi hai, più è alta.")}
+              value={dol !== null ? `×${dol.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}` : "—"}
+              sub={dol !== null ? tr("ricavi −10% → EBIT −{valore}%", { valore: Math.round(dol * 10) }) : tr("n.d. con EBIT a zero o negativo")}
+            />
+            <KPIBox
+              label={tr("Punto di pareggio")}
+              spiegazione={tr("Il giorno in cui i ricavi dell'anno coprono tutti i costi fissi: da lì in avanti ogni vendita porta utile.")}
+              value={bep.isLoading ? "…" : bep.data?.bep_data ? formatDate(bep.data.bep_data) : bep.data ? tr("Non raggiunto") : "—"}
+              sub={<Link className="underline underline-offset-2" to={`/azienda/controllo-gestione/ce?anno=${anno}&ceView=bep`}>
+                {bep.data?.gia_raggiunto ? tr("Già raggiunto") : bep.data?.giorni_residui != null ? tr("Mancano {n} giorni", { n: bep.data.giorni_residui }) : tr("Vedi il pareggio")}
+              </Link>}
+            />
+            {costiNonClassificati > 0 && (
+              <KPIBox
+                label={tr("Costi da classificare")}
+                value={formatCurrency(costiNonClassificati)}
+                sub={<Link className="underline underline-offset-2" to="/azienda/controllo-gestione/configurazione">{tr("Assegnali a una voce")}</Link>}
+                spiegazione={tr(SPIEGAZIONI_MARGINI["08b"])}
+              />
+            )}
+          </>}
         />
-        {/* La voce 02 si capisce col lavoro in corso dietro: a portata, ma chiuso. */}
-        <details className="rounded-xl border bg-card p-3 text-sm">
-          <summary className="cursor-pointer font-medium">{tr("Lavori in corso (voce 02)")}</summary>
-          <div className="mt-3"><LavoriInCorsoCard anno={anno} /></div>
-        </details>
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           <Card className="lg:col-span-2">
             <CardHeader>
-              <CardTitle>{tr("Conto Economico Riclassificato")}</CardTitle>
+              <CardTitle>{tr("Dai ricavi all'utile, voce per voce")}</CardTitle>
               {!canDrillConsuntivo && (
-                <p className="text-xs text-muted-foreground">{tr("Le fonti di ogni voce: vista Mensile.")}</p>
+                <p className="text-xs text-muted-foreground">{tr("Per vedere le fatture e i costi dietro un numero apri «Mese per mese».")}</p>
               )}
             </CardHeader>
             <CardContent>
@@ -397,62 +391,13 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
             </CardContent>
           </Card>
 
-          <div className="space-y-3 self-start lg:sticky lg:top-4 lg:col-span-1">
-            {/* Ricavi, EBITDA e utile stanno nella sintesi in alto: qui solo
-                quello che la sintesi non dice. */}
-            <KPIBox
-              label={tr("EBIT (risultato operativo)")}
-              value={formatCurrency(ebit)}
-              sub={ebitPctPil != null ? tr("{valore} dei ricavi", { valore: formatPct(ebitPctPil) }) : tr("% n.d.: nessun ricavo")}
-              tone="neutral"
-              spiegazione={tr(SPIEGAZIONI_MARGINI.F)}
-            />
-            <KPIBox
-              label={tr("Leva operativa")}
-              spiegazione={tr("Quanto si muove l'utile operativo quando si muovono i ricavi: più costi fissi hai, più è alta.")}
-              value={dol !== null ? `×${dol.toLocaleString(intlCampo(), { maximumFractionDigits: 1 })}` : "—"}
-              sub={dol !== null ? tr("ricavi −10% → EBIT −{valore}%", { valore: Math.round(dol * 10) }) : tr("n.d. con EBIT a zero o negativo")}
-              tone="blue"
-            />
-            <KPIBox
-              label={tr("Punto di pareggio")}
-              spiegazione={tr("Il giorno in cui i ricavi dell'anno coprono tutti i costi fissi: da lì in avanti ogni vendita porta utile.")}
-              value={
-                bep.isLoading
-                  ? "…"
-                  : bep.data?.bep_data
-                    ? formatDate(bep.data.bep_data)
-                    : tr("Non raggiunto")
-              }
-              sub={
-                bep.data?.gia_raggiunto
-                  ? tr("Già raggiunto: i costi fissi dell'anno sono coperti")
-                  : bep.data?.giorni_residui != null
-                    ? tr("Mancano {n} giorni", { n: bep.data.giorni_residui })
-                    : undefined
-              }
-              tone={bep.data?.gia_raggiunto ? "green" : "neutral"}
-            />
-            {costiNonClassificati > 0 && (
-              <KPIBox
-                label={tr("Costi da classificare")}
-                value={formatCurrency(costiNonClassificati)}
-                sub={<Link className="underline underline-offset-2" to="/azienda/controllo-gestione/configurazione">{tr("Assegnali a una voce")}</Link>}
-                tone="neutral"
-                spiegazione={tr(SPIEGAZIONI_MARGINI["08b"])}
-              />
-            )}
-          </div>
-
-          <Card className="lg:col-span-3">
-            <CardHeader>
-              <CardTitle>{tr("Ricavi e costi progressivi: quando si va in utile")}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <BEPChart anno={anno} />
-            </CardContent>
-          </Card>
+          <DoveVannoIRicavi voci={ce.data.voci} />
         </div>
+        {/* La voce 02 si capisce col lavoro in corso dietro: a portata, ma chiuso. */}
+        <details className="rounded-xl border bg-card p-3 text-sm">
+          <summary className="cursor-pointer font-medium">{tr("Lavori in corso (voce 02)")}</summary>
+          <div className="mt-3"><LavoriInCorsoCard anno={anno} /></div>
+        </details>
         <DettaglioVoceMeseSheet
           open={consuntivoDrill !== null}
           onOpenChange={(open) => {
@@ -470,7 +415,6 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
   if (vista === "mensile") {
     return (
       <div className="space-y-4">
-        {ViewSwitcher}
         <CEMensileView anno={anno} />
       </div>
     );
@@ -478,8 +422,97 @@ export function TabCERiclassificato({ anno, meseDa, meseA }: TabCERiclassificato
 
   return (
     <div className="space-y-4">
-      {ViewSwitcher}
       <CEConfrontoView anno={anno} periodoLabel={periodoLabel} />
+    </div>
+  );
+}
+
+type Traduttore = (testo: string, valori?: Record<string, string | number>) => string;
+
+/** «Sto guadagnando?» in una frase. Con fatture ancora da registrare l'utile è solo una stima: lo si dice. */
+function rispostaUtile({ tr, anno, utile, pil, chiuso, parziale, daRegistrare }: {
+  tr: Traduttore; anno: number; utile: number; pil: number; chiuso: boolean; parziale: boolean; daRegistrare: boolean;
+}): DatiRisposta {
+  const importo = formatCurrency(Math.abs(utile));
+  return {
+    tono: utile < 0 ? "male" : daRegistrare ? "attenzione" : "bene",
+    frase: parziale
+      ? utile >= 0 ? tr("Sì: nel periodo l'utile è di {importo}.", { importo }) : tr("No: nel periodo c'è una perdita di {importo}.", { importo })
+      : chiuso
+        ? utile >= 0 ? tr("Sì: nel {anno} l'utile è di {importo}.", { anno, importo }) : tr("No: il {anno} è in perdita di {importo}.", { anno, importo })
+        : utile >= 0 ? tr("Sì: per il {anno} l'utile previsto è di {importo}.", { anno, importo }) : tr("No: per il {anno} è prevista una perdita di {importo}.", { anno, importo }),
+    perche: pil > 0
+      ? utile >= 0 ? tr("Ogni 100 € di ricavi te ne restano {n}, tolti tutti i costi e le tasse stimate.", { n: formatNumero((utile / pil) * 100, 0) }) : tr("Ogni 100 € di ricavi ne perdi {n}.", { n: formatNumero((-utile / pil) * 100, 0) })
+      : tr("Ci sono costi ma ancora nessun ricavo."),
+  };
+}
+
+/** Il grafico della vista «Anno»: su 100 € di ricavi, quanto va a ogni costo e quanto resta. Stesse voci della tabella. */
+function DoveVannoIRicavi({ voci }: { voci: VoceCE[] }) {
+  const t = useT();
+  const pil = findVoce(voci, "A");
+  if (pil <= 0) return null;
+  const costi = voci.filter((v) => (CODICI_COSTO.has(v.codice) || v.codice === "08b") && Number(v.valore) > 0)
+    .sort((a, b) => b.valore - a.valore);
+  const utile = findVoce(voci, "L");
+  const righe = [
+    ...costi.map((v) => ({ nome: etichettaVoce(v.codice, v.label), valore: Number(v.valore), utile: false })),
+    { nome: utile >= 0 ? t("Quello che ti resta (utile)") : t("Quello che perdi"), valore: utile, utile: true },
+  ];
+  return (
+    <Card className="self-start lg:sticky lg:top-4">
+      <CardHeader><CardTitle>{t("Dove vanno 100 € di ricavi")}</CardTitle></CardHeader>
+      <CardContent>
+        <ul className="space-y-3">
+          {righe.map((r) => {
+            const quota = (r.valore / pil) * 100;
+            return (
+              <li key={r.nome} className={cn("text-[13px]", r.utile && "border-t pt-3 font-semibold")}>
+                <p className="flex justify-between gap-3"><span className="min-w-0">{r.nome}</span><span className="shrink-0 tabular-nums" title={formatCurrency(r.valore)}>{formatNumero(quota, 1)} €</span></p>
+                <span className="mt-1 block h-2 overflow-hidden rounded-full border bg-muted" aria-hidden="true">
+                  <span className={cn("block h-full", !r.utile ? "bg-primary" : r.valore >= 0 ? "bg-emerald-600" : "bg-red-600")} style={{ width: `${Math.min(Math.abs(quota), 100)}%` }} />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** «Quanto devo fatturare?»: la soglia, a che punto sei e il giorno in cui l'hai passata. */
+function PareggioView({ anno }: { anno: number }) {
+  const t = useT();
+  const q = useBEP(anno);
+  const d = q.data;
+  const soglia = d?.bep_fatturato_minimo ?? null;
+  const manca = d && soglia != null ? soglia - d.ricavi_consuntivi : null;
+  return (
+    <div className="space-y-4">
+      {q.isLoading ? <Skeleton className="h-24 w-full rounded-xl" /> : q.isError ? <ErrorBlock onRetry={() => void q.refetch()} /> : d && (
+        <>
+          <Risposta
+            tono={soglia == null || soglia === 0 ? "manca" : d.gia_raggiunto ? "bene" : "attenzione"}
+            frase={soglia == null || soglia === 0 ? t("Non si può calcolare: mancano ricavi o costi dell'anno.")
+              : d.gia_raggiunto ? t("Per coprire i costi del {anno} servivano {importo}: li hai già fatturati.", { anno, importo: formatCurrency(soglia) })
+              : t("Per coprire i costi del {anno} devi fatturare {importo}.", { anno, importo: formatCurrency(soglia) })}
+            perche={!d.gia_raggiunto && manca != null && manca > 0 ? t("Te ne mancano {importo}.", { importo: formatCurrency(manca) }) : undefined}
+          />
+          <StrisciaNumeri>
+            <KPIBox label={t("Fatturato per andare in pari")} value={soglia == null ? "—" : formatCurrency(soglia)} />
+            <KPIBox label={t("Ricavi")} value={formatCurrency(d.ricavi_consuntivi)} sub={t("Fatturato {anno}, IVA esclusa", { anno })} />
+            <KPIBox label={t("Costi fissi")} value={formatCurrency(d.costi_fissi)} sub={t("Li paghi anche se non lavori")} />
+            <KPIBox label={t("Costi variabili")} value={formatCurrency(d.costi_variabili)} sub={t("Crescono con i lavori")} />
+            <KPIBox label={t("Punto di pareggio")} value={d.bep_data ? formatDate(d.bep_data) : t("Non raggiunto")}
+              sub={d.gia_raggiunto ? undefined : d.giorni_residui != null ? t("Mancano {n} giorni", { n: d.giorni_residui }) : undefined} />
+          </StrisciaNumeri>
+        </>
+      )}
+      <Card>
+        <CardHeader><CardTitle>{t("Ricavi e costi progressivi: quando si va in utile")}</CardTitle></CardHeader>
+        <CardContent><BEPChart anno={anno} /></CardContent>
+      </Card>
     </div>
   );
 }
@@ -492,6 +525,7 @@ function CEExecutiveSummary({
   utile,
   ebitdaPctPil,
   qualityChecks,
+  altri,
 }: {
   periodoLabel: string;
   notaAnnoInCorso: boolean;
@@ -500,14 +534,14 @@ function CEExecutiveSummary({
   utile: number;
   ebitdaPctPil: number | null;
   qualityChecks: QualityCheck[];
+  altri?: ReactNode;
 }) {
   const t = useT();
   const daControllare = qualityChecks.filter((c) => c.tone !== "ok");
   // Le fatture ricevute non registrate cambiano l'utile: si vedono subito, non nel riquadro chiuso.
   const inEvidenza = daControllare.filter((c) => c.id === "da-registrare" || c.id === "senza-imponibile");
   return (
-    <Card>
-      <CardContent className="space-y-3 p-4">
+      <section className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm text-muted-foreground">
             {t(periodoLabel)} {t("· IVA esclusa")}{notaAnnoInCorso ? ` ${t("· costi programmati fino a dicembre compresi")}` : ""}
@@ -526,16 +560,17 @@ function CEExecutiveSummary({
         </div>
         <StrisciaNumeri>
           <MiniMetric label={t("Ricavi")} value={formatCurrency(ricavi)} />
-          <MiniMetric label="EBITDA" value={formatCurrency(ebitda)} />
+          <MiniMetric label={t("Margine operativo (EBITDA)")} value={formatCurrency(ebitda)} />
           <MiniMetric
             label={t("Margine EBITDA")}
             value={ebitdaPctPil == null ? "n.d." : formatPct(ebitdaPctPil)}
             title={ebitdaPctPil == null ? t("Non disponibile: nel periodo non ci sono ricavi.") : t("EBITDA diviso valore della produzione.")}
           />
           <MiniMetric label={t("Utile")} value={formatCurrency(utile)} />
+          {altri}
         </StrisciaNumeri>
         {inEvidenza.map((c) => (
-          <p key={c.id} role="status" className="text-xs text-amber-700 dark:text-amber-300">
+          <p key={c.id} role="status" className="text-xs text-orange-700 dark:text-orange-300">
             <span className="font-medium">{c.label}.</span> {c.description}{" "}
             {c.href && <Link to={c.href} className="font-medium underline underline-offset-2">{c.cta}</Link>}
           </p>
@@ -558,8 +593,7 @@ function CEExecutiveSummary({
             </ul>
           </details>
         )}
-      </CardContent>
-    </Card>
+      </section>
   );
 }
 

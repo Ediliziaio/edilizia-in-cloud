@@ -13538,5 +13538,16 @@ const dizionario: Dizionario = {
   "{valore} {unita} sono {metri} metri: controlla la misura.": "{valore} {unita} son {metri} metros: revisá la medida.",
   "Dal preventivo al saldo, in un posto solo": "Del presupuesto al pago final, en un solo lugar",
   "Crea la tua azienda gratis": "Creá tu empresa gratis",
+  "Comincia dai ricavi che ti aspetti, poi aggiungi i costi voce per voce con la matita.": "Empezá por los ingresos que esperás y después agregá los costos partida por partida con el lápiz.",
+  "Inserisci i ricavi previsti": "Ingresá los ingresos previstos",
+  "Per vedere le fatture e i costi dietro un numero apri «Mese per mese».": "Para ver las facturas y los costos detrás de un número, abrí «Mes a mes».",
+  "Inseriscilo in Tesoreria": "Ingresalo en Tesorería",
+  "Premi «Riprova indicatori» qui sotto.": "Tocá «Reintentar indicadores» acá abajo.",
+  "Chiedi ai tuoi numeri": "Preguntales a tus números",
+  "Non risultano mutui: se ne hai, aggiungili qui sotto.": "No figuran préstamos: si tenés, agregalos acá abajo.",
+  "È una stima: cambia lo scenario per vedere come varia.": "Es una estimación: cambiá de escenario para ver cómo varía.",
+  "Se ti sembra troppo, controlla i costi unitari degli articoli.": "Si te parece demasiado, revisá los costos unitarios de los artículos.",
+  "Quello che hai": "Lo que tenés",
+  "Quello che perdi": "Lo que perdés",
 };
 export default dizionario;

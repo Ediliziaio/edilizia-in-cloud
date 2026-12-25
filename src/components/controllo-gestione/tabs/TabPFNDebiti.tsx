@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet";
+import { Risposta } from "@/components/controllo-gestione/ui/Risposta";
 import { ErrorBlock } from "@/components/controllo-gestione/ui/ErrorBlock";
 import { EmptyState } from "@/components/controllo-gestione/ui/EmptyState";
 import {
@@ -80,6 +81,10 @@ function PFNSection({ anno }: { anno: number }) {
   const saldoContabile = componenti.banche_positive - componenti.banche_negative;
 
   return (
+    <>
+    <Risposta tono={pfn > 0 ? "attenzione" : "bene"}
+      frase={pfn > 0 ? t("Tra banche e mutui devi {importo} in più dei soldi che hai.", { importo: formatCurrency(pfn) }) : t("Hai {importo} in più di quanto devi a banche e mutui.", { importo: formatCurrency(-pfn) })}
+      perche={indebitamento === 0 ? t("Non risultano mutui: se ne hai, aggiungili qui sotto.") : undefined} />
     <Card>
       <CardHeader>
         <div className="flex items-start justify-between gap-2">
@@ -143,6 +148,7 @@ function PFNSection({ anno }: { anno: number }) {
         )}
       </CardContent>
     </Card>
+    </>
   );
 }
 
@@ -220,7 +226,7 @@ function LoansSection() {
     <Card>
       <CardHeader className="flex flex-row items-start justify-between space-y-0">
         <div>
-          <CardTitle>{t("Mutui & Finanziamenti MLT")}</CardTitle>
+          <CardTitle>{t("Mutui e finanziamenti")}</CardTitle>
           <p className="text-xs text-muted-foreground">{t("Capitale ancora da restituire e rata di ogni finanziamento.")}</p>
         </div>
         <Button size="sm" onClick={handleNew} className="shrink-0">

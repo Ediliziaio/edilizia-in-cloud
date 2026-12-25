@@ -42,7 +42,7 @@ export function AvvisoRicaviCommesse({
     <Card>
       <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex gap-3">
-          <FileText className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <FileText className="mt-0.5 h-5 w-5 shrink-0 text-orange-600 dark:text-orange-400" />
           <div className="space-y-1 text-sm">
             <p className="font-medium">{t("Nessuna fattura emessa nel periodo {periodo}: senza fatture i ricavi non si possono calcolare.", { periodo: String(periodo ?? "") })}</p>
             <p className="text-muted-foreground">

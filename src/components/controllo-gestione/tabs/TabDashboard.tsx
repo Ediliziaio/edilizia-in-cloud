@@ -35,6 +35,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useGraficiRicordati } from "@/hooks/useGraficiRicordati";
 import { BottoneGrafici } from "@/components/shared/BottoneGrafici";
 import { useT, sostituisci } from "@/lib/campo/lingua/LinguaCampo";
+import { RispostaGrande, type DatiRisposta } from "@/components/controllo-gestione/ui/Risposta";
 import { Button, Card, CardContent, CardHeader, CardTitle, StrisciaNumeri } from "@/components/controllo-gestione/ui/stile";
 // Nei testi il mese per intero: «la cassa di ottobre», non «di Ott».
 const MESI_INTERI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
@@ -102,7 +103,7 @@ const ACTION_PRIORITY_ORDER: Record<ActionPriority, number> = {
 
 const ACTION_PRIORITY_STYLES: Record<ActionPriority, string> = {
   alta: "text-red-700 dark:text-red-400",
-  media: "text-amber-700 dark:text-amber-400",
+  media: "text-orange-700 dark:text-orange-400",
   bassa: "text-muted-foreground",
 };
 
@@ -531,6 +532,60 @@ export function TabDashboard({ anno }: Props) {
     ? ((cf.data.meta.saldo_chiusura - cf.data.meta.saldo_apertura) / Math.abs(cf.data.meta.saldo_apertura)) * 100
     : null;
 
+  // Le tre risposte in testa: solo dati già letti qui sopra, nessuna lettura in più.
+  const conto = "/azienda/controllo-gestione/ce", cassa = "/azienda/controllo-gestione/cash-flow", cantieri = "/azienda/controllo-gestione/commesse";
+  const guadagno: DatiRisposta | null = !ce.data ? null
+    : ricavi === 0 && utile === 0
+      ? { tono: "manca", frase: t("Nel {anno} non ci sono ancora ricavi né costi.", { anno }), perche: t("Registra le fatture e qui trovi quanto guadagni."), to: "/azienda/documenti", cta: t("Vai alle fatture") }
+      : {
+          // Con dati ancora da riconciliare l'utile è una stima: niente segno verde, come nel Conto economico.
+          tono: utile < 0 ? "male" : rt.data && rt.data.attendibile !== true ? "attenzione" : "bene",
+          frase: annoChiuso
+            ? utile >= 0 ? t("Sì: nel {anno} l'utile è di {importo}.", { anno, importo: formatEuroRiquadro(utile) }) : t("No: il {anno} è in perdita di {importo}.", { anno, importo: formatEuroRiquadro(-utile) })
+            : utile >= 0 ? t("Sì: per il {anno} l'utile previsto è di {importo}.", { anno, importo: formatEuroRiquadro(utile) }) : t("No: per il {anno} è prevista una perdita di {importo}.", { anno, importo: formatEuroRiquadro(-utile) }),
+          perche: pil > 0
+            ? utile >= 0 ? t("Ogni 100 € di ricavi te ne restano {n}, tolti tutti i costi e le tasse stimate.", { n: formatNumero((utile / pil) * 100, 0) }) : t("Ogni 100 € di ricavi ne perdi {n}.", { n: formatNumero((-utile / pil) * 100, 0) })
+            : t("Ci sono costi ma ancora nessun ricavo."),
+          to: isMobile ? undefined : conto, cta: t("Vedi da cosa dipende"),
+        };
+  const soldi: DatiRisposta | null = annoChiuso
+    ? { tono: "manca", frase: t("La previsione di cassa vale solo da oggi in avanti."), perche: t("Per il {anno} trovi i movimenti già registrati.", { anno }), to: cassa, cta: t("Vedi la cassa") }
+    : cf.isError && !cf.data ? { tono: "manca", frase: t("La cassa non è stata letta."), perche: t("Premi «Riprova indicatori» qui sotto.") }
+    : !cf.data ? null
+    : {
+        tono: cf.data.meta.saldo_apertura < 0 || worstCashMonth?.sotto_zero ? "male" : cassaParziale ? "attenzione" : "bene",
+        frase: cf.data.meta.saldo_apertura < 0
+          ? t("No: oggi i conti sono sotto di {importo}.", { importo: formatEuroRiquadro(-cf.data.meta.saldo_apertura) })
+          : worstCashMonth?.sotto_zero
+            ? t("Oggi hai {importo}, ma a fine {mese} vai sotto di {sotto}.", { importo: formatEuroRiquadro(cf.data.meta.saldo_apertura), mese: t(MESI_INTERI[worstCashMonth.mese - 1]), sotto: formatEuroRiquadro(-worstCashMonth.saldo_fine) })
+            : t("Sì: oggi hai {importo} sui conti.", { importo: formatEuroRiquadro(cf.data.meta.saldo_apertura) }),
+        perche: [
+          t("A fine anno ne prevedi {importo}.", { importo: formatEuroRiquadro(cf.data.meta.saldo_chiusura) }),
+          cassaParziale ? t("Il numero è parziale: alcune fonti non sono state lette.") : "",
+        ].filter(Boolean).join(" "),
+        to: cassa, cta: t("Vedi entrate e uscite"),
+      };
+  const righeCantieri = com.data?.righe ?? [];
+  const peggiori = righeCantieri.filter((r) => r.margine_atteso != null && r.margine_atteso < 0)
+    .sort((a, b) => (a.margine_atteso ?? 0) - (b.margine_atteso ?? 0));
+  const nonValutabili = righeCantieri.filter((r) => r.semaforo === "grigio").length;
+  const inPerdita = com.data?.kpi.n_in_perdita ?? 0;
+  const lavori: DatiRisposta | null = com.isError && !com.data ? { tono: "manca", frase: t("I cantieri non sono stati letti."), perche: t("Premi «Riprova indicatori» qui sotto.") }
+    : !com.data ? null
+    : righeCantieri.length === 0 ? { tono: "manca", frase: t("Nel {anno} non c'è ancora nessuna commessa.", { anno }), to: "/azienda/ordini", cta: t("Vai alle commesse") }
+    : {
+        tono: inPerdita > 0 ? "male" : nonValutabili === righeCantieri.length ? "manca" : "bene",
+        frase: inPerdita > 0
+          ? inPerdita === 1 ? t("Un cantiere su {tot} finirà in perdita, di questo passo.", { tot: righeCantieri.length }) : t("{n} cantieri su {tot} finiranno in perdita, di questo passo.", { n: inPerdita, tot: righeCantieri.length })
+          : nonValutabili === righeCantieri.length ? t("Non si può ancora dire: mancano i costi o i lavori sono appena iniziati.")
+          : t("Nessuno: non ci sono cantieri previsti in perdita."),
+        perche: [
+          peggiori[0] ? t("Il peggiore è {nome}: {importo}.", { nome: peggiori[0].description || peggiori[0].order_code || "—", importo: formatEuroRiquadro(peggiori[0].margine_atteso ?? 0) }) : "",
+          nonValutabili > 0 && nonValutabili < righeCantieri.length ? (nonValutabili === 1 ? t("Uno non si può ancora valutare.") : t("Altri {n} non si possono ancora valutare.", { n: nonValutabili })) : "",
+        ].filter(Boolean).join(" "),
+        to: inPerdita > 0 ? `${cantieri}?ordina=perdita` : cantieri, cta: t("Vedi i cantieri"),
+      };
+
   // I riquadri della parte bassa, messi in fila in un modo al telefono e in un altro da tablet.
   const cardCassa = (
     <Comparsa indice={6} className="min-w-0">
@@ -541,7 +596,7 @@ export function TabDashboard({ anno }: Props) {
           {t("Cassa prevista da oggi a fine {anno}", { anno })}
         </CardTitle>
         <Link to="/azienda/controllo-gestione/cash-flow" className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline">
-          {t("Cash flow →")}
+          {t("Cassa →")}
         </Link>
       </CardHeader>
       <CardContent>
@@ -628,7 +683,7 @@ export function TabDashboard({ anno }: Props) {
       <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-4 pb-3">
         <CardTitle className="flex items-center gap-2 text-sm">
           <IconaTitolo><AlertTriangle className="h-3.5 w-3.5" /></IconaTitolo>
-          {t("Alert e segnalazioni")}
+          {t("Da guardare adesso")}
         </CardTitle>
         <Badge variant="outline" className="shrink-0 tabular-nums">{alerts.filter((a) => a.severity !== "verde").length}</Badge>
       </CardHeader>
@@ -645,7 +700,7 @@ export function TabDashboard({ anno }: Props) {
                 className={cn(
                   "mt-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full",
                   a.severity === "rosso"  && "bg-red-600",
-                  a.severity === "giallo" && "bg-amber-500",
+                  a.severity === "giallo" && "bg-orange-500",
                   a.severity === "verde"  && "bg-emerald-500",
                 )}
               />
@@ -653,7 +708,7 @@ export function TabDashboard({ anno }: Props) {
                 <p>{a.testo}</p>
                 {a.href && (!isMobile || /cash-flow|commesse/.test(a.href)) && (
                   <Link to={a.href} className="mt-0.5 inline-block shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline sm:mt-0">
-                    {t("Approfondisci →")}
+                    {t("Vedi →")}
                   </Link>
                 )}
               </div>
@@ -665,13 +720,37 @@ export function TabDashboard({ anno }: Props) {
     </Comparsa>
   );
 
+  const cardPeggiori = peggiori.length > 0 && (
+    <Card className={CARD_CG}>
+      <CardHeader className="flex-row items-center justify-between gap-2 space-y-0 p-4 pb-2">
+        <CardTitle>{t("I cantieri che perdono di più")}</CardTitle>
+        <Link to={`${cantieri}?ordina=perdita`} className="shrink-0 text-xs font-medium text-primary underline-offset-2 hover:underline">{t("Vedi tutti →")}</Link>
+      </CardHeader>
+      <CardContent className="pb-2">
+        <ul className="divide-y">
+          {peggiori.slice(0, 5).map((r) => (
+            <li key={r.id}>
+              <Link to={`/azienda/ordini/${r.id}`} className="flex items-center gap-3 py-2 text-[13px] hover:underline">
+                <span className="min-w-0 flex-1 truncate" title={r.description ?? undefined}><span className="mr-1.5 text-xs text-muted-foreground">{r.order_code}</span>{r.description}</span>
+                <span className="w-40 shrink-0 truncate text-muted-foreground max-lg:hidden">{r.cliente ?? "—"}</span>
+                <span className="w-24 shrink-0 text-right font-semibold tabular-nums text-red-700 dark:text-red-400">{formatEuroRiquadro(r.margine_atteso ?? 0)}</span>
+                <span className="w-14 shrink-0 text-right tabular-nums text-muted-foreground">{r.margine_atteso_perc != null ? formatPct(r.margine_atteso_perc, 0) : "—"}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <p className="border-t py-2 text-[11px] text-muted-foreground">{t("Stima a fine lavori: contratto meno costi, se si continua a spendere come finora.")}</p>
+      </CardContent>
+    </Card>
+  );
   const regia = (parte: "tutto" | "regia" | "assistente") => (
         <DashboardActionCenter
           parte={parte}
           pronto={!isPreparingDashboard && !hasPartialDataError}
           // 14/11/2026: cassa sotto zero, commesse in perdita e budget stanno già negli
           // avvisi, con il loro link: qui non si ripetono (l'assistente li riceve lo stesso).
-          actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id))}
+          // La quadratura è già nell'avviso «Dati da riconciliare», quando c'è.
+          actions={recommendedActions.filter((a) => !AZIONI_GIA_NEGLI_AVVISI.has(a.id) && !(a.id === "quadratura-bilancio" && rt.data && rt.data.attendibile !== true))}
           cfoQuestion={cfoQuestion}
           cfoAnswer={cfoAnswer}
           onQuestionChange={setCfoQuestion}
@@ -681,44 +760,18 @@ export function TabDashboard({ anno }: Props) {
   const comandi = (
     <>
       {!isMobile && <BottoneGrafici aperti={graficiAperti} onCambia={setGraficiAperti} />}
-      <EsportaMenu anno={anno} sezioni={["ce", "sp", "pfn", "indici", "rating", "bep", "commesse"]} titolo="Riepilogo del controllo di gestione" />
+      <EsportaMenu anno={anno} sezioni={["ce", "sp", "pfn", "indici", "rating", "bep", "commesse"]} titolo="Riepilogo del controllo di gestione" label={isMobile ? "Scarica" : "Scarica il riepilogo"} />
     </>
   );
 
   return (
     <div className="space-y-3 sm:flex sm:flex-col sm:gap-3 sm:space-y-0">
-      <div className="flex items-start gap-2 sm:order-first">
-      <div className="flex min-w-0 flex-1 items-start gap-2 rounded-md border bg-card px-3">
-        <details className="min-w-0 flex-1 text-sm">
-          <summary className="cursor-pointer py-2 text-xs font-medium leading-4">
-            {t("Fonti e aggiornamenti")} · <span role="status" className={parziale || daVerificare ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground"}>{statoFonti}</span>
-          </summary>
-          <div className="mt-2 grid gap-x-6 text-xs md:grid-cols-2">
-            {fonti.map(f => (
-              <div key={f.nome} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
-                <Link className="hover:underline" to={`/azienda/controllo-gestione/${f.pagina}`}>{f.nome}</Link>
-                <span className="text-muted-foreground">
-                  {f.q.isFetching || f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
-                    : f.q.isError ? t("Non disponibile")
-                    : "parziale" in f && f.parziale ? t("Dati parziali")
-                    : "verifica" in f && f.verifica ? t("Dati da riconciliare.") : ""}
-                  {f.q.dataUpdatedAt ? " " + new Date(f.q.dataUpdatedAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : ""}
-                </span>
-              </div>
-            ))}
-          </div>
-        </details>
-        <button type="button" className="py-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"
-          disabled={inCorso} onClick={() => {
-            setCfoAnswer(null);
-            for (const { q } of fonti) void q.refetch({ cancelRefetch: false });
-          }}>{t("Aggiorna")}</button>
+      <div className="grid grid-cols-1 gap-3 sm:order-first lg:grid-cols-3">
+        <RispostaGrande domanda={t("Sto guadagnando?")} risposta={guadagno} />
+        <RispostaGrande domanda={t("Ho soldi?")} risposta={soldi} />
+        <RispostaGrande domanda={t("Quali cantieri vanno male?")} risposta={lavori} />
       </div>
-      {!isMobile && <div className="flex shrink-0 items-center gap-2">{comandi}</div>}
-      </div>
-      {/* 25/11/2026: «Scarica» sulla stessa riga degli avvisi, non su una riga sua (44px in meno). */}
-      {/* Telefono: «Scarica» resta sopra, da solo, come prima. */}
-      <div className="flex flex-col-reverse gap-3 empty:hidden sm:order-1 sm:flex-row sm:items-start sm:has-[>div:only-child:empty]:hidden">
+      <div className="flex flex-col-reverse gap-3 empty:hidden sm:order-3 sm:flex-row sm:items-start sm:has-[>div:only-child:empty]:hidden">
         <div className="min-w-0 flex-1 space-y-2 empty:hidden">
           {hasPartialDataError && (
             <PartialDataWarning
@@ -739,10 +792,7 @@ export function TabDashboard({ anno }: Props) {
             </div>
           )}
         </div>
-        {isMobile && <div className="flex shrink-0 items-center gap-2 self-end">{comandi}</div>}
       </div>
-      <div className="empty:hidden sm:order-5">{isMobile && regia("tutto")}</div>
-
       {/* Top: 6 KPI macro (tre per riga da 768, sei da 1280) con la variazione */}
       <StrisciaNumeri className="shrink-0 sm:order-2">
         <KPIMacro
@@ -756,7 +806,7 @@ export function TabDashboard({ anno }: Props) {
           notaVariazione={notaConfronto}
         />
         <KPIMacro
-          label="EBITDA"
+          label={t("Margine operativo (EBITDA)")}
           value={ce.data ? ebitda : null}
           sub={ce.data && pil > 0 ? t("Margine {valore}", { valore: formatPct((ebitda / pil) * 100) }) : "—"}
           spiegazione={t("EBITDA (MOL): quanto resta dei ricavi dopo materiali, lavorazioni, personale e spese generali, prima di ammortamenti, interessi e tasse.")}
@@ -786,7 +836,7 @@ export function TabDashboard({ anno }: Props) {
           notaVariazione={t("rispetto al saldo di oggi")}
         />
         <KPIMacro
-          label="PFN"
+          label={t("Debiti netti (PFN)")}
           value={pfn.data ? pfn.data.pfn : null}
           sub={pfn.data ? (pfn.data.pfn > 0 ? t("Più debiti che liquidità") : t("Più liquidità che debiti")) : "—"}
           spiegazione={t("PFN (posizione finanziaria netta): mutui e scoperti meno soldi in banca. Sotto zero vuol dire che la liquidità copre i debiti.")}
@@ -809,34 +859,66 @@ export function TabDashboard({ anno }: Props) {
       {isMobile ? (
         <>
           {/* Telefono: com'era — cassa (i tre numeri) e obiettivo, poi gli avvisi. */}
-          <div className="grid grid-cols-1 gap-3 sm:order-3">
+          <div className="grid grid-cols-1 gap-3">
             {cardCassa}
             {colonnaLato}
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:order-4">
+          <div className="grid grid-cols-1 gap-3">
             {cardAvvisi}
+            {regia("tutto")}
           </div>
         </>
       ) : (
         <>
           {/* 25/11/2026: da tablet gli avvisi salgono subito sotto i numeri, accanto a
               obiettivo e cantieri; i due grafici si aprono col bottone «Grafici». */}
-          <div className="grid grid-cols-1 gap-3 sm:order-3 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="grid grid-cols-1 gap-3 sm:order-4 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]">
             <div className="grid content-start gap-3">
               {cardAvvisi}
+              {cardPeggiori}
               {regia("regia")}
               {regia("assistente")}
             </div>
             {colonnaLato}
           </div>
           {graficiAperti && (
-            <div className="grid grid-cols-1 gap-3 sm:order-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:order-last xl:grid-cols-2">
               {cardCassa}
               {cardRicaviCosti}
             </div>
           )}
         </>
       )}
+      <div className="flex items-start gap-2 sm:order-5">
+      <div className="flex min-w-0 flex-1 items-start gap-2 rounded-md border bg-card px-3">
+        <details className="min-w-0 flex-1 text-sm">
+          <summary className="cursor-pointer py-2 text-xs font-medium leading-4">
+            {t("Fonti e aggiornamenti")} · <span role="status" className={parziale || daVerificare ? "text-orange-700 dark:text-orange-300" : "text-muted-foreground"}>{statoFonti}</span>
+          </summary>
+          <div className="mt-2 grid gap-x-6 text-xs md:grid-cols-2">
+            {fonti.map(f => (
+              <div key={f.nome} className="flex flex-wrap items-center justify-between gap-2 border-t py-2">
+                <Link className="hover:underline" to={`/azienda/controllo-gestione/${f.pagina}`}>{f.nome}</Link>
+                <span className="text-muted-foreground">
+                  {f.q.isFetching || f.q.isLoading || ("isPending" in f.q && f.q.isPending) ? t("Aggiornamento in corso")
+                    : f.q.isError ? t("Non disponibile")
+                    : "parziale" in f && f.parziale ? t("Dati parziali")
+                    : "verifica" in f && f.verifica ? t("Dati da riconciliare.") : ""}
+                  {f.q.dataUpdatedAt ? " " + new Date(f.q.dataUpdatedAt).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" }) : ""}
+                </span>
+              </div>
+            ))}
+          </div>
+        </details>
+        <button type="button" className="py-1.5 text-xs font-medium text-primary hover:underline disabled:opacity-50"
+          disabled={inCorso} onClick={() => {
+            setCfoAnswer(null);
+            for (const { q } of fonti) void q.refetch({ cancelRefetch: false });
+          }}>{t("Aggiorna")}</button>
+      </div>
+      {!isMobile && <div className="flex shrink-0 items-center gap-2">{comandi}</div>}
+      </div>
+      {isMobile && <div className="flex justify-end">{comandi}</div>}
     </div>
   );
 }
@@ -976,7 +1058,7 @@ function CardCantieri({ com }: { com: ReturnType<typeof useMarginalitaCommesse> 
           </ul>
           <p className="mt-2 flex items-center justify-between border-t pt-2 text-xs text-muted-foreground">
             {t("Margine atteso totale")}
-            <strong className={cn("tabular-nums", k.margine_atteso_totale < 0 ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
+            <strong className={cn("tabular-nums", k.margine_atteso_totale < 0 ? "text-red-600 dark:text-red-400" : "text-foreground")}>
               {formatCurrency(k.margine_atteso_totale)}
             </strong>
           </p>
@@ -993,7 +1075,7 @@ function PartialDataWarning({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border bg-card px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-orange-600" />
         <div>
           <p className="font-medium">{t("Alcuni indicatori non sono aggiornati")}</p>
         </div>
@@ -1040,14 +1122,14 @@ function DashboardActionCenter({
 
   return (
     <div className={parte === "tutto" ? "grid grid-cols-1 gap-3" : undefined}>
-      {parte !== "assistente" && (
+      {parte !== "assistente" && actions.length > 0 && (
       <Card className="border">
         <CardHeader className="max-sm:p-3 max-sm:pb-2">
           <div className="flex items-start justify-between gap-3 max-sm:items-center">
             <div>
               <CardTitle className="flex items-center gap-2">
                 <ClipboardList className="h-4 w-4" />
-                {t("Regia operativa")}
+                {t("Cosa fare")}
               </CardTitle>
             </div>
             <Badge variant="outline" className="shrink-0">
@@ -1056,9 +1138,6 @@ function DashboardActionCenter({
           </div>
         </CardHeader>
         <CardContent className="divide-y">
-          {actions.length === 0 && (
-            <p className="text-sm text-muted-foreground">{t("Le priorità sono in «Alert e segnalazioni».")}</p>
-          )}
           {actions.map((action, index) => (
             <RecommendedActionRow
               key={action.id}
@@ -1079,7 +1158,7 @@ function DashboardActionCenter({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Bot className="h-4 w-4" />
-            {t("Assistente CFO")}
+            {t("Chiedi ai tuoi numeri")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -1107,7 +1186,7 @@ function DashboardActionCenter({
                   onAsk();
                 }
               }}
-              className="min-h-[64px] resize-none"
+              className="min-h-[40px] resize-none" rows={1}
               placeholder={t("Es. spiegami cosa fare nei prossimi 7 giorni per migliorare cassa e rating")}
             />
             {/* Senza le frasi di spiegazione: i suggerimenti e il campo bastano. */}
@@ -1167,7 +1246,7 @@ function RecommendedActionRow({
               variant="outline"
               className={cn("h-5 border-0 px-0 text-xs font-medium max-sm:hidden", ACTION_PRIORITY_STYLES[action.priority])}
             >
-              {action.priority}
+              {t(action.priority)}
             </Badge>
           </div>
         </div>

@@ -155,7 +155,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
   const affidabile = margineAffidabile(row);
   const vociCosto = vociConsuntivo(row);
   const margineTextColor =
-    marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-amber-600" : "text-red-600";
+    marginePerc >= 25 ? "text-green-600" : marginePerc >= 10 ? "text-orange-600" : "text-red-600";
   const openAnomalies = anomalies.filter((item) => {
     const status = normalizeReviewStatus(item.review_status);
     return status !== "risolta" && status !== "non_imputabile";
@@ -222,7 +222,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                   <p className={cn("inline-block mr-2 text-lg font-bold", margineTextColor)}>{formatCurrency(margine)}</p>
                   <Badge className={cn("text-xs border-0",
                     marginePerc >= 25 ? "bg-green-100 text-green-800" :
-                    marginePerc >= 10 ? "bg-amber-100 text-amber-800" :
+                    marginePerc >= 10 ? "bg-orange-100 text-orange-800" :
                     "bg-red-100 text-red-800"
                   )}>
                     {marginePerc.toFixed(1)}%
@@ -237,7 +237,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                 </>
               )}
             </div>
-          {structureImpact && <section className="space-y-1 rounded-lg border border-amber-200 bg-amber-50/50 p-3" aria-label={t("Margine dopo struttura")}>
+          {structureImpact && <section className="space-y-1 rounded-lg border border-orange-200 bg-orange-50/50 p-3" aria-label={t("Margine dopo struttura")}>
             <div className="space-y-1">
               <p className="text-sm font-semibold">{t("Dopo struttura stimata")}</p>
               <p className={cn("font-bold", structureImpact.adjustedMargin < 0 ? "text-red-700" : "text-slate-900")}>
@@ -355,7 +355,7 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                           {item.ricavo !== null ? formatCurrency(item.ricavo) : "—"}
                         </TableCell>
                         <TableCell className="text-right text-sm whitespace-nowrap">
-                          <span title={item.purchase_price !== null ? t("Stima da costo di acquisto unitario × quantità") : item.standard_cost !== null ? t("Stima da costo standard unitario × quantità") : t("Costo unitario mancante")} className={item.costo === null ? "text-amber-700" : undefined}>{item.costo !== null ? formatCurrency(item.costo) : t("Da completare")}</span>
+                          <span title={item.purchase_price !== null ? t("Stima da costo di acquisto unitario × quantità") : item.standard_cost !== null ? t("Stima da costo standard unitario × quantità") : t("Costo unitario mancante")} className={item.costo === null ? "text-orange-700" : undefined}>{item.costo !== null ? formatCurrency(item.costo) : t("Da completare")}</span>
                         </TableCell>
                         <TableCell className="text-right whitespace-nowrap text-sm">
                           {costiLoading ? "…" : costiError ? t("Non disponibile") : collegato ? <span title={collegato.fonte}>{costo != null ? formatCurrency(costo) : t("Da valorizzare")}<span className="block text-[11px] text-muted-foreground">{collegato.fonte}</span></span> : <span className="text-xs text-muted-foreground">{t("Non collegato")}</span>}
@@ -400,11 +400,11 @@ export default function MargineVociDetail({ open, onClose, row, structureImpact,
                 </div>
               )}
               {affidabile && marginePerc < 10 && (
-                <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-sm">
-                  <Euro className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" aria-hidden="true" />
+                <div className="flex items-start gap-2 p-3 rounded-lg bg-orange-50 border border-orange-200 text-sm">
+                  <Euro className="h-4 w-4 text-orange-600 mt-0.5 shrink-0" aria-hidden="true" />
                   <div>
-                    <p className="font-medium text-amber-800">{t("Margine sotto soglia ({marginePerc}%)", { marginePerc: marginePerc.toFixed(1) })}</p>
-                    <p className="text-xs text-amber-700">{t("Il margine è inferiore al 10%. Verifica i costi delle voci principali.")}</p>
+                    <p className="font-medium text-orange-800">{t("Margine sotto soglia ({marginePerc}%)", { marginePerc: marginePerc.toFixed(1) })}</p>
+                    <p className="text-xs text-orange-700">{t("Il margine è inferiore al 10%. Verifica i costi delle voci principali.")}</p>
                   </div>
                 </div>
               )}
@@ -443,7 +443,7 @@ function EconomicAnalysis({ revenue, costs, margin, reliable, entries, structure
       <div className="flex flex-wrap justify-between gap-2 text-xs"><h3 className="font-semibold">{t("Come si distribuiscono i ricavi")}</h3><span className="text-muted-foreground">{t("Costi registrati · struttura stimata")}</span></div>
       <div className="relative">
         <div className="flex h-3 overflow-hidden rounded-full bg-muted" role="img" aria-label={t("Costi diretti {costi}, struttura {struttura}, {risultato}", { costi: formatCurrency(costs), struttura: available ? formatCurrency(overhead) : t("non disponibile"), risultato: reliable ? (result < 0 ? t("perdita {importo}", { importo: formatCurrency(Math.abs(result)) }) : t("margine residuo {importo}", { importo: formatCurrency(Math.abs(result)) })) : t("margine non disponibile") })}>
-          <span className="bg-blue-500" style={{ width: width(costs) }} /><span className="bg-amber-400" style={{ width: width(overhead) }} />
+          <span className="bg-blue-500" style={{ width: width(costs) }} /><span className="bg-orange-400" style={{ width: width(overhead) }} />
           {reliable && result > 0 && <span className="bg-emerald-500" style={{ width: width(result) }} />}
         </div>
         {revenue > 0 && costs + overhead > revenue && <span className="absolute -top-1 h-5 w-0.5 bg-red-700" style={{ left: width(revenue) }} title={t("Limite dei ricavi")} />}

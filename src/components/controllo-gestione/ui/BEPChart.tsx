@@ -2,6 +2,7 @@ import {
   ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid,
 } from "recharts";
 import { useId, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { usePreferisceMenoMovimento } from "@/hooks/usePreferisceMenoMovimento";
 import {
   COLORI_GRAFICO, TESTO_ASSE, TooltipScheda, defsGrafico, testoLegenda, euroAsse, idSvg,
@@ -75,7 +76,13 @@ export function BEPChart({ anno }: BEPChartProps) {
     bep_cum: r.bep_cum,
   }));
 
+  // Una linea piatta sullo zero direbbe «nessun costo»: se i costi non sono divisi per mese non si disegna, e lo si scrive.
+  const senzaCosti = chartData.every((r) => !r.costi_totali_cum);
+
   return (
+    <>
+    {senzaCosti && <p className="mb-2 text-xs text-muted-foreground">{t("I costi mese per mese non sono disponibili: vanno prima assegnati a una voce.")}{" "}
+      <Link to="/azienda/controllo-gestione/configurazione" className="font-medium text-primary underline underline-offset-2">{t("Assegnali a una voce")}</Link></p>}
     <div className="h-[360px] w-full">
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={chartData} margin={{ top: 16, right: 12, bottom: 4, left: 0 }} barCategoryGap="22%">
@@ -97,7 +104,7 @@ export function BEPChart({ anno }: BEPChartProps) {
             isAnimationActive={!fermo}
             animationDuration={800}
           />
-          <Line
+          {!senzaCosti && <Line
             type="monotone"
             dataKey="costi_totali_cum"
             name={t("Costi cumulati")}
@@ -109,11 +116,11 @@ export function BEPChart({ anno }: BEPChartProps) {
             isAnimationActive={!fermo}
             animationDuration={900}
             animationBegin={200}
-          />
+          />}
           <Line
             type="monotone"
             dataKey="bep_cum"
-            name={t("Soglia BEP")}
+            name={t("Punto di pareggio")}
             stroke={COLORI_GRAFICO.verde}
             strokeWidth={2}
             strokeDasharray="6 4"
@@ -125,5 +132,6 @@ export function BEPChart({ anno }: BEPChartProps) {
         </ComposedChart>
       </ResponsiveContainer>
     </div>
+    </>
   );
 }
