@@ -76,7 +76,7 @@ export function OrderWorkspaceNav<T extends string>({
               {typeof n === "number" && n > 0 && (
                 <span className={cn(
                   "rounded-full px-1.5 py-px text-[11px] font-semibold tabular-nums",
-                  value === view.value ? "bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-600",
+                  value === view.value ? "segno-marchio bg-orange-100 text-orange-800" : "bg-slate-100 text-slate-600",
                 )}>
                   <span className="sr-only">, </span>{n}
                 </span>

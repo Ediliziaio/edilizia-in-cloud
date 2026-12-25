@@ -84,7 +84,7 @@ export function FasciaNumeri({ label, titolo, icona: Icona, prima, destra, nota,
 /** Il tono dal colore che le pagine passano come classe: rosso = urgente, arancio = da fare, il resto non è un avviso. */
 export function tonoDaClasse(classe?: string): "fare" | "urgente" | undefined {
   if (!classe) return undefined;
-  return /-(red|rose)-|destructive/.test(classe) ? "urgente" : /-(orange|amber|yellow)-/.test(classe) ? "fare" : undefined;
+  return /-(red|rose)-|destructive/.test(classe) ? "urgente" : /-(orange|allerta|amber|yellow)-/.test(classe) ? "fare" : undefined;
 }
 
 export interface DatoProps {

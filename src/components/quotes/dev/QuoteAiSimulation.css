@@ -3,7 +3,7 @@
 .quote-workbench { height: var(--quote-workbench-height); display: flex; flex-direction: column; overflow: hidden; border: 1px solid #dbe3ef; border-radius: 14px; background: #fcfdff; }
 .quote-workbench .quote-workbench-tabs { display: flex; flex-shrink: 0; width: 100%; height: 56px; min-height: 56px; padding: 7px; gap: 6px; border-radius: 0; border-bottom: 1px solid #e2e8f0; background: #f1f5fb; }
 .quote-workbench-tabs [role=tab] { flex: 1; min-height: 40px; gap: 8px; border-radius: 8px; color: #536784; }
-.quote-workbench-tabs [role=tab][data-state=active] { background: #1e3a5f; color: white; box-shadow: inset 0 -3px #f97316, 0 2px 5px #1e3a5f18; }
+.quote-workbench-tabs [role=tab][data-state=active] { background: #1e3a5f; color: white; box-shadow: inset 0 -3px rgb(var(--brand-accent, 249 115 22)), 0 2px 5px #1e3a5f18; }
 .quote-workbench-tabs [role=tab][data-state=active] .quote-tab-count { background: #ffffff20; color: white; }
 .quote-tab-count { border-radius: 12px; padding: 1px 7px; background: #eff6ff; font-size: 11px; font-variant-numeric: tabular-nums; }
 .quote-tab-working { width: 6px; height: 6px; border-radius: 50%; background: #fb923c; }
@@ -147,15 +147,15 @@
 .chat-only-workspace .thinking-composer:focus-within { border-color: #60a5fa; box-shadow: 0 0 0 3px #2563eb0d; }
 .chat-only-workspace .thinking-composer textarea:focus-visible { box-shadow: 0 0 0 2px #bfdbfe; }
 .chat-only-workspace .thinking-composer-actions > span { color: #536784; }
-.chat-only-workspace .quote-lab-chat .thinking-composer-actions > button { background: #c2410c; }
-.chat-only-workspace .quote-lab-chat .thinking-composer-actions > button:hover:not(:disabled) { background: #9a3412; }
+.chat-only-workspace .quote-lab-chat .thinking-composer-actions > button { background: rgb(var(--brand-orange-700, 194 65 12)); }
+.chat-only-workspace .quote-lab-chat .thinking-composer-actions > button:hover:not(:disabled) { background: rgb(var(--brand-orange-800, 154 52 18)); }
 .chat-only-workspace .thinking-composer button:focus-visible, .chat-only-workspace .thinking-progress button:focus-visible { outline-color: #2563eb; }
 .chat-only-workspace .thinking-progress { color: #64748b; }
 .chat-only-workspace .thinking-progress ol { border-color: #dbe3ef; }
 .chat-only-workspace .thinking-progress li[data-step-state=active] { color: #1e3a5f; }
 .chat-only-workspace .thinking-progress li[data-step-state=pending] { color: #64748b; }
 .chat-only-workspace .thinking-progress-icon { background: #fcfdff; box-shadow: 0 0 0 4px #fcfdff; }
-.chat-only-workspace .thinking-progress-spinner { color: #c2410c; }
+.chat-only-workspace .thinking-progress-spinner { color: rgb(var(--brand-orange-700, 194 65 12)); }
 .chat-only-workspace .thinking-progress-shimmer { background-image: linear-gradient(90deg, #64748b 0%, #64748b 40%, #c2410c 50%, #64748b 60%, #64748b 100%); }
 .quote-workbench-preview .quote-preview-status { color: #1e40af; }
 .quote-workbench-preview .quote-preview-status > span { background: #3b82f6; }
@@ -200,8 +200,8 @@
 /* Quiet hierarchy: result first, financial and scheduling detail on demand. */
 .quote-ux-trial-note { margin: -6px 0 16px; color: #536784; font-size: 11px; }
 .quote-planning-surface { flex-shrink: 0; background: #f8faff; }
-.quote-planning-surface .quote-planning-primary { background: #c2410c; color: white; border-color: #c2410c; border-radius: 10px; padding: 10px 14px; transition: background-color 150ms ease; }
-.quote-planning-surface .quote-planning-primary:hover:not(:disabled) { background: #9a3412; }
+.quote-planning-surface .quote-planning-primary { background: rgb(var(--brand-orange-700, 194 65 12)); color: white; border-color: rgb(var(--brand-orange-700, 194 65 12)); border-radius: 10px; padding: 10px 14px; transition: background-color 150ms ease; }
+.quote-planning-surface .quote-planning-primary:hover:not(:disabled) { background: rgb(var(--brand-orange-800, 154 52 18)); }
 .quote-planning-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .quote-planning-card { min-width: 0; display: flex; flex-direction: column; gap: 7px; padding: 14px 12px; border: 1px solid #dbe3ef; border-radius: 14px; background: #fff; box-shadow: 0 2px 8px #1e3a5f04; animation: quote-scenario-reveal 180ms ease-out both; font-size: 12px; }
 .quote-planning-card-label { color: #536784; font-size: 11px; }

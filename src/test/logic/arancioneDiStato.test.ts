@@ -8,9 +8,9 @@ import { TICKET_STATI } from "@/types/tickets";
 describe("l'arancione degli stati non segue il marchio", () => {
   const palette = config.theme.extend.colors as unknown as Record<string, Record<string, string>>;
 
-  it("«allerta» è l'arancione di serie, fisso; «orange» prende i colori dell'azienda", () => {
+  it("«allerta» è l'arancione di serie, fisso; «orange» lo prende dal marchio solo dove marchio.css lo dice", () => {
     expect(palette.allerta[500]).toBe(colors.orange[500]);
-    expect(palette.orange[500]).toContain("--brand-orange-500");
+    expect(palette.orange[500]).toContain("--marca-arancio-500");
   });
 
   it("nella scala del margine ogni fascia resta distinguibile", () => {

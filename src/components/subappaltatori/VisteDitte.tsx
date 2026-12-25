@@ -155,7 +155,7 @@ export function SchedaDitta({
               target={info.richiesta.canale === "whatsapp" ? "_blank" : undefined}
               rel="noreferrer"
               title={info.richiesta.canale === "email" ? t("Scrivi un'email con l'elenco di quello che manca") : t("Manda un WhatsApp con l'elenco di quello che manca")}
-              className="tap-compact ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 font-medium text-orange-800 hover:bg-orange-100"
+              className="tap-compact ml-auto inline-flex shrink-0 items-center gap-1 rounded-full border segno-avviso border-orange-200 bg-orange-50 px-2 py-0.5 font-medium text-orange-800 hover:bg-orange-100"
             >
               {info.richiesta.canale === "email" ? <Mail className="h-3 w-3" aria-hidden="true" /> : <MessageCircle className="h-3 w-3" aria-hidden="true" />}
               {t("Chiedi")}

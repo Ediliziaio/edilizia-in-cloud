@@ -106,7 +106,7 @@ export function PianoPagamentiAzioni({ orderId, salPayment, totalAmount, vatRate
           <p className="text-xs text-orange-800">
             {t("Salvato {salvato}; col totale con IVA risulta {calcolato}. Le previsioni di cassa e gli avvisi leggono quello salvato.", { salvato: formatCurrency(saldo.salvato), calcolato: formatCurrency(saldo.calcolato) })}
           </p>
-          <Button size="sm" variant="outline" className="border-orange-400 bg-white text-orange-800" disabled={sostituisci.isPending} onClick={() => { void allinea(); }}>
+          <Button size="sm" variant="outline" className="segno-avviso border-orange-400 bg-white text-orange-800" disabled={sostituisci.isPending} onClick={() => { void allinea(); }}>
             {t("Allinea il saldo a {importo}", { importo: formatCurrency(saldo.calcolato) })}
           </Button>
         </div>

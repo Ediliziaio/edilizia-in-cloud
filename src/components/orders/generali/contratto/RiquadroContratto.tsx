@@ -83,7 +83,7 @@ export function RiquadroContratto({ riepilogo, totali }: PropsScheda) {
       </header>
       <div className="generale-chart-body">
       {grafico && !grafico.oltre && <Ciambella dati={[
-        { id: "sal", nome: tr("SAL emessi"), valore: grafico.aSal, colore: "rgb(var(--brand-navy-deep, 23 59 103))" },
+        { id: "sal", nome: tr("SAL emessi"), valore: grafico.aSal, colore: "rgb(23 59 103)" },
         { id: "residuo", nome: tr("valore e residuo del contratto"), valore: grafico.residuo, colore: "rgb(var(--brand-accent, 249 115 22) / 0.25)" },
       ]} valore={`${grafico.percentuale}%`} etichetta={tr("contratto a SAL")} onSeleziona={telefono ? undefined : apriGrafico} />}
       <dl className="generale-contract-values">

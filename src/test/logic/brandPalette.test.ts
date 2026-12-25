@@ -125,7 +125,8 @@ describe("l'arancione e il blu scuro non si scrivono più come colori fissi nell
   it("tailwind.config legge le variabili del marchio, con i colori di sempre come valore predefinito", () => {
     const cfg = readFileSync(join(__dirname, "../../../tailwind.config.ts"), "utf8");
     expect(cfg).toContain('marchio("brand-accent", "249 115 22")');
-    expect(cfg).toContain('marchio("brand-orange-500", "249 115 22")');
+    // Dal 25/12/2026 `orange-*` è fisso (gli avvisi non seguono il marchio): vedi marchioENonAvvisi.test.ts.
+    expect(cfg).toContain('fisso("arancio", null, colors.orange)');
     expect(cfg).toContain('marchio("brand-navy-deep", "23 59 103")');
   });
 });

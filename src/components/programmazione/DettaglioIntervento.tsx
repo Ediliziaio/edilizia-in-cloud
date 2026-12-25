@@ -331,7 +331,7 @@ export function DettaglioIntervento({
                     <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", i.faseId === f.id ? "bg-orange-400" : f.attivaOggi ? "bg-orange-500" : "bg-slate-300")} aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{f.nome}</span>
                     {f.attivaOggi && i.faseId !== f.id && <span className="shrink-0 text-[10px] text-orange-600">in calendario oggi</span>}
-                    <span className={cn("shrink-0 tabular-nums", i.faseId === f.id ? "text-orange-600 dark:text-orange-300" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
+                    <span className={cn("shrink-0 tabular-nums", i.faseId === f.id ? "segno-marchio text-orange-600 dark:text-orange-300" : "text-slate-400")}>{Math.round(f.percentuale)}%</span>
                   </button>
                 </li>
               ))}

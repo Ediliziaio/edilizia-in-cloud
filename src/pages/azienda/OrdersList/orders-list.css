@@ -10,16 +10,16 @@
   color: #475569;
   transition: background-color 120ms ease, border-color 120ms ease, transform 120ms cubic-bezier(.23, 1, .32, 1);
 }
-.orders-workspace .orders-stat-chip:hover { background: #fff7ed; border-color: #fed7aa; }
-.orders-workspace .orders-stat-chip[aria-pressed="true"] { background: #fff7ed; border-color: #f97316; color: #9a3412; }
+.orders-workspace .orders-stat-chip:hover { background: rgb(var(--brand-orange-50, 255 247 237)); border-color: rgb(var(--brand-orange-200, 254 215 170)); }
+.orders-workspace .orders-stat-chip[aria-pressed="true"] { background: rgb(var(--brand-orange-50, 255 247 237)); border-color: rgb(var(--brand-accent, 249 115 22)); color: rgb(var(--brand-orange-800, 154 52 18)); }
 .orders-workspace .orders-stat-chip:active { transform: scale(.98); }
-.orders-workspace .orders-stat-chip:focus-visible { outline: 2px solid #ea580c; outline-offset: 3px; transition: none; }
+.orders-workspace .orders-stat-chip:focus-visible { outline: 2px solid rgb(var(--brand-orange-600, 234 88 12)); outline-offset: 3px; transition: none; }
 .orders-workspace .orders-stat-chip:focus-visible:active { transform: none; }
 .orders-workspace .orders-stat-chip:disabled { opacity: .65; cursor: wait; }
 .orders-workspace .orders-active-filters { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .orders-workspace .orders-active-filters button { font-size: .75rem; }
 .orders-workspace tbody tr { transition: background-color 100ms ease; }
-.orders-workspace tbody tr:focus-within { background-color: #fff7ed; transition: none; }
+.orders-workspace tbody tr:focus-within { background-color: rgb(var(--brand-orange-50, 255 247 237)); transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .orders-workspace .orders-stat-chip, .orders-workspace tbody tr { transition: none; }
   .orders-workspace .orders-stat-chip:active { transform: none; }
@@ -29,7 +29,7 @@
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 .orders-workspace .orders-chart-control:focus-visible,
-.orders-workspace .orders-month-chip:focus-visible { outline: 2px solid #ea580c; outline-offset: 3px; }
+.orders-workspace .orders-month-chip:focus-visible { outline: 2px solid rgb(var(--brand-orange-600, 234 88 12)); outline-offset: 3px; }
 @media (hover: hover) {
   .orders-workspace .orders-month-chip:not(:disabled):hover { background: hsl(var(--brand-navy-tinta, 213 60%) 94%); color: var(--testo-titolo); }
 }

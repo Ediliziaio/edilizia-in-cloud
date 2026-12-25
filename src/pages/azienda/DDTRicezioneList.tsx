@@ -1112,7 +1112,7 @@ function ElencoDDT({ canCreate }: { canCreate: boolean }) {
               type="button"
               variant={focus === "non_tornano" ? "secondary" : "outline"}
               size="sm"
-              className="h-7 border-orange-200 text-xs text-orange-800"
+              className="h-7 segno-avviso border-orange-200 text-xs text-orange-800"
               aria-pressed={focus === "non_tornano"}
               title={t("Righe dove la fattura dice una quantità o un prezzo diverso dalla bolla o dall'ordine")}
               onClick={() => update({ focus: focus === "non_tornano" ? null : "non_tornano", stato: null, invio: null })}

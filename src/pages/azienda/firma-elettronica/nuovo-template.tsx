@@ -92,7 +92,7 @@ export default function NuovoTemplate() {
                   passoCorrente > s.id
                     ? 'bg-green-500 text-white'
                     : passoCorrente === s.id
-                    ? 'bg-orange-500 text-white'
+                    ? 'segno-marchio bg-orange-500 text-white'
                     : 'bg-slate-200 text-slate-500'
                 }`}
               >

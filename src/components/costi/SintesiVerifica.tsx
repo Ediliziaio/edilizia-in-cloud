@@ -127,7 +127,7 @@ export function SintesiVerifica({
       {piano?.firstBelow && (
         <button
           type="button"
-          className="flex w-full items-start gap-1.5 text-left text-xs text-orange-700 hover:underline dark:text-orange-300"
+          className="flex w-full items-start gap-1.5 text-left text-xs segno-avviso text-orange-700 hover:underline dark:text-orange-300"
           onClick={() => apri("banca")}
         >
           <CircleAlert size={14} className="mt-px shrink-0" />

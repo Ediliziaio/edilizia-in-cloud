@@ -108,21 +108,21 @@ export function BinarioGiorni({ visibile=true, giorno, onGiorno, companyId, nelD
                 aria-label={daPreparare ? `${titoloGiorno(g)}: da preparare, ${daPreparare} ${daPreparare === 1 ? "cantiere proposto" : "cantieri proposti"}` : `${titoloGiorno(g)}: ${cantieri} ${cantieri === 1 ? "cantiere" : "cantieri"}, ${persone} ${persone === 1 ? "persona" : "persone"}`}
                 className={cn("group flex w-14 flex-col items-center gap-0.5 rounded-xl px-1 py-1 text-left transition-colors lg:w-full lg:flex-row lg:items-center lg:gap-1.5",
                   scelto ? "bg-orange-50 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300" : "hover:bg-slate-50", !scelto && p.festivo && "opacity-60")}>
-                <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "text-orange-700 dark:text-orange-300" : g === oggi ? "text-orange-600" : "text-slate-400")}>{p.sett}</span>
-                <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-900")}>{p.num}</span>
+                <span className={cn("text-[10px] font-semibold uppercase tracking-wide lg:w-7", scelto ? "segno-marchio text-orange-700 dark:text-orange-300" : g === oggi ? "segno-marchio text-orange-600" : "text-slate-400")}>{p.sett}</span>
+                <span className={cn("text-lg font-semibold leading-none tabular-nums lg:w-6 lg:text-base", scelto ? "segno-marchio text-orange-800 dark:text-orange-200" : "text-slate-900")}>{p.num}</span>
                 <span className="hidden min-w-0 flex-1 lg:block">
                   {cantieri > 0 && !daPreparare ? (
-                    <span className={cn("block whitespace-normal text-[11px] leading-tight", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-600")}>
+                    <span className={cn("block whitespace-normal text-[11px] leading-tight", scelto ? "segno-marchio text-orange-800 dark:text-orange-200" : "text-slate-600")}>
                       {cantieri} {cantieri === 1 ? "cantiere" : "cantieri"}
                       <span className={cn("block", scelto ? "text-orange-700 dark:text-orange-300" : scoperti ? "text-orange-600" : "text-slate-400")}>{scoperti ? `${scoperti} ${scoperti === 1 ? "scoperto" : "scoperti"}` : `${persone} ${persone === 1 ? "persona" : "persone"}`}</span>
                     </span>
                   ) : daPreparare > 0 ? (
-                    <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "text-orange-800 dark:text-orange-200" : "text-slate-500")}>
+                    <span title="Giorno non ancora preparato: aprendolo trovi la proposta dalle squadre e dal calendario" className={cn("block truncate text-[11px] italic leading-tight", scelto ? "segno-marchio text-orange-800 dark:text-orange-200" : "text-slate-500")}>
                       proposta
-                      <span className={cn("block not-italic", scelto ? "text-orange-700 dark:text-orange-300" : "text-slate-400")}>{daPreparare} {daPreparare === 1 ? "cantiere" : "cantieri"}</span>
+                      <span className={cn("block not-italic", scelto ? "segno-marchio text-orange-700 dark:text-orange-300" : "text-slate-400")}>{daPreparare} {daPreparare === 1 ? "cantiere" : "cantieri"}</span>
                     </span>
                   ) : (
-                    <span className={cn("block text-[11px]", scelto ? "text-orange-700 dark:text-orange-300" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
+                    <span className={cn("block text-[11px]", scelto ? "segno-marchio text-orange-700 dark:text-orange-300" : "text-slate-300")}>{g === oggi ? "oggi" : p.num === 1 ? p.mese : "—"}</span>
                   )}
                 </span>
                 <span aria-hidden="true" className={cn("h-1 w-1 rounded-full lg:hidden", cantieri ? (scelto ? "bg-orange-600" : scoperti ? "bg-orange-500" : "bg-emerald-500") : daPreparare ? (scelto ? "bg-orange-400" : "ring-1 ring-slate-400") : "bg-transparent")} />
@@ -448,7 +448,7 @@ export function Lavagna({ conNote, giorno, interventi, caricamento, modificabile
   const comandi = <>
     {(scoperti.length > 0 || soloScoperti) && interventi.length > 0 && (
       <button type="button" aria-pressed={soloScoperti} onClick={() => setSoloScoperti((v) => !v)}
-        className={cn("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold text-orange-700 ring-1 ring-inset ring-orange-200 dark:text-orange-300 dark:ring-orange-500/40", soloScoperti ? "bg-orange-50 dark:bg-orange-500/15" : "bg-card hover:bg-orange-50")}>
+        className={cn("h-8 shrink-0 whitespace-nowrap rounded-lg px-2.5 text-xs font-semibold segno-avviso text-orange-700 ring-1 ring-inset ring-orange-200 dark:text-orange-300 dark:ring-orange-500/40", soloScoperti ? "bg-orange-50 dark:bg-orange-500/15" : "bg-card hover:bg-orange-50")}>
         {soloScoperti ? "Mostra tutti" : `Da assegnare · ${scoperti.length}`}
       </button>
     )}

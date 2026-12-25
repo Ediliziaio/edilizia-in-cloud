@@ -2332,7 +2332,7 @@ function SelectionMark({ checked }: { checked: boolean }) {
       aria-hidden="true"
       className={cn(
         "mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition",
-        checked ? "border-orange-500 bg-orange-500 text-white" : "border-slate-300 bg-white text-transparent",
+        checked ? "segno-marchio border-orange-500 bg-orange-500 text-white" : "border-slate-300 bg-white text-transparent",
       )}
     >
       <CheckCircle2 className="h-3.5 w-3.5" />

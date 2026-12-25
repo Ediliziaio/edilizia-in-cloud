@@ -9,9 +9,9 @@ import type {
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 const COLORI: Record<GruppoFonte, string> = {
-  propri: "rgb(var(--brand-navy-deep, 23 59 103))",
+  propri: "rgb(23 59 103)",
   investitori: "#0284c7",
-  debito: "rgb(var(--brand-accent, 249 115 22))",
+  debito: "rgb(249 115 22)",
 };
 
 export function GraficoFonti({

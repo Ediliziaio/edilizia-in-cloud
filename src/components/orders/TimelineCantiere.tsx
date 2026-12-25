@@ -439,7 +439,7 @@ export function TimelineCantiere({ orderId, companyId, adminView = false }: Time
               )}
             >
               {tipo === 'tutti' ? tr("Tutti") : tr(typeConfig[tipo].label)}
-              <span className={cn('tabular-nums', filtro === tipo ? 'text-orange-600 dark:text-orange-300' : 'text-slate-500')}>{n}</span>
+              <span className={cn('tabular-nums', filtro === tipo ? 'segno-marchio text-orange-600 dark:text-orange-300' : 'text-slate-500')}>{n}</span>
             </button>
           ))}
         </div>

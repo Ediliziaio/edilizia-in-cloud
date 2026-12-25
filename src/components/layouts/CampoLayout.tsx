@@ -3,6 +3,9 @@
  * Usa la stessa UX white-sidebar dell'app principale.
  * Su mobile la sidebar diventa un sheet laterale.
  */
+import { LogoAzienda } from "@/components/shared/LogoAzienda";
+import { useTemaMarchio } from "@/hooks/useTemaMarchio";
+import { inizialiAzienda } from "@/lib/marchio/formaLogo";
 import { useTimbraDallApp } from "@/hooks/campo/useTimbraDallApp";
 import { useEffect } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -101,6 +104,9 @@ export default function CampoLayout() {
   const surveyAccess = useFieldSurveyAccess();
   const { data: mieiMezzi = [] } = useMieiMezzi(isOperaio);
   const activeCompany = effectiveCompany ?? company;
+  // Chi lavora in cantiere vede gli stessi colori dell'ufficio (25/12/2026).
+  const marchio = useTemaMarchio(activeCompany?.id);
+  const logoAzienda = marchio.isWhiteLabel ? activeCompany?.logo_url : null;
   const location = useLocation();
   const navigate = useNavigate();
   // Sotto-pagina = non la home /campo: mostra la freccia "indietro" come nell'app azienda.
@@ -189,7 +195,7 @@ export default function CampoLayout() {
           nel <main> (overflow-y-auto), affidabile su Capacitor/iOS. Desktop (md):
           torna a min-h-screen/h-auto (scroll di documento). Stesso modello della
           CompanyLayout azienda, che scrolla correttamente. */}
-      <div className="md:min-h-screen flex w-full bg-muted/30 md:h-auto h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden md:overflow-visible">
+      <div className="area-campo md:min-h-screen flex w-full bg-muted/30 md:h-auto h-[calc(100dvh-env(safe-area-inset-top))] overflow-hidden md:overflow-visible">
         {/* Sidebar */}
         <Sidebar collapsible="icon" className="border-r">
           <div className="space-y-2 border-b px-3 py-3">
@@ -198,13 +204,13 @@ export default function CampoLayout() {
               aria-label={t("Vai alla home Edilizia in Cloud")}
               className="flex min-w-0 items-center overflow-hidden rounded-lg transition-colors hover:bg-accent/60 group-data-[collapsible=icon]:justify-center"
             >
-              <img
+              {logoAzienda ? <LogoAzienda url={logoAzienda} nome={activeCompany?.name ?? ""} className="h-8 max-w-[158px] group-data-[collapsible=icon]:hidden" /> : <img
                 src={ediliziaLogo}
                 alt="Edilizia in Cloud"
                 className="h-8 max-w-[158px] object-contain group-data-[collapsible=icon]:hidden"
-              />
+              />}
               <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-[11px] font-black text-primary-foreground group-data-[collapsible=icon]:flex">
-                EiC
+                {logoAzienda ? inizialiAzienda(activeCompany?.name) : "EiC"}
               </span>
             </Link>
             <div className="flex items-center gap-3">

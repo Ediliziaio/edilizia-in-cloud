@@ -1,0 +1,97 @@
+/* Il colore dell'azienda (25/12/2026): dove si vede e dove no.
+   `orange-*` e `blue-*` sono FISSI, perché dicono qualcosa: in ritardo, da sistemare, informazione. Prima seguivano
+   il marchio dappertutto e a chi ha il verde un avviso usciva verde, come una cosa riuscita. Qui si elencano gli
+   elementi che il marchio lo prendono: ciò che si tocca, ciò che è scelto, le icone e le scritte dei titoli.
+   - Vale solo con `data-marchio` su <html> (lo mette applyBrandTheme): coi colori di serie non cambia niente.
+   - --marca-* non passa ai figli (`inherits: false`): un avviso dentro una riga da cliccare resta arancio.
+   - Un caso che queste regole non riconoscono si segna a mano: `segno-avviso` (un avviso che si clicca, resta arancio)
+     o `segno-marchio` (un pezzo del marchio che non si tocca: il giorno di oggi, il passo a cui sei).
+   - `eic-orange` è sempre marchio, `allerta-*` e `tinta-*` mai.
+   Le regole le tiene ferme src/test/logic/marchioENonAvvisi.test.ts. */
+@property --marca-arancio-50 { syntax: "*"; inherits: false; } @property --marca-arancio-100 { syntax: "*"; inherits: false; } @property --marca-arancio-200 { syntax: "*"; inherits: false; }
+@property --marca-arancio-300 { syntax: "*"; inherits: false; } @property --marca-arancio-400 { syntax: "*"; inherits: false; } @property --marca-arancio-500 { syntax: "*"; inherits: false; }
+@property --marca-arancio-600 { syntax: "*"; inherits: false; } @property --marca-arancio-700 { syntax: "*"; inherits: false; } @property --marca-arancio-800 { syntax: "*"; inherits: false; }
+@property --marca-arancio-900 { syntax: "*"; inherits: false; } @property --marca-arancio-950 { syntax: "*"; inherits: false; } @property --marca-blu-50 { syntax: "*"; inherits: false; }
+@property --marca-blu-100 { syntax: "*"; inherits: false; } @property --marca-blu-200 { syntax: "*"; inherits: false; } @property --marca-blu-300 { syntax: "*"; inherits: false; }
+@property --marca-blu-400 { syntax: "*"; inherits: false; } @property --marca-blu-500 { syntax: "*"; inherits: false; } @property --marca-blu-600 { syntax: "*"; inherits: false; }
+@property --marca-blu-700 { syntax: "*"; inherits: false; } @property --marca-blu-800 { syntax: "*"; inherits: false; } @property --marca-blu-900 { syntax: "*"; inherits: false; }
+@property --marca-blu-950 { syntax: "*"; inherits: false; } @property --marca-cielo-50 { syntax: "*"; inherits: false; } @property --marca-cielo-100 { syntax: "*"; inherits: false; }
+@property --marca-cielo-200 { syntax: "*"; inherits: false; } @property --marca-cielo-300 { syntax: "*"; inherits: false; } @property --marca-cielo-400 { syntax: "*"; inherits: false; }
+@property --marca-cielo-500 { syntax: "*"; inherits: false; } @property --marca-cielo-600 { syntax: "*"; inherits: false; } @property --marca-cielo-700 { syntax: "*"; inherits: false; }
+@property --marca-cielo-800 { syntax: "*"; inherits: false; } @property --marca-cielo-900 { syntax: "*"; inherits: false; } @property --marca-cielo-950 { syntax: "*"; inherits: false; }
+@property --marca-arancio-testo { syntax: "*"; inherits: false; }
+
+:root[data-marchio] :where(
+  /* 1. Ciò che si tocca o si compila, e ciò che è scelto. */
+  button, a, summary, label, input, select, textarea,
+  [role="button"], [role="link"], [role="tab"], [role="radio"], [role="option"], [role="checkbox"], [role="switch"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+  [aria-selected="true"], [aria-current]:not([aria-current="false"]), [aria-pressed="true"], [data-state="active"], [data-state="checked"], [data-state="selected"], [data-state="on"],
+  /* 2. Colore che compare solo passando sopra o scegliendo, su un elemento che di suo non è arancio. */
+  :is([class*=":bg-orange-"], [class*=":bg-blue-"], [class*=":bg-sky-"], [class*=":bg-indigo-"], [class*=":text-orange-"], [class*=":text-blue-"], [class*=":text-sky-"], [class*=":text-indigo-"], [class*=":border-orange-"], [class*=":border-blue-"], [class*=":border-sky-"], [class*=":border-indigo-"], [class*=":ring-orange-"], [class*=":ring-blue-"], [class*=":ring-sky-"], [class*=":ring-indigo-"]):not([class^="bg-orange-"], [class*=" bg-orange-"], [class^="text-orange-"], [class*=" text-orange-"], [class^="border-orange-"], [class*=" border-orange-"]),
+  /* 3. Sfumature e scritte piccole maiuscole sopra i titoli. */
+  :is([class*="from-orange-"], [class*="to-orange-"]), .uppercase:not([class^="bg-orange-"], [class*=" bg-orange-"], [class^="border-orange-"], [class*=" border-orange-"], [data-ui="badge"]),
+  /* 4. Icone, se non sono un segnale e non stanno accanto a una scritta d'avviso. */
+  svg:not(svg.lucide-triangle-alert, svg.lucide-circle-alert, svg.lucide-octagon-alert, svg.lucide-shield-alert, svg.lucide-badge-alert, svg.lucide-file-warning, svg.lucide-message-circle-warning, svg.lucide-clock, svg.lucide-clock3, svg.lucide-clock4, svg.lucide-hourglass, svg.lucide-timer, svg.lucide-timer-off, svg.lucide-calendar-clock, svg.lucide-calendar-x, svg.lucide-calendar-x2, svg.lucide-file-clock, svg.lucide-bell-ring, svg.lucide-package-x, svg.lucide-circle-x, svg.lucide-ban, svg.lucide-flame, svg.lucide-trending-down, svg.lucide-info, svg.lucide-lock, svg.lucide-wifi-off, svg.lucide-cloud-off),
+  /* 5. Il riquadro (o l'involucro) con dentro solo un'icona, e i contatori e i passi (cerchio pieno, scritta bianca). */
+  :is(.justify-center, .place-items-center):not([class*="px-"], [class*="gap-"], [data-ui="badge"]):has(> svg:only-child:not(svg.lucide-triangle-alert, svg.lucide-circle-alert, svg.lucide-octagon-alert, svg.lucide-shield-alert, svg.lucide-badge-alert, svg.lucide-file-warning, svg.lucide-message-circle-warning, svg.lucide-clock, svg.lucide-clock3, svg.lucide-clock4, svg.lucide-hourglass, svg.lucide-timer, svg.lucide-timer-off, svg.lucide-calendar-clock, svg.lucide-calendar-x, svg.lucide-calendar-x2, svg.lucide-file-clock, svg.lucide-bell-ring, svg.lucide-package-x, svg.lucide-circle-x, svg.lucide-ban, svg.lucide-flame, svg.lucide-trending-down, svg.lucide-info, svg.lucide-lock, svg.lucide-wifi-off, svg.lucide-cloud-off)),
+  :is([class^="text-orange-"], [class*=" text-orange-"]):not(p, [class*="px-"], [class*="gap-"], [class*="text-xs"], [class*="text-sm"], [class*="text-["], [class*="font-"]):has(> svg:only-child:not(svg.lucide-triangle-alert, svg.lucide-circle-alert, svg.lucide-octagon-alert, svg.lucide-shield-alert, svg.lucide-badge-alert, svg.lucide-file-warning, svg.lucide-message-circle-warning, svg.lucide-clock, svg.lucide-clock3, svg.lucide-clock4, svg.lucide-hourglass, svg.lucide-timer, svg.lucide-timer-off, svg.lucide-calendar-clock, svg.lucide-calendar-x, svg.lucide-calendar-x2, svg.lucide-file-clock, svg.lucide-bell-ring, svg.lucide-package-x, svg.lucide-circle-x, svg.lucide-ban, svg.lucide-flame, svg.lucide-trending-down, svg.lucide-info, svg.lucide-lock, svg.lucide-wifi-off, svg.lucide-cloud-off)),
+  .rounded-full.text-white:is(.bg-orange-500, .bg-orange-600, .bg-orange-700):not([data-ui="badge"]),
+  /* 6. La voce di menu scelta: il colore sta sulle scritte dentro il collegamento. */
+  [aria-current="page"] :is(span, div):not([data-ui="badge"]),
+  .segno-marchio
+) {
+  --marca-arancio-50: var(--brand-orange-50); --marca-arancio-100: var(--brand-orange-100); --marca-arancio-200: var(--brand-orange-200); --marca-arancio-300: var(--brand-orange-300); --marca-arancio-400: var(--brand-orange-400); --marca-arancio-500: var(--brand-orange-500); --marca-arancio-600: var(--brand-orange-600); --marca-arancio-700: var(--brand-orange-700); --marca-arancio-800: var(--brand-orange-800); --marca-arancio-900: var(--brand-orange-900); --marca-arancio-950: var(--brand-orange-950);
+  --marca-blu-50: var(--brand-blu-50); --marca-blu-100: var(--brand-blu-100); --marca-blu-200: var(--brand-blu-200); --marca-blu-300: var(--brand-blu-300); --marca-blu-400: var(--brand-blu-400); --marca-blu-500: var(--brand-blu-500); --marca-blu-600: var(--brand-blu-600); --marca-blu-700: var(--brand-blu-700); --marca-blu-800: var(--brand-blu-800); --marca-blu-900: var(--brand-blu-900); --marca-blu-950: var(--brand-blu-950);
+  --marca-cielo-50: var(--brand-blu-50); --marca-cielo-100: var(--brand-blu-100); --marca-cielo-200: var(--brand-blu-200); --marca-cielo-300: var(--brand-blu-300); --marca-cielo-400: var(--brand-blu-400); --marca-cielo-500: var(--brand-blu-400); --marca-cielo-600: var(--brand-blu-500); --marca-cielo-700: var(--brand-blu-600); --marca-cielo-800: var(--brand-blu-700); --marca-cielo-900: var(--brand-blu-800); --marca-cielo-950: var(--brand-blu-950);
+  --marca-arancio-testo: var(--brand-accent-testo);
+}
+
+/* Gli avvisi restano arancio anche quando si cliccano: li riconosce l'icona, o il segno messo a mano. */
+:root[data-marchio] :is(
+  .segno-avviso:not(#x), .segno-avviso > svg:not(#x),
+  :is(button, a, summary, label):has(> svg.lucide-triangle-alert, > svg.lucide-circle-alert, > svg.lucide-octagon-alert, > svg.lucide-shield-alert, > svg.lucide-badge-alert, > svg.lucide-file-warning, > svg.lucide-message-circle-warning, > svg.lucide-clock, > svg.lucide-clock3, > svg.lucide-clock4, > svg.lucide-hourglass, > svg.lucide-timer-off, > svg.lucide-calendar-clock, > svg.lucide-calendar-x, > svg.lucide-calendar-x2, > svg.lucide-file-clock, > svg.lucide-package-x, > svg.lucide-wifi-off, > svg.lucide-cloud-off):not(#x),
+  :not(button, a, summary, label, [role="tab"], [role="button"], .segno-marchio, .justify-center:not([class*="px-"], [class*="gap-"]), .place-items-center):is([class^="bg-orange-"], [class*=" bg-orange-"], [class^="text-orange-"], [class*=" text-orange-"], [class^="bg-amber-"], [class*=" bg-amber-"]) > svg:not(#x)
+) {
+  --marca-arancio-50: initial; --marca-arancio-100: initial; --marca-arancio-200: initial; --marca-arancio-300: initial; --marca-arancio-400: initial; --marca-arancio-500: initial; --marca-arancio-600: initial; --marca-arancio-700: initial; --marca-arancio-800: initial; --marca-arancio-900: initial; --marca-arancio-950: initial;
+  --marca-blu-50: initial; --marca-blu-100: initial; --marca-blu-200: initial; --marca-blu-300: initial; --marca-blu-400: initial; --marca-blu-500: initial; --marca-blu-600: initial; --marca-blu-700: initial; --marca-blu-800: initial; --marca-blu-900: initial; --marca-blu-950: initial;
+  --marca-cielo-50: initial; --marca-cielo-100: initial; --marca-cielo-200: initial; --marca-cielo-300: initial; --marca-cielo-400: initial; --marca-cielo-500: initial; --marca-cielo-600: initial; --marca-cielo-700: initial; --marca-cielo-800: initial; --marca-cielo-900: initial; --marca-cielo-950: initial;
+  --marca-arancio-testo: initial;
+}
+
+/* Voci evidenziate (`accent`): la tinta dell'azienda sul chiaro, i fondi del tema sullo scuro. */
+:root[data-marchio]:not(.dark) {
+  --accent: var(--brand-tinta, 214 50% 96%); --accent-foreground: var(--brand-tinta-testo, 214 52% 25%);
+  --sidebar-accent: var(--brand-tinta, 214 50% 96%); --sidebar-accent-foreground: var(--brand-tinta-testo, 214 25% 15%);
+}
+
+/* Un bottone col fondo pieno del marchio: la scritta è quella leggibile scelta dall'azienda (nera su un giallo). */
+:root[data-marchio] :is(button, a, .segno-marchio, .rounded-full:not([data-ui="badge"])).text-white:is(.bg-orange-500, .bg-eic-orange) { color: hsl(var(--brand-testo, 0 0% 100%)); }
+/* Dove --primary è un altro (area azienda) il tono scritto per i bottoni chiari non serve. */
+.eic-azienda { --primary-testo: initial; }
+
+/* Tema scuro: un marchio scuro si schiarisce quanto basta per vedersi. `!important` perché i colori stanno nello
+   stile di <html>, che altrimenti vince. */
+.dark[data-marchio] {
+  --brand-orange-400: var(--brand-scuro-400) !important; --brand-orange-500: var(--brand-scuro-500) !important; --brand-orange-600: var(--brand-scuro-600) !important; --brand-orange-700: var(--brand-scuro-700) !important;
+  --brand-accent: var(--brand-scuro-500) !important; --brand-accent-dark: var(--brand-scuro-600) !important; --brand-accent-deep: var(--brand-scuro-700) !important;
+  --brand-accent-soft: var(--brand-scuro-400) !important; --brand-accent-testo: var(--brand-scuro-testo) !important;
+}
+
+/* Grafici: i colori distinguono le serie, quindi non seguono il marchio (tre verdi non si distinguono). */
+:root[data-marchio] .recharts-responsive-container {
+  --primary: 213 60% 26%; --brand-navy-tinta: initial; --brand-navy: initial; --brand-navy-deep: initial; --brand-accent: initial; --brand-accent-dark: initial;
+  --brand-orange-300: initial; --brand-orange-500: initial; --brand-orange-600: initial; --brand-orange-700: initial; --brand-blu-300: initial;
+}
+.dark[data-marchio] .recharts-responsive-container { --primary: 214 48% 84%; }
+
+/* La scheda della singola commessa ha i suoi due colori di pagina: col marchio dell'azienda sono i suoi. */
+:root[data-marchio] :is(.commessa-workspace, .finestra-lavoro) {
+  --commessa-ink: rgb(var(--brand-navy));
+  --commessa-accent: rgb(var(--brand-orange-700));
+}
+:root[data-marchio] .commessa-heading-icon { background: rgb(var(--brand-orange-50)); }
+:root[data-marchio].dark .commessa-heading-icon { background: rgb(var(--brand-accent) / 0.15); }
+/* Le iniziali della persona nella barra: il tono pieno del marchio su sé stesso al 10% resta sotto il 4,5:1. */
+:root[data-marchio]:not(.dark) .text-sidebar-primary { color: rgb(var(--brand-blu-700)); }
+/* App di cantiere: la fascia blu scuro in alto prende la tinta dell'azienda. */
+:root[data-marchio]:not(.dark) .area-campo { --secondary: var(--brand-navy-tinta, 213 60%) 24%; }

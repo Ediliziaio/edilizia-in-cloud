@@ -21,6 +21,13 @@ type Scala = Record<string, string>;
 const terna = (hex: string): string => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(" ");
 const tono = (famiglia: string, scala: Scala): Scala =>
   Object.fromEntries(Object.entries(scala).map(([n, hex]) => [n, marchio(`tono-${famiglia}-${n}`, terna(hex))]));
+/**
+ * Arancio e blu di Tailwind: FISSI, perché dicono qualcosa (avviso, in ritardo, informazione). Prendono il
+ * marchio solo sugli elementi che src/styles/marchio.css riconosce come tali (bottoni, collegamenti, schede e
+ * voci scelte, icone dei titoli): è quel foglio a dare un valore a --marca-*, che non passa mai ai figli.
+ */
+const fisso = (famiglia: string, tonoAzienda: string | null, scala: Scala): Scala =>
+  Object.fromEntries(Object.entries(scala).map(([n, hex]) => [n, marchio(`marca-${famiglia}-${n}`, tonoAzienda ? `var(--tono-${tonoAzienda}-${n}, ${terna(hex)})` : terna(hex))]));
 
 export default {
   darkMode: ["class"],
@@ -65,26 +72,13 @@ export default {
           cream: "#FAF7F2",
           ink: "#0A0A0A",
         },
-        // La palette arancione di Tailwind: in white-label prende i toni del marchio.
-        orange: {
-          50: marchio("brand-orange-50", "255 247 237"),
-          100: marchio("brand-orange-100", "255 237 213"),
-          200: marchio("brand-orange-200", "254 215 170"),
-          300: marchio("brand-orange-300", "253 186 116"),
-          400: marchio("brand-orange-400", "251 146 60"),
-          500: marchio("brand-orange-500", "249 115 22"),
-          600: marchio("brand-orange-600", "234 88 12"),
-          700: marchio("brand-orange-700", "194 65 12"),
-          800: marchio("brand-orange-800", "154 52 18"),
-          900: marchio("brand-orange-900", "124 45 18"),
-          950: marchio("brand-orange-950", "67 20 7"),
-        },
-        // L'arancione degli STATI (urgente, in ritardo, margine basso): fisso, non segue il marchio.
-        // Sta fra amber e red nelle scale a più livelli; per i bottoni e le evidenze c'è `orange`.
+        // Fisso: è il colore degli avvisi. Segue il marchio solo dove lo dice src/styles/marchio.css.
+        orange: fisso("arancio", null, colors.orange),
+        // L'arancione degli STATI (urgente, in ritardo, margine basso): fisso ovunque, anche dentro un bottone.
         allerta: colors.orange,
-        blue: tono("blu", colors.blue),
-        sky: tono("cielo", colors.sky),
-        indigo: tono("blu", colors.indigo),
+        blue: fisso("blu", "blu", colors.blue),
+        sky: fisso("cielo", "cielo", colors.sky),
+        indigo: fisso("blu", "blu", colors.indigo),
         violet: tono("ardesia", colors.violet),
         purple: tono("ardesia", colors.purple),
         tinta: { blue: colors.blue, sky: colors.sky, indigo: colors.indigo, violet: colors.violet, purple: colors.purple },
@@ -139,6 +133,12 @@ export default {
           border: "hsl(var(--sidebar-border))",
           ring: "hsl(var(--sidebar-ring))",
         },
+      },
+      // Il colore dei bottoni può essere chiaro (un giallo col testo nero): come scritta serve un tono che si legga.
+      textColor: {
+        eic: { orange: marchio("brand-accent-testo", "249 115 22") },
+        orange: { 500: marchio("marca-arancio-testo", "249 115 22") },
+        primary: { DEFAULT: "hsl(var(--primary-testo, var(--primary)) / <alpha-value>)" },
       },
       borderRadius: {
         lg: "var(--radius)",

@@ -38,8 +38,8 @@
 .sr-riga-avvisi { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .sr-riga-avvisi:empty { display: none; }
 .sr-riga-freccia { width: 16px; height: 16px; flex: none; color: #94a3b8; }
-.sr-riga-apri:hover .sr-riga-nome { color: #c2410c; }
-.sr-riga-apri:hover .sr-riga-freccia { color: #c2410c; }
+.sr-riga-apri:hover .sr-riga-nome { color: rgb(var(--brand-orange-700, 194 65 12)); }
+.sr-riga-apri:hover .sr-riga-freccia { color: rgb(var(--brand-orange-700, 194 65 12)); }
 
 .sr-riga-campi {
   grid-column: 1 / -1;

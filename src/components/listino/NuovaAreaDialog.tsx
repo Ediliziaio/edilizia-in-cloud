@@ -284,7 +284,7 @@ export function NuovaAreaDialog({ aree, macrocategorie, inCorso, erroreCaricamen
                     <span
                       className={cn(
                         "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                        attiva ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted",
+                        attiva ? "segno-marchio border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "bg-muted",
                       )}
                     >
                       <Icona className="h-4 w-4" aria-hidden="true" />

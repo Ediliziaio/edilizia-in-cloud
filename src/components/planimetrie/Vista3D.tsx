@@ -1264,7 +1264,7 @@ const Vista3D = forwardRef<Vista3DHandle, Vista3DProps>(function Vista3D({ piant
         </Button>}
       </div>
       {scena.avvisi.length > 0 && <details className="rounded-lg border bg-muted/30 px-3 py-2 text-xs">
-        <summary className="cursor-pointer font-medium text-orange-800 dark:text-orange-200">{tr("Verifiche sul modello · {n}", { n: scena.avvisi.length })}</summary>
+        <summary className="cursor-pointer font-medium segno-avviso text-orange-800 dark:text-orange-200">{tr("Verifiche sul modello · {n}", { n: scena.avvisi.length })}</summary>
         <ul className="mt-2 list-disc space-y-1 pl-4 text-muted-foreground">
           {scena.avvisi.map((a, i) => <li key={i}>{a}</li>)}
         </ul>

@@ -42,6 +42,11 @@
 .menu-passaggio .menu-logo { clip-path: inset(0); transition: clip-path var(--menu-durata) var(--menu-curva); }
 .menu-passaggio[data-stretto] .menu-logo { clip-path: inset(0 calc(100% - 37px) 0 0); }
 .menu-passaggio[data-stretto] .menu-logo-azienda { max-width: 2rem; padding-inline: 0; }
+/* Un logo largo, da stretto, sarebbe una riga di pochi pixel: lascia il posto al simbolo (LogoAzienda). */
+.logo-con-simbolo > * { transition: opacity var(--menu-durata, 180ms) var(--menu-curva, ease); }
+.logo-simbolo { opacity: 0; }
+:is(.menu-passaggio[data-stretto], [data-collapsible="icon"]) .logo-con-simbolo > .logo-simbolo { opacity: 1; }
+:is(.menu-passaggio[data-stretto], [data-collapsible="icon"]) .logo-con-simbolo > .menu-logo-azienda { max-width: 2rem; opacity: 0; }
 
 /* La sezione chiusa che contiene la pagina aperta: da stretto è lei la voce accesa. */
 .menu-passaggio[data-stretto] .menu-area-titolo[data-qui], .menu-passaggio[data-stretto] .menu-voce[data-qui] { border-radius: 0.5rem; background: var(--scelta-fondo); }

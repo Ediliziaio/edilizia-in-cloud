@@ -129,7 +129,7 @@ export function SilvioConversazione({ conversazione, domande, domandaIniziale, o
       {messaggi.length > 0 && (
         <div className="max-h-[45dvh] space-y-2 overflow-y-auto pr-1" aria-live="polite" aria-label={t("Conversazione con Silvio")}>
           {messaggi.map((m, i) => m.ruolo === "persona" ? (
-            <p key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg bg-orange-600 px-3 py-1.5 text-sm text-white">{m.testo}</p>
+            <p key={i} className="ml-auto w-fit max-w-[85%] whitespace-pre-wrap rounded-lg segno-marchio bg-orange-600 px-3 py-1.5 text-sm text-white">{m.testo}</p>
           ) : m.ruolo === "errore" ? (
             <p key={i} role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-sm text-rose-900">{m.testo}</p>
           ) : (

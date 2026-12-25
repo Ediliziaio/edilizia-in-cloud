@@ -861,7 +861,7 @@ export function ListinoPickerDialog({
                 className={"min-h-8 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 " +
                   (gruppoAttivo === g.chiave ? "border-orange-500 bg-orange-500 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-orange-300 hover:bg-orange-50")}
               >
-                {g.nome} <span className={gruppoAttivo === g.chiave ? "text-orange-100" : "text-muted-foreground"}>{g.n}</span>
+                {g.nome} <span className={gruppoAttivo === g.chiave ? "segno-marchio text-orange-100" : "text-muted-foreground"}>{g.n}</span>
               </button>
             ))}
           </div>

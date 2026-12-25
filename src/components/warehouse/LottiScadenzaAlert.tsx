@@ -80,7 +80,7 @@ export function LottiScadenzaAlert({ compact = false }: Props) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 shrink-0 text-orange-800"
+            className="h-7 w-7 shrink-0 segno-avviso text-orange-800"
             onClick={() => setDismissed(true)}
             aria-label={t("Nascondi avviso")}
           >

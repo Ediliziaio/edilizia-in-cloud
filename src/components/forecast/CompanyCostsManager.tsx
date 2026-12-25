@@ -977,7 +977,7 @@ export default function CompanyCostsManager({
                   <FilterX className="h-3.5 w-3.5" />
                   {t("Filtri")}
                   {(supplierFilter !== "all" || categoryFilter !== "all" || methodFilter !== "all") && (
-                    <Badge className="h-4 min-w-4 rounded-full bg-orange-500 px-1 text-[10px]">
+                    <Badge className="h-4 min-w-4 rounded-full segno-marchio bg-orange-500 px-1 text-[10px]">
                       {(supplierFilter !== "all" ? 1 : 0) + (categoryFilter !== "all" ? 1 : 0) + (methodFilter !== "all" ? 1 : 0)}
                     </Badge>
                   )}

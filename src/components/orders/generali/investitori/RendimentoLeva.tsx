@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
-const COLORI = { propri: "#64748b", investitori: "#0284c7", debito: "rgb(var(--brand-accent, 249 115 22))", fabbisogno: "hsl(var(--foreground))", ipotesi: "#2563eb" };
+const COLORI = { propri: "#64748b", investitori: "#0284c7", debito: "rgb(249 115 22)", fabbisogno: "hsl(var(--foreground))", ipotesi: "#2563eb" };
 
 const punti = (n: number | null) =>
   n === null || !Number.isFinite(n) ? "—" : `${n >= 0 ? "+" : "−"}${(Math.abs(n) * 100).toLocaleString(intlCampo(), { maximumFractionDigits: 1 })} punti`;
