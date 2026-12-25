@@ -179,6 +179,19 @@ describe("aggiunta al rapportino: il rapportino si cerca prima del Sì (08/12/20
     expect(frozen.pending.parametri).toMatchObject({ data_lavoro: r.data_lavoro, versione_rapportino: { id: r.id, updated_at: r.updated_at } });
     expect(await frozenConfirmationValid(frozen.pending)).toBe(true);
   });
+  it("anche chi non ha l'account riceve il riepilogo sul suo rapportino, con la versione fissata", async () => {
+    const r = { id: "r1", company_id: "company", user_id: null as string | null, order_id: "o1", data_lavoro: "2026-12-08", stato: "inviato", source: "whatsapp",
+      presenze: [{ employee_id: "emp", nome: "Mario", ore: 8 }], updated_at: "2026-12-08T07:00:00Z" };
+    const operaio = (righe: unknown[]) => {
+      const c = { ...prepara(righe), user_id: null, employee_id: "emp", kind: "operaio" } as unknown as ToolCtx;
+      (c.supabase as unknown as DbMinimo).tabelle.order_employees = [{ order_id: "o1", employee_id: "emp" }];
+      return c;
+    };
+    const frozen = await freezeConfirmation(operaio([r]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z"));
+    expect(frozen.pending.parametri).toMatchObject({ versione_rapportino: { id: "r1", updated_at: r.updated_at } });
+    await expect(freezeConfirmation(operaio([]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z")))
+      .rejects.toMatchObject({ code: "rapportino_non_trovato" });
+  });
   it("con il rapportino in bozza prepara la conferma", async () => {
     const r = { id: "r1", company_id: "company", user_id: "u1", order_id: "o1", data_lavoro: "2026-12-08", stato: "bozza", updated_at: null as string | null };
     const frozen = await freezeConfirmation(prepara([r]), "aggiungi_attivita_rapportino", args, "m", new Date("2026-12-08T08:00:00Z"));

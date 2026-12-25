@@ -7,7 +7,7 @@
 
 import type { ToolCtx, ToolResult, ToolDef } from "../shared/types.ts";
 import { errResult, okResult } from "../shared/types.ts";
-import { profiliDelPersonale } from "../shared/cantieriAperti.ts";
+import { profiliDelPersonale, rapportiniDelGiorno } from "../shared/cantieriAperti.ts";
 import { eRapportoCliente } from "../../../_shared/rapportoGiornaliero.ts";
 
 export const leggiMiaGiornataDef: Omit<ToolDef, "handler"> = {
@@ -74,12 +74,12 @@ export async function leggiMiaGiornata(
   }
 
   let rapportini: RigaRapportino[] = [];
-  if (ctx.user_id) {
-    const { data: righe, error } = await ctx.supabase.from("campo_rapportini")
-      .select("order_id, ore_lavorate, ore_straordinario, stato, lavoro_completato, firma_cliente_url")
-      .eq("company_id", ctx.company_id).eq("user_id", ctx.user_id).eq("data_lavoro", data);
-    if (error) return errResult("rapportino_lookup_failed", "Non riesco a leggere il tuo rapportino adesso. Riprova tra poco.");
-    rapportini = ((righe ?? []) as RigaRapportino[]).filter((r) => !eRapportoCliente(r));
+  // Anche chi non ha l'account (25/12/2026): prima gli si diceva «non hai segnato niente» subito dopo l'invio.
+  try {
+    rapportini = (await rapportiniDelGiorno<RigaRapportino>(ctx, data,
+      "order_id, ore_lavorate, ore_straordinario, stato, lavoro_completato, firma_cliente_url")).filter((r) => !eRapportoCliente(r));
+  } catch {
+    return errResult("rapportino_lookup_failed", "Non riesco a leggere il tuo rapportino adesso. Riprova tra poco.");
   }
 
   if (!giornata && rapportini.length === 0) {
