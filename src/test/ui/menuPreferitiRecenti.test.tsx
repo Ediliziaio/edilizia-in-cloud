@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       let azienda = "";
       const q = {
         select: () => q, is: () => q, eq: (_c: string, v: string) => { azienda = v; return q; },
-        in: async (_c: string, ids: string[]) => s.errore ? { data: null, error: new Error("rete") }
+        in: async (_c: string, ids: string[]): Promise<{ data: unknown; error: Error | null }> => s.errore ? { data: null, error: new Error("rete") }
           : { data: s.ordini.filter((o) => o.company_id === azienda && ids.includes(o.id)), error: null },
       };
       return q;

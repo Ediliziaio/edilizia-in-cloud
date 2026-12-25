@@ -1,7 +1,7 @@
 /** «Preferiti» e «Aperti di recente» nel menu laterale dell'azienda. Senza niente da mostrare non occupa spazio. */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Star } from "lucide-react";
+import { Star, type LucideIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -10,6 +10,8 @@ import { ICONA_SCHEDA, NOME_TIPO_SCHEDA, useNomiSchede, type MenuPersonale } fro
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { schedaDaIndirizzo } from "@/lib/menu/menuPersonale";
 import { cn } from "@/lib/utils";
+
+interface Riga { k: string; Icona: LucideIcon; nome: string | undefined; dettaglio?: string }
 
 /** La stella a destra di una voce. `data-sidebar="menu-action"` fa lasciare alla voce il posto per lei. */
 export function StellaPreferito({ nome, preferito, onClick }: { nome: string; preferito: boolean; onClick: () => void }) {
@@ -28,10 +30,10 @@ function Elenchi({ menu, onScelta }: { menu: MenuPersonale; onScelta?: () => voi
   const t = useT();
   const nomeDi = useNomiSchede([...menu.preferiti, ...menu.recenti]);
   const gruppo = (titolo: string, voci: string[]) => {
-    const righe = voci.map((k) => {
+    const righe = voci.map((k): Riga | null => {
       const scheda = schedaDaIndirizzo(k);
       const pagina = menu.voce(k)!;
-      if (!scheda) return { k, Icona: pagina.icon, nome: t(pagina.title), dettaglio: undefined };
+      if (!scheda) return { k, Icona: pagina.icon, nome: t(pagina.title) };
       const letto = nomeDi(k);
       if (letto === null) return null;
       return { k, Icona: ICONA_SCHEDA[scheda.tipo], nome: letto && (letto.nome || t(NOME_TIPO_SCHEDA[scheda.tipo])), dettaglio: letto?.dettaglio };
