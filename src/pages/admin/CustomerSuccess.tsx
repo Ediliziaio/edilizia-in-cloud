@@ -90,7 +90,7 @@ const AUTO_CHECK_KEYS = [
   { value: "has_company_profile", label: "Profilo azienda completo", hint: "companies.vat_number + name valorizzati" },
   { value: "has_first_customer", label: "Ha almeno un cliente", hint: "customers.count > 0" },
   { value: "has_first_order", label: "Ha creato la prima commessa", hint: "orders.count > 0" },
-  { value: "has_team_member", label: "Ha invitato il team", hint: "profiles.count > 1" },
+  { value: "has_team_member", label: "Ha invitato il team", hint: "dipendente attivo o altro utente con permessi" },
   { value: "has_first_quote", label: "Ha creato un preventivo", hint: "quotes.count > 0" },
   { value: "has_billing_config", label: "Ha configurato la fatturazione", hint: "companies.billing_mode_set_at valorizzato" },
   { value: "has_logo", label: "Ha caricato il logo", hint: "companies.logo_url IS NOT NULL" },
@@ -99,6 +99,7 @@ const AUTO_CHECK_KEYS = [
   { value: "has_invoice", label: "Ha emesso la prima fattura", hint: "invoices.count > 0" },
   { value: "has_supplier", label: "Ha almeno un fornitore", hint: "suppliers.count > 0" },
   { value: "has_appointment", label: "Ha creato un appuntamento", hint: "appointments.count > 0" },
+  { value: "has_first_report", label: "Ha un rapportino di cantiere", hint: "campo_rapportini.count > 0" },
 ] as const;
 
 // Alias legacy → chiave canonica (step salvati prima dell'allineamento col motore)

@@ -84,6 +84,7 @@ import {
 import { normalizzaStatoPreventivo } from "../../../../supabase/functions/_shared/statoPreventivo";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useQueryClient } from "@tanstack/react-query";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTableSelection } from "@/hooks/useTableSelection";
 import { UnifiedBulkToolbar, eliminaComputi, spostaNelCestino } from "./UnifiedBulkToolbar";
 import {
@@ -258,7 +259,7 @@ function formatDateSafe(s: string | null | undefined): string {
   return format(d, "d MMM yyyy", { locale: dateFnsCampo() });
 }
 
-export function UnifiedPreventiviList() {
+export function UnifiedPreventiviList({ onNuovo }: { /** Apre «Nuovo preventivo»; manca a chi non può crearne. */ onNuovo?: () => void } = {}) {
   const tr = useT();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
@@ -1562,13 +1563,9 @@ export function UnifiedPreventiviList() {
               <Skeleton className="h-10" />
             </div>
           ) : allRows.length === 0 ? (
-            <div className="p-10 text-center max-md:p-5">
-              <Inbox className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />
-              <p className="text-sm font-medium">{tr("Nessun preventivo ancora")}</p>
-              <p className="text-xs text-muted-foreground mt-1 max-md:hidden">
-                {tr("Crea il primo preventivo dal bottone in alto.")}
-              </p>
-            </div>
+            <PaginaVuota icona={Inbox} azione={onNuovo && <Button variant="outline" size="sm" onClick={onNuovo}>{tr("Crea il primo preventivo")}</Button>}>
+              {tr("Qui prepari i preventivi e vedi quali sono in attesa, firmati o scaduti.")}
+            </PaginaVuota>
           ) : filtered.length === 0 ? (
             <div className="p-10 text-center max-md:p-5">
               <Search className="h-10 w-10 mx-auto text-muted-foreground/30 mb-2 max-md:hidden" />

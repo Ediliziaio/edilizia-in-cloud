@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -103,7 +104,7 @@ export default function LavoriLogin() {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        setFormError("Email o password non validi. Riprova.");
+        setFormError(messaggioErroreLogin(error, { conGoogle: false }));
         return;
       }
       // Timeout race 6s: su cold-start manage-totp può prendere 10-30s,

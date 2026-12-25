@@ -17,7 +17,7 @@ import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { BarraElenco, ColonneInBarra, RICERCA_ELENCO, VisteElenco } from "@/components/orders/BarraElenco";
 import { PeriodoDocumenti } from "@/components/orders/PeriodoDocumenti";
 import { Link, useSearchParams } from "react-router-dom";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { ArrowUpRight, BarChart3, ChevronLeft, ChevronRight, Download, FileDown, FileText, Image as ImageIcon, Loader2, NotebookPen, RefreshCcw, Search, X } from "lucide-react";
@@ -62,6 +62,8 @@ import {
 } from "@/lib/orders/rapportiniMese";
 import { etichettaPeriodoRapportini, intervalloRapportini, type PeriodoRapportini } from "@/lib/orders/periodoRapportini";
 import type { StatoRapportino } from "@/lib/campo/rapportinoStato";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
+import { supabase } from "@/integrations/supabase/client";
 import { useT, intlCampo, dateFnsCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const RendicontiAzienda = lazy(() => import("@/components/orders/RendicontiAzienda"));
@@ -250,6 +252,16 @@ function Pagina({ companyId }: { companyId?: string }) {
 
   const letturaRapportini = useRapportiniMese(companyId, periodo === "mese" ? mese : intervallo, canViewCosts);
   const righe = letturaRapportini.data ?? RAPPORTINI_VUOTI;
+  // Un mese vuoto non è un'azienda che non ne ha mai avuti: solo a lei si spiega a cosa serve la pagina.
+  const { data: maiUno = false } = useQuery({
+    queryKey: ["rapportini-mai-uno", companyId],
+    enabled: Boolean(companyId) && letturaRapportini.isSuccess && righe.length === 0,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("campo_rapportini").select("id").eq("company_id", companyId!).limit(1);
+      if (error) throw error;
+      return data.length === 0;
+    },
+  });
   const isLoading = letturaRapportini.isLoading;
   // Rilettura fallita con i rapportini del periodo già letti: si resta su quelli. Prima l'avviso prendeva il
   // posto dell'elenco e del riepilogo del periodo, e chiudeva il pop-up aperto (18/12/2026).
@@ -495,6 +507,10 @@ function Pagina({ companyId }: { companyId?: string }) {
         </div>
       ) : isLoading ? (
         <div aria-label={t("Caricamento rapportini")}><Skeleton className="h-64 w-full rounded-xl" /></div>
+      ) : righe.length === 0 && maiUno ? (
+        <PaginaVuota icona={NotebookPen} azione={canEditOrders && <ScriviRapportiniScegliCommessa contorno />}>
+          {t("Qui arrivano le giornate di cantiere: chi c'era, quante ore e cosa è stato fatto. Li scrivono gli operai dal telefono, oppure tu.")}
+        </PaginaVuota>
       ) : righe.length === 0 ? (
         <DocumentiVuoti icona={NotebookPen} tuttiIPeriodi={periodo === "tutti" ? null : () => imposta({ rap_periodo: "tutti", rap_mese: null, rap_da: null, rap_a: null, rap_giorno: null })}
           mesePrima={periodo === "mese" ? { etichetta: t(meseConAd(spostaMese(mese, -1)) ? "Vai ad {mese}" : "Vai a {mese}", { mese: etichettaMese(spostaMese(mese, -1)).toLowerCase() }), vai: () => imposta({ rap_mese: spostaMese(mese, -1), rap_giorno: null }) } : null}>

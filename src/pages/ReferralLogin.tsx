@@ -33,6 +33,7 @@ import {
 import { TwoFactorVerify } from "@/components/auth/TwoFactorVerify";
 import { SSOButtons } from "@/components/auth/SSOButtons";
 import { useAuth } from "@/contexts/AuthContext";
+import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { useSEO } from "@/hooks/useSEO";
 import { supabase } from "@/integrations/supabase/client";
@@ -191,7 +192,7 @@ export default function ReferralLogin() {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        setFormError("Email o password non validi. Riprova.");
+        setFormError(messaggioErroreLogin(error));
         return;
       }
 

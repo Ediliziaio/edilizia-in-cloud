@@ -37,6 +37,7 @@ import { CATALOGO_RIQUADRI, commesseInRitardo, margineDelPeriodo, riquadriVisibi
 import { useCruscottoGenerali } from "@/hooks/useCruscottoGenerali";
 import { Plus, Package, Trash2, LayoutList, Columns3, Upload, MoreHorizontal, ChevronLeft, ChevronRight, ClipboardList, ShoppingCart, AlertTriangle, PieChart, SlidersHorizontal, Columns, ArrowUpDown, FileCheck, FileText, FileSpreadsheet, ChevronDown, Users as UsersIcon, Target, ShieldCheck, ShoppingBag, Euro, TrendingUp, AlertCircle, Settings2, Clock, Wrench, CheckCircle2, FolderOpen, Coins, Percent, Wallet, History, ReceiptEuro, Landmark, Hammer, Building2, Map as MapIcon, FileQuestion, NotebookPen, Search } from "lucide-react";
 import { useFeatureFlags } from "@/hooks/useFeatureFlags";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 // 🆕 Sprint S3: Sopralluoghi come tab dentro Commesse
@@ -2093,17 +2094,24 @@ function OrdersListInner() {
                 ))}
               </CardContent>
             </Card>
+          ) : visibleOrders.length === 0 && viewMode !== "pipeline" && controlFocus === "all" && !hasAnyFilter && globalStats && scopeOrders.length === 0 ? (
+            <PaginaVuota
+              icona={Package}
+              azione={!isCommercialistaMode && canCreateOrders && !nienteDaCreare && (conBivio
+                ? <Button variant="outline" size="sm" onClick={() => setShowOrderTypeDialog(true)}><Plus className="mr-1.5 h-4 w-4" />{t("Crea la prima commessa")}</Button>
+                : <Button asChild variant="outline" size="sm"><Link to="/azienda/ordini/nuovo"><Plus className="mr-1.5 h-4 w-4" />{t("Crea la prima commessa")}</Link></Button>)}
+            >
+              {t("Una commessa è un lavoro per un cliente: qui ne segui materiali, squadra, documenti e incassi.")}
+            </PaginaVuota>
           ) : visibleOrders.length === 0 && viewMode !== "pipeline" ? (
             <Card>
               <CardContent className="p-12 text-center">
                 <Package className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
                 <h3 className="text-lg font-medium mb-2">{t("Nessuna commessa trovata")}</h3>
                 <p className="text-muted-foreground mb-4">
-                  {globalStats && scopeOrders.length === 0
-                    ? t("Non hai ancora creato nessuna commessa.")
-                    : controlFocus !== "all"
-                      ? t("Nessuna commessa corrisponde al focus operativo selezionato in questa pagina.")
-                      : t("Nessuna commessa corrisponde ai filtri selezionati.")}
+                  {controlFocus !== "all"
+                    ? t("Nessuna commessa corrisponde al focus operativo selezionato in questa pagina.")
+                    : t("Nessuna commessa corrisponde ai filtri selezionati.")}
                 </p>
                 {/* 2026-05-26 (audit fix P1): aggiunto bottone "Pulisci filtri"
                     quando ci sono commesse in DB ma i filtri attivi le nascondono.
@@ -2117,21 +2125,7 @@ function OrdersListInner() {
                   <Button variant="outline" onClick={clearAllFilters} className="gap-2">
                     {t("Pulisci tutti i filtri")}
                   </Button>
-                ) : globalStats && scopeOrders.length === 0 && !isCommercialistaMode && canCreateOrders && !nienteDaCreare && (
-                  conBivio ? (
-                    <Button onClick={() => setShowOrderTypeDialog(true)}>
-                      <Plus className="h-4 w-4 mr-2" />
-                      {t("Crea la prima commessa")}
-                    </Button>
-                  ) : (
-                    <Button asChild>
-                      <Link to="/azienda/ordini/nuovo" aria-label={t("Nuova commessa")}>
-                        <Plus className="h-4 w-4 mr-2" />
-                        {t("Crea la prima commessa")}
-                      </Link>
-                    </Button>
-                  )
-                )}
+                ) : null}
               </CardContent>
             </Card>
           ) : viewMode === "pipeline" && archivioTabella.errore ? (<div role="alert">{archivioTabella.errore} <Button variant="outline" onClick={() => void archivioTabella.riprova()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelineError ? (<div role="alert" className="rounded-xl border border-amber-200 p-4">{t("Impossibile caricare la pipeline.")} <Button onClick={() => void retryPipeline()}>{t("Riprova")}</Button></div>) : viewMode === "pipeline" && pipelinePending ? (<p role="status">{t("Caricamento pipeline…")}</p>) : viewMode === "pipeline" ? (

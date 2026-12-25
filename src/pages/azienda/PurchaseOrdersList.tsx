@@ -20,6 +20,7 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { usePipelineTransition } from "@/hooks/usePipelineTransition";
@@ -1483,29 +1484,22 @@ export default function PurchaseOrdersList() {
             {tTesto("Errore nel caricamento degli ordini. Riprova.")}
           </AlertDescription>
         </Alert>
+      ) : filtered.length === 0 && !activeFiltersCount ? (
+        <PaginaVuota icona={Package} azione={puoAgire && <Button variant="outline" size="sm" onClick={() => setNewOpen(true)}><Plus className="mr-1.5 h-4 w-4" />{tTesto("Crea il primo ordine")}</Button>}>
+          {tTesto("Qui ordini la merce ai fornitori e controlli cosa è arrivato e cosa manca.")}
+        </PaginaVuota>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 space-y-3">
           <Package className="h-12 w-12 mx-auto text-muted-foreground/40" />
           <p className="text-muted-foreground font-medium">
-            {activeFiltersCount
-              ? tTesto("Nessun OdA per i filtri selezionati")
-              : tTesto("Nessun ordine d'acquisto")}
+            {tTesto("Nessun OdA per i filtri selezionati")}
           </p>
           <p className="text-sm text-muted-foreground">
-            {activeFiltersCount
-              ? tTesto("Modifica o azzera i filtri per rivedere gli ordini.")
-              : tTesto("Crea il primo ordine d'acquisto per gestire i tuoi fornitori.")}
+            {tTesto("Modifica o azzera i filtri per rivedere gli ordini.")}
           </p>
-          {activeFiltersCount > 0 && (
-            <Button variant="outline" size="sm" onClick={clearFilters}>
-              {tTesto("Azzera filtri")}
-            </Button>
-          )}
-          {!activeFiltersCount && puoAgire && (
-            <Button onClick={() => setNewOpen(true)} className="mt-2">
-              <Plus className="h-4 w-4" /> {tTesto("Crea il primo OdA")}
-            </Button>
-          )}
+          <Button variant="outline" size="sm" onClick={clearFilters}>
+            {tTesto("Azzera filtri")}
+          </Button>
         </div>
       ) : (
         <>

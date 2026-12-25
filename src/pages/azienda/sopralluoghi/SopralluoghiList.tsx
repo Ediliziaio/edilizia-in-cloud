@@ -13,6 +13,7 @@ import {
 import { OperationalHelp } from "@/components/orders/OperationalHelp";
 import { OperationalArchive } from "@/components/orders/OperationalArchive";
 import { OperationalTable } from "@/components/orders/OperationalTable";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useTabellaAScelta } from "@/components/tabelle/useTabellaAScelta";
 import { SceltaColonne } from "@/components/tabelle/SceltaColonne";
 import { useMemo, useState } from "react";
@@ -612,23 +613,23 @@ export default function SopralluoghiList() {
             </Button>
           </CardContent>
         </Card>
+      ) : elenco.length === 0 && !attivi ? (
+        <PaginaVuota icona={ClipboardList} azione={puoCreare && <Button variant="outline" size="sm" onClick={() => vaiA("/azienda/sopralluoghi/nuovo")}>{t("Crea il primo sopralluogo")}</Button>}>
+          {t("Qui programmi i rilievi e ritrovi misure, foto e note di ogni visita.")}
+        </PaginaVuota>
       ) : elenco.length === 0 ? (
         <Card>
           <CardContent className="p-10 text-center">
             <ClipboardList className="mx-auto mb-3 h-8 w-8 text-slate-300" />
             <p className="font-semibold">
-              {attivi ? t("Nessun sopralluogo per questi filtri") : t("Nessun sopralluogo")}
+              {t("Nessun sopralluogo per questi filtri")}
             </p>
             <p className="mt-1 text-sm text-slate-500">
-              {attivi
-                ? t("Modifica la ricerca o azzera i filtri per rivedere le pratiche.")
-                : t("Crea il primo sopralluogo per iniziare a pianificare i rilievi.")}
+              {t("Modifica la ricerca o azzera i filtri per rivedere le pratiche.")}
             </p>
-            {!!attivi && (
-              <Button variant="outline" className="mt-3" onClick={azzera}>
-                {t("Azzera filtri")}
-              </Button>
-            )}
+            <Button variant="outline" className="mt-3" onClick={azzera}>
+              {t("Azzera filtri")}
+            </Button>
           </CardContent>
         </Card>
       ) : vista === "pipeline" ? (

@@ -44,6 +44,7 @@ import type {Extra} from "@/components/attivita/TaskDocuments";
 import { ArrowDown, ArrowRight, ArrowUp, CalendarRange, Check, CircleDot, Columns3, Flag, FolderKanban, Link2, MessageSquare, Paperclip } from "lucide-react";
 import { BOTTONE_SECONDARIO, TestataScheda } from "@/components/orders/TestataScheda";
 import { AccantoPagina, PaginaAzienda } from "@/components/shared/PaginaAzienda";
+import { OnboardingChecklist } from "@/components/onboarding/OnboardingChecklist";
 import { Fragment, lazy, Suspense, useState, useMemo, useCallback, useRef, useEffect } from "react";
 import { flushSync } from "react-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -2183,13 +2184,16 @@ function AttivitaAzienda({ companyId }: { companyId: string }) {
     }}>
         <TabsContent value="posta" className="mt-0"><Suspense fallback={<TabFallback/>}><TaskInbox key={companyId+user?.id}/></Suspense></TabsContent>
         <TabsContent value="attivita" className="mt-0">
-          {(activeTab === "attivita" || activeTab === "regia") && <TabAttivita
+          {(activeTab === "attivita" || activeTab === "regia") && <div className="space-y-3">
+          <OnboardingChecklist />
+          <TabAttivita
             openTeam={seesRegia ? () => handleTabChange("regia") : undefined}
             teamContent={activeTab === "regia" && seesRegia ? (
             <Suspense fallback={<TabFallback />}>
               <UnifiedTasks embedded initialTab="all" teamView={<MieAttivita teamScope vista="squadra" />} />
             </Suspense>
-          ) : null} />}
+          ) : null} />
+          </div>}
         </TabsContent>
         {vedeEccezioni && (
           <TabsContent value="eccezioni" className="mt-0">

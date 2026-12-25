@@ -1,245 +1,120 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Loader2, Eye, EyeOff, Shield } from "lucide-react";
+/**
+ * La password provvisoria si cambia al primo accesso. Due campi: la provvisoria e la nuova, che si vede mentre si
+ * scrive (25/12/2026: prima erano tre, coperti, e l'errore compariva solo in un avviso che spariva da solo).
+ */
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { AlertCircle, Eye, EyeOff, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { logger } from "@/utils/logger";
-
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { getRoleHomePath } from "@/lib/auth/appHome";
 import { motivoPasswordRifiutata } from "@/lib/auth/cambioPassword";
+import { credenzialiNonValide, messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { LinguaCampoProvider, useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const changePasswordSchema = z
-  .object({
-    currentPassword: z.string().min(1, "Inserisci la password attuale"),
-    newPassword: z.string().min(8, "La password deve avere almeno 8 caratteri"),
-    confirmPassword: z.string().min(1, "Conferma la nuova password"),
-  })
-  .refine((data) => data.newPassword === data.confirmPassword, {
-    message: "Le password non corrispondono",
-    path: ["confirmPassword"],
-  });
+type Campo = "attuale" | "nuova" | "pagina";
 
-type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
+function CampoPassword({ id, etichetta, valore, onCambia, autoComplete, errore, aiuto, mostra, onMostra, occupato, autoFocus }: {
+  id: string; etichetta: string; valore: string; onCambia: (v: string) => void; autoComplete: string; errore?: string; aiuto?: ReactNode;
+  mostra: boolean; onMostra: () => void; occupato: boolean; autoFocus?: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{etichetta}</Label>
+      <div className="relative">
+        <Input id={id} type={mostra ? "text" : "password"} value={valore} onChange={(e) => onCambia(e.target.value)} autoComplete={autoComplete} autoFocus={autoFocus}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} disabled={occupato} aria-invalid={Boolean(errore)} aria-describedby={`${id}-nota`} className="h-11 pr-12 text-base" />
+        <button type="button" onClick={onMostra} aria-label={mostra ? t("Nascondi password") : t("Mostra password")} aria-pressed={mostra}
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          {mostra ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
+        </button>
+      </div>
+      {/* Una riga sempre presente: l'errore prende il posto dell'aiuto e il pulsante non si sposta. */}
+      <p id={`${id}-nota`} role={errore ? "alert" : undefined} className={errore ? "text-[13px] font-medium text-destructive" : "min-h-5 text-[13px] text-muted-foreground"}>{errore ?? aiuto}</p>
+    </div>
+  );
+}
 
+/** Sta fuori dalle pagine dell'azienda e del campo: la lingua se la porta da sé, così l'operaio straniero la legge nella sua. */
 export default function ChangePassword() {
-  const { user } = useAuth();
+  return <LinguaCampoProvider><SceltaPassword /></LinguaCampoProvider>;
+}
+
+function SceltaPassword() {
+  const t = useT();
+  const { user, role, isLoading: leggeAccesso, signOut } = useAuth();
   const navigate = useNavigate();
-  const [isLoading, setIsLoading] = useState(false);
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [attuale, setAttuale] = useState("");
+  const [nuova, setNuova] = useState("");
+  const [vedeAttuale, setVedeAttuale] = useState(false);
+  const [vedeNuova, setVedeNuova] = useState(true);
+  const [occupato, setOccupato] = useState(false);
+  const [errore, setErrore] = useState<{ campo: Campo; testo: string } | null>(null);
+  const di = (campo: Campo) => (errore?.campo === campo ? t(errore.testo) : undefined);
 
-  const form = useForm<ChangePasswordForm>({
-    resolver: zodResolver(changePasswordSchema),
-    defaultValues: {
-      currentPassword: "",
-      newPassword: "",
-      confirmPassword: "",
-    },
-  });
+  if (!user) return leggeAccesso ? null : <Navigate to="/login" replace />;
 
-  const onSubmit = async (data: ChangePasswordForm) => {
-    if (!user?.email) {
-      toast.error("Sessione non valida");
-      return;
-    }
-
-    setIsLoading(true);
-
+  const salva = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!attuale) return setErrore({ campo: "attuale", testo: "Scrivi la password che hai ricevuto." });
+    if (nuova.length < 8) return setErrore({ campo: "nuova", testo: "La password deve avere almeno 8 caratteri." });
+    if (!user.email) return setErrore({ campo: "pagina", testo: "L'accesso è scaduto: esci e rientra con la password ricevuta." });
+    setErrore(null);
+    setOccupato(true);
     try {
-      // Verify current password by signing in
-      const { error: signInError } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: data.currentPassword,
-      });
-
-      if (signInError) {
-        toast.error("Password attuale non corretta");
-        setIsLoading(false);
-        return;
+      const { error: accesso } = await supabase.auth.signInWithPassword({ email: user.email, password: attuale });
+      if (accesso) {
+        return setErrore(credenzialiNonValide(accesso)
+          ? { campo: "attuale", testo: "Non è la password che hai ricevuto. Controlla maiuscole e spazi, oppure chiedila di nuovo a chi ti ha invitato." }
+          : { campo: "pagina", testo: messaggioErroreLogin(accesso) });
       }
-
-      // Update password
-      const { error: updateError } = await supabase.auth.updateUser({
-        password: data.newPassword,
-      });
-
-      if (updateError) {
-        // Il motivo vero (password comune o uguale a prima): con «Errore
-        // durante il cambio password» si riprovava la stessa all'infinito.
-        toast.error(motivoPasswordRifiutata(updateError), { duration: 10000 });
-        setIsLoading(false);
-        return;
-      }
-
-      // Clear must_change_password via SECURITY DEFINER RPC (bypasses RLS edge cases)
-      const { error: flagError } = await supabase.rpc(
-        "staff_update_own_password_flag",
-        { _must_change: false }
-      );
-
+      const { error: updateError } = await supabase.auth.updateUser({ password: nuova });
+      // Il motivo vero (password comune o uguale a prima): con «Errore durante il cambio password» si riprovava la stessa all'infinito.
+      if (updateError) return setErrore({ campo: "nuova", testo: motivoPasswordRifiutata(updateError) });
+      const { error: flagError } = await supabase.rpc("staff_update_own_password_flag", { _must_change: false });
       if (flagError) {
         logger.error("Error clearing must_change_password flag:", flagError);
-        toast.error("Errore durante il salvataggio. Riprova.");
-        setIsLoading(false);
-        return;
+        // La password è già quella nuova: riprovare con la vecchia non funzionerebbe.
+        return setErrore({ campo: "pagina", testo: "La password è cambiata, ma non siamo riusciti a completare l'accesso. Esci e rientra con la password nuova." });
       }
-
-      toast.success("Password cambiata con successo!");
-      navigate("/azienda");
-    } catch (error) {
-      logger.error("Error changing password:", error);
-      toast.error("Errore durante il cambio password");
+      toast.success(t("Password cambiata"));
+      navigate(getRoleHomePath(role), { replace: true });
+    } catch (err) {
+      logger.error("Error changing password:", err);
+      setErrore({ campo: "pagina", testo: "Connessione interrotta. Controlla la rete e riprova." });
     } finally {
-      setIsLoading(false);
+      setOccupato(false);
     }
   };
 
-  if (!user) {
-    navigate("/login");
-    return null;
-  }
-
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-orange-50 via-background to-orange-50/30 p-4">
-      <Card className="w-full max-w-md shadow-xl border">
-        <CardHeader className="text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
-            <Shield className="h-6 w-6 text-primary" />
-          </div>
-          <CardTitle className="text-2xl">Cambia Password</CardTitle>
-          <CardDescription>
-            Per motivi di sicurezza, devi cambiare la tua password temporanea.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <FormField
-                control={form.control}
-                name="currentPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password Attuale</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showCurrentPassword ? "text" : "password"}
-                          placeholder="Inserisci la password attuale"
-                          {...field}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-0 top-0 h-full px-3 hover:bg-transparent text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                        >
-                          {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="newPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Nuova Password</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showNewPassword ? "text" : "password"}
-                          placeholder="Inserisci la nuova password"
-                          {...field}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-0 top-0 h-full px-3 hover:bg-transparent text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowNewPassword(!showNewPassword)}
-                        >
-                          {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="confirmPassword"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Conferma Nuova Password</FormLabel>
-                    <FormControl>
-                      <div className="relative">
-                        <Input
-                          type={showConfirmPassword ? "text" : "password"}
-                          placeholder="Conferma la nuova password"
-                          {...field}
-                        />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="absolute right-0 top-0 h-full px-3 hover:bg-transparent text-muted-foreground hover:text-foreground"
-                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        >
-                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                        </Button>
-                      </div>
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <Button
-                type="submit"
-                className="w-full font-semibold"
-                disabled={isLoading}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Cambio in corso...
-                  </>
-                ) : (
-                  "Cambia Password"
-                )}
-              </Button>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+    <main className="flex min-h-dvh items-start justify-center bg-muted/30 p-4 pt-10 sm:items-center sm:pt-4">
+      <div className="w-full max-w-md rounded-2xl border bg-card p-5 shadow-sm sm:p-7">
+        <h1 className="text-xl font-bold text-[color:var(--testo-titolo)]">{t("Scegli la tua password")}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">{t("Quella che hai ricevuto è provvisoria: da adesso entri con la tua.")}</p>
+        <form onSubmit={salva} noValidate className="mt-5 space-y-3">
+          <input type="email" name="email" autoComplete="username" value={user.email ?? ""} readOnly hidden />
+          <CampoPassword id="password-attuale" etichetta={t("Password ricevuta")} valore={attuale} onCambia={(v) => { setAttuale(v); setErrore(null); }} autoComplete="current-password"
+            errore={di("attuale")} aiuto={t("Quella con cui sei appena entrato")} mostra={vedeAttuale} onMostra={() => setVedeAttuale((v) => !v)} occupato={occupato} autoFocus />
+          <CampoPassword id="password-nuova" etichetta={t("Nuova password")} valore={nuova} onCambia={(v) => { setNuova(v); setErrore(null); }} autoComplete="new-password"
+            errore={di("nuova")} aiuto={t("Almeno 8 caratteri")} mostra={vedeNuova} onMostra={() => setVedeNuova((v) => !v)} occupato={occupato} />
+          {errore?.campo === "pagina" && (
+            <p role="alert" className="flex items-start gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"><AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{di("pagina")}</p>
+          )}
+          <Button type="submit" className="h-11 w-full font-semibold" disabled={occupato}>
+            {occupato && <Loader2 aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />}{occupato ? t("Un momento…") : t("Salva ed entra")}
+          </Button>
+        </form>
+        <button type="button" onClick={() => { void signOut(); }} className="mt-2 flex h-11 w-full items-center justify-center rounded-md text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          {t("Non è il tuo account? Esci")}
+        </button>
+      </div>
+    </main>
   );
 }

@@ -1,105 +1,64 @@
-import { describe, it, expect } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { aziendaNuova, leggiScelta, PASSI, ricordaScelta, statoGuida, type PassoModello } from "@/lib/onboarding/primiPassi";
 
-/**
- * Test logica calcolo progresso onboarding.
- * Replica la formula usata in OnboardingChecklist.tsx per il calcolo di pct.
- */
+/** «Primi passi»: i passi si riconoscono dai dati, e ne viene proposto uno solo alla volta. */
+const ovunque = () => true;
+const modello: PassoModello[] = [
+  { id: "m-cliente", title: "Crea il primo cliente", auto_check_key: "has_customers", action_url: "/azienda/clienti" },
+  { id: "m-preventivo", title: "Primo preventivo", auto_check_key: "has_quote", action_url: "/azienda/marketing/preventivi" },
+  { id: "m-senza-pagina", title: "Guarda il video", auto_check_key: null, action_url: null },
+];
 
-// ─── Replica logica OnboardingChecklist ─────────────────────────────────────
-
-interface OnboardingStep {
-  id: string;
-  is_required: boolean;
-  completed: boolean;
-}
-
-function computeOnboardingPct(steps: OnboardingStep[]): number {
-  if (steps.length === 0) return 0;
-  const completed = steps.filter((s) => s.completed).length;
-  return Math.round((completed / steps.length) * 100);
-}
-
-function computeOnboardingStatus(pct: number): "not_started" | "in_progress" | "completed" {
-  if (pct === 0) return "not_started";
-  if (pct === 100) return "completed";
-  return "in_progress";
-}
-
-// ─── Test suite ───────────────────────────────────────────────────────────────
-
-describe("computeOnboardingPct", () => {
-  it("0% quando nessuno step è completato", () => {
-    const steps: OnboardingStep[] = [
-      { id: "1", is_required: true, completed: false },
-      { id: "2", is_required: true, completed: false },
-    ];
-    expect(computeOnboardingPct(steps)).toBe(0);
+describe("statoGuida", () => {
+  it("azienda vuota: niente è fatto e si comincia dai dati dell'azienda", () => {
+    const s = statoGuida([], new Set(), {}, ovunque);
+    expect(s.passi.map((p) => p.chiave)).toEqual(["dati", "cliente", "commessa", "collaboratore", "rapportino"]);
+    expect([s.fatti, s.prossimo?.chiave]).toEqual([0, "dati"]);
   });
 
-  it("100% quando tutti gli step sono completati", () => {
-    const steps: OnboardingStep[] = [
-      { id: "1", is_required: true, completed: true },
-      { id: "2", is_required: false, completed: true },
-    ];
-    expect(computeOnboardingPct(steps)).toBe(100);
+  it("riconosce ciò che è già stato fatto, in qualunque ordine", () => {
+    const s = statoGuida([], new Set(), { has_company_profile: true, has_first_order: true }, ovunque);
+    expect([s.fatti, s.prossimo?.chiave]).toEqual([2, "cliente"]);
   });
 
-  it("50% con metà degli step completati", () => {
-    const steps: OnboardingStep[] = [
-      { id: "1", is_required: true, completed: true },
-      { id: "2", is_required: true, completed: false },
-    ];
-    expect(computeOnboardingPct(steps)).toBe(50);
+  it("un passo raggiunto resta fatto anche se il dato è stato cancellato, col nome vecchio della chiave", () => {
+    const s = statoGuida(modello, new Set(["m-cliente"]), { has_first_customer: false }, ovunque);
+    expect(s.passi.find((p) => p.chiave === "cliente")?.fatto).toBe(true);
   });
 
-  it("arrotonda correttamente (2/3 → 67%)", () => {
-    const steps: OnboardingStep[] = [
-      { id: "1", is_required: true, completed: true },
-      { id: "2", is_required: true, completed: true },
-      { id: "3", is_required: true, completed: false },
-    ];
-    expect(computeOnboardingPct(steps)).toBe(67);
+  it("una lettura non riuscita non segna il passo come fatto", () => {
+    expect(statoGuida([], new Set(), { has_first_customer: undefined }, ovunque).fatti).toBe(0);
   });
 
-  it("0% con array vuoto", () => {
-    expect(computeOnboardingPct([])).toBe(0);
+  it("non propone ciò che il piano non comprende", () => {
+    const s = statoGuida(modello, new Set(), {}, (to) => !to.includes("/ordini") && !to.includes("preventiv"));
+    expect(s.passi.map((p) => p.chiave)).toEqual(["dati", "cliente", "collaboratore"]);
+    expect(s.altri).toEqual([]);
   });
 
-  it("step opzionali contano come gli obbligatori nel pct", () => {
-    const steps: OnboardingStep[] = [
-      { id: "1", is_required: true, completed: true },
-      { id: "2", is_required: false, completed: false }, // opzionale non completato
-      { id: "3", is_required: false, completed: false },
-      { id: "4", is_required: true, completed: false },
-    ];
-    // 1/4 completati
-    expect(computeOnboardingPct(steps)).toBe(25);
+  it("sotto «Quando vuoi» solo i passi in più del modello, ancora da fare e con una pagina", () => {
+    expect(statoGuida(modello, new Set(), {}, ovunque).altri.map((a) => a.id)).toEqual(["m-preventivo"]);
+    expect(statoGuida(modello, new Set(), { has_first_quote: true }, ovunque).altri).toEqual([]);
+  });
+
+  it("tutto fatto: non resta niente da proporre", () => {
+    const s = statoGuida([], new Set(), Object.fromEntries(PASSI.map((p) => [p.controllo, true])), ovunque);
+    expect([s.fatti, s.prossimo]).toEqual([5, null]);
   });
 });
 
-describe("computeOnboardingStatus", () => {
-  it("0% → not_started", () => {
-    expect(computeOnboardingStatus(0)).toBe("not_started");
+describe("quando si mostra", () => {
+  beforeEach(() => localStorage.clear());
+  it("da sola nei primi due mesi", () => {
+    const oggi = Date.parse("2026-12-25T10:00:00Z");
+    expect(aziendaNuova("2026-12-24T10:00:00Z", oggi)).toBe(true);
+    expect(aziendaNuova("2026-10-01T10:00:00Z", oggi)).toBe(false);
+    expect(aziendaNuova(null, oggi)).toBe(false);
   });
-
-  it("100% → completed", () => {
-    expect(computeOnboardingStatus(100)).toBe("completed");
-  });
-
-  it("50% → in_progress", () => {
-    expect(computeOnboardingStatus(50)).toBe("in_progress");
-  });
-
-  it("badge sidebar: nascosto a 100%", () => {
-    // Il badge nella sidebar è mostrato solo quando pct < 100
-    const pct = 100;
-    const showBadge = pct < 100;
-    expect(showBadge).toBe(false);
-  });
-
-  it("badge sidebar: visibile se pct < 100", () => {
-    const pct = 67;
-    const showBadge = pct < 100;
-    expect(showBadge).toBe(true);
+  it("chi l'aveva chiusa prima la ritrova chiusa, per la sua azienda sola", () => {
+    localStorage.setItem("eic-onboarding-dismissed-a", "1");
+    expect([leggiScelta("a"), leggiScelta("b")]).toEqual(["chiusa", null]);
+    ricordaScelta("a", "aperta");
+    expect(leggiScelta("a")).toBe("aperta");
   });
 });

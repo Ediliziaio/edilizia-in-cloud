@@ -89,6 +89,7 @@ import type { TicketListItem } from "@/types/tickets";
 import { useUnreadTicketCounts } from "@/hooks/useUnreadTicketCounts";
 import { type StaffUser, useCompanyStaffUsers } from "@/hooks/useCompanyStaffUsers";
 import { toast } from "sonner";
+import { PaginaVuota } from "@/components/dashboard/PezziCruscotti";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 
 const TIPO_LABEL: Record<string, string> = {
@@ -306,6 +307,7 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
   });
 
   const tickets = useMemo(() => queryResult?.tickets ?? [], [queryResult]);
+  const filtriTicket = Boolean(searchQuery || statusFilter !== "all" || priorityFilter !== "all" || tipoFilter !== "all" || scadenzaFilter !== "tutte" || assegnatoFilter !== "tutti");
   const totalTickets = queryResult?.totalCount ?? tickets.length;
   const hasMoreTickets = totalTickets > tickets.length;
 
@@ -893,15 +895,17 @@ const TicketsList = React.forwardRef<HTMLDivElement>((_, ref) => {
 
       {/* Tabella (sempre su mobile) */}
       <div className={vista === "pipeline" ? "md:hidden" : undefined}>
-      {sortedTickets.length === 0 ? (
+      {tickets.length === 0 && !filtriTicket ? (
+        <PaginaVuota icona={MessageSquare} azione={modifica && <Button variant="outline" size="sm" onClick={() => setNuovoOpen(true)}>{tr("Apri la prima richiesta")}</Button>}>
+          {tr("Qui segui le richieste dei clienti dopo la consegna: guasti, manutenzioni e garanzie.")}
+        </PaginaVuota>
+      ) : sortedTickets.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-12">
             <MessageSquare className="h-12 w-12 text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium">{tr("Nessun ticket trovato")}</h3>
             <p className="text-muted-foreground text-center mt-2">
-              {searchQuery || statusFilter !== "all" || priorityFilter !== "all" || tipoFilter !== "all" || scadenzaFilter !== "tutte" || assegnatoFilter !== "tutti"
-                ? tr("Prova a modificare i filtri di ricerca")
-                : tr("Non ci sono ancora ticket di assistenza")}
+              {tr("Prova a modificare i filtri di ricerca")}
             </p>
           </CardContent>
         </Card>

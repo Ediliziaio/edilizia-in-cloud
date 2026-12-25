@@ -21,7 +21,8 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ChevronDown, Loader2, LogOut } from "lucide-react";
+import { ChevronDown, ListChecks, Loader2, LogOut } from "lucide-react";
+import { RIAPRI_GUIDA } from "@/lib/onboarding/primiPassi";
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 import { cn } from "@/lib/utils";
 
@@ -166,6 +167,14 @@ export default function SettingsMobileHub() {
           </section>
         )}
       </>}
+
+      {/* La guida chiusa si ritrova qui. */}
+      {!q && permissions.isAdmin && (
+        <Link to={RIAPRI_GUIDA} className={cn(SCHEDA, "flex min-h-11 items-center gap-3 px-4 py-2 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary")}>
+          <ListChecks aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
+          <span className="min-w-0"><span className="font-medium">{t("Primi passi")}</span> <span className="text-xs text-muted-foreground">{t("Riapri la guida per cominciare")}</span></span>
+        </Link>
+      )}
 
       {/* Da telefono è l'unico punto da cui uscire: il menu con l'utente c'è solo da tablet in su. */}
       <section aria-label={t("Account corrente")} className={cn(SCHEDA, "flex items-center gap-3 px-4 py-2 md:pr-20")}>

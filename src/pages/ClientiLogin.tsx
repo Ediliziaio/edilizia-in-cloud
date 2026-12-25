@@ -19,6 +19,7 @@ import {
   HardHat,
   AlertCircle,
 } from "lucide-react";
+import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { TwoFactorVerify } from "@/components/auth/TwoFactorVerify";
 import { SSOButtons } from "@/components/auth/SSOButtons";
@@ -90,7 +91,7 @@ export default function ClientiLogin() {
     try {
       const { error } = await signIn(email, password);
       if (error) {
-        setFormError("Email o password non validi. Riprova.");
+        setFormError(messaggioErroreLogin(error));
         setIsSubmitting(false);
         return;
       }
