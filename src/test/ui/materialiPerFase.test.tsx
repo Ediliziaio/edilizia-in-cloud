@@ -290,6 +290,35 @@ describe("Materiali per fase nella commessa", () => {
     expect(screen.getByText("Scatola da incasso 503")).toBeInTheDocument();
   });
 
+  describe("la colonna delle fasi", () => {
+    const fasi = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `f${i}`, nome: `Fase numero ${i}`, posizione: i, validazione: null as null,
+      materiali: [materiale(`m${i}`, i ? { scala: { stato: "consegnato", dettaglio: null, ordini: [], unitaDaVerificare: null, allineaA: null } } : {})] }));
+    const colonna = () => within(screen.getByRole("navigation", { name: "Fasi degli articoli" }));
+
+    it("con molte fasi si cerca, e quella scelta resta in elenco e filtra la tabella", async () => {
+      stato.fasi = fasi(100);
+      await disegna();
+      expect(colonna().getByRole("button", { name: /^Tutte le fasi ?100$/ })).toHaveAttribute("aria-current", "true");
+      fireEvent.click(colonna().getByRole("button", { name: /^Fase numero 7 ?1$/ }));
+      expect(screen.getByText("Materiale m7")).toBeInTheDocument();
+      expect(screen.queryByText("Materiale m8")).not.toBeInTheDocument();
+      // Il nome della fase si legge nella colonna e una volta sola nella tabella.
+      expect(within(screen.getByRole("table")).getAllByText("Fase numero 7")).toHaveLength(1);
+      fireEvent.change(colonna().getByRole("searchbox", { name: "Cerca una fase" }), { target: { value: "numero 42" } });
+      expect(colonna().getAllByRole("button").map(b => b.title)).toEqual(["Tutte le fasi", "Fase numero 7", "Fase numero 42"]);
+      fireEvent.change(colonna().getByRole("searchbox"), { target: { value: "inesistente" } });
+      expect(colonna().getByText("Nessuna fase con questo nome.")).toBeInTheDocument();
+      expect(colonna().getByRole("button", { name: /^Fase numero 7 ?1$/ })).toBeInTheDocument();
+    });
+
+    it("con poche fasi niente campo di ricerca; il puntino dice cosa resta da ordinare", async () => {
+      stato.fasi = fasi(3);
+      await disegna();
+      expect(colonna().queryByRole("searchbox")).not.toBeInTheDocument();
+      expect(colonna().getByTitle("1 da ordinare")).toBeInTheDocument();
+    });
+  });
+
   describe("segnare l'arrivo dalla scheda", () => {
     const riga = (item: string, oda: string, status: string, consegna: string) => ({ id: `${oda}-${item}`, order_item_id: item, quantity: 10, quantity_received: 0,
       purchase_orders: { id: oda, oda_number: oda.toUpperCase(), status, supplier_id: "f1", expected_delivery_date: consegna } });
