@@ -98,7 +98,7 @@ function FieldInput({
           onChange={(e) => onChange(field.key, e.target.value)}
           placeholder={segnaposto}
           maxLength={field.max_length}
-          className={cn("h-9", errClass)}
+          className={cn("h-9 max-md:h-11 max-md:text-base", errClass)}
         />
       );
 
@@ -135,7 +135,7 @@ function FieldInput({
             min={field.min}
             max={field.max}
             step={field.step ?? (field.decimals ? 1 / Math.pow(10, field.decimals) : 1)}
-            className={cn("h-9", errClass, isCurrency && "pl-6", isDim && field.unit && "pr-12")}
+            className={cn("h-9 max-md:h-11 max-md:text-base", errClass, isCurrency && "pl-6", isDim && field.unit && "pr-12")}
           />
           {isDim && field.unit && (
             <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
@@ -182,7 +182,7 @@ function FieldInput({
       }
       return (
         <Select value={(value as string) ?? ""} onValueChange={(v) => onChange(field.key, v)}>
-          <SelectTrigger aria-label={etichetta} className={cn("h-9 text-xs", errClass)}>
+          <SelectTrigger aria-label={etichetta} className={cn("h-9 text-xs max-md:h-11 max-md:text-base", errClass)}>
             <SelectValue placeholder={segnaposto ?? t("Seleziona…")} />
           </SelectTrigger>
           <SelectContent>
@@ -245,7 +245,7 @@ function FieldInput({
             {([true, false] as const).map(v => (
               <button key={String(v)} type="button" aria-pressed={value === v}
                 onClick={() => onChange(field.key, value === v && !field.required ? undefined : v)}
-                className={cn("min-h-10 min-w-14 rounded-full border px-4 text-sm font-semibold",
+                className={cn("min-h-10 min-w-14 max-md:min-h-11 rounded-full border px-4 text-sm font-semibold",
                   value === v ? (v ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-700 bg-slate-700 text-white") : "bg-background")}>
                 {v ? t("Sì") : t("No")}
               </button>
@@ -297,7 +297,7 @@ function FieldInput({
           aria-label={etichetta}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(field.key, e.target.value)}
-          className={cn("h-9", errClass)}
+          className={cn("h-9 max-md:h-11 max-md:text-base", errClass)}
         />
       );
 
@@ -309,14 +309,14 @@ function FieldInput({
             aria-label={etichetta}
             value={(value as string) ?? "#ffffff"}
             onChange={(e) => onChange(field.key, e.target.value)}
-            className="h-9 w-14 p-1 cursor-pointer"
+            className="h-9 w-14 p-1 cursor-pointer max-md:h-11"
           />
           <Input
             aria-label={t("{etichetta} (codice)", { etichetta })}
             value={(value as string) ?? ""}
             onChange={(e) => onChange(field.key, e.target.value)}
             placeholder="RAL 9010 / #ffffff"
-            className={cn("h-9 flex-1", errClass)}
+            className={cn("h-9 flex-1 max-md:h-11 max-md:text-base", errClass)}
           />
         </div>
       );
@@ -327,7 +327,7 @@ function FieldInput({
           aria-label={etichetta}
           value={(value as string) ?? ""}
           onChange={(e) => onChange(field.key, e.target.value)}
-          className={cn("h-9", errClass)}
+          className={cn("h-9 max-md:h-11 max-md:text-base", errClass)}
         />
       );
   }

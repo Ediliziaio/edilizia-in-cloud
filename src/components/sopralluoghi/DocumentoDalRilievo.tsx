@@ -68,6 +68,30 @@ export function DocumentoDalRilievo({ detail, disabled }: { detail: SurveyDetail
   );
 }
 
+/** Telefono: a rilievo finito il preventivo è il passo dopo, in vista e a tutta larghezza invece che nel «⋯». */
+export function PreventivoInVista({ detail, disabled, energia }: { detail: SurveyDetail; disabled?: boolean; energia: () => void }) {
+  const t = useT();
+  const { canEditPreventivi, solaLettura } = usePermissions();
+  const { isFeatureEnabled, isLoading } = useFeatureFlags();
+  const [aperto, setAperto] = useState(false);
+  const navigate = useNavigate();
+  const { survey, template } = detail;
+  if (!canEditPreventivi || solaLettura || !detail.elements.length || !["completed", "reviewed", "signed"].includes(survey.status)) return null;
+  const ristrutturazione = template.category === "ristrutturazione";
+  const vai = () => {
+    if (survey.estimate_id) navigate(`/azienda/marketing/preventivi/${survey.estimate_id}`);
+    else if (ENERGIA.has(template.category)) energia();
+    else if (ristrutturazione && isFeatureEnabled("modulo_ristrutturazione_attivo")) navigate(percorsoNuovaRistrutturazione(survey));
+    else setAperto(true);
+  };
+  return <>
+    <Button className="min-h-12 w-full gap-2 rounded-xl text-base" disabled={disabled || (ristrutturazione && isLoading)} onClick={vai}>
+      <FileText className="h-5 w-5" />{t(survey.estimate_id ? "Apri preventivo" : "Crea preventivo")}
+    </Button>
+    {aperto && <DocumentoDalRilievoDialog detail={detail} modo="preventivo" onClose={() => setAperto(false)} />}
+  </>;
+}
+
 /** Il passo ovvio dopo la visita: pieno quando il rilievo è consegnato e un preventivo non c'è ancora. */
 function PulsantePreventivo({ disabled, principale, onClick }: { disabled?: boolean; principale: boolean; onClick: () => void }) {
   const t = useT();

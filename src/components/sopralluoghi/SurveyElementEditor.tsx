@@ -47,6 +47,8 @@ import {
 } from "@/lib/surveys/elementDraft";
 import { useSurveyElementDraft } from "@/hooks/useSurveyElementDraft";
 import { SurveyDraftRecovery } from "./SurveyDraftRecovery";
+import { cn } from "@/lib/utils";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useSottoLarghezza } from "@/hooks/useSottoLarghezza";
 import {
   SurveyElementPhotos,
@@ -108,6 +110,7 @@ export const SurveyElementEditor = forwardRef<
       useState<PendingSurveyAnnotation | null>(null),
     [visualEpoch, setVisualEpoch] = useState(0);
   const compact = useSottoLarghezza(1024);
+  const telefono = useIsMobile();
   const inLinea = useOnlineStatus();
   const [mobileStep, setMobileStep] = useState(0),
     [previewOpen, setPreviewOpen] = useState(false);
@@ -283,6 +286,9 @@ export const SurveyElementEditor = forwardRef<
       setSaving(false);
     }
   }
+  const aPassi = compact && (isWindowSurvey(type) || isEnergySurvey(type));
+  const altroPasso = aPassi && mobileStep < 3;
+  const nonSalvabile = busy || photoState.pending > 0 || pendingNote || !!local.recovery || !local.contextValid || locked || solaLettura || !canViewSopralluoghi;
   if (!local.contextValid)
     return (
       <p
@@ -307,7 +313,9 @@ export const SurveyElementEditor = forwardRef<
       {!inLinea && !solaLettura && !locked && (
         <p role="status" className="flex items-start gap-2 rounded-xl bg-orange-50 p-3 text-sm text-orange-900 dark:bg-orange-500/15 dark:text-orange-200">
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{t("Sei senza linea. Le misure che scrivi restano su questo dispositivo: salvale quando la linea torna. Le foto invece non sono protette, tienile anche nella galleria.")}</span>
+          <span>{telefono
+            ? t("Sei senza linea. Misure e foto restano su questo telefono: le foto partono da sole, le misure le salvi quando torna la linea.")
+            : t("Sei senza linea. Le misure che scrivi restano su questo dispositivo: salvale quando la linea torna. Le foto invece non sono protette, tienile anche nella galleria.")}</span>
         </p>
       )}
       <div
@@ -690,6 +698,11 @@ export const SurveyElementEditor = forwardRef<
               effectiveCompany?.id !== detail.survey.company_id
             }
             onStateChange={setPhotoState}
+            onDeleted={(tolta) => {
+              setUploadedMedia((old) => old.filter((m) => m.id !== tolta));
+              qc.setQueriesData<SurveyDetail>({ queryKey: ["sopralluogo", detail.survey.id] }, (old) => old && { ...old, media: old.media.filter((m) => m.id !== tolta) });
+              void qc.invalidateQueries({ queryKey: ["sopralluogo", detail.survey.id] });
+            }}
             onAdded={(added) => {
               setUploadedMedia((old) => [...old, added]);
               qc.setQueriesData<SurveyDetail>(
@@ -763,7 +776,7 @@ export const SurveyElementEditor = forwardRef<
           </div>
         )}
       </div>
-      {compact && (isWindowSurvey(type) || isEnergySurvey(type)) && mobileStep < 3 && (
+      {!telefono && aPassi && mobileStep < 3 && (
         <Button
           type="button"
           variant="outline"
@@ -796,7 +809,32 @@ export const SurveyElementEditor = forwardRef<
           {t("Il profilo è in sola lettura. Nessuna modifica verrà salvata.")}
         </p>
       )}
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-background">
+      {telefono ? (
+        <div className="sticky -bottom-4 z-10 -mx-4 space-y-1 border-t bg-background px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1">
+          <div className="flex min-h-11 items-center gap-2 text-[13px]">
+            <span role="status" className={cn("inline-flex min-w-0 flex-1 items-center gap-1.5", modified && !busy ? "font-medium text-orange-800 dark:text-orange-200" : "text-muted-foreground")}>
+              {modified && !busy && local.savedAt && !local.error && <ShieldCheck className="h-4 w-4 shrink-0" />}
+              {busy ? t("Salvataggio in corso…") : modified ? (local.savedAt && !local.error ? t("Al sicuro su questo telefono, da salvare") : t("Modifiche non salvate")) : t("Misure salvate")}
+            </span>
+            {/* Il pulsante pieno porta avanti; salvare e chiudere prima della fine resta a un tocco. */}
+            {needsSave && (altroPasso || onNext) && (
+              <button type="submit" disabled={nonSalvabile} className="shrink-0 px-2 font-semibold underline underline-offset-4 disabled:opacity-50">{t("Salva e chiudi")}</button>
+            )}
+          </div>
+          <Button
+            type={altroPasso || onNext ? "button" : "submit"}
+            className="min-h-12 w-full gap-2 rounded-xl text-base"
+            disabled={altroPasso ? pendingNote || busy : onNext ? nonSalvabile : nonSalvabile || !needsSave}
+            onClick={altroPasso
+              ? (e) => { setMobileStep((s) => s + 1); e.currentTarget.closest("form")?.scrollIntoView({ block: "start" }); }
+              : onNext ? () => void save(true) : undefined}
+          >
+            {saving && <Loader2 className="h-5 w-5 animate-spin" />}
+            {altroPasso ? t("Avanti: {passo}", { passo: t(MOBILE_STEPS[mobileStep + 1]) }) : onNext ? (needsSave ? t("Salva e prossimo") : t("Prossimo elemento")) : t("Salva")}
+            {(altroPasso || onNext) && <ArrowRight className="h-5 w-5" />}
+          </Button>
+        </div>
+      ) : <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-2 border-t bg-background py-3 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-background">
         <span
           className="mr-auto inline-flex items-center gap-1.5 text-xs text-muted-foreground max-lg:w-full"
           role="status"
@@ -867,7 +905,7 @@ export const SurveyElementEditor = forwardRef<
             <ArrowRight className="h-4 w-4" />
           </Button>
         )}
-      </div>
+      </div>}
     </form>
   );
 });

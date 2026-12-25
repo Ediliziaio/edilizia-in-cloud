@@ -32,6 +32,8 @@ export interface ElementCardProps {
   index: number;
   surveyId: string;
   media: SurveyMediaRow[];
+  /** Misure scritte su questo telefono e non ancora salvate nel gestionale. */
+  daSalvare?: boolean;
   onOpen: () => void;
   onDuplicate?: () => void;
   onDelete?: () => void;
@@ -45,6 +47,7 @@ export function ElementCard({
   index,
   surveyId,
   media,
+  daSalvare,
   onOpen,
   onDuplicate,
   onDelete,
@@ -160,6 +163,7 @@ export function ElementCard({
             <p dir="auto" className="text-sm font-medium">
               {[misure, t("Quantità {n}", { n: element.quantity })].filter(Boolean).join(" · ")}
             </p>
+            {daSalvare && <p role="status" className="text-[13px] font-semibold text-orange-800 dark:text-orange-300">{t("Misure da salvare: sono su questo telefono")}</p>}
             {missingFields.length > 0 && (
               <p className="text-xs font-medium text-orange-800 dark:text-orange-300">
                 {t(missingFields.length === 1 ? "Manca {n} campo obbligatorio" : "Mancano {n} campi obbligatori", { n: missingFields.length })}
@@ -181,7 +185,7 @@ export function ElementCard({
             className="min-h-11 gap-2 rounded-xl max-sm:w-full"
           >
             <Pencil className="h-4 w-4" />
-            {t("Apri scheda elemento")}
+            {t(daSalvare ? "Riprendi e salva" : "Apri scheda elemento")}
           </Button>
         </div>
 

@@ -139,7 +139,7 @@ export default function RenderPlanimetrieHub() {
   };
 
   const sceltaVista = (
-    <div className="inline-flex gap-0.5 rounded-lg border bg-background p-0.5" role="group" aria-label={t("Visualizzazione dell'archivio")}>
+    <div className="inline-flex gap-0.5 rounded-lg border bg-background p-0.5 max-md:hidden" role="group" aria-label={t("Visualizzazione dell'archivio")}>
       {([["griglia", "Vista griglia", Grid2X2], ["elenco", "Vista elenco", List]] as const).map(([id, nome, Icona]) => (
         <button key={id} type="button" aria-label={t(nome)} title={t(nome)} aria-pressed={vista === id} onClick={() => cambiaVista(id)}
           className={cn("flex h-8 w-9 items-center justify-center rounded-md transition-colors", vista === id ? "bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-200" : "text-muted-foreground hover:text-foreground")}>

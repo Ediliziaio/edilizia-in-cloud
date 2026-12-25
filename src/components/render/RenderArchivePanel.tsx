@@ -280,7 +280,7 @@ export function RenderArchivePanel({
       <BarraElenco label={t("Ricerca e filtri dei render")} classeFiltri="max-sm:flex-wrap" destra={<>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon" className="max-md:h-11 max-md:w-11"
             aria-label={t("Aggiorna render")}
             title={t("Aggiorna render")}
             disabled={isFetching}
@@ -314,7 +314,7 @@ export function RenderArchivePanel({
                 aria-label={t(name)}
                 title={t(name)}
                 onClick={() => change({ view: value })}
-                className="h-7 px-2"
+                className="h-7 px-2 max-md:h-11 max-md:w-11"
               >
                 <Icon className="h-4 w-4" />
               </Button>
@@ -349,7 +349,7 @@ export function RenderArchivePanel({
               aria-label={`${t(label)} ${count}`}
               aria-pressed={filters.status === id}
               onClick={() => change({ status: id })}
-              className={`h-7 shrink-0 gap-1 px-2 text-xs ${filters.status === id ? "border-transparent bg-orange-50 font-semibold text-[color:var(--blu)] hover:bg-orange-50 dark:bg-orange-500/15 dark:text-white" : "text-muted-foreground"}`}
+              className={`h-7 shrink-0 gap-1 px-2 text-xs max-md:h-11 max-md:text-sm ${filters.status === id ? "border-transparent bg-orange-50 font-semibold text-[color:var(--blu)] hover:bg-orange-50 dark:bg-orange-500/15 dark:text-white" : "text-muted-foreground"}`}
             >
               <span className="sm:hidden">{t(short || label)}</span>
               <span className="hidden sm:inline">{t(label)}</span>
@@ -371,7 +371,7 @@ export function RenderArchivePanel({
             placeholder={t("Cerca stanza, progetto, contatto…")}
             value={filters.search}
             onChange={(event) => change({ search: event.target.value })}
-            className="h-8 bg-card pl-8 text-xs"
+            className="h-8 bg-card pl-8 text-xs max-md:h-11 max-md:text-base"
           />
         </div>
         <Button
@@ -381,7 +381,7 @@ export function RenderArchivePanel({
           aria-controls={advancedId}
           onClick={() => setAdvancedOpen((open) => !open)}
           size="sm"
-          className={cn(BOTTONE_SECONDARIO, "shrink-0")}
+          className={cn(BOTTONE_SECONDARIO, "shrink-0 max-md:!h-11")}
         >
           <SlidersHorizontal aria-hidden="true" />
           {t("Filtri")}
@@ -574,7 +574,7 @@ export function RenderArchivePanel({
             <h3 className="text-sm font-semibold">{t("Il tuo primo render parte da qui")}</h3>
             <p className="text-sm text-muted-foreground">{t("Scegli l’ambiente o l’intervento da visualizzare.")}</p>
           </div>
-          {onNewRender && <Button variant="outline" size="sm" onClick={onNewRender}><Plus />{t("Nuovo render")}</Button>}
+          {onNewRender && <Button variant="outline" size="sm" className="max-md:h-11" onClick={onNewRender}><Plus />{t("Nuovo render")}</Button>}
         </div>
       ) : !filtered.length ? (
         <div className="rounded-xl border py-12 text-center">

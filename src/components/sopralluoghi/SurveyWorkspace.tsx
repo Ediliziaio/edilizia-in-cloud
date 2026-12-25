@@ -51,7 +51,9 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { SurveyPdfTools } from "./SurveyPdfTools";
-import { DocumentoDalRilievo } from "./DocumentoDalRilievo";
+import { DocumentoDalRilievo, PreventivoInVista } from "./DocumentoDalRilievo";
+import { StatoRilievoTelefono } from "./StatoRilievoTelefono";
+import { chiaveModifiche, leggiModifiche } from "@/lib/surveys/modificheInAttesa";
 import { TipoSopralluogoBadge } from "./TipoSopralluogoBadge";
 import { TecnicoDalCommerciale } from "./TecnicoDalCommerciale";
 import { RilievoSuCarta } from "./RilievoSuCarta";
@@ -192,7 +194,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
       references = useSurveyReferences(query.data?.survey);
     const qc = useQueryClient();
     const [copySource, setCopySource] = useState<SurveyElementRow | null>(null);
-    const { effectiveCompany } = useAuth(), permissions = usePermissions();
+    const { effectiveCompany, user } = useAuth(), permissions = usePermissions();
     const access = useSurveyAccess();
     const solaLettura = permissions.solaLettura || (access.field && !access.canEdit);
     const [tab, setTab] = useState("rilievo"),
@@ -219,6 +221,9 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
     /** «Tutto in una pagina»: ogni elemento con i suoi dati e le sue foto, uno sotto l'altro. */
     const [tuttoAperto, setTuttoAperto] = useState(false);
     const revisione = useRef<HTMLDivElement>(null);
+    const riquadro = useRef<HTMLDivElement>(null);
+    // Da telefono scorre la pagina, non un riquadro dentro la pagina.
+    const inCima = () => { content.current?.scrollTo?.({ top: 0 }); if (riquadro.current && riquadro.current.getBoundingClientRect().top < 0) riquadro.current.scrollIntoView?.({ block: "start" }); };
     const routeTo = useNavigate();
     const tr = useT();
     function navigate(action: () => void) {
@@ -239,7 +244,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
         setSavedNotice(false);
         setTab("rilievo");
         setSearch("");
-        content.current?.scrollTo?.({ top: 0 });
+        inCima();
       });
     }
     if (!query.allowed)
@@ -453,7 +458,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
     const daPagina = telefono && !embedded && !access.field;
     const vaiA = (value: string) => navigate(() => {
       setTab(value as typeof tab);
-      content.current?.scrollTo?.({ top: 0 });
+      inCima();
     });
     const comandi = <>
               {access.field && !solaLettura && !embedded && onEdit && !eSuCarta(survey) && <Button variant="outline" className="min-h-11 rounded-xl" onClick={()=>navigate(onEdit)}>{tr("Compila")}</Button>}
@@ -507,17 +512,25 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 </Button>
               )}
     </>;
+    // A rilievo finito il pulsante pieno è il preventivo: «Modifica» passa nel «⋯».
+    const finito = ["completed", "reviewed", "signed"].includes(survey.status);
+    const modifica = !solaLettura && onEdit && !eSuCarta(survey) ? { etichetta: tr("Modifica"), icona: Pencil, onClick: () => navigate(onEdit) } : undefined;
+    const rimaste = telefono && !!user?.id && !survey.client_signature_at && !!leggiModifiche(chiaveModifiche(user.id, survey.id));
     return (
       <>
       {daPagina && <TestataScheda titolo={detail.template.name} icona={ClipboardList} azioni={comandi}
         indietro={{ etichetta: tr("Tutti i sopralluoghi"), onClick: () => navigate(() => routeTo("/azienda/sopralluoghi")) }}
-        nuovo={!solaLettura && onEdit && !eSuCarta(survey) ? { etichetta: tr("Modifica"), icona: Pencil, onClick: () => navigate(onEdit) } : undefined} />}
+        altre={finito && modifica ? [{ etichetta: modifica.etichetta, icona: Pencil, onSelect: modifica.onClick }] : []}
+        nuovo={finito ? undefined : modifica} />}
+      {telefono && <StatoRilievoTelefono surveyId={survey.id} soloSeSospeso daSalvare={rimaste} onRiprova={() => { if (onEdit) navigate(onEdit); }} />}
+      {daPagina && <div className="mt-2 empty:hidden"><PreventivoInVista detail={detail} energia={() => navigate(() => routeTo(energyQuoteHref(detail)))} /></div>}
       {daPagina && <Tabs value={tab} onValueChange={vaiA} className="eic-workspace mb-3 mt-3"><div className="eic-barra-fissa">
         <WorkspaceTabs label={tr("Contenuti sopralluogo")} selected={tab} onCambia={vaiA} items={[
           { id: "rilievo", label: tr("Rilievo") }, { id: "allegati", label: `${tr("Foto")} (${report.media.length})` }, { id: "note", label: tr("Note e firma") },
         ]} /></div></Tabs>}
       <div
-        className={`flex min-h-0 flex-col overflow-clip bg-muted/20 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"} ${daPagina ? "!h-[calc(100dvh-16.5rem)]" : ""}`}
+        ref={telefono ? riquadro : undefined}
+        className={`flex min-h-0 flex-col overflow-clip bg-muted/20 ${embedded ? "h-full" : "mx-auto h-[calc(100dvh-7rem)] min-h-[28rem] max-w-7xl rounded-2xl border max-sm:min-h-0"} ${daPagina ? "!h-auto scroll-mt-32" : ""}`}
       >
         <header
           className={`shrink-0 border-b bg-card px-3 py-3 sm:px-5 sm:py-4 ${embedded ? "pr-12 sm:pr-14" : ""}`}
@@ -649,7 +662,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
               onClick={() =>
                 navigate(() => {
                   setShowChecks((v) => !v);
-                  content.current?.scrollTo?.({ top: 0 });
+                  inCima();
                 })
               }
               aria-expanded={showChecks}
@@ -823,7 +836,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                                 setEditing(nextEditable);
                                 setEditState({ dirty: false, saving: false });
                                 setSavedNotice(false);
-                                content.current?.scrollTo?.({ top: 0 });
+                                inCima();
                               }
                             : undefined
                         }
@@ -1122,7 +1135,7 @@ export const SurveyWorkspace = forwardRef<SurveyWorkspaceHandle, Props>(
                 setSelection({ kind: "element", id: created.id });
                 setEditing(created);
                 setSavedNotice(false);
-                content.current?.scrollTo?.({ top: 0 });
+                inCima();
               }}
             />
           )}

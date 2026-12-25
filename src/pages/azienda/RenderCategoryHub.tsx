@@ -247,7 +247,7 @@ export default function RenderCategoryHub() {
       <DialogContent className="max-h-[85dvh] max-w-4xl overflow-y-auto">
         <DialogHeader><DialogTitle>{t("Che cosa vuoi trasformare?")}</DialogTitle><DialogDescription>{t("Scegli un ambiente o un intervento per iniziare il render.")}</DialogDescription></DialogHeader>
         <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" aria-hidden="true" /><Input ref={categorySearchRef} aria-label={t("Cerca modulo render")} value={categorySearch} onChange={(event) => setCategorySearch(event.target.value)} placeholder={t("Cerca bagno, cucina, infissi, giardino…")} className="pl-9" /></div>
-        <div role="group" aria-label={t("Categorie dei moduli")} className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label={t("Categorie dei moduli")} className="flex flex-wrap gap-1.5 max-md:[&_button]:h-11">
           {(Object.keys(groupLabels) as CategoryGroup[]).map((group) => <Button key={group} size="sm" variant={groupFilter === group ? "secondary" : "ghost"} aria-pressed={groupFilter === group} onClick={() => setGroupFilter(group)}>{t(groupLabels[group])}</Button>)}
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -181,21 +181,21 @@ describe("Scheda rapida, avanzamento e foto esplicite", () => {
     expect(m.upload).not.toHaveBeenCalled();
     expect(m.save).not.toHaveBeenCalled();
   });
-  it("cambiare passo su telefono conserva le foto selezionate e le misure", async () => {
+  it("da telefono la foto parte da sola, senza «Carica», e cambiare passo conserva le misure", async () => {
     vi.stubGlobal("innerWidth", 390);
-    editor();
+    const e = editor();
+    m.upload.mockResolvedValue({ ...photo("uploaded"), element_id: e.detail.elements[0].id });
     fireEvent.click(screen.getByRole("button", { name: "4. Verifica" }));
-    choose([new File(["x"], "foro.jpg", { type: "image/jpeg" })]);
+    fireEvent.change(screen.getByLabelText("Scegli foto del sopralluogo"), {
+      target: { files: [new File(["x"], "foro.jpg", { type: "image/jpeg" })] },
+    });
+    await waitFor(() => expect(m.upload).toHaveBeenCalledOnce());
+    expect(screen.queryByRole("button", { name: /^Carica .* foto nel rilievo/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "1. Misure" }));
-    expect(screen.getByRole("spinbutton", { name: "Larghezza" })).toHaveValue(
-      120,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "4. Verifica" }));
-    expect(screen.getByText("foro.jpg")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Carica 1 foto nel rilievo" }),
-    ).toBeEnabled();
-    expect(m.upload).not.toHaveBeenCalled();
+    expect(screen.getByRole("spinbutton", { name: "Larghezza" })).toHaveValue(120);
+    // Un pulsante pieno per volta: finché ci sono passi porta avanti, non salva.
+    expect(screen.getByRole("button", { name: /^Avanti: / })).toBeEnabled();
+    expect(m.save).not.toHaveBeenCalled();
   });
   it("le foto caricate sono subito disponibili alle note; il ricalcolo della scheda richiede Salva esplicito", async () => {
     const e = editor();

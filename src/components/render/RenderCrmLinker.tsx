@@ -129,7 +129,7 @@ export function RenderCrmLinker({
           disabled={disabled}
           variant="ghost"
           size="sm"
-          className="w-full justify-between text-muted-foreground hover:text-foreground"
+          className="w-full justify-between text-muted-foreground hover:text-foreground max-md:h-11"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <Link2 className="h-3.5 w-3.5 shrink-0" />
@@ -157,7 +157,7 @@ export function RenderCrmLinker({
                   id={`${formId}-contatto`}
                   role="combobox"
                   size="sm"
-                  className="flex-1 justify-between font-normal text-xs h-8"
+                  className="flex-1 justify-between font-normal text-xs h-8 max-md:h-11 max-md:min-w-0 max-md:text-sm"
                 >
                   {selectedContact
                     ? `${selectedContact.first_name} ${selectedContact.last_name || ""}${selectedContact.company_name ? ` (${selectedContact.company_name})` : ""}`
@@ -201,7 +201,7 @@ export function RenderCrmLinker({
                 disabled={disabled}
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0"
+                className="h-8 w-8 shrink-0 max-md:h-11 max-md:w-11"
                 aria-label={t("Rimuovi collegamenti a contatto e opportunità")}
                 onClick={() => changeContact(null)}
               >
@@ -225,7 +225,7 @@ export function RenderCrmLinker({
                   id={`${formId}-opportunita`}
                   role="combobox"
                   size="sm"
-                  className="flex-1 justify-between font-normal text-xs h-8"
+                  className="flex-1 justify-between font-normal text-xs h-8 max-md:h-11 max-md:min-w-0 max-md:text-sm"
                 >
                   {selectedOpp ? selectedOpp.name : t("Cerca opportunità...")}
                   <ChevronsUpDown className="ml-1 h-3 w-3 shrink-0 opacity-50" />
@@ -267,7 +267,7 @@ export function RenderCrmLinker({
                 disabled={disabled}
                 variant="ghost"
                 size="icon"
-                className="h-8 w-8 shrink-0"
+                className="h-8 w-8 shrink-0 max-md:h-11 max-md:w-11"
                 aria-label={t("Rimuovi collegamento all’opportunità")}
                 onClick={() => changeOpportunity(null)}
               >

@@ -600,6 +600,17 @@ function BootGuardDismiss(): null {
   return null;
 }
 
+/** Foto dei sopralluoghi rimaste sul telefono: ripartono all'apertura dell'app, in qualunque pagina. Senza, non si scarica niente. */
+function FotoInAttesaGuard(): null {
+  const { user } = useAuth();
+  useEffect(() => {
+    if (!user?.id) return;
+    try { if (!localStorage.getItem("sopralluoghi-foto-in-attesa")) return; } catch { return; }
+    void import("@/lib/surveys/fotoInAttesa").then((m) => m.avviaFoto()).catch((): void => undefined);
+  }, [user?.id]);
+  return null;
+}
+
 /**
  * v8.6.99 — Monta hook globale che forza logout dopo 45gg dal login.
  * 24/09/2026 — e che torna al login quando l'accesso viene chiuso (revoca, blocco).
@@ -990,6 +1001,7 @@ const Gestionale = () => (
                 components/ui/InstallPWAPrompt). */}
             {/* v8.6.99 — Auto-logout dopo 45gg dal login, e all'accesso chiuso */}
             <SessionTimeoutGuard />
+            <FotoInAttesaGuard />
             <RitornoDopoLogin />
           </Suspense>
           </BillingModeProvider>

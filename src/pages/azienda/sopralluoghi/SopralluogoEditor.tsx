@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import {
   ArrowLeft, X, ClipboardList, Plus, Save, FileSignature, Sparkles,
-  Loader2, MapPin, Calendar, UserPlus, AlertCircle, CheckCircle2, UserRound, Target,
+  Loader2, MapPin, Calendar, UserPlus, AlertCircle, CheckCircle2, UserRound, Target, Archive, Ban, RotateCcw,
 } from "lucide-react";
 import { SurveyAssignDialog } from "@/components/sopralluoghi/SurveyAssignDialog";
 import { format } from "date-fns";
@@ -70,6 +70,10 @@ import { useSurveyAccess } from "@/contexts/SurveyAccessContext";
 import { submitFieldSurvey } from "@/lib/surveys/fieldAccess";
 import { SurveyOfficeReview } from "@/components/sopralluoghi/SurveyOfficeReview";
 import { surveyCompletion } from "@/lib/surveys/completion";
+import { StatoRilievoTelefono } from "@/components/sopralluoghi/StatoRilievoTelefono";
+import { chiaveModifiche, leggiModifiche, modificheDaTenere, noteRiprese, scriviModifiche } from "@/lib/surveys/modificheInAttesa";
+import { readSurveyDraft, surveyDraftKey } from "@/lib/surveys/elementDraft";
+import { useOnlineStatus } from "@/hooks/useOnlineStatus";
 
 const STATUS_LABEL: Record<string, { label: string; color: string }> = {
   draft:       { label: "Bozza",       color: "bg-slate-100 text-slate-700" },
@@ -102,7 +106,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
   const access = useSurveyAccess();
   const telefono = useIsMobile();
   const navigate = useNavigate();
-  const {effectiveCompany}=useAuth();
+  const {user,effectiveCompany}=useAuth();
   const qc = useQueryClient();
   const tr = useT();
 
@@ -146,6 +150,13 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
   // Local state per auto-save debounced
   const [headerData, setHeaderData] = useState<Record<string, unknown>>({});
   const [generalNotes, setGeneralNotes] = useState("");
+  // Telefono: ciò che non è ancora arrivato al gestionale resta scritto qui e si ripresenta alla riapertura.
+  const inLinea = useOnlineStatus();
+  const chiave = telefono && user?.id ? chiaveModifiche(user.id, id) : null;
+  const [ripreso, setRipreso] = useState(false);
+  const [alSicuro, setAlSicuro] = useState(true);
+  const [fallito, setFallito] = useState(false);
+  const [tentativo, setTentativo] = useState(0);
 
   const { data: detail, isLoading, isError, refetch } = useSurveyDetail(id, expectedOrderId);
   const references = useSurveyReferences(detail?.survey);
@@ -183,10 +194,39 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
     const notes = detail.survey.notes ?? "";
     const prima = vista.current?.id === detail.survey.id ? vista.current : null;
     vista.current = { id: detail.survey.id, header, notes };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Server updates reach only the fields this user has not changed.
     setHeaderData((mia) => (prima ? unisciIntestazione(mia, prima.header, header) : header));
     setGeneralNotes((mie) => (prima && mie !== prima.notes ? mie : notes));
-  }, [detail]);
+    if (ripreso || detail.survey.client_signature_at || detail.survey.status === "signed") return;
+    setRipreso(true);
+    const rimaste = chiave ? leggiModifiche(chiave) : null;
+    if (!rimaste) return;
+    setHeaderData({ ...header, ...rimaste.header });
+    setGeneralNotes(noteRiprese(rimaste, notes));
+    for (const [areaId, patch] of Object.entries(rimaste.areas)) editArea(areaId, patch);
+  }, [detail]); // eslint-disable-line react-hooks/exhaustive-deps -- Si riprende una volta sola, alla prima lettura.
+
+  const daTenere = useMemo(() => detail && telefono ? modificheDaTenere(
+    { header: headerData, notes: generalNotes, areas: areaDrafts },
+    { header: detail.survey.header_data ?? {}, notes: detail.survey.notes ?? "", areas: detail.areas },
+  ) : null, [detail, telefono, headerData, generalNotes, areaDrafts]);
+  useEffect(() => {
+    // Prima di aver ripreso le modifiche rimaste non si tocca la copia: la cancellerebbe.
+    if (!chiave || !ripreso) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- L'esito della scrittura si conosce solo qui.
+    setAlSicuro(scriviModifiche(chiave, daTenere));
+    if (!daTenere) setFallito(false);
+  }, [chiave, ripreso, daTenere]);
+  useEffect(() => {
+    if (!telefono || !daTenere) return;
+    const riprova = () => setTentativo((n) => n + 1);
+    window.addEventListener("online", riprova);
+    const ogni = setInterval(riprova, 20_000);
+    return () => { window.removeEventListener("online", riprova); clearInterval(ogni); };
+  }, [telefono, daTenere]);
+  useEffect(() => {
+    if (!tentativo || pendingWrites > 0) return;
+    for (const [areaId, patch] of areaDraftsRef.current) updateAreaMut.mutate({ id: areaId, patch });
+  }, [tentativo]); // eslint-disable-line react-hooks/exhaustive-deps -- Un giro per ogni tentativo.
 
   // Avvisa l'utente se prova a chiudere la tab/scheda mentre c'è del salvataggio
   // in corso O modifiche locali non ancora propagate (header debounced)
@@ -196,6 +236,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
         ? (!sameSurveyJson(headerData, detail.survey.header_data ?? {})
           || generalNotes !== (detail.survey.notes ?? ""))
         : false;
+      if (telefono && alSicuro) return;
       if (pendingWrites > 0 || areaDrafts.size > 0 || autoSaveStatus === "saving" || headerDirty) {
         e.preventDefault();
         // Browser moderni ignorano il testo; basta returnValue
@@ -204,7 +245,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [pendingWrites, areaDrafts.size, autoSaveStatus, headerData, generalNotes, detail]);
+  }, [pendingWrites, areaDrafts.size, autoSaveStatus, headerData, generalNotes, detail, telefono, alSicuro]);
 
   // Auto-save header (debounced 600ms)
   useEffect(() => {
@@ -225,11 +266,13 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
         qc.invalidateQueries({ queryKey: ["sopralluogo", id] });
       } catch {
         setAutoSaveStatus("error");
-        toast.error(tr("Errore nel salvataggio automatico delle note"));
+        setFallito(true);
+        // Da telefono lo dice la riga in cima, che resta: qui si riprova ogni venti secondi.
+        if (!telefono) toast.error(tr("Errore nel salvataggio automatico delle note"));
       }
     }, 600);
     return () => clearTimeout(timer);
-  }, [headerData, generalNotes, id, detail, qc, tr]);
+  }, [headerData, generalNotes, id, detail, qc, tr, telefono, tentativo]);
 
   // Riporta l'indicatore a "idle" 2.5s dopo "saved" (UX pulita)
   useEffect(() => {
@@ -294,7 +337,8 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
     onError: (err) => {
       console.error("[sopralluogo] autosave mutation failed", err);
       setAutoSaveStatus("error");
-      toast.error(tr("Salvataggio fallito"), { description: tr("Riprovo automaticamente al prossimo input") });
+      setFallito(true);
+      if (!telefono) toast.error(tr("Salvataggio fallito"), { description: tr("Riprovo automaticamente al prossimo input") });
     },
   });
 
@@ -381,10 +425,12 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
   };
 
   const unsaved=!!detail && (!sameSurveyJson(headerData,detail.survey.header_data ?? {}) || generalNotes!==(detail.survey.notes ?? "") || areaDrafts.size>0 || pendingWrites>0 || autoSaveStatus==="saving" || autoSaveStatus==="error" || addAreaMut.isPending || deleteAreaMut.isPending || addElementMut.isPending || deleteElementMut.isPending);
+  // Da telefono si può uscire anche senza linea: le modifiche sono già al sicuro e partono alla riapertura.
+  const trattieni = telefono && alSicuro ? [addAreaMut, deleteAreaMut, addElementMut, deleteElementMut].some((m) => m.isPending && !m.isPaused) : unsaved;
   useImperativeHandle(ref,()=>({requestClose(close) {
-    if (unsaved) { toast.warning(tr("Attendi il salvataggio del rilievo o correggi l'errore prima di chiudere.")); return; }
+    if (trattieni) { toast.warning(tr("Attendi il salvataggio del rilievo o correggi l'errore prima di chiudere.")); return; }
     close();
-  }}),[unsaved, tr]);
+  }}),[trattieni, tr]);
 
   if (isLoading) {
     return (
@@ -447,16 +493,58 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
   </>;
   // Media a livello sopralluogo (né area né elemento): foto generali + audio generale.
   const daCompletare = elements.filter((e) => !e.is_complete).length;
+  const consegna = () => setConfirmDialog({title:tr("Consegnare il rilievo alla revisione?"),description:tr("La compilazione risulta al {pct}%. I dati mancanti restano segnalati. Dopo la consegna l’operatore non potrà modificare finché l’ufficio non restituisce il rilievo.",{pct:completionPct}),onConfirm:()=>updateStatusMut.mutate("completed"),action:tr("Consegna all’ufficio")});
+  // Da telefono gli stati fuori percorso stanno nel «⋯», non in una tendina sempre in vista.
+  const altriStati = !access.field && !["completed", "reviewed"].includes(survey.status)
+    ? (["draft", "archived", "cancelled"] as const).filter((s) => s !== survey.status).map((s) => ({
+        etichetta: tr(s === "draft" ? "Riporta in bozza" : s === "archived" ? "Archivia il sopralluogo" : "Annulla il sopralluogo"),
+        icona: s === "draft" ? RotateCcw : s === "archived" ? Archive : Ban,
+        disabled: updateStatusMut.isPending || unsaved,
+        onSelect: () => s === "draft" ? updateStatusMut.mutate(s) : setConfirmDialog({
+          title: tr(s === "archived" ? "Archiviare il sopralluogo?" : "Annullare il sopralluogo?"),
+          description: tr("Le misure e le foto restano. Potrai riportarlo in bozza."),
+          onConfirm: () => updateStatusMut.mutate(s), action: tr("Conferma"),
+        }),
+      }))
+    : [];
+  const conBozza = (elementId: string) => {
+    if (!telefono || !user?.id || !effectiveCompany?.id) return false;
+    try { return !!readSurveyDraft(window.localStorage, surveyDraftKey({ userId: user.id, companyId: effectiveCompany.id, surveyId: id, elementId })); } catch { return false; }
+  };
+  const passoTelefono = (dove: "draft" | "in_progress") => telefono && prossimoPasso && survey.status === dove && (
+    <Button className="min-h-12 w-full gap-2 rounded-xl text-base" disabled={updateStatusMut.isPending || unsaved} onClick={() => dove === "draft" ? updateStatusMut.mutate("in_progress") : consegna()}>
+      {updateStatusMut.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />}{prossimoPasso.etichetta}
+    </Button>
+  );
   const generalMedia = media.filter((m) => !m.area_id && !m.element_id);
 
 
   return (
     <div className="pb-8">
       {daPagina && <TestataScheda titolo={template.name} icona={ClipboardList} azioni={comandi}
-        indietro={{ etichetta: tr("Torna al riepilogo"), disabled: unsaved, onClick: onBack }}
-        altre={[{ etichetta: tr("Assegna"), icona: UserPlus, onSelect: () => setAssignDialogOpen(true) }]} />}
+        indietro={{ etichetta: tr("Torna al riepilogo"), disabled: trattieni, onClick: onBack }}
+        altre={[{ etichetta: tr("Assegna"), icona: UserPlus, onSelect: () => setAssignDialogOpen(true) }, ...altriStati]} />}
+      {telefono && <>
+        <div className="sticky top-0 z-30 border-b bg-background px-3 pb-2 pt-3">
+          <div className="flex items-center gap-2">
+            {!daPagina && <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={onBack} disabled={trattieni} aria-label={tr("Torna al riepilogo")}><ArrowLeft className="h-5 w-5" /></Button>}
+            <span className="font-mono text-sm font-semibold">{survey.code}</span>
+            <TipoSopralluogoBadge tipo={(survey as { tipo?: string | null }).tipo} />
+            <span className="ms-auto text-[13px] font-medium tabular-nums text-muted-foreground">
+              {daCompletare ? tr("{n} da completare", { n: daCompletare }) : tr("Compilato al {pct}%", { pct: completionPct })}
+            </span>
+          </div>
+          <StatoRilievoTelefono surveyId={id} alSicuro={alSicuro} daSalvare={!!daTenere && fallito}
+            salvando={autoSaveStatus === "saving" || pendingWrites > 0 || (!!daTenere && !fallito)} onRiprova={() => setTentativo((n) => n + 1)} />
+          <Progress value={completionPct} className="h-1.5" />
+        </div>
+        <div className="space-y-2 px-3 pt-3 empty:hidden">
+          {passoTelefono("draft")}
+          {!daPagina && <div className="flex flex-wrap items-center gap-2">{comandi}</div>}
+        </div>
+      </>}
       {/* Sticky header */}
-      <div className="sticky top-0 z-30 bg-background border-b">
+      {!telefono && <div className="sticky top-0 z-30 bg-background border-b">
         <div className="container mx-auto p-3 flex items-center gap-3 flex-wrap">
           {!daPagina && <Button variant="ghost" size="sm" onClick={onBack} disabled={unsaved} aria-label={tr("Torna al riepilogo")}>
             <ArrowLeft className="h-4 w-4" />
@@ -491,7 +579,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
               size="sm"
               className="h-8 gap-1.5"
               disabled={updateStatusMut.isPending || unsaved}
-              onClick={() => prossimoPasso.stato === "completed" ? setConfirmDialog({title:tr("Consegnare il rilievo alla revisione?"),description:tr("La compilazione risulta al {pct}%. I dati mancanti restano segnalati. Dopo la consegna l’operatore non potrà modificare finché l’ufficio non restituisce il rilievo.",{pct:completionPct}),onConfirm:()=>updateStatusMut.mutate("completed"),action:tr("Consegna all’ufficio")}) : updateStatusMut.mutate(prossimoPasso.stato)}
+              onClick={() => prossimoPasso.stato === "completed" ? consegna() : updateStatusMut.mutate(prossimoPasso.stato)}
             >
               {updateStatusMut.isPending
                 ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -524,7 +612,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
             </span>
           </div>
         </div>
-      </div>
+      </div>}
 
       <div className="container mx-auto p-3 md:p-4 space-y-3 max-w-4xl">
         <SurveyOfficeReview detail={detail}/>
@@ -560,7 +648,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
               {!access.field && survey.order_id && (
                 <Link
                   to={`/azienda/ordini/${survey.order_id}`}
-                  className="flex items-center gap-1 text-primary hover:underline"
+                  className="flex items-center gap-1 max-md:min-h-11 text-primary hover:underline"
                 >
                   <ClipboardList className="h-3 w-3" />
                   {tr("Vedi commessa")}
@@ -619,6 +707,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
                     elimina: true,
                   });
                 }}
+                conBozza={conBozza}
                 onElementAdd={(elType) => addElementMut.mutate({ areaId: area.id, elementType: elType })}
                 onElementOpen={(eid)=>setEditingElement(elements.find(e=>e.id===eid)??null)}
                 onElementDuplicate={(eid) => {
@@ -648,12 +737,13 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
           <Button
             variant="outline"
             onClick={() => addAreaMut.mutate()}
-            disabled={addAreaMut.isPending}
+            disabled={addAreaMut.isPending || (telefono && !inLinea)}
             className="min-h-11 w-full gap-2 border-dashed border-2 border-border hover:bg-muted/50"
           >
             {addAreaMut.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             {tr("Aggiungi {area}", { area: template.area_label.toLowerCase() })}
           </Button>
+          {telefono && !inLinea && <p className="text-[13px] text-muted-foreground">{tr("Per aggiungere serve la linea. Foto, note e misure si possono scrivere lo stesso.")}</p>}
         </div>
 
         {/* Note generali */}
@@ -714,6 +804,7 @@ export const SurveyEditorForm = forwardRef<SurveyEditorHandle, {id:string;onBack
             </CardContent>
           </Card>
         ) : null}
+        {passoTelefono("in_progress")}
       </div>
 
       <SurveyAssignDialog
