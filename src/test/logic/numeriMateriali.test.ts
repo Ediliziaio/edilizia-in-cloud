@@ -73,3 +73,13 @@ describe("sigla davanti al numero di un documento", () => {
     expect(senzaSiglaDoppia("Reso al fornitore, DDT da rifare")).toBe("Reso al fornitore, DDT da rifare");
   });
 });
+
+describe("«Bolla» al posto di «DDT»", () => {
+  it("non scrive due volte la sigla e lascia intero il numero delle bolle nostre", () => {
+    expect(conSigla("Bolla", "845")).toBe("Bolla 845");
+    expect(conSigla("Bolla", "DDT 845")).toBe("Bolla 845");
+    expect(conSigla("Bolla", "DDT n. 12/B")).toBe("Bolla 12/B");
+    expect(conSigla("Bolla", "DDT-2026-0001")).toBe("Bolla DDT-2026-0001");
+    expect(conSigla("Bolla", null)).toBe("Bolla");
+  });
+});

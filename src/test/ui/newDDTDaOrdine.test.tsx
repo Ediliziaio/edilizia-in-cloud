@@ -68,7 +68,7 @@ const apri = (merceGiaRegistrata = false) => render(
 const compila = () => fireEvent.click(screen.getByRole("button", { name: "Compila ora" }));
 const registra = async () => {
   fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-7" } });
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   return m.create.mock.calls[0][0] as { righe: Riga[] } & Riga;
 };
@@ -162,7 +162,7 @@ it("la bolla letta dall'AI vince sulla proposta, e le sue righe trovano l'ordine
   compila();
   await waitFor(() => expect(screen.getByLabelText("Quantità riga 1")).toHaveValue("18"));
   expect(screen.queryByLabelText("Quantità riga 2")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
   await waitFor(() => expect(m.create).toHaveBeenCalledTimes(1));
   expect(m.create.mock.calls[0][0].righe).toEqual([expect.objectContaining({ quantita: 18, purchase_order_item_id: "a", abbinamento: "auto" })]);
 });

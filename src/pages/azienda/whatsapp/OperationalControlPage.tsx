@@ -145,7 +145,7 @@ const REVIEW_STATUSES = new Set(["failed", "failed_max_retries", "requires_confi
 function intentLabel(intent: WhatsAppOperationalIntent, t: Traduci) {
   const labels = {
     rapportino: "Rapportini",
-    ddt: "DDT",
+    ddt: "Bolla",
     foto_cantiere: "Foto",
     attivita_ufficio: "Attività ufficio",
     presenze: "Presenze",
@@ -397,7 +397,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           <SetupItem
             ok={!!primaryOperativo}
             title={primaryOperativo ? t("Numero cantieri collegato") : t("Numero cantieri mancante")}
-            text={primaryOperativo ? `${primaryOperativo.display_name ?? t("Operativo / Cantieri")} · ${primaryOperativo.numero}` : t("Collega il numero Operativo / Cantieri per far lavorare Silvio su rapportini, DDT e foto.")}
+            text={primaryOperativo ? `${primaryOperativo.display_name ?? t("Operativo / Cantieri")} · ${primaryOperativo.numero}` : t("Collega il numero Operativo / Cantieri per far lavorare Silvio su rapportini, bolle e foto.")}
           />
           <SetupItem
             ok={operationalSettings.daily_rapportino_enabled}
@@ -406,8 +406,8 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           />
           <SetupItem
             ok={operationalSettings.ddt_requires_confirmation && operationalSettings.media_save_to_diary}
-            title={t("DDT e media controllati")}
-            text={operationalSettings.ddt_requires_confirmation ? t("I DDT richiedono conferma prima di scrivere dati critici.") : t("Silvio può registrare DDT chiari senza conferma: usare solo se il processo è maturo.")}
+            title={t("Bolle e media controllati")}
+            text={operationalSettings.ddt_requires_confirmation ? t("Le bolle richiedono conferma prima di scrivere dati critici.") : t("Silvio può registrare bolle chiare senza conferma: usare solo se il processo è maturo.")}
           />
         </CardContent>
       </Card>
@@ -469,7 +469,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
               <p className="text-sm font-semibold">{t("Regole attive")}</p>
               <div className="mt-3 space-y-3 text-xs text-muted-foreground">
                 <RoutingRule label={t("Rapportini")} text={t("audio/testo di fine giornata -> rapportino da approvare.")} />
-                <RoutingRule label="DDT" text={t("Originale in Documenti in ingresso, lettura delle righe in background.")} />
+                <RoutingRule label={t("Bolle")} text={t("Originale in Documenti in ingresso, lettura delle righe in background.")} />
                 <RoutingRule label={t("Scontrini")} text={t("Foto archiviata. Chi ha pagato e commessa determinano la pratica da verificare.")} />
                 <RoutingRule label={t("Foto")} text={t("immagini cantiere -> diario commessa se il cantiere è chiaro.")} />
                 <RoutingRule label={t("Sicurezza")} text={t("incidenti o rischi -> priorità alta e escalation.")} />
@@ -493,7 +493,7 @@ export default function OperationalControlPage({ canale = "meta" }: { canale?: C
           <CardContent className="space-y-3">
             {controlQuery.isLoading ? <LoadingRows /> : null}
             {!controlQuery.isLoading && openSignals.length === 0 && messagesToReview.length === 0 ? (
-              <EmptyState text={t("Nessun DDT, alert o messaggio operativo da confermare.")} />
+              <EmptyState text={t("Nessuna bolla, alert o messaggio operativo da confermare.")} />
             ) : null}
             {openSignals.slice(0, 6).map((signal) => (
               <div key={signal.id} className="rounded-xl border bg-background p-3">

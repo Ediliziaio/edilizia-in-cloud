@@ -179,7 +179,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
   const vedeValore = permessi.canViewCosts || permessi.canViewBilling;
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
   const entrata = useTabellaAScelta<DDTRow>("magazzino_ddt_entrata", [
-    { chiave: "numero", titolo: t("N° DDT"), valore: (d) => d.numero_ddt, prima: true },
+    { chiave: "numero", titolo: t("N° bolla"), valore: (d) => d.numero_ddt, prima: true },
     { chiave: "stato", titolo: t("Stato"), valore: (d) => metaStatoDDT(d.stato, arrivoDi(d)).label },
     { chiave: "data", titolo: t("Data"), valore: (d) => d.data_ricezione },
     { chiave: "oda", titolo: "ODA", valore: (d) => d.purchase_order?.oda_number },
@@ -189,7 +189,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
   ]);
   type Uscita = (typeof uscite)[number];
   const uscita = useTabellaAScelta<Uscita>("magazzino_ddt_uscita", [
-    { chiave: "numero", titolo: t("N° DDT"), valore: (d) => d.numero, prima: true },
+    { chiave: "numero", titolo: t("N° bolla"), valore: (d) => d.numero, prima: true },
     { chiave: "stato", titolo: t("Stato"), valore: (d) => d.stato },
     { chiave: "data", titolo: t("Data"), valore: (d) => d.data_emissione },
     { chiave: "destinatario", titolo: t("Destinatario"), valore: (d) => d.cliente_snapshot?.ragione_sociale },
@@ -211,7 +211,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
       <BarraElenco label={t("Bolle in arrivo")} destra={<><SceltaColonne colonne={(sezione === "entrata" ? entrata : uscita).scelta} compatto />{sottoViste}</>}>
         <VisteElenco comeSchede label={t("Bolle in arrivo")} valore={sezione} onCambia={setSezione} viste={[
           { id: "entrata", nome: ddts.length > 0 ? `${t("In entrata")} (${ddts.length})` : t("In entrata") },
-          { id: "uscita", nome: uscite.length > 0 ? `${t("DDT emessi")} (${uscite.length})` : t("DDT emessi") },
+          { id: "uscita", nome: uscite.length > 0 ? `${t("Bolle emesse")} (${uscite.length})` : t("Bolle emesse") },
         ]} />
       </BarraElenco>
 
@@ -220,13 +220,13 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
         {caricaPiu && <BolleInBloccoDialog open onOpenChange={setCaricaPiu} destinazione="magazzino" warehouseId={warehouseFilter} />}
         {isLoading ? (
           <p className="text-muted-foreground text-center py-8" role="status" aria-live="polite">
-            {t("Caricamento DDT…")}
+            {t("Caricamento bolle…")}
           </p>
         ) : error ? (
           <Card>
             <CardContent className="py-10 flex flex-col items-center gap-3 text-center" role="alert" aria-live="assertive">
               <AlertTriangle className="h-10 w-10 text-destructive/70" aria-hidden="true" />
-              <p className="text-sm text-destructive">{t("Errore nel caricamento dei DDT. Riprova tra qualche secondo.")}</p>
+              <p className="text-sm text-destructive">{t("Errore nel caricamento delle bolle. Riprova tra qualche secondo.")}</p>
               <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isRefetching}>
                 <RefreshCw className={`h-4 w-4 ${isRefetching ? "animate-spin" : ""}`} aria-hidden="true" />
                 {t("Riprova")}
@@ -237,9 +237,9 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
           <Card>
             <CardContent className="py-12 text-center space-y-2">
               <FileText className="h-12 w-12 mx-auto text-muted-foreground/40" aria-hidden="true" />
-              <p className="text-muted-foreground">{t("Nessun DDT di ricezione registrato.")}</p>
+              <p className="text-muted-foreground">{t("Nessuna bolla di ricezione registrata.")}</p>
               <p className="text-xs text-muted-foreground">
-                {t("I DDT in entrata compaiono qui quando ricevi merce su un ordine di acquisto.")}
+                {t("Le bolle in entrata compaiono qui quando ricevi merce su un ordine di acquisto.")}
               </p>
               {onRegisterArrival && (
                 <Button className="mt-3" onClick={onRegisterArrival}>
@@ -300,7 +300,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
                             size="sm"
                             className="h-7 px-2 text-xs"
                             onClick={() => navigate(`/azienda/ordini-acquisto/${d.purchase_order_id}`)}
-                            aria-label={t("Apri ordine di acquisto collegato al DDT {numero_ddt}", { numero_ddt: String(d.numero_ddt ?? "") })}
+                            aria-label={t("Apri ordine di acquisto collegato alla bolla {numero_ddt}", { numero_ddt: String(d.numero_ddt ?? "") })}
                           >
                             {t("Apri ODA")}
                           </Button> : <span className="text-xs text-muted-foreground">—</span>}
@@ -321,13 +321,13 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
       <TabsContent value="uscita" className="mt-0">
         {isLoadingUscite ? (
           <p className="text-muted-foreground text-center py-8" role="status" aria-live="polite">
-            {t("Caricamento DDT…")}
+            {t("Caricamento bolle…")}
           </p>
         ) : errorUscite ? (
           <Card>
             <CardContent className="py-10 flex flex-col items-center gap-3 text-center" role="alert" aria-live="assertive">
               <AlertTriangle className="h-10 w-10 text-destructive/70" aria-hidden="true" />
-              <p className="text-sm text-destructive">{t("Errore nel caricamento dei DDT in uscita. Riprova tra qualche secondo.")}</p>
+              <p className="text-sm text-destructive">{t("Errore nel caricamento delle bolle in uscita. Riprova tra qualche secondo.")}</p>
               <Button variant="outline" size="sm" onClick={() => refetchUscite()} disabled={isRefetchingUscite}>
                 <RefreshCw className={`h-4 w-4 ${isRefetchingUscite ? "animate-spin" : ""}`} aria-hidden="true" />
                 {t("Riprova")}
@@ -338,9 +338,9 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
           <Card>
             <CardContent className="py-12 text-center space-y-2">
               <FileText className="h-12 w-12 mx-auto text-muted-foreground/40" aria-hidden="true" />
-              <p className="text-muted-foreground">{t("Nessun DDT in uscita.")}</p>
+              <p className="text-muted-foreground">{t("Nessuna bolla in uscita.")}</p>
               <p className="text-xs text-muted-foreground">
-                {t("I DDT in uscita si generano da “Spedisci a cantiere” / Uscita merce: lo scarico crea il DDT in bozza con le righe scansionate.")}
+                {t("Le bolle in uscita si generano da “Spedisci a cantiere” / Uscita merce: lo scarico crea la bolla in bozza con le righe scansionate.")}
               </p>
             </CardContent>
           </Card>
@@ -401,14 +401,14 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
                               className="h-7 px-2 text-xs"
                               onClick={() => generateDDT(d.id)}
                               disabled={isGenerating}
-                              aria-label={t("Scarica PDF del DDT {numero}", { numero: String(d.numero ?? "") })}
+                              aria-label={t("Scarica PDF della bolla {numero}", { numero: String(d.numero ?? "") })}
                             >
                               {isGenerating ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
                               ) : (
                                 <Download className="h-3.5 w-3.5" />
                               )}
-                              <span className="hidden sm:inline">{t("Scarica DDT")}</span>
+                              <span className="hidden sm:inline">{t("Scarica bolla")}</span>
                             </Button>
                           )}
                           {isNative && (
@@ -416,7 +416,7 @@ export function WarehouseDDTTab({ warehouseFilter, onRegisterArrival, comandi, n
                               variant="ghost"
                               size="sm"
                               onClick={() => navigate(`/azienda/documenti/${d.id}`)}
-                              aria-label={t("Apri DDT {numero} nell'editor", { numero: String(d.numero ?? "") })}
+                              aria-label={t("Apri bolla {numero} nell'editor", { numero: String(d.numero ?? "") })}
                             >
                               {t("Apri")}
                             </Button>

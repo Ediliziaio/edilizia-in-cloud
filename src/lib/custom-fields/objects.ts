@@ -11,7 +11,7 @@ export const CUSTOM_FIELD_OBJECTS = [
   ["impianto", "Impianto Cliente"], ["contratto_manutenzione", "Contratto Manutenzione"],
   ["piano_manutenzione", "Piano Manutenzione"], ["subappaltatore", "Subappaltatore"],
   ["contratto_subappalto", "Contratto Subappalto"], ["sal_subappaltatore", "SAL Subappaltatore"],
-  ["ordine_acquisto", "Ordine Acquisto (OdA)"], ["ddt_ricezione", "DDT Ricezione Merce"],
+  ["ordine_acquisto", "Ordine Acquisto (OdA)"], ["ddt_ricezione", "Bolla ricezione merce"],
   ["costo_aziendale", "Costo Aziendale"], ["company", "Azienda / Profilo"],
   ["product", "Prodotto (Articolo)"], ["family", "Famiglia Prodotto"],
   ["tariffa", "Tariffa / Manodopera"], ["catalog_category", "Categoria Listino"],

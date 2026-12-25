@@ -57,7 +57,7 @@ function fiscalTypeLabel(t?: string | null) {
     case "fattura": return "Fattura";
     case "nota_credito": return "Nota di credito";
     case "proforma": return "Proforma";
-    case "ddt": return "DDT";
+    case "ddt": return "Bolla";
     case "preventivo": return "Preventivo";
     default: return t || "Documento";
   }

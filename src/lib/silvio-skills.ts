@@ -40,8 +40,8 @@ export const SILVIO_SKILLS: SilvioSkill[] = [
     category: "data" },
 
   // 📄 Documenti
-  { id: "ddt",        emoji: "🚚", label: "Analizza DDT",          hint: "Carica foto/PDF di un DDT",
-    template: "Ti carico un DDT (in allegato). Estrai mittente, righe merce, totali. Se trovi un OdA aperto del fornitore, suggerisci il collegamento.",
+  { id: "ddt",        emoji: "🚚", label: "Analizza bolla",          hint: "Carica foto/PDF di una bolla",
+    template: "Ti carico una bolla (in allegato). Estrai mittente, righe merce, totali. Se trovi un OdA aperto del fornitore, suggerisci il collegamento.",
     category: "doc" },
   { id: "computo",    emoji: "📐", label: "Estrai computo",        hint: "Computo metrico → preventivo",
     template: "Ti carico un computo metrico (in allegato). Estrai voci, prezzi, U.M. e suggerisci anomalie/sotto-prezzo rispetto al mercato.",

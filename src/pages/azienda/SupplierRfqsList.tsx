@@ -3,6 +3,7 @@ import { ElencoTelefono, RigaElenco, StatoRiga, note, type TonoStato } from "@/c
 import { compileDocumentSearch, prepareDocumentSearchFields } from "@/lib/search/documentTextSearch";
 import { rfqSearchFields } from "@/lib/acquisti/documentSearchFields";
 import { PurchasingSearchError, useSupplierRfqSearchContents } from "@/hooks/usePurchasingSearchContents";
+import { NuovaRichiestaDialog } from "@/components/rdo/NuovaRichiestaDialog";
 import { MiglioreOfferta } from "@/components/acquisti/MiglioreOfferta";
 import { OperationalDateRange } from "@/components/orders/OperationalDateRange";
 import { UniformSelect } from "@/components/ui/uniform-select";
@@ -25,17 +26,8 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -141,7 +133,7 @@ export default function SupplierRfqsList() {
     "rdo_periodo", "rdo_da", "rdo_a",
     "rdo_focus",
   ], { restoreView: false });
-  const { rfqs, contatori, isLoading, isError, create } = useSupplierRfqs();
+  const { rfqs, contatori, isLoading, isError } = useSupplierRfqs();
   const { suppliers } = useOperationalSuppliers();
   const perm = usePermissions();
   const canCreate =
@@ -220,10 +212,6 @@ export default function SupplierRfqsList() {
       );
   };
 
-  const [titolo, setTitolo] = useState("");
-  const [descrizione, setDescrizione] = useState("");
-  const [fabbisogno, setFabbisogno] = useState("");
-  const [scadenza, setScadenza] = useState("");
 
   const commesse = useMemo(
     () =>
@@ -388,28 +376,6 @@ export default function SupplierRfqsList() {
       )}
     </article>
   );
-  const handleCreate = () => {
-    if (!canCreate || !titolo.trim()) return;
-    create.mutate(
-      {
-        titolo: titolo.trim(),
-        descrizione: descrizione.trim() || undefined,
-        data_fabbisogno: fabbisogno || null,
-        scadenza_offerte: scadenza || null,
-      },
-      {
-        onSuccess: (r) => {
-          setNewOpen(false);
-          setTitolo("");
-          setDescrizione("");
-          setFabbisogno("");
-          setScadenza("");
-          navigate(`/azienda/richieste-offerta/${r.id}`);
-        },
-      },
-    );
-  };
-
   // Quello che si vede con i filtri attivi, tutte le pagine: le stesse colonne della selezione.
   const esportaCsv = () => exportToCSV(filtered.map((r) => ({
     documento: r.rfq_number ?? "", titolo: r.titolo ?? "", stato: RDO_STATUS_LABELS[r.status] ?? r.status,
@@ -764,70 +730,7 @@ export default function SupplierRfqsList() {
         </>
       )}
       {movement.dialog}
-      <Dialog open={newOpen && canCreate} onOpenChange={setNewOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("Nuova richiesta d'offerta")}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="rdo-titolo">{t("Cosa ti serve")}</Label>
-              <Input
-                id="rdo-titolo"
-                value={titolo}
-                onChange={(e) => setTitolo(e.target.value)}
-                placeholder={t("Es. Ferro d'armatura per fondazioni lotto B")}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="rdo-desc">
-                {t("Dettagli per il fornitore (facoltativo)")}
-              </Label>
-              <Textarea
-                id="rdo-desc"
-                rows={2}
-                value={descrizione}
-                onChange={(e) => setDescrizione(e.target.value)}
-                placeholder={t("Condizioni, luogo di consegna, requisiti particolari.")}
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="rdo-fab">{t("Serve in cantiere entro")}</Label>
-                <Input
-                  id="rdo-fab"
-                  type="date"
-                  value={fabbisogno}
-                  onChange={(e) => setFabbisogno(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="rdo-scad">{t("Risposta entro")}</Label>
-                <Input
-                  id="rdo-scad"
-                  type="date"
-                  value={scadenza}
-                  onChange={(e) => setScadenza(e.target.value)}
-                />
-              </div>
-            </div>
-            <p className="text-xs text-slate-500">
-              {t("Prossimo passo: elenchi cosa serve e a quali fornitori. Se l'hai già chiesta per telefono o WhatsApp, la segni come chiesta e scrivi i prezzi quando arrivano.")}
-            </p>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setNewOpen(false)}>
-              {t("Annulla")}
-            </Button>
-            <Button
-              onClick={handleCreate}
-              disabled={!canCreate || !titolo.trim() || create.isPending}
-            >
-              {create.isPending ? t("Creazione...") : t("Crea richiesta")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {newOpen && canCreate && <NuovaRichiestaDialog sceglieCommessa onChiudi={() => setNewOpen(false)} />}
     </div>
   );
 }

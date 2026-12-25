@@ -15,7 +15,7 @@ import { isDocumentoScartatoSdi, isNotaCredito, isTipoVendita } from '@/lib/fatt
 import type { Installment } from '@/lib/orderUtils';
 import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
-const tipi: Record<string,string> = { fattura:'Fattura',fattura_pa:'Fattura PA',parcella:'Parcella',fattura_accompagnatoria:'Fattura accompagnatoria',acconto_fattura:'Fattura di acconto',acconto_parcella:'Acconto parcella',fattura_differita_b:'Fattura differita',fattura_riepilogativa:'Fattura riepilogativa',nota_credito:'Nota di credito',nota_debito:'Nota di debito',ddt:'DDT',proforma:'Proforma',preventivo:'Preventivo',invoice:'Fattura',credit_note:'Nota di credito' };
+const tipi: Record<string,string> = { fattura:'Fattura',fattura_pa:'Fattura PA',parcella:'Parcella',fattura_accompagnatoria:'Fattura accompagnatoria',acconto_fattura:'Fattura di acconto',acconto_parcella:'Acconto parcella',fattura_differita_b:'Fattura differita',fattura_riepilogativa:'Fattura riepilogativa',nota_credito:'Nota di credito',nota_debito:'Nota di debito',ddt:'Bolla',proforma:'Proforma',preventivo:'Preventivo',invoice:'Fattura',credit_note:'Nota di credito' };
 const dataIt = (v: string) => /^\d{4}-\d{2}-\d{2}/.test(v ?? '') ? v.slice(0,10).split('-').reverse().join('/') : '—';
 export function FattureCommessaCard({ documents, installments, loading, error, onRetry, onDownload, actions, incassatoPiano, pianoIncerto = false, soloNative = false, avvisoSopra = false }: {
   documents: FatturaCommessa[]; installments: Installment[]; loading?: boolean; error?: boolean;
@@ -83,7 +83,7 @@ export function FattureCommessaCard({ documents, installments, loading, error, o
         {!soloNative && !pianoIncerto && <FiltriSezione etichetta={t("Filtra fatture per stato")} scelto={filter} onScegli={setFilter}
           voci={([['attive','Attive'],['aperte','Da incassare'],['incassate','Incassate'],['bozze','Bozze'],['annullate','Annullate e stornate'],['tutti','Tutte']] as const)
             .filter(([k])=>k==='attive' || k==='tutti' || k===filter || counts[k]>0).map(([k,label])=>({ valore: k, nome: t(label), n: counts[k], daFare: k==='aperte' }))} />}
-        <OfficeSelect label={t("Tipo documento cliente")} value={kind} onValueChange={setKind} className="income-document-kind sm:ml-auto" options={[{value:'tutti',label:t("Tutti i documenti")},{value:'fatture',label:t("Fatture e parcelle")},{value:'credito',label:t("Note di credito")},{value:'altri',label:t("Proforma, DDT e altri")}]} />
+        <OfficeSelect label={t("Tipo documento cliente")} value={kind} onValueChange={setKind} className="income-document-kind sm:ml-auto" options={[{value:'tutti',label:t("Tutti i documenti")},{value:'fatture',label:t("Fatture e parcelle")},{value:'credito',label:t("Note di credito")},{value:'altri',label:t("Proforma, bolle e altri")}]} />
       </BarraSezione>
       <p role="status" className="text-xs text-muted-foreground">{t("{n} di {totale} documenti", { n: rows.length, totale: documents.length })}{copies>0 ? ` · ${t("{n} copie importate riunite al documento corrispondente", { n: copies })}` : ''}</p>
       {rows.length ? <div><TabellaCommessa nome="fatture_cliente" ordinamentoIniziale={{chiave:'data',crescente:false}} etichetta={t("Fatture e documenti collegati alla commessa")} righe={rows} chiave={f=>`${f.origine ?? 'nativa'}:${f.id}`}

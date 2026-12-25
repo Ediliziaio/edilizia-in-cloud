@@ -24,7 +24,7 @@ export function DdtSenzaOrdine({
   const tr = useT();
   // Colonne a scelta e ordinamento col clic sulla testa (07/12/2026).
   const tab = useTabellaAScelta<ControlloDdtDiretto>("cantiere_ddt_senza_ordine", [
-    { chiave: "ddt", titolo: tr("Commessa / DDT"), prima: true, classe: "p-3", valore: (r) => r.bolla.numero_ddt },
+    { chiave: "ddt", titolo: tr("Commessa / bolla"), prima: true, classe: "p-3", valore: (r) => r.bolla.numero_ddt },
     { chiave: "merce", titolo: tr("Merce ricevuta"), classe: "p-3", valore: (r) => r.controllo.righe.length },
     { chiave: "valore", titolo: tr("Valore della bolla"), classe: "p-3", valore: (r) => r.controllo.valore },
     { chiave: "fatture", titolo: tr("Fatture collegate"), classe: "p-3", valore: (r) => r.controllo.fatturato },
@@ -35,14 +35,14 @@ export function DdtSenzaOrdine({
   return (
     <section aria-labelledby="ddt-senza-ordine" className="space-y-3">
       <h3 id="ddt-senza-ordine" className="font-semibold">
-        {tr("DDT senza ordine d'acquisto")}
+        {tr("Bolle senza ordine d'acquisto")}
       </h3>
       <p className="text-sm text-muted-foreground">
-        {tr("DDT → fattura → pagamento. L'ordine è facoltativo. Il valore della bolla descrive la merce; il costo contabile e il pagamento restano sulla fattura, senza sommare di nuovo il DDT. Per completare un collegamento apri la fattura e usa «Aggiungi un DDT».")}
+        {tr("Bolla → fattura → pagamento. L'ordine è facoltativo. Il valore della bolla descrive la merce; il costo contabile e il pagamento restano sulla fattura, senza sommare di nuovo la bolla. Per completare un collegamento apri la fattura e usa «Aggiungi una bolla».")}
       </p>
       <div className="flex justify-end max-sm:hidden"><SceltaColonne colonne={tab.scelta} /></div>
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm" aria-label={tr("Riconciliazione DDT senza ordine")}>
+        <table className="w-full text-sm" aria-label={tr("Riconciliazione bolle senza ordine")}>
           <thead className="bg-muted text-left">
 <tr>{tab.teste()}</tr>
           </thead>
@@ -56,7 +56,7 @@ export function DdtSenzaOrdine({
                         {nomi.get(bolla.order_id ?? "") ?? tr("Commessa collegata")}
                       </span>
                       <Link to={`/azienda/ddt/${bolla.id}`} className="text-primary underline">
-                        DDT {bolla.numero_ddt}
+                        {tr("Bolla")} {bolla.numero_ddt}
                       </Link>
                     </td>
                   ),
@@ -105,7 +105,7 @@ export function DdtSenzaOrdine({
                       ))}
                       {c.fatturaCondivisa && (
                         <p className="text-xs text-muted-foreground">
-                          {tr("Fattura su più DDT: importi non ripartiti tra le bolle.")}
+                          {tr("Fattura su più bolle: importi non ripartiti tra le bolle.")}
                         </p>
                       )}
                       {c.bollaMista && (
@@ -124,7 +124,7 @@ export function DdtSenzaOrdine({
             {!visibili.length && (
               <tr>
                 <td colSpan={tab.quante} className="p-4 text-muted-foreground">
-                  {tr("Nessuna anomalia nei DDT senza ordine letti.")}
+                  {tr("Nessuna anomalia nelle bolle senza ordine lette.")}
                 </td>
               </tr>
             )}

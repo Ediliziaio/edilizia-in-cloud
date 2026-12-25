@@ -326,7 +326,7 @@ export function QuadroEconomicoRapportino({ rapportinoId, puoModificare = false 
             <span className="text-right text-xs text-blue-800">{ricavoVoce(v) != null && vedeImporti ? t("ricavo {importo}", { importo: euro(ricavoVoce(v)) }) : ""}</span>
             {v.viaggio && (
               <span className="col-span-2 text-xs text-muted-foreground">
-                {[[v.viaggio.carico, v.viaggio.scarico].filter(Boolean).join(" → "), v.viaggio.mezzo, v.viaggio.km != null && `${v.viaggio.km} km`, v.viaggio.ddt && `DDT ${v.viaggio.ddt}`].filter(Boolean).join(" · ")}
+                {[[v.viaggio.carico, v.viaggio.scarico].filter(Boolean).join(" → "), v.viaggio.mezzo, v.viaggio.km != null && `${v.viaggio.km} km`, v.viaggio.ddt && `Bolla ${v.viaggio.ddt}`].filter(Boolean).join(" · ")}
               </span>
             )}
             {vedeImporti && v.prezzo_fonte !== undefined && (

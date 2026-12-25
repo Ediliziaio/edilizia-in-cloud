@@ -709,7 +709,7 @@ function WarehousePage() {
     exportJson(`magazzino_documenti_ddt_manifest_${exportDate}.json`, {
       generated_at: new Date().toISOString(),
       scope: warehouseFilter ? warehouseNameById.get(warehouseFilter) : "Tutti i magazzini",
-      note: "Manifest per documenti di magazzino: DDT, foto ricezione, allegati commessa e riferimenti ordine.",
+      note: "Manifest per documenti di magazzino: bolle, foto ricezione, allegati commessa e riferimenti ordine.",
       linked_orders: uniqueOrders,
       ddt_related_items: items
         .filter((item) => item.status === "in_arrivo" || item.status === "in_magazzino")
@@ -822,7 +822,7 @@ function WarehousePage() {
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={exportDocumentsManifest}>
                     <FileText className="h-4 w-4 mr-2" />
-                    {t("Documenti e DDT JSON")}
+                    {t("Documenti e bolle JSON")}
                   </DropdownMenuItem>
                   <DropdownMenuItem onClick={exportCompletePackage} disabled={isStockLoading || isStockError || loadingPurchases || purchaseError}>
                     <Download className="h-4 w-4 mr-2" />

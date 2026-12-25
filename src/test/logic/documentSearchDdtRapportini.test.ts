@@ -102,6 +102,6 @@ it('il timeout totale interrompe la lettura delle righe DDT senza risultato parz
   let cancelled=false;
   await expect(withAbortableClientTimeout(signal=>leggiRigheRicercaBolle('azienda',['b1'],()=>new Promise(resolve=>{
     signal.addEventListener('abort',()=>{cancelled=true;resolve({data:[],error:null});},{once:true});
-  }),signal),'Ricerca righe DDT',10)).rejects.toThrow('timeout');
+  }),signal),'Ricerca righe bolle',10)).rejects.toThrow('timeout');
   expect(cancelled).toBe(true);
 });

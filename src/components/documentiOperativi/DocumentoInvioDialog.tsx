@@ -610,7 +610,7 @@ function DocumentoInvioContent({
                           ["carico", "Carico"],
                           ["scarico", "Scarico"],
                           ["mezzo", "Mezzo"],
-                          ["ddt", "DDT"],
+                          ["ddt", "Bolla"],
                         ]
                       : [
                           ["gruppo", "Intervento / data"],

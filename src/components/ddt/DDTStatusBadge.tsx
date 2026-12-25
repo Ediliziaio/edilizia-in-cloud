@@ -23,7 +23,7 @@ interface StatoMeta {
 
 export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
   atteso: {
-    label: "Atteso",
+    label: "In arrivo",
     icon: Hourglass,
     className:
       "bg-sky-50 text-sky-700 border-sky-200 hover:bg-sky-100 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900",
@@ -51,7 +51,7 @@ export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
     dotColor: "bg-rose-500",
   },
   verificato: {
-    label: "Verificato",
+    label: "Verificata",
     icon: ShieldCheck,
     className:
       "bg-green-100 text-green-800 border-green-300 hover:bg-green-200 dark:bg-green-950 dark:text-green-300 dark:border-green-800",
@@ -68,8 +68,8 @@ export const DDT_STATO_META: Record<DDTStato, StatoMeta> = {
 
 /** La merce confermata dice più di «Atteso», che in testata resta scritto anche dopo. */
 const META_ARRIVO: Record<Exclude<ArrivoBolla, null>, StatoMeta> = {
-  tutta: { ...DDT_STATO_META.verificato, label: "Arrivato", icon: PackageCheck },
-  in_parte: { ...DDT_STATO_META.parziale, label: "Arrivato in parte" },
+  tutta: { ...DDT_STATO_META.verificato, label: "Arrivata", icon: PackageCheck },
+  in_parte: { ...DDT_STATO_META.parziale, label: "Arrivata in parte" },
   in_lettura: { ...DDT_STATO_META.attesa, label: "Lettura…" },
   non_letto: { ...DDT_STATO_META.attesa, label: "Stato non letto", icon: CircleHelp },
 };

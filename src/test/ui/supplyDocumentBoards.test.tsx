@@ -106,7 +106,7 @@ vi.mock("@/hooks/usePurchaseOrders", () => ({
 vi.mock("@/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
 vi.mock("@/components/ddt/NewDDTDialog", () => ({
   NewDDTDialog: ({ open }: { open: boolean }) =>
-    open ? <div role="dialog">Nuovo DDT</div> : null,
+    open ? <div role="dialog">Nuova bolla</div> : null,
 }));
 vi.mock("@/components/ddt/DocumentiInIngresso", async (orig) => ({
   ...(await orig<typeof import("@/components/ddt/DocumentiInIngresso")>()),
@@ -347,15 +347,15 @@ describe("DDT", () => {
     state.ddtAccessState = "loading";
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=collante");
     expect(screen.getByText("Verifica dei permessi di ricerca…")).toBeInTheDocument();
-    expect(screen.queryByText("Nessun DDT trovato")).not.toBeInTheDocument();
-    expect(screen.queryByText("Nessun DDT" )).not.toBeInTheDocument();
+    expect(screen.queryByText("Nessuna bolla trovata")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nessuna bolla" )).not.toBeInTheDocument();
   });
   it.each(["error", "denied"] as const)("distingue accesso %s da nessun risultato e cancella la ricerca", async statoAccesso => {
     state.ddtAccessState = statoAccesso;
     state.ddt = [ddt("accesso", "ricevuto", {righe_quantita:[{descrizione:"Collante"}]})];
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=collante");
     expect(screen.getByText(statoAccesso === "denied"
-      ? "Non hai i permessi per cercare nei contenuti dei DDT." : "Impossibile verificare i permessi di ricerca.")).toBeInTheDocument();
+      ? "Non hai i permessi per cercare nei contenuti delle bolle." : "Impossibile verificare i permessi di ricerca.")).toBeInTheDocument();
     expect(screen.queryByRole("link",{name:/DDT-accesso/})).not.toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole("button", {name:"Altre azioni"}),{key:"ArrowDown"});
     expect(await screen.findByRole("menuitem", {name:"CSV"})).toHaveAttribute("aria-disabled", "true");
@@ -383,7 +383,7 @@ describe("DDT", () => {
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_cerca=%22collante%20bianco%22");
     expect(screen.getByRole("link", { name: /DDT-contenuto/ })).toHaveAttribute("href", "/azienda/ddt/contenuto");
     expect(screen.queryByRole("link", { name: /DDT-altra/ })).not.toBeInTheDocument();
-    changeFormControl(screen.getByRole("textbox", { name: "Cerca DDT" }), { target: { value: "prezzo<20" } });
+    changeFormControl(screen.getByRole("textbox", { name: "Cerca bolle" }), { target: { value: "prezzo<20" } });
     expect(screen.getByText("Per date, stato e importi usa i filtri dell’elenco.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /DDT-contenuto/ })).not.toBeInTheDocument();
   });
@@ -397,7 +397,7 @@ describe("DDT", () => {
     ];
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=pipeline");
     expect(
-      within(screen.getByRole("region", { name: "Colonna Attesi" })).getByText(
+      within(screen.getByRole("region", { name: "Colonna In arrivo" })).getByText(
         "DDT-a",
       ),
     ).toBeInTheDocument();
@@ -406,13 +406,13 @@ describe("DDT", () => {
         screen.getByRole("region", { name: "Colonna Non conformi / danni" }),
       ).getByText("DDT-c"),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", {name:"Non conformi"}));
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" })); fireEvent.click(screen.getByRole("option", {name:"Non conformi"}));
     fireEvent.click(screen.getByRole("button", { name: "Elenco" }));
     expect(screen.getAllByText("DDT-c").length).toBeGreaterThan(0);
     expect(screen.getAllByText("DDT-d").length).toBeGreaterThan(0);
     expect(screen.queryByText("DDT-b")).not.toBeInTheDocument();
   });
-  it("la merce già confermata non resta fra gli «Attesi»: contatori, filtri, colonne ed esportazione dicono la stessa cosa", async () => {
+  it("la merce già confermata non resta fra gli «In arrivo»: contatori, filtri, colonne ed esportazione dicono la stessa cosa", async () => {
     state.company = "co";
     const ingresso = { tipo: "ingresso", destinazione: "cantiere", quantita: 5, unita_misura: "mq" } as const;
     state.ddt = [
@@ -429,29 +429,29 @@ describe("DDT", () => {
     ] })) as unknown as typeof documentiDb.rpc);
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=pipeline&ddt_ambito=all");
     const colonna = (nome: string) => within(screen.getByRole("region", { name: `Colonna ${nome}` }));
-    expect(await colonna("Verificati").findByText("DDT-arrivata")).toBeInTheDocument();
-    expect(colonna("Attesi").getByText("DDT-ferma")).toBeInTheDocument();
-    expect(colonna("Attesi").queryByText("DDT-arrivata")).not.toBeInTheDocument();
+    expect(await colonna("Verificate").findByText("DDT-arrivata")).toBeInTheDocument();
+    expect(colonna("In arrivo").getByText("DDT-ferma")).toBeInTheDocument();
+    expect(colonna("In arrivo").queryByText("DDT-arrivata")).not.toBeInTheDocument();
     // Un danno segnalato resta una non conformità anche a merce entrata tutta.
     expect(colonna("Non conformi / danni").getByText("DDT-rotta")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Elenco" }));
-    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Attesi" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" })); fireEvent.click(screen.getByRole("option", { name: "In arrivo" }));
     expect(screen.getAllByText("DDT-ferma").length).toBeGreaterThan(0);
     expect(screen.queryByText("DDT-arrivata")).not.toBeInTheDocument();
     expect(screen.queryByText("DDT-meta")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Parziali" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" })); fireEvent.click(screen.getByRole("option", { name: "Parziali" }));
     expect(screen.getAllByText("DDT-meta").length).toBeGreaterThan(0);
     // Il passaggio di stato parte comunque da quello scritto nella bolla.
-    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", { name: "Tutti gli stati" }));
-    fireEvent.pointerDown(screen.getByRole("button", { name: "Gestisci stato DDT DDT-arrivata: Arrivato" }), { button: 0, ctrlKey: false });
-    // «Verificati» si può scegliere: la merce è arrivata, ma nella bolla nessuno l'ha ancora scritto.
-    expect(await screen.findByRole("menuitem", { name: "Verificati" })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("menuitem", { name: "Attesi" })).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" })); fireEvent.click(screen.getByRole("option", { name: "Tutti gli stati" }));
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Gestisci stato bolla DDT-arrivata: Arrivata" }), { button: 0, ctrlKey: false });
+    // «Verificate» si può scegliere: la merce è arrivata, ma nella bolla nessuno l'ha ancora scritto.
+    expect(await screen.findByRole("menuitem", { name: "Verificate" })).not.toHaveAttribute("aria-disabled");
+    expect(screen.getByRole("menuitem", { name: "In arrivo" })).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(screen.getByRole("menuitem", { name: "Ricevuti da verificare" }));
     expect(state.transition).toHaveBeenCalledWith(expect.objectContaining({ id: "arrivata", status: "atteso", stage: "atteso" }), "ricevuto");
     rpc.mockRestore();
   });
-  it("se non si riesce a leggere cosa è arrivato lo dice, invece di scrivere «Atteso»", async () => {
+  it("se non si riesce a leggere cosa è arrivato lo dice, invece di scrivere «In arrivo»", async () => {
     state.company = "co";
     state.ddt = [ddt("forse", "atteso"), ddt("vista", "verificato")];
     let rotta = true;
@@ -461,11 +461,11 @@ describe("DDT", () => {
     )) as unknown as typeof documentiDb.rpc);
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=elenco&ddt_ambito=all");
     const avviso = await screen.findByText(/Non riesco a leggere quali bolle sono già arrivate/, undefined, { timeout: 8000 });
-    expect(screen.getByRole("button", { name: "Gestisci stato DDT DDT-forse: Stato non letto" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Gestisci stato DDT DDT-vista: Verificato" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gestisci stato bolla DDT-forse: Stato non letto" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Gestisci stato bolla DDT-vista: Verificata" })).toBeInTheDocument();
     rotta = false;
     fireEvent.click(within(avviso).getByRole("button", { name: "Riprova" }));
-    expect(await screen.findByRole("button", { name: "Gestisci stato DDT DDT-forse: Arrivato" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Gestisci stato bolla DDT-forse: Arrivata" })).toBeInTheDocument();
     expect(screen.queryByText(/Non riesco a leggere quali bolle/)).not.toBeInTheDocument();
     rpc.mockRestore();
   });
@@ -493,7 +493,7 @@ describe("DDT", () => {
     );
     state.readonly = true;
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=elenco");
-    expect(screen.getByRole("button", { name: /Nuovo DDT/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Nuova bolla/ })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Successivi" }));
     expect(screen.getByTestId("url")).toHaveTextContent("ddt_pagina=2");
   });
@@ -501,7 +501,7 @@ describe("DDT", () => {
     state.error = true;
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt");
     expect(screen.getAllByRole("alert").some(alert => alert.textContent?.includes("Impossibile caricare"))).toBe(true);
-    expect(screen.queryByText("Nessun DDT registrato")).not.toBeInTheDocument();
+    expect(screen.queryByText("Nessuna bolla registrata")).not.toBeInTheDocument();
   });
 });
 
@@ -574,7 +574,7 @@ describe("Colonne dell’elenco documenti", () => {
   it("separa fornitore, OdA e commessa del DDT e conserva i link", () => {
     state.ddt = [ddt("table", "ricevuto")];
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt&ddt_vista=elenco");
-    const table = screen.getByRole("table", { name: "Elenco DDT" });
+    const table = screen.getByRole("table", { name: "Elenco bolle" });
     for (const name of ["Fornitore", "OdA", "Commessa", "Magazzino", "Azioni"])
       expect(
         within(table).getByRole("columnheader", { name }),
@@ -626,19 +626,19 @@ describe("Elenco DDT operativo", () => {
   it("parte dall’elenco, mostra la selezione e lo Stato dopo il numero e apre le azioni dalla riga", async () => {
     state.ddt = [ddt("stato", "ricevuto")];
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt");
-    const table = screen.getByRole("table", { name: "Elenco DDT" });
+    const table = screen.getByRole("table", { name: "Elenco bolle" });
     expect(within(table).getAllByRole("columnheader")[2]).toHaveAccessibleName(
       "Stato",
     );
     expect(
-      screen.getByRole("region", { name: "Riepilogo DDT" }),
+      screen.getByRole("region", { name: "Riepilogo bolle" }),
     ).toBeInTheDocument();
     fireEvent.keyDown(
-      screen.getByRole("button", { name: /^Gestisci stato DDT DDT-stato:/ }),
+      screen.getByRole("button", { name: /^Gestisci stato bolla DDT-stato:/ }),
       { key: "Enter", code: "Enter" },
     );
     fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Verificati" }),
+      await screen.findByRole("menuitem", { name: "Verificate" }),
     );
     expect(state.transition).toHaveBeenCalledWith(
       expect.objectContaining({ id: "stato", status: "ricevuto" }),
@@ -674,7 +674,7 @@ describe("Elenco DDT operativo", () => {
     ] as DocumentoPersistente[];
     state.ddt = [ddt("gia", "ricevuto")];
     open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt");
-    const table = screen.getByRole("table", { name: "Elenco DDT" });
+    const table = screen.getByRole("table", { name: "Elenco bolle" });
     const inArrivo = within(table).getByRole("row", { name: /Nuova-bolla.pdf/ });
     expect(within(inArrivo).getByRole("link", { name: "Nuova-bolla.pdf" })).toHaveAttribute("href", expect.stringContaining("ddt_documento="));
     expect(
@@ -745,10 +745,10 @@ describe("Elenchi documenti con filtri raccolti", () => {
   });
   it("mantiene i DDT in elenco con stato principale e barra superiore condivisa", () => {
     state.ddt = [ddt("a", "ricevuto")]; open(<DDTRicezioneList />, "/azienda/ordini?tab=ddt", false);
-    expect(screen.getByRole("table", { name: "Elenco DDT" })).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Scorri elenco ddt" })).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Elenco bolle" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Scorri elenco bolle" })).toBeInTheDocument();
     expect(screen.getByRole("button", {name:"Filtri avanzati"})).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(screen.getByRole("combobox", { name: "Stato DDT" })); fireEvent.click(screen.getByRole("option", {name:"Non conformi"}));
+    fireEvent.click(screen.getByRole("combobox", { name: "Stato bolla" })); fireEvent.click(screen.getByRole("option", {name:"Non conformi"}));
     expect(screen.getByTestId("url")).toHaveTextContent("ddt_stato=non_conforme");
   });
 });

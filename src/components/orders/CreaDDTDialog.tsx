@@ -130,7 +130,7 @@ export function CreaDDTDialog({
 
   // ── Composizione righe flessibile (articoli selezionabili + righe libere) ──
   const { righe: previewRighe, totals, node: composerNode } = useRigheComposer({
-    orderItems, defaultVat, itemsLoading, open, label: t("Righe DDT"),
+    orderItems, defaultVat, itemsLoading, open, label: t("Righe della bolla"),
   });
   const totaleLordo = totals.lordo;
 
@@ -141,8 +141,8 @@ export function CreaDDTDialog({
   const handleCreaDDT = () => {
     // P2 FIX: blocca creazione DDT vuoto (non conforme normativo).
     if (previewRighe.length === 0) {
-      toast.error(t("Impossibile creare un DDT senza righe"), {
-        description: t("Aggiungi almeno un articolo alla commessa prima di generare il DDT."),
+      toast.error(t("Impossibile creare una bolla senza righe"), {
+        description: t("Aggiungi almeno un articolo alla commessa prima di generare la bolla."),
       });
       return;
     }
@@ -170,7 +170,7 @@ export function CreaDDTDialog({
         }
       : undefined;
 
-    const noteDoc = `DDT per commessa ${orderCode || ""} — ${orderDescription}`.trim();
+    const noteDoc = `Bolla per commessa ${orderCode || ""} — ${orderDescription}`.trim();
 
     createMutation.mutate(
       {
@@ -202,7 +202,7 @@ export function CreaDDTDialog({
                 companyId,
               });
             } catch (err) {
-              toast.error(t("DDT creato ma collegamento commessa fallito"), {
+              toast.error(t("Bolla creata ma collegamento commessa fallito"), {
                 description:
                   err instanceof Error ? err.message : t("Apri il documento e riprova dal dettaglio."),
               });
@@ -226,7 +226,7 @@ export function CreaDDTDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" />
-            {t("Crea DDT da commessa {codice}", { codice: orderCode ?? "" })}
+            {t("Crea bolla da commessa {codice}", { codice: orderCode ?? "" })}
           </DialogTitle>
           <DialogDescription>
             {t("Documento di Trasporto. Scegli quali articoli inserire (o nessuno) e aggiungi righe descrittive libere. Potrai modificarlo nell'editor prima di emetterlo.")}
@@ -344,7 +344,7 @@ export function CreaDDTDialog({
             )}
             {createMutation.isPending
               ? t("Creazione in corso...")
-              : t("Crea DDT")}
+              : t("Crea bolla")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -344,7 +344,7 @@ export function RigaPersonaWhatsApp({ azienda, r, onScheda, senzaScheda }: {
                 <p>
                   <strong>Invii operativi</strong> · {Object.entries({
                     "rapportino.write": "Rapportini",
-                    "ddt.write": "DDT",
+                    "ddt.write": "Bolle",
                     "foto.write": "Foto",
                     "presenze.write": "Presenze",
                     "segnalazione.write": "Segnalazioni",

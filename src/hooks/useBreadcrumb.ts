@@ -17,7 +17,7 @@ const tipoLabels: Record<string, string> = {
   fattura: "Fatture",
   proforma: "Pro forma",
   nota_credito: "Note di Credito",
-  ddt: "DDT",
+  ddt: "Bolle / DDT",
   preventivo: "Preventivi",
   cestino: "Cestino",
 };
@@ -27,7 +27,7 @@ const PAGINE_ACQUISTI: [string, string][] = [
   ["/azienda/fabbisogno-materiali", "Fabbisogno materiali"],
   ["/azienda/ordini-acquisto", "Ordini e Acquisti"],
   ["/azienda/richieste-offerta", "Richieste d'offerta"],
-  ["/azienda/ddt", "DDT fornitori"],
+  ["/azienda/ddt", "Bolle / DDT fornitori"],
 ];
 
 export function breadcrumbFor(pathname:string,search=''):BreadcrumbResult {

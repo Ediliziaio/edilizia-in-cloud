@@ -32,7 +32,7 @@ export const MATERIALI_VIEWS = [
   { value: "articoli", label: "Articoli e misure", description: "Cosa serve alla commessa, fase per fase, e a che punto è." },
   { value: "offerte", label: "Richieste d’offerta", description: "Prezzi chiesti ai fornitori, prima dell’ordine." },
   { value: "acquisti", label: "Ordini d’acquisto", description: "Ordini ai fornitori collegati a questa commessa." },
-  { value: "bolle", label: "Bolle e DDT", description: "Bolle dei fornitori, foto dal cantiere e DDT fatti al cliente." },
+  { value: "bolle", label: "Bolle / DDT", description: "Bolle dei fornitori, foto dal cantiere e bolle fatte al cliente." },
   { value: "magazzino", label: "Magazzino e seriali", description: "Movimenti dei materiali, matricole e garanzie." },
 ] as const;
 export type MaterialiView = typeof MATERIALI_VIEWS[number]["value"];

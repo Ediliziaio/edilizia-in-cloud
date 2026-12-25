@@ -155,8 +155,8 @@ export function planPipelineTransition(
     )
       return plan(
         "save",
-        "Riapri il controllo del DDT",
-        "Il DDT tornerà tra quelli da verificare. Le quantità già ricevute non cambiano.",
+        "Riapri il controllo della bolla",
+        "La bolla tornerà tra quelle da verificare. Le quantità già ricevute non cambiano.",
         "ricevuto",
       );
     return plan(
@@ -165,8 +165,8 @@ export function planPipelineTransition(
         ? "Registra la non conformità"
         : "Completa ricezione o controllo",
       target === "non_conforme"
-        ? "Apri il DDT per descrivere il danno o la difformità e allegare le prove."
-        : "Controlla le quantità, il magazzino e gli eventuali danni nel DDT. Lo spostamento non crea o annulla movimenti di merce automaticamente.",
+        ? "Apri la bolla per descrivere il danno o la difformità e allegare le prove."
+        : "Controlla le quantità, il magazzino e gli eventuali danni nella bolla. Lo spostamento non crea o annulla movimenti di merce automaticamente.",
     );
   }
   if (kind === "oda") {
@@ -183,7 +183,7 @@ export function planPipelineTransition(
         ? "Registra l’arrivo della merce"
         : "Gestisci l’ordine d’acquisto",
       target === "consegnato" || target === "in_consegna"
-        ? "Apri l’ordine e registra le quantità arrivate e il DDT. Magazzino, commessa e costi si aggiorneranno attraverso la ricezione effettiva."
+        ? "Apri l’ordine e registra le quantità arrivate e la bolla. Magazzino, commessa e costi si aggiorneranno attraverso la ricezione effettiva."
         : "Apri l’ordine per verificare invii, ricezioni e impegni prima di cambiare fase.",
     );
   }

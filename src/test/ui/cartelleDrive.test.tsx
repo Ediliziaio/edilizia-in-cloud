@@ -134,22 +134,22 @@ it("Clienti: una cartella per cliente, dentro le commesse e le cartelle standard
   expect(within(commesse).getAllByRole("button").map(b => b.textContent)).toEqual(["C-003 · Bagno1", "C-001 · Villa al mare2"]);
   const cartelle = screen.getByLabelText("Cartelle del cliente");
   expect(within(cartelle).getAllByRole("button")).toHaveLength(11);
-  expect(within(cartelle).getByRole("button", { name: /^DDT/ })).toHaveTextContent("2");
+  expect(within(cartelle).getByRole("button", { name: /^Bolle \/ DDT/ })).toHaveTextContent("2");
   await screen.findByText("3 risultati");
 
   // Dentro una commessa: le stesse cartelle, solo coi suoi documenti.
   fireEvent.click(within(commesse).getByRole("button", { name: /Villa al mare/ }));
   const cartelleCommessa = await screen.findByLabelText("Cartelle della commessa");
   expect(within(cartelleCommessa).getAllByRole("button")).toHaveLength(11);
-  expect(within(cartelleCommessa).getByRole("button", { name: /^DDT/ })).toHaveTextContent("1");
+  expect(within(cartelleCommessa).getByRole("button", { name: /^Bolle \/ DDT/ })).toHaveTextContent("1");
   await screen.findByText("2 risultati");
-  fireEvent.click(within(cartelleCommessa).getByRole("button", { name: /^DDT/ }));
+  fireEvent.click(within(cartelleCommessa).getByRole("button", { name: /^Bolle \/ DDT/ }));
   await screen.findByText("1 risultato");
   const percorso = screen.getByRole("navigation", { name: "Percorso" });
   expect(percorso).toHaveTextContent("Clienti");
   expect(percorso).toHaveTextContent("Rossi Mario");
   expect(percorso).toHaveTextContent("C-001 · Villa al mare");
-  expect(percorso).toHaveTextContent("DDT");
+  expect(percorso).toHaveTextContent("Bolle / DDT");
 
   // Il percorso riporta su: commessa, poi cliente, poi Drive.
   fireEvent.click(within(percorso).getByRole("button", { name: "C-001 · Villa al mare" }));

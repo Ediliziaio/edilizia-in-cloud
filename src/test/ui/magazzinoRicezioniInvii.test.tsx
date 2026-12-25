@@ -38,5 +38,5 @@ it('blocca due invii ODA immediati nello stesso render',async()=>{
 });
 
 it('non dichiara creato un DDT quando la risposta è incompleta',async()=>{
- state.rpc.mockResolvedValue({data:null,error:null});const {result}=renderHook(useCreateDdtFromUscita,{wrapper});await act(async()=>{await expect(result.current.mutateAsync({uscitaId:'uscita'})).rejects.toThrow(/Esito DDT non verificato/);});
+ state.rpc.mockResolvedValue({data:null,error:null});const {result}=renderHook(useCreateDdtFromUscita,{wrapper});await act(async()=>{await expect(result.current.mutateAsync({uscitaId:'uscita'})).rejects.toThrow(/Esito bolla non verificato/);});
 });

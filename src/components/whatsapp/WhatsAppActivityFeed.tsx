@@ -35,7 +35,7 @@ const intentIcons: Record<string, LucideIcon> = {
 
 const intentLabels: Record<string, string> = {
   rapportino: "Rapportino",
-  ddt: "DDT",
+  ddt: "Bolla",
   scontrino: "Scontrino",
   foto_cantiere: "Foto",
   presenze: "Presenze",

@@ -60,7 +60,7 @@ const RULES: KeywordRule[] = [
   {
     intent: "ddt",
     route: "Magazzino / amministrazione",
-    title: "DDT o documento merce",
+    title: "Bolla o documento merce",
     suggestedAction: "Verifica fornitore, commessa e materiali prima di registrare.",
     priority: "alta",
     keywords: ["ddt", "documento di trasporto", "bolla", "merce", "consegna", "fornitore", "ricevuto materiale"],
@@ -127,7 +127,7 @@ const INTENT_COPY: Record<WhatsAppOperationalIntent, Pick<WhatsAppOperationalTri
   },
   ddt: {
     route: "Magazzino / amministrazione",
-    title: "DDT o documento merce",
+    title: "Bolla o documento merce",
     suggestedAction: "Verifica fornitore, commessa e materiali prima di registrare.",
     priority: "alta",
   },

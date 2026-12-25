@@ -54,7 +54,7 @@ const etichette = {
   da_ricevere: "Da ricevere",
   eccedenza: "Eccedenza",
 };
-const avvisoConsegne = "Se mancano articoli, sono danneggiati o non corrispondono, conferma solo la quantità accettata e segnala il problema nella verifica DDT. Un reso riapre il residuo dell’ordine.";
+const avvisoConsegne = "Se mancano articoli, sono danneggiati o non corrispondono, conferma solo la quantità accettata e segnala il problema nella verifica della bolla. Un reso riapre il residuo dell’ordine.";
 
 export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange, ordineIniziale, mostraOriginale, onApriConsegne }: {
   ddt: DDTRicezione;
@@ -202,31 +202,33 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
   const riepilogo = <RiepilogoConfronto indicatori={[
     {label:tTesto("Articoli completi"),valore:progresso.complete,tono:"verde",attivo:filtroRighe==="complete",onClick:()=>setFiltroRighe(filtroRighe==="complete"?"tutte":"complete")},
     {label:tTesto("Da completare"),valore:progresso.daCompletare,tono:"ambra",attivo:filtroRighe==="aperte",onClick:()=>setFiltroRighe(filtroRighe==="aperte"?"tutte":"aperte")},
-    {label:tTesto("DDT collegati"),valore:controllo.data?.bolle.length??0,onClick:()=>setFiltroRighe("tutte")},
+    {label:tTesto("Bolle collegate"),valore:controllo.data?.bolle.length??0,onClick:()=>setFiltroRighe("tutte")},
   ]}/>;
+  // Con un ordine solo il suo numero è già scritto sopra: la colonna spingeva «Mancano» fuori dalla scheda.
+  const piuOrdini = new Set(risultati.map((r) => r.purchase_order_id)).size > 1;
   const tabella = (
     <div className="overflow-x-auto rounded-lg border">
       {/* Sul telefono tre colonne (articolo, quanto manca, stato): ordinati, ricevuti e «in questo DDT» stanno da computer. */}
       <table className="w-full text-[13px] max-sm:table-fixed">
         <caption className="sr-only">
-          {tTesto("Quantità ordinate, ricevute su tutti i DDT e ancora da ricevere")}
+          {tTesto("Quantità ordinate, ricevute su tutte le bolle e ancora da ricevere")}
         </caption>
         <thead className="h-9 bg-slate-50 text-[11px] text-slate-600">
           <tr>
             {[
-              { titolo: tTesto("Ordine"), soloLargo: true },
+              ...(piuOrdini ? [{ titolo: tTesto("Ordine"), soloLargo: true }] : []),
               { titolo: tTesto("Articolo") },
               { titolo: tTesto("U.M."), soloLargo: true },
               { titolo: tTesto("Ordinati"), destra: true, soloLargo: true },
               { titolo: tTesto("Ricevuti totali"), destra: true, soloLargo: true },
-              { titolo: tTesto("In questo DDT"), destra: true, soloLargo: true },
+              { titolo: tTesto("In questa bolla"), destra: true, soloLargo: true },
               { titolo: tTesto("Accettati"), destra: true, soloLargo: true },
               { titolo: tTesto("Mancano"), destra: true },
               { titolo: tTesto("Stato"), destra: true },
-            ].map((c) => (
+            ].map((c: { titolo: string; destra?: boolean; soloLargo?: boolean }) => (
               <th
                 key={c.titolo}
-                className={`px-3 py-2 font-medium ${c.destra ? "text-right" : "text-left"} ${c.soloLargo ? "max-sm:hidden" : ""}`}
+                className={`px-2 first:pl-3 last:pr-3 py-2 font-medium ${c.destra ? "text-right" : "text-left"} ${c.soloLargo ? "max-sm:hidden" : ""}`}
               >
                 {c.titolo}
               </th>
@@ -236,15 +238,15 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
         <tbody>
           {risultati.filter(r=>(ordineCollegato==="tutti"||r.purchase_order_id===ordineCollegato)&&(filtroRighe==="tutte"||filtroRighe==="complete"&&r.stato==="completa"||filtroRighe==="aperte"&&r.stato!=="completa")).map((r) => (
             <tr key={r.id} className="h-11 border-t hover:bg-slate-50/60">
-              <td className="px-3 max-sm:hidden">
+              {piuOrdini && <td className="px-2 first:pl-3 last:pr-3 max-sm:hidden">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
                   className="text-xs text-blue-700 hover:underline"
                 >
                   {r.oda_number}
                 </Link>
-              </td>
-              <td className="px-3 py-2">
+              </td>}
+              <td className="px-2 first:pl-3 last:pr-3 py-2">
                 <Link
                   to={`/azienda/ordini-acquisto/${r.purchase_order_id}`}
                   className="text-xs text-blue-700 hover:underline sm:hidden"
@@ -259,27 +261,27 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
                 </span>
                 {r.unitaDaVerificare && <p className="mt-1 text-xs text-orange-800 sm:hidden">{tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.")}</p>}
               </td>
-              <td className={`px-3 text-xs max-sm:hidden ${r.unitaDaVerificare || !r.unit_of_measure ? "text-orange-800" : "text-muted-foreground"}`}
+              <td className={`px-2 first:pl-3 last:pr-3 text-xs max-sm:hidden ${r.unitaDaVerificare || !r.unit_of_measure ? "text-orange-800" : "text-muted-foreground"}`}
                 title={r.unitaDaVerificare ? tTesto("UM diverse o mancanti: verifica prima di confrontare le quantità.") : undefined}>
                 {r.unit_of_measure || tTesto("Unità da verificare")}{r.unitaDaVerificare && r.unit_of_measure ? " · " + tTesto("Da verificare") : ""}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity))}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">
                 {numero(Number(r.quantity_received ?? 0))}
               </td>
-              <td className="px-3 text-right tabular-nums max-sm:hidden">{numero(r.inBolla)}</td>
-              <td className="px-3 text-right tabular-nums text-muted-foreground max-sm:hidden"
-                title={tTesto("Accettati da questo DDT: {accettataQui}", { accettataQui: String(numero(r.accettataQui) ?? "") })}>
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums max-sm:hidden">{numero(r.inBolla)}</td>
+              <td className="px-2 first:pl-3 last:pr-3 text-right tabular-nums text-muted-foreground max-sm:hidden"
+                title={tTesto("Accettati da questa bolla: {accettataQui}", { accettataQui: String(numero(r.accettataQui) ?? "") })}>
                 {numero(r.accettataQui)}
               </td>
               <td
-                className={`px-3 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
+                className={`px-2 first:pl-3 last:pr-3 text-right font-semibold tabular-nums ${r.daRicevere ? "text-orange-800" : "text-emerald-700"}`}
               >
                 {numero(r.daRicevere)}
               </td>
-              <td className="px-3 text-right">
+              <td className="px-2 first:pl-3 last:pr-3 text-right">
                 <span
                   className={`inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${r.stato === "completa" ? "bg-emerald-50 text-emerald-800" : r.stato === "eccedenza" ? "bg-red-50 text-red-800" : "bg-orange-50 text-orange-800"}`}
                 >
@@ -323,14 +325,14 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
-          {tTesto("Un ordine può arrivare con più DDT; una bolla può consegnare più ordini. Contano solo le quantità confermate all’arrivo.")}
+          {tTesto("Un ordine può arrivare con più bolle; una bolla può consegnare più ordini. Contano solo le quantità confermate all’arrivo.")}
         </p>
       </CardHeader>
       <CardContent className="space-y-3">
         {!!controllo.data?.ordini.length && (
           <div
             className="flex flex-wrap gap-2"
-            aria-label={tTesto("Ordini collegati al DDT")}
+            aria-label={tTesto("Ordini collegati alla bolla")}
           >
             {controllo.data.ordini.map((o) => (
               <span
@@ -456,16 +458,16 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           onApriConsegne();
         }}>
           <DialogHeader className="border-b px-5 py-4">
-            <DialogTitle>{tTesto("Confronto DDT e ordini")}</DialogTitle>
+            <DialogTitle>{tTesto("Confronto bolle e ordini")}</DialogTitle>
             <DialogDescription>{tTesto("{numero_ddt} · Controlla le righe e il residuo di ogni ordine.", { numero_ddt: String(ddt.numero_ddt ?? "") })}</DialogDescription>
           </DialogHeader>
           {modificabile&&<div className="shrink-0 border-b px-5 py-2"><ProposteOrdiniDDT compatto ddtId={ddt.id} righe={righe.data??[]} ordini={controllo.data?.righe??[]}/></div>}
           <div className="shrink-0 border-b px-5 py-2">{riepilogo}</div>
-          <PannelliConfrontoMobile valore={pannelloMobile} onChange={setPannelloMobile} sinistra="DDT" destra={tTesto("Ordini e conferme")}/>
+          <PannelliConfrontoMobile valore={pannelloMobile} onChange={setPannelloMobile} sinistra={tTesto("Bolla")} destra={tTesto("Ordini e conferme")}/>
           <ConfrontoDocumentiLayout>
             <Tabs value={vistaDDT} onValueChange={setVistaDDT} className="contents">
-              <PannelloDocumento nome={conSigla("DDT", ddt.numero_ddt)} lato="sinistra" attivo={pannelloMobile==="sinistra"}
-                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">{conSigla("DDT", ddt.numero_ddt)}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{tTesto(righe.data?.length===1?"{n} voce":"{n} voci",{n:righe.data?.length??0})}</span></div></div>}
+              <PannelloDocumento nome={conSigla(tTesto("Bolla"), ddt.numero_ddt)} lato="sinistra" attivo={pannelloMobile==="sinistra"}
+                testata={<div className="space-y-2 border-b px-4 py-3 sm:px-5"><h3 className="text-sm font-semibold">{conSigla(tTesto("Bolla"), ddt.numero_ddt)}</h3><div className="flex h-8 items-center justify-between rounded-md border px-2 text-xs text-slate-600"><span>{ddt.data_ricezione?.split('-').reverse().join('/')}</span><span>{tTesto(righe.data?.length===1?"{n} voce":"{n} voci",{n:righe.data?.length??0})}</span></div></div>}
                 viste={<div className="px-4 py-2 sm:px-5">                <TabsList className="h-8">
                   <TabsTrigger value="righe">{tTesto("Righe della bolla")}</TabsTrigger>
                   <TabsTrigger value="originale">
@@ -537,7 +539,7 @@ export function ControlloOrdiniDDTCard({ ddt, apertoDallaScheda, onApertoChange,
           <div className="flex shrink-0 flex-wrap items-start gap-3 border-t bg-slate-50/60 px-5 py-2">
               <details className="max-h-32 min-w-52 overflow-auto rounded-lg border bg-white px-3 py-2 text-xs">
                 <RigaApribile className="font-medium">
-                  {tTesto("Tutti i DDT di questi ordini ({n})", { n: controllo.data?.bolle.length ?? 0 })}
+                  {tTesto("Tutte le bolle di questi ordini ({n})", { n: controllo.data?.bolle.length ?? 0 })}
                 </RigaApribile>
                 <ul className="mt-3 space-y-2">
                   {controllo.data?.bolle.map((b) => (

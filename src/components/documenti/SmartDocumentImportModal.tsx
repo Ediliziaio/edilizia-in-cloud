@@ -1213,7 +1213,7 @@ function SmartDocumentImportSession({
                   return (
                     <div className="bg-white border border-orange-200 rounded-lg p-3 text-left">
                       <p className="text-xs font-semibold text-orange-700 uppercase tracking-wide mb-1.5">
-                        {t("💡 Crea il fornitore con i dati del DDT")}
+                        {t("💡 Crea il fornitore con i dati della bolla")}
                       </p>
                       <div className="text-xs space-y-0.5 text-slate-700 mb-2.5">
                         <p><strong>{ragSoc}</strong></p>

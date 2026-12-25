@@ -65,7 +65,7 @@ export const PURPOSE_LABELS: Record<WAPurpose, string> = {
 };
 
 export const PURPOSE_DESCRIPTIONS: Record<WAPurpose, string> = {
-  bot_operativo: "Silvio legge audio, foto, DDT e documenti; aggiorna commesse, rapportini, diario e materiali.",
+  bot_operativo: "Silvio legge audio, foto, bolle e documenti; aggiorna commesse, rapportini, diario e materiali.",
   assistenza: "Clienti e amministrazione aprono richieste, chiedono documenti, pagamenti, stato lavori o supporto.",
   lead: "Numero a cui scrivono i contatti che toccano «Scrivi su WhatsApp» in un annuncio o dal sito, per il primo contatto.",
   marketing: "Posta in arrivo dell'ufficio commerciale e campagne di invii di massa con modelli approvati, richiami e richieste di recensione.",
@@ -110,7 +110,7 @@ export const PURPOSE_GROUPS: Record<
   operativo_cantieri: {
     label: "WhatsApp Operativo / Cantieri",
     shortLabel: "Cantieri",
-    description: "Operai, magazzino e subappaltatori mandano audio, foto, DDT e rapportini a Silvio.",
+    description: "Operai, magazzino e subappaltatori mandano audio, foto, bolle e rapportini a Silvio.",
     recommendedNumber: "Numero cantieri",
     mode: "Silvio autonomo con conferme",
     purposes: ["bot_operativo"],
@@ -136,7 +136,7 @@ export const PURPOSE_AUTONOMY: Record<WAPurpose, string> = {
 export const PURPOSE_EXAMPLES: Record<WAPurpose, string[]> = {
   bot_operativo: [
     "Operaio invia audio di fine giornata -> bozza rapportino",
-    "Magazziniere fotografa DDT -> proposta carico materiale",
+    "Magazziniere fotografa la bolla -> proposta carico materiale",
     "Subappaltatore manda foto -> allegati su commessa",
   ],
   marketing: [

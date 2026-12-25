@@ -150,9 +150,9 @@ const demoEmailRows = [
   {
     from: "Trasporti Bianchi",
     email: "tracking@trasportibianchi.it",
-    subject: "DDT 7742 ricevuto · bancali parziali",
+    subject: "Bolla 7742 ricevuta · bancali parziali",
     preview: "Consegnati 4 bancali su 6. Firma digitale e foto scarico disponibili in allegato.",
-    badge: "DDT",
+    badge: "Bolla",
     color: "bg-emerald-500",
     unread: false,
     starred: false,
@@ -222,8 +222,8 @@ function getDemoEmailMessage(row: DemoEmailRow): string {
   if (row.badge === "Lead") {
     return "Buongiorno, abbiamo ricevuto una richiesta per una ristrutturazione bagno in zona Ferrara. Il cliente indica budget 8-12k e preferisce essere ricontattato entro domani mattina.";
   }
-  if (row.badge === "DDT") {
-    return "In allegato trovate il DDT 7742. Sono stati consegnati 4 bancali su 6; i restanti 2 risultano in transito e saranno consegnati al prossimo giro.";
+  if (row.badge === "Bolla") {
+    return "In allegato trovate la bolla 7742. Sono stati consegnati 4 bancali su 6; i restanti 2 risultano in transito e saranno consegnati al prossimo giro.";
   }
   if (row.badge === "Contabilità") {
     return "Buongiorno, per chiudere correttamente il periodo mancano alcune fatture di acquisto del fornitore Nord Edil. Vi chiediamo di inviarle entro fine giornata.";
@@ -243,12 +243,12 @@ function getDemoAiInsight(row: DemoEmailRow): { title: string; body: string; act
       note: "Silvio può generare una risposta orientata a sopralluogo e qualificazione.",
     };
   }
-  if (row.badge === "DDT") {
+  if (row.badge === "Bolla") {
     return {
-      title: "DDT parziale rilevato",
-      body: "Il documento indica una consegna incompleta. Serve riconciliare ODA, DDT e magazzino prima di chiudere la ricezione.",
-      action: "Abbina DDT, segnala anomalia e crea task logistica.",
-      note: "Allegati utili: DDT, foto scarico, firma ricezione.",
+      title: "Bolla parziale rilevata",
+      body: "Il documento indica una consegna incompleta. Serve riconciliare ODA, bolla e magazzino prima di chiudere la ricezione.",
+      action: "Abbina bolla, segnala anomalia e crea task logistica.",
+      note: "Allegati utili: bolla, foto scarico, firma ricezione.",
     };
   }
   if (row.badge === "Contabilità") {
@@ -271,7 +271,7 @@ function getDemoAiInsight(row: DemoEmailRow): { title: string; body: string; act
     title: "Ritardo rilevato",
     body: "L'ODA 2026-018 slitta al 28/05. Impatto: cantiere bagno zona Ferrara.",
     action: "Aggiorna ordine, avvisa capo cantiere e prepara risposta al fornitore.",
-    note: "Allegati rilevati: DDT provvisorio, foto colli, conferma nuova data.",
+    note: "Allegati rilevati: bolla provvisoria, foto colli, conferma nuova data.",
   };
 }
 
@@ -279,8 +279,8 @@ function getDemoReplyDraft(row: DemoEmailRow): string {
   if (row.badge === "Lead") {
     return "Buongiorno, grazie per la richiesta. Possiamo aiutarla a valutare il lavoro e preparare un preventivo chiaro. Le propongo un breve contatto telefonico per confermare misure, tempi e priorità del bagno.";
   }
-  if (row.badge === "DDT") {
-    return "Buongiorno, abbiamo ricevuto il DDT 7742 ma risultano consegnati 4 bancali su 6. Vi chiediamo conferma della data di consegna dei 2 bancali mancanti e del relativo aggiornamento documentale.";
+  if (row.badge === "Bolla") {
+    return "Buongiorno, abbiamo ricevuto la bolla 7742 ma risultano consegnati 4 bancali su 6. Vi chiediamo conferma della data di consegna dei 2 bancali mancanti e del relativo aggiornamento documentale.";
   }
   if (row.badge === "Contabilità") {
     return "Buongiorno, grazie per l'avviso. Verifichiamo subito le fatture mancanti del fornitore Nord Edil e vi aggiorniamo entro fine giornata con i documenti corretti.";
@@ -301,7 +301,7 @@ function getDemoAttachments(row: DemoEmailRow): DemoAttachment[] {
     ];
   }
 
-  if (row.badge === "DDT") {
+  if (row.badge === "Bolla") {
     return [
       { name: "DDT-7742-trasporti-bianchi.pdf", type: "PDF", size: "188 KB" },
     ];
@@ -329,9 +329,9 @@ function getDemoThreadEvents(row: DemoEmailRow): Array<{ title: string; detail: 
       { title: "AI suggerisce follow-up", detail: "Risposta entro 2 ore + proposta sopralluogo con slot disponibili.", time: "09:19" },
     ];
   }
-  if (row.badge === "DDT") {
+  if (row.badge === "Bolla") {
     return [
-      { title: "DDT ricevuto", detail: "Documento 7742 agganciabile all'ODA 2026-018.", time: "Ieri" },
+      { title: "Bolla ricevuta", detail: "Documento 7742 agganciabile all'ODA 2026-018.", time: "Ieri" },
       { title: "Anomalia quantità", detail: "4 bancali consegnati su 6: serve conferma fornitore.", time: "Ieri" },
     ];
   }
@@ -349,7 +349,7 @@ function getDemoThreadEvents(row: DemoEmailRow): Array<{ title: string; detail: 
 
 function getDemoOperationalActions(row: DemoEmailRow): string[] {
   if (row.badge === "Lead") return ["Crea opportunità CRM", "Pianifica sopralluogo", "Scrivi risposta"];
-  if (row.badge === "DDT") return ["Abbina DDT", "Crea anomalia", "Scrivi risposta"];
+  if (row.badge === "Bolla") return ["Abbina bolla", "Crea anomalia", "Scrivi risposta"];
   if (row.badge === "Contabilità") return ["Crea task contabilità", "Cerca fatture", "Scrivi risposta"];
   if (row.badge === "Ads") return ["Apri ADS Manager", "Archivia notifica", "Scrivi risposta"];
   return ["Aggiorna ODA", "Crea task logistica", "Scrivi risposta"];
@@ -569,7 +569,7 @@ function EmptyConnectionsState({
   const aziendaBenefits = [
     { icon: Tags, title: t("Cartelle + caselle"), text: t("Posta, bozze, inviate e account sotto ogni voce.") },
     { icon: Sparkles, title: t("AI operativa"), text: t("Classifica, riassume e propone azioni.") },
-    { icon: Truck, title: t("Acquisti + DDT"), text: t("Ritardi, ODA, fornitori e consegne sotto controllo.") },
+    { icon: Truck, title: t("Acquisti + bolle"), text: t("Ritardi, ODA, fornitori e consegne sotto controllo.") },
   ];
   const benefits = isAdmin ? adminBenefits : aziendaBenefits;
   const heroDescription = isAdmin
@@ -649,7 +649,7 @@ function MailboxPreview() {
   const selectedRow = rows[0];
   const aiActions = [
     { icon: CalendarClock, label: t("Ritardo ODA"), text: t("Aggiorna data e avvisa cantiere"), tone: "orange" },
-    { icon: PackageCheck, label: t("Abbina DDT"), text: t("Collega colli e foto scarico"), tone: "blue" },
+    { icon: PackageCheck, label: t("Abbina bolla"), text: t("Collega colli e foto scarico"), tone: "blue" },
     { icon: Truck, label: t("Prepara acquisto"), text: t("Suggerisci merce sostitutiva"), tone: "green" },
   ];
 
@@ -737,7 +737,7 @@ function MailboxPreview() {
             </div>
 
             <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-              {["Tutte", "Da fare", "Lead", "Fornitori", "DDT"].map((chip, index) => (
+              {["Tutte", "Da fare", "Lead", "Fornitori", "Bolle"].map((chip, index) => (
                 <span
                   key={chip}
                   className={cn(
@@ -822,7 +822,7 @@ function MailboxPreview() {
                 {t("Analisi operativa")}
               </div>
               <p className="mt-2 text-[11px] leading-snug text-slate-600">
-                {t("Ritardo ODA rilevato, DDT da abbinare e risposta al fornitore già pronta.")}
+                {t("Ritardo ODA rilevato, bolla da abbinare e risposta al fornitore già pronta.")}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {["Crea task", "Aggiorna ODA", "Rispondi"].map((label) => (
@@ -869,7 +869,7 @@ function MailboxPreview() {
                 {t("Buongiorno, confermiamo che la consegna prevista per l'ODA 2026-018 slitta al 28/05. Possiamo anticipare i profili standard disponibili a magazzino e completare il saldo merce alla nuova data.")}
               </p>
               <div className="mt-3 rounded-xl border border-orange-100 bg-orange-50 px-3 py-2 text-[11px] font-medium text-orange-800">
-                {t("Allegati rilevati: DDT provvisorio, foto colli, conferma nuova data.")}
+                {t("Allegati rilevati: bolla provvisoria, foto colli, conferma nuova data.")}
               </div>
             </div>
 
@@ -907,7 +907,7 @@ function EmailDemoDialog() {
           <div className="min-w-0">
             <DialogTitle className="text-base sm:text-lg text-slate-950">{t("Demo casella email operativa")}</DialogTitle>
             <DialogDescription className="mt-0.5 hidden sm:block text-sm text-slate-500">
-              {t("Vista realistica con più caselle, storico, categorie e azioni AI su lead, fornitori e DDT.")}
+              {t("Vista realistica con più caselle, storico, categorie e azioni AI su lead, fornitori e bolle.")}
             </DialogDescription>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
@@ -1311,7 +1311,7 @@ function DemoMailboxExperience() {
   };
 
   const openReplyDemo = () => {
-    const fromEmail = selectedRow.badge === "DDT" || selectedRow.badge === "Ritardo" ? "ordini@demo.srl" : primaryIdentity.email;
+    const fromEmail = selectedRow.badge === "Bolla" || selectedRow.badge === "Ritardo" ? "ordini@demo.srl" : primaryIdentity.email;
     const fromIdentity = getEditableIdentity(fromEmail);
     setComposeMode("reply");
     setComposeExpanded(false);
@@ -1789,7 +1789,7 @@ function DemoMailboxExperience() {
             />
           </label>
           <div className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {["Tutte", "Da fare", "Lead", "Fornitori", "DDT", "Contabilità"].map((chip) => (
+            {["Tutte", "Da fare", "Lead", "Fornitori", "Bolle", "Contabilità"].map((chip) => (
               <button
                 key={`demo-chip-${chip}`}
                 type="button"
@@ -1871,7 +1871,7 @@ function DemoMailboxExperience() {
                 <span className="text-xs font-normal text-orange-700 transition-transform group-open:rotate-180">▾</span>
               </summary>
               <div className="mt-2 grid gap-1.5 text-xs text-slate-600 sm:grid-cols-3 sm:gap-2">
-                {["Aggiorna ritardi ODA", "Abbina DDT", "Prepara acquisti"].map((action) => (
+                {["Aggiorna ritardi ODA", "Abbina bolla", "Prepara acquisti"].map((action) => (
                   <button
                     key={`quick-${action}`}
                     type="button"
@@ -2416,7 +2416,7 @@ function DemoMailboxExperience() {
                   ? "min-h-[280px] w-full resize-none bg-transparent text-sm leading-7 text-slate-700 outline-none placeholder:text-slate-400"
                   : "min-h-[130px] w-full resize-none bg-transparent text-sm leading-7 text-slate-700 outline-none placeholder:text-slate-400"}
                 value={composeDraft.body}
-                placeholder={t("Scrivi qui il messaggio. Silvio può generare una bozza partendo dal contesto di cliente, fornitore, ordine, DDT o preventivo.")}
+                placeholder={t("Scrivi qui il messaggio. Silvio può generare una bozza partendo dal contesto di cliente, fornitore, ordine, bolla o preventivo.")}
                 onChange={(event) => setComposeDraft((draft) => ({ ...draft, body: event.target.value }))}
               />
               <div className="mt-5 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-500">

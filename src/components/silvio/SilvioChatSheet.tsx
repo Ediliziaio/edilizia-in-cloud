@@ -1134,7 +1134,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                     ? tr("La tua conversazione di lavoro")
                     : mode === "admin"
                       ? tr("Gestione piattaforma + agenti cross-tenant")
-                      : tr("Analizza testi, foto, PDF, DDT e vocali")}
+                      : tr("Analizza testi, foto, PDF, bolle e vocali")}
               </SheetDescription>
             </div>
             {/* Sul telefono restano le conversazioni e il menu; «Espandi» è una voce del menu. */}
@@ -1533,7 +1533,7 @@ export function SilvioChatSheet({ open, onOpenChange, prefillDraft, mode = "azie
                       <Paperclip className="h-4 w-4 shrink-0 text-orange-600" />
                       <div className="flex-1 min-w-0">
                         <p className="text-[13px] font-semibold text-slate-800 leading-tight">{tr("Allega file")}</p>
-                        <p className="text-[11px] text-slate-500 leading-tight">{tr("Foto, PDF, DDT, audio, Excel")}</p>
+                        <p className="text-[11px] text-slate-500 leading-tight">{tr("Foto, PDF, bolle, audio, Excel")}</p>
                       </div>
                     </button>
                     <div className="h-px bg-slate-200 my-2" />

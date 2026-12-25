@@ -279,7 +279,7 @@ export default function WANumberDetailPage() {
                     </SelectContent>
                   </Select>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {t("Decide quanto Silvio può scrivere su rapportini, presenze, DDT e diario.")}
+                    {t("Decide quanto Silvio può scrivere su rapportini, presenze, bolle e diario.")}
                   </p>
                 </div>
 
@@ -323,7 +323,7 @@ export default function WANumberDetailPage() {
                 </div>
 
                 <div className="rounded-xl border bg-muted/30 p-3">
-                  <p className="text-sm font-semibold">{t("DDT e conferme")}</p>
+                  <p className="text-sm font-semibold">{t("Bolle e conferme")}</p>
                   <div className="mt-3 space-y-3">
                     <ToggleLine
                       id="ddt-conferma"
@@ -341,7 +341,7 @@ export default function WANumberDetailPage() {
                     />
                   </div>
                   <p className="mt-3 text-xs text-muted-foreground">
-                    {t("Una foto DDT diventa proposta controllabile, non un dato salvato alla cieca.")}
+                    {t("La foto di una bolla diventa proposta controllabile, non un dato salvato alla cieca.")}
                   </p>
                 </div>
               </div>

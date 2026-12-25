@@ -1390,7 +1390,7 @@ export default function WarehousePurchaseListTab({
 
                 {editingItem.status === "in_magazzino" && (
                   <div className="rounded-lg border border-orange-200 bg-card p-3 text-sm">
-                    {t("Merce arrivata: registra il DDT/carico per farla entrare nell'inventario reale.")}
+                    {t("Merce arrivata: registra la bolla/carico per farla entrare nell'inventario reale.")}
                   </div>
                 )}
               </div>
@@ -1399,7 +1399,7 @@ export default function WarehousePurchaseListTab({
                 {editingItem.status === "in_magazzino" && (
                   <Button type="button" className="gap-2" onClick={onRegisterArrival}>
                     <Truck className="h-4 w-4" aria-hidden="true" />
-                    {t("Registra DDT/carico")}
+                    {t("Registra bolla/carico")}
                   </Button>
                 )}
                 <Button type="button" variant="outline" onClick={() => setEditingItemId(null)}>
@@ -1701,7 +1701,7 @@ export default function WarehousePurchaseListTab({
                           {row.status === "in_magazzino" && (
                             <DropdownMenuItem onClick={onRegisterArrival}>
                               <Truck className="mr-2 h-4 w-4" aria-hidden="true" />
-                              {t("Registra DDT/carico")}
+                              {t("Registra bolla/carico")}
                             </DropdownMenuItem>
                           )}
                           <DropdownMenuSeparator />

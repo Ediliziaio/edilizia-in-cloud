@@ -137,7 +137,7 @@ function mostra(daScheda?: Omit<ComponentProps<typeof ControlloOrdiniDDTCard>, "
 it("apre il confronto richiesto dalla testata della scheda", () => {
   const onApertoChange = vi.fn();
   mostra({ apertoDallaScheda: true, onApertoChange });
-  const dialogo = screen.getByRole("dialog", { name: "Confronto DDT e ordini" });
+  const dialogo = screen.getByRole("dialog", { name: "Confronto bolle e ordini" });
   expect(within(dialogo).getByText("Tapparella alluminio")).toBeInTheDocument();
   fireEvent.click(within(dialogo).getByRole("button", { name: /^Chiudi confronto$/ }));
   expect(onApertoChange).toHaveBeenCalledWith(false);
@@ -146,7 +146,7 @@ it("apre il confronto richiesto dalla testata della scheda", () => {
 it("dall’OdA mostra l’originale e l’ordine scelto prima di andare alle quantità", async () => {
   const onApriConsegne = vi.fn();
   mostra({ apertoDallaScheda: true, ordineIniziale: "oda", mostraOriginale: true, onApriConsegne });
-  const dialogo = within(screen.getByRole("dialog", { name: "Confronto DDT e ordini" }));
+  const dialogo = within(screen.getByRole("dialog", { name: "Confronto bolle e ordini" }));
   expect(dialogo.getByRole("tab", { name: "PDF / foto originali" })).toHaveAttribute("aria-selected", "true");
   expect(dialogo.getByRole("combobox", { name: "Ordine da confrontare" })).toHaveTextContent("ODA-TEST");
   expect(dialogo.getByText("Foto originale della bolla")).toBeInTheDocument();
@@ -158,7 +158,7 @@ it("dall’OdA mostra l’originale e l’ordine scelto prima di andare alle qua
 it("dall’OdA, se la bolla non ha un originale, si parte dalle sue righe", () => {
   m.senzaOriginale = true;
   mostra({ apertoDallaScheda: true, ordineIniziale: "oda", mostraOriginale: true });
-  const dialogo = within(screen.getByRole("dialog", { name: "Confronto DDT e ordini" }));
+  const dialogo = within(screen.getByRole("dialog", { name: "Confronto bolle e ordini" }));
   expect(dialogo.getByRole("tab", { name: "Righe della bolla" })).toHaveAttribute("aria-selected", "true");
   expect(dialogo.getByText("1 voce")).toBeInTheDocument();
   // L'altra linguetta resta: si può sempre guardare.

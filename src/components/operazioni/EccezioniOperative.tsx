@@ -31,7 +31,7 @@ const GRUPPO: Record<TipoEccezione, string> = {
 };
 const TIPI: Record<TipoEccezione, { nome: string; icona: typeof FileText }> = {
   pagamento: { nome: "Pagamenti", icona: FileText },
-  ddt: { nome: "DDT", icona: Truck },
+  ddt: { nome: "Bolle", icona: Truck },
   cantiere: { nome: "Materiali", icona: Package },
 };
 type Vista = "all" | "mine" | "free" | "today" | "late" | "closed";
@@ -243,7 +243,7 @@ export function EccezioniOperative({ companyId, tipo, commessaId, senzaTitolo }:
     {dati.isSuccess && !lista.length && <div role="status" className="flex flex-col items-center gap-1.5 rounded-xl border bg-card p-8 text-center text-sm text-muted-foreground">
       {!chiuse && <CircleCheck aria-hidden className="size-7 text-emerald-600" />}
       <p className="font-medium text-foreground">{chiuse ? t("Nessuna attività chiusa.") : t("Nessuna attività aperta.")}</p>
-      {!tipo && !chiuse && <p>{t("Qui compaiono fatture, DDT e materiali da controllare.")}</p>}
+      {!tipo && !chiuse && <p>{t("Qui compaiono fatture, bolle e materiali da controllare.")}</p>}
     </div>}
     {!!lista.length && !visible.length && <p role="status" className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{t("Nessuna corrispondenza in questa pagina")}</p>}
     {!!visible.length && <div className="overflow-x-auto rounded-xl border bg-card">

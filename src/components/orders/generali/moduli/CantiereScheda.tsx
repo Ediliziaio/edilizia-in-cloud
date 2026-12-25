@@ -50,7 +50,7 @@ const SCHEDE = [
   // Nomi corti (07/12/2026): con quelli lunghi l'ultima scheda finiva tagliata.
   { id: "offerte", nome: "Offerte", icona: FileQuestion },
   { id: "acquisti", nome: "Ordini", icona: PackageCheck },
-  { id: "ddt", nome: "DDT", icona: Truck },
+  { id: "ddt", nome: "Bolle / DDT", icona: Truck },
   { id: "contabilita", nome: "Costi", icona: ReceiptText },
   { id: "squadre", nome: "Squadre", icona: Users },
 ] as const;

@@ -47,7 +47,7 @@ function apri() {
       <MemoryRouter><WarehouseDDTTab warehouseFilter={null} /></MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(screen.getByRole("tab", { name: /DDT emessi/ }));
+  fireEvent.click(screen.getByRole("tab", { name: /Bolle emesse/ }));
 }
 const riga = async (numero: string) => (await screen.findByText(numero)).closest("tr")!;
 

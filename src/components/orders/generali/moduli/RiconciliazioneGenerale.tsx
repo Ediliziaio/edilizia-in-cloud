@@ -96,14 +96,14 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
           <h3 id="controllo-forniture" className="flex items-center gap-2 text-base font-semibold">
             <ClipboardCheck className="size-4 text-primary" aria-hidden="true" /> {t("Controllo forniture")}
           </h3>
-          <p className="mt-1 text-xs text-muted-foreground">{t("{ambito} · Ordini, DDT e fatture collegate", { ambito: String(ambito ?? "") })}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{t("{ambito} · Ordini, bolle e fatture collegate", { ambito: String(ambito ?? "") })}</p>
         </div>
         {onApriPagamenti && <Button size="sm" variant="ghost" onClick={onApriPagamenti}>
           {t("Costi e pagamenti")} <ArrowRight className="size-4" aria-hidden="true" />
         </Button>}
       </header>
       {!haDocumenti && <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
-        {t("Nessun ordine emesso o DDT da confrontare in questo ambito.")}
+        {t("Nessun ordine emesso né bolla da confrontare in questo ambito.")}
       </p>}
       {righe.length > 0 && <>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -135,7 +135,7 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
       </label>}
       {nonAbbinate > 0 && (
         <p role="status" className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
-          {t("{n} righe di DDT non sono abbinate a una riga d'ordine. Apri la bolla per completare il collegamento; non sono considerate consegne a valore zero.", { n: nonAbbinate })}
+          {t("{n} righe di bolle non sono abbinate a una riga d'ordine. Apri la bolla per completare il collegamento; non sono considerate consegne a valore zero.", { n: nonAbbinate })}
         </p>
       )}
       {righe.length > 0 && <div className="flex justify-end max-sm:hidden"><SceltaColonne colonne={tab.scelta} /></div>}
@@ -185,7 +185,7 @@ export function RiconciliazioneGenerale({ riepilogo, commessaId, onApriPagamenti
                             className="mr-2 inline-block text-primary underline"
                             to={`/azienda/ddt/${id}`}
                           >
-                            DDT {d.bolle.find((b) => b.id === id)?.numero_ddt}
+                            Bolla {d.bolle.find((b) => b.id === id)?.numero_ddt}
                           </Link>
                         ))}
                         {c.fatture.map((id) => (

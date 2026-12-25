@@ -230,7 +230,7 @@ export function ReceiveGoodsModal({
               {t("Ricevi merce —")} <span className="truncate">{orderItemName}</span>
             </DialogTitle>
             <p className="text-xs text-muted-foreground mt-1">
-              {t("Registra la ricezione fisica in magazzino. Al termine potrai formalizzare il DDT.")}
+              {t("Registra la ricezione fisica in magazzino. Al termine potrai formalizzare la bolla.")}
             </p>
           </DialogHeader>
 
@@ -285,7 +285,7 @@ export function ReceiveGoodsModal({
               <div className="space-y-1.5">
                 <label className="text-xs font-medium flex items-center gap-1.5">
                   <FileText className="h-3.5 w-3.5 text-muted-foreground" />
-                  {t("Numero DDT (opzionale)")}
+                  {t("Numero bolla (opzionale)")}
                 </label>
                 <Input
                   type="text"
@@ -302,7 +302,7 @@ export function ReceiveGoodsModal({
             <div className="space-y-2">
               <label className="text-xs font-medium flex items-center gap-1.5">
                 <Camera className="h-3.5 w-3.5 text-muted-foreground" />
-                {t("Foto o PDF DDT (opzionale)")}
+                {t("Foto o PDF della bolla (opzionale)")}
               </label>
               {ddtFile ? (
                 <DDTFilePreviewInline
@@ -406,7 +406,7 @@ export function ReceiveGoodsModal({
             {/* Upload progress */}
             {uploadProgress > 0 && uploadProgress < 100 && (
               <div className="space-y-1.5 rounded-md border bg-muted/30 p-2.5">
-                <div className="text-xs text-muted-foreground">{t("Upload foto DDT… {uploadProgress}%", { uploadProgress: String(uploadProgress ?? "") })}</div>
+                <div className="text-xs text-muted-foreground">{t("Upload foto della bolla… {uploadProgress}%", { uploadProgress: String(uploadProgress ?? "") })}</div>
                 <Progress value={uploadProgress} className="h-1.5" />
               </div>
             )}
@@ -511,7 +511,7 @@ function DDTFilePreviewInline({
         onClick={onRemove}
         disabled={disabled}
         className="h-8 w-8 text-muted-foreground hover:text-destructive shrink-0"
-        aria-label={t("Rimuovi file DDT")}
+        aria-label={t("Rimuovi file della bolla")}
       >
         <X className="h-4 w-4" />
       </Button>

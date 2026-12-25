@@ -60,6 +60,7 @@ import { useWarehouses } from "@/hooks/useWarehouses";
 import { destinazioneBollaNuova, senzaMagazzini } from "@/lib/ddt/senzaMagazzini";
 import { destinazioneOda } from "@/lib/orders/dettagliDocumentoOda";
 import { SupplierSelect } from "@/components/orders/SupplierSelect";
+import { OrderSelectCombobox } from "@/components/warehouse/OrderSelectCombobox";
 import { DDTAttachmentUploader } from "./DDTAttachmentUploader";
 import { FinestraBollaFotoRighe, SezioneBolla } from "./FinestraBollaFotoRighe";
 import { CampoConProposte } from "./CampoConProposte";
@@ -100,9 +101,9 @@ const TRASPORTI: { key: TrasportoACuraDi; label: string }[] = [
 const STATI: { key: DDTStato; label: string }[] = [
   { key: "ricevuto", label: "Ricevuto completo" },
   { key: "parziale", label: "Parziale" },
-  { key: "verificato", label: "Verificato (controllato)" },
+  { key: "verificato", label: "Verificata (controllata)" },
   { key: "non_conforme", label: "Non conforme" },
-  { key: "atteso", label: "Atteso (pre-avviso)" },
+  { key: "atteso", label: "In arrivo (preavviso)" },
 ];
 
 const NOME_MAGAZZINO = "Magazzino principale";
@@ -476,7 +477,7 @@ export function NewDDTDialog({
   const documento = pagine[0] ?? null;
   const erroreVerifica = erroreVerificaDDT({ data, stato, quantita: righe.length ? "" : qty, righe, haDocumento: !!documento });
   const problemi = problemiBolla({ numero, data, destinazione: destinazioneEffettiva, orderId: commessaEffettiva, righe });
-  const bloccata = bollaGiaRegistrata ? tr("DDT già registrato: apri quello esistente.") : problemi.length ? problemi.join(" · ") : erroreVerifica;
+  const bloccata = bollaGiaRegistrata ? tr("Bolla già registrata: apri quello esistente.") : problemi.length ? problemi.join(" · ") : erroreVerifica;
 
   // ── Salvataggio ───────────────────────────────────
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -540,7 +541,7 @@ export function NewDDTDialog({
       } catch {
         onCreated?.(created.id);
         onOpenChange(false);
-        toast.error(tr("DDT creato, ma allegato non caricato"), { description: tr("Apri il DDT creato e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri DDT"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
+        toast.error(tr("Bolla creata, ma allegato non caricato"), { description: tr("Apri la bolla creata e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri bolla"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
         return;
       }
       dopoIlSalvataggio(created.id, numero.trim() || "da compilare");
@@ -592,7 +593,7 @@ export function NewDDTDialog({
       } catch {
         onCreated?.(created.id);
         onOpenChange(false);
-        toast.error(tr("DDT creato, ma allegato non caricato"), { description: created.righeIncomplete ? tr("Apri il DDT creato: allegato e righe sono da completare.") : tr("Apri il DDT creato e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri DDT"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
+        toast.error(tr("Bolla creata, ma allegato non caricato"), { description: created.righeIncomplete ? tr("Apri la bolla creata: allegato e righe sono da completare.") : tr("Apri la bolla creata e aggiungi l'allegato senza crearne un altro."), action: { label: tr("Apri bolla"), onClick: () => navigate(`/azienda/ddt/${created.id}`) } });
         return;
       }
       if (created.righeIncomplete) {
@@ -631,6 +632,25 @@ export function NewDDTDialog({
 
   const files = useMemo(() => pagine.map((p) => p.file), [pagine]);
 
+  const campoOrdine = (
+            <div className="space-y-1 text-xs font-medium text-muted-foreground">
+              {tr("Ordine d'acquisto (facoltativo)")}
+              <Select value={poId || "nessuno"} onValueChange={(v) => setPoId(v === "nessuno" ? "" : v)}>
+                <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Ordine d'acquisto")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="max-h-[300px]">
+                  <SelectItem value="nessuno">{tr("Nessun ordine")}</SelectItem>
+                  {availablePOs.map((o) => (
+                    <SelectItem key={o.id} value={o.id}>
+                      {o.oda_number} · {o.suppliers?.name || tr("Fornitore ignoto")}{o.orders?.order_code ? ` · ${o.orders.order_code}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+  );
+
   // La stessa compilazione può vivere nella finestra di ricezione dell'ordine.
   const scelta = (
     <>
@@ -638,15 +658,16 @@ export function NewDDTDialog({
           {!incorporata && <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <FileCheck className="h-5 w-5 text-primary" />
-              {tr("Nuovo DDT fornitore")}
+              {tr("Nuova bolla fornitore")}
             </DialogTitle>
             <DialogDescription className="text-xs">
-              {tr("Allega una foto o un PDF, oppure compila i dati a mano anche senza allegato.")}
+              {tr("Per la merce arrivata da un fornitore. Allega la bolla e di' di chi è: ordine e commessa si possono aggiungere anche dopo.")}
             </DialogDescription>
           </DialogHeader>}
 
-          <div className="space-y-3">
-            {poId && !incorporata && <p className="rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-slate-700">{tr("La merce è arrivata senza DDT? Chiudi questa finestra e usa «Arrivata merce» nell'ordine. Potrai collegare il documento in seguito.")}</p>}
+          <div className={cn("grid items-start gap-4", !incorporata && "lg:grid-cols-2")}>
+            <div className="min-w-0 space-y-3">
+            {poId && !incorporata && <p className="rounded-md border border-blue-100 bg-blue-50/60 px-3 py-2 text-xs text-slate-700">{tr("La merce è arrivata senza bolla? Chiudi questa finestra e usa «Arrivata merce» nell'ordine. Potrai collegare il documento in seguito.")}</p>}
             {pagine.length === 0 ? (
               <DDTAttachmentUploader
                 title={tr("Carica la bolla")}
@@ -690,18 +711,18 @@ export function NewDDTDialog({
               </label>
             )}
 
-            {selectedPO ? (
-              <p className="rounded-md bg-muted/50 px-3 py-2 text-xs">
-                {tr("Dall'ordine")} <span className="font-medium">{selectedPO.oda_number}</span>
-                {selectedPO.suppliers?.name ? ` · ${selectedPO.suppliers.name}` : ""}
-              </p>
-            ) : null}
+            <AltriAllegati files={extraFiles} onChange={setExtraFiles} />
+            </div>
 
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label className="text-xs">{tr("Numero DDT")}</Label>
-                <Input aria-label={tr("Numero DDT")} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder={tr("Se lo sai")} className="h-9" />
-              </div>
+            {/* Di chi è la bolla: prima si vedeva solo il caricatore, e ordine e commessa comparivano al passo dopo. */}
+            <section className="min-w-0 space-y-3" aria-label={tr("Di chi è questa bolla")}>
+              <p className="text-sm font-semibold">{tr("Di chi è questa bolla")}</p>
+              {selectedPO && (
+                <p className="rounded-md bg-muted/50 px-3 py-2 text-xs">
+                  {tr("Dall'ordine")} <span className="font-medium">{selectedPO.oda_number}</span>
+                  {selectedPO.suppliers?.name ? ` · ${selectedPO.suppliers.name}` : ""}
+                </p>
+              )}
               {!poId && (
                 <div className="space-y-1">
                   <Label className="text-xs">{tr("Fornitore")}</Label>
@@ -714,22 +735,38 @@ export function NewDDTDialog({
                   />
                 </div>
               )}
-            </div>
-
-            <AltriAllegati files={extraFiles} onChange={setExtraFiles} />
+              {!prefillPurchaseOrderId && availablePOs.length > 0 && campoOrdine}
+              {!poId && (
+                <div className="space-y-1">
+                  <Label className="text-xs">{tr("Commessa (facoltativa)")}</Label>
+                  <OrderSelectCombobox companyId={companyId ?? undefined} filtroIniziale="all" value={orderId ?? undefined}
+                    placeholder={tr("Nessuna: merce per il magazzino")} onChange={(id) => setOrderId(id)} />
+                </div>
+              )}
+              <div className="space-y-1">
+                <Label className="text-xs">{tr("Numero bolla")}</Label>
+                <Input aria-label={tr("Numero bolla")} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder={tr("Se lo sai")} className="h-9" />
+              </div>
+            </section>
           </div>
 
-          <DialogFooter className="flex-row flex-wrap justify-end gap-2 sm:justify-end">
-            <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting} className="mr-auto text-muted-foreground">
-              {tr("Annulla")}
-            </Button>
-            <Button variant="outline" onClick={() => void salvaDopo()} disabled={!documento || isSubmitting}>
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {tr("Salva e compila dopo")}
-            </Button>
-            <Button onClick={compilaOra} disabled={isSubmitting}>
-              {tr("Compila ora")}
-            </Button>
+          <DialogFooter className="items-center max-sm:flex-col max-sm:items-stretch max-sm:gap-2 sm:justify-between">
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+              {documento ? tr("«Compila ora» apre le righe della merce accanto all'originale. «Salva e compila dopo» tiene la bolla nell'elenco, da completare.")
+                : tr("Non hai la bolla con te? «Compila ora» funziona anche senza file: scrivi le righe a mano e la alleghi dopo.")}
+            </p>
+            <div className="flex flex-wrap gap-2 max-sm:[&>button]:flex-1 [&>button]:whitespace-nowrap">
+              <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={isSubmitting} className="text-muted-foreground">
+                {tr("Annulla")}
+              </Button>
+              <Button variant="outline" onClick={() => void salvaDopo()} disabled={!documento || isSubmitting}>
+                {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                {tr("Salva e compila dopo")}
+              </Button>
+              <Button onClick={compilaOra} disabled={isSubmitting}>
+                {tr("Compila ora")}
+              </Button>
+            </div>
           </DialogFooter>
     </>
   );
@@ -738,7 +775,7 @@ export function NewDDTDialog({
     <>
       {incorporata ? (open && fase === "scelta" && scelta) : (
         <Dialog open={open && fase === "scelta"} onOpenChange={(v) => { if (!isSubmitting) onOpenChange(v); }}>
-          <DialogContent ampiezza="modulo" struttura="scorrevole" className="max-w-lg">{scelta}</DialogContent>
+          <DialogContent struttura="scorrevole" ampiezza="modulo" className="sm:max-w-4xl">{scelta}</DialogContent>
         </Dialog>
       )}
       {(!incorporata || (open && fase === "compila")) && <FinestraBollaFotoRighe
@@ -746,7 +783,7 @@ export function NewDDTDialog({
         senzaCornice={incorporata}
         open={open && fase === "compila"}
         onOpenChange={(v) => { if (!v) setFase("scelta"); }}
-        titolo={tr("Nuovo DDT fornitore")}
+        titolo={tr("Nuova bolla fornitore")}
         files={files}
         letturaOriginale={aiLettura}
         companyId={companyId}
@@ -763,22 +800,7 @@ export function NewDDTDialog({
         ordineAcquisto={selectedPO ? `${selectedPO.oda_number}${selectedPO.suppliers?.name ? ` · ${selectedPO.suppliers.name}` : ""}` : null}
         testataExtra={<>
           {!prefillPurchaseOrderId && availablePOs.length > 0 && (
-            <div className="col-span-full space-y-1 text-xs font-medium text-muted-foreground">
-              {tr("Ordine d'acquisto (facoltativo)")}
-              <Select value={poId || "nessuno"} onValueChange={(v) => setPoId(v === "nessuno" ? "" : v)}>
-                <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Ordine d'acquisto")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-[300px]">
-                  <SelectItem value="nessuno">{tr("Nessun ordine")}</SelectItem>
-                  {availablePOs.map((o) => (
-                    <SelectItem key={o.id} value={o.id}>
-                      {o.oda_number} · {o.suppliers?.name || tr("Fornitore ignoto")}{o.orders?.order_code ? ` · ${o.orders.order_code}` : ""}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <div className="col-span-full">{campoOrdine}</div>
           )}
           {bollaGiaRegistrata && senzaNumero ? (
             <p role="alert" className="col-span-full rounded-md border border-orange-200 px-3 py-2 text-xs">
@@ -846,7 +868,7 @@ export function NewDDTDialog({
           ) : null
         }
         carico={{ visibile: spuntaCarico, valore: caricaMagazzino, onChange: (v) => { caricoToccato.current = true; setCaricaMagazzino(v); } }}
-        conferma={{ etichetta: "Registra DDT", onConferma: () => void registra(), inCorso: isSubmitting, bloccata }}
+        conferma={{ etichetta: "Registra bolla", onConferma: () => void registra(), inCorso: isSubmitting, bloccata }}
         etichettaChiudi="Indietro"
       >
         {daOrdine && (righeOrdiniCitati.isError || righeOrdiniCitati.isLoading || righeOrdine.length > 0) && (
@@ -1001,7 +1023,7 @@ export function NewDDTDialog({
             {!daOrdine && <label className="space-y-1 text-xs text-muted-foreground">
               {tr("Stato")}
               <Select value={stato} onValueChange={(v) => { statoToccato.current = true; setStato(v as DDTStato); }}>
-                <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Stato DDT")}><SelectValue /></SelectTrigger>
+                <SelectTrigger className="h-9 text-sm text-foreground" aria-label={tr("Stato bolla")}><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {STATI.map((s) => <SelectItem key={s.key} value={s.key}>{tr(s.label)}</SelectItem>)}
                 </SelectContent>

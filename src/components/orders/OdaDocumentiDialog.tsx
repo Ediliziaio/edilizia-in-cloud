@@ -56,7 +56,7 @@ export function OdaDocumentiDialog({ orderId, oda, onClose, mostraImporti }: {
 
             <section aria-labelledby="oda-bolle" className="space-y-2">
               <h3 id="oda-bolle" className="flex items-center gap-2 text-sm font-semibold">
-                <Truck className="h-4 w-4 text-primary" aria-hidden="true" />{t("Bolle e DDT")}
+                <Truck className="h-4 w-4 text-primary" aria-hidden="true" />{t("Bolle / DDT")}
                 {bolleOda.length > 0 && <Badge variant="outline">{bolleOda.length}</Badge>}
               </h3>
               {bolle.isLoading ? <Skeleton className="h-12 w-full" />

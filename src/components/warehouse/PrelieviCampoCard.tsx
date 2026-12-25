@@ -92,7 +92,7 @@ export function PrelieviCampoCard() {
         void qc.invalidateQueries({ queryKey: queryKeys.warehouse.movementsRegistry(companyId) });
         if (orderId) void qc.invalidateQueries({ queryKey: ["order-material-usage", orderId, companyId] });
       }
-      toast.success(v.tipo === "approva" ? t("Prelievo approvato: giacenza scaricata") : v.tipo === "rifiuta" ? t("Prelievo rifiutato") : t("DDT generato (bozza)"));
+      toast.success(v.tipo === "approva" ? t("Prelievo approvato: giacenza scaricata") : v.tipo === "rifiuta" ? t("Prelievo rifiutato") : t("Bolla generata (bozza)"));
     },
     onError: (e: unknown) => toast.error(t("Operazione non riuscita"), { description: e instanceof Error ? e.message : t("Riprova.") }),
     onSettled: () => setBusyId(null),
@@ -145,7 +145,7 @@ export function PrelieviCampoCard() {
 
         {ddtDaGenerare.length > 0 && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("DDT richiesti dal cantiere")}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("Bolle richieste dal cantiere")}</p>
             {ddtDaGenerare.map((p) => {
               const busy = busyId === p.id && azione.isPending;
               return (
@@ -154,7 +154,7 @@ export function PrelieviCampoCard() {
                   <div className="mt-3">
                     <Button size="sm" className="w-full gap-1.5" disabled={busy}
                             onClick={() => { setBusyId(p.id); azione.mutate({ id: p.id, tipo: "genera_ddt" }); }}>
-                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {t("Genera DDT")}
+                      {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />} {t("Genera bolla")}
                     </Button>
                   </div>
                 </div>

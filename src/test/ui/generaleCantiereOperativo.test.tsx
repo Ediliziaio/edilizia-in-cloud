@@ -135,12 +135,12 @@ describe("Cantiere della commessa generale", () => {
   it("mantiene il collegamento storico alle forniture e apre il nuovo OdA sulla generale", async () => {
     apri("&vista-cantiere=forniture");
     expect(screen.getByRole("tab", { name: /^Ordini$/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tab", { name: /^DDT$/ })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tab", { name: /^Bolle \/ DDT$/ })).toHaveAttribute("aria-selected", "false");
     fireEvent.click(screen.getByRole("button", { name: "Nuovo OdA sulla generale" }));
     expect(await screen.findByRole("dialog", { name: "Nuovo OdA" })).toHaveTextContent("generale · Cemento");
     changeFormControl(screen.getByLabelText("Ambito del cantiere"), { target: { value: "figlia" } });
     expect(await screen.findByText("Ordini · figlia · Cemento")).toBeInTheDocument();
-    expect(within(screen.getByRole("tablist", { name: "Sezioni del cantiere" })).getByRole("tab", { name: /^DDT$/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("tablist", { name: "Sezioni del cantiere" })).getByRole("tab", { name: /^Bolle \/ DDT$/ })).toBeInTheDocument();
   });
 
   it("dal cronoprogramma complessivo apre la fase e torna al calendario della stessa commessa", async () => {

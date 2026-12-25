@@ -75,7 +75,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     compila();
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "5" } });
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(vai).toHaveBeenCalledWith("/azienda/ddt/d?conferma=1"));
     expect(screen.getByLabelText("Indirizzo attuale")).toHaveTextContent("/azienda/ordini/generale");
     expect(m.create).toHaveBeenCalledTimes(1);
@@ -85,7 +85,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     open();
     expect(screen.getByRole("button", { name: "Salva e compila dopo" })).toBeDisabled();
     compila();
-    const registra = screen.getByRole("button", { name: "Registra DDT" });
+    const registra = screen.getByRole("button", { name: "Registra bolla" });
     expect(registra).toBeDisabled();
     expect(screen.getByText(/manca il numero/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
@@ -101,7 +101,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     open(); compila();
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "5" } });
-    const b = screen.getByRole("button", { name: "Registra DDT" });
+    const b = screen.getByRole("button", { name: "Registra bolla" });
     fireEvent.click(b); fireEvent.click(b);
     expect(m.create).toHaveBeenCalledTimes(1);
     expect(m.close).not.toHaveBeenCalled();
@@ -119,11 +119,11 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     open(); compila();
     fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "DDT-SIM" } });
     fireEvent.change(screen.getByLabelText("Quantità ricevuta"), { target: { value: "3" } });
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Registra DDT" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registra bolla" })).toBeEnabled());
     expect(screen.getByLabelText("Quantità ricevuta")).toHaveValue("3");
     expect(m.close).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
     expect(m.create).toHaveBeenCalledTimes(2);
   });
@@ -175,7 +175,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
     if (!(screen.getByLabelText("Numero bolla") as HTMLInputElement).value)
       fireEvent.change(screen.getByLabelText("Numero bolla"), { target: { value: "B-77" } });
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(m.carica).toHaveBeenCalledWith("d"));
     expect(m.create.mock.calls[0][0].righe[0]).toMatchObject({ descrizione: "Coppi", prezzo_unitario: 1.2 });
   });
@@ -224,7 +224,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     await new Promise((r) => setTimeout(r, 50));
     compila();
     await screen.findByDisplayValue("379/MAG");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Registra DDT" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Registra bolla" })).toBeEnabled());
     expect(screen.queryByText(/Questo fornitore ha già la bolla/)).not.toBeInTheDocument();
   });
 
@@ -239,7 +239,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
     fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
     expect(screen.getByRole("checkbox", { name: "Carica in magazzino" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
     expect(m.carica).not.toHaveBeenCalled();
   });
@@ -260,7 +260,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
     fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
     if (esito) fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(m.close).toHaveBeenCalledWith(false));
     expect(m.created).toHaveBeenCalledWith("d");
     await waitFor(() => expect(screen.getByLabelText("Indirizzo attuale").textContent).toBe(arrivo));
@@ -276,7 +276,7 @@ describe("Nuovo DDT in un solo passaggio (12/11/2026)", () => {
     fireEvent.change(screen.getByLabelText("Descrizione riga 1"), { target: { value: "Tubo" } });
     fireEvent.change(screen.getByLabelText("Quantità riga 1"), { target: { value: "2" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Carica in magazzino" }));
-    fireEvent.click(screen.getByRole("button", { name: "Registra DDT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registra bolla" }));
     await waitFor(() => expect(screen.getByLabelText("Indirizzo attuale")).toHaveTextContent("/azienda/ddt/d"));
     expect(m.carica).not.toHaveBeenCalled();
     expect(m.created).toHaveBeenCalledWith("d");
@@ -310,7 +310,7 @@ it("una bolla con pezzi, mq, metri e confezioni si salva per righe senza un tota
   expect(riepilogo).toHaveTextContent("1.000 pz");expect(riepilogo).toHaveTextContent("12,5 mq");
   expect(riepilogo).toHaveTextContent("0,75 ml");expect(riepilogo).toHaveTextContent("2 conf");
   expect(screen.queryByDisplayValue("1015.25")).not.toBeInTheDocument();
-  const salva=screen.getByRole("button",{name:"Registra DDT"});expect(salva).toBeEnabled();fireEvent.click(salva);
+  const salva=screen.getByRole("button",{name:"Registra bolla"});expect(salva).toBeEnabled();fireEvent.click(salva);
   await waitFor(()=>expect(m.create).toHaveBeenCalledOnce());
   expect(m.create.mock.calls[0][0]).toMatchObject({quantita_ricevuta:0,righe:merci.map(r=>expect.objectContaining(r))});
   expect(m.carica).not.toHaveBeenCalled();
@@ -319,9 +319,9 @@ it.each([false,true])('lettura incompleta o con proposte disattiva ricezione com
  m.invoke.mockResolvedValue({data:{success:true,ddt:{intestazione:{numero_ddt:'DA-CONTROLLARE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi',quantita:4,unita_misura:'pz'}],revisione:{completa:proposte,proposte:proposte?[{campo:'righe_merce.0.quantita'}]:[]}}},error:null});
  open(null);fireEvent.click(screen.getByRole('button',{name:'Carica foto finta'}));fireEvent.click(screen.getByRole('switch',{name:"Leggi con l'AI"}));compila();
  await screen.findByDisplayValue('Coppi');
- expect(screen.getByRole('combobox',{name:'Stato DDT'})).toHaveTextContent('Atteso');
+ expect(screen.getByRole('combobox',{name:'Stato bolla'})).toHaveTextContent('In arrivo');
  expect(screen.getByRole('checkbox',{name:'Carica in magazzino'})).not.toBeChecked();
- fireEvent.click(screen.getByRole('button',{name:'Registra DDT'}));
+ fireEvent.click(screen.getByRole('button',{name:'Registra bolla'}));
  await waitFor(()=>expect(m.create).toHaveBeenCalledOnce());
  expect(m.create.mock.calls[0][0].stato).toBe('atteso');expect(m.carica).not.toHaveBeenCalled();
 });
@@ -330,11 +330,11 @@ it('l’AI incompleta arrivata dopo mantiene stato e carico scelti esplicitament
  m.invoke.mockImplementationOnce(()=>new Promise(r=>{resolve=r;}));
  open(null);fireEvent.click(screen.getByRole('button',{name:'Carica foto finta'}));fireEvent.click(screen.getByRole('switch',{name:"Leggi con l'AI"}));compila();
  await waitFor(()=>expect(m.invoke).toHaveBeenCalledOnce());
- fireEvent.click(screen.getByRole('combobox',{name:'Stato DDT'}));fireEvent.click(await screen.findByRole('option',{name:'Parziale'}));
+ fireEvent.click(screen.getByRole('combobox',{name:'Stato bolla'}));fireEvent.click(await screen.findByRole('option',{name:'Parziale'}));
  const carico=screen.getByRole('checkbox',{name:'Carica in magazzino'});fireEvent.click(carico);
  expect(carico).toBeChecked();
  resolve({data:{success:true,ddt:{intestazione:{numero_ddt:'MANUALE',data_ddt:'2026-11-10'},righe_merce:[{descrizione:'Coppi manuali',quantita:4,unita_misura:'pz'}],revisione:{completa:false,proposte:[]}}},error:null});
  await screen.findByDisplayValue('Coppi manuali');
- expect(screen.getByRole('combobox',{name:'Stato DDT'})).toHaveTextContent('Parziale');
+ expect(screen.getByRole('combobox',{name:'Stato bolla'})).toHaveTextContent('Parziale');
  expect(screen.getByRole('checkbox',{name:'Carica in magazzino'})).toBeChecked();
 });

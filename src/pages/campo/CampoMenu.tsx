@@ -58,7 +58,7 @@ export default function CampoMenu() {
         // Il rapportino si scrive dal cantiere (e lì si detta a voce): niente voce doppia.
         { icon: ListChecks, label: "Avanzamento", url: "/campo/avanzamento", color: "text-cyan-600 bg-cyan-50" },
         { icon: Package, label: "Magazzino", url: "/campo/magazzino", color: "text-amber-700 bg-amber-50" },
-        { icon: ShoppingBag, label: "Bolle e DDT", url: "/campo/ddt", color: "text-orange-700 bg-orange-50" },
+        { icon: ShoppingBag, label: "Bolle / DDT", url: "/campo/ddt", color: "text-orange-700 bg-orange-50" },
         { icon: ShoppingBag, label: "Merce presa", url: "/campo/merce", color: "text-orange-700 bg-orange-50" },
         { icon: Truck, label: mieiMezzi.length ? "Mezzi e attrezzi" : "Prendi un mezzo (QR)", url: mieiMezzi.length ? "/campo/mezzi" : "/campo/mezzi?scansiona=1", color: "text-slate-700 bg-slate-100" },
       ],

@@ -97,7 +97,7 @@ export const STATO_DOCUMENTO: Record<DocumentoPersistente["status"], string> = {
   queued: "In attesa di lettura",
   processing: "Lettura in corso",
   review: "Da controllare in ufficio",
-  registered: "DDT registrato",
+  registered: "Bolla registrata",
   error: "Lettura da riprovare",
   da_leggere: "Originale da leggere",
 };

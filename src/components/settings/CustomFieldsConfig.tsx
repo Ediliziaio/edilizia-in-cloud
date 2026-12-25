@@ -240,7 +240,7 @@ export const FOLDER_LABELS: Record<string, string> = {
   sal_subappaltatore: "SAL Subappaltatore",
   // ── Acquisti ──────────────────────────────────────────────────────────────
   ordine_acquisto: "Ordine Acquisto (OdA)",
-  ddt_ricezione: "DDT Ricezione Merce",
+  ddt_ricezione: "Bolla ricezione merce",
   // ── Finanza ───────────────────────────────────────────────────────────────
   costo_aziendale: "Costo Aziendale",
   // ── Azienda ───────────────────────────────────────────────────────────────
@@ -788,13 +788,13 @@ export const BUILTIN_FIELDS: UnifiedField[] = [
   // ══════════════════════════════════════
   // ── 9. DDT Ricezione Merce ──
   // ══════════════════════════════════════
-  sysField("sys_ddt_id",               "ID DDT",               "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.id }}"),
-  sysField("sys_ddt_numero",           "Numero DDT",           "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.numero_ddt }}"),
-  sysField("sys_ddt_oda_id",           "ID Ordine Acquisto",   "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.purchase_order_id }}"),
-  sysField("sys_ddt_data",             "Data Ricezione",       "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.data_ricezione }}"),
-  sysField("sys_ddt_quantita",         "Quantità Ricevuta",    "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.quantita_ricevuta }}"),
-  sysField("sys_ddt_stato",            "Stato",                "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.stato }}"),
-  sysField("sys_ddt_note",             "Note",                 "DDT Ricezione", "ddt_ricezione", "{{ ddt_ricezione.note }}"),
+  sysField("sys_ddt_id",               "ID bolla",               "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.id }}"),
+  sysField("sys_ddt_numero",           "Numero bolla",           "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.numero_ddt }}"),
+  sysField("sys_ddt_oda_id",           "ID Ordine Acquisto",   "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.purchase_order_id }}"),
+  sysField("sys_ddt_data",             "Data Ricezione",       "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.data_ricezione }}"),
+  sysField("sys_ddt_quantita",         "Quantità Ricevuta",    "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.quantita_ricevuta }}"),
+  sysField("sys_ddt_stato",            "Stato",                "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.stato }}"),
+  sysField("sys_ddt_note",             "Note",                 "Bolla ricezione", "ddt_ricezione", "{{ ddt_ricezione.note }}"),
 
   // ══════════════════════════════════════
   // ── 10. Costo Aziendale ──
@@ -1268,19 +1268,19 @@ export const BUILTIN_FIELDS: UnifiedField[] = [
   sysField("sys_x_oda2_created_at", "Data Creazione", "Ordine Acquisto (OdA)", "ordine_acquisto", "{{ ordine_acquisto.created_at }}"),
   sysField("sys_x_oda2_updated_at", "Ultima Modifica", "Ordine Acquisto (OdA)", "ordine_acquisto", "{{ ordine_acquisto.updated_at }}"),
   // ── DDT Ricezione Merce ──
-  sysField("sys_x_ddt2_source", "Origine", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.source }}"),
-  sysField("sys_x_ddt2_warehouse_id", "Magazzino (ID)", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.warehouse_id }}"),
-  sysField("sys_x_ddt2_corriere", "Corriere", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.corriere }}"),
-  sysField("sys_x_ddt2_targa_mezzo", "Targa Mezzo", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.targa_mezzo }}"),
-  sysField("sys_x_ddt2_autista_nome", "Nome Autista", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.autista_nome }}"),
-  sysField("sys_x_ddt2_autista_telefono", "Telefono Autista", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.autista_telefono }}"),
-  sysField("sys_x_ddt2_ora_arrivo", "Ora Arrivo", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.ora_arrivo }}"),
-  sysField("sys_x_ddt2_ora_partenza", "Ora Partenza", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.ora_partenza }}"),
-  sysField("sys_x_ddt2_ricevuto_da_nome", "Ricevuto Da", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.ricevuto_da_nome }}"),
-  sysField("sys_x_ddt2_non_conformita", "Non Conformità", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.non_conformita }}"),
-  sysField("sys_x_ddt2_has_damages", "Merce Danneggiata", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.has_damages }}"),
-  sysField("sys_x_ddt2_verified_at", "Verificato Il", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.verified_at }}"),
-  sysField("sys_x_ddt2_created_at", "Data Creazione", "DDT Ricezione Merce", "ddt_ricezione", "{{ ddt_ricezione.created_at }}"),
+  sysField("sys_x_ddt2_source", "Origine", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.source }}"),
+  sysField("sys_x_ddt2_warehouse_id", "Magazzino (ID)", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.warehouse_id }}"),
+  sysField("sys_x_ddt2_corriere", "Corriere", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.corriere }}"),
+  sysField("sys_x_ddt2_targa_mezzo", "Targa Mezzo", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.targa_mezzo }}"),
+  sysField("sys_x_ddt2_autista_nome", "Nome Autista", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.autista_nome }}"),
+  sysField("sys_x_ddt2_autista_telefono", "Telefono Autista", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.autista_telefono }}"),
+  sysField("sys_x_ddt2_ora_arrivo", "Ora Arrivo", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.ora_arrivo }}"),
+  sysField("sys_x_ddt2_ora_partenza", "Ora Partenza", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.ora_partenza }}"),
+  sysField("sys_x_ddt2_ricevuto_da_nome", "Ricevuto Da", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.ricevuto_da_nome }}"),
+  sysField("sys_x_ddt2_non_conformita", "Non Conformità", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.non_conformita }}"),
+  sysField("sys_x_ddt2_has_damages", "Merce Danneggiata", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.has_damages }}"),
+  sysField("sys_x_ddt2_verified_at", "Verificato Il", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.verified_at }}"),
+  sysField("sys_x_ddt2_created_at", "Data Creazione", "Bolla ricezione merce", "ddt_ricezione", "{{ ddt_ricezione.created_at }}"),
   // ── Costo Aziendale ──
   sysField("sys_x_cost2_giorni_dilazione", "Giorni Dilazione", "Costo Aziendale", "costo_aziendale", "{{ costo_aziendale.giorni_dilazione }}"),
   sysField("sys_x_cost2_giorni_preavviso", "Giorni Preavviso", "Costo Aziendale", "costo_aziendale", "{{ costo_aziendale.giorni_preavviso }}"),

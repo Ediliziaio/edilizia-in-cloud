@@ -20,8 +20,10 @@ export type OdaOrigine = (typeof ODA_ORIGINI)[number];
 export interface OdaOrigineInfo {
   /** Come si chiama nella scelta iniziale. */
   titolo: string;
-  /** Due parole per la griglia di scelta, dove lo spazio e' poco. */
+  /** Nella scelta del nuovo ordine: si deve capire da solo se l'ordine è ancora da fare o già fatto. */
   titoloBreve: string;
+  /** Cosa succede scegliendola, in una riga sotto il titolo. */
+  cosaSuccede: string;
   icona: LucideIcon;
   /** Una riga che dice quando si sceglie questa strada. */
   descrizione: string;
@@ -39,7 +41,8 @@ export interface OdaOrigineInfo {
 
 export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
   email: {
-    titoloBreve: "Lo mando io",
+    titoloBreve: "Invio al fornitore (email)",
+    cosaSuccede: "Non ancora ordinato: crei la bozza, poi la mandi via email da qui.",
     icona: Mail,
     titolo: "Lo mando io al fornitore",
     descrizione: "L'ordine parte da qui via email, con righe e prezzi. Il fornitore risponde nella tua posta.",
@@ -48,7 +51,8 @@ export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
     vuoleDocumento: false,
   },
   telefono: {
-    titoloBreve: "A voce",
+    titoloBreve: "Già ordinato a voce",
+    cosaSuccede: "Telefonata o messaggio: qui ne tieni solo traccia.",
     icona: Phone,
     titolo: "L'ho ordinato a voce",
     descrizione: "Telefonata o messaggio al fornitore. Nessun documento, serve solo tenerne traccia.",
@@ -57,7 +61,8 @@ export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
     vuoleDocumento: false,
   },
   portale: {
-    titoloBreve: "Online",
+    titoloBreve: "Già ordinato online",
+    cosaSuccede: "Comprato sul sito del fornitore: puoi allegare la conferma.",
     icona: ShoppingCart,
     titolo: "Comprato online",
     descrizione: "E-commerce o portale del fornitore: l'ordine è già partito, hai la conferma d'ordine.",
@@ -68,7 +73,8 @@ export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
     riferimentoLabel: "Numero ordine sul sito",
   },
   documento: {
-    titoloBreve: "Su documento",
+    titoloBreve: "Ho già il documento d'ordine",
+    cosaSuccede: "Modulo o ordine firmato: carichi il file e le righe si compilano.",
     icona: FileText,
     titolo: "Ordine su documento",
     descrizione: "Modulo del fornitore o tuo ordine firmato, in PDF o scansione.",
@@ -79,14 +85,15 @@ export const ODA_ORIGINE_INFO: Record<string, OdaOrigineInfo> = {
     riferimentoLabel: "Riferimento fornitore",
   },
   negozio: {
-    titoloBreve: "Al banco",
+    titoloBreve: "Comprato al banco",
+    cosaSuccede: "Merce già ritirata in negozio: puoi allegare lo scontrino.",
     icona: Store,
     titolo: "Comprato al banco",
     descrizione: "Merce già ritirata in negozio. Ordine, consegna e scontrino coincidono: un passaggio solo.",
     azione: "Registra acquisto",
     statoDopoAzione: "ricevuto",
     vuoleDocumento: true,
-    documentoLabel: "Scontrino o DDT",
+    documentoLabel: "Scontrino o bolla",
     riferimentoLabel: "Numero scontrino",
   },
 };

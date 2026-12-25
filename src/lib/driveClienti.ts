@@ -9,7 +9,7 @@ export const CARTELLE_CLIENTE = [
   { chiave: "contratti_verbali", nome: "Contratti e verbali" },
   { chiave: "ordini_acquisto", nome: "Ordini d'acquisto" },
   { chiave: "richieste_offerta", nome: "Richieste d'offerta" },
-  { chiave: "ddt", nome: "DDT" },
+  { chiave: "ddt", nome: "Bolle / DDT" },
   { chiave: "fatture_fornitori", nome: "Fatture fornitori" },
   { chiave: "subappalti", nome: "Contratti subappaltatori" },
   { chiave: "sicurezza", nome: "Sicurezza" },

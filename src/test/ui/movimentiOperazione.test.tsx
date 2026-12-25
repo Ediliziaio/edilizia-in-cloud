@@ -166,13 +166,13 @@ describe("tutta l'operazione nel cantiere", () => {
     expect(screen.getByRole("cell", { name: "Da verificare" })).toBeInTheDocument();
   });
 
-  it("la bolla con la merce confermata tutta dice «Arrivato», anche se in testata resta «atteso»", () => {
+  it("la bolla con la merce confermata tutta dice «Arrivata», anche se in testata resta «atteso»", () => {
     const dati = m.dati as Record<string, unknown>;
     m.dati = { ...dati, ddt: [{ id: "d2", order_id: "g", numero_ddt: "56", data_ricezione: "2026-11-06", stato: "atteso", supplier_id: null, purchase_order_id: null, destinazione: "magazzino", corriere: null, ricevuto_da_nome: null }] };
     try {
       disegna("ddt");
-      expect(screen.getByRole("cell", { name: "Arrivato" })).toBeInTheDocument();
-      expect(screen.queryByText("Atteso")).toBeNull();
+      expect(screen.getByRole("cell", { name: "Arrivata" })).toBeInTheDocument();
+      expect(screen.queryByText("In arrivo")).toBeNull();
     } finally {
       m.dati = dati;
     }
@@ -208,7 +208,7 @@ describe("tutta l'operazione nel cantiere", () => {
     expect(righe[0]).toHaveTextContent("Consegna in ritardo");
     expect(within(righe[0]).getByRole("cell", { name: "Giulia Rossi" })).toBeInTheDocument();
     expect(righe[0]).toHaveTextContent("Attesa il 07/11/2026");
-    expect(coda.getByRole("link", { name: /DDT da verificare/ })).toHaveAttribute("href", "/azienda/ddt/d1");
+    expect(coda.getByRole("link", { name: /Bolla da verificare/ })).toHaveAttribute("href", "/azienda/ddt/d1");
     fireEvent.click(coda.getByRole("button", { name: /Tracce/ }));
     expect(apriRapportino).toHaveBeenCalledWith("f1", "r2");
   });
@@ -219,7 +219,7 @@ describe("tutta l'operazione nel cantiere", () => {
     try {
       disegna("da-seguire");
       const coda = within(screen.getByRole("region", { name: "Priorità del cantiere" }));
-      fireEvent.click(coda.getByRole("button", { name: "DDT" }));
+      fireEvent.click(coda.getByRole("button", { name: "Bolle" }));
       expect(coda.queryByRole("link", { name: /Consegna in ritardo/ })).not.toBeInTheDocument();
       fireEvent.click(coda.getByRole("button", { name: "Avanti" }));
       expect(m.leggi).toHaveBeenLastCalledWith(riepilogo, "da-seguire", undefined, { dal: "", al: "" }, { ddt: 2 }, "ddt", undefined, {});

@@ -204,7 +204,7 @@ export function CollegamentiBolla({
               {t("Collegare l’OdA conserva il documento. Non registra l’arrivo dell’intero ordine e non carica giacenze:")}{" "}
               {bolla.destinazione === "cantiere"
                 ? t("la consegna diretta resta documentata sulle righe della bolla.")
-                : t("le quantità effettive si confermano dalla scheda DDT.")}
+                : t("le quantità effettive si confermano dalla scheda della bolla.")}
             </p>
             {righe.isLoading ? (
               <p>{t("Caricamento righe ordinate…")}</p>

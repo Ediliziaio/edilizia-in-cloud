@@ -63,7 +63,7 @@ export function WarehouseValorizzazionePanel({ warehouseId = null, sottoViste }:
   const avvisi = [
     articoli.some((a) => a.copertura_lotti_incompleta) && t("Valore stimato per gli articoli con lotti incompleti: la quota senza lotto usa il costo medio registrato in magazzino."),
     articoli.some((a) => a.prezzo_da_definire) && t("Valore parziale: alcuni articoli hanno prezzi ancora da confermare."),
-    kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi via DDT ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico."),
+    kpi.n_articoli > 0 && kpi.n_articoli_con_lotti === 0 && t("La valorizzazione usa il costo unitario dell'anagrafica articoli (fallback). Per un calcolo preciso FIFO/LIFO, registra i carichi con bolle di ricezione con costo unitario. In quel modo ogni lotto entra a magazzino col suo prezzo storico."),
   ].filter((avviso): avviso is string => !!avviso);
 
   return (

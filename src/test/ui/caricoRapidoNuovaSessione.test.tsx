@@ -127,6 +127,6 @@ it("il carico dalla riga usa la stessa conferma e conserva articolo e magazzino"
 
 it("mostra prima del carico che il DDT senza commessa non viene archiviato", () => {
   render(<MemoryRouter><CaricoRapidoSheet open onOpenChange={vi.fn()} /></MemoryRouter>);
-  fireEvent.click(screen.getByRole("button", { name: "Carica DDT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Carica bolla" }));
   expect(screen.getByRole("note")).toHaveTextContent("il file non viene conservato");
 });

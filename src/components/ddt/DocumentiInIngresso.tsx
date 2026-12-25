@@ -263,7 +263,7 @@ export function RigaDocumentoInIngresso({
   const scarta = async () => {
     if (!(await confirm({
       title: t("Scartare questa bolla?"),
-      description: t("{nome} non è registrato come DDT: sparisce dall'elenco insieme al file caricato.", { nome: j.files[0]?.name ?? t("Il documento") }),
+      description: t("{nome} non è registrato come bolla: sparisce dall'elenco insieme al file caricato.", { nome: j.files[0]?.name ?? t("Il documento") }),
       confirmLabel: t("Scarta"), cancelLabel: t("Tienila"), variant: "destructive",
     }))) return;
     setScartando(true);
@@ -292,7 +292,7 @@ export function RigaDocumentoInIngresso({
         if (event.target instanceof Element && !event.target.closest("a,button,input,summary,audio")) apri(j);
       }}
     >
-      {colonnaSelezione && <td title={t("Il documento deve essere registrato prima della gestione del DDT")}>—</td>}
+      {colonnaSelezione && <td title={t("Il documento deve essere registrato prima della gestione della bolla")}>—</td>}
       {inOrdine(colonne, {
       numero: (
       <td className="p-3">
@@ -305,7 +305,7 @@ export function RigaDocumentoInIngresso({
             className="min-w-0 truncate text-xs font-medium text-primary hover:underline"
             title={j.files.map((f) => f.name).join(", ")}
           >
-            {nomeTecnico ? t("DDT in ingresso") : nome}
+            {nomeTecnico ? t("Bolle in ingresso") : nome}
           </Link>
           <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">
             ·{" "}{j.source === "campo"
@@ -372,7 +372,7 @@ export function RigaDocumentoInIngresso({
       azioni: (
       <td className="p-3">
         {inLettura ? (
-          <ProgressiveFluxLoader className="min-w-28" label={t("Analisi in corso…")} ariaLabel={t("Avanzamento analisi DDT")} />
+          <ProgressiveFluxLoader className="min-w-28" label={t("Analisi in corso…")} ariaLabel={t("Avanzamento analisi bolle")} />
         ) : daLeggere ? (
           <div className="flex gap-2">
             <Button

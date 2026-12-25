@@ -560,12 +560,12 @@ function DettaglioMateriale({ r, orderId, fonti }: Pick<Props, "orderId" | "font
         )}
         {ddt.isError ? (
           <button className="text-primary" type="button" onClick={() => void ddt.refetch()}>
-            DDT non disponibili · Riprova
+            Bolle non disponibili · Riprova
           </button>
         ) : !docs ? (
-          "Lettura DDT…"
+          "Lettura bolle…"
         ) : !docs.length ? (
-          "Nessun DDT diretto collegato"
+          "Nessuna bolla diretta collegata"
         ) : (
           docs.map((d, i) => (
             <span key={i}>
@@ -578,7 +578,7 @@ function DettaglioMateriale({ r, orderId, fonti }: Pick<Props, "orderId" | "font
       <div className="flex flex-wrap gap-x-6 gap-y-1 text-muted-foreground">
         <span>
           Articolo in commessa ·{" "}
-          {extraDaConsegna(a) ? "Extra da DDT" : "Previsti " + qty(a.quantity, a.unita_misura)}
+          {extraDaConsegna(a) ? "Extra da bolle" : "Previsti " + qty(a.quantity, a.unita_misura)}
         </span>
         <span>
           Posati ·{" "}

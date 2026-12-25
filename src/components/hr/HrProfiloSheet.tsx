@@ -337,7 +337,7 @@ function HrProfiloEditor({ open, onOpenChange, profilo, allProfili, onApriProfil
   const whatsapp = open && companyIdAttiva && profilo?.employee_id
     ? <WhatsAppPersonale azienda={companyIdAttiva} id={profilo.employee_id} />
     : nuovoOperaio && companyIdAttiva ? (
-      <SezioneScheda titolo={t("WhatsApp operativo")} descrizione={t("Per inviare DDT e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.")}>
+      <SezioneScheda titolo={t("WhatsApp operativo")} descrizione={t("Per inviare bolle e rapportini senza account. Anche il telefono ordinario può essere riconosciuto.")}>
         <Campo id="nuovo-whatsapp" etichetta={t("Numero WhatsApp (facoltativo)")}>
           <Input type="tel" placeholder="+39 333 1234567" value={numeroWa} onChange={e => { setNumeroWa(e.target.value); setLineaWa(null); }} />
         </Campo>

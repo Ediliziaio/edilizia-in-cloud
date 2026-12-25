@@ -86,7 +86,7 @@ const AVAILABLE_VARIABLES: VariableHint[] = [
   { key: "{operai_oggi}", description: "Operai pianificati in cantieri oggi (per admin)", example: "12" },
   { key: "{numero_cantieri_aperti}", description: "Numero commesse attive azienda", example: "12" },
   { key: "{crediti_scaduti}", description: "Totale crediti scaduti azienda", example: "€18.400 su 4 ordini" },
-  { key: "{ddt_in_arrivo}", description: "DDT in arrivo prossima settimana", example: "3" },
+  { key: "{ddt_in_arrivo}", description: "Bolle in arrivo prossima settimana", example: "3" },
   { key: "{prossimi_appuntamenti}", description: "Appuntamenti prossime 48h", example: "5" },
   { key: "{meteo}", description: "Meteo cantiere oggi (richiede lat/lng company)", example: "sereno 22°C" },
 ];

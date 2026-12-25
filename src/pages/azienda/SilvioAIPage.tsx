@@ -1526,7 +1526,7 @@ export default function SilvioAIPage() {
                   <Sparkles aria-hidden="true" className="h-4 w-4 text-blue-700 mt-0.5 shrink-0" />
                   <div className="flex-1">
                     <span className="font-medium text-slate-800">{tr("Benvenuto in Silvio AI.")}</span>{" "}
-                    {tr("Puoi **allegare** documenti (DDT, fatture, bollette), **dettare** con la voce 🎙️, usare **/comandi** rapidi e far **eseguire azioni** nel gestionale (preventivi, solleciti, ordini) con la tua conferma.").split("**").map((pezzo, i) => (i % 2 ? <strong key={i}>{pezzo}</strong> : pezzo))}
+                    {tr("Puoi **allegare** documenti (bolle, fatture, bollette), **dettare** con la voce 🎙️, usare **/comandi** rapidi e far **eseguire azioni** nel gestionale (preventivi, solleciti, ordini) con la tua conferma.").split("**").map((pezzo, i) => (i % 2 ? <strong key={i}>{pezzo}</strong> : pezzo))}
                   </div>
                   <button onClick={dismissOnboarding} className="text-slate-400 hover:text-slate-600" aria-label={tr("Ho capito")}>
                     <X className="h-4 w-4" />
@@ -1544,7 +1544,7 @@ export default function SilvioAIPage() {
                   <SkeletonThread />
                 ) : threadVuoto ? (
                   <div className="py-4">
-                    <p className="mb-3 text-sm text-slate-600">{tr("Nuova conversazione — scrivi un messaggio o allega un documento (DDT, fattura, bolletta…).")}</p>
+                    <p className="mb-3 text-sm text-slate-600">{tr("Nuova conversazione — scrivi un messaggio o allega un documento (bolla, fattura, bolletta…).")}</p>
                     <SilvioEsempi onScegli={onFollowupStable} />
                   </div>
                 ) : (
@@ -1664,7 +1664,7 @@ export default function SilvioAIPage() {
                   onClick={() => fileInputRef.current?.click()}
                   disabled={attachments.length >= MAX_ATTACHMENTS}
                   className="tap-compact h-8 w-8 shrink-0 flex items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 disabled:opacity-40"
-                  title={tr("Allega documento (DDT, fattura, bolletta…)")}
+                  title={tr("Allega documento (bolla, fattura, bolletta…)")}
                 >
                   <Paperclip className="h-4 w-4" />
                 </button>

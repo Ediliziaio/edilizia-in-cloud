@@ -1735,7 +1735,7 @@ function OrdersListInner() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t(bloccateDaDocumenti.length === 1 ? "{n} commessa ha documenti collegati" : "{n} commesse hanno documenti collegati", { n: bloccateDaDocumenti.length })}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Fatture, DDT, costi, acquisti e movimenti non vengono eliminati: perdono solo il collegamento a queste commesse e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.")}
+              {t("Fatture, bolle, costi, acquisti e movimenti non vengono eliminati: perdono solo il collegamento a queste commesse e restano nei loro elenchi, dove potrai assegnarli a un’altra commessa. Quello che è parte della commessa — rate, articoli, SAL, rapportini, ore e provvigioni — la segue nel cestino e torna solo ripristinandola. Lo scollegamento invece non si annulla.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -2285,7 +2285,7 @@ export default function OrdersList() {
     // Il centro degli acquisti (23/10/2026): materiali da ordinare, offerte,
     // ordini e consegne in una pipeline. Ha preso il posto di «Acquisti da fare».
     { id: "acquisto", label: tr("Ordini e Acquisti"), shortLabel: tr("Acquisti"), icon: ShoppingCart, show: permissions.canViewOrders || permissions.canManagePurchasing },
-    { id: "ddt", label: "DDT", icon: FileCheck, show: permissions.canViewOrders },
+    { id: "ddt", label: "Bolle / DDT", icon: FileCheck, show: permissions.canViewOrders },
     { id: "anomalie", label: tr("Anomalie"), icon: AlertTriangle, show: permissions.canViewCosts },
     { id: "marginalita", label: tr("Marginalità"), icon: PieChart, show: permissions.canViewCosts },
     { id: "provvigioni", label: tr("Provvigioni"), icon: Euro, show: permissions.canViewCosts },
@@ -2368,7 +2368,7 @@ export default function OrdersList() {
       )}
 
       {activeTab === "ddt" && (
-        <ErrorBoundary title={tr("Errore nel caricamento DDT")}>
+        <ErrorBoundary title={tr("Errore nel caricamento delle bolle")}>
           <DDTRicezioneList />
         </ErrorBoundary>
       )}
