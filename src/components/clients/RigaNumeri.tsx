@@ -1,4 +1,4 @@
-/** I numeri di una scheda su una riga sottile, da computer: ognuno apre il suo pannello. */
+/** I numeri di una scheda su una riga, da computer: ognuno apre la sua sezione. */
 import { cn } from "@/lib/utils";
 
 export interface NumeroScheda {
@@ -11,14 +11,12 @@ export interface NumeroScheda {
   onClick?: () => void;
 }
 
-export function RigaNumeri({ numeri }: { numeri: NumeroScheda[] }) {
+export function RigaNumeri({ numeri, ancheTelefono }: { numeri: NumeroScheda[]; /** Da telefono due per riga; senza, lì non c'è. */ ancheTelefono?: boolean }) {
   return (
-    // Una riga sola quando c'è posto; quando la finestra si stringe le celle
-    // vanno a capo e si allargano a riempire la riga, invece di schiacciarsi: prima l'importo di una
-    // cella finiva sopra l'etichetta della successiva («€ 7.1DA FATTURARE»).
-    // Le righe fra le celle sono bordi destro e inferiore di ogni cella; il
+    // Numero ed etichetta sopra, la spiegazione sotto: su una riga sola «di cui € 439.124 scaduti»
+    // si leggeva «di cui…». Le righe fra le celle sono bordi destro e inferiore di ogni cella; il
     // margine negativo nasconde quelli che cadono sul bordo esterno.
-    <div className="mt-2 hidden overflow-hidden rounded-lg border bg-card md:block">
+    <div className={cn("mt-2 overflow-hidden rounded-lg border bg-card", !ancheTelefono && "hidden md:block")}>
       <div className="-mb-px -mr-px flex flex-wrap">
       {numeri.map((n) => (
         <button
@@ -27,15 +25,17 @@ export function RigaNumeri({ numeri }: { numeri: NumeroScheda[] }) {
           onClick={n.onClick}
           title={[n.label, n.value, n.sub].filter((x) => x !== undefined && x !== "").join(" · ")}
           className={cn(
-            "flex min-w-0 flex-[1_1_13rem] items-baseline gap-1.5 overflow-hidden border-b border-r px-3 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            n.largo && "flex-[2_1_16rem]",
+            "min-w-0 flex-[1_1_10rem] overflow-hidden border-b border-r px-3 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            n.largo && "flex-[2_1_14rem]",
             n.tono === "rosso" && "bg-red-50/60 dark:bg-red-950/20",
           )}
         >
-          <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{n.label}</span>
-          <span className={cn("text-sm font-bold tabular-nums", n.largo ? "min-w-0 truncate" : "shrink-0", n.tono === "rosso" && "text-red-700 dark:text-red-400")}>{n.value}</span>
+          <span className="flex min-w-0 items-baseline justify-between gap-2">
+            <span className="min-w-0 truncate text-xs text-muted-foreground">{n.label}</span>
+            <span className={cn("text-sm font-semibold tabular-nums", n.largo ? "min-w-0 truncate" : "shrink-0", n.tono === "rosso" && "text-red-700 dark:text-red-400")}>{n.value}</span>
+          </span>
           {n.sub && (
-            <span className={cn("min-w-0 flex-1 truncate text-[10px]", n.tono === "rosso" ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>{n.sub}</span>
+            <span className={cn("block truncate text-[11px] leading-4", n.tono === "rosso" ? "text-red-700 dark:text-red-400" : "text-muted-foreground")}>{n.sub}</span>
           )}
         </button>
       ))}

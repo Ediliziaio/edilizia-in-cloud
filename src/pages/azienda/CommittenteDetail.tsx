@@ -27,9 +27,8 @@ import { caricaDatiSocietari } from "../../../supabase/functions/_shared/datiSoc
 import { lazy, Suspense, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  CalendarDays, ChevronDown, CreditCard, Download, ExternalLink, FileSignature, FileText, HardHat,
-  Loader2, Mail, MapPin, Pencil, Phone, Plus, Trash2, Upload, Euro, AlertTriangle, ClipboardList, Lock, Receipt, FilePen,
+import { MoreHorizontal, CreditCard, Download, ExternalLink, FileSignature, HardHat,
+  Loader2, Mail, MapPin, Pencil, Phone, Plus, Trash2, Upload, AlertTriangle, ClipboardList, Lock, FilePen,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -63,23 +62,21 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SalAppalto } from "@/components/orders/SalAppalto";
 import { CaricaListinoDialog } from "@/components/committenti/CaricaListinoDialog";
 import { DocumentiContratto } from "@/components/committenti/DocumentiContratto";
-import { ColonnaAnagrafica, useAnagraficaChiusa } from "@/components/clients/ColonnaAnagrafica";
 import { ChiediASilvio } from "@/components/silvio/ChiediASilvio";
 import { CustomerProfileCard } from "@/components/clients/CustomerProfileCard";
 import { CustomerActivityTimeline } from "@/components/clients/CustomerActivityTimeline";
 import { CustomerComposeBar } from "@/components/clients/CustomerComposeBar";
 import { CustomerBusinessTabs } from "@/components/clients/CustomerBusinessTabs";
-import { KpiCard } from "@/components/clients/KpiCard";
 import { RigaNumeri, type NumeroScheda } from "@/components/clients/RigaNumeri";
 import { CosaFareAdesso } from "@/components/clients/CosaFareAdesso";
 import { TestataScheda } from "@/components/clients/TestataScheda";
 import { AzioniContattoScheda, AzioniContattoSchedaMobile, IconaScheda, linkWhatsApp } from "@/components/clients/AzioniContattoScheda";
 import { AiCallButton } from "@/components/telephony/AiCallButton";
-import { PannelloLateraleScheda, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
+import { ColonneScheda } from "@/components/clients/ColonneScheda";
+import { SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
 import { VoceEliminaCliente } from "@/components/clients/VoceEliminaCliente";
 import DistanceFromBase from "@/components/customers/DistanceFromBase";
 import { ContactCallHistory } from "@/components/telephony/ContactCallHistory";
@@ -173,14 +170,14 @@ const nomeCommittente = (c: Committente | null | undefined) =>
   c?.business_name?.trim() || [c?.first_name, c?.last_name].filter(Boolean).join(" ").trim() || "Committente";
 
 const SEZIONI: SezioneLaterale[] = [
-  { key: "contratti", icon: FileSignature, label: "Contratti" },
-  { key: "listino", icon: Euro, label: "Listino concordato" },
-  { key: "preventivi", icon: FilePen, label: "Preventivi" },
-  { key: "commesse", icon: ClipboardList, label: "Commesse" },
-  { key: "rendiconti", icon: Receipt, label: "Rendiconti", larga: true },
-  { key: "documenti", icon: FileText, label: "Documenti / Fatture" },
-  { key: "email", icon: Mail, label: "Email" },
-  { key: "appuntamenti", icon: CalendarDays, label: "Appuntamenti" },
+  { key: "contratti", label: "Contratti" },
+  { key: "listino", label: "Listino concordato", corto: "Listino" },
+  { key: "preventivi", label: "Preventivi" },
+  { key: "commesse", label: "Commesse" },
+  { key: "rendiconti", label: "Rendiconti" },
+  { key: "documenti", label: "Documenti / Fatture", corto: "Documenti" },
+  { key: "email", label: "Email" },
+  { key: "appuntamenti", label: "Appuntamenti" },
 ];
 
 /* ─── Pagina ───────────────────────────────────────────────────────── */
@@ -203,12 +200,10 @@ export default function CommittenteDetail() {
   const [tariffaForm, setTariffaForm] = useState<Partial<Tariffa> | null>(null);
   const [prezzoGrezzo, setPrezzoGrezzo] = useState("");
   const [daEliminare, setDaEliminare] = useState<{ tipo: "contratto" | "tariffa"; id: string; nome: string } | null>(null);
-  // Sugli schermi larghi il pannello parte aperto sui contratti: e' il motivo per cui si apre questa scheda.
-  const [sezione, setSezione] = useState<string | null>(() =>
-    typeof window !== "undefined" && window.matchMedia?.("(min-width: 1280px)").matches ? "contratti" : null);
+  // Si parte dai contratti: e' il motivo per cui si apre questa scheda.
+  const [sezione, setSezione] = useState("contratti");
   const schermoStretto = useSchermoStretto();
-  const [anagraficaChiusa, setAnagraficaChiusa] = useAnagraficaChiusa();
-  // Da telefono il pannello a destra non c'e': un numero porta alla sua scheda, in fondo alla pagina.
+  // Da telefono le sezioni stanno sotto la testata: un numero porta li'.
   const apriSezione = (chiave: string) => {
     setSezione(chiave);
     if (schermoStretto) requestAnimationFrame(() => document.getElementById("sezioni-committente")?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
@@ -553,7 +548,7 @@ export default function CommittenteDetail() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={tr("Altre azioni")}>
-          <ChevronDown className="h-4 w-4" />
+          <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -724,7 +719,7 @@ export default function CommittenteDetail() {
               ))}
             </ul>
             {tariffeScollegate > 0 && contrattoAttivo && (
-              <p role="status" className="rounded-md border border-amber-300 bg-amber-50 px-2 py-1.5 text-xs text-amber-900">
+              <p role="status" className="rounded-md border border-orange-300 bg-orange-50 px-2 py-1.5 text-xs text-orange-900 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
                 {tr(tariffeScollegate === 1
                   ? "{n} voce non collegata al listino generale: i rendiconti la trovano solo cercandola a mano."
                   : "{n} voci non collegate al listino generale: i rendiconti le trovano solo cercandole a mano.", { n: tariffeScollegate })}{" "}
@@ -796,19 +791,27 @@ export default function CommittenteDetail() {
   // Finché i numeri non ci sono, la riga sotto non deve dire niente: «rendiconti chiusi» accanto a «—» sembrerebbe zero.
   const sotto = (testo: string) => (numeriCommittente.isError ? tr("non disponibile, riprova") : nC ? testo : undefined);
   const numeroContratto = {
-    label: tr("Contratto"), icon: FileSignature, iconColor: "text-orange-500", largo: true,
+    label: tr("Contratto"), largo: true,
     value: contratti.isLoading ? "…" : contrattoInCorso?.nome ?? tr("Nessuno"),
     sub: !contrattoInCorso ? tr("Da scrivere")
       : [contrattoInCorso.valido_al ? tr("scade il {data}", { data: giornoIT(contrattoInCorso.valido_al) }) : tr("senza scadenza"),
          elencoContratti.length > 1 ? tr("{n} contratti", { n: elencoContratti.length }) : ""].filter(Boolean).join(" · "),
     onClick: () => apriSezione("contratti"),
   };
+  // Il listino concordato è di questo committente: sta fra i numeri, a un clic, anche quando non c'è ancora.
+  const numeroListino = {
+    label: tr("Listino"),
+    value: !contrattoAttivo && contratti.isSuccess ? tr("Da caricare") : !tariffe.isSuccess ? "…" : tariffeInUso.length === 0 ? tr("Da caricare") : tariffeInUso.length === 1 ? tr("1 voce") : tr("{n} voci", { n: tariffeInUso.length }),
+    sub: tr("Prezzi solo per lui"),
+    onClick: () => apriSezione("listino"),
+  };
   const commesseTesto = elencoLavori.length === 1 ? tr("1 commessa") : tr("{n} commesse", { n: elencoLavori.length });
-  const numeri: Array<NumeroScheda & { icon: typeof Euro; iconColor: string }> = vedeImporti ? [
+  const numeri: NumeroScheda[] = vedeImporti ? [
     numeroContratto,
-    { label: tr("Rendicontato"), icon: ClipboardList, iconColor: "text-blue-500", value: quanto(nC?.rendicontato), sub: nC?.sal_fatturati != null ? `SAL · ${tr("Già fatturato")} ${quanto(nC.sal_fatturati)}` : lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
+    numeroListino,
+    { label: tr("Rendicontato"), value: quanto(nC?.rendicontato), sub: nC?.sal_fatturati != null ? `SAL · ${tr("Già fatturato")} ${quanto(nC.sal_fatturati)}` : lavori.isLoading ? undefined : commesseTesto, onClick: () => apriSezione("commesse") },
     {
-      label: tr("Da fatturare"), icon: Receipt, iconColor: "text-indigo-500", value: quanto(nC?.da_fatturare),
+      label: tr("Da fatturare"), value: quanto(nC?.da_fatturare),
       sub: sotto(Number(nC?.da_rendicontare ?? 0) > 0 ? tr("+ {importo} da rendicontare", { importo: euro(Number(nC?.da_rendicontare)) }) : tr("rendiconti chiusi")),
       onClick: () => apriSezione("rendiconti"),
     },
@@ -821,12 +824,12 @@ export default function CommittenteDetail() {
       tono: Number(nC?.scaduto ?? 0) > 0 ? "rosso" : undefined,
       onClick: () => apriSezione("documenti"),
     },
-    { label: tr("Ritenute"), icon: Euro, iconColor: "text-violet-500", value: quanto(nC?.ritenute), sub: sotto(tr("trattenute a garanzia")), onClick: () => apriSezione("rendiconti") },
+    { label: tr("Ritenute"), value: quanto(nC?.ritenute), sub: sotto(tr("trattenute a garanzia")), onClick: () => apriSezione("rendiconti") },
   ] : [
     numeroContratto,
-    { label: tr("Pagamento"), icon: CreditCard, iconColor: "text-emerald-500", value: contrattoInCorso ? `${contrattoInCorso.giorni_pagamento} gg` : "—", sub: contrattoInCorso ? tr("ritenuta {pct} %", { pct: formatDecimalIT(contrattoInCorso.ritenuta_pct, { minDecimals: 0 }) }) : tr("Dal contratto"), onClick: () => apriSezione("contratti") },
-    { label: tr("Commesse"), icon: ClipboardList, iconColor: "text-blue-500", value: lavori.isLoading ? "…" : elencoLavori.length, sub: elencoLavori.length === 0 ? tr("Nessun lavoro") : tr("l'ultima del {data}", { data: new Date(elencoLavori[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apriSezione("commesse") },
-    { label: tr("Listino"), icon: Euro, iconColor: "text-violet-500", value: "—", sub: tr("Prezzi riservati"), onClick: () => apriSezione("listino") },
+    { label: tr("Pagamento"), value: contrattoInCorso ? `${contrattoInCorso.giorni_pagamento} gg` : "—", sub: contrattoInCorso ? tr("ritenuta {pct} %", { pct: formatDecimalIT(contrattoInCorso.ritenuta_pct, { minDecimals: 0 }) }) : tr("Dal contratto"), onClick: () => apriSezione("contratti") },
+    { label: tr("Commesse"), value: lavori.isLoading ? "…" : elencoLavori.length, sub: elencoLavori.length === 0 ? tr("Nessun lavoro") : tr("l'ultima del {data}", { data: new Date(elencoLavori[0].created_at).toLocaleDateString(intlCampo()) }), onClick: () => apriSezione("commesse") },
+    { label: tr("Listino"), value: "—", sub: tr("Prezzi riservati"), onClick: () => apriSezione("listino") },
   ];
   const oggi = oggiRoma();
   const daRichiamare = preventivoDaRichiamare(preventivi.data ?? [], oggi, vedeImporti);
@@ -905,12 +908,11 @@ export default function CommittenteDetail() {
   return (
     <div className="space-y-4">
       {/* Testata: la stessa della scheda cliente */}
-      <div className="rounded-2xl border bg-card p-3 shadow-sm md:p-4">
+      <div className="rounded-xl border bg-card p-3 max-md:contents">
         <TestataScheda
           onIndietro={() => navigate("/azienda/clienti?tipo=committenti")}
           etichettaIndietro={tr("Torna ai committenti")}
           iniziali={iniziali}
-          coloreAvatar="bg-gradient-to-br from-slate-800 to-slate-500"
           nome={nome}
           tipo={<Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">{tr("Committente")}</Badge>}
           menu={menuCommittente}
@@ -973,14 +975,7 @@ export default function CommittenteDetail() {
         )}
 
         <AzioniContattoSchedaMobile telefono={c.phone} email={email} onEmail={apriEmail} onAppuntamento={apriAppuntamento} />
-
-
-        <div className="mt-2 grid grid-cols-2 gap-2 md:hidden">
-          {numeri.map((n) => (
-            <KpiCard key={n.label} icon={n.icon} iconColor={n.iconColor} label={n.label} value={n.value} subtext={n.sub} tono={n.tono} onClick={n.onClick} />
-          ))}
-        </div>
-        <RigaNumeri numeri={numeri} />
+        <RigaNumeri numeri={numeri} ancheTelefono />
         <CosaFareAdesso
           azioni={azioni}
           cliente={nome}
@@ -995,13 +990,14 @@ export default function CommittenteDetail() {
         />
       </div>
 
-      <div className="flex flex-col gap-3 lg:h-[calc(100dvh-14rem)] lg:flex-row lg:gap-4">
-        <ColonnaAnagrafica chiusa={anagraficaChiusa} cediSpazio={!!sezione} onApri={() => { setAnagraficaChiusa(false); if (window.innerWidth < 1536) setSezione(null); }}>
-          <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined} customer={c} linkedContact={contattoCollegato} onSaved={() => committente.refetch()} perCommittente onChiudi={() => setAnagraficaChiusa(true)} />
-          <ContactCallHistory contactId={c.marketing_contact_id ?? undefined} phone={c.phone} name={nome} showActions={false} />
-        </ColonnaAnagrafica>
-
-        <div className="order-1 flex min-h-[50vh] min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border bg-card shadow-sm lg:order-none lg:min-h-0">
+        <ColonneScheda
+          className="lg:h-[max(30rem,calc(100dvh-18.5rem))]"
+          id="sezioni-committente"
+          sezioni={sezioniConNumeri}
+          attiva={sezione}
+          onCambia={setSezione}
+          diario={
+            <>
           <div className="min-h-0 flex-1 overflow-hidden">
             <CustomerActivityTimeline
               customerId={c.id}
@@ -1021,28 +1017,17 @@ export default function CommittenteDetail() {
             />
           </div>
           <CustomerComposeBar customerId={c.id} customerEmail={email} customerPhone={c.phone} />
-        </div>
-
-        <PannelloLateraleScheda sezioni={sezioniConNumeri} attiva={sezione} onCambia={setSezione}>
-          {/* Sullo schermo stretto le sezioni stanno nelle schede qui sotto: due copie farebbero tutte le letture due volte. */}
-          {sezione && !schermoStretto ? contenutoSezione(sezione) : null}
-        </PannelloLateraleScheda>
-      </div>
-
-      {schermoStretto && (
-        <Tabs id="sezioni-committente" value={sezione ?? "contratti"} onValueChange={setSezione} className="scroll-mt-16 lg:hidden">
-          <TabsList className="flex h-auto w-full justify-start overflow-x-auto">
-            {SEZIONI.map((s) => (
-              <TabsTrigger key={s.key} value={s.key} className="shrink-0 px-2 py-2 text-xs">{tr(s.label)}</TabsTrigger>
-            ))}
-          </TabsList>
-          {SEZIONI.map((s) => (
-            <TabsContent key={s.key} value={s.key} className="rounded-2xl border bg-card p-2 shadow-sm">
-              {contenutoSezione(s.key)}
-            </TabsContent>
-          ))}
-        </Tabs>
-      )}
+            </>
+          }
+          anagrafica={
+            <>
+              <CustomerProfileCard riprovaCRM={erroreCRM ? () => void riprovaCRM() : undefined} customer={c} linkedContact={contattoCollegato} onSaved={() => committente.refetch()} perCommittente />
+              <ContactCallHistory contactId={c.marketing_contact_id ?? undefined} phone={c.phone} name={nome} showActions={false} />
+            </>
+          }
+        >
+          {sezione !== SEZIONE_ANAGRAFICA && contenutoSezione(sezione)}
+        </ColonneScheda>
 
       {/* ─── Dialogo tariffa ─── */}
       <Dialog open={!!tariffaForm} onOpenChange={(o) => !o && setTariffaForm(null)}>

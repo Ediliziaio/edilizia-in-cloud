@@ -7,9 +7,15 @@
  * controllo. Il telefono si cerca con un pattern che ignora spazi e
  * punteggiatura, perché in anagrafica è scritto in dieci modi diversi e non
  * esiste una colonna normalizzata su cui indicizzare.
+ *
+ * Nome ed email (25/12/2026) si confrontano invece con l'elenco dei clienti che
+ * usano le tendine: solo clienti veri, mai i dipendenti con lo stesso nome.
  */
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { useCompanyCustomers } from "@/hooks/useCompanyCustomers";
+import { clientiSimili } from "@/lib/orders/nuovaCommessaProposte";
 import {
   normalizzaFiscale,
   patternTelefonoIlike,
@@ -23,13 +29,16 @@ interface Params {
   vatNumber?: string | null;
   fiscalCode?: string | null;
   phone?: string | null;
+  /** Nome e cognome, o ragione sociale. */
+  nome?: string | null;
+  email?: string | null;
   /** id da escludere (utile quando si modifica un cliente esistente). */
   escludiId?: string | null;
 }
 
 const CAMPI = "id, first_name, last_name, business_name, email, phone, fiscal_code, vat_number";
 
-export function useClientiSimili({ companyId, vatNumber, fiscalCode, phone, escludiId }: Params) {
+export function useClientiSimili({ companyId, vatNumber, fiscalCode, phone, nome, email, escludiId }: Params) {
   const vat = normalizzaFiscale(vatNumber);
   const cf = normalizzaFiscale(fiscalCode);
   const patternTel = patternTelefonoIlike(phone);
@@ -67,8 +76,22 @@ export function useClientiSimili({ companyId, vatNumber, fiscalCode, phone, escl
     },
   });
 
+  const nomeScritto = (nome ?? "").trim();
+  const emailScritta = (email ?? "").trim();
+  const conNome = nomeScritto.length >= 4 || /@.+\./.test(emailScritta);
+  const { data: clienti } = useCompanyCustomers(companyId, conNome);
+  const simili = useMemo(() => {
+    const trovati = query.data ?? [];
+    if (!conNome || !clienti) return trovati;
+    const gia = new Set(trovati.map((s) => s.cliente.id));
+    const altri = clientiSimili(clienti, { nome: nomeScritto, email: emailScritta })
+      .filter(({ cliente }) => !gia.has(cliente.id) && cliente.id !== escludiId)
+      .map(({ cliente, motivo }): Somiglianza => ({ cliente, motivi: [motivo === "stessa email" ? "email" : "nome"] }));
+    return altri.length ? [...trovati, ...altri] : trovati;
+  }, [query.data, clienti, conNome, nomeScritto, emailScritta, escludiId]);
+
   return {
-    simili: query.data ?? [],
+    simili,
     isLoading: query.isFetching,
     // Un errore qui non deve impedire di creare un cliente: è un avviso, non un
     // controllo di validità. Lo si espone perché il chiamante possa dirlo.

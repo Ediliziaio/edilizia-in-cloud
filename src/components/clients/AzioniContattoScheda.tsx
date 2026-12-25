@@ -64,32 +64,27 @@ export function AzioniContattoScheda({ telefono, nome, contactId, email, onEmail
   );
 }
 
-/** Da telefono, sotto il nome. */
+/** Da telefono, sotto il nome: una riga di pulsanti uguali, icona e nome. */
 export function AzioniContattoSchedaMobile({ telefono, email, onEmail, onAppuntamento }: Omit<Props, "nome" | "contactId">) {
   const t = useT();
   const waHref = linkWhatsApp(telefono);
+  const classe = "h-12 min-w-0 flex-auto flex-col gap-0.5 px-1.5 text-[11px] font-medium";
   return (
-    <div className="mt-3 flex md:hidden flex-wrap gap-1.5">
+    <div className="mt-2 flex gap-1.5 md:hidden">
       {telefono && (
-        <Button asChild variant="outline" size="sm" className="min-w-fit flex-[1_1_40%] gap-1.5 border-emerald-200 bg-emerald-50 text-emerald-700">
-          <a href={`tel:${telefono}`}><Phone className="h-3.5 w-3.5" /> {t("Chiama")}</a>
-        </Button>
-      )}
-      {email && (
-        <Button variant="outline" size="sm" className="min-w-fit flex-[1_1_40%] gap-1.5 border-violet-200 bg-violet-50 text-violet-700" onClick={onEmail}>
-          <Mail className="h-3.5 w-3.5" /> Email
+        <Button asChild variant="outline" className={classe}>
+          <a href={`tel:${telefono}`}><Phone className="h-4 w-4" /> {t("Chiama")}</a>
         </Button>
       )}
       {waHref && (
-        <Button asChild variant="outline" size="sm" className="min-w-fit flex-[1_1_40%] gap-1.5 border-emerald-300 bg-emerald-100 text-emerald-800">
-          <a href={waHref} target="_blank" rel="noopener noreferrer">
-            <MessageSquare className="h-3.5 w-3.5" /> WhatsApp
-          </a>
+        <Button asChild variant="outline" className={classe}>
+          <a href={waHref} target="_blank" rel="noopener noreferrer"><MessageSquare className="h-4 w-4" /> WhatsApp</a>
         </Button>
       )}
-      <Button variant="outline" size="sm" className="min-w-fit flex-[1_1_40%] gap-1.5" onClick={onAppuntamento}>
-        <CalendarDays className="h-3.5 w-3.5" /> {t("Appuntamento")}
-      </Button>
+      {email && (
+        <Button variant="outline" className={classe} onClick={onEmail}><Mail className="h-4 w-4" /> Email</Button>
+      )}
+      <Button variant="outline" className={classe} onClick={onAppuntamento}><CalendarDays className="h-4 w-4" /> {t("Appuntamento")}</Button>
     </div>
   );
 }

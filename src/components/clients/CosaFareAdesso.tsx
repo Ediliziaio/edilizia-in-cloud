@@ -36,8 +36,8 @@ export function CosaFareAdesso({
   const navigate = useNavigate();
   if (azioni.length === 0) return null;
   return (
-    <div className="mt-2 overflow-hidden rounded-lg border border-amber-200/70 dark:border-amber-900/40">
-      <p className="bg-amber-50/50 px-2 text-[9px] font-semibold uppercase leading-4 tracking-wider text-amber-800/80 dark:bg-amber-950/10 dark:text-amber-300/80">{t("Cosa fare adesso")}</p>
+    <div className="mt-2 overflow-hidden rounded-lg border">
+      <p className="px-2 pt-1 text-xs font-medium text-orange-700 dark:text-orange-300">{t("Cosa fare adesso")}</p>
       <div className="divide-y divide-border/60">
         {azioni.map((a) => {
           if (a.tipo === "sollecito") {
@@ -51,18 +51,18 @@ export function CosaFareAdesso({
                 </p>
                 <div className="flex flex-wrap items-center gap-0.5">
                   {email && (
-                    <Button size="sm" variant="ghost" className="h-6 gap-1 px-1.5 text-[11px] text-foreground/80 hover:text-foreground" onClick={() => onEmail(oggetto, testo)}>
+                    <Button size="sm" variant="ghost" className="h-8 gap-1 px-1.5 md:h-6 text-[11px] text-foreground/80 hover:text-foreground" onClick={() => onEmail(oggetto, testo)}>
                       <Mail className="h-3 w-3" /> {t("Sollecito per email")}
                     </Button>
                   )}
                   {waHref && (
-                    <Button asChild size="sm" variant="ghost" className="h-6 gap-1 px-1.5 text-[11px] text-foreground/80 hover:text-foreground">
+                    <Button asChild size="sm" variant="ghost" className="h-8 gap-1 px-1.5 md:h-6 text-[11px] text-foreground/80 hover:text-foreground">
                       <a href={`${waHref}?text=${encodeURIComponent(testo)}`} target="_blank" rel="noopener noreferrer">
                         <MessageSquare className="h-3 w-3" /> {t("Su WhatsApp")}
                       </a>
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri(pannelloScaduto)}>{t(etichettaScaduto)}</Button>
+                  <Button size="sm" variant="ghost" className="h-8 px-1.5 md:h-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri(pannelloScaduto)}>{t(etichettaScaduto)}</Button>
                 </div>
               </div>
             );
@@ -70,7 +70,7 @@ export function CosaFareAdesso({
           if (a.tipo === "da_rendicontare" || a.tipo === "rendiconto_fermo") {
             return (
               <div key={a.tipo} className="flex flex-wrap items-center gap-x-2 px-2 py-0.5">
-                <Receipt className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
+                <Receipt className="h-3.5 w-3.5 shrink-0 text-orange-600" />
                 <p className="min-w-0 flex-1 basis-[15rem] text-xs">
                   {a.tipo === "da_rendicontare"
                     ? <><span className="font-medium">{t("{importo} confermati", { importo: euro(a.importo) })}</span><span className="text-muted-foreground"> {t("da chiudere in un rendiconto")}</span></>
@@ -78,11 +78,11 @@ export function CosaFareAdesso({
                 </p>
                 <div className="flex flex-wrap items-center gap-0.5">
                   {a.tipo === "rendiconto_fermo" && telefono && (
-                    <Button asChild size="sm" variant="ghost" className="h-6 gap-1 px-1.5 text-[11px] text-foreground/80 hover:text-foreground">
+                    <Button asChild size="sm" variant="ghost" className="h-8 gap-1 px-1.5 md:h-6 text-[11px] text-foreground/80 hover:text-foreground">
                       <a href={`tel:${telefono}`}><Phone className="h-3 w-3" /> {t("Richiama")}</a>
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri("rendiconti")}>{t("Vedi rendiconti")}</Button>
+                  <Button size="sm" variant="ghost" className="h-8 px-1.5 md:h-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri("rendiconti")}>{t("Vedi rendiconti")}</Button>
                 </div>
               </div>
             );
@@ -92,14 +92,14 @@ export function CosaFareAdesso({
               <div key="contratto" className="flex flex-wrap items-center gap-x-2 px-2 py-0.5">
                 <FileSignature className="h-3.5 w-3.5 shrink-0 text-orange-600" />
                 <p className="min-w-0 flex-1 basis-[15rem] text-xs font-medium">{a.testo}</p>
-                <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri("contratti")}>{t("Vedi contratti")}</Button>
+                <Button size="sm" variant="ghost" className="h-8 px-1.5 md:h-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => onApri("contratti")}>{t("Vedi contratti")}</Button>
               </div>
             );
           }
           if (a.tipo === "preventivo") {
             return (
               <div key="preventivo" className="flex flex-wrap items-center gap-x-2 px-2 py-0.5">
-                <FileSignature className="h-3.5 w-3.5 shrink-0 text-violet-600" />
+                <FileSignature className="h-3.5 w-3.5 shrink-0 text-orange-600" />
                 <p className="min-w-0 flex-1 basis-[15rem] text-xs">
                   <span className="font-medium">{t("Preventivo {numero}", { numero: a.numero ?? "" })}</span>
                   <span className="text-muted-foreground">
@@ -111,23 +111,23 @@ export function CosaFareAdesso({
                 </p>
                 <div className="flex flex-wrap items-center gap-0.5">
                   {telefono && (
-                    <Button asChild size="sm" variant="ghost" className="h-6 gap-1 px-1.5 text-[11px] text-foreground/80 hover:text-foreground">
+                    <Button asChild size="sm" variant="ghost" className="h-8 gap-1 px-1.5 md:h-6 text-[11px] text-foreground/80 hover:text-foreground">
                       <a href={`tel:${telefono}`}><Phone className="h-3 w-3" /> {t("Richiama")}</a>
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => navigate(`/azienda/marketing/preventivi/${a.id}`)}>{t("Apri")}</Button>
+                  <Button size="sm" variant="ghost" className="h-8 px-1.5 md:h-6 text-[11px] text-muted-foreground hover:text-foreground" onClick={() => navigate(`/azienda/marketing/preventivi/${a.id}`)}>{t("Apri")}</Button>
                 </div>
               </div>
             );
           }
           return (
             <div key="assistenza" className="flex flex-wrap items-center gap-x-2 px-2 py-0.5">
-              <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-amber-600" />
+              <LifeBuoy className="h-3.5 w-3.5 shrink-0 text-orange-600" />
               <p className="min-w-0 flex-1 basis-[15rem] text-xs">
                 <span className="font-medium">{t("Assistenza aperta da {giorni}", { giorni: giorni(a.giorni) })}</span>
                 {a.titolo && <span className="text-muted-foreground"> · {a.titolo}</span>}
               </p>
-              <Button size="sm" variant="ghost" className="h-6 px-1.5 text-[11px] text-foreground/80 hover:text-foreground" onClick={() => navigate(`/azienda/assistenza/${a.id}`)}>{t("Apri e assegna")}</Button>
+              <Button size="sm" variant="ghost" className="h-8 px-1.5 md:h-6 text-[11px] text-foreground/80 hover:text-foreground" onClick={() => navigate(`/azienda/assistenza/${a.id}`)}>{t("Apri e assegna")}</Button>
             </div>
           );
         })}

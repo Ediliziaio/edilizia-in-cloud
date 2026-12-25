@@ -1,6 +1,12 @@
 import { WorkspaceTabs } from "@/components/ui/workspace-tabs";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { TestataScheda } from "@/components/orders/TestataScheda";
+import { TestataScheda as TestataPersona } from "@/components/clients/TestataScheda";
+import { IconaScheda } from "@/components/clients/AzioniContattoScheda";
+import { RigaNumeri } from "@/components/clients/RigaNumeri";
+import { ColonneScheda } from "@/components/clients/ColonneScheda";
+import { SEZIONE_ANAGRAFICA, type SezioneLaterale } from "@/components/clients/PannelloLateraleScheda";
+import { euro, oggiRoma } from "@/lib/clienti/schedaCliente";
 import { ContactWaFiles } from "@/components/marketing/ContactWaFiles";
 import { GruppoAnagrafica } from "@/components/shared/GruppoAnagrafica";
 import { regole, trova } from "@/lib/custom-fields/anagrafica";
@@ -22,7 +28,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Trash2, Phone, Mail, Star, ChevronDown, ChevronLeft, ChevronRight, Plus, Send, Search,
+  ArrowLeft, MapPin, Trash2, Phone, Mail, ChevronDown, ChevronLeft, ChevronRight, Plus, Send, Search,
   Bell, User, X, Filter,
   Loader2, AlertCircle, MessageSquare, Smartphone, Merge, UserCheck, MoreHorizontal,
 } from "lucide-react";
@@ -59,7 +65,6 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { TagSelector } from "@/components/marketing/TagSelector";
 import { cn } from "@/lib/utils";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { syncTagsToOpportunities, removeTagFromOpportunities } from "@/hooks/useTagSync";
 import { LinkedTasks } from "@/components/tasks/LinkedTasks";
 import { LinkedRendersList } from "@/components/render/LinkedRendersList";
@@ -145,6 +150,27 @@ function etichettaFonte(fonte: string): string {
   return FONTI_NOTE[chiave] ?? fonte.replace(/_/g, " ");
 }
 
+const AZIONE_TELEFONO = "tap-compact h-10 min-w-0 flex-1 gap-1.5 px-1.5 md:h-9 text-xs font-medium";
+
+/** I pannelli del contatto, più l'anagrafica. */
+type SezioneContatto = RightTab | typeof SEZIONE_ANAGRAFICA | "diario";
+
+/** Le sezioni da computer: prima quello che ha in corso, poi i dati, in fondo i registri. */
+const SEZIONI: SezioneLaterale[] = [
+  { key: "opportunities", label: "Opportunità" },
+  { key: "notes", label: "Note" },
+  { key: "quotes", label: "Preventivi" },
+  { key: "appointments", label: "Appuntamenti" },
+  { key: "activities", label: "Attività" },
+  { key: "documents", label: "Documenti" },
+  { key: "invoices", label: "Fatture" },
+  { key: "calls", label: "Chiamate" },
+  { key: "ai_conversations", label: "Conversazioni AI", corto: "AI" },
+  { key: "sms_log", label: "Log SMS", corto: "SMS" },
+  { key: "tracking", label: "Tracciamento" },
+  { key: "settings", label: "Impostazioni" },
+];
+
 const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingContactDetail(_props, _ref) {
   const tr = useT();
   const telefono = useIsMobile();
@@ -163,9 +189,9 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const compatta = useSchedaCompatta();
   // Telefono e tablet: il pannello Note si apriva da solo a ogni scheda e
   // copriva la pagina (sul computer è la colonna di destra, lì aperto ha senso).
-  const [rightTab, setRightTab] = useState<RightTab | null>(() =>
+  const [rightTab, setRightTab] = useState<SezioneContatto | null>(() =>
     searchParams.get("pannello") === "chiamate" ? "calls"
-      : sottoLarghezza(1024) ? null : "notes",
+      : sottoLarghezza(1024) ? null : "opportunities",
   );
   // Mobile: una sezione per volta (Attività, Dati, Collegati) invece di
   // timeline, anagrafica e pannelli impilati in una pagina lunghissima.
@@ -413,10 +439,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
     queryKey: ["marketing_contact_kpis", id],
     queryFn: async () => {
       if (!id || !companyId) return null;
-      const [oppsRes, apptRes] = await Promise.all([
+      const [oppsRes, apptRes, prossimoRes] = await Promise.all([
         supabase
           .from("marketing_opportunities")
-          .select("id, status, value")
+          .select("id, name, status, value, next_action, next_action_date")
           .eq("contact_id", id)
           .eq("company_id", companyId)
           // Le opportunità eliminate (con note o documenti restano in archivio) non contano.
@@ -427,8 +453,20 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
           .select("id, status", { count: "exact", head: true })
           .eq("contact_id", id)
           .eq("company_id", companyId),
+        supabase
+          .from("appointments")
+          .select("id, title, appointment_date, appointment_time, status")
+          .eq("contact_id", id)
+          .eq("company_id", companyId)
+          .gte("appointment_date", oggiRoma())
+          .order("appointment_date")
+          .order("appointment_time")
+          .limit(10),
       ]);
-      const opps = (oppsRes.data ?? []) as Array<{ status: string; value: number | null }>;
+      // Una lettura fallita non è «zero opportunità»: i numeri restano «—».
+      const fallita = oppsRes.error ?? apptRes.error ?? prossimoRes.error;
+      if (fallita) throw fallita;
+      const opps = (oppsRes.data ?? []) as Array<{ name: string | null; status: string; value: number | null; next_action: string | null; next_action_date: string | null }>;
       const openOpps = opps.filter((o) => o.status === "open");
       const wonOpps = opps.filter((o) => o.status === "won");
       const openValue = openOpps.reduce((s, o) => s + (Number(o.value) || 0), 0);
@@ -440,6 +478,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
         openValue,
         wonValue,
         apptsCount: apptRes.count ?? 0,
+        // La prossima cosa da fare: l'azione con la data più vicina fra le opportunità aperte.
+        prossimaAzione: openOpps
+          .filter((o) => o.next_action?.trim())
+          .sort((a, b) => (a.next_action_date ?? "9999").localeCompare(b.next_action_date ?? "9999"))[0] ?? null,
+        prossimoAppuntamento: (prossimoRes.data ?? []).find((a) => !/annull|cancel|complet/i.test(a.status ?? "")) ?? null,
       };
     },
     enabled: !!id && !!companyId,
@@ -863,18 +906,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
   const lastActivityLabel = lastActivity
     ? format(new Date(lastActivity), "d MMM yyyy", { locale: dateFnsCampo() })
     : "—";
-  const fmtMoney = (n: number) =>
-    n.toLocaleString(intlCampo(), { style: "currency", currency: "EUR", maximumFractionDigits: 0, useGrouping: "always" });
 
   const aiScore = contact.ai_score as number | null | undefined;
   const aiTier = contact.ai_score_tier as string | null | undefined;
   const leadScore = (contact.lead_score ?? 0) as number;
   const icpTier = (contact.icp_tier as string | null) || "D";
-  const tierColor =
-    icpTier === "A" ? "bg-emerald-500 text-white" :
-    icpTier === "B" ? "bg-blue-500 text-white" :
-    icpTier === "C" ? "bg-amber-500 text-white" :
-    "bg-slate-400 text-white";
 
   const menuContatto = canEditContacts && (
             <DropdownMenu>
@@ -890,352 +926,8 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             </DropdownMenu>
   );
 
-  return (
-    // Altezza definita per il layout a colonne con scroll interno. In area admin
-    // (contesto piattaforma) la top-bar + padding del <main> sono più alti, quindi
-    // sottraiamo di più: senza, il composer in fondo veniva tagliato.
-    // In azienda il layout blocca l'altezza su questa pagina (CompanyLayout):
-    // h-full la riempie senza sforare, e cronologia e composer restano fermi.
-    <div className={cn(
-      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden md:bg-background",
-      telefono && "eic-workspace",
-      isPlatformContext ? "md:h-[calc(100dvh-8rem)]" : "md:h-full md:min-h-0",
-      // Telefono: 188px = barra in alto (64) + margini di <main> (12 sopra, 112
-      // sotto per la barra flottante). Tablet: 137px come le Opportunità
-      // (barra 56, margini 2×24, riga «Powered by» 33).
-      chatMobile && "h-[calc(100dvh-188px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-0 md:h-[calc(100dvh-137px)]",
-      // Dati e Collegati: la pagina finisce col contenuto (niente riquadro
-      // bianco fino in fondo, e sul tablet niente altezza fissa che taglia).
-      compatta && !chatMobile && "min-h-0 md:h-auto md:overflow-visible",
-    )}>
-      {/* empty:hidden → quando non ci sono problemi API il banner non rende nulla
-          e il contenitore collassa, senza lasciare spazio bianco in cima. */}
-      <div className="px-3 pt-2 empty:hidden">
-        <ApiHealthBanner filter={["whatsapp", "email_marketing"]} />
-      </div>
-
-      {/* ══════════ HERO HEADER — full width ══════════
-          MOBILE: ultra-compact (1 riga identity + 3 quick action max, KPI scroll horizontal)
-          DESKTOP: full layout (avatar XL, badges, KPI grid 4 col) */}
-      <div className="border-b bg-gradient-to-b from-card to-background shrink-0 max-md:border-0 max-md:bg-none">
-        {/* Breadcrumb + nav — solo desktop */}
-        <div className="hidden lg:flex items-center justify-between px-3 sm:px-5 pt-1.5 pb-1">
-          <div className="flex items-center gap-2 min-w-0">
-            <Button variant="ghost" size="icon" className="h-8 w-8 shrink-0" onClick={() => navigate(`${routePrefix}/contatti`)} title={tr("Torna ai contatti")}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <span className="text-xs text-muted-foreground truncate">
-              {tr("Contatti /")} <span className="text-foreground">{fullName || "—"}</span>
-            </span>
-          </div>
-          <div className="flex items-center gap-0.5 shrink-0">
-            {totalContacts > 0 && (
-              <span className="text-[11px] text-muted-foreground mr-1">
-                {currentIdx >= 0 ? currentIdx + 1 : "?"}/{totalContacts}
-              </span>
-            )}
-            <Button variant="ghost" size="icon" className="h-8 w-8" disabled={!prevId} onClick={() => prevId && navigate(`${routePrefix}/contatti/${prevId}`)}>
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" className="h-8 w-8" disabled={!nextId} onClick={() => nextId && navigate(`${routePrefix}/contatti/${nextId}`)}>
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        </div>
-
-        {/* ─── MOBILE — come la scheda di un'app contatti: nome, azioni, tre
-            sezioni. Via la riga «indietro · 1/173 · ‹ ›» (la freccia c'è già
-            nella barra in alto), i bottoni alti 48px e i quattro riquadri
-            Score/Opp./Appunt./Attività: numeri che le sezioni ripetono. ─── */}
-        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1 max-md:space-y-3 max-md:px-0 max-md:pt-0">
-          {telefono ? (
-            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
-              azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
-              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} />} />
-          ) : (
-          <div className="flex items-center gap-2.5">
-            <Avatar className="h-10 w-10 shrink-0">
-              <AvatarFallback className={cn("text-sm font-bold text-white", getAvatarColor(fullName))}>{initials || "?"}</AvatarFallback>
-            </Avatar>
-            <div className="min-w-0 flex-1">
-              <h1 className="truncate text-lg font-bold leading-tight">{fullName || tr("Senza nome")}</h1>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}
-              </p>
-            </div>
-            <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="tap-compact h-8 w-8 shrink-0 px-0 [&>span]:hidden [&>svg]:mr-0" />
-            {menuContatto}
-          </div>
-          )}
-
-          {telefono && <>
-            <Tabs value={sezioneMobile} onValueChange={(v) => setSezioneMobile(v as typeof sezioneMobile)}>
-              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni della scheda")}
-                items={[{ id: "attivita", label: tr("Attività") }, { id: "dati", label: tr("Dati") }, { id: "collegati", label: tr("Collegati") }]} />
-            </Tabs>
-            <p className="truncate text-xs text-muted-foreground">{[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}</p>
-          </>}
-
-          {/* Azioni: chiamata e messaggi a icona, il preventivo a riempire la
-              riga. Solo i canali che il contatto ha (prima c'erano anche quelli
-              spenti, grigi). WhatsApp ed Email aprono lo scrittore qui sotto. */}
-          <div className="flex gap-1.5">
-            {contact.phone && (
-              <a
-                href={`tel:${contact.phone}`}
-                aria-label={tr("Chiama")}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white active:bg-emerald-700", (isPlatformContext || telefono) && "h-10 flex-1")}
-              >
-                <Phone className="h-4 w-4" />
-              </a>
-            )}
-            {contact.phone && (
-              <button
-                type="button"
-                aria-label="WhatsApp"
-                onClick={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
-              >
-                <MessageSquare className="h-4 w-4 text-emerald-600" />
-              </button>
-            )}
-            {contact.email && (
-              <button
-                type="button"
-                aria-label="Email"
-                onClick={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}
-                className={cn("tap-compact flex h-9 w-11 shrink-0 items-center justify-center rounded-lg border bg-background active:bg-muted", (isPlatformContext || telefono) && "h-10 flex-1")}
-              >
-                <Mail className="h-4 w-4 text-violet-600" />
-              </button>
-            )}
-            {!isPlatformContext && !telefono && (
-              <div className="min-w-0 flex-1 [&>button]:w-full [&>a]:w-full">
-                <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
-              </div>
-            )}
-          </div>
-
-          {!telefono && (
-          <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
-            {([
-              ["attivita", "Attività"],
-              ["dati", "Dati"],
-              ["collegati", "Collegati"],
-            ] as const).map(([chiave, etichetta]) => (
-              <button
-                key={chiave}
-                type="button"
-                aria-pressed={sezioneMobile === chiave}
-                onClick={() => setSezioneMobile(chiave)}
-                className={cn(
-                  "tap-compact h-7 rounded-md text-xs font-medium transition-colors",
-                  sezioneMobile === chiave ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
-                )}
-              >
-                {etichetta}
-              </button>
-            ))}
-          </div>
-          )}
-        </div>
-
-        {/* ─── DESKTOP HERO (md+) ─── */}
-        <div className="hidden lg:block px-3 sm:px-5 pb-1">
-          <div className="flex items-center gap-5">
-            {/* Identity */}
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="relative shrink-0">
-                <Avatar className="h-10 w-10 ring-2 ring-background shadow-md">
-                  <AvatarFallback className={cn("text-base font-semibold text-white", getAvatarColor(fullName))}>
-                    {initials || "?"}
-                  </AvatarFallback>
-                </Avatar>
-                <span className={cn("absolute -bottom-1 -right-1 inline-flex items-center justify-center h-4 w-4 rounded-full text-[9px] font-bold ring-2 ring-background", tierColor)} title={tr("ICP Tier {icpTier}", { icpTier: String(icpTier ?? "") })}>
-                  {icpTier}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h1 className="text-base font-semibold tracking-tight text-foreground truncate">{fullName || tr("Senza nome")}</h1>
-                  {contact.contact_type && (
-                    <Badge variant="outline" className="text-[10px] h-5 px-1.5 capitalize max-md:text-[11px]">{contact.contact_type}</Badge>
-                  )}
-                  {aiScore != null && (
-                    <Badge className="bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white border-0 text-[10px] h-5 px-1.5 gap-1 max-md:text-[11px]">
-                      <Sparkles className="h-2.5 w-2.5" /> AI {aiScore}/100{aiTier ? ` · ${aiTier}` : ""}
-                    </Badge>
-                  )}
-                </div>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
-                  {contact.email && (
-                    <a href={`mailto:${contact.email}`} className="inline-flex items-center gap-1 hover:text-primary transition-colors truncate">
-                      <Mail className="h-3 w-3 shrink-0" /> <span className="truncate">{contact.email}</span>
-                    </a>
-                  )}
-                  {contact.phone && (
-                    <a href={`tel:${contact.phone}`} className="inline-flex items-center gap-1 hover:text-primary transition-colors">
-                      <Phone className="h-3 w-3 shrink-0" /> {contact.phone}
-                    </a>
-                  )}
-                  {contact.city && <span className="text-[11px]">📍 {contact.city}</span>}
-                </div>
-              </div>
-            </div>
-
-            {/* Quick actions desktop */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {contact.phone && (
-                <Button asChild variant="outline" size="sm" className="gap-1.5 h-9 border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
-                  <a href={`tel:${contact.phone}`}><Phone className="h-3.5 w-3.5" /> {tr("Chiama")}</a>
-                </Button>
-              )}
-              {contact.email && (
-                <Button asChild variant="outline" size="sm" className="gap-1.5 h-9 border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100">
-                  <a href={`mailto:${contact.email}`}><Mail className="h-3.5 w-3.5" /> Email</a>
-                </Button>
-              )}
-              {contact.phone && (
-                <Button variant="outline" size="sm" className="gap-1.5 h-9 border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-200" onClick={() => setMessageChannel(null)}>
-                  <MessageSquare className="h-3.5 w-3.5" /> {preferLocal ? "WhatsApp QR Code" : "WhatsApp"}
-                </Button>
-              )}
-              {/* Registra chiamata: spostato qui tra le azioni di testata (prima
-                  occupava una riga intera sopra la timeline). */}
-              <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="gap-1.5 h-9" />
-              <Button variant="outline" size="sm" className="gap-1.5 h-9" onClick={() => setRightTab("appointments")}><CalendarDays className="h-3.5 w-3.5" /> {tr("Appuntam.")}</Button>
-              {/* Crea preventivo dal contatto — SOLO area azienda: nel CRM di
-                  piattaforma (superadmin) i preventivi non esistono. */}
-              {!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Preventivo")} />}
-              {/* Arricchimento scraper — SOLO piattaforma: sito+VIES+firmografici */}
-              {isPlatformContext && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-1.5 h-9 border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100"
-                  disabled={enriching}
-                  onClick={openEnrichSetup}
-                  title={tr("Scraping sito + VIES (visura light) + firmografici e PEC. Prima verifichi il sito, poi il motore compila i campi vuoti del contatto.")}
-                >
-                  {enriching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />} {tr("Arricchisci")}
-                </Button>
-              )}
-              {isPlatformContext && !contact.email && (
-                <Button variant="outline" size="sm" className="gap-1.5 h-9" disabled={findingEmail} onClick={runFindEmail} title={tr("Cerca l'email dal sito o la deduce dal dominio (verifica MX)")}>
-                  {findingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5" />} {tr("Trova email")}
-                </Button>
-              )}
-              {isPlatformContext && contact.email && (
-                <Button variant="outline" size="sm" className="gap-1.5 h-9" disabled={verifyingEmail} onClick={runVerifyEmail} title={tr("Verifica che l'email sia valida e consegnabile (sintassi + MX)")}>
-                  {verifyingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5" />} {tr("Verifica email")}
-                  {emailStatus === "valid" && <span className="text-emerald-600">✓</span>}
-                  {emailStatus === "mx_ok" && <span className="text-emerald-600">✓</span>}
-                  {(emailStatus === "invalid" || emailStatus === "no_mx") && <span className="text-red-600">✗</span>}
-                </Button>
-              )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="h-9 w-9"><ChevronDown className="h-4 w-4" /></Button></DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {canEditContacts && (<DropdownMenuItem onClick={() => setMergeOpen(true)}><Merge className="h-3.5 w-3.5 mr-2" /> {tr("Unisci contatti")}</DropdownMenuItem>)}
-                  {canEditContacts && (<DropdownMenuItem onClick={() => setDeleteOpen(true)} className="text-destructive"><Trash2 className="h-3.5 w-3.5 mr-2" /> {tr("Elimina contatto")}</DropdownMenuItem>)}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-
-          {/* KPI strip 4 col desktop — densità spinta (richiesta Florin): py-1,
-              valore text-base, interlinea 0.5, per dare spazio alla zona centrale.
-              Stesso stile del KpiCard della scheda cliente. */}
-          <div className="mt-1.5 grid grid-cols-4 gap-2">
-            <div className="rounded-lg border bg-card px-3 py-1">
-              <div className="flex items-center justify-between"><span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold max-md:text-[11px]">{tr("Lead Score")}</span><Star className="h-3 w-3 text-amber-500" /></div>
-              <div className="flex items-baseline gap-1.5"><span className="text-base font-bold tabular-nums">{leadScore}</span><span className="text-[10px] text-muted-foreground max-md:text-[11px]">/ 100</span></div>
-              <Progress value={leadScore} className="h-1 mt-0.5" />
-            </div>
-            <div className="rounded-lg border bg-card px-3 py-1">
-              <div className="flex items-center justify-between"><span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold max-md:text-[11px]">{tr("Opp. aperte")}</span><span className="text-[10px] text-emerald-600 font-bold max-md:text-[11px]">●</span></div>
-              <div className="flex items-baseline gap-1.5"><span className="text-base font-bold tabular-nums">{kpis?.openOppsCount ?? 0}</span>{kpis && kpis.totalOpps > 0 && <span className="text-[10px] text-muted-foreground max-md:text-[11px]">{tr("/ {totalOpps} tot", { totalOpps: String(kpis.totalOpps ?? "") })}</span>}<span className="text-[10px] text-muted-foreground ml-auto truncate max-md:text-[11px]">{fmtMoney(kpis?.openValue ?? 0)}</span></div>
-            </div>
-            <div className="rounded-lg border bg-card px-3 py-1">
-              <div className="flex items-center justify-between"><span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold max-md:text-[11px]">{tr("Appuntam.")}</span><CalendarDays className="h-3 w-3 text-blue-500" /></div>
-              <div className="flex items-baseline gap-1.5"><span className="text-base font-bold tabular-nums">{kpis?.apptsCount ?? 0}</span><span className="text-[10px] text-muted-foreground max-md:text-[11px]">{tr("totali")}</span></div>
-            </div>
-            <div className="rounded-lg border bg-card px-3 py-1">
-              <div className="flex items-center justify-between"><span className="text-[10px] text-muted-foreground uppercase tracking-wider font-semibold max-md:text-[11px]">{tr("Ultima att.")}</span><Bell className="h-3 w-3 text-rose-500" /></div>
-              <div className="flex items-baseline gap-1.5"><span className="text-sm font-bold leading-tight">{lastActivityLabel}</span><span className="text-[10px] text-muted-foreground ml-auto truncate max-md:text-[11px]">{tr("{n} att.", { n: activities.length })}</span></div>
-            </div>
-          </div>
-
-          {/* Convertito banner */}
-          {contact.customer_profile_id && (
-            <div className="mt-2 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs">
-              <UserCheck className="h-4 w-4 text-emerald-600 shrink-0" />
-              <span className="text-emerald-700 font-medium flex-1">{tr("Questo contatto è già stato convertito in cliente")}</span>
-              <Button variant="link" size="sm" className="h-auto p-0 text-xs text-emerald-700 underline" onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}>
-                {tr("Apri scheda cliente →")}
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Mobile, sezione «Collegati»: i pannelli (opportunità, preventivi,
-          appuntamenti, note…) come righe che aprono il foglio dal basso. Prima
-          si raggiungevano solo dal bottone «Appunt.» e da una fila di pillole. */}
-      {compatta && sezioneMobile === "collegati" && (
-        <div className="divide-y divide-border">
-          {contact.customer_profile_id && (
-            <RigaMobile
-              sinistra={<UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
-              titolo={tr("Scheda cliente")}
-              className="py-3.5"
-              onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}
-            />
-          )}
-          {([
-            { key: "opportunities", n: kpis?.totalOpps },
-            { key: "quotes" },
-            { key: "appointments", n: kpis?.apptsCount },
-            { key: "notes" },
-            { key: "activities" },
-            { key: "calls" },
-            { key: "documents" },
-            { key: "invoices" },
-          ] as { key: RightTab; n?: number }[]).map(({ key, n }) => {
-            const tab = RIGHT_TABS.find((t) => t.key === key);
-            if (!tab) return null;
-            const Icona = tab.icon;
-            return (
-              <RigaMobile
-                key={key}
-                sinistra={<Icona className="h-4 w-4 shrink-0 text-muted-foreground" />}
-                titolo={key === "appointments" ? tr("Appuntamenti") : tab.label}
-                valore={n ? n : undefined}
-                className="py-3.5"
-                onClick={() => setRightTab(key)}
-              />
-            );
-          })}
-        </div>
-      )}
-
-      {/* Mobile: flex-none, se no col-reverse spingeva la sezione in fondo allo
-          schermo. Non si nasconde mai: dentro c'è anche il foglio dei pannelli. */}
-      <div className={cn("flex flex-col-reverse lg:flex-row flex-1 lg:overflow-hidden", compatta && (chatMobile ? "min-h-0" : "flex-none"))}>
-      {/* ══════════ LEFT COLUMN / Anagrafica
-          Desktop (lg+): colonna fissa 340px sinistra, scroll interno.
-          Mobile/Tablet: stacked SOTTO la timeline, full width, no scroll interno. */}
-      <div className={cn("flex lg:w-[340px] lg:min-w-[340px] border-t lg:border-t-0 lg:border-r flex-col", compatta && "border-t-0", compatta && sezioneMobile !== "dati" && "hidden")}>
-        {/* Header mobile della sezione anagrafica */}
-        {/* Mobile no: il titolo è già la sezione «Dati». */}
-        <div className={cn("lg:hidden px-4 py-2 border-b bg-muted/30 sticky top-0 z-10", compatta && "hidden")}>
-          <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
-            <User className="h-4 w-4 text-muted-foreground" />
-            {tr("Anagrafica completa")}
-          </h3>
-        </div>
-        <ScrollArea className="flex-1">
-          <div className="p-3 space-y-4">
+  const colonnaDati = (
+          <div className="space-y-4 p-3 lg:p-1">
             {/* Titolare, Follower & Call Center — tablet: tre in fila, c'è posto. */}
             <div className="grid grid-cols-2 gap-2 md:max-lg:grid-cols-3">
               <div>
@@ -1332,7 +1024,7 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               {(contact.tags || []).length > 0 && (
                 <div className={expandedTags === id ? "flex max-h-32 flex-wrap gap-1 overflow-y-auto" : "grid grid-cols-2 gap-1"}>
                   {(expandedTags === id ? contact.tags : contact.tags.slice(0, 2)).map((tag: string) => (
-                    <Badge key={tag} variant="secondary" className="min-w-0 max-w-full text-[11px] px-1.5 py-0 gap-1 h-5">
+                    <Badge key={tag} variant="secondary" className="min-w-0 max-w-full justify-self-start text-[11px] px-1.5 py-0 gap-1 h-5">
                       <span className="truncate" title={tag}>{tag}</span>
                       {canEditContacts && (
                       <X className="h-2.5 w-2.5 shrink-0 cursor-pointer max-sm:box-content max-sm:p-2 max-sm:-mr-1 max-sm:-my-1" onClick={async () => {
@@ -1356,12 +1048,12 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
             {/* Left column tabs */}
             <Tabs defaultValue="all_fields" className="w-full">
               <TabsList className="w-full h-8 p-0.5">
-                <TabsTrigger value="all_fields" className="tap-compact flex-1 text-xs h-7">{tr("Tutti i campi")}</TabsTrigger>
-                <TabsTrigger value="dnd" className="tap-compact flex-1 text-xs h-7">DND</TabsTrigger>
+                <TabsTrigger value="all_fields" className="tap-compact flex-1 text-xs h-7 lg:flex-auto lg:px-2">{tr("Tutti i campi")}</TabsTrigger>
+                <TabsTrigger value="dnd" className="tap-compact flex-1 text-xs h-7 lg:flex-auto lg:px-2">DND</TabsTrigger>
                 {/* Mobile: due schede. Azioni (automazioni sul contatto) e Listino
                     sono lavoro da scrivania. */}
-                <TabsTrigger value="actions" className="flex-1 text-xs h-7 max-lg:hidden">{tr("Azioni")}</TabsTrigger>
-                <TabsTrigger value="listino" className="flex-1 text-xs h-7 max-lg:hidden">{tr("Listino")}</TabsTrigger>
+                <TabsTrigger value="actions" className="flex-1 text-xs h-7 lg:flex-auto lg:px-2 max-lg:hidden">{tr("Azioni")}</TabsTrigger>
+                <TabsTrigger value="listino" className="flex-1 text-xs h-7 lg:flex-auto lg:px-2 max-lg:hidden">{tr("Listino")}</TabsTrigger>
               </TabsList>
 
               <TabsContent value="listino" className="mt-2">
@@ -1643,15 +1335,10 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
               </TabsContent>
             </Tabs>
           </div>
-        </ScrollArea>
-      </div>
+  );
 
-      {/* ══════════ CENTER COLUMN — Timeline (Hero gestisce header/banner)
-          Mobile: altezza limitata 60vh per non spingere troppo in basso l'anagrafica.
-          Desktop: prende tutto lo spazio rimanente. */}
-      {/* Mobile: in chat riempie lo schermo; senza scrittore è alta quanto la
-          cronologia (con un tetto), non 60vh fissi di bianco. */}
-      <div className={cn("flex-1 flex flex-col min-w-0 min-h-0 h-[60vh] lg:h-auto", compatta && (chatMobile ? "h-auto" : "h-auto max-h-[62vh] flex-none"), compatta && sezioneMobile !== "attivita" && "hidden")}>
+  const colonnaDiario = (
+    <>
         {/* «Registra chiamata» è stato spostato nelle azioni di testata: qui non
             serve più una riga intera dedicata (recuperato spazio per la timeline). */}
         {/* Unified Timeline — min-h-0 così il timeline si restringe e scrolla
@@ -1890,43 +1577,11 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
           </div>
 
         </div>
-      </div>
+    </>
+  );
 
-      {/* ══════════ RIGHT SIDEBAR ══════════ */}
-      {/* Content panel: sidebar su desktop, BOTTOM PANEL su mobile.
-          Prima era hidden md:flex → su mobile la quick action "Appunt." non
-          produceva nulla e i 10 pannelli (Documenti, Note, Opportunità…) erano
-          irraggiungibili da telefono. */}
-      {rightPanelOpen && (
-        <>
-          {/* Backdrop solo mobile: tap fuori = chiudi */}
-          <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setRightTab(null)} aria-hidden="true" />
-          {/* Mobile: alto quanto il contenuto (fino all'85%) e scorre tutto il
-              foglio; a 72dvh fissi «Nessun preventivo» stava su mezzo schermo bianco. */}
-          <div className={cn("fixed inset-x-0 bottom-0 z-50 flex h-[72dvh] flex-col rounded-t-2xl border-t bg-background shadow-2xl lg:static lg:z-auto lg:h-auto lg:w-64 lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none", compatta && "h-auto max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]")}>
-          {/* Panel header */}
-          <div className={cn("h-11 border-b flex items-center justify-between px-3 shrink-0", compatta && "sticky top-0 z-10 bg-background")}>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium">
-                {/* Compatta: stesso nome della riga toccata in «Collegati». */}
-                {compatta && rightTab === "appointments" ? tr("Appuntamenti") : RIGHT_TABS.find(t => t.key === rightTab)?.label}
-              </span>
-              {rightTab === "documents" && (
-                <Button variant="ghost" size="sm" className="h-6 text-[10px] text-primary max-md:text-[11px]">
-                  <Plus className="h-3 w-3 mr-0.5" /> {tr("Aggiungi")}
-                </Button>
-              )}
-            </div>
-            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setRightTab(null)}>
-              <X className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-
-          {/* Mobile no: la fila di pillole per passare da un pannello all'altro
-              ripeteva le righe della sezione «Collegati». */}
-
-          <ScrollArea className="flex-1">
-            <div className="p-2.5">
+  const contenutoPannello = (
+            <div className="p-2.5 lg:p-1">
               {/* Tracking panel — resoconto storico attribuzione + richieste */}
               {rightTab === "tracking" && id && (
                 <ContactTrackingPanel contactId={id} />
@@ -2139,33 +1794,374 @@ const MarketingContactDetail = forwardRef<HTMLDivElement>(function MarketingCont
                 </div>
               )}
             </div>
-          </ScrollArea>
+  );
+
+  const azione = kpis?.prossimaAzione ?? null;
+  const appuntamento = kpis?.prossimoAppuntamento ?? null;
+  const oggi = oggiRoma();
+  const giorno = (ymd: string) => ymd.split("-").reverse().join("/");
+  const inRitardo = !!azione?.next_action_date && azione.next_action_date < oggi;
+  /** La prossima cosa da fare: una riga per l'azione e una per l'appuntamento, solo se ci sono. */
+  const cosaFare = (azione || appuntamento) && (
+    <div className="mt-2 divide-y divide-border/60 rounded-lg border px-2 text-xs max-md:bg-card">
+      {azione && (
+        <div className="flex items-center gap-2 py-1">
+          <Bell className={cn("h-3.5 w-3.5 shrink-0", inRitardo ? "text-red-600" : "text-orange-600")} />
+          <p className="min-w-0 flex-1">
+            <span className={cn("font-medium", inRitardo && "text-red-700 dark:text-red-400")}>
+              {azione.next_action}
+              {azione.next_action_date && ` ${inRitardo ? tr("entro il {data}, in ritardo", { data: giorno(azione.next_action_date) }) : azione.next_action_date === oggi ? tr("oggi") : tr("entro il {data}", { data: giorno(azione.next_action_date) })}`}
+            </span>
+            {azione.name && <span className="text-muted-foreground"> · {azione.name}</span>}
+          </p>
+          <Button size="sm" variant="ghost" className="h-8 shrink-0 px-1.5 text-[11px] md:h-6" onClick={() => setRightTab("opportunities")}>{tr("Apri")}</Button>
+        </div>
+      )}
+      {appuntamento && (
+        <div className="flex items-center gap-2 py-1">
+          <CalendarDays className="h-3.5 w-3.5 shrink-0 text-orange-600" />
+          <p className="min-w-0 flex-1">
+            <span className="font-medium">{tr("Appuntamento il {data}", { data: giorno(appuntamento.appointment_date) })}{appuntamento.appointment_time ? ` · ${appuntamento.appointment_time.slice(0, 5)}` : ""}</span>
+            {appuntamento.title && <span className="text-muted-foreground"> · {appuntamento.title}</span>}
+          </p>
+          <Button size="sm" variant="ghost" className="h-8 shrink-0 px-1.5 text-[11px] md:h-6" onClick={() => setRightTab("appointments")}>{tr("Apri")}</Button>
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    // Altezza definita per il layout a colonne con scroll interno. In area admin
+    // (contesto piattaforma) la top-bar + padding del <main> sono più alti, quindi
+    // sottraiamo di più: senza, il composer in fondo veniva tagliato.
+    // In azienda il layout blocca l'altezza su questa pagina (CompanyLayout):
+    // h-full la riempie senza sforare, e cronologia e composer restano fermi.
+    <div className={cn(
+      "flex flex-col min-h-[calc(100dvh-8rem)] md:overflow-hidden md:max-lg:bg-background lg:gap-3",
+      telefono && "eic-workspace",
+      isPlatformContext ? "md:h-[calc(100dvh-8rem)]" : "md:h-full md:min-h-0",
+      // Telefono: 188px = barra in alto (64) + margini di <main> (12 sopra, 112
+      // sotto per la barra flottante). Tablet: 137px come le Opportunità
+      // (barra 56, margini 2×24, riga «Powered by» 33).
+      chatMobile && "h-[calc(100dvh-188px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-0 md:h-[calc(100dvh-137px)]",
+      // Dati e Collegati: la pagina finisce col contenuto (niente riquadro
+      // bianco fino in fondo, e sul tablet niente altezza fissa che taglia).
+      compatta && !chatMobile && "min-h-0 md:h-auto md:overflow-visible",
+    )}>
+      {/* empty:hidden → quando non ci sono problemi API il banner non rende nulla
+          e il contenitore collassa, senza lasciare spazio bianco in cima. */}
+      <div className="px-3 pt-2 empty:hidden">
+        <ApiHealthBanner filter={["whatsapp", "email_marketing"]} />
+      </div>
+
+      {/* ══════════ HERO HEADER — full width ══════════
+          Telefono e tablet: nome, azioni, la prossima cosa da fare, tre sezioni.
+          Computer: una riga con chi è e come raggiungerlo, i numeri, la prossima cosa. */}
+      <div className="shrink-0 border-b max-md:border-0 md:max-lg:bg-card lg:rounded-xl lg:border lg:bg-card lg:p-3">
+        {/* ─── MOBILE — come la scheda di un'app contatti: nome, azioni, tre
+            sezioni. Via la riga «indietro · 1/173 · ‹ ›» (la freccia c'è già
+            nella barra in alto), i bottoni alti 48px e i quattro riquadri
+            Score/Opp./Appunt./Attività: numeri che le sezioni ripetono. ─── */}
+        <div className="lg:hidden space-y-2 px-3 pb-2 pt-1 max-md:space-y-3 max-md:px-0 max-md:pt-0">
+          {telefono ? (
+            <TestataScheda titolo={fullName || tr("Senza nome")} indietro={{ etichetta: tr("Torna ai contatti"), onClick: () => navigate(`${routePrefix}/contatti`) }}
+              azioni={<><LogCallButton companyId={companyId} contactId={id} userId={user?.id} />{menuContatto}</>}
+              nuovo={!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} />} />
+          ) : (
+          <div className="flex items-center gap-2.5">
+            <Avatar className="h-10 w-10 shrink-0">
+              <AvatarFallback className={cn("text-sm font-bold text-white", getAvatarColor(fullName))}>{initials || "?"}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-lg font-bold leading-tight">{fullName || tr("Senza nome")}</h1>
+              <p className="truncate text-[11px] text-muted-foreground">
+                {[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}
+              </p>
+            </div>
+            <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="tap-compact h-8 w-8 shrink-0 px-0 [&>span]:hidden [&>svg]:mr-0" />
+            {menuContatto}
+          </div>
+          )}
+
+          {telefono && <>
+            <Tabs value={sezioneMobile} onValueChange={(v) => setSezioneMobile(v as typeof sezioneMobile)}>
+              <WorkspaceTabs selected={sezioneMobile} label={tr("Sezioni della scheda")}
+                items={[{ id: "attivita", label: tr("Attività") }, { id: "dati", label: tr("Dati") }, { id: "collegati", label: tr("Collegati") }]} />
+            </Tabs>
+            <p className="truncate text-xs text-muted-foreground">{[contact.company_name !== fullName ? contact.company_name : null, contact.city, lastActivityLabel].filter(Boolean).join(" · ")}</p>
+          </>}
+
+          {/* Azioni: solo i canali che il contatto ha, col loro nome. WhatsApp ed Email
+              aprono lo scrittore qui sotto. */}
+          <div className="flex gap-1.5">
+            {contact.phone && (
+              <Button asChild variant="outline" className={AZIONE_TELEFONO}>
+                <a href={`tel:${contact.phone}`}><Phone className="h-4 w-4" /> {tr("Chiama")}</a>
+              </Button>
+            )}
+            {contact.phone && (
+              <Button variant="outline" className={AZIONE_TELEFONO} onClick={() => { setSezioneMobile("attivita"); setMessageChannel(null); }}>
+                <MessageSquare className="h-4 w-4" /> WhatsApp
+              </Button>
+            )}
+            {contact.email && (
+              <Button variant="outline" className={AZIONE_TELEFONO} onClick={() => { setSezioneMobile("attivita"); setMessageChannel("email"); }}>
+                <Mail className="h-4 w-4" /> Email
+              </Button>
+            )}
+            {!isPlatformContext && !telefono && (
+              <div className="min-w-0 flex-1 [&>button]:w-full [&>a]:w-full">
+                <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Nuovo preventivo")} className="tap-compact h-9 px-3 text-[13px] shadow-none hover:translate-y-0" />
+              </div>
+            )}
+          </div>
+
+          {kpis && kpis.openOppsCount > 0 && (
+            <p className="text-[13px] leading-snug text-muted-foreground">
+              <span className="font-semibold text-foreground tabular-nums">{kpis.openOppsCount}</span> {kpis.openOppsCount === 1 ? tr("opportunità aperta") : tr("opportunità aperte")}
+              {" · "}<span className="font-semibold text-foreground tabular-nums">{euro(kpis.openValue)}</span>
+            </p>
+          )}
+          {cosaFare}
+
+          {!telefono && (
+          <div className="grid grid-cols-3 gap-0.5 rounded-lg bg-muted p-0.5">
+            {([
+              ["attivita", "Attività"],
+              ["dati", "Dati"],
+              ["collegati", "Collegati"],
+            ] as const).map(([chiave, etichetta]) => (
+              <button
+                key={chiave}
+                type="button"
+                aria-pressed={sezioneMobile === chiave}
+                onClick={() => setSezioneMobile(chiave)}
+                className={cn(
+                  "tap-compact h-7 rounded-md text-xs font-medium transition-colors",
+                  sezioneMobile === chiave ? "bg-background text-foreground shadow-sm" : "text-muted-foreground",
+                )}
+              >
+                {etichetta}
+              </button>
+            ))}
+          </div>
+          )}
+        </div>
+
+        {/* ─── COMPUTER ─── */}
+        {!compatta && <div>
+          <TestataPersona
+            onIndietro={() => navigate(`${routePrefix}/contatti`)}
+            etichettaIndietro={tr("Torna ai contatti")}
+            iniziali={initials || "?"}
+            nome={fullName || tr("Senza nome")}
+            tipo={
+              <>
+                {contact.contact_type && <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px] capitalize">{contact.contact_type}</Badge>}
+                {aiScore != null && <Badge variant="outline" className="h-5 shrink-0 px-1.5 text-[10px]">AI {aiScore}/100{aiTier ? ` · ${aiTier}` : ""}</Badge>}
+              </>
+            }
+            menu={menuContatto}
+            contatti={
+              <>
+                {contact.company_name && contact.company_name !== fullName && <span>{contact.company_name}</span>}
+                {contact.email && (
+                  <a href={`mailto:${contact.email}`} className="inline-flex min-w-0 max-w-full items-center gap-1 transition-colors hover:text-primary">
+                    <Mail className="h-3 w-3 shrink-0" /> <span className="truncate">{contact.email}</span>
+                  </a>
+                )}
+                {contact.phone && (
+                  <a href={`tel:${contact.phone}`} className="inline-flex items-center gap-1 transition-colors hover:text-primary">
+                    <Phone className="h-3 w-3 shrink-0" /> {contact.phone}
+                  </a>
+                )}
+                {contact.city && <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3 shrink-0" />{contact.city}</span>}
+                {contact.customer_profile_id && (
+                  <button type="button" className="inline-flex items-center gap-1 font-medium text-emerald-700 hover:underline dark:text-emerald-400" onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}>
+                    <UserCheck className="h-3 w-3 shrink-0" />{tr("Già cliente: apri la scheda")}
+                  </button>
+                )}
+              </>
+            }
+            azioni={
+              <>
+                {totalContacts > 1 && (
+                  <div className="mr-1 flex items-center">
+                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!prevId} aria-label={tr("Contatto precedente")} onClick={() => prevId && navigate(`${routePrefix}/contatti/${prevId}`)}><ChevronLeft className="h-4 w-4" /></Button>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">{currentIdx >= 0 ? currentIdx + 1 : "?"}/{totalContacts}</span>
+                    <Button variant="ghost" size="icon" className="h-9 w-7" disabled={!nextId} aria-label={tr("Contatto successivo")} onClick={() => nextId && navigate(`${routePrefix}/contatti/${nextId}`)}><ChevronRight className="h-4 w-4" /></Button>
+                  </div>
+                )}
+                {contact.phone && (
+                  <IconaScheda etichetta={tr("Chiama")}>
+                    <Button asChild variant="outline" size="icon" className="h-9 w-9"><a href={`tel:${contact.phone}`} aria-label={tr("Chiama")}><Phone className="h-4 w-4" /></a></Button>
+                  </IconaScheda>
+                )}
+                {contact.email && (
+                  <IconaScheda etichetta="Email">
+                    <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Email" onClick={() => setMessageChannel("email")}><Mail className="h-4 w-4" /></Button>
+                  </IconaScheda>
+                )}
+                {contact.phone && (
+                  <IconaScheda etichetta={preferLocal ? "WhatsApp QR Code" : "WhatsApp"}>
+                    <Button variant="outline" size="icon" className="h-9 w-9" aria-label={preferLocal ? "WhatsApp QR Code" : "WhatsApp"} onClick={() => setMessageChannel(null)}><MessageSquare className="h-4 w-4" /></Button>
+                  </IconaScheda>
+                )}
+                <IconaScheda etichetta={tr("Appuntamento")}>
+                  <Button variant="outline" size="icon" className="h-9 w-9" aria-label={tr("Appuntamento")} onClick={() => setRightTab("appointments")}><CalendarDays className="h-4 w-4" /></Button>
+                </IconaScheda>
+                <LogCallButton companyId={companyId} contactId={id} userId={user?.id} className="gap-1.5 h-9" />
+              {/* Arricchimento scraper — SOLO piattaforma: sito+VIES+firmografici */}
+              {isPlatformContext && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="gap-1.5 h-9"
+                  disabled={enriching}
+                  onClick={openEnrichSetup}
+                  title={tr("Scraping sito + VIES (visura light) + firmografici e PEC. Prima verifichi il sito, poi il motore compila i campi vuoti del contatto.")}
+                >
+                  {enriching ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Radar className="h-3.5 w-3.5" />} {tr("Arricchisci")}
+                </Button>
+              )}
+              {isPlatformContext && !contact.email && (
+                <Button variant="outline" size="sm" className="gap-1.5 h-9" disabled={findingEmail} onClick={runFindEmail} title={tr("Cerca l'email dal sito o la deduce dal dominio (verifica MX)")}>
+                  {findingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5" />} {tr("Trova email")}
+                </Button>
+              )}
+              {isPlatformContext && contact.email && (
+                <Button variant="outline" size="sm" className="gap-1.5 h-9" disabled={verifyingEmail} onClick={runVerifyEmail} title={tr("Verifica che l'email sia valida e consegnabile (sintassi + MX)")}>
+                  {verifyingEmail ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <AtSign className="h-3.5 w-3.5" />} {tr("Verifica email")}
+                  {emailStatus === "valid" && <span className="text-emerald-600">✓</span>}
+                  {emailStatus === "mx_ok" && <span className="text-emerald-600">✓</span>}
+                  {(emailStatus === "invalid" || emailStatus === "no_mx") && <span className="text-red-600">✗</span>}
+                </Button>
+              )}
+                {/* Solo area azienda: nel CRM di piattaforma i preventivi non esistono. */}
+                {!isPlatformContext && <NewPreventivoMenu contactId={id ?? null} size="sm" label={tr("Preventivo")} />}
+              </>
+            }
+          />
+          <RigaNumeri
+            numeri={[
+              { label: tr("Opportunità aperte"), value: kpis?.openOppsCount ?? "—", sub: !kpis ? undefined : kpis.totalOpps === 0 ? tr("Nessuna opportunità") : tr("su {n} in tutto", { n: kpis.totalOpps }), onClick: () => setRightTab("opportunities") },
+              { label: tr("Valore aperto"), value: kpis ? euro(kpis.openValue) : "—", sub: kpis?.wonOppsCount ? tr("già vinti {importo}", { importo: euro(kpis.wonValue) }) : undefined, onClick: () => setRightTab("opportunities") },
+              { label: tr("Appuntamenti"), value: kpis?.apptsCount ?? "—", sub: !kpis ? undefined : appuntamento ? tr("prossimo il {data}", { data: giorno(appuntamento.appointment_date) }) : tr("nessuno in programma"), onClick: () => setRightTab("appointments") },
+              { label: "Lead score", value: `${leadScore}/100`, sub: tr("Fascia {fascia}", { fascia: icpTier }), onClick: () => setRightTab(SEZIONE_ANAGRAFICA) },
+              { label: tr("Ultima attività"), value: lastActivityLabel, sub: tr("{n} attività", { n: activities.length }), onClick: () => setRightTab("activities") },
+            ]}
+          />
+          {cosaFare}
+        </div>}
+      </div>
+
+      {/* Mobile, sezione «Collegati»: i pannelli (opportunità, preventivi,
+          appuntamenti, note…) come righe che aprono il foglio dal basso. Prima
+          si raggiungevano solo dal bottone «Appunt.» e da una fila di pillole. */}
+      {compatta && sezioneMobile === "collegati" && (
+        <div className="divide-y divide-border">
+          {contact.customer_profile_id && (
+            <RigaMobile
+              sinistra={<UserCheck className="h-4 w-4 shrink-0 text-emerald-600" />}
+              titolo={tr("Scheda cliente")}
+              className="py-3.5"
+              onClick={() => navigate(`/azienda/clienti/${contact.customer_profile_id}`)}
+            />
+          )}
+          {([
+            { key: "opportunities", n: kpis?.totalOpps },
+            { key: "quotes" },
+            { key: "appointments", n: kpis?.apptsCount },
+            { key: "notes" },
+            { key: "activities" },
+            { key: "calls" },
+            { key: "documents" },
+            { key: "invoices" },
+          ] as { key: RightTab; n?: number }[]).map(({ key, n }) => {
+            const tab = RIGHT_TABS.find((t) => t.key === key);
+            if (!tab) return null;
+            const Icona = tab.icon;
+            return (
+              <RigaMobile
+                key={key}
+                sinistra={<Icona className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                titolo={key === "appointments" ? tr("Appuntamenti") : tab.label}
+                valore={n ? n : undefined}
+                className="py-3.5"
+                onClick={() => setRightTab(key)}
+              />
+            );
+          })}
+        </div>
+      )}
+
+      {/* Mobile: flex-none, se no col-reverse spingeva la sezione in fondo allo
+          schermo. Non si nasconde mai: dentro c'è anche il foglio dei pannelli. */}
+      <div className={cn("flex flex-1 flex-col-reverse lg:min-h-0 lg:flex-row lg:gap-3", compatta && (chatMobile ? "min-h-0" : "flex-none"))}>
+      {/* Telefono e tablet: la sezione «Dati». Da computer l'anagrafica ha la sua colonna a sinistra. */}
+      {compatta && <div className={cn("flex flex-col", sezioneMobile !== "dati" && "hidden")}>
+        <ScrollArea className="flex-1">{colonnaDati}</ScrollArea>
+      </div>}
+
+      {/* ══════════ CENTER COLUMN — Timeline (Hero gestisce header/banner)
+          Mobile: altezza limitata 60vh per non spingere troppo in basso l'anagrafica.
+          Desktop: prende tutto lo spazio rimanente. */}
+      {/* Mobile: in chat riempie lo schermo; senza scrittore è alta quanto la
+          cronologia (con un tetto), non 60vh fissi di bianco. */}
+      {compatta && <div className={cn("flex h-[60vh] min-h-0 min-w-0 flex-1 flex-col", compatta && (chatMobile ? "h-auto" : "h-auto max-h-[62vh] flex-none"), compatta && sezioneMobile !== "attivita" && "hidden")}>
+        {colonnaDiario}
+      </div>}
+
+      {/* ══════════ RIGHT SIDEBAR ══════════ */}
+      {/* Telefono e tablet: foglio dal basso. Da computer è la colonna destra, qui sotto.
+          Prima era hidden md:flex → su mobile la quick action "Appunt." non
+          produceva nulla e i 10 pannelli (Documenti, Note, Opportunità…) erano
+          irraggiungibili da telefono. */}
+      {compatta && rightPanelOpen && (
+        <>
+          {/* Backdrop solo mobile: tap fuori = chiudi */}
+          <div className="fixed inset-0 z-40 bg-black/40" onClick={() => setRightTab(null)} aria-hidden="true" />
+          {/* Mobile: alto quanto il contenuto (fino all'85%) e scorre tutto il
+              foglio; a 72dvh fissi «Nessun preventivo» stava su mezzo schermo bianco. */}
+          <div className={cn("fixed inset-x-0 bottom-0 z-50 flex h-[72dvh] flex-col rounded-t-2xl border-t bg-background shadow-2xl", compatta && "h-auto max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]")}>
+          {/* Panel header */}
+          <div className={cn("h-11 border-b flex items-center justify-between px-3 shrink-0", compatta && "sticky top-0 z-10 bg-background")}>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium">
+                {/* Compatta: stesso nome della riga toccata in «Collegati». */}
+                {compatta && rightTab === "appointments" ? tr("Appuntamenti") : RIGHT_TABS.find(t => t.key === rightTab)?.label}
+              </span>
+              {rightTab === "documents" && (
+                <Button variant="ghost" size="sm" className="h-6 text-[10px] text-primary max-md:text-[11px]">
+                  <Plus className="h-3 w-3 mr-0.5" /> {tr("Aggiungi")}
+                </Button>
+              )}
+            </div>
+            <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => setRightTab(null)}>
+              <X className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+
+          {/* Mobile no: la fila di pillole per passare da un pannello all'altro
+              ripeteva le righe della sezione «Collegati». */}
+
+          <ScrollArea className="flex-1">{contenutoPannello}</ScrollArea>
           </div>
         </>
       )}
 
-      {/* Vertical icon strip — solo desktop (su mobile usa l'hero quick actions) */}
-      <div className="hidden lg:flex w-10 border-l flex-col items-center py-2 gap-1 bg-muted/30 shrink-0">
-        {RIGHT_TABS.map((tab) => (
-          <Tooltip key={tab.key}>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                aria-label={tab.label}
-                aria-pressed={rightTab === tab.key}
-                className={cn(
-                  "h-8 w-8 rounded flex items-center justify-center transition-colors",
-                  rightTab === tab.key ? "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300" : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                )}
-                onClick={() => setRightTab(rightTab === tab.key ? null : tab.key)}
-              >
-                <tab.icon className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent side="left">{tab.label}</TooltipContent>
-          </Tooltip>
-        ))}
-      </div>
+      {!compatta && (
+        <ColonneScheda
+          className="min-h-0 flex-1"
+          sezioni={SEZIONI.map((z) => ({ ...z, conteggio: z.key === "opportunities" ? kpis?.totalOpps : z.key === "appointments" ? kpis?.apptsCount : z.key === "notes" ? notes.length : undefined }))}
+          attiva={rightTab ?? "opportunities"}
+          onCambia={(k) => setRightTab(k as SezioneContatto)}
+          anagrafica={colonnaDati}
+          diario={colonnaDiario}
+        >
+          {contenutoPannello}
+        </ColonneScheda>
+      )}
 
       {/* Merge dialog */}
       <ContactMergeDialog
