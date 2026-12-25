@@ -236,13 +236,13 @@ const Sidebar = React.forwardRef<
   }
 
   if (aScomparsa) {
+    // Niente `data-state` qui: altre regole lo guardano, e a ogni apertura il browser ricalcolava lo stile di tutta la pagina.
     // Le stesse righe da stretto e da largo: cambia solo la larghezza del pannello, le scritte sfumano (menu-a-scomparsa.css).
     const largo = open || apertoAlPassaggio;
     return (
       <div
         ref={ref}
         className="menu-passaggio group peer hidden text-sidebar-foreground md:block"
-        data-state={largo ? "expanded" : "collapsed"}
         data-fisso={open ? "" : undefined}
         data-stretto={largo ? undefined : ""}
         data-side="left"

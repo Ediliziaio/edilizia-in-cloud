@@ -32,7 +32,7 @@ const albero = (p: Parameters<typeof App>[0] = {}) => <MemoryRouter initialEntri
 
 const guscio = () => document.querySelector<HTMLElement>(".menu-passaggio")!;
 const pannello = () => document.querySelector<HTMLElement>(".menu-passaggio-pannello")!;
-const largo = () => guscio().dataset.state === "expanded";
+const largo = () => guscio().dataset.stretto === undefined;
 const fisso = () => guscio().dataset.fisso !== undefined;
 const passa = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 const mouse = (x: number, y = 100, altro = {}) => ({ pointerType: "mouse", clientX: x, clientY: y, buttons: 0, ...altro });
@@ -79,11 +79,12 @@ describe("col mouse", () => {
     expect(largo()).toBe(true);
   });
 
-  it("aprirsi e chiudersi non ridisegna le voci", () => {
+  it("aprirsi e chiudersi non ridisegna le voci, né tocca `data-state` (farebbe ricalcolare lo stile di tutta la pagina)", () => {
     render(albero());
     const prima = disegni;
     apriColMouse(); esci(); passa(ATTESA_CHIUSURA);
     expect(disegni).toBe(prima);
+    expect(guscio()).not.toHaveAttribute("data-state");
   });
 
   it("scelta una pagina si chiude, e sotto il mouse fermo non si riapre", () => {
@@ -187,6 +188,34 @@ describe("tastiera", () => {
     esci(); passa(2000);
     expect(largo()).toBe(true);
     fireEvent.pointerDown(document.body);
+    expect(largo()).toBe(false);
+  });
+});
+
+describe("il fuoco che non è di chi usa la tastiera", () => {
+  it("tornando da un'altra finestra non si apre da solo", () => {
+    render(albero());
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    fireEvent.keyDown(document.body, { key: "Meta", metaKey: true });
+    fireEvent.blur(window);
+    act(() => screen.getByText("Clienti").focus()); passa(1000);
+    expect(largo()).toBe(false);
+  });
+
+  it("scrivere nella pagina non conta come arrivarci con Tab", () => {
+    render(albero());
+    fireEvent.keyDown(document.body, { key: "a" });
+    act(() => screen.getByText("Clienti").focus()); passa(1000);
+    expect(largo()).toBe(false);
+  });
+
+  it("se la riga col fuoco sparisce, uscendo col mouse si chiude lo stesso", () => {
+    render(albero());
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    const riga = document.createElement("button");
+    pannello().append(riga);
+    act(() => riga.focus());
+    entra(); riga.remove(); esci(); passa(ATTESA_CHIUSURA);
     expect(largo()).toBe(false);
   });
 });
