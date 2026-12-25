@@ -28,12 +28,31 @@ import { PASSI } from "@/lib/onboarding/primiPassi";
 import { ERRORI_INDIRIZZO_WEBHOOK } from "@/lib/webhookIndirizzo";
 import { scansioneValida } from "@/lib/preventivi/contrattoFirmato";
 import { erroreEmail, erroreTelefono } from "@/lib/fea/richiediFirmaValidation";
+import { FRASI_ERRORI_FACEBOOK } from "@/lib/ads/erroriFacebook";
+import { cosaManca, DOMANDE as DOMANDE_PUBBLICITA, LAVORI, OFFERTE, RISPOSTE_VUOTE } from "@/lib/ads/creazioneGuidata";
+import { FRASI_NON_USCITO } from "@/lib/social/riepilogo";
 import { EVENTI_FIRMA } from "@/lib/fea/storiaFirma";
 
 const LINGUE_UFFICIO = { ro, sq, arMA, arEG, de, fr, en, es };
 
 it("webhook: nomi degli eventi, gruppi ed errori dell'indirizzo sono tradotti in tutte le lingue", () => {
   const frasi = [...Object.keys(WEBHOOK_EVENTS), ...Object.values(ETICHETTE_EVENTI_WEBHOOK), ...Object.values(ERRORI_INDIRIZZO_WEBHOOK)];
+  for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
+    for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
+  }
+});
+
+it("Social e Pubblicità: motivi, errori, scelte e cose che mancano passati per variabile sono tradotti", () => {
+  const daFile = (file: string, regola: RegExp) => [...readFileSync(file, "utf8").matchAll(regola)].map((m) => m[1]);
+  const frasi = [
+    ...FRASI_ERRORI_FACEBOOK, ...FRASI_NON_USCITO, ...LAVORI, ...OFFERTE,
+    ...DOMANDE_PUBBLICITA.flatMap((d) => cosaManca(d, { ...RISPOSTE_VUOTE, budget: 0, costoContatto: 0 }, 2) ?? []), "Scegli la pagina Facebook.",
+    ...daFile("src/lib/social/statoPubblicazione.ts", /lungo: "([^"]+)"/g),
+    ...daFile("src/components/ads/CampagneHome.tsx", /nome: "([^"]+)", tono/g),
+    ...daFile("src/components/ads/GuidaPubblici.tsx", /(?:nome|quando|come): "([^"]+)"/g),
+    ...daFile("src/pages/azienda/marketing/AdsManagerBeta.tsx", /testo: "([^"]+)"/g),
+  ];
+  expect(frasi.length).toBeGreaterThan(70);
   for (const [lingua, dizionario] of Object.entries(LINGUE_UFFICIO)) {
     for (const frase of frasi) expect(dizionario[frase], `${lingua}: ${frase}`).toBeTruthy();
   }
@@ -1149,21 +1168,27 @@ export const BLOCCHI_UFFICIO: Record<string, string[]> = {
     "src/components/acquisti/StoricoAcquistiCard.tsx",
     "src/components/acquisti/VerificaCollegamentiDialog.tsx",
     "src/lib/acquisti/sintesiOfferte.ts",
-    "src/components/ads/ABTestDialog.tsx",
     "src/components/ads/AdAccountPickerDialog.tsx",
+    "src/components/ads/CampagneHome.tsx",
+    "src/components/ads/ConfermaSpesa.tsx",
+    "src/components/ads/CreazioneGuidata.tsx",
+    "src/components/ads/DettaglioCampagna.tsx",
+    "src/components/ads/GuidaPubblici.tsx",
+    "src/components/ads/ImpostazioniPubblicita.tsx",
+    "src/components/ads/RisultatiCampagna.tsx",
+    "src/components/marketing/DaFareAdesso.tsx",
+    "src/components/marketing/SceltaFotoAzienda.tsx",
+    "src/components/social/AnteprimaPost.tsx",
+    "src/components/social/CosaEsce.tsx",
+    "src/hooks/useDecidiCampagna.ts",
     "src/components/ads/AdMediaUploader.tsx",
     "src/components/ads/AdVideoUploader.tsx",
     "src/components/ads/AdsBotChatPanel.tsx",
-    "src/components/ads/AdsCrmAttributionPanel.tsx",
-    "src/components/ads/AdsOnboardingTour.tsx",
-    "src/components/ads/AutomationRulesEditor.tsx",
     "src/components/ads/CampaignCopyEditor.tsx",
     "src/components/ads/CampaignPageField.tsx",
     "src/components/ads/MetaLeadFormBuilder.tsx",
     "src/components/ads/MetaTargetingPanel.tsx",
     "src/components/ads/OfferBuilderPanel.tsx",
-    "src/components/ads/PendingApprovalsBanner.tsx",
-    "src/components/ads/PerformanceCharts.tsx",
     "src/components/ads/ProviderChoiceDialog.tsx",
     "src/components/ads/QuickStartCampaign.tsx",
     "src/components/ads/VideoAIStudio.tsx",

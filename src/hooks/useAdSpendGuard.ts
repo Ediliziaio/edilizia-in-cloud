@@ -14,6 +14,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useT } from "@/lib/campo/lingua/LinguaCampo";
 
 export interface AdSpendGuardConfig {
   id?: string;
@@ -49,6 +50,7 @@ const fromTable = (name: string) => (supabase as any).from(name);
 
 export function useAdSpendGuard(companyId: string | undefined) {
   const qc = useQueryClient();
+  const t = useT();
   const [localConfig, setLocalConfig] = useState<AdSpendGuardConfig>(DEFAULTS);
 
   // Carica fallback localStorage
@@ -67,21 +69,17 @@ export function useAdSpendGuard(companyId: string | undefined) {
     queryKey: ["ad-spend-guard", companyId],
     queryFn: async (): Promise<AdSpendGuardConfig | null> => {
       if (!companyId) return null;
-      try {
-        const { data, error } = await fromTable("ad_spend_guard")
-          .select("*")
-          .eq("company_id", companyId)
-          .is("ad_account_id", null) // guard globale company
-          .maybeSingle();
-        if (error) {
-          const msg = String(error.message ?? "");
-          if (msg.includes("does not exist") || msg.includes("schema cache")) return null;
-          throw error;
-        }
-        return data ?? null;
-      } catch {
-        return null;
+      const { data, error } = await fromTable("ad_spend_guard")
+        .select("*")
+        .eq("company_id", companyId)
+        .is("ad_account_id", null) // guard globale company
+        .maybeSingle();
+      if (error) {
+        const msg = String(error.message ?? "");
+        if (msg.includes("does not exist") || msg.includes("schema cache")) return null;
+        throw error;
       }
+      return data ?? null;
     },
     enabled: !!companyId,
     placeholderData: null,
@@ -137,10 +135,10 @@ export function useAdSpendGuard(companyId: string | undefined) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ad-spend-guard", companyId] });
-      toast.success("Cap di spesa aggiornato");
+      toast.success(t("Limiti salvati"));
     },
     onError: (err) => {
-      toast.error("Errore salvataggio", { description: String((err as Error).message ?? err) });
+      toast.error(t("Limiti non salvati"), { description: String((err as Error).message ?? err) });
     },
   });
 
@@ -152,6 +150,8 @@ export function useAdSpendGuard(companyId: string | undefined) {
   return {
     config,
     isLoading: query.isLoading && query.data === undefined,
+    isError: query.isError,
+    riprova: (): void => { void query.refetch(); },
     update,
     isUpdating: updateMutation.isPending,
   };

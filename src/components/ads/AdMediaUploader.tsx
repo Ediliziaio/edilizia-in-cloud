@@ -8,9 +8,6 @@
 import { useRef, useState } from "react";
 import { Upload, Image as ImageIcon, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
@@ -36,12 +33,10 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
   const [isUploading, setIsUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
-  const [name, setName] = useState("");
   const qc = useQueryClient();
 
   const resetUploadState = () => {
     setPreview(null);
-    setName("");
     if (inputRef.current) inputRef.current.value = "";
   };
 
@@ -138,7 +133,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
         const { data: media, error: insertErr } = await fromTable("ad_media")
           .insert({
             company_id: companyId,
-            name: name.trim() || file.name,
+            name: file.name,
             kind: "image",
             source: "upload",
             storage_bucket: STORAGE_BUCKET,
@@ -187,20 +182,10 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
     }
   };
 
-  // Telefono: una riga (icona, «Aggiungi una foto», Scegli file); niente
-  // «trascina qui», che col dito non si fa, né il nome facoltativo.
+  // Una riga (icona, «Aggiungi una foto», Scegli file); il file prende il nome che ha.
+  // «Trascina qui» solo dove c'è il mouse.
   return (
-    <Card className="max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
-      <CardContent className="space-y-3 p-4 max-sm:p-0">
-        <div className="max-sm:hidden">
-          <Label className="mb-1 block text-xs">{t("Nome immagine (opzionale)")}</Label>
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("Es. Bagno via Roma — prima/dopo")}
-          />
-        </div>
-
+    <div>
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -213,7 +198,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             const file = e.dataTransfer.files[0];
             if (file) void handleFile(file);
           }}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition max-sm:flex-row max-sm:justify-start max-sm:gap-2.5 max-sm:rounded-lg max-sm:p-2.5 max-sm:text-left ${
+          className={`flex items-center gap-2.5 rounded-lg border-2 border-dashed p-2.5 text-left transition sm:p-4 ${
             dragOver ? "border-orange-400 bg-orange-50" : "border-slate-300 bg-slate-50 dark:border-white/20 dark:bg-white/5"
           }`}
         >
@@ -235,15 +220,15 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             </div>
           ) : (
             <>
-              <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-200 text-slate-500 max-sm:mb-0 max-sm:h-9 max-sm:w-9 max-sm:shrink-0 max-sm:rounded-lg dark:text-slate-400">
-                <ImageIcon className="h-6 w-6 max-sm:h-4 max-sm:w-4" />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                <ImageIcon className="h-4 w-4" />
               </div>
-              <div className="max-sm:min-w-0 max-sm:flex-1">
-                <p className="text-sm font-semibold text-slate-700 max-sm:text-[13px] dark:text-slate-200">
-                  <span className="max-sm:hidden">{t("Trascina un'immagine qui o clicca per scegliere")}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[13px] font-semibold text-slate-700 dark:text-slate-200">
+                  <span className="max-sm:hidden">{t("Trascina qui una foto, oppure sceglila")}</span>
                   <span className="sm:hidden">{t("Aggiungi una foto")}</span>
                 </p>
-                <p className="mt-1 text-xs text-slate-500 max-sm:mt-0 max-sm:truncate max-sm:text-[11px] dark:text-slate-400">
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
                   {hint ?? t("PNG, JPG, WebP · max 10 MB · consigliato min 600px lato corto")}
                 </p>
               </div>
@@ -264,7 +249,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             type="button"
             variant="outline"
             size="sm"
-            className="mt-3 max-sm:mt-0 max-sm:shrink-0"
+            className="shrink-0"
             disabled={isUploading}
             onClick={() => inputRef.current?.click()}
           >
@@ -272,8 +257,7 @@ export function AdMediaUploader({ companyId, onUploaded, hint }: Props) {
             {isUploading ? t("Upload in corso...") : t("Scegli file")}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+    </div>
   );
 }
 

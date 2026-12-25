@@ -208,16 +208,16 @@ function JobCard({ job, onClear }: { job: VideoJob; onClear: () => void }) {
 function SetupGuide({ onDismiss }: { onDismiss: () => void }) {
   const t = useT();
   return (
-    <div className="rounded-2xl border border-violet-200 bg-gradient-to-br from-violet-50 to-indigo-50 p-6">
+    <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-blue-50 p-6">
       <div className="mb-4 flex items-center gap-3">
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-600">
+        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-600">
           <Zap className="h-5 w-5 text-white" />
         </div>
         <div>
           <p className="font-semibold text-slate-900">{t("Configura Video AI")}</p>
           <p className="text-sm text-slate-600">{t("Serve REPLICATE_API_TOKEN — gratuito per iniziare")}</p>
         </div>
-        <button type="button" onClick={onDismiss} className="ml-auto rounded-full p-1 hover:bg-violet-100">
+        <button type="button" onClick={onDismiss} className="ml-auto rounded-full p-1 hover:bg-blue-100">
           <X className="h-4 w-4 text-slate-500" />
         </button>
       </div>
@@ -230,14 +230,14 @@ function SetupGuide({ onDismiss }: { onDismiss: () => void }) {
           { n: 4, text: t("Supabase Dashboard → Edge Functions → Riavvia ai-ads-video-generate e ai-ads-video-status") },
         ].map((step) => (
           <li key={step.n} className="flex items-start gap-3">
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-600 text-[11px] font-bold text-white">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-bold text-white">
               {step.n}
             </span>
             <span className="pt-0.5 text-sm text-slate-700">
               {step.text}{" "}
               {step.link && (
                 <a href={step.link} target="_blank" rel="noopener noreferrer"
-                  className="font-semibold text-violet-600 underline">
+                  className="font-semibold text-blue-600 underline">
                   {step.linkLabel}
                 </a>
               )}
@@ -246,8 +246,8 @@ function SetupGuide({ onDismiss }: { onDismiss: () => void }) {
         ))}
       </ol>
 
-      <div className="mt-4 flex items-start gap-2 rounded-xl border border-violet-200 bg-white/60 p-3">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
+      <div className="mt-4 flex items-start gap-2 rounded-xl border border-blue-200 bg-white/60 p-3">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
         <p className="text-[11px] text-slate-600">
           <strong>{t("Costi:")}</strong> {t("img2vid (foto animata) ~0.03€ · txt2vid (da testo) ~0.20€ per video. Replicate offre $5 di crediti gratuiti all'iscrizione.")}
         </p>

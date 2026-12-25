@@ -275,7 +275,7 @@ export function AdVideoUploader({ companyId, onUploaded }: Props) {
             </div>
 
             {duration !== null && (duration < 1 || duration > 240) && (
-              <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+              <div className="flex items-center gap-2 rounded-md border border-orange-300 bg-orange-50 p-2 text-[11px] text-orange-900">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 {duration < 1 ? t("Video troppo corto (min 1s)") : t("Sopra 4 minuti — Meta non consiglia per feed")}
               </div>

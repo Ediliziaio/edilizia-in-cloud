@@ -13,14 +13,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   AlertTriangle,
-  ArrowRight,
+  ArrowLeft,
   Calendar,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
-  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -37,7 +36,6 @@ import {
   Pencil,
   Play,
   Plus,
-  RefreshCw,
   Send,
   Settings,
   Smartphone,
@@ -53,9 +51,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -67,6 +64,12 @@ import { useAdsAi } from "@/hooks/useAdsAi";
 import { useAuthCompany, useAuthUser } from "@/contexts/AuthContext";
 import { AdMediaUploader } from "@/components/ads/AdMediaUploader";
 import { SocialMediaUploader } from "@/components/social/SocialMediaUploader";
+import { AnteprimaPost } from "@/components/social/AnteprimaPost";
+import { CosaEsce } from "@/components/social/CosaEsce";
+import { SceltaFotoAzienda } from "@/components/marketing/SceltaFotoAzienda";
+import { fotoPerSocial } from "@/lib/social/fotoPerSocial";
+import { leggiBozza, salvaBozzaLocale, togliBozza, type BozzaLocale } from "@/lib/social/bozzaLocale";
+import { nuovoMomento, percheNonUscito, riepilogoSocial, siAnnullaSpostamento, siSposta, spiegaErroreSocial } from "@/lib/social/riepilogo";
 import { StatistichePagineSocial } from "@/components/social/StatistichePagineSocial";
 import { parseSocialSchedule } from "@/lib/social/scheduling";
 import { useSocialManagerData } from "@/hooks/useSocialManagerData";
@@ -111,10 +114,9 @@ import {
   validateSocialDraft,
   type SocialBulkPost,
 } from "@/lib/social/publishing";
-import { ensureRemoteSocialMedia } from "@/lib/social/mediaUpload";
+import { ensureRemoteSocialMedia, uploadSocialMediaFile } from "@/lib/social/mediaUpload";
 import { getSocialMediaPreviewUrl } from "@/lib/social/storage";
 import {
-  motivoComune,
   motivoPiattaforma,
   paginePronte,
   piattaformePronte,
@@ -127,6 +129,7 @@ import type {
   SocialPublishResultEntry,
   SocialScheduledPost,
 } from "@/lib/social/types";
+import { VisteElenco } from "@/components/orders/BarraElenco";
 import { useT, intlCampo } from "@/lib/campo/lingua/LinguaCampo";
 import { messaggioErrore } from "@/lib/messaggioErrore";
 
@@ -187,11 +190,11 @@ const PLATFORMS: SocialPlatform[] = [
     name: "Instagram",
     shortName: "IG",
     icon: "◈",
-    color: "bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF]",
+    color: "bg-gradient-to-br from-[#F58529] to-[#DD2A7B]",
     textColor: "text-[#DD2A7B]",
     borderColor: "border-[#DD2A7B]/30",
     bgLight: "bg-[#DD2A7B]/8",
-    gradient: "from-[#F58529] via-[#DD2A7B] to-[#8134AF]",
+    gradient: "from-[#F58529] to-[#DD2A7B]",
     maxChars: 2200,
     hashtagsMax: 30,
     bestTimes: ["08:00", "11:00", "19:00"],
@@ -384,10 +387,10 @@ const CONTENT_PILLARS: ContentPillar[] = [
     id: "team",
     label: "Squadra",
     emoji: "👷",
-    color: "bg-amber-500",
-    colorText: "text-amber-700 dark:text-amber-300",
-    colorBorder: "border-amber-300 dark:border-amber-500/40",
-    colorBg: "bg-amber-50 dark:bg-amber-500/10",
+    color: "bg-orange-500",
+    colorText: "text-orange-700 dark:text-orange-300",
+    colorBorder: "border-orange-300 dark:border-orange-500/40",
+    colorBg: "bg-orange-50 dark:bg-orange-500/10",
     description: "La tua squadra, la vostra storia, il dietro le quinte",
     hashtags: ["#teamwork", "#artigiani", "#impresaedile", "#squadra", "#passioneedile"],
     promptHint: "Presenta il team di lavoro, racconta la storia e la passione dei tuoi collaboratori.",
@@ -440,10 +443,10 @@ const CONTENT_PILLARS: ContentPillar[] = [
     id: "portfolio",
     label: "Lavori finiti",
     emoji: "✨",
-    color: "bg-violet-500",
-    colorText: "text-violet-700",
-    colorBorder: "border-violet-300",
-    colorBg: "bg-violet-50",
+    color: "bg-blue-500",
+    colorText: "text-blue-700",
+    colorBorder: "border-blue-300",
+    colorBg: "bg-blue-50",
     description: "Lavori completati, prima e dopo",
     hashtags: ["#portfolio", "#progettorealizzato", "#ristrutturazione", "#risultati", "#primadopo"],
     promptHint: "Mostra un progetto completato con le foto del risultato finale, descrivi il lavoro svolto e il valore creato.",
@@ -465,8 +468,8 @@ const DEMO_MEDIA_ITEMS: MediaItem[] = [
   { id: "m3",  type: "image", format: "9:16", title: "Squadra AI — visual cantiere",              tags: ["team","ai-generated"],           usedInPosts: 1, usedInAds: 2, created_at: "2026-05-14", gradient: "from-orange-500 to-pink-600",    category: "team",      aiGenerated: true,  fileSize: "1.2 MB" },
   { id: "m4",  type: "video", format: "16:9", title: "Time-lapse cantiere Via Roma",              tags: ["timelapse","video","cantiere"],  usedInPosts: 2, usedInAds: 0, created_at: "2026-05-08", gradient: "from-emerald-500 to-teal-700",   category: "portfolio", aiGenerated: false, fileSize: "45 MB"  },
   { id: "m5",  type: "image", format: "4:5",  title: "Promo estate 2026 — ristrutturazione",     tags: ["promo","estate","offerta"],      usedInPosts: 4, usedInAds: 3, created_at: "2026-05-05", gradient: "from-orange-400 to-red-500",     category: "promo",     aiGenerated: true,  fileSize: "1.6 MB" },
-  { id: "m6",  type: "story", format: "9:16", title: "Story — Prima/Dopo finestre",               tags: ["prima-dopo","serramenti"],       usedInPosts: 1, usedInAds: 1, created_at: "2026-05-15", gradient: "from-amber-400 to-yellow-600",   category: "prodotto",  aiGenerated: false, fileSize: "0.9 MB" },
-  { id: "m7",  type: "image", format: "1:1",  title: "Logo impresa su sfondo cantiere",           tags: ["brand","logo"],                  usedInPosts: 0, usedInAds: 4, created_at: "2026-05-01", gradient: "from-blue-600 to-indigo-800",    category: "promo",     aiGenerated: false, fileSize: "0.4 MB" },
+  { id: "m6",  type: "story", format: "9:16", title: "Story — Prima/Dopo finestre",               tags: ["prima-dopo","serramenti"],       usedInPosts: 1, usedInAds: 1, created_at: "2026-05-15", gradient: "from-orange-400 to-orange-600",   category: "prodotto",  aiGenerated: false, fileSize: "0.9 MB" },
+  { id: "m7",  type: "image", format: "1:1",  title: "Logo impresa su sfondo cantiere",           tags: ["brand","logo"],                  usedInPosts: 0, usedInAds: 4, created_at: "2026-05-01", gradient: "from-blue-600 to-blue-800",    category: "promo",     aiGenerated: false, fileSize: "0.4 MB" },
   { id: "m8",  type: "video", format: "9:16", title: "Reel — 3 consigli per scegliere le finestre",tags: ["reel","educational"],          usedInPosts: 1, usedInAds: 0, created_at: "2026-05-17", gradient: "from-rose-500 to-pink-700",      category: "prodotto",  aiGenerated: false, fileSize: "22 MB"  },
   { id: "m9",  type: "image", format: "16:9", title: "Squadra al lavoro — installazione",         tags: ["team","installazione"],          usedInPosts: 0, usedInAds: 0, created_at: "2026-05-19", gradient: "from-slate-400 to-slate-700",    category: "team",      aiGenerated: false, fileSize: "3.1 MB" },
   { id: "m10", type: "image", format: "4:5",  title: "Facciata completata — villa privata",       tags: ["portfolio","facciata"],          usedInPosts: 2, usedInAds: 1, created_at: "2026-05-20", gradient: "from-green-500 to-emerald-700",  category: "portfolio", aiGenerated: false, fileSize: "2.7 MB" },
@@ -548,140 +551,41 @@ function Field({ label, children, note }: { label: string; children: React.React
 // Prima bastava una riga in social_accounts: anche con l'accesso scaduto o
 // senza il permesso di Meta la pagina risultava «collegata».
 
-function PlatformStatusRibbon({
-  stato,
-  isLoading,
-  error,
-  onRiprova,
-  staVerificando,
-  verificaNonRiuscita,
-  onGoToSettings,
-}: {
+function PlatformStatusRibbon({ stato, isLoading, error, onRiprova, staVerificando, onGoToSettings }: {
   stato: StatoPubblicazioneSocial | null;
   isLoading: boolean;
   error: Error | null;
   onRiprova: () => void;
   staVerificando: boolean;
-  verificaNonRiuscita: boolean;
   onGoToSettings: () => void;
 }) {
   const t = useT();
-  if (isLoading) {
-    return <div className="h-11 animate-pulse rounded-2xl border border-slate-100 bg-white dark:border-white/10 dark:bg-white/5" aria-label={t("Carico lo stato delle pagine")} />;
-  }
-
-  if (error || !stato) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 dark:border-red-500/30 dark:bg-red-500/10">
-        <span className="flex items-start gap-2 text-xs font-medium text-red-800">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {t("Non riesco a sapere se le pagine possono pubblicare.")}{error?.message ? ` ${error.message}` : ""}
-        </span>
-        <Button size="sm" variant="outline" onClick={onRiprova}
-          className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-white/5 dark:text-red-300">
-          <RefreshCw className="h-3 w-3" /> {t("Riprova")}
-        </Button>
-      </div>
-    );
-  }
-
-  const pagine = stato.pagine;
-  if (pagine.length === 0) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-500/10 px-4 py-3 shadow-sm max-sm:rounded-lg max-sm:px-3 max-sm:py-2 max-sm:shadow-none">
-        <span className="text-xs font-medium text-amber-800 max-sm:text-[13px] dark:text-amber-200">
-          {t("Nessuna pagina collegata")}<span className="max-sm:hidden">{t(": collega Facebook e Instagram per pubblicare da qui.")}</span>
-          <span className="block text-[11px] font-normal text-amber-800/80 sm:hidden">{t("si collega da computer o tablet")}</span>
-        </span>
-        <Button size="sm" variant="outline" onClick={onGoToSettings}
-          className="h-8 shrink-0 gap-1.5 border-amber-300 bg-white text-xs text-amber-800 hover:bg-amber-50 max-sm:hidden dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
-          <Settings className="h-3.5 w-3.5" /> {t("Collega Meta")}
-          <ArrowRight className="h-3 w-3" />
-        </Button>
-      </div>
-    );
-  }
-
-  const pronte = pagine.filter((p) => p.puoPubblicare).length;
-  const tutteOk = pronte === pagine.length;
-  const comune = motivoComune(stato);
-  // Un motivo comune a tutte le pagine si dice una volta; altrimenti pagina per pagina.
-  const spiegazioni = comune
-    ? [{ ...spiegaMotivo(comune, { verificaNonRiuscita }), nome: undefined as string | undefined }]
-    : pagine
-      .filter((p) => !p.puoPubblicare)
-      .map((p) => ({ ...spiegaMotivo(p.motivo, { verificaNonRiuscita }), nome: p.nome as string | undefined }));
-  const serveRicollegare = spiegazioni.some((s) => s.azione === "ricollega");
-  const titolo = pronte === 0
-    ? "Nessuna pagina può pubblicare adesso"
-    : tutteOk
-      ? (pronte === 1 ? "1 pagina pronta a pubblicare" : `${pronte} pagine pronte a pubblicare`)
-      : `${pronte} ${pronte === 1 ? "pagina" : "pagine"} su ${pagine.length} ${pronte === 1 ? "pronta" : "pronte"} a pubblicare`;
-
+  if (isLoading) return <div role="status" aria-label={t("Carico lo stato delle pagine")} className="h-5 w-64 max-w-full animate-pulse rounded bg-muted" />;
+  if (error || !stato) return (
+    <p role="alert" className="flex flex-wrap items-center gap-2 px-1 text-sm text-red-700 dark:text-red-300">
+      <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />{t("Non riesco a sapere se le pagine possono pubblicare.")}
+      <Button size="sm" variant="outline" className="h-8 text-xs" onClick={onRiprova}>{t("Riprova")}</Button>
+    </p>
+  );
+  // Nessuna pagina: lo dice già «Da fare adesso», col pulsante per collegarla.
+  if (stato.pagine.length === 0) return null;
+  const pronte = stato.pagine.filter((p) => p.puoPubblicare).length;
+  const tutte = pronte === stato.pagine.length;
+  const titolo = pronte === 0 ? t("Nessuna pagina può pubblicare adesso")
+    : tutte ? (pronte === 1 ? t("1 pagina pronta a pubblicare") : t("{n} pagine pronte a pubblicare", { n: pronte }))
+      : t("Possono pubblicare {n} pagine su {totale}", { n: pronte, totale: stato.pagine.length });
   return (
-    // Telefono: una riga (quante pagine possono pubblicare); pagine, motivi e
-    // «Ricollega Meta» restano al computer, dove si rifà il collegamento.
-    <div className={cn(
-      "space-y-2 rounded-2xl border px-4 py-2.5 shadow-sm max-sm:space-y-0 max-sm:rounded-lg max-sm:px-3 max-sm:py-2 max-sm:shadow-none",
-      tutteOk ? "border-emerald-100 bg-gradient-to-r from-emerald-50 to-white" : "border-amber-200 bg-amber-50/70 dark:border-amber-500/30",
-    )}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className={cn("flex items-center gap-1.5 text-xs font-semibold max-sm:text-[13px]", tutteOk ? "text-emerald-700 dark:text-emerald-300" : "text-amber-800 dark:text-amber-200")}>
-          {tutteOk ? <Check className="h-3.5 w-3.5" /> : <AlertTriangle className="h-3.5 w-3.5" />}
-          {titolo}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted-foreground">
+      <span className={cn("flex items-center gap-1.5 font-medium", tutte ? "text-emerald-700 dark:text-emerald-300" : "text-orange-700 dark:text-orange-300")}>
+        {tutte ? <Check aria-hidden="true" className="h-3.5 w-3.5" /> : <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />}{titolo}
+      </span>
+      {stato.pagine.map((p) => (
+        <span key={p.id || `${p.piattaforma}-${p.pageId}`} className="flex min-w-0 items-center gap-1 max-sm:hidden">
+          <IconePiattaforme ids={[p.piattaforma]} size="xs" /><span className="truncate">{p.nome}</span>
+          {!p.puoPubblicare && staVerificando && p.motivo === "permessi_da_verificare" && <Loader2 aria-hidden="true" className="h-3 w-3 animate-spin" />}
         </span>
-        {!tutteOk && (
-          <span className="block w-full pl-5 text-[11px] text-amber-800/80 sm:hidden">{t("si ricollega da computer o tablet")}</span>
-        )}
-        {pagine.map((pagina) => {
-          const piattaforma = PLATFORMS.find((p) => p.id === pagina.piattaforma);
-          const spiegazione = spiegaMotivo(pagina.motivo, { verificaNonRiuscita });
-          const inVerifica = staVerificando && pagina.motivo === "permessi_da_verificare";
-          return (
-            <span
-              key={pagina.id || `${pagina.piattaforma}-${pagina.pageId}`}
-              title={`${piattaforma?.name ?? pagina.piattaforma} · ${pagina.nome}: ${spiegazione.lungo}`}
-              className={cn(
-                "flex max-w-full items-center gap-1.5 rounded-full border bg-white px-2.5 py-1 text-[11px] font-medium max-sm:hidden dark:bg-white/5",
-                pagina.puoPubblicare ? "border-slate-100 text-slate-700 shadow-sm dark:border-white/10 dark:text-slate-200" : "border-amber-200 text-slate-600 dark:border-amber-500/30 dark:text-slate-300",
-              )}
-            >
-              <span className={cn(
-                "flex h-4 w-4 shrink-0 items-center justify-center rounded bg-gradient-to-br text-[8px] font-bold text-white",
-                piattaforma?.gradient ?? "from-slate-300 to-slate-400",
-              )}>
-                {piattaforma?.icon ?? "?"}
-              </span>
-              <span className="truncate">{pagina.nome}</span>
-              {pagina.puoPubblicare
-                ? <Check className="h-2.5 w-2.5 shrink-0 text-emerald-500" />
-                : inVerifica
-                  ? <Loader2 className="h-2.5 w-2.5 shrink-0 animate-spin text-slate-400" />
-                  : <span className="shrink-0 text-[10px] text-amber-700 dark:text-amber-300">{spiegazione.breve}</span>}
-            </span>
-          );
-        })}
-        <button type="button" onClick={onGoToSettings} className="ml-auto flex items-center gap-1 text-[11px] text-slate-500 hover:text-slate-700 max-sm:hidden dark:text-slate-400">
-          <Settings className="h-3 w-3" /> {t("Gestisci")}
-        </button>
-      </div>
-      {!tutteOk && spiegazioni.length > 0 && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:hidden">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            {spiegazioni.map((s) => (
-              <p key={`${s.nome ?? ""}-${s.lungo}`} className="text-[11px] text-amber-800 dark:text-amber-200">
-                {s.nome && <strong className="font-semibold">{s.nome}.</strong>} {s.lungo}
-              </p>
-            ))}
-          </div>
-          {serveRicollegare && (
-            <Button size="sm" variant="outline" onClick={onGoToSettings}
-              className="h-7 shrink-0 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
-              <Settings className="h-3 w-3" /> {t("Ricollega Meta")}
-            </Button>
-          )}
-        </div>
-      )}
+      ))}
+      <button type="button" onClick={onGoToSettings} className="font-semibold text-blue-700 hover:underline max-sm:hidden dark:text-blue-300">{t("Gestisci i collegamenti")}</button>
     </div>
   );
 }
@@ -695,23 +599,23 @@ function PlatformStatusRibbon({
 // bozze stavano su domani, e sul telefono la pagina scorreva di lato.
 
 const STILE_STATO: Record<StatoCalendario, { pallino: string; voce: string; badge: string }> = {
-  bozza:            { pallino: "bg-slate-400",   voce: "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/15 dark:bg-white/5 dark:text-slate-200",        badge: "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/15 dark:bg-white/5 dark:text-slate-300" },
-  da_approvare:     { pallino: "bg-amber-400",   voce: "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10",        badge: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300" },
-  programmato:      { pallino: "bg-blue-500",    voce: "border-blue-100 bg-blue-50 text-blue-900 dark:bg-blue-500/10",           badge: "border-blue-200 bg-blue-50 text-blue-700 dark:bg-blue-500/10" },
-  in_ritardo:       { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
-  in_pubblicazione: { pallino: "bg-violet-500",  voce: "border-violet-100 bg-violet-50 text-violet-900",     badge: "border-violet-200 bg-violet-50 text-violet-700" },
-  pubblicato:       { pallino: "bg-emerald-500", voce: "border-emerald-100 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10",  badge: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" },
-  uscito_in_parte:  { pallino: "bg-allerta-500",  voce: "border-allerta-200 bg-allerta-50 text-allerta-900",     badge: "border-allerta-200 bg-allerta-50 text-allerta-700" },
-  fallito:          { pallino: "bg-red-500",     voce: "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10",              badge: "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" },
+  bozza: { pallino: "bg-slate-500", voce: "border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-500/30 dark:bg-slate-500/10 dark:text-slate-200", badge: "border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-500/30 dark:bg-slate-500/10 dark:text-slate-300" },
+  da_approvare: { pallino: "bg-orange-500", voce: "border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200", badge: "border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300" },
+  programmato: { pallino: "bg-blue-500", voce: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200", badge: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300" },
+  in_ritardo: { pallino: "bg-red-500", voce: "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200", badge: "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" },
+  in_pubblicazione: { pallino: "bg-blue-500", voce: "border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200", badge: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300" },
+  pubblicato: { pallino: "bg-emerald-500", voce: "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200", badge: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300" },
+  uscito_in_parte: { pallino: "bg-red-500", voce: "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200", badge: "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" },
+  fallito: { pallino: "bg-red-500", voce: "border-red-200 bg-red-50 text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200", badge: "border-red-200 bg-red-50 text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" },
 };
 /** Post letti da Facebook, fatti fuori dall'app: bordo tratteggiato, non sono «nostri». */
 const STILE_ESTERNO = "border-dashed border-slate-300 bg-white text-slate-600 dark:border-white/20 dark:bg-white/5 dark:text-slate-300";
 
 const GRUPPI: Array<{ id: GruppoStato; etichetta: string; pallino: string }> = [
   { id: "programmati", etichetta: "Programmati", pallino: "bg-blue-500" },
-  { id: "da_approvare", etichetta: "Da approvare", pallino: "bg-amber-400" },
+  { id: "da_approvare", etichetta: "Da approvare", pallino: "bg-orange-500" },
   { id: "pubblicati", etichetta: "Pubblicati", pallino: "bg-emerald-500" },
-  { id: "da_sistemare", etichetta: "Da sistemare", pallino: "bg-red-500" },
+  { id: "da_sistemare", etichetta: "Non usciti", pallino: "bg-red-500" },
 ];
 
 const MONTH_NAMES = ["Gennaio","Febbraio","Marzo","Aprile","Maggio","Giugno","Luglio","Agosto","Settembre","Ottobre","Novembre","Dicembre"];
@@ -769,21 +673,29 @@ function IconePiattaforme({ ids, max = 3, size = "sm" }: { ids: string[]; max?: 
 function coloreConteggio(voci: VoceCalendario[]): string {
   const stati = voci.flatMap((v) => (v.tipo === "post" ? [v.info] : []));
   if (stati.some((s) => s.problema)) return "bg-red-500";
-  if (stati.some((s) => s.stato === "da_approvare")) return "bg-amber-400";
+  if (stati.some((s) => s.stato === "da_approvare")) return "bg-orange-400";
   if (stati.some((s) => s.stato === "programmato" || s.stato === "in_pubblicazione")) return "bg-blue-500";
   if (stati.some((s) => s.stato === "pubblicato")) return "bg-emerald-500";
   return "bg-slate-400";
 }
 
 /** La voce piccola della cella del mese e della settimana. */
-function VoceCompatta({ voce, onApri }: { voce: VoceCalendario; onApri: (voce: VoceCalendario) => void }) {
+function VoceCompatta({ voce, onApri, trascina }: {
+  voce: VoceCalendario;
+  onApri: (voce: VoceCalendario) => void;
+  /** Assente = il post non si può spostare (già uscito, o fatto su Facebook). */
+  trascina?: { inizio: () => void; fine: () => void; mosso: boolean };
+}) {
   const piattaforme = voce.tipo === "post" ? voce.post.platforms : [voce.esterno.piattaforma ?? "facebook"];
   return (
     <button
       type="button"
       onClick={(e) => { e.stopPropagation(); onApri(voce); }}
       title={`${oraBreve(voce.quando)} · ${etichettaVoce(voce)} · ${testoVoce(voce)}`}
-      className={cn("flex w-full min-w-0 flex-col gap-0.5 rounded-md border px-1 py-0.5 text-left text-[10px] font-medium leading-tight transition hover:brightness-95", stileVoce(voce))}
+      draggable={!!trascina}
+      onDragStart={trascina ? (e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", voce.id); trascina.inizio(); } : undefined}
+      onDragEnd={trascina?.fine}
+      className={cn(trascina && "cursor-grab active:cursor-grabbing", trascina?.mosso && "opacity-40", "flex w-full min-w-0 flex-col gap-0.5 rounded-md border px-1 py-0.5 text-left text-[10px] font-medium leading-tight transition hover:brightness-95", stileVoce(voce))}
     >
       {/* Due righe: piattaforme e ora sopra, il testo sotto, largo quanto la cella. */}
       <span className="flex min-w-0 items-center gap-1">
@@ -825,15 +737,29 @@ function CalendarioTab({
   companyId,
   posts,
   stato,
+  statoInAttesa,
+  verificaNonRiuscita,
+  inAttesa,
+  nonLetto,
+  puoCollegare,
   puoApprovare,
   nomeUtente,
   onApriVoce,
+  onRimanda,
+  onModifica,
   onNuovoPost,
   onAzione,
 }: {
   companyId: string;
   posts: ScheduledPost[];
   stato: StatoPubblicazioneSocial | null;
+  statoInAttesa: boolean;
+  verificaNonRiuscita: boolean;
+  inAttesa: boolean;
+  nonLetto: boolean;
+  puoCollegare: boolean;
+  onRimanda: (voce: VoceCalendario) => void;
+  onModifica: (post: ScheduledPost) => void;
   puoApprovare: boolean;
   nomeUtente: (id?: string) => string | null;
   onApriVoce: (voce: VoceCalendario) => void;
@@ -853,8 +779,8 @@ function CalendarioTab({
   const [filtroGruppo, setFiltroGruppo] = useState<GruppoStato | "tutti">("tutti");
   const [filtroPiattaforma, setFiltroPiattaforma] = useState<string | null>(null);
   const [mostraEsterni, setMostraEsterni] = useState(true);
-  const [rimandaId, setRimandaId] = useState<string | null>(null);
-  const [notaRimanda, setNotaRimanda] = useState("");
+  const [trascinato, setTrascinato] = useState<string | null>(null);
+  const [bersaglio, setBersaglio] = useState<string | null>(null);
   const [tutteLeBozze, setTutteLeBozze] = useState(false);
 
   // Il periodo mostrato: il mese, o i sette giorni da lunedì.
@@ -906,12 +832,6 @@ function CalendarioTab({
     ...(vociEsterne.length > 0 ? ["facebook"] : []),
   ])).filter((id) => PLATFORMS.some((p) => p.id === id));
 
-  const daApprovare = posts
-    .filter((p) => p.status === "review")
-    .sort((a, b) => (Date.parse(a.scheduled_at) || 0) - (Date.parse(b.scheduled_at) || 0));
-  const vociDaSistemare = vociApp
-    .filter((v) => v.tipo === "post" && v.info.problema)
-    .sort((a, b) => b.quando.getTime() - a.quando.getTime());
   const vociProssime = vociApp
     .filter((v) => v.tipo === "post" && (v.info.stato === "programmato" || v.info.stato === "in_pubblicazione")
       && v.quando.getTime() >= adesso - 60 * 60_000 && v.quando.getTime() < adesso + 14 * 86_400_000)
@@ -968,74 +888,47 @@ function CalendarioTab({
   const titoloPeriodo = vista === "month"
     ? `${MONTH_NAMES[mese]} ${anno}`
     : `${giorniSettimana[0].toLocaleDateString(intlCampo(), { day: "numeric", month: "short" })} – ${giorniSettimana[6].toLocaleDateString(intlCampo(), { day: "numeric", month: "short", year: "numeric" })}`;
-  const nessunPost = posts.length === 0 && vociEsterne.length === 0;
+  const nessunPost = !nonLetto && !inAttesa && posts.length === 0 && vociEsterne.length === 0;
+
+  const voceDi = (post: ScheduledPost): VoceCalendario =>
+    ({ tipo: "post", id: post.id, quando: new Date(haData(post) ? post.scheduled_at : post.created_at), post, info: statoCalendario(post, adesso) });
+  /** Dai numeri in alto: il calendario mostra solo quelli, nel mese del primo. */
+  const mostra = (gruppo: GruppoStato) => {
+    const r = riepilogoSocial(posts, adesso);
+    const primo = (gruppo === "da_sistemare" ? r.nonUsciti : gruppo === "da_approvare" ? r.daApprovare : r.prossimi).find(haData);
+    const d = primo ? new Date(primo.scheduled_at) : new Date(adesso);
+    setFiltroGruppo(gruppo);
+    setGiornoScelto(null);
+    setMese(d.getMonth());
+    setAnno(d.getFullYear());
+    setInizioSett(inizioSettimana(d));
+  };
+
+  // ── Trascinare un post su un altro giorno (stessa ora) o su un'altra ora della settimana ──
+  const postTrascinato = trascinato ? posts.find((p) => p.id === trascinato) : undefined;
+  const trascina = (voce: VoceCalendario) => (voce.tipo === "post" && siSposta(voce.post, adesso)
+    ? { inizio: () => setTrascinato(voce.id), fine: () => { setTrascinato(null); setBersaglio(null); }, mosso: trascinato === voce.id }
+    : undefined);
+  const rilascia = (giorno: Date, ora: number | null) => {
+    setTrascinato(null);
+    setBersaglio(null);
+    const esito = postTrascinato && nuovoMomento(postTrascinato, giorno, ora, adesso);
+    if (!postTrascinato || !esito) return;
+    if (esito === "passato") toast.error(t("Quel momento è già passato"), { description: t("Scegli un giorno o un'ora che devono ancora venire.") });
+    else void onAzione(postTrascinato, "sposta", esito);
+  };
+  const zona = (id: string, giorno: Date, ora: number | null) => ({
+    onDragOver: (e: React.DragEvent) => { if (!postTrascinato) return; e.preventDefault(); if (bersaglio !== id) setBersaglio(id); },
+    onDragLeave: (e: React.DragEvent) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setBersaglio((b) => (b === id ? null : b)); },
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); rilascia(giorno, ora); },
+  });
 
   return (
-    <div className="space-y-4">
-
-      {/* ── DA APPROVARE ─────────────────────────────────────────────── */}
-      {daApprovare.length > 0 && (puoApprovare ? (
-        <div className="overflow-hidden rounded-2xl border border-amber-300 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-500/10">
-          <p className="border-b border-amber-200 px-4 py-2.5 text-sm font-bold text-amber-900 dark:border-amber-500/30">
-            {daApprovare.length === 1 ? t("1 post da approvare") : t("{n} post da approvare", { n: daApprovare.length })}
-          </p>
-          <div className="divide-y divide-amber-200">
-            {daApprovare.map((post) => {
-              const autore = nomeUtente(post.createdBy);
-              const passato = !haData(post) || Date.parse(post.scheduled_at) < adesso + 60_000;
-              const inRimanda = rimandaId === post.id;
-              return (
-                <div key={post.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                  <button type="button" className="w-full min-w-0 space-y-1 text-left sm:w-auto sm:flex-1"
-                    onClick={() => onApriVoce({ tipo: "post", id: post.id, quando: new Date(post.scheduled_at || post.created_at), post, info: statoCalendario(post, adesso) })}>
-                    <span className="flex flex-wrap items-center gap-2 text-[11px] text-amber-800 dark:text-amber-200">
-                      <IconePiattaforme ids={post.platforms} />
-                      <span className="font-semibold">
-                        {haData(post)
-                          ? new Date(post.scheduled_at).toLocaleString(intlCampo(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-                          : t("Senza data")}
-                      </span>
-                      {autore && <span>{t("· di {autore}", { autore: String(autore ?? "") })}</span>}
-                      {passato && <span className="font-semibold text-orange-700">{t("· l'orario è passato")}</span>}
-                    </span>
-                    <span className="line-clamp-2 block text-sm text-slate-800 dark:text-slate-100">{post.text || t("Post senza testo")}</span>
-                  </button>
-                  {inRimanda ? (
-                    <div className="flex w-full flex-col gap-2 sm:w-72">
-                      <Textarea rows={2} value={notaRimanda} onChange={(e) => setNotaRimanda(e.target.value)}
-                        placeholder={t("Cosa va cambiato? Es.: metti la foto del cantiere")}
-                        className="resize-none border-amber-200 bg-white text-xs dark:border-amber-500/30 dark:bg-white/5" />
-                      <div className="flex gap-2">
-                        <Button size="sm" className="flex-1 bg-amber-600 text-white hover:bg-amber-700"
-                          onClick={() => void onAzione(post, "rimanda", { nota: notaRimanda }).then((ok) => { if (ok) { setRimandaId(null); setNotaRimanda(""); } })}>
-                          {t("Rimanda in bozza")}
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => { setRimandaId(null); setNotaRimanda(""); }}>{t("Annulla")}</Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="flex shrink-0 flex-wrap gap-2">
-                      <Button size="sm" className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                        onClick={() => void onAzione(post, "approva")}>
-                        <Check className="h-3.5 w-3.5" /> {passato ? t("Approva e pubblica adesso") : t("Approva")}
-                      </Button>
-                      <Button size="sm" variant="outline" className="gap-1.5 border-amber-300 bg-white text-amber-800 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200"
-                        onClick={() => { setRimandaId(post.id); setNotaRimanda(""); }}>
-                        <X className="h-3.5 w-3.5" /> {t("Rimanda")}
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <p className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
-          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          {daApprovare.length === 1 ? t("1 post aspetta") : t("{n} post aspettano", { n: daApprovare.length })} {t("l'approvazione del titolare o di un amministratore.")}
-        </p>
-      ))}
+    <div className="space-y-3">
+      <CosaEsce posts={posts} stato={stato} statoInAttesa={statoInAttesa} verificaNonRiuscita={verificaNonRiuscita} inAttesa={inAttesa} nonLetto={nonLetto}
+        puoApprovare={puoApprovare} puoCollegare={puoCollegare} nomeUtente={nomeUtente} adesso={adesso}
+        onApri={(p) => onApriVoce(voceDi(p))} onApprova={(p) => void onAzione(p, "approva")} onRimanda={(p) => onRimanda(voceDi(p))}
+        onModifica={onModifica} onMostra={mostra} />
 
       {/* ── NAVIGAZIONE E FILTRI ─────────────────────────────────────── */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1104,6 +997,9 @@ function CalendarioTab({
 
       <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
         <div className="min-w-0">
+          {vociApp.some((v) => v.tipo === "post" && siSposta(v.post, adesso)) && (
+            <p className="mb-1.5 px-1 text-xs text-muted-foreground max-sm:hidden">{t("Trascina un post su un altro giorno per spostarlo. Dal telefono: aprilo e tocca «Sposta».")}</p>
+          )}
           {/* ── MESE (computer e tablet) ── */}
           {vista === "month" && (
             <Card className="hidden overflow-hidden sm:block">
@@ -1128,11 +1024,13 @@ function CalendarioTab({
                     return (
                       <div key={chiave} role="button" tabIndex={0}
                         aria-label={`${numero} ${MONTH_NAMES[mese]}: ${voci.length === 1 ? "1 post" : `${voci.length} post`}`}
+                        {...zona(chiave, giorno, null)}
                         onClick={() => setGiornoScelto(scelto ? null : chiave)}
                         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setGiornoScelto(scelto ? null : chiave); } }}
                         className={cn(
                           "group relative flex min-h-[104px] min-w-0 cursor-pointer flex-col gap-1 p-1.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-orange-400",
-                          scelto ? "bg-orange-50 ring-2 ring-inset ring-orange-400" : passato ? "bg-slate-50/70 hover:bg-orange-50/40" : "bg-white hover:bg-orange-50/40 dark:bg-white/5",
+                          scelto ? "bg-orange-50 ring-2 ring-inset ring-orange-400" : passato ? "bg-slate-50/70 hover:bg-orange-50/40 dark:bg-white/[0.02]" : "bg-white hover:bg-orange-50/40 dark:bg-white/5",
+                          bersaglio === chiave && "bg-blue-50 ring-2 ring-inset ring-blue-500 dark:bg-blue-500/20",
                         )}>
                         <div className="flex items-center justify-between">
                           <span className={cn("flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold",
@@ -1154,7 +1052,7 @@ function CalendarioTab({
                             )}
                           </span>
                         </div>
-                        {voci.slice(0, 3).map((voce) => <VoceCompatta key={voce.id} voce={voce} onApri={onApriVoce} />)}
+                        {voci.slice(0, 3).map((voce) => <VoceCompatta key={voce.id} voce={voce} onApri={onApriVoce} trascina={trascina(voce)} />)}
                         {voci.length > 3 && (
                           <span className="rounded bg-slate-100 px-1 py-0.5 text-center text-[10px] font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400">{t("altri {n}", { n: voci.length - 3 })}</span>
                         )}
@@ -1201,6 +1099,7 @@ function CalendarioTab({
                           const eOggi = chiaveGiorno(g) === chiaveGiorno(oggi);
                           return (
                             <div key={di}
+                              {...zona(`${chiaveGiorno(g)}-${ora}`, g, ora)}
                               {...(nuovo ? {
                                 role: "button",
                                 tabIndex: 0,
@@ -1209,8 +1108,8 @@ function CalendarioTab({
                                 onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onNuovoPost(nuovo); } },
                               } : {})}
                               className={cn("group min-h-[52px] space-y-0.5 border-r p-0.5 last:border-r-0", eOggi && "bg-orange-50/30",
-                                nuovo && "cursor-pointer hover:bg-orange-50/60")}>
-                              {voci.map((voce) => <VoceCompatta key={voce.id} voce={voce} onApri={onApriVoce} />)}
+                                nuovo && "cursor-pointer hover:bg-orange-50/60", bersaglio === `${chiaveGiorno(g)}-${ora}` && "bg-blue-50 ring-2 ring-inset ring-blue-500 dark:bg-blue-500/20")}>
+                              {voci.map((voce) => <VoceCompatta key={voce.id} voce={voce} onApri={onApriVoce} trascina={trascina(voce)} />)}
                               {nuovo && (
                                 <span className="hidden h-full items-center justify-center text-[10px] font-semibold text-orange-600 group-hover:flex">
                                   <Plus className="mr-0.5 h-3 w-3" /> {t("Post")}
@@ -1234,7 +1133,7 @@ function CalendarioTab({
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-300">
                   {vista === "month" ? t("Nessun post in questo mese") : t("Nessun post in questa settimana")}
                 </p>
-                <Button size="sm" className="mt-3 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white" onClick={() => onNuovoPost(null)}>
+                <Button size="sm" className="mt-3 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => onNuovoPost(null)}>
                   <Plus className="h-3.5 w-3.5" /> {t("Crea post")}
                 </Button>
               </div>
@@ -1287,19 +1186,12 @@ function CalendarioTab({
               <Calendar className="mx-auto mb-2 h-6 w-6 text-slate-300" />
               <p className="text-sm font-medium text-slate-600 dark:text-slate-300">{t("Nessun post ancora")}</p>
               <p className="mt-1 text-xs text-slate-400">{t("Clicca un giorno del calendario o crea il primo post.")}</p>
-              <Button size="sm" className="mt-3 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white" onClick={() => onNuovoPost(null)}>
+              <Button size="sm" className="mt-3 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90" onClick={() => onNuovoPost(null)}>
                 <Plus className="h-3.5 w-3.5" /> {t("Crea post")}
               </Button>
             </div>
           ) : (
             <>
-              {vociDaSistemare.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-bold text-red-700 dark:text-red-300">{t("Da sistemare")}</p>
-                  {vociDaSistemare.slice(0, 5).map((voce) => <VoceEstesa key={voce.id} voce={voce} onApri={onApriVoce} conData />)}
-                  {vociDaSistemare.length > 5 && <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("e altri {n}: filtra «Da sistemare».", { n: vociDaSistemare.length - 5 })}</p>}
-                </div>
-              )}
               <div className="hidden space-y-2 sm:block">
                 <p className="text-sm font-bold text-slate-800 dark:text-slate-100">{t("Prossimi 14 giorni")}</p>
                 {vociProssime.length === 0
@@ -1318,7 +1210,7 @@ function CalendarioTab({
                 <div key={voce.id} className="space-y-1">
                   <VoceEstesa voce={voce} onApri={onApriVoce} conData={voce.tipo === "post" && haData(voce.post)} />
                   {voce.tipo === "post" && voce.post.reviewNote && (
-                    <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{t("Rimandato: {reviewNote}", { reviewNote: String(voce.post.reviewNote ?? "") })}</p>
+                    <p className="rounded-lg bg-orange-50 px-2.5 py-1.5 text-[11px] text-orange-800 dark:bg-orange-500/10 dark:text-orange-200">{t("Rimandato: {reviewNote}", { reviewNote: String(voce.post.reviewNote ?? "") })}</p>
                   )}
                 </div>
               ))}
@@ -1350,21 +1242,28 @@ const ETICHETTE_AZIONI: Record<AzionePost, string> = {
   elimina: "Elimina",
 };
 
+type ModuloPost = "sposta" | "programma" | "rimanda" | "elimina" | "pubblica_ora";
+
 function PostSocialDialog({
   voce,
+  stato,
+  moduloIniziale = null,
   onClose,
   puoApprovare,
   nomeUtente,
   onAzione,
 }: {
   voce: VoceCalendario | null;
+  stato: StatoPubblicazioneSocial | null;
+  /** Aperta da «Rimanda indietro»: la nota è già pronta da scrivere. */
+  moduloIniziale?: "rimanda" | null;
   onClose: () => void;
   puoApprovare: boolean;
   nomeUtente: (id?: string) => string | null;
   onAzione: (post: ScheduledPost, azione: AzionePost, dati?: DatiAzione) => Promise<boolean>;
 }) {
   const t = useT();
-  const [aperta, setAperta] = useState<"sposta" | "programma" | "rimanda" | "elimina" | null>(null);
+  const [aperta, setAperta] = useState<ModuloPost | null>(moduloIniziale);
   const [data, setData] = useState("");
   const [ora, setOra] = useState("09:00");
   const [nota, setNota] = useState("");
@@ -1379,7 +1278,7 @@ function PostSocialDialog({
   const passato = post ? !haData(post) || Date.parse(post.scheduled_at) < adesso + 60_000 : false;
   const idFacebook = post?.publishResult?.facebook?.ok ? post.publishResult.facebook.id : undefined;
 
-  const apriModulo = (modulo: "sposta" | "programma" | "rimanda" | "elimina") => {
+  const apriModulo = (modulo: ModuloPost) => {
     setAperta(modulo);
     if (modulo === "sposta" || modulo === "programma") {
       // Si parte dalla data del post se è nel futuro, altrimenti da domani alle 9.
@@ -1496,19 +1395,25 @@ function PostSocialDialog({
             <p className="max-h-48 overflow-y-auto whitespace-pre-line text-sm text-slate-700 dark:text-slate-200">{post.text || t("Post senza testo")}</p>
             {post.hashtags.length > 0 && <p className="text-xs text-orange-600">{post.hashtags.join(" ")}</p>}
 
-            {describePublishResult(post.publishResult).map((riga) => (
+            {info.problema && (() => {
+              const perche = percheNonUscito(post, stato, adesso);
+              return (
+                <div className="text-sm text-red-700 dark:text-red-300">
+                  <p>{fallite.length > 0 && <strong className="font-semibold">{elencoNomi(fallite.map(nomePiattaforma))}. </strong>}{t(perche.frase)}</p>
+                  {perche.originale && perche.originale !== perche.frase && (
+                    <details className="mt-1 text-xs text-muted-foreground"><summary className="cursor-pointer">{t("Cosa ha risposto il social")}</summary><p className="mt-1 break-words">{perche.originale}</p></details>
+                  )}
+                </div>
+              );
+            })()}
+            {describePublishResult(post.publishResult).filter((riga) => riga.tone !== "error").map((riga) => (
               <p key={riga.text} className={cn("rounded-lg px-2.5 py-1.5 text-xs",
-                riga.tone === "error" ? "bg-red-50 text-red-700 dark:bg-red-500/10 dark:text-red-300" : riga.tone === "warning" ? "bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200" : "bg-violet-50 text-violet-700")}>
+                riga.tone === "warning" ? "bg-orange-50 text-orange-800 dark:bg-orange-500/10 dark:text-orange-200" : "bg-blue-50 text-blue-700 dark:bg-blue-500/10 dark:text-blue-200")}>
                 {riga.text}
               </p>
             ))}
-            {info.stato === "in_ritardo" && (
-              <p className="rounded-lg bg-orange-50 px-2.5 py-1.5 text-xs text-orange-800">
-                {t("Doveva uscire e non è uscito. Pubblicalo adesso, spostalo o toglilo dalla programmazione.")}
-              </p>
-            )}
             {post.reviewNote && post.status === "draft" && (
-              <p className="rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">{t("Rimandato: {reviewNote}", { reviewNote: String(post.reviewNote ?? "") })}</p>
+              <p className="rounded-lg bg-orange-50 px-2.5 py-1.5 text-xs text-orange-800 dark:bg-orange-500/10 dark:text-orange-200">{t("Rimandato: {reviewNote}", { reviewNote: String(post.reviewNote ?? "") })}</p>
             )}
             <p className="text-[11px] text-slate-400">
               {[
@@ -1528,7 +1433,7 @@ function PostSocialDialog({
 
             {/* Moduli dell'azione scelta */}
             {(aperta === "sposta" || aperta === "programma") && (
-              <div className="space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/15">
+              <div className="space-y-2 border-t pt-3">
                 <div className="grid grid-cols-2 gap-2">
                   <Field label={t("Giorno")}><Input type="date" value={data} onChange={(e) => setData(e.target.value)} /></Field>
                   <Field label={t("Ora")}><Input type="time" value={ora} onChange={(e) => setOra(e.target.value)} /></Field>
@@ -1542,11 +1447,11 @@ function PostSocialDialog({
               </div>
             )}
             {aperta === "rimanda" && (
-              <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-500/30">
+              <div className="space-y-2 border-t pt-3">
                 <Textarea rows={2} value={nota} onChange={(e) => setNota(e.target.value)} className="resize-none bg-white text-sm dark:bg-white/5"
                   placeholder={t("Cosa va cambiato? Es.: metti la foto del cantiere")} />
                 <div className="flex gap-2">
-                  <Button size="sm" className="flex-1 bg-amber-600 text-white hover:bg-amber-700" disabled={inCorso}
+                  <Button size="sm" className="flex-1" disabled={inCorso}
                     onClick={() => void esegui("rimanda", { nota })}>
                     {t("Rimanda in bozza")}
                   </Button>
@@ -1554,8 +1459,17 @@ function PostSocialDialog({
                 </div>
               </div>
             )}
+            {aperta === "pubblica_ora" && (
+              <div className="space-y-2 border-t pt-3">
+                <p className="text-sm">{t("Esce subito su {dove} e lo vedono tutti. Una volta uscito non si può richiamare da qui.", { dove: elencoNomi(post.platforms.map(nomePiattaforma)) })}</p>
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1" disabled={inCorso} onClick={() => void esegui("pubblica_ora")}>{inCorso && <Loader2 aria-hidden="true" className="animate-spin" />}{t("Sì, pubblica adesso")}</Button>
+                  <Button size="sm" variant="outline" onClick={() => setAperta(null)}>{t("Annulla")}</Button>
+                </div>
+              </div>
+            )}
             {aperta === "elimina" && (
-              <div className="space-y-2 rounded-xl border border-red-200 bg-red-50/60 p-3 dark:border-red-500/30">
+              <div className="space-y-2 border-t pt-3">
                 <p className="text-sm text-red-800">
                   {t("Eliminare il post?")}
                   {(post.status === "published") && ` ${t("Resta su Facebook e Instagram: da qui si toglie solo dal calendario.")}`}
@@ -1572,19 +1486,16 @@ function PostSocialDialog({
             {aperta === null && azioni.length > 0 && (
               <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-white/10">
                 {azioni.map((azione) => {
-                  const modulo = azione === "sposta" || azione === "programma" || azione === "rimanda" || azione === "elimina";
+                  const modulo = azione === "sposta" || azione === "programma" || azione === "rimanda" || azione === "elimina" || azione === "pubblica_ora";
                   return (
                     <Button key={azione} size="sm" disabled={inCorso}
                       variant={azione === principale ? "default" : "outline"}
                       onClick={() => (modulo ? apriModulo(azione) : void esegui(azione))}
                       className={cn(
-                        azione === principale && (azione === "approva" || azione === "pubblica_ora"
-                          ? "bg-emerald-600 text-white hover:bg-emerald-700"
-                          : "bg-orange-500 text-white hover:bg-orange-600"),
                         azione === "elimina" && "border-red-200 text-red-600 hover:bg-red-50 dark:border-red-500/30",
                       )}>
                       {inCorso && azione === principale ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                      {etichettaAzione(azione)}
+                      {t(etichettaAzione(azione))}
                     </Button>
                   );
                 })}
@@ -1646,24 +1557,16 @@ function PassoComposer({
   children: React.ReactNode;
 }) {
   return (
-    // Telefono: numero e titolo piccoli su una riga, senza sottotitolo; margini stretti.
-    <Card className="overflow-hidden max-sm:rounded-lg">
-      <CardHeader className="pb-3 max-sm:p-3 max-sm:pb-2">
-        <div className="flex flex-wrap items-start justify-between gap-2 max-sm:items-center">
-          <div className="flex items-center gap-2.5 max-sm:gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-500 text-xs font-bold text-white max-sm:h-5 max-sm:w-5 max-sm:text-[11px]">
-              {numero}
-            </span>
-            <div>
-              <CardTitle className="text-base max-sm:text-sm">{titolo}</CardTitle>
-              {descrizione && <CardDescription className="text-[11px] max-sm:hidden">{descrizione}</CardDescription>}
-            </div>
-          </div>
-          {azione}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3 max-sm:p-3 max-sm:pt-0">{children}</CardContent>
-    </Card>
+    <section aria-label={titolo} className="space-y-3 rounded-xl border bg-card p-3 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 text-sm font-semibold">
+          <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-bold tabular-nums">{numero}</span>
+          {titolo}{descrizione && <span className="font-normal text-muted-foreground max-sm:hidden">{descrizione}</span>}
+        </h2>
+        {azione}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -1720,6 +1623,7 @@ function ContentStudioTab({
   companyId,
   nomeAzienda,
   settoreAzienda,
+  logoAzienda,
   stato,
   verificaNonRiuscita = false,
   puoApprovare = false,
@@ -1730,10 +1634,12 @@ function ContentStudioTab({
   onFineModifica,
   onMediaStored,
   onGoToSettings,
+  onRicomincia,
 }: {
   companyId?: string;
   nomeAzienda?: string;
   settoreAzienda?: string;
+  logoAzienda?: string | null;
   stato: StatoPubblicazioneSocial | null;
   verificaNonRiuscita?: boolean;
   puoApprovare?: boolean;
@@ -1746,9 +1652,25 @@ function ContentStudioTab({
   onFineModifica?: (salvato: boolean) => void;
   onMediaStored?: (media: MediaItem) => MediaItem | void | Promise<MediaItem | void | unknown>;
   onGoToSettings: () => void;
+  /** Butta la bozza ripresa e riparte dal foglio bianco (o dal post com'era). */
+  onRicomincia: () => void;
 }) {
   const tr = useT();
-  const [avvio] = useState(() => valoriIniziali(iniziale));
+  // Una bozza per il post nuovo, una per ogni post in modifica o copiato: non si pestano.
+  const idBozza = iniziale?.post ? `${iniziale.modo}-${iniziale.post.id}` : undefined;
+  const [ripresa] = useState(() => leggiBozza(companyId, idBozza));
+  const [avvio] = useState(() => {
+    const base = valoriIniziali(iniziale);
+    if (!ripresa) return base;
+    return {
+      ...base, contentTypeId: ripresa.tipo, piattaforme: iniziale?.piattaforme ?? ripresa.piattaforme, argomento: ripresa.argomento, testo: ripresa.testo as string | null,
+      perPiattaforma: ripresa.perPiattaforma, hashtags: ripresa.hashtags, primoCommento: ripresa.primoCommento, mediaUrl: ripresa.mediaUrl, extraMedia: ripresa.extraMedia,
+      targetPageIds: { ...ripresa.destinazioni, ...iniziale?.destinazioni },
+      // Il giorno appena toccato nel calendario vince su quello della bozza.
+      ...(iniziale?.data ? {} : { publishNow: ripresa.subito, data: ripresa.data, ora: ripresa.ora }),
+      opzioniAperte: ripresa.tipo !== "post" || !!ripresa.perPiattaforma || !!ripresa.primoCommento || !!ripresa.argomento,
+    };
+  });
   const [inModifica, setInModifica] = useState<ScheduledPost | null>(avvio.inModifica);
 
   // ── Opzioni avanzate: formato e argomento ──────────────────────────────────
@@ -1788,54 +1710,11 @@ function ContentStudioTab({
   };
 
   // ── 2 · Cosa: testo ──────────────────────────────────────────────────────
-  // Autosave su localStorage ogni 30s + restore al mount (recupera il testo se
-  // la scheda si chiude a metà).
-  const AUTOSAVE_KEY = "social-composer-autosave-v1";
-  const [postText, setPostText] = useState(() => {
-    if (avvio.testo !== null) return avvio.testo;
-    try {
-      const raw = typeof window !== "undefined" ? window.localStorage.getItem(AUTOSAVE_KEY) : null;
-      if (!raw) return "";
-      const parsed = JSON.parse(raw) as { postText?: string; savedAt?: string };
-      // Se è recente (<24h), restore. Altrimenti scarta.
-      if (parsed.postText && parsed.savedAt && Date.now() - new Date(parsed.savedAt).getTime() < 86_400_000) {
-        return parsed.postText;
-      }
-    } catch {
-      /* corrupted localStorage, fall back to empty */
-    }
-    return "";
-  });
+  const [postText, setPostText] = useState(avvio.testo ?? "");
   const [copyVariants, setCopyVariants] = useState<string[]>([]);
   const [hashtags, setHashtags] = useState<string[]>(avvio.hashtags);
   const [hashtagInput, setHashtagInput] = useState("");
   const [firstComment, setFirstComment] = useState(avvio.primoCommento);
-
-  // Autosave debouncato a 30s: scrive solo se c'è del testo, altrimenti pulisce.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const timer = window.setTimeout(() => {
-      try {
-        if (postText.trim().length > 0) {
-          window.localStorage.setItem(
-            AUTOSAVE_KEY,
-            JSON.stringify({ postText, hashtags, firstComment, savedAt: new Date().toISOString() }),
-          );
-        } else {
-          window.localStorage.removeItem(AUTOSAVE_KEY);
-        }
-      } catch {
-        /* quota exceeded — silently ignore */
-      }
-    }, 30_000);
-    return () => window.clearTimeout(timer);
-  }, [postText, hashtags, firstComment]);
-
-  // Su salvataggio esplicito (Pubblica/Bozza), pulisce l'autosave.
-  const clearAutosave = useCallback(() => {
-    if (typeof window === "undefined") return;
-    try { window.localStorage.removeItem(AUTOSAVE_KEY); } catch { /* noop */ }
-  }, []);
 
   // ── Testo diverso per piattaforma (opzioni avanzate) ─────────────────────
   const [crossPlatformMode, setCrossPlatformMode] = useState(avvio.perPiattaforma !== null);
@@ -1876,6 +1755,9 @@ function ContentStudioTab({
 
   // ── Anteprima ────────────────────────────────────────────────────────────
   const [previewPlatform, setPreviewPlatform] = useState<string>("facebook");
+  const telefono = useIsMobile();
+  const stretto = useIsMobile(1280);
+  const [anteprimaAperta, setAnteprimaAperta] = useState(!telefono);
 
   const { generateCopy, generateImage, isGeneratingCopy, isGeneratingImage } = useAdsAi(companyId);
   const qc = useQueryClient();
@@ -1979,6 +1861,42 @@ function ContentStudioTab({
     window.dispatchEvent(new CustomEvent("silvio:open-chat", { detail: { draft } }));
   };
 
+  // ── Bozza che non si perde: tutto il post, a ogni modifica, nel browser ──
+  const bozzaViva = useRef<{ prima: string; ora: BozzaLocale } | null>(null);
+  const bozzaChiusa = useRef(false);
+  const daConservare: BozzaLocale = {
+    tipo: contentTypeId, piattaforme: manualPlatforms, argomento: activePillarId, testo: postText, perPiattaforma: crossPlatformMode ? platformTexts : null,
+    hashtags, primoCommento: firstComment, mediaUrl: mediaUrl ?? getSocialMediaPreviewUrl(selectedLibraryMedia) ?? null, extraMedia, destinazioni: targetPageIds,
+    subito: publishNow, data: scheduledDate, ora: scheduledTime,
+  };
+  const improntaBozza = JSON.stringify(daConservare);
+  const conserva = useCallback(() => {
+    const b = bozzaViva.current;
+    // Aperto e mai toccato: non è una bozza.
+    if (b && !bozzaChiusa.current && JSON.stringify(b.ora) !== b.prima) salvaBozzaLocale(companyId, b.ora, idBozza);
+  }, [companyId, idBozza]);
+  useEffect(() => {
+    const ora = JSON.parse(improntaBozza) as BozzaLocale;
+    bozzaViva.current = { prima: bozzaViva.current?.prima ?? improntaBozza, ora };
+    const timer = window.setTimeout(conserva, 600);
+    return () => window.clearTimeout(timer);
+  }, [improntaBozza, conserva]);
+  // Chi cambia pagina o chiude la scheda subito dopo l'ultima parola non perde quella parola.
+  useEffect(() => {
+    window.addEventListener("pagehide", conserva);
+    return () => { window.removeEventListener("pagehide", conserva); conserva(); };
+  }, [conserva]);
+
+  const [sceltaFoto, setSceltaFoto] = useState(false);
+  const usaFotoAzienda = async (file: File) => {
+    if (!companyId) return;
+    const caricata = await uploadSocialMediaFile(companyId, await fotoPerSocial(file));
+    if (isCarouselType) { setExtraMedia((prima) => [...prima, caricata].slice(0, 10)); return; }
+    setMediaUrl(null);
+    setSelectedLibraryMedia(null);
+    setExtraMedia([caricata]);
+  };
+
   const maxHashtag = selectedPlatforms.length > 0
     ? Math.min(...selectedPlatforms.map((id) => PLATFORMS.find((p) => p.id === id)?.hashtagsMax ?? 30))
     : 30;
@@ -2018,8 +1936,8 @@ function ContentStudioTab({
       ? [{ url: activeMediaUrl, type: contentTypeId === "reel" || contentTypeId === "video" ? "video" : "image" }]
       : [];
     const all = [...main, ...extraMedia];
-    return isCarouselType ? all : all.slice(0, 1);
-  }, [activeMediaUrl, contentTypeId, extraMedia, isCarouselType]);
+    return contentTypeId === "carosello" ? all : all.slice(0, 1);
+  }, [activeMediaUrl, contentTypeId, extraMedia]);
   // Le pagine tra cui scegliere sono solo quelle che possono pubblicare.
   const metaAccounts = useMemo(() => ({
     facebook: metaAccountsFor(pronte, "facebook"),
@@ -2104,7 +2022,8 @@ function ContentStudioTab({
     setActivePillarId(null);
     setTentato(false);
     setInModifica(null);
-    clearAutosave(); // evita che la bozza autosalvata risorga al mount successivo
+    bozzaChiusa.current = true; // salvato: la copia nel browser non deve tornare fuori
+    togliBozza(companyId, idBozza);
   };
 
   // Aperto dal calendario (giorno, modifica, copia): finito il lavoro si torna lì.
@@ -2286,24 +2205,32 @@ function ContentStudioTab({
     draftValidation.connectedSelectedPlatforms.map((id) => PLATFORMS.find((p) => p.id === id)?.name ?? id),
   );
 
+  const anteprima = <>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex items-center gap-1.5 text-sm font-semibold"><Eye aria-hidden="true" className="h-4 w-4" />{tr("Come si vedrà")}</h2>
+      {selectedPlatforms.length > 1 && <VisteElenco valore={piattaformaAnteprima} label={tr("Anteprima per canale")} onCambia={setPreviewPlatform}
+        viste={selectedPlatforms.map((id) => ({ id, nome: nomePiattaforma(id) }))} />}
+    </div>
+    <div className="mx-auto max-w-sm">
+      <AnteprimaPost canale={currentPlatform.id} nome={nomeAnteprima} logo={logoAzienda} formato={contentTypeId}
+        quando={publishNow ? tr("Adesso") : scheduledDate && scheduledTime ? new Date(`${scheduledDate}T${scheduledTime}`).toLocaleString(intlCampo(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : tr("Data da scegliere")}
+        testo={crossPlatformMode ? platformTexts[currentPlatform.id] ?? postText : postText} hashtags={contentType.hashtagsAllowed ? hashtags : []} media={postMedia} />
+    </div>
+  </>;
+
   return (
-    <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
+    <div className="grid items-start gap-3 xl:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-w-0 space-y-4">
 
-        {inModifica && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900 dark:bg-blue-500/10">
-            <span>
-              <strong className="font-semibold">{tr("Stai modificando un post")}</strong>
-              {haData(inModifica)
-                ? tr(" del {valore}", { valore: new Date(inModifica.scheduled_at).toLocaleString(intlCampo(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })
-                : ""}
-              {tr(": salvando si aggiorna quello, non se ne crea uno nuovo.")}
-            </span>
-            <Button size="sm" variant="outline" className="h-7 border-blue-200 bg-white text-xs text-blue-800 hover:bg-blue-100 dark:bg-white/5"
-              onClick={() => chiudiLavoro(false)}>
-              {tr("Annulla modifica")}
-            </Button>
-          </div>
+        {(inModifica || ripresa) && (
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm">
+            <Info aria-hidden="true" className="h-4 w-4 shrink-0 text-blue-700 dark:text-blue-300" />
+            {inModifica && <span>{haData(inModifica)
+              ? tr("Stai modificando il post del {quando}.", { quando: new Date(inModifica.scheduled_at).toLocaleString(intlCampo(), { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) })
+              : tr("Stai modificando una bozza.")}</span>}
+            {ripresa && <span>{inModifica ? tr("Abbiamo ripreso le modifiche che non avevi salvato.") : tr("Abbiamo ripreso il post che stavi scrivendo.")}</span>}
+            {ripresa && <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => { bozzaChiusa.current = true; togliBozza(companyId, idBozza); onRicomincia(); }}>{tr("Ricomincia da capo")}</Button>}
+          </p>
         )}
 
         {/* ── 1 · DOVE ─────────────────────────────────────────────────── */}
@@ -2321,13 +2248,13 @@ function ContentStudioTab({
                   className={cn(
                     "flex items-center gap-2 rounded-xl border-2 px-3 py-2 text-sm font-semibold transition",
                     "tap-compact max-sm:gap-1.5 max-sm:rounded-lg max-sm:px-2 max-sm:py-1.5 max-sm:text-[13px]",
-                    isSelected ? `border-transparent text-white bg-gradient-to-r ${p.gradient}` : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300",
+                    isSelected ? "border-orange-600 bg-orange-50 text-foreground dark:bg-orange-500/10" : "border-border bg-card text-muted-foreground hover:border-slate-400",
                   )}
                 >
-                  <span className={cn("flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold", isSelected ? "bg-white/20" : cn(p.color, "text-white"))}>{p.icon}</span>
+                  <span className={cn("flex h-5 w-5 items-center justify-center rounded text-[9px] font-bold text-white", p.color)}>{p.icon}</span>
                   {p.name}
                   {etichetta && (
-                    <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium max-md:text-[11px]", isSelected ? "bg-white/20" : "bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400")}>
+                    <span className={cn("rounded-full px-1.5 py-0.5 text-[9px] font-medium max-md:text-[11px]", "bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300")}>
                       {etichetta}
                     </span>
                   )}
@@ -2375,17 +2302,17 @@ function ContentStudioTab({
           )}
 
           {motiviScelte.length > 0 && (
-            <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+            <div className="space-y-1.5">
               {motiviScelte.map((riga) => (
-                <p key={`${riga.nome ?? ""}-${riga.testo}`} className="flex items-start gap-2 text-[11px] text-amber-800 dark:text-amber-200">
-                  <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                <p key={`${riga.nome ?? ""}-${riga.testo}`} className="flex items-start gap-2 text-xs text-orange-800 dark:text-orange-200">
+                  <Info aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   <span>{riga.nome && <strong className="font-semibold">{riga.nome}.</strong>} {riga.testo}</span>
                 </p>
               ))}
               {motiviScelte.some((riga) => riga.ricollega) && (
                 <Button size="sm" variant="outline" onClick={onGoToSettings}
-                  className="h-7 gap-1.5 border-amber-300 bg-white text-[11px] text-amber-800 hover:bg-amber-100 max-sm:hidden dark:border-amber-500/40 dark:bg-white/5 dark:text-amber-200">
-                  <Settings className="h-3 w-3" /> {tr("Ricollega Meta")}
+                  className="h-8 gap-1.5 text-xs">
+                  <Settings className="h-3 w-3" /> {tr("Ricollega")}
                 </Button>
               )}
             </div>
@@ -2405,7 +2332,7 @@ function ContentStudioTab({
           }
         >
           {aiAperta && (
-            <div className="space-y-3 rounded-xl border border-orange-200 bg-orange-50/50 p-3">
+            <div className="space-y-3 rounded-lg bg-muted/50 p-3">
               <Field label={tr("Di cosa parla il post?")}>
                 <Textarea value={brief} onChange={(e) => setBrief(e.target.value)} className="min-h-16 resize-none bg-white dark:bg-white/5"
                   placeholder={tr("Es.: finestre in PVC posate in 30 giorni, sopralluogo gratuito, garanzia 10 anni")} />
@@ -2422,7 +2349,7 @@ function ContentStudioTab({
                   </Field>
                 </div>
                 <Button size="sm" onClick={() => void onGeneratePost()} disabled={!brief.trim() || isGeneratingCopy}
-                  className="h-9 gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600">
+                  className="h-9 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90">
                   {isGeneratingCopy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                   {tr("Scrivi il testo")}
                 </Button>
@@ -2509,7 +2436,7 @@ function ContentStudioTab({
                     const over = charCount > platform.maxChars;
                     const close = charCount > platform.maxChars * 0.9 && !over;
                     return (
-                      <span key={id} className={cn("tabular-nums", over ? "font-semibold text-red-600" : close ? "font-semibold text-amber-600" : "text-slate-400")}>
+                      <span key={id} className={cn("tabular-nums", over ? "font-semibold text-red-600" : close ? "font-semibold text-orange-600" : "text-slate-400")}>
                         {platform.name} {charCount}/{platform.maxChars.toLocaleString(intlCampo())}
                       </span>
                     );
@@ -2579,7 +2506,7 @@ function ContentStudioTab({
                 )}
               </div>
             ) : isGeneratingImage ? (
-              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-amber-200 bg-amber-50 p-8 text-sm text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+              <div className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-orange-200 bg-orange-50 p-8 text-sm text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300">
                 <Loader2 className="h-5 w-5 animate-spin" /> {tr("Sto creando la foto…")}
               </div>
             ) : isVideoType ? (
@@ -2592,7 +2519,7 @@ function ContentStudioTab({
                   onUploaded={(items) => setExtraMedia(items.slice(0, 1))}
                 />
               ) : null
-            ) : (
+            ) : extraMedia.length > 0 && !isCarouselType ? null : (
               <AdMediaUploader
                 companyId={companyId}
                 hint={tr("{formatiFoto}, fino a 10 MB", { formatiFoto: String(elencoNomi(formatiFoto) ?? "") })}
@@ -2646,13 +2573,19 @@ function ContentStudioTab({
                 onUploaded={(items) => setExtraMedia((prev) => [...prev, ...items])}
               />
             )}
+            {!isVideoType && companyId && (
+              <Button type="button" size="sm" variant="outline" className="h-9 gap-1.5" onClick={() => setSceltaFoto(true)}>
+                <Library aria-hidden="true" className="h-4 w-4" />{tr("Prendi da cantieri e render")}
+              </Button>
+            )}
+            <SceltaFotoAzienda aperta={sceltaFoto} onChiudi={() => setSceltaFoto(false)} companyId={companyId} onScegli={usaFotoAzienda} />
             {testoFormati && <p className="text-[10px] text-slate-400 max-md:text-[11px]">{testoFormati}</p>}
           </div>
 
           {/* Opzioni avanzate, chiuse: formato, argomento, testo per piattaforma, primo commento */}
-          <div className="rounded-xl border border-slate-200 dark:border-white/15">
+          <div className="border-t pt-1">
             <button type="button" onClick={() => setOpzioniAperte((v) => !v)} aria-expanded={opzioniAperte}
-              className="flex w-full flex-wrap items-center gap-2 px-3 py-2.5 text-left">
+              className="flex min-h-9 w-full flex-wrap items-center gap-2 text-left">
               <ChevronDown className={cn("h-4 w-4 text-slate-400 transition-transform", opzioniAperte ? "rotate-180" : "")} />
               <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{tr("Opzioni avanzate")}</span>
               {!opzioniAperte && (
@@ -2662,7 +2595,7 @@ function ContentStudioTab({
               )}
             </button>
             {opzioniAperte && (
-              <div className="space-y-4 border-t border-slate-100 px-3 py-3 dark:border-white/10">
+              <div className="space-y-4 pb-1 pt-2">
                 {/* Formato */}
                 <div className="space-y-2">
                   <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{tr("Formato")}</p>
@@ -2742,17 +2675,26 @@ function ContentStudioTab({
           </div>
         </PassoComposer>
 
+        {stretto && (
+          <div className="rounded-xl border bg-card p-3 sm:p-4">
+            <button type="button" aria-expanded={anteprimaAperta} onClick={() => setAnteprimaAperta((v) => !v)} className="flex min-h-9 w-full items-center gap-2 text-left text-sm font-semibold">
+              <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform", anteprimaAperta && "rotate-180")} />{anteprimaAperta ? tr("Nascondi l'anteprima") : tr("Guarda come si vedrà")}
+            </button>
+            {anteprimaAperta && <div className="space-y-2 pt-2">{anteprima}</div>}
+          </div>
+        )}
+
         {/* ── 3 · QUANDO ───────────────────────────────────────────────── */}
         <PassoComposer numero={3} titolo={tr("Quando")}>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => { setPublishNow(true); setScheduleError(null); }} aria-pressed={publishNow}
               className={cn("flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-[13px] font-semibold transition sm:gap-2 sm:px-3 sm:text-sm",
-                publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
+                publishNow ? "border-orange-600 bg-orange-50 text-foreground dark:bg-orange-500/10" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               <Send className="h-4 w-4" /> {tr("Pubblica ora")}
             </button>
             <button type="button" onClick={() => { setPublishNow(false); setScheduleError(null); }} aria-pressed={!publishNow}
               className={cn("flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 px-2 py-2.5 text-[13px] font-semibold transition sm:gap-2 sm:px-3 sm:text-sm",
-                !publishNow ? "border-emerald-400 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
+                !publishNow ? "border-orange-600 bg-orange-50 text-foreground dark:bg-orange-500/10" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-white/15 dark:bg-white/5 dark:text-slate-300")}>
               <Clock className="h-4 w-4" /> {tr("Programma")}
             </button>
           </div>
@@ -2780,7 +2722,7 @@ function ContentStudioTab({
                     {suggestedTime && scheduledTime !== suggestedTime && (
                       <button type="button" onClick={() => { setScheduledTime(suggestedTime); setScheduleError(null); }}
                         title={tr("Orario consigliato per {name}", { name: String(PLATFORMS.find((p) => p.id === selectedPlatforms[0])?.name ?? "") })}
-                        className="flex shrink-0 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300">
+                        className="flex shrink-0 items-center gap-1 rounded-lg border px-2 text-xs font-medium text-muted-foreground hover:bg-muted">
                         <Zap className="h-3 w-3" />{suggestedTime}
                       </button>
                     )}
@@ -2799,17 +2741,17 @@ function ContentStudioTab({
             </div>
           )}
 
-          {scheduleError && <p id={scheduleErrorId} role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10">{scheduleError}</p>}
+          {scheduleError && <p id={scheduleErrorId} role="alert" className="text-sm text-red-700 dark:text-red-300">{scheduleError}</p>}
           {(mostraErrori || draftValidation.warnings.length > 0) && (
             <div className="space-y-1.5">
               {mostraErrori && draftValidation.errors.slice(0, 3).map((error) => (
-                <div key={error} className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[11px] text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+                <div key={error} className="flex items-start gap-2 text-sm text-red-700 dark:text-red-300">
                   <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{error}</span>
                 </div>
               ))}
               {draftValidation.warnings.slice(0, 2).map((warning) => (
-                <div key={warning} className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+                <div key={warning} className="flex items-start gap-2 text-xs text-orange-800 dark:text-orange-200">
                   <Info className="mt-0.5 h-3 w-3 shrink-0" />
                   <span>{warning}</span>
                 </div>
@@ -2819,11 +2761,11 @@ function ContentStudioTab({
 
           {soloRevisione ? (
             <div className="space-y-2">
-              <p className="text-[11px] text-amber-800 dark:text-amber-200">
+              <p className="text-[11px] text-orange-800 dark:text-orange-200">
                 {tr("Il post è da approvare: salvando le modifiche resta in attesa del titolare o di un amministratore.")}
               </p>
               <Button onClick={() => void salvaBozza("review")} disabled={isSubmitting}
-                className="w-full bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600">
+                className="w-full bg-primary text-primary-foreground hover:bg-primary/90">
                 {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Pencil className="mr-2 h-4 w-4" />}
                 {tr("Salva le modifiche")}
               </Button>
@@ -2832,9 +2774,7 @@ function ContentStudioTab({
           {/* Telefono: i due pulsanti affiancati, «Pubblica/Programma» prende lo spazio che resta. */}
           <div className="flex flex-col gap-2 sm:flex-row max-sm:flex-row">
             <Button onClick={() => void onSchedulePost()} disabled={isSubmitting || nessunaPronta || !SOCIAL_LIVE_PUBLISHING_ENABLED}
-              className={cn("flex-1 text-white shadow-sm max-sm:min-w-0 max-sm:px-3 max-sm:text-[13px]",
-                publishNow ? "bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600"
-                  : "bg-gradient-to-r from-orange-500 to-eic-amber-strong hover:from-orange-600 hover:to-amber-600")}>
+              className="flex-1 max-sm:min-w-0 max-sm:px-3 max-sm:text-[13px]">
               {!SOCIAL_LIVE_PUBLISHING_ENABLED
                 ? <><Send className="mr-2 h-4 w-4" />{tr("Publisher live non attivo")}</>
                 : isSubmitting
@@ -2850,13 +2790,13 @@ function ContentStudioTab({
             </Button>
           </div>
           {nessunaPronta && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-300">
+            <p className="text-[11px] text-orange-700 dark:text-orange-300">
               {tr("Per ora puoi solo salvare la bozza.")}
             </p>
           )}
           {!publishNow && (
             <button type="button" onClick={() => void salvaBozza("review")} disabled={isSubmitting}
-              className="w-full rounded-xl border border-dashed border-amber-300 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-50 disabled:opacity-40 dark:border-amber-500/40 dark:text-amber-300">
+              className="w-full rounded-lg py-2 text-xs font-semibold text-blue-700 hover:underline disabled:opacity-40 dark:text-blue-300">
               {tr("Manda in approvazione prima di pubblicare")}
             </button>
           )}
@@ -2864,100 +2804,7 @@ function ContentStudioTab({
         </PassoComposer>
       </div>
 
-      {/* ── ANTEPRIMA ──────────────────────────────────────────────────── */}
-      {/* Telefono: niente anteprima in fondo alla pagina, il post si vede già mentre lo scrivi. */}
-      <div className="min-w-0 max-sm:hidden">
-        <Card className="overflow-hidden xl:sticky xl:top-4">
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Eye className="h-4 w-4 text-slate-500 dark:text-slate-400" /> {tr("Anteprima")}
-              </CardTitle>
-              <div className="flex flex-wrap items-center gap-1">
-                {selectedPlatforms.map((id) => {
-                  const p = PLATFORMS.find((pl) => pl.id === id);
-                  if (!p) return null;
-                  return (
-                    <button key={id} type="button" onClick={() => setPreviewPlatform(id)}
-                      className={cn("rounded-lg px-2 py-1 text-[10px] font-bold transition",
-                        piattaformaAnteprima === id ? `text-white bg-gradient-to-r ${p.gradient}` : "text-slate-500 hover:bg-slate-100 dark:text-slate-400")}>
-                      {p.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="flex justify-center">
-              <div className={cn("relative max-w-full overflow-hidden rounded-2xl border shadow-sm", currentPlatform.borderColor)}
-                style={{ width: contentType.previewW * 2, height: contentType.previewH * 2 }}>
-                {(isStory || contentTypeId === "reel") ? (
-                  <>
-                    {activeMediaUrl ? (
-                      <img loading="lazy" src={activeMediaUrl} alt={tr("Anteprima")} className="h-full w-full object-cover" />
-                    ) : selectedLibraryMedia ? (
-                      <div className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", selectedLibraryMedia.gradient)}>
-                        <Smartphone className="h-10 w-10 text-white/70" />
-                      </div>
-                    ) : (
-                      <div className={cn("flex h-full w-full items-center justify-center bg-gradient-to-br", currentPlatform.gradient, "opacity-20")}>
-                        <Smartphone className="h-10 w-10 text-slate-400" />
-                      </div>
-                    )}
-                    <div className="absolute inset-0 flex flex-col justify-between p-3">
-                      <div className="flex items-center gap-1.5">
-                        <div className={cn("h-1 flex-1 rounded-full opacity-60 bg-gradient-to-r", currentPlatform.gradient)} />
-                        <div className="h-1 flex-1 rounded-full bg-white/30" />
-                        <div className="h-1 flex-1 rounded-full bg-white/30" />
-                      </div>
-                      <div className="space-y-1">
-                        <p className="truncate text-[10px] font-semibold text-white drop-shadow">{nomeAnteprima}</p>
-                        {postText && (
-                          <div className="rounded-xl bg-black/50 p-2">
-                            <p className="text-[10px] font-semibold leading-tight text-white">{postText.slice(0, 80)}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className={cn("flex items-center gap-2 p-2", currentPlatform.bgLight)}>
-                      <div className={cn("flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br text-[9px] font-bold uppercase text-white", currentPlatform.gradient)}>
-                        {nomeAnteprima.trim().charAt(0) || "A"}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-[10px] font-semibold text-slate-900 dark:text-slate-100">{nomeAnteprima}</p>
-                        <p className="text-[8px] text-slate-400">
-                          {publishNow ? tr("Adesso") : scheduledDate ? new Date(`${scheduledDate}T${scheduledTime}`).toLocaleString(intlCampo(), { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : "—"}
-                        </p>
-                      </div>
-                    </div>
-                    {activeMediaUrl ? (
-                      <img loading="lazy" src={activeMediaUrl} alt={tr("Foto del post")} className="w-full object-cover" style={{ height: contentType.previewH }} />
-                    ) : selectedLibraryMedia ? (
-                      <div className={cn("flex items-center justify-center bg-gradient-to-br", selectedLibraryMedia.gradient)} style={{ height: contentType.previewH }}>
-                        <ImageIcon className="h-6 w-6 text-white/70" />
-                      </div>
-                    ) : (
-                      <div className={cn("flex items-center justify-center border-y", currentPlatform.bgLight)} style={{ height: contentType.previewH }}>
-                        <ImageIcon className={cn("h-6 w-6 opacity-30", currentPlatform.textColor)} />
-                      </div>
-                    )}
-                    <div className="p-2">
-                      <p className="text-[10px] leading-relaxed text-slate-800 dark:text-slate-100">
-                        {postText ? postText.slice(0, 100) + (postText.length > 100 ? "…" : "") : <span className="italic text-slate-400">{tr("Il testo del post…")}</span>}
-                      </p>
-                      {hashtags.length > 0 && <p className={cn("mt-1 text-[9px] font-medium", currentPlatform.textColor)}>{hashtags.slice(0, 4).join(" ")}</p>}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {!stretto && <aside aria-label={tr("Anteprima")} className="min-w-0"><div className="space-y-2 rounded-xl border bg-card p-3 xl:sticky xl:top-4">{anteprima}</div></aside>}
     </div>
   );
 }
@@ -3002,9 +2849,9 @@ function GalleriaTab({
   return (
     <div className="space-y-5">
       {demoMode && (
-        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
-          <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
+        <Alert className="border-orange-200 bg-orange-50 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <Info className="h-4 w-4 text-orange-600" />
+          <AlertDescription className="text-xs text-orange-800 dark:text-orange-200">
             {tr("Galleria demo: sono contenuti di esempio della Demo Azienda. Usali in un post o carica i tuoi da «Crea post».")}
           </AlertDescription>
         </Alert>
@@ -3014,11 +2861,11 @@ function GalleriaTab({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{tr("Galleria contenuti")}</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">{tr("{n} file · {aiGenCount} AI-generati · {totalUsed} utilizzi totali", { n: mediaItems.length, aiGenCount: String(aiGenCount ?? ""), totalUsed: String(totalUsed ?? "") })}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{tr("{n} file · {aiGenCount} creati con l'AI · usati {totalUsed} volte", { n: mediaItems.length, aiGenCount: String(aiGenCount ?? ""), totalUsed: String(totalUsed ?? "") })}</p>
         </div>
-        <Button size="sm" className="gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white shadow-sm"
+        <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
           onClick={onUploadRequested}>
-          <Upload className="h-3.5 w-3.5" /> {tr("Carica media")}
+          <Upload className="h-3.5 w-3.5" /> {tr("Carica una foto")}
         </Button>
       </div>
 
@@ -3030,7 +2877,7 @@ function GalleriaTab({
             { id: "all",   label: tr("Tutti")    },
             { id: "image", label: tr("Immagini") },
             { id: "video", label: tr("Video")    },
-            { id: "story", label: tr("Story")    },
+            { id: "story", label: tr("Storie")   },
           ] as const).map(({ id, label }) => (
             <button key={id} type="button" onClick={() => setTypeFilter(id)}
               className={cn("rounded-lg px-3 py-1 text-xs font-semibold transition",
@@ -3072,7 +2919,7 @@ function GalleriaTab({
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filtered.map((item) => (
-            <div key={item.id} className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm transition-shadow hover:shadow-md dark:border-white/10 dark:bg-white/5">
+            <div key={item.id} className="group relative overflow-hidden rounded-xl border border-slate-100 bg-white dark:border-white/10 dark:bg-white/5">
               {/* Thumbnail */}
               <div className={cn("relative flex items-center justify-center bg-gradient-to-br", item.gradient,
                 item.format === "9:16" ? "h-48" : item.format === "16:9" ? "h-28" : item.format === "4:5" ? "h-40" : "h-36"
@@ -3113,22 +2960,6 @@ function GalleriaTab({
                     </span>
                   )}
                 </div>
-
-                {/* Hover overlay actions */}
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 opacity-0 transition-opacity group-hover:opacity-100">
-                  <button type="button" onClick={() => onUseInPost(item)}
-                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-orange-50 dark:bg-white/5 dark:text-slate-100">
-                    <Edit3 className="h-3.5 w-3.5 text-orange-600" /> {tr("Usa in Post")}
-                  </button>
-                  <button type="button" onClick={() => onUseInAds(item)}
-                    className="flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-slate-800 shadow-lg hover:bg-blue-50 dark:bg-white/5 dark:text-slate-100">
-                    <TrendingUp className="h-3.5 w-3.5 text-blue-600" /> {tr("Usa in Ads")}
-                  </button>
-                  <button type="button" onClick={() => toast.info(tr("Download — funzione disponibile con account collegato"))}
-                    className="flex items-center gap-1 text-[11px] font-semibold text-white/80 hover:text-white">
-                    <Download className="h-3 w-3" /> {tr("Scarica")}
-                  </button>
-                </div>
               </div>
 
               {/* Info */}
@@ -3147,6 +2978,10 @@ function GalleriaTab({
                     <span>{item.fileSize}</span>
                   </div>
                 </div>
+                <div className="mt-2 flex gap-1.5">
+                  <Button size="sm" variant="outline" className="h-8 flex-1 px-2 text-xs" onClick={() => onUseInPost(item)}>{tr("Usa in un post")}</Button>
+                  <Button size="sm" variant="ghost" className="h-8 flex-1 px-2 text-xs" onClick={() => onUseInAds(item)}>{tr("In una pubblicità")}</Button>
+                </div>
               </div>
             </div>
           ))}
@@ -3159,7 +2994,7 @@ function GalleriaTab({
               <ImagePlus className="h-6 w-6 text-orange-500" />
             </div>
             <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{tr("Aggiungi contenuto")}</p>
-            <p className="text-[10px] text-slate-400">{tr("Upload o genera con AI")}</p>
+            <p className="text-[10px] text-slate-400">{tr("Caricalo o crealo con l'AI")}</p>
           </button>
         </div>
       )}
@@ -3461,9 +3296,9 @@ function GridPlannerTab({
   return (
     <div className="space-y-4">
       {demo && (
-        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
-          <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
+        <Alert className="border-orange-200 bg-orange-50 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <Info className="h-4 w-4 text-orange-600" />
+          <AlertDescription className="text-xs text-orange-800 dark:text-orange-200">
             {t("Griglia dimostrativa: il profilo e i post pubblicati sono di esempio (Demo Azienda); quelli programmati sono i tuoi.")}
           </AlertDescription>
         </Alert>
@@ -3489,7 +3324,7 @@ function GridPlannerTab({
             {logoAzienda ? (
               <img src={logoAzienda} alt="" className="h-12 w-12 shrink-0 rounded-full border border-slate-100 bg-white object-contain p-1 dark:border-white/10 dark:bg-white/5" />
             ) : (
-              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-lg font-bold uppercase text-white">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#F58529] to-[#DD2A7B] text-lg font-bold uppercase text-white">
                 {account.nome.charAt(0) || "?"}
               </span>
             )}
@@ -3507,7 +3342,7 @@ function GridPlannerTab({
             )}
           </div>
           {motivo && (
-            <p className="border-b border-slate-100 bg-amber-50 px-4 py-1.5 text-[11px] text-amber-800 dark:border-white/10 dark:bg-amber-500/10 dark:text-amber-200">
+            <p className="border-b border-slate-100 bg-orange-50 px-4 py-1.5 text-[11px] text-orange-800 dark:border-white/10 dark:bg-orange-500/10 dark:text-orange-200">
               {spiegaMotivo(motivo).lungo}
             </p>
           )}
@@ -3544,7 +3379,7 @@ function GridPlannerTab({
         {/* ── Accanto: comandi, in programma, come sono andati ── */}
         <div className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" className="gap-1.5 bg-gradient-to-r from-orange-500 to-eic-amber-strong text-white hover:from-orange-600 hover:to-amber-600"
+            <Button size="sm" className="gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90"
               onClick={() => onNuovoPost({ modo: "nuovo", piattaforme: ["instagram"], ...(demo ? {} : { destinazioni: { instagram: account.pageId } }) })}>
               <Plus className="h-3.5 w-3.5" /> {t("Nuovo post Instagram")}
             </Button>
@@ -3568,7 +3403,7 @@ function GridPlannerTab({
             <p className="text-[11px] text-slate-500 dark:text-slate-400">{t("Per scambiare giorno e ora di due post non ancora usciti, trascinane uno sull'altro.")}</p>
           ) : null}
           {senzaAccount > 0 && (
-            <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <p className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-200">
               {senzaAccount === 1 ? t("1 post Instagram non ha") : t("{senzaAccount} post Instagram non hanno", { senzaAccount: String(senzaAccount ?? "") })} {t("l'account scelto: aprili dal calendario con «Modifica» e scegli su quale account escono.")}
             </p>
           )}
@@ -3663,9 +3498,9 @@ const DEMO_INBOX: InboxItem[] = [
 
 const INBOX_TYPE_CONFIG: Record<InboxItemType, { label: string; icon: string; color: string; bg: string; border: string }> = {
   comment:  { label: "Commento", icon: "💬", color: "text-blue-700",   bg: "bg-blue-50 dark:bg-blue-500/10",    border: "border-blue-200"   },
-  dm:       { label: "DM",       icon: "✉️",  color: "text-violet-700", bg: "bg-violet-50",  border: "border-violet-200" },
+  dm:       { label: "Messaggio",       icon: "✉️",  color: "text-blue-700", bg: "bg-blue-50",  border: "border-blue-200" },
   mention:  { label: "Menzione", icon: "📣",  color: "text-orange-700", bg: "bg-orange-50",  border: "border-orange-200" },
-  review:   { label: "Recensione",icon:"⭐",  color: "text-amber-700 dark:text-amber-300",  bg: "bg-amber-50 dark:bg-amber-500/10",   border: "border-amber-200 dark:border-amber-500/30"  },
+  review:   { label: "Recensione",icon:"⭐",  color: "text-orange-700 dark:text-orange-300",  bg: "bg-orange-50 dark:bg-orange-500/10",   border: "border-orange-200 dark:border-orange-500/30"  },
 };
 
 const SENTIMENT_CONFIG: Record<InboxItem["sentiment"], { icon: string; color: string }> = {
@@ -3743,9 +3578,9 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
   return (
     <div className="space-y-4">
       {demoMode && (
-        <Alert className="border-amber-200 bg-amber-50 py-2 dark:border-amber-500/30 dark:bg-amber-500/10">
-          <Info className="h-4 w-4 text-amber-600" />
-          <AlertDescription className="text-xs text-amber-800 dark:text-amber-200">
+        <Alert className="border-orange-200 bg-orange-50 py-2 dark:border-orange-500/30 dark:bg-orange-500/10">
+          <Info className="h-4 w-4 text-orange-600" />
+          <AlertDescription className="text-xs text-orange-800 dark:text-orange-200">
             {t("Messaggi di prova della Demo Azienda: le risposte restano qui e non arrivano a nessuno.")}
           </AlertDescription>
         </Alert>
@@ -3767,10 +3602,10 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
         <div className="flex items-center gap-1 rounded-xl border bg-white p-1 max-sm:hidden dark:bg-white/5">
           {([
             { id: "all",      label: t("Tutti")     },
-            { id: "comment",  label: t("💬 Comm.")  },
-            { id: "dm",       label: t("✉️ DM")     },
-            { id: "mention",  label: t("📣 Menz.")  },
-            { id: "review",   label: t("⭐ Recens.") },
+            { id: "comment",  label: t("Commenti") },
+            { id: "dm",       label: t("Messaggi") },
+            { id: "mention",  label: t("Menzioni") },
+            { id: "review",   label: t("Recensioni") },
           ] as const).map(({ id, label }) => (
             <button key={id} type="button" onClick={() => setFilterType(id)}
               className={cn("rounded-lg px-2.5 py-1 text-xs font-semibold transition",
@@ -3859,7 +3694,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                       <div className="mb-1 flex items-center gap-2">
                         <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{item.authorName}</span>
                         <span className={cn("shrink-0 rounded-full border px-2 py-0.5 text-[9px] font-bold", tc.bg, tc.border, tc.color)}>
-                          {tc.icon} {tc.label}
+                          {t(tc.label)}
                         </span>
                         {platform && (
                           <span className={cn("flex h-4 w-4 shrink-0 items-center justify-center rounded text-[8px] font-bold text-white bg-gradient-to-br", platform.gradient)}>
@@ -3879,7 +3714,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                         <span className={cn("text-sm", sc.color)}>{sc.icon}</span>
                         {item.status === "replied" && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700 dark:text-emerald-300">{t("✓ Risposto")}</span>}
                         {item.status === "unread" && <span className="h-2 w-2 rounded-full bg-orange-500" />}
-                        {item.starred && <span className="text-amber-400 text-xs">★</span>}
+                        {item.starred && <span className="text-orange-400 text-xs">★</span>}
                       </div>
                     </div>
                   </div>
@@ -3914,7 +3749,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                   <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{selectedItem.authorName}</p>
                   <div className="flex items-center gap-1.5">
                     {platform && <span className="text-xs">{platform.icon} {platform.name}</span>}
-                    <span className={cn("text-[9px]", tc.color)}>{tc.icon} {tc.label}</span>
+                    <span className={cn("text-[9px]", tc.color)}>{t(tc.label)}</span>
                   </div>
                 </div>
               </div>
@@ -3927,7 +3762,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                 <p>{selectedItem.message}</p>
                 <div className="mt-2 flex items-center gap-1.5 text-[10px] text-slate-400">
                   <span className={sc.color}>{sc.icon}</span>
-                  <span>{t("Sentiment:")} {selectedItem.sentiment === "positive" ? t("positivo") : selectedItem.sentiment === "negative" ? t("negativo") : t("neutro")}</span>
+                  <span>{t("Tono:")} {selectedItem.sentiment === "positive" ? t("positivo") : selectedItem.sentiment === "negative" ? t("negativo") : t("neutro")}</span>
                   <span>·</span>
                   <span>{new Date(selectedItem.timestamp).toLocaleString(intlCampo(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                 </div>
@@ -3937,12 +3772,12 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
               <div className="flex gap-2">
                 <button type="button" onClick={() => toggleStar(selectedItem.id)}
                   className={cn("flex-1 rounded-xl border py-1.5 text-xs font-semibold transition",
-                    selectedItem.starred ? "border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300" : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400")}>
+                    selectedItem.starred ? "border-orange-300 bg-orange-50 text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/10 dark:text-orange-300" : "border-slate-200 text-slate-500 hover:bg-slate-50 dark:border-white/15 dark:text-slate-400")}>
                   {selectedItem.starred ? t("★ Salvato") : t("☆ Salva")}
                 </button>
                 <button type="button" onClick={() => { archive(selectedItem.id); setSelectedId(null); }}
                   className="flex-1 rounded-xl border border-slate-200 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-400">
-                  {t("📁 Archivia")}
+                  {t("Archivia")}
                 </button>
               </div>
 
@@ -3958,7 +3793,7 @@ function InboxTab({ onUnreadChange, demoMode = false }: { onUnreadChange?: (n: n
                     className="resize-none rounded-xl text-xs max-sm:text-base"
                   />
                   <button type="button" onClick={() => sendReply(selectedItem.id)} disabled={!replyText.trim()}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-eic-amber-strong py-2 text-xs font-bold text-white shadow-sm transition hover:from-orange-600 hover:to-amber-600 disabled:opacity-40">
+                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-primary py-2 text-xs font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-40">
                     <Send className="h-3.5 w-3.5" /> {t("Invia risposta")}
                   </button>
                 </div>
@@ -4119,7 +3954,7 @@ function BulkScheduleModal({
                 </div>
               ) : (
               <div className={cn("flex items-center gap-3 rounded-xl border px-3 py-2",
-                errCount === 0 ? "border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10" : "border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10")}>
+                errCount === 0 ? "border-emerald-200 bg-emerald-50 dark:bg-emerald-500/10" : "border-orange-200 bg-orange-50 dark:border-orange-500/30 dark:bg-orange-500/10")}>
                 <span className="text-lg">{errCount === 0 ? "✅" : "⚠️"}</span>
                 <div className="text-sm">
                   <span className="font-bold text-emerald-700 dark:text-emerald-300">{t("{okCount} post validi", { okCount: String(okCount ?? "") })}</span>
@@ -4181,7 +4016,7 @@ function BulkScheduleModal({
 
           {step === "input" && (
             <button type="button" onClick={handlePreview} disabled={!csvText.trim()}
-              className="rounded-xl bg-gradient-to-r from-orange-500 to-eic-amber-strong px-5 py-2 text-sm font-bold text-white shadow-sm transition hover:from-orange-600 hover:to-amber-600 disabled:opacity-40">
+              className="rounded-xl bg-primary px-5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-40">
               {t("Anteprima →")}
             </button>
           )}
@@ -4207,7 +4042,7 @@ function BulkScheduleModal({
 // MAIN PAGE
 // ═══════════════════════════════════════════════════════════════════════════════
 
-const SCHEDE_TELEFONO = ["crea-post", "calendario", "inbox"];
+const SCHEDE_TELEFONO = ["crea-post", "calendario", "inbox"]; // «crea-post» si apre dal «+», non è una scheda
 
 export default function SocialManagerBeta() {
   const t = useT();
@@ -4252,11 +4087,11 @@ function GestioneSocial({
   const t = useT();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  // Telefono: tre schede (Crea post, Calendario, Messaggi). Griglia, statistiche
-  // e galleria restano al computer: se il link apre una di queste, si vede Crea post.
+  // Si apre sul calendario: cosa esce, cosa aspetta l'ok, cosa non è uscito. «Crea post» è una schermata a parte.
+  // Telefono: Calendario e Messaggi. Griglia, statistiche e galleria restano al computer.
   const isMobile = useIsMobile();
-  const schedaRichiesta = searchParams.get("tab") ?? "crea-post";
-  const activeTab = isMobile && !SCHEDE_TELEFONO.includes(schedaRichiesta) ? "crea-post" : schedaRichiesta;
+  const schedaRichiesta = searchParams.get("tab") ?? "calendario";
+  const activeTab = isMobile && !SCHEDE_TELEFONO.includes(schedaRichiesta) ? "calendario" : schedaRichiesta;
   // I contenuti demo (media, inbox, celle grid) si mostrano SOLO alla Demo
   // Azienda: un'azienda reale deve vedere esclusivamente i propri dati, non
   // 12 media finti e 4 messaggi mai ricevuti.
@@ -4302,13 +4137,14 @@ function GestioneSocial({
     setTab("crea-post");
   }, [setTab]);
   const fineLavoroComposer = useCallback((salvato: boolean) => {
-    const dalCalendario = iniziale !== null;
     setIniziale(null);
     setVersioneComposer((v) => v + 1);
-    if (dalCalendario && salvato) setTab("calendario");
-  }, [iniziale, setTab]);
+    if (salvato) setTab("calendario");
+  }, [setTab]);
 
   const [voceAperta, setVoceAperta] = useState<VoceCalendario | null>(null);
+  const [daRimandare, setDaRimandare] = useState(false);
+  const apriVoce = useCallback((voce: VoceCalendario) => { setDaRimandare(false); setVoceAperta(voce); }, []);
 
   /** Pubblica adesso (social-publish) e dice com'è andata, piattaforma per piattaforma. */
   const pubblicaSubito = useCallback(async (id: string, riprova = false) => {
@@ -4332,7 +4168,7 @@ function GestioneSocial({
       } else if (payload?.pending && !okCh.length && !errCh.length) {
         toast.info(t("Pubblicazione già in corso"), { description: t("L'esito compare nel calendario tra poco.") });
       }
-      if (errCh.length) toast.error(t("Non pubblicato su {piattaforme}", { piattaforme: elencoNomi(errCh.map(([k]) => nomePiattaforma(k))) }), { description: errCh[0]?.[1]?.error });
+      if (errCh.length) toast.error(t("Non pubblicato su {piattaforme}", { piattaforme: elencoNomi(errCh.map(([k]) => nomePiattaforma(k))) }), { description: errCh[0]?.[1]?.error ? t(spiegaErroreSocial(errCh[0][1].error)) : undefined });
       if (warnings.length) toast.warning(t("Pubblicato con un avviso"), { description: warnings[0] });
     }
     queryClient.invalidateQueries({ queryKey: ["social-manager", "posts", companyId] });
@@ -4485,7 +4321,18 @@ function GestioneSocial({
           if (!dati?.quando) return false;
           const daRiprogrammare = post.status === "failed" || statoCalendario(post).stato === "in_ritardo";
           await updatePost(post.id, { scheduled_at: dati.quando, ...(daRiprogrammare ? { status: "scheduled" as const } : {}) });
-          toast.success(t("Spostato"), { description: t("Ora esce {quando}.", { quando: String(quandoDi(dati.quando) ?? "") }) });
+          toast.success(t("Spostato"), {
+            description: post.status === "review" ? t("Se lo approvano esce {quando}.", { quando: quandoDi(dati.quando) }) : t("Ora esce {quando}.", { quando: String(quandoDi(dati.quando) ?? "") }),
+            action: siAnnullaSpostamento(post, Date.now()) ? {
+              label: t("Annulla"),
+              onClick: (): void => {
+                // Nel frattempo l'ora di prima può essere passata: rimetterla lo farebbe uscire subito.
+                if (!siAnnullaSpostamento(post, Date.now())) { toast.error(t("Troppo tardi: l'ora di prima è già passata")); return; }
+                void updatePost(post.id, { scheduled_at: post.scheduled_at, ...(daRiprogrammare ? { status: post.status } : {}) })
+                  .then(() => toast.success(t("Rimesso com'era"))).catch((): void => undefined);
+              },
+            } : undefined,
+          });
           return true;
         }
         case "annulla_programmazione": {
@@ -4543,30 +4390,33 @@ function GestioneSocial({
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
 
   const tabs = [
-    { id: "crea-post",  label: t("Crea post"),  icon: Edit3          },
     // Sul telefono il badge è solo il numero: «2 da approvare» non sta in un terzo di schermo.
-    { id: "calendario", label: t("Calendario"), icon: Calendar,       badge: reviewCount > 0 ? `${reviewCount} da approvare` : (scheduledCount > 0 ? scheduledCount : undefined), badgeBreve: reviewCount > 0 ? reviewCount : undefined },
+    { id: "calendario", label: t("Calendario"), icon: Calendar,       badge: reviewCount > 0 ? t("{n} da approvare", { n: reviewCount }) : (scheduledCount > 0 ? scheduledCount : undefined), badgeBreve: reviewCount > 0 ? reviewCount : undefined },
     { id: "grid",       label: t("Griglia"),    icon: Smartphone      },
     { id: "inbox",      label: t("Messaggi"),   icon: MessageSquare,  badge: inboxUnread > 0 ? inboxUnread : undefined },
     { id: "analitiche", label: t("Statistiche"), icon: TrendingUp     },
     { id: "galleria",   label: t("Galleria"),   icon: Library,        badge: mediaCount },
   ];
 
+  const scrive = activeTab === "crea-post";
   return (
     <PaginaAzienda icona={Share2}
-      titolo={<span className="flex items-center gap-2">{t("Gestione social")}<Badge variant="outline" className="border-orange-200 bg-orange-50 px-1.5 py-0 text-[11px] text-orange-700 dark:border-orange-500/40 dark:bg-orange-500/15 dark:text-orange-300">Beta</Badge></span>}
-      // Telefono: solo il titolo. Collegamenti e import CSV restano al computer; «Crea post» è già la prima scheda.
-      altre={isMobile ? undefined : [
+      titolo={scrive ? (iniziale?.modo === "modifica" ? t("Modifica post") : t("Nuovo post")) : t("Gestione social")}
+      azioni={scrive ? <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2.5 text-xs" onClick={() => { setIniziale(null); setTab("calendario"); }}><ArrowLeft aria-hidden="true" className="h-3.5 w-3.5" />{t("Torna al calendario")}</Button> : undefined}
+      // Telefono: collegamenti e importazione restano al computer.
+      altre={isMobile || scrive ? undefined : [
         { etichetta: t("Collegamenti"), icona: Settings, onSelect: goToIntegrations },
         { etichetta: t("Importa da CSV"), icona: Upload, onSelect: () => setBulkModalOpen(true) },
       ]}
-      nuovo={isMobile ? undefined : { etichetta: t("Crea post"), onClick: () => setTab("crea-post") }}
-      schede={{ label: t("Gestione social"), scelta: activeTab, onCambia: (id) => setTab(id as typeof activeTab),
+      nuovo={scrive ? undefined : { etichetta: t("Crea post"), onClick: () => apriComposer(null) }}
+      schede={scrive ? undefined : { label: t("Gestione social"), scelta: activeTab, onCambia: (id) => setTab(id as typeof activeTab),
         voci: tabs.filter((s) => !isMobile || SCHEDE_TELEFONO.includes(s.id)).map(({ id, label, icon, badge, badgeBreve }) => ({ id, label, icon,
           badge: badge == null ? undefined : <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground">{isMobile && badgeBreve != null ? badgeBreve : badge}</span> })) }}>
         {/* ─── IL POST APERTO DAL CALENDARIO ─────────────────────────── */}
         <PostSocialDialog
-          key={voceAperta?.id ?? "nessuno"}
+          key={`${voceAperta?.id ?? "nessuno"}-${daRimandare}`}
+          stato={statoPubblicazione.stato}
+          moduloIniziale={daRimandare ? "rimanda" : null}
           voce={voceAperta && voceAperta.tipo === "post"
             ? { ...voceAperta, post: posts.find((p) => p.id === voceAperta.id) ?? voceAperta.post }
             : voceAperta}
@@ -4591,31 +4441,26 @@ function GestioneSocial({
           error={statoPubblicazione.error}
           onRiprova={() => void statoPubblicazione.riprova()}
           staVerificando={statoPubblicazione.staVerificando}
-          verificaNonRiuscita={statoPubblicazione.verificaNonRiuscita}
           onGoToSettings={goToIntegrations}
         />
 
         {/* Un errore vero si dice: prima la pagina mostrava i dati rimasti nel browser. */}
         {erroreDati && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-2.5 dark:border-red-500/30 dark:bg-red-500/10">
-            <span className="flex items-start gap-2 text-xs font-medium text-red-800">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              {t("Non riesco a caricare post e file social.")} {erroreDati.message}
-            </span>
-            <Button size="sm" variant="outline" onClick={riprovaDati}
-              className="h-7 shrink-0 gap-1.5 border-red-200 bg-white text-red-700 hover:bg-red-100 dark:border-red-500/30 dark:bg-white/5 dark:text-red-300">
-              <RefreshCw className="h-3 w-3" /> {t("Riprova")}
-            </Button>
-          </div>
+          <p role="alert" className="flex flex-wrap items-center gap-2 px-1 text-sm text-red-700 dark:text-red-300">
+            <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />{t("Non riesco a caricare post e file social.")}
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={riprovaDati}>{t("Riprova")}</Button>
+          </p>
         )}
 
-        <div className="rounded-xl border bg-card p-3 sm:p-4 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:pb-0 max-sm:pt-0">
+        <div>
           {activeTab === "crea-post" && (
             <ContentStudioTab
               key={versioneComposer}
               companyId={companyId}
               nomeAzienda={nomeAzienda}
               settoreAzienda={settoreAzienda}
+              logoAzienda={logoAzienda}
+              onRicomincia={() => setVersioneComposer((v) => v + 1)}
               stato={statoPubblicazione.stato}
               verificaNonRiuscita={statoPubblicazione.verificaNonRiuscita}
               puoApprovare={puoApprovare}
@@ -4635,7 +4480,14 @@ function GestioneSocial({
               stato={statoPubblicazione.stato}
               puoApprovare={puoApprovare}
               nomeUtente={nomeUtente}
-              onApriVoce={setVoceAperta}
+              statoInAttesa={statoPubblicazione.isLoading}
+              verificaNonRiuscita={statoPubblicazione.verificaNonRiuscita}
+              inAttesa={socialData.isLoading}
+              nonLetto={!!erroreDati}
+              puoCollegare={!isMobile}
+              onRimanda={(voce) => { setDaRimandare(true); setVoceAperta(voce); }}
+              onModifica={(post) => apriComposer({ modo: "modifica", post })}
+              onApriVoce={apriVoce}
               onNuovoPost={(quando) => apriComposer(quando ? { modo: "nuovo", data: quando.data, ora: quando.ora } : null)}
               onAzione={eseguiAzione}
             />
@@ -4648,7 +4500,7 @@ function GestioneSocial({
               accountSocial={connectedAccounts}
               logoAzienda={logoAzienda}
               demoMode={isDemoCompany}
-              onApriVoce={setVoceAperta}
+              onApriVoce={apriVoce}
               onNuovoPost={apriComposer}
               onScambia={scambiaOrari}
               onGoToSettings={goToIntegrations}
