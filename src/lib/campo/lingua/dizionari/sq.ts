@@ -44077,6 +44077,7 @@ const dizionario: Dizionario = {
   "({giaPresentiCount} di {n} già presenti)": "({giaPresentiCount} nga {n} ekzistojnë tashmë)",
   "voci da importare": "zëra për t'u importuar",
   "(su {importabiliCount} disponibili)": "(nga {importabiliCount} të disponueshëm)",
+  "Tutte le sezioni": "Të gjitha seksionet",
   "Tutte le voci": "Të gjithë zërat",
   "Già presente": "Ekziston tashmë",
   "(costo {costo_interno})": "(kosto {costo_interno})",

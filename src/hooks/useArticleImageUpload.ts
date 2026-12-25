@@ -15,6 +15,7 @@
  * l'URL pubblico aggiornato con cache-bust.
  */
 
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffectiveCompanyId } from "@/hooks/useEffectiveCompanyId";
@@ -49,12 +50,14 @@ export function useArticleImageUpload(): UseArticleImageUpload {
 
   const upload = async (
     familyId: string,
-    file: File,
+    originale: File,
     nuovaVersione = false,
   ): Promise<UploadResult> => {
     if (!companyId) return { ok: false, error: "Azienda non identificata" };
     if (!familyId) return { ok: false, error: "ID articolo mancante" };
 
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const { file } = await riduciFoto(originale);
     // Validazione client-side (il bucket RLS protegge comunque)
     if (!ACCEPTED_TYPES.includes(file.type as (typeof ACCEPTED_TYPES)[number])) {
       return {

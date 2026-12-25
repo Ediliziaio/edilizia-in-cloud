@@ -1,5 +1,3 @@
-import { formOptions } from "@/test/helpers/changeFormControl";
-import { changeFormControl } from "@/test/helpers/changeFormControl";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
@@ -37,17 +35,30 @@ beforeEach(() => Object.defineProperty(HTMLElement.prototype, "scrollIntoView", 
 afterEach(() => { cleanup(); device.mobile = false; });
 
 describe("Viste materiali ed economia", () => {
-  it("su mobile usa un solo selettore e mantiene URL e cronologia", () => {
+  it("su mobile le sezioni si toccano direttamente e mantengono URL e cronologia", () => {
     device.mobile = true;
     mount("?tab=finanza&vista_economia=margini");
-    expect(screen.queryByRole("button", { name: "Margini e costi" })).not.toBeInTheDocument();
-    const select = screen.getByRole("combobox", { name: "Viste economiche" });
-    changeFormControl(select, { target: { value: "pagamenti" } });
-    expect(select).toHaveValue("pagamenti");
+    fireEvent.click(screen.getByRole("button", { name: vista("pagamenti").label }));
+    expect(screen.getByRole("button", { name: vista("pagamenti").label })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("status")).toHaveTextContent("vista_economia=pagamenti");
     fireEvent.click(screen.getByRole("button", { name: "Indietro" }));
-    expect(select).toHaveValue("margini");
+    expect(screen.getByRole("button", { name: vista("margini").label })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByText(ECONOMIA_VIEWS[0].description)).not.toBeInTheDocument();
+  });
+  it("su mobile la griglia mostra tutte le sezioni col numero e porta a quella scelta", async () => {
+    device.mobile = true;
+    const cambia = vi.fn();
+    render(<OrderWorkspaceNav label="Viste dei materiali" views={MATERIALI_VIEWS} value="articoli" onChange={cambia} counts={{ articoli: 7, acquisti: null }} />);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Tutte le sezioni" }), { key: "Enter" });
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(MATERIALI_VIEWS.length);
+    expect(screen.getByRole("menuitem", { name: /Articoli e misure.*7/ })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("menuitem", { name: "Magazzino e seriali" }));
+    expect(cambia).toHaveBeenCalledWith("magazzino");
+  });
+  it("su mobile con tre sezioni o meno la griglia non serve", () => {
+    device.mobile = true;
+    render(<OrderWorkspaceNav label="Viste dei materiali" views={MATERIALI_VIEWS.slice(0, 3)} value="articoli" onChange={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Tutte le sezioni" })).not.toBeInTheDocument();
   });
   it("mantiene selezione, descrizione e cronologia economica", () => {
     mount("?tab=finanza");
@@ -64,12 +75,6 @@ describe("Viste materiali ed economia", () => {
     expect(screen.getByRole("button", { name: /Articoli e misure.*7/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Ordini d’acquisto" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Magazzino e seriali" })).toBeInTheDocument();
-  });
-  it("su mobile il numero sta nella voce del selettore", () => {
-    device.mobile = true;
-    render(<OrderWorkspaceNav label="Viste dei materiali" views={MATERIALI_VIEWS} value="articoli" onChange={() => {}} counts={{ articoli: 7, acquisti: null }} />);
-    expect(formOptions().getByRole("option", { name: "Articoli e misure (7)" })).toBeInTheDocument();
-    expect(formOptions().getByRole("option", { name: "Ordini d’acquisto" })).toBeInTheDocument();
   });
   it("il collegamento SAL apre la vista documenti e il dettaglio senza click aggiuntivi", async () => {
     mount("?tab=articoli&vista_economia=margini#section-sal");

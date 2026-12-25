@@ -43984,6 +43984,7 @@ const dizionario: Dizionario = {
   "({giaPresentiCount} di {n} già presenti)": "({giaPresentiCount} von {n} schon vorhanden)",
   "voci da importare": "zu importierende Positionen",
   "(su {importabiliCount} disponibili)": "(von {importabiliCount} verfügbaren)",
+  "Tutte le sezioni": "Alle Bereiche",
   "Tutte le voci": "Alle Positionen",
   "Già presente": "Schon vorhanden",
   "(costo {costo_interno})": "(Kosten {costo_interno})",

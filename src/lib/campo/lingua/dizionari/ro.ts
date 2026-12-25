@@ -44077,6 +44077,7 @@ const dizionario: Dizionario = {
   "({giaPresentiCount} di {n} già presenti)": "({giaPresentiCount} din {n} deja prezente)",
   "voci da importare": "articole de importat",
   "(su {importabiliCount} disponibili)": "(din {importabiliCount} disponibile)",
+  "Tutte le sezioni": "Toate secțiunile",
   "Tutte le voci": "Toate articolele",
   "Già presente": "Deja prezent",
   "(costo {costo_interno})": "(cost {costo_interno})",

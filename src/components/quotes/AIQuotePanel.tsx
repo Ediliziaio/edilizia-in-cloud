@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { alleggerisciFoto } from "@/lib/commesse/riduciFoto";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -583,11 +584,13 @@ function AIQuotePanelSession({
                   ref={fotoInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   multiple
                   className="hidden"
-                  onChange={(e) => {
-                    const files = Array.from(e.target.files ?? []).slice(0, MAX_FOTO_COUNT);
+                  onChange={async (e) => {
+                    const scelti = Array.from(e.target.files ?? []).slice(0, MAX_FOTO_COUNT);
+                    e.target.value = "";
+                    // Le foto del telefono si alleggeriscono prima di controllare il peso.
+                    const files = await alleggerisciFoto(scelti);
                     const valid = files.filter((f) => f.type.startsWith(FOTO_MIME_PREFIX) && f.size <= MAX_FOTO_MB * 1024 * 1024);
                     if (valid.length < files.length) {
                       toast.error(tr("Alcune foto sono state escluse (solo immagini, max {n}MB)", { n: MAX_FOTO_MB }));
@@ -595,7 +598,6 @@ function AIQuotePanelSession({
                     clearFotoPreviews();
                     setFotoFiles(valid);
                     setFotoPreviewUrls(valid.map((f) => URL.createObjectURL(f)));
-                    e.target.value = "";
                   }}
                 />
 

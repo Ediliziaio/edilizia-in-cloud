@@ -1,4 +1,5 @@
 import { stageCommercialUpload } from "@/lib/commercial/storage";
+import { riduciFoto } from "@/lib/commesse/riduciFoto";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState, useRef, useEffect } from "react";
 import { Paperclip, Upload, X, FileText, Image, Loader2 } from "lucide-react";
@@ -120,7 +121,10 @@ export function OrderItemAttachments({
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const file = files[0];
+    const originale = files[0];
+    e.target.value = "";
+    // Le foto del telefono pesano 3-8 MB: si alleggeriscono prima di controllare il peso.
+    const { file } = await riduciFoto(originale);
 
     // Validate file type
     if (!ALLOWED_TYPES.includes(file.type)) {
