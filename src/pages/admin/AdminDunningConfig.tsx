@@ -53,7 +53,7 @@ const DUNNING_SEQUENCE: DunningStep[] = [
   { day: 0, label: "Primo avviso", subject: "Il tuo abbonamento è scaduto", description: "Parte appena Stripe segnala che il pagamento non è riuscito." },
   { day: 3, label: "Secondo avviso", subject: "Rinnova il tuo abbonamento — accesso a rischio", description: "Se dopo 3 giorni non ha ancora pagato." },
   { day: 7, label: "Ultimo avviso", subject: "Ultimo avviso: account verrà sospeso tra 7 giorni", description: "Se dopo 7 giorni non ha ancora pagato." },
-  { day: GIORNI_TOLLERANZA, label: "Sospensione", subject: "", description: `Il controllo di ogni notte sospende chi non paga da ${GIORNI_TOLLERANZA} giorni, contati dall'ultimo tentativo di addebito.`, isAction: true },
+  { day: GIORNI_TOLLERANZA, label: "Sospensione", subject: "", description: `Solo se la sospensione automatica è accesa: il controllo di ogni notte sospende chi non paga da ${GIORNI_TOLLERANZA} giorni, contati dall'ultimo tentativo di addebito.`, isAction: true },
 ];
 
 const TRIAL_SEQUENCE = [

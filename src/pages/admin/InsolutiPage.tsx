@@ -258,7 +258,7 @@ export default function InsolutiPage() {
 
       {storia.isError && <p className="text-xs text-destructive">Le email già partite e la data d'inizio non sono state lette: usa «Aggiorna» per riprovare.</p>}
       <p className="text-xs text-muted-foreground">
-        La sospensione conta {GIORNI_TOLLERANZA} giorni dall'ultimo tentativo di addebito, non dal primo: chi ha la carta ritentata spesso resta attivo più a lungo.
+        Se accesa, la sospensione automatica conta {GIORNI_TOLLERANZA} giorni dall'ultimo tentativo di addebito, non dal primo: chi ha la carta ritentata spesso resta attivo più a lungo.
       </p>
     </PaginaAzienda>
   );
