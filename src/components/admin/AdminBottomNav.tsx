@@ -12,7 +12,7 @@
  *   - Hide-on-scroll stile Instagram: la pillola si comprime scrollando giù.
  *   - Feedback aptico al tap (solo nativo).
  *
- * 5 slot fissi: Dashboard | Aziende | ⚫ AI | Assistenza | App.
+ * 5 slot fissi: Oggi | Aziende | ⚫ AI | Assistenza | App.
  * Visibile solo su mobile (montata solo nel ramo isMobile di AdminLayout).
  */
 import { useEffect, useState } from "react";
@@ -50,7 +50,7 @@ interface NavItem {
   badgeKey?: string;
 }
 
-const HOME: NavItem = { label: "Dashboard", icon: LayoutDashboard, href: "/admin", exact: true };
+const HOME: NavItem = { label: "Oggi", icon: LayoutDashboard, href: "/admin", exact: true };
 const AZIENDE: NavItem = { label: "Aziende", icon: Building, href: "/admin/aziende" };
 const ASSISTENZA: NavItem = {
   label: "Assistenza",
@@ -62,7 +62,7 @@ const ASSISTENZA: NavItem = {
 const APP: NavItem = { label: "App", icon: LayoutGrid, href: "/admin/menu" };
 
 // Call center di piattaforma: solo le tre pagine del CRM, niente Silvio né amministrazione.
-const OPPORTUNITA: NavItem = { label: "Opportunità", icon: Target, href: "/admin/marketing/opportunita" };
+const OPPORTUNITA: NavItem = { label: "Trattative", icon: Target, href: "/admin/marketing/opportunita" };
 const CONTATTI: NavItem = { label: "Contatti", icon: Users, href: "/admin/marketing/contatti", exact: true };
 const CALENDARIO: NavItem = { label: "Calendario", icon: CalendarDays, href: "/admin/marketing/calendario" };
 

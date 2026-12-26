@@ -1,7 +1,7 @@
 import {
   User, Users, Server, Mail, Bell,
   ScrollText, Zap, Plug, Landmark, Filter,
-  Webhook, CalendarDays, Wrench, Variable, Package,
+  Webhook, CalendarDays, Wrench, Variable,
   GitBranch, Shield, KeyRound,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -14,6 +14,16 @@ export interface AdminSettingsItem {
   url: string;
   permission?: "can_manage_admins" | "can_manage_plans" | "can_view_platform_stats";
   badge?: string;
+  /** Il nome nel menu, quando la voce raccoglie più pagine o il titolo è troppo lungo. */
+  voce?: string;
+  /** L'`id` della voce che la raccoglie: non sta nel menu, è una scheda in alto nella pagina. */
+  sotto?: string;
+  /** Il nome sulla scheda, quando è diverso da `label`. */
+  scheda?: string;
+  /** Che cosa raccoglie: compare al passaggio del mouse. */
+  spiega?: string;
+  /** Altri modi di chiamarla: servono solo alla ricerca. */
+  parole?: string;
 }
 
 export interface AdminSettingsGroup {
@@ -21,6 +31,8 @@ export interface AdminSettingsGroup {
   items: AdminSettingsItem[];
 }
 
+// «Prodotti & Servizi» e «Modelli di cantiere» stanno nel menu principale (Clienti servizi, Librerie comuni), come l'AI,
+// «Funzionalità per azienda» e WhatsApp dal telefono: l'indirizzo resta quello, cambia solo da dove ci si arriva.
 export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
   {
     group: "Account",
@@ -35,7 +47,7 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
     ],
   },
   {
-    group: "Team",
+    group: "Piattaforma",
     items: [
       {
         id: "super-admin",
@@ -44,12 +56,8 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         icon: Users,
         url: "/admin/impostazioni/super-admin",
         permission: "can_manage_admins",
+        voce: "Team",
       },
-    ],
-  },
-  {
-    group: "Piattaforma",
-    items: [
       {
         id: "piattaforma",
         label: "Info Piattaforma",
@@ -57,69 +65,9 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         icon: Server,
         url: "/admin/impostazioni/piattaforma",
         permission: "can_manage_admins",
+        voce: "Piattaforma",
+        parole: "info manutenzione marchio",
       },
-      {
-        id: "campi-personalizzati",
-        label: "Campi personalizzati",
-        description: "Catalogo campi di sistema, copertura per oggetto e campi creati dalle aziende",
-        icon: Variable,
-        url: "/admin/impostazioni/campi-personalizzati",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "modelli-cantiere",
-        label: "Modelli di cantiere",
-        description: "La libreria di settore dei moduli di rapportino e verbale che le aziende trovano nell'editor",
-        icon: Variable,
-        url: "/admin/impostazioni/modelli-cantiere",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "prodotti-servizi",
-        label: "Prodotti & Servizi",
-        description: "Catalogo dei servizi venduti oltre a Edilizia in Cloud (consulenza, agenzia, performance…)",
-        icon: Package,
-        url: "/admin/impostazioni/prodotti-servizi",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "integrazioni",
-        label: "Integrazioni",
-        description: "Claude e ChatGPT, caselle email, WhatsApp, calendari, Facebook e Instagram, siti Google",
-        icon: Plug,
-        url: "/admin/impostazioni/integrazioni",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "calendari",
-        label: "Calendari marketing",
-        description: "Calendari CRM, disponibilità e sincronizzazione Google/Apple",
-        icon: CalendarDays,
-        url: "/admin/impostazioni/calendari",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "sequenze",
-        label: "Pipeline di vendita",
-        description: "Pipeline e fasi delle opportunità del CRM interno",
-        icon: GitBranch,
-        url: "/admin/impostazioni/sequenze",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "banking",
-        label: "Banking",
-        description: "Collegamento Open Banking (Salt Edge) e situazione delle connessioni per azienda",
-        icon: Landmark,
-        url: "/admin/impostazioni/banking",
-        permission: "can_manage_admins",
-      },
-      // L'AI sta tutta in /admin/ai, nel menu principale.
-    ],
-  },
-  {
-    group: "Comunicazioni",
-    items: [
       {
         id: "email",
         label: "Email",
@@ -136,14 +84,61 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         url: "/admin/impostazioni/notifiche",
         permission: "can_manage_admins",
       },
-      // WhatsApp dal telefono sta nel Marketing (/admin/marketing/whatsapp-locale):
-      // qui era lo stesso pannello una seconda volta.
+      {
+        id: "integrazioni",
+        label: "Integrazioni",
+        description: "Claude e ChatGPT, caselle email, WhatsApp, calendari, Facebook e Instagram, siti Google",
+        icon: Plug,
+        url: "/admin/impostazioni/integrazioni",
+        permission: "can_manage_admins",
+      },
+      {
+        id: "banking",
+        label: "Banking",
+        description: "Collegamento Open Banking (Salt Edge) e situazione delle connessioni per azienda",
+        icon: Landmark,
+        url: "/admin/impostazioni/banking",
+        permission: "can_manage_admins",
+        sotto: "integrazioni",
+        scheda: "Banche",
+      },
+      {
+        id: "calendari",
+        label: "Calendari marketing",
+        description: "Calendari CRM, disponibilità e sincronizzazione Google/Apple",
+        icon: CalendarDays,
+        url: "/admin/impostazioni/calendari",
+        permission: "can_manage_admins",
+        voce: "Vendite",
+        scheda: "Calendari",
+        spiega: "Calendari, pipeline di vendita e filtro dei contatti Meta",
+      },
+      {
+        id: "sequenze",
+        label: "Pipeline di vendita",
+        description: "Pipeline e fasi delle opportunità del CRM interno",
+        icon: GitBranch,
+        url: "/admin/impostazioni/sequenze",
+        permission: "can_manage_admins",
+        sotto: "calendari",
+        scheda: "Pipeline",
+      },
       {
         id: "meta-lead-esclusioni",
         label: "Filtro Lead Meta",
         description: "Campagne Meta Lead Ads da non importare nel CRM (es. reclutamento venditori)",
         icon: Filter,
         url: "/admin/impostazioni/meta-lead-esclusioni",
+        permission: "can_manage_admins",
+        sotto: "calendari",
+        scheda: "Filtro contatti Meta",
+      },
+      {
+        id: "campi-personalizzati",
+        label: "Campi personalizzati",
+        description: "Catalogo campi di sistema, copertura per oggetto e campi creati dalle aziende",
+        icon: Variable,
+        url: "/admin/impostazioni/campi-personalizzati",
         permission: "can_manage_admins",
       },
     ],
@@ -152,40 +147,16 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
     group: "Sistema",
     items: [
       {
-        id: "operazioni",
-        label: "Operazioni",
-        description: "Sincronizzazioni, import CSV, GDPR",
-        icon: Wrench,
-        // dentro le impostazioni: prima /admin/operazioni usciva dal menu delle impostazioni
-        url: "/admin/impostazioni/operazioni",
-        permission: "can_view_platform_stats",
-      },
-      {
-        id: "audit",
-        label: "Registro Attività",
-        description: "Log di tutte le azioni degli amministratori",
-        icon: ScrollText,
-        url: "/admin/impostazioni/audit",
-        permission: "can_manage_admins",
-      },
-      {
-        id: "sicurezza",
-        label: "Sicurezza",
-        description: "Stato della sicurezza della piattaforma e IP autorizzati",
-        icon: Shield,
-        url: "/admin/impostazioni/sicurezza",
-        permission: "can_manage_admins",
-      },
-      {
         id: "api-mcp",
         label: "API e MCP",
         description: "Chiavi per collegare Claude, ChatGPT e altri sistemi",
         icon: KeyRound,
         url: "/admin/impostazioni/api-mcp",
         permission: "can_manage_admins",
+        voce: "API e webhook",
+        scheda: "Chiavi API",
+        spiega: "Chiavi, webhook in uscita e registro di quelli ricevuti",
       },
-      // «Funzionalità Azienda» sta nel menu principale (Prodotto): qui portava
-      // fuori dalle impostazioni e la barra laterale cambiava del tutto.
       {
         id: "webhooks",
         label: "Webhook in uscita",
@@ -193,6 +164,8 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         icon: Zap,
         url: "/admin/impostazioni/webhooks",
         permission: "can_manage_admins",
+        sotto: "api-mcp",
+        scheda: "Webhook in uscita",
       },
       {
         id: "webhook-logs",
@@ -201,7 +174,51 @@ export const ADMIN_SETTINGS_NAV: AdminSettingsGroup[] = [
         icon: Webhook,
         url: "/admin/impostazioni/webhook-logs",
         permission: "can_manage_admins",
+        sotto: "api-mcp",
+        scheda: "Webhook ricevuti",
+      },
+      {
+        id: "sicurezza",
+        label: "Sicurezza",
+        description: "Stato della sicurezza della piattaforma e IP autorizzati",
+        icon: Shield,
+        url: "/admin/impostazioni/sicurezza",
+        permission: "can_manage_admins",
+        voce: "Sicurezza e registro",
+        scheda: "Sicurezza",
+        spiega: "Sicurezza, IP autorizzati e registro delle attività",
+      },
+      {
+        id: "audit",
+        label: "Registro Attività",
+        description: "Log di tutte le azioni degli amministratori",
+        icon: ScrollText,
+        url: "/admin/impostazioni/audit",
+        permission: "can_manage_admins",
+        sotto: "sicurezza",
+        scheda: "Registro attività",
+      },
+      {
+        id: "operazioni",
+        label: "Operazioni",
+        description: "Sincronizzazioni, import CSV, GDPR",
+        icon: Wrench,
+        // dentro le impostazioni: prima /admin/operazioni usciva dal menu delle impostazioni
+        url: "/admin/impostazioni/operazioni",
+        permission: "can_view_platform_stats",
+        voce: "Dati e privacy",
       },
     ],
   },
 ];
+
+/** Una voce del menu delle impostazioni con le pagine che raccoglie. */
+export interface VoceImpostazioni extends AdminSettingsItem { pagine: AdminSettingsItem[] }
+
+/** Le voci di un gruppo per chi guarda, ognuna con le pagine che può aprire. */
+export function vociImpostazioni(items: AdminSettingsItem[], puo: (v: AdminSettingsItem) => boolean): VoceImpostazioni[] {
+  return items.filter((v) => !v.sotto).flatMap((madre) => {
+    const pagine = items.filter((v) => (v === madre || v.sotto === madre.id) && puo(v));
+    return pagine.length ? [{ ...madre, url: pagine[0].url, pagine }] : [];
+  });
+}

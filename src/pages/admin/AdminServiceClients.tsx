@@ -429,7 +429,7 @@ export default function AdminServiceClients() {
   }
 
   return (
-    <PaginaAzienda titolo="Clienti Servizi" icona={Users}
+    <PaginaAzienda titolo="Clienti servizi" icona={Users}
       schede={{
         label: "Sezioni clienti servizi", scelta: vista, onCambia: (id) => (id === "marketing" ? vaiA() : setSearchParams({})),
         voci: [{ id: "contratti", label: "Pagamenti e contratti", icon: Wallet }, { id: "marketing", label: "Risultati marketing", icon: Megaphone }],

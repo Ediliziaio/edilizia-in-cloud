@@ -68,7 +68,7 @@ export default function PlatformHealthPage() {
   }
 
   return (
-    <PaginaAzienda titolo="Salute piattaforma" icona={Activity}
+    <PaginaAzienda titolo="Salute" icona={Activity}
       azioni={<>
         {data?.calcolato_il && <span className="text-xs text-muted-foreground max-sm:sr-only">Dati del {dataSalute(data.calcolato_il, "d MMM · HH:mm")}</span>}
         <BottoneAggiorna inCorso={isUpdating} onClick={aggiorna} />

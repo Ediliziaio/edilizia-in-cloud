@@ -152,7 +152,7 @@ describe("Azioni rapide coerenti con le destinazioni", () => {
 describe("Percorsi leggibili", () => {
   it.each(["/admin/utenti", "/admin/marketing/preventivi/demo/modifica", "/admin/companies/demo/pacchetto-custom"])("ha un percorso attuale e home nominata: %s", path => {
     show(<AdminBreadcrumb />, path);
-    expect(screen.getByRole("link", { name: "Dashboard" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Oggi" })).toHaveAttribute("href", "/admin");
     expect(document.querySelector('[aria-current="page"]')).not.toBeNull();
     expect(screen.queryByText("demo")).not.toBeInTheDocument();
   });

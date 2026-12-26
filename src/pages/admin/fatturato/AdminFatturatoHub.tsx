@@ -37,6 +37,9 @@ const AdminDunningConfig = lazy(() => import("@/pages/admin/AdminDunningConfig")
 
 type FatturatoTab = "revenue" | "servizi" | "piani" | "fatture" | "promo" | "dunning";
 
+/** Le schede che nel menu stanno sotto un'altra voce, col titolo che prendono. */
+const DA_SOLE: Partial<Record<FatturatoTab, string>> = { piani: "Piani", promo: "Codici promo", dunning: "Solleciti" };
+
 const VALID_TABS: readonly FatturatoTab[] = ["revenue", "servizi", "piani", "fatture", "promo", "dunning"];
 
 function isValidTab(value: string | null): value is FatturatoTab {
@@ -206,6 +209,10 @@ export default function AdminFatturatoHub() {
     ? requestedTab
     : (tabs[0]?.id ?? "revenue");
 
+  // Nel menu Piani e Codici promo stanno in «Piani e prezzi», i solleciti in «Insoluti»: lì le schede sono quelle in alto
+  // (SchedeVoce) e i numeri del fatturato non c'entrano.
+  const daSola = DA_SOLE[activeTab];
+
   const handleTabChange = (tab: FatturatoTab) => {
     setSearchParams(
       (prev) => {
@@ -230,20 +237,20 @@ export default function AdminFatturatoHub() {
   const oppure = (v: string | undefined) => v ?? "—";
 
   return (
-    <PaginaAzienda titolo="Fatturato" icona={Wallet}
-      azioni={<>
+    <PaginaAzienda titolo={daSola ?? "Fatturato"} icona={tabs.find((t) => t.id === activeTab && daSola)?.icon ?? Wallet}
+      azioni={!daSola && <>
         <Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} onClick={() => navigate("/admin/insoluti")}><AlertCircle />Insoluti</Button>
         <BottoneAggiorna inCorso={isFetching} onClick={aggiorna} />
       </>}
-      schede={{ label: "Sezioni fatturato", voci: tabs.map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as FatturatoTab) }}>
+      schede={{ label: "Sezioni fatturato", voci: tabs.filter((t) => (daSola ? t.id === activeTab : !DA_SOLE[t.id])).map(({ id, label, icon, description }) => ({ id, label, icon, title: description })), scelta: activeTab, onCambia: (id) => handleTabChange(id as FatturatoTab) }}>
       <TabsContent value={activeTab} className="mt-0 space-y-3">
         {/* Ricavi per canale: sempre in vista, un numero per fonte di incasso. Ognuno porta alla sezione che lo spiega. */}
-        {isError && (
+        {isError && !daSola && (
           <Avviso critico azioni={<Button variant="outline" size="sm" className={BOTTONE_SECONDARIO} disabled={isFetching} onClick={() => void refetch()}>Riprova</Button>}>
             {snapshot ? "Aggiornamento non riuscito: sono gli ultimi numeri letti." : "I ricavi non sono stati letti: i numeri mancanti sono segnati con «—»."}
           </Avviso>
         )}
-        <NumeriPagina titolo="Ricavi per canale" inAttesa={isLoading} numeri={[
+        {!daSola && <NumeriPagina titolo="Ricavi per canale" inAttesa={isLoading} numeri={[
           { ...canale("Abbonamenti", CreditCard, snapshot?.mrr, `Canoni al mese, dai piani delle aziende paganti (${oppure(snapshot?.payingCount.toString())})${paganti}`), dettaglio: "al mese", variazione: cresce, onClick: activeTab === "revenue" ? undefined : () => handleTabChange("revenue") },
           { ...canale("Servizi", PackageIcon, snapshot?.serviziMese, "Incassato questo mese dai clienti dei servizi, dai pagamenti registrati", prima?.servizi), onClick: tabs.some((t) => t.id === "servizi") && activeTab !== "servizi" ? () => handleTabChange("servizi") : undefined },
           { ...canale("Add-on", Ticket, snapshot?.addonMese, "SMS, WhatsApp ed email pagati questo mese dalle aziende", prima?.addon), to: "/admin/fatturato?vista=servizi-extra" },
@@ -254,7 +261,7 @@ export default function AdminFatturatoHub() {
             spiega: insoluti.isError ? "Dato non disponibile: la lettura non è riuscita" : `Fatture di abbonamento non pagate${insoluti.data ? `: ${insoluti.data.aziende} ${insoluti.data.aziende === 1 ? "azienda" : "aziende"}` : ""}. Apre Insoluti`,
             tono: insoluti.data && insoluti.data.cents > 0 ? "critico" as const : undefined,
           },
-        ]} />
+        ]} />}
 
         {/* Solo in Ricavi, e solo nella prima vista: nelle altre spingerebbe in basso quello che si è aperto. */}
         {activeTab === "revenue" && !searchParams.get("vista") && (

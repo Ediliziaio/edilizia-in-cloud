@@ -73,7 +73,7 @@ describe("cosa si vede e cosa si apre", () => {
   const menu = leggi("src/config/adminNav.ts");
   const rotte = leggi("src/routes/adminRoutes.tsx");
 
-  it("nel menu, con il solo permesso CRM compaiono tre voci: Contatti, Opportunità e Calendario", () => {
+  it("nel menu, con il solo permesso CRM compaiono tre voci: Contatti, Trattative e Calendario", () => {
     const righe = menu.split("\n").filter((r) => r.includes('permission: "crm_operatore"'));
     expect(righe).toHaveLength(3);
     const url = righe.map((r) => /url: "([^"]+)"/.exec(r)?.[1]);
