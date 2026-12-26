@@ -742,19 +742,21 @@ describe("bounded native quantity compatibility writer", () => {
     }),
   );
   it(
-    "keeps field report confirmation outside the quantity editor",
+    "declares progress on a sent or approved field report, as the app does today",
     isolated(async () => {
       await query(
         "INSERT INTO campo_rapportini(id,company_id,order_id,stato) VALUES($1,$2,$3,'approvato')",
         [D, C, O],
       );
       await actor();
-      await denied(() =>
+      const declare = (documento: string) =>
         scalar(
           "SELECT public.avanzamento_del_giorno_salva($1,'2026-12-04','rapportino',$2,$3::jsonb)",
-          [O, D, JSON.stringify([{ fase_id: F, percentuale: 25 }])],
-        ),
-      );
+          [O, documento, JSON.stringify([{ fase_id: F, percentuale: 25 }])],
+        );
+      expect(await declare(D)).toMatchObject({ scritti: 1, fermi: 0 });
+      // Un documento che non esiste, o dichiarato con un'altra origine, resta vietato.
+      await denied(() => declare(F));
       await denied(() => save());
     }),
   );

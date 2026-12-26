@@ -62,7 +62,9 @@ BEGIN
  ELSIF p_origine IN('rendiconto','rapportino') THEN
   RAISE EXCEPTION 'Salva prima il documento della commessa.' USING ERRCODE='42501';
  END IF;
- IF p_origine IN('rendiconto','rapportino') AND(document_row IS NULL OR document_row->>'stato' IS DISTINCT FROM 'bozza'
+ -- La bozza serve solo al rendiconto, come nel nativo: su un rapportino inviato o approvato
+ -- (in produzione lo sono tutti) l'app fa dichiarare l'avanzamento, e deve continuare.
+ IF p_origine IN('rendiconto','rapportino') AND(document_row IS NULL OR(p_origine='rendiconto' AND document_row->>'stato' IS DISTINCT FROM 'bozza')
   OR NOT public.commercial_ancestor_access(company,document_row,'view') OR NOT public.commercial_ancestor_access(company,document_row,'edit')) THEN
   RAISE EXCEPTION 'Documento non autorizzato per questa dichiarazione.' USING ERRCODE='42501';END IF;
  -- Preserve native parsing and the native treatment of out-of-order rows. Only
