@@ -94,6 +94,8 @@ describe("menu e rotte dicono la stessa cosa", () => {
         // rotte con asterisco finale (es. marketing/whatsapp/*)
         const g = guardia[percorso] ?? guardia[`${percorso}/*`];
         if (g === undefined) continue; // voce che porta a un redirect o a una pagina interna
+        // Una scheda più riservata della pagina che la contiene: la nasconde la pagina (`soloSuper` in Salute).
+        if (perm === "super_admin" && url === "/admin/salute" && riga.includes("?tab=connessioni")) continue;
         if (g !== perm) sbagliate.push(`${url}: menu=${perm} rotta=${g}`);
       }
       expect(sbagliate).toEqual([]);
