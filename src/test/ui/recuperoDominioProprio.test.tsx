@@ -9,7 +9,7 @@ const auth = vi.hoisted(() => ({
   onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: () => {} } } })),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
-vi.mock("@/components/auth/accesso/useMarchioAccesso", () => ({ useMarchioAccesso: () => ({ azienda: null, inAttesa: false }) }));
+vi.mock("@/components/auth/accesso/useMarchioAccesso", () => ({ useMarchioAccesso: () => ({ azienda: null as null, inAttesa: false }) }));
 import ResetPassword from "@/pages/auth/ResetPassword";
 
 const apri = () => render(<StrictMode><MemoryRouter><ResetPassword /></MemoryRouter></StrictMode>);
