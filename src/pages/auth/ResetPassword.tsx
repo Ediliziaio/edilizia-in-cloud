@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,12 @@ function portaDelDominio(): Porta {
   return sotto === "admin" || sotto === "commercialista" || sotto === "lavori" || sotto === "clienti" || sotto === "produttore" ? sotto : "azienda";
 }
 
+/** Il codice del link sul dominio proprio dell'azienda: `#token_hash=…&type=recovery`. */
+function codiceDalLink(): string | null {
+  const dati = new URLSearchParams(window.location.hash.slice(1));
+  return dati.get("type") === "recovery" ? dati.get("token_hash") : null;
+}
+
 export default function ResetPassword() {
   const marchio = useMarchioAccesso();
   const porta = portaDelDominio();
@@ -37,7 +43,20 @@ export default function ResetPassword() {
   const [isSuccess, setIsSuccess] = useState(false);
   const [isValidSession, setIsValidSession] = useState<boolean | null>(null);
   const navigate = useNavigate();
+  const [codice] = useState(codiceDalLink);
+  // Il codice vale una volta sola: una verifica sola anche se l'effetto riparte.
+  const verifica = useRef<Promise<boolean> | null>(null);
   useEffect(() => {
+    if (codice) {
+      let attivo = true;
+      verifica.current ??= supabase.auth.verifyOtp({ token_hash: codice, type: "recovery" })
+        .then(({ error }) => !error, () => false)
+        .finally(() => window.history.replaceState(window.history.state, "", window.location.pathname));
+      // Vale solo il codice: con un link scaduto non si cambia la password di chi era già dentro.
+      void verifica.current.then((valido) => { if (attivo) setIsValidSession(valido); });
+      return () => { attivo = false; };
+    }
+
     // Check if we have a recovery session
     const checkSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -53,7 +72,7 @@ export default function ResetPassword() {
 
     checkSession();
     return () => subscription.unsubscribe();
-  }, []);
+  }, [codice]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

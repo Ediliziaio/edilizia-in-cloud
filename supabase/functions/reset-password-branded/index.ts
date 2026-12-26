@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendEmailUnified } from "../_shared/sendEmailUnified.ts";
 import { getCorsHeaders, errorResponse, jsonResponse } from "../_shared/headers.ts";
 import { getBrandingForCompany } from "../_shared/getBranding.ts";
+import { dominioProprioDaOrigine, hostDaOrigine, hostPiattaforma, sitoPiattaforma } from "../_shared/dominioProprio.ts";
 import { clienteSenzaAccesso } from "../_shared/clienteSenzaAccesso.ts";
 
 import { serveConMetriche } from "../_shared/withMetrics.ts";
@@ -60,7 +61,14 @@ serveConMetriche("reset-password-branded", async (req) => {
     }
 
     // Generate a password recovery link using the Supabase admin API
-    const siteUrl = redirect_to || Deno.env.get("SITE_URL") || "https://app.ediliziaincloud.com";
+    // Il dominio proprio vale solo se è quello dell'azienda di QUESTO utente: la
+    // richiesta è anonima, e il link consegna l'accesso a chi riceve il token.
+    const dominioProprio = await dominioProprioDaOrigine(supabaseAdmin, profile?.company_id, redirect_to);
+    const hostRichiesta = hostDaOrigine(redirect_to);
+    const locale = typeof redirect_to === "string" && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(redirect_to);
+    const siteUrl = locale || (hostRichiesta && hostPiattaforma(hostRichiesta))
+      ? new URL(redirect_to).origin
+      : sitoPiattaforma();
     const { data: linkData, error: linkError } = await supabaseAdmin.auth.admin.generateLink({
       type: "recovery",
       email,
@@ -81,7 +89,12 @@ serveConMetriche("reset-password-branded", async (req) => {
       return jsonResponse({ success: true });
     }
 
-    const resetUrl = linkData.properties.action_link;
+    // Sul dominio proprio il link apre direttamente la nostra pagina, che consuma
+    // il codice: così non serve aggiungere ogni dominio agli indirizzi ammessi di
+    // Supabase. Nel frammento (#) perché non finisca nei registri dei server.
+    const resetUrl = dominioProprio && linkData.properties.hashed_token
+      ? `${dominioProprio}/reset-password#token_hash=${encodeURIComponent(linkData.properties.hashed_token)}&type=recovery`
+      : linkData.properties.action_link;
     const firstName = profile?.first_name || "";
 
     const emailHtml = `<!DOCTYPE html>

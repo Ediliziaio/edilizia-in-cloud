@@ -71,7 +71,9 @@ export function normalizeCustomDomainInput(input: string): string {
 export function isValidCustomDomain(input: string): boolean {
   const hostname = normalizeCustomDomainInput(input);
   const parts = getHostnameParts(hostname);
-  if (hostname.length > 253 || parts.length < 2) return false;
+  // Il dominio nudo e www ospitano il sito dell'azienda (e il nudo su Cloudflare
+  // Pages non funziona da un DNS esterno): stessa regola di provision-custom-domain.
+  if (hostname.length > 253 || parts.length < 3 || parts[0] === "www") return false;
   if (LOCAL_HOSTNAMES.has(hostname) || isIpAddress(hostname)) return false;
   if (BLOCKED_CUSTOM_DOMAIN_ROOTS.some((root) => hostname === root || hostname.endsWith(`.${root}`))) {
     return false;

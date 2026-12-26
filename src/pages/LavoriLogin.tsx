@@ -2,6 +2,7 @@ import { apriVerifica, chiudiVerifica, useVerificaInSospeso } from "@/lib/auth/v
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { inviaRecuperoPassword } from "@/lib/auth/recuperoPassword";
 import { messaggioErroreLogin } from "@/lib/auth/erroriLogin";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -122,12 +123,7 @@ export default function LavoriLogin() {
     setFormError(null);
     setIsSubmitting(true);
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        // La rotta e' /reset-password: /auth/reset-password non e' mai
-        // esistita, e in produzione rispondeva 404 — chi usava il portale
-        // Lavori riceveva un link che non portava da nessuna parte.
-        redirectTo: `${window.location.origin}/reset-password`,
-      });
+      const { error } = await inviaRecuperoPassword(email);
       if (error) {
         setFormError("Impossibile inviare l'email. Controlla l'indirizzo inserito.");
       } else {
